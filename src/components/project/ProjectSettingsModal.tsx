@@ -12,6 +12,7 @@ import {
   SeverityEditor,
   type EditorState,
 } from '@/components/project/FinMappingEditors'
+import { SeverityBandsWarning } from '@/components/project/SeverityBandsWarning'
 import {
   DEFAULT_SITE_TIMEZONE,
   FIN_SETTINGS_VERSION,
@@ -20,7 +21,9 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  metersProblem,
   powerBoardsProblem,
+  severityBandsFromBackend,
   DEFAULT_CURRENCY,
   isTimeZone,
   mappingProblem,
@@ -495,6 +498,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     return problem
   }
   const boardsError = boardsCheck(schema, schemaLoaded)
+  const metersError = metersProblem(settings.finMeters)
   // isFin only decides FIN-specific side effects below; every settings tab is for every project
   const isFin = !!currentProject.isFinProject
   // Validation reads the FIN project the backend session serves. A project picked here but not
@@ -591,6 +595,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         setSaveError(`Not saved. ${problem}`)
         return
       }
+    }
+    const meterProblem = metersProblem(settings.finMeters)
+    if (meterProblem) {
+      setActiveTab('data')
+      setSaveError(`Not saved. ${meterProblem}`)
+      return
     }
     if (docsError) {
       setActiveTab('data')
@@ -721,19 +731,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 <p className="ds-hint">IANA name, e.g. Asia/Dubai. Sets where "today" starts in the dashboard and reports.</p>
               </div>
 
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Notifications</h3>
-              <div className="ds-field">
-                <label>Critical-alarm notifications</label>
-                <select
-                  value={settings.notificationsCriticalAlarmsEnabled === undefined ? '' : settings.notificationsCriticalAlarmsEnabled ? 'on' : 'off'}
-                  onChange={e => update('notificationsCriticalAlarmsEnabled', e.target.value === '' ? undefined : e.target.value === 'on')}
-                >
-                  <option value="">Not configured</option>
-                  <option value="on">Enabled for this project</option>
-                  <option value="off">Disabled for this project</option>
-                </select>
-                <p className="ds-hint">Both this setting and the site's alarm.critical switch on the notification database must allow it, and the project needs Severity Configuration so alarms can be graded critical. Nothing is inherited from another project.</p>
-              </div>
               <div className="ds-field">
                 <label>Work-order query</label>
                 <input type="text" value={settings.finWorkorderExpr || ''} onChange={e => update('finWorkorderExpr', e.target.value || undefined)} placeholder='e.g. sqlQuery(read(sqlConn), "SELECT * FROM <your work-order table>")' />
@@ -953,7 +950,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
                     ) : field === 'finSeverityBands' ? (
-                      <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
+                      <>
+                        <SeverityBandsWarning
+                          value={mappings[field].value}
+                          bandsFromBackend={severityBandsFromBackend(currentProject.projectId, selectedFinProject, schema, { connected: finConnected, schemaLoaded })}
+                        />
+                        <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
+                      </>
                     ) : (
                       <KeyValueEditor
                         key={editorKey}
@@ -1005,9 +1008,10 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
               <MappingSection
                 title="Meters"
-                hint="The meters on Energy › Anomalies, in this order. From FIN offers electrical meters and hourly energy points such as HourlyHvacEnergy. Add one, then Save Settings. The chart reads that point's history."
+                hint="The meters on Energy › Anomalies. Choose the energy point, and the Baseline point (BaselineHVAC and the others) as the expected kWh. The percent is (actual − baseline) / baseline."
                 hasValue={!!settings.finMeters?.length}
                 unsetText="No meters set. Anomalies lists every meter FIN reports. It leads with the meters named in Power Boards (Meter), or with all of them when no board names one."
+                error={metersError ?? undefined}
                 onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
               >
                 <div className="ds-field">

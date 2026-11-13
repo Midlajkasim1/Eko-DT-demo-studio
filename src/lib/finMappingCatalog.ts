@@ -50,7 +50,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
     ['hourlyenergyconsumption', 'hourlyenergy', 'activepower', 'totalpower'], ['kWh', 'kW', 'MW']),
   live('current_month', ENERGY, 'Energy this month', 'Energy · month to date, kWh or MWh', ['currentmonth', 'monthtodate', 'monthlyenergy', 'mtdenergy'], ['kWh', 'MWh']),
   live('carbon', ENERGY, 'Carbon', 'Energy · kg CO₂/h', ['carbonemissions', 'carbonemission', 'carbon', 'co2emissions'], ['kg', 'kgCO2', 'kgCO₂']),
-  live('energy_performance', ENERGY, 'Energy performance', 'Energy · %', ['energyperformance'], ['%']),
+  live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary · %, status', ['energyperformance'], ['%']),
   live('energy_deviation', ENERGY, 'Energy deviation', 'Energy · %', ['energydeviation'], ['%']),
   live('after_hours_deviation', ENERGY, 'Overnight load', 'Energy · %', ['afterhoursdeviation', 'overnightdeviation'], ['%']),
   live('kpi_after_hours_ratio', ENERGY, 'Overnight status', 'Energy', ['kpiafterhoursratio', 'afterhoursratio'], undefined, 'Str'),
@@ -78,6 +78,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
 
   hist('Hourly_Energy_Consumption_his', ENERGY, 'Energy by hour', 'Energy · kWh or MWh',
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
+  hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
   hist('Peak_Demand_his', POWER, 'Peak demand', 'Power · kW or MW', ['peakdemand'], ['kW', 'MW']),
   hist('Total_Water_Consumption_his', WATER, 'Water meter', 'Water · m³', ['waterconsumption', 'totalwaterconsumption'], ['m³', 'm3']),
   hist('Total_Gas_Consumption_his', GAS, 'Gas meter', 'Gas · m³', ['gasconsumption', 'totalgasconsumption'], ['m³', 'm3']),
@@ -211,6 +212,7 @@ export function findPointByName(text: string, views: PointView[]): PointView | n
 export const boardKey = (name: string) => 'board_' + (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'unnamed')
 
 export const meterHistoryKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_his'
+export const meterBaselineKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_base'
 
 const ENERGY_UNITS = ['kWh', 'MWh', 'Wh']
 
@@ -262,6 +264,22 @@ export function boardSuggestions(views: PointView[]): { name: string; view: Poin
     const part = hourly ? hourly[1] : floor ? floor[1] : null
     if (!part || /^(consumption|total|daily)$/i.test(part)) continue
     out.push({ name: hourly ? boardName(part) : part.toUpperCase(), view: v })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+
+/** A current kWh point named BaselineHVAC, BaselineLighting, BaselineSmallPower, or BaselineHourlyEC. */
+export function baselineSuggestions(views: PointView[]): { name: string; view: PointView }[] {
+  const out: { name: string; view: PointView }[] = []
+  for (const v of views) {
+    if (v.kind && v.kind !== 'Number') continue
+    const compact = v.point.replace(/[\s_]+/g, '')
+    const matched = /^Baseline(.+)$/i.exec(compact)
+    if (!matched) continue
+    const raw = matched[1].replace(/energy$/i, '')
+    const part = raw.replace(/^hourly/i, '')
+    const name = !part || /^ec$/i.test(part) ? 'Energy' : boardName(part)
+    out.push({ name, view: v })
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 }

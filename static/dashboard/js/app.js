@@ -1522,7 +1522,7 @@
       const v = el.dataset.i;
       E.set({ pwBoard: String(E.state.pwBoard) === String(v) ? null : v });
     },
-    anomRange(el){ E.set({ anomRange: el.dataset.v }); },
+    anomRange(el){ E.set({ anomRange: el.dataset.v, anomFrom: null, anomTo: null, anomWinRange: null }); },
     anomDay(el){
       const v = Number(el.dataset.d);
       const cur = (E.state.anomDays || []).slice();
@@ -2031,6 +2031,22 @@
   });
 
   document.addEventListener('input', ev => {
+    if(ev.target.matches && ev.target.matches('.anomfrom, .anomto')){
+      const box = ev.target.closest('.anomslide');
+      if(!box) return;
+      const fromEl = box.querySelector('.anomfrom');
+      const toEl = box.querySelector('.anomto');
+      const max = +fromEl.max;
+      let from = +fromEl.value;
+      let to = +toEl.value;
+      if(ev.target === fromEl && from > to - 1){ from = Math.max(0, to - 1); fromEl.value = String(from); }
+      if(ev.target === toEl && to < from + 1){ to = Math.min(max, from + 1); toEl.value = String(to); }
+      ev.target.style.zIndex = '3';
+      E.state.anomFrom = from;
+      E.state.anomTo = to;
+      E.state.anomWinRange = E.state.anomRange || '24h';
+      if(window.EKO_A && window.EKO_A.redrawEvidence) window.EKO_A.redrawEvidence(E);
+      return; }
     if(ev.target.matches && ev.target.matches('.hpq')){            /* D78: filter the legend in place */
       const q = ev.target.value.trim().toLowerCase(), box = ev.target.closest('.dlghelp');
       box.querySelectorAll('.hprow').forEach(r => { r.hidden = !!q && !(r.dataset.q || '').includes(q); });
@@ -2050,6 +2066,7 @@
   });
   /* D91: the intent confirmation form is editable before anything generates */
   document.addEventListener('change', ev => {
+    if(ev.target.matches && ev.target.matches('.anomfrom, .anomto')){ if(window.EKO === E) E.set({}); return; }
     if(!(ev.target.matches && ev.target.matches('.rpf')) || !E.state.rp || !E.state.rp.intent) return;
     const it = E.state.rp.intent, f = ev.target.dataset.f;
     if(f === 'templateId'){ it.templateId = ev.target.value || null; it.ambiguous = !it.templateId;

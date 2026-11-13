@@ -1,5 +1,5 @@
 import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
-import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
+import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 
@@ -90,20 +90,21 @@ export function isTimeZone(tz: string): boolean {
 }
 
 /** A board as typed in the editor: every field text, possibly blank. With `point`, the keys are made from the name. */
-export interface PowerBoardRow { name: string; liveKey: string; historyKey: string; meter: string; point: string; history: string }
+export interface PowerBoardRow { name: string; liveKey: string; historyKey: string; meter: string; point: string; history: string; baseline: string }
 
 /** The boards to save: trimmed, wholly blank rows dropped, optional fields left out when empty.
  *  undefined when no board is left, so the project falls back to the built-in boards. */
 export function powerBoardsFromRows(rows: PowerBoardRow[]): PowerBoard[] | undefined {
   const out: PowerBoard[] = []
   for (const row of rows) {
-    const r = { name: row.name.trim(), liveKey: row.liveKey.trim(), historyKey: row.historyKey.trim(), meter: row.meter.trim(), point: row.point.trim(), history: row.history.trim() }
-    if (!r.name && !r.liveKey && !r.historyKey && !r.meter && !r.point) continue
+    const r = { name: row.name.trim(), liveKey: row.liveKey.trim(), historyKey: row.historyKey.trim(), meter: row.meter.trim(), point: row.point.trim(), history: row.history.trim(), baseline: row.baseline.trim() }
+    if (!r.name && !r.liveKey && !r.historyKey && !r.meter && !r.point && !r.baseline) continue
+    const base = r.baseline ? { baseline: r.baseline, baselineKey: `${boardKey(r.name || 'board')}_base` } : {}
     if (r.point) {
       const key = boardKey(r.name)
-      out.push({ name: r.name, liveKey: key, point: r.point, ...(r.history ? { historyKey: `${key}_his`, history: r.history } : {}), ...(r.meter ? { meter: r.meter } : {}) })
+      out.push({ name: r.name, liveKey: key, point: r.point, ...(r.history ? { historyKey: `${key}_his`, history: r.history } : {}), ...(r.meter ? { meter: r.meter } : {}), ...base, ...(r.baseline ? { baselineKey: `${key}_base` } : {}) })
     } else {
-      out.push({ name: r.name, liveKey: r.liveKey, ...(r.historyKey ? { historyKey: r.historyKey } : {}), ...(r.meter ? { meter: r.meter } : {}) })
+      out.push({ name: r.name, liveKey: r.liveKey, ...(r.historyKey ? { historyKey: r.historyKey } : {}), ...(r.meter ? { meter: r.meter } : {}), ...base })
     }
   }
   return out.length ? out : undefined
@@ -112,7 +113,7 @@ export function powerBoardsFromRows(rows: PowerBoardRow[]): PowerBoard[] | undef
 export function powerBoardRows(boards: PowerBoard[] | undefined): PowerBoardRow[] {
   return (boards ?? []).map(b => ({
     name: b.name ?? '', liveKey: b.point ? '' : b.liveKey ?? '', historyKey: b.point ? '' : b.historyKey ?? '',
-    meter: b.meter ?? '', point: b.point ?? '', history: b.history ?? '',
+    meter: b.meter ?? '', point: b.point ?? '', history: b.history ?? '', baseline: b.baseline ?? '',
   }))
 }
 
@@ -131,8 +132,31 @@ export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string,
   for (const m of s.finMeters ?? []) {
     const expr = m.history || (m.point ? historyExpression(m.point) : '')
     if (m.name && expr) history = { ...(history ?? {}), [meterHistoryKey(m.name)]: expr }
+    if (m.name && m.baseline) live = { ...(live ?? {}), [meterBaselineKey(m.name)]: m.baseline }
   }
   return { live, history }
+}
+
+/** Whether the backend VERIFIED this Eko-DT project as config.json's site and so serves it config.json's standard mappings
+ *  (severity bands included), for the FIN project in the form: schema.standardProject/-Id, never a matching name alone. */
+export function isStandardProject(
+  projectId: string,
+  finProjectName: string | undefined,
+  schema: { standardProject?: string; standardProjectId?: string },
+): boolean {
+  return !!schema.standardProject && schema.standardProjectId === projectId && finProjectName === schema.standardProject
+}
+
+/** Whether the severity bands in the form decide nothing: the backend grades this project with config.json's own bands (it is the
+ *  verified standard site), or that cannot be told yet (connected, the mapping schema not loaded). Offline, or for an ordinary
+ *  project, the bands in the form are what the project will have. */
+export function severityBandsFromBackend(
+  projectId: string,
+  finProjectName: string | undefined,
+  schema: { standardProject?: string; standardProjectId?: string },
+  state: { connected: boolean; schemaLoaded: boolean },
+): boolean {
+  return isStandardProject(projectId, finProjectName, schema) || (state.connected && !state.schemaLoaded)
 }
 
 /** The Data Mapping keys a board can name: the keys the backend serves this project.
@@ -147,7 +171,7 @@ export function boardKeyOptions(
   own: { live?: JsonObject; history?: JsonObject },
   schema: { finLivePoints?: string[]; finEndpoints?: string[]; standardProject?: string; standardProjectId?: string; standardProfile?: string },
 ): { live: string[]; history: string[]; standard: boolean; unverifiedStandard: boolean } {
-  const standard = !!schema.standardProject && schema.standardProjectId === projectId && finProjectName === schema.standardProject
+  const standard = isStandardProject(projectId, finProjectName, schema)
   const unverifiedStandard = !standard && !!finProjectName && finProjectName === schema.standardProfile
   const catalogLive = MAPPING_CATALOG.filter(e => e.block === 'live').map(e => e.key)
   const catalogHistory = MAPPING_CATALOG.filter(e => e.block === 'history').map(e => e.key)
@@ -182,6 +206,7 @@ export function powerBoardsProblem(
       if (keysSeen.has(b.liveKey)) return `${at}: the name is too close to another board's.`
       keysSeen.add(b.liveKey)
       if (b.history && !isStandardHistory(b.history)) return `${at}: its chart history is not a history query for one point.`
+      if (b.baseline && !normalizeRef(b.baseline)) return `${at}: the expected point is not a FIN point ID.`
     } else {
       if (!b.liveKey) return `${at}: choose its FIN point.`
       if (!keys.live.includes(b.liveKey)) return `${at}: "${b.liveKey}" is not a key of this project's Live readings.`
@@ -190,6 +215,17 @@ export function powerBoardsProblem(
     const meter = b.meter?.trim().toUpperCase()
     if (meter && prefixes.length && !prefixes.some(p => meter.startsWith(p)) && ![...listed].some(n => n === meter || n.startsWith(meter + '_'))) {
       return `${at}: meter "${b.meter}" matches no meter prefix (${prefixes.join(', ')}) and is not in Meters. Add it to Meters, or add its prefix in Meter Profile.`
+    }
+  }
+  return null
+}
+
+/** The first problem with a meter's expected point, or null when the meters can be saved */
+export function metersProblem(meters: MeterLink[] | undefined): string | null {
+  for (const [i, m] of (meters ?? []).entries()) {
+    if (m.baseline && !normalizeRef(m.baseline)) {
+      const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
+      return `${at}: the expected point is not a FIN point ID.`
     }
   }
   return null
@@ -233,7 +269,7 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
     /* the project's own meters; null = every meter FIN reports */
     meters: Array.isArray(s.finMeters) && s.finMeters.length
-      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', main: m.main === true }))
+      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', baselineKey: m.baseline ? meterBaselineKey(m.name) : '', main: m.main === true }))
       : null,
     anomalyAllMeters: s.anomalyAllMeters === true,
     energyFromHourly: s.energyFromHourly === true,
@@ -342,7 +378,6 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (s.finProjectName) out.finProjectName = s.finProjectName
   if (s.finDisplayName) out.finDisplayName = s.finDisplayName
   if (s.finInterval) out.finInterval = s.finInterval
-  if (typeof s.notificationsCriticalAlarmsEnabled === 'boolean') out.notificationsCriticalAlarmsEnabled = s.notificationsCriticalAlarmsEnabled
   if (s.finWorkorderExpr?.trim()) out.finWorkorderExpr = s.finWorkorderExpr
   for (const field of MAPPING_FIELDS) {
     if (s[field]) Object.assign(out, { [field]: s[field] })

@@ -7512,6 +7512,23 @@
   padding:0 12px 8px
 }
 
+.dashboard-native-container .nfbanner {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  margin:0 12px 8px;
+  padding:8px 10px;
+  font-size:var(--txCapSz);
+  color:var(--t1);
+  border:1px solid var(--bd1);
+  border-inline-start:3px solid var(--warnB);
+  border-radius:6px
+}
+
+.dashboard-native-container [data-pg="notifs"] > .nfbanner {
+  margin:0 0 10px
+}
+
 .dashboard-native-container .nflist {
   flex:1;
   min-height:0;
@@ -7838,23 +7855,6 @@
 .dashboard-native-container .nfprow {
   padding-block:7px;
   border-block-end:1px solid var(--bd1)
-}
-
-.dashboard-native-container .nfpsite {
-  font-size:var(--txCapSz);
-  color:var(--t2);
-  padding-block:6px 8px;
-  border-block-end:1px solid var(--bd1)
-}
-
-.dashboard-native-container .nfpsite b {
-  color:var(--t1)
-}
-
-.dashboard-native-container .nfpsite[data-state="unknown"] {
-  color:var(--t1);
-  border-inline-start:3px solid var(--bd1);
-  padding-inline-start:8px
 }
 
 .dashboard-native-container .nfpname {
@@ -16568,6 +16568,39 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   gap:6px
 }
 
+/* Eko-Chat: nothing leaves its bubble. Long names and identifiers wrap (a tag span and a table's first column are nowrap elsewhere in the dashboard),
+   numbers keep their digits together, and a card or table too wide for the bubble scrolls sideways inside its own box. Scoped to the chat panel. */
+.dashboard-native-container #aipanel .aibubble {
+  overflow-wrap:anywhere;
+  min-width:0
+}
+
+.dashboard-native-container #aipanel .aibubble .tagnb {
+  white-space:normal;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container #aipanel .aicard {
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto
+}
+
+.dashboard-native-container #aipanel .aicard td,.dashboard-native-container #aipanel .aicard th,.dashboard-native-container #aipanel .aimdtbl td,.dashboard-native-container #aipanel .aimdtbl th {
+  overflow-wrap:break-word
+}
+
+.dashboard-native-container #aipanel .aitbl td:first-child {
+  white-space:normal
+}
+
+.dashboard-native-container #aipanel .aiacts2 .btnG {
+  max-width:100%;
+  height:auto;
+  white-space:normal;
+  text-align:start
+}
+
 .dashboard-native-container .aimeta {
   color:var(--t3)
 }
@@ -17700,7 +17733,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .twaccf .twelist { padding:2px 10px 10px }
 .dashboard-native-container .twelist { list-style:none; margin:0; padding:0; display:grid; gap:6px }
 .dashboard-native-container .twelist .twgo { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; width:100%; padding:8px 10px; border:1px solid var(--bd2); border-radius:6px; background:none; font:inherit; text-align:start; color:var(--t1); cursor:pointer }
-.dashboard-native-container .twelist .twgo:hover { border-color:var(--acc) }
+.dashboard-native-container .twelist .twgo:hover { border-color:var(--acc); text-decoration:none }
 .dashboard-native-container .twelist .twgo b { flex:1 0 100%; font-size:13px; overflow-wrap:anywhere }
 .dashboard-native-container .twelist .twchip { margin:0; font-size:11px }
 .dashboard-native-container .twelist .twchip[data-al] { background:#fee2e2; color:#991b1b }
@@ -17753,16 +17786,22 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .twsvg .pipe[data-flow="stopped"] .core { opacity:.22 }
 .dashboard-native-container .twsvg .pipe[data-flow="tripped"] .core { opacity:.5; stroke:#e5594f }
 .dashboard-native-container .twsvg .pipe[data-flow="stale"] .core, .dashboard-native-container .twsvg .pipe[data-flow="offline"] .core { opacity:.4 }
+/* condenser water (the three CW pipes only): bright beads travel along the pipe; the dark breaks used on the other pipes are too faint on the thin orange and teal routes */
+.dashboard-native-container .twsvg .pipe[data-layer="cw"][data-flow="running"] .flow { stroke:#fff; opacity:.9; filter:none }
 @keyframes twflow { to { stroke-dashoffset:-16.2 } }
+/* cooling tower: water ticks fall down the louvres while the tower is on (data-run, the same status that turns its fan); hidden otherwise */
+.dashboard-native-container .twsvg .twfall { fill:none; stroke:#8fe9ff; stroke-width:1.6; stroke-linecap:round; opacity:0; pointer-events:none }
+.dashboard-native-container .twsvg .equip[data-run="on"] .twfall { opacity:.95; animation:twfall 1.1s linear infinite }
+@keyframes twfall { to { stroke-dashoffset:var(--twp) } }
 /* fans and pumps turn only while their own run status is on */
 .dashboard-native-container .twsvg .rotor[data-spin="on"] { animation:twspin 1.6s linear infinite }
 @keyframes twspin { to { transform:rotate(360deg) } }
 /* nothing moves on a faded floor, in a hidden browser tab */
-.dashboard-native-container .twsvg.paused .flow, .dashboard-native-container .twsvg.paused .rotor,
-.dashboard-native-container .twsvg[data-level="RF"] .tw-level:not([data-level="RF"]) :is(.flow,.rotor),
-.dashboard-native-container .twsvg[data-level="L3"] .tw-level:not([data-level="L3"]) :is(.flow,.rotor),
-.dashboard-native-container .twsvg[data-level="L2"] .tw-level:not([data-level="L2"]) :is(.flow,.rotor),
-.dashboard-native-container .twsvg[data-level="L1"] .tw-level:not([data-level="L1"]) :is(.flow,.rotor) { animation-play-state:paused }
+.dashboard-native-container .twsvg.paused .flow, .dashboard-native-container .twsvg.paused .rotor, .dashboard-native-container .twsvg.paused .twfall,
+.dashboard-native-container .twsvg[data-level="RF"] .tw-level:not([data-level="RF"]) :is(.flow,.rotor,.twfall),
+.dashboard-native-container .twsvg[data-level="L3"] .tw-level:not([data-level="L3"]) :is(.flow,.rotor,.twfall),
+.dashboard-native-container .twsvg[data-level="L2"] .tw-level:not([data-level="L2"]) :is(.flow,.rotor,.twfall),
+.dashboard-native-container .twsvg[data-level="L1"] .tw-level:not([data-level="L1"]) :is(.flow,.rotor,.twfall) { animation-play-state:paused }
 /* right sidebar: Alarms and Equipment tabs */
 .dashboard-native-container .twside { display:flex; flex-direction:column; padding:0 }
 .dashboard-native-container .twtabs { flex:none; display:flex; border-block-end:1px solid var(--bd2); position:sticky; top:0; background:var(--s1); z-index:1 }
@@ -17838,8 +17877,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   .dashboard-native-container .twsvg .tw-level { transition:none }
   .dashboard-native-container .twsvg .pipe[data-flow="measured"] .flow { animation:none; stroke-dasharray:none; opacity:.85 }
   .dashboard-native-container .twsvg .pipe[data-flow="running"] .flow { animation:none; stroke-dasharray:none; opacity:.6 }
+  .dashboard-native-container .twsvg .pipe[data-layer="cw"][data-flow="running"] .flow { animation:none; opacity:0 }
   .dashboard-native-container .twsvg :is(.k-pipe, .k-cable)[data-flow] .flow { opacity:0 }   /* still: the dark breaks would be a solid dark line; the bright core says it flows */
   .dashboard-native-container .twsvg .rotor[data-spin="on"] { animation:none }
+  .dashboard-native-container .twsvg .equip[data-run="on"] .twfall { animation:none; opacity:0 }
 }
 
 /* Schematic: the supply-air cone under a running ceiling unit, room-temperature floor patches, the Work orders tab */
@@ -17872,3 +17913,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container[data-nav="min"] #ekonav > div { position:relative }
 .dashboard-native-container[data-nav="min"] .nsubs { position:fixed; inset-inline-start:calc(var(--navw) + 4px); z-index:50; min-width:190px; padding:6px; gap:1px;
   background:var(--chrome-bg); border:1px solid var(--chrome-edge); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.25) }
+
+/* Energy Performance card: status word and comparison; long labels wrap inside the card. */
+.dashboard-native-container .scrow.epw { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-width:0 }
+.dashboard-native-container .ovkcap.epword { max-width:100%; overflow-wrap:anywhere }

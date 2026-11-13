@@ -388,6 +388,7 @@
     return list.filter(function (b) { return b && b.name && b.liveKey; }).map(function (b, i) {
       return { name: String(b.name), live: String(b.liveKey), his: b.historyKey ? String(b.historyKey) : null,
         point: b.point ? String(b.point) : '',
+        base: b.baselineKey ? String(b.baselineKey) : '',
         pmu: b.meter ? String(b.meter) : null, hue: HUES[i % HUES.length] };
     });
   })();
@@ -399,7 +400,7 @@
     if (!list || !list.length) return null;
     return list.filter(function (m) { return m && m.name; }).map(function (m) {
       return { name: String(m.name), equip: String(m.equip || ""), his: m.his ? String(m.his) : null,
-        point: m.point ? String(m.point) : '', main: m.main === true };
+        point: m.point ? String(m.point) : '', base: m.baselineKey ? String(m.baselineKey) : '', main: m.main === true };
     });
   }
   /* Whose board ↔ meter links to trust: the project's configured ones, else Marsa Al Arab's own */
@@ -482,7 +483,7 @@
     own(['total_gas'], site.metrics, ['gasTodayM3']);
     own(['current_month'], el, ['mtdKwh']);
     own(['energy_performance'], el, ['performancePct']);
-    own(['after_hours_deviation', 'energy_performance'], el, ['overnightDeviationPct']);
+    own(['after_hours_deviation'], el, ['overnightDeviationPct']);
     own(['kpi_after_hours_ratio'], el, ['overnightWordEn', 'overnightWordAr']);
     hold(el, ['overnightTone'], mapsKey(p, 'kpi_after_hours_ratio'));
     hold(site.metrics, ['energyTodayKwh', 'energyTodayMwh'], todayLive);
@@ -602,13 +603,24 @@
     var perf = asNum(p.energy_performance);
     if (perf != null && perf >= 0 && perf <= 500) {
       set(el, "performancePct", trunc1(perf));
-    } else {
+    } else if (el) {
       el.performancePct = null;
+    }
+    /* The card's status word comes from the latest FIN reading alone (EKO_ENERGY_PERF.status); no reading, no status */
+    var perfStatus = el && window.EKO_ENERGY_PERF ? window.EKO_ENERGY_PERF.status(el.performancePct) : null;
+    if (el) {
+      var perfState = !mapsKey(p, 'energy_performance') ? 'unmapped' : el.performancePct == null ? 'unavailable' : 'ok';
+      if (el.perfState !== perfState || el.perfWordEn !== (perfStatus ? perfStatus.en : null)) changed = true;
+      el.perfState = perfState;
+      el.perfWordEn = perfStatus ? perfStatus.en : null;
+      el.perfWordAr = perfStatus ? perfStatus.ar : null;
+      el.perfStatus = perfStatus;
     }
 
     // Wire live endpoints to Energy Landing summary cards
     if (el) {
-      var rawOvernight = asNum(p.after_hours_deviation != null ? p.after_hours_deviation : p.energy_performance);
+      // only its own point: Energy Performance is a different KPI and must not stand in for it
+      var rawOvernight = asNum(p.after_hours_deviation);
       var rawEnDev = asNum(p.energy_deviation);
       var overnight = rawOvernight;
       var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
@@ -782,29 +794,10 @@
         }
       }
 
-      var enSpark = extractDaily("Hourly_Energy_Consumption_his");
       var wtSpark = extractDaily("Total_Water_Consumption_his");
       if (site.summary) { applySparkAndDelta(summaryRow(site, "water"), wtSpark); changed = true; }
       var gsSpark = extractDaily("Total_Gas_Consumption_his");
       if (site.summary) { applySparkAndDelta(summaryRow(site, "gas"), gsSpark); changed = true; }
-
-      if (el && enSpark.length > 0) {
-        set(el, "perfSpark", enSpark);
-        if (enSpark.length >= 2) {
-          var last = enSpark[enSpark.length - 1];
-          var prevSum = 0;
-          for (var i = 0; i < enSpark.length - 1; i++) prevSum += enSpark[i];
-          var typical = prevSum / (enSpark.length - 1);
-          if (typical > 0) {
-            var pct = Math.round(((last - typical) / typical) * 100);
-            var sign = pct > 0 ? "+" : "";
-            set(el, "perfDeltaEn", sign + pct + "% vs 7d avg");
-            set(el, "perfDeltaAr", sign + pct + "% عن متوسط 7 أيام");
-            set(el, "perfWordEn", pct <= 5 ? "Excellent" : "Check Load");
-            set(el, "perfWordAr", pct <= 5 ? "ممتاز" : "فحص الحمل");
-          }
-        }
-      }
 
       var MONTH_I = {
         january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
@@ -827,6 +820,25 @@
         }
       })();
       var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+      /* Energy Performance: the previous 7 days from its own FIN history point (Energy_Performance_his), compared with the live reading
+         (EKO_ENERGY_PERF.compare falls back from 7 days to the previous day to the latest reading).
+         Never the energy-consumption history, and nothing is filled in: a project that maps no history gets no comparison. */
+      if (el && window.EKO_ENERGY_PERF) {
+        var EP = window.EKO_ENERGY_PERF;
+        var epNow = EP.localNow(siteTimezone());
+        var epMapped = historyHas(p, 'Energy_Performance_his');
+        var epH = EP.history(flattenHist(p.power_history.Energy_Performance_his).map(function (r) {
+          return { t: Date.UTC(r.y, r.m, r.d, r.h), v: r.val };
+        }), epNow);
+        var epCmp = EP.compare(el.performancePct, epH);
+        var epSig = [epMapped, epH.points.length, epH.points.length ? epH.points[epH.points.length - 1].t : '', epCmp && epCmp.mode, epCmp && epCmp.base, el.performancePct].join("|");
+        if (el.perfSig !== epSig) changed = true;
+        el.perfSig = epSig;
+        el.perfCmp = epMapped ? epCmp : null;
+        /* the card's mini line: the Energy Performance readings of the window, then the current one (it used to plot energy consumption) */
+        el.perfSpark = epMapped && epH.points.length && el.performancePct != null ? epH.points.map(function (q) { return q.v; }).concat(el.performancePct) : [];
+      }
 
       function flattenHist(hist) {
         var out = [];
@@ -1488,6 +1500,18 @@
         var same = prev && prev.length === boards.length && boards.every(function (b, i) {
           return prev[i] && prev[i][0] === b[0] && prev[i][1] === b[1];
         });
+        var bases = {};
+        list.forEach(function (b) {
+          if (!b.base) return;
+          var v = asNum(p[b.base]);
+          if (v != null) bases[b.name] = v;
+        });
+        (configuredMeters() || []).forEach(function (m) {
+          if (!m.base) return;
+          var mv = asNum(p[m.base]);
+          if (mv != null) bases[m.name] = mv;
+        });
+        site.power.baselines = bases;
         if (!same) {
           site.power.boards = boards;
           site.power.zones = list.map(function (b) { return b.name; });

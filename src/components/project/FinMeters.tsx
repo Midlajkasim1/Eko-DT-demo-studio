@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
-import { boardSuggestions, historyExpression, meterSuggestions, pointRefOf, pointTitle, pointViews, type PointView } from '@/lib/finMappingCatalog'
+import { baselineSuggestions, boardSuggestions, historyExpression, meterSuggestions, pointRefOf, pointTitle, pointViews, type PointView } from '@/lib/finMappingCatalog'
 import { Chips, PointPicker } from '@/components/project/FinPointMapping'
 import type { MeterLink } from '@/types'
 
@@ -13,9 +13,9 @@ interface MetersEditorProps {
   onChange: (meters: MeterLink[] | undefined) => void
 }
 
-interface Row { id: number; name: string; equip: string; point: string; history: string; main: boolean }
+interface Row { id: number; name: string; equip: string; point: string; history: string; baseline: string; main: boolean }
 
-const blank = (): Row => ({ id: newRowId(), name: '', equip: '', point: '', history: '', main: false })
+const blank = (): Row => ({ id: newRowId(), name: '', equip: '', point: '', history: '', baseline: '', main: false })
 
 const fold = (s: string) => s.trim().toLowerCase()
 
@@ -24,7 +24,7 @@ function metersFromRows(rows: Row[]): MeterLink[] | undefined {
   for (const r of rows) {
     const equip = r.equip.trim(), point = r.point.trim(), name = r.name.trim() || equip
     if (!name && !point) continue
-    out.push({ name, equip, ...(point ? { point } : {}), ...(point && r.history ? { history: r.history } : {}), ...(r.main ? { main: true } : {}) })
+    out.push({ name, equip, ...(point ? { point } : {}), ...(point && r.history ? { history: r.history } : {}), ...(r.baseline.trim() ? { baseline: r.baseline.trim() } : {}), ...(r.main ? { main: true } : {}) })
   }
   return out.length ? out : undefined
 }
@@ -32,13 +32,15 @@ function metersFromRows(rows: Row[]): MeterLink[] | undefined {
 /** Remount (change `key`) to load a new value. */
 export function MetersEditor({ value, points, prefix, onChange }: MetersEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => (value ?? []).map(m => ({
-    id: newRowId(), name: m.name ?? '', equip: m.equip ?? '', point: m.point ?? '', history: m.history ?? '', main: m.main === true,
+    id: newRowId(), name: m.name ?? '', equip: m.equip ?? '', point: m.point ?? '', history: m.history ?? '', baseline: m.baseline ?? '', main: m.main === true,
   })))
   const [open, setOpen] = useState<number | null>(null)
+  const [openBase, setOpenBase] = useState<number | null>(null)
   const views = useMemo(() => pointViews(points), [points])
   const byRef = useMemo(() => new Map(views.map(v => [v.ref, v])), [views])
   const equipNames = useMemo(() => [...new Set(views.map(v => v.equip).filter(Boolean))].sort(), [views])
   const found = useMemo(() => meterSuggestions(views, prefix), [views, prefix])
+  const baselines = useMemo(() => baselineSuggestions(views), [views])
 
   const commit = (next: Row[]) => {
     setRows(next)
@@ -65,6 +67,10 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
     const ref = pointRefOf(r.point)
     const view = ref ? byRef.get(ref) : undefined
     const isOpen = open === r.id
+    const baseOpen = openBase === r.id
+    const baseRef = pointRefOf(r.baseline)
+    const baseView = baseRef ? byRef.get(baseRef) : undefined
+    const baseOffer = baselines.filter(b => fold(b.name) === fold(r.name || r.equip) && b.view.ref !== baseRef)
     return (
       <div key={r.id} className="fpm-item" data-open={isOpen}>
         <div className="fpm-row">
@@ -95,6 +101,21 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
               <div className="fpm-warn fpm-misfit">FIN keeps no history for this point: the meter shows its live readings, with no chart.</div>
             )}
             {!r.point && <div className="fpm-sub">No energy point: live readings only.</div>}
+            <button type="button" className="fpm-pick" data-empty={!r.baseline} onClick={() => { setOpenBase(baseOpen ? null : r.id); setOpen(null) }}>
+              {baseView ? (
+                <><span className="fpm-pname">Expected · {pointTitle(baseView)}</span><Chips v={baseView} /></>
+              ) : r.baseline ? (
+                <code className="fpm-rawval">{r.baseline}</code>
+              ) : (
+                <span>Expected baseline, optional</span>
+              )}
+              <span className="fpm-caret" aria-hidden="true">▾</span>
+            </button>
+            {baseOffer.map(b => (
+              <button key={b.view.ref} type="button" className="fpm-use" onClick={() => edit(r.id, { baseline: b.view.ref })}>
+                + {b.name} baseline
+              </button>
+            ))}
           </div>
           <div className="fpm-side">
             <button type="button" className="fpm-x" title="Delete this meter" aria-label={`Delete meter ${i + 1}`}
@@ -110,6 +131,15 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
             current={r.point}
             onPick={text => { edit(r.id, pointPatch(text)); setOpen(null) }}
             onClose={() => setOpen(null)}
+          />
+        )}
+        {baseOpen && (
+          <PointPicker
+            block="live"
+            views={views}
+            current={r.baseline}
+            onPick={text => { edit(r.id, { baseline: pointRefOf(text) ?? text.trim() }); setOpenBase(null) }}
+            onClose={() => setOpenBase(null)}
           />
         )}
       </div>

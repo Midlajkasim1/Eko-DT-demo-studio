@@ -378,8 +378,6 @@ export interface ProjectApiSettings {
   finLivePoints?: Record<string, string>
   finEndpoints?: Record<string, string>
   finWorkorderExpr?: string
-  /** This project's own gate for critical-alarm notifications; absent = not configured (never enabled by default) */
-  notificationsCriticalAlarmsEnabled?: boolean
   finMeterProfile?: FinMeterProfile
   finSeverityBands?: FinSeverityBands
   finEquipmentClasses?: FinEquipmentClasses
@@ -436,6 +434,10 @@ export interface PowerBoard {
   point?: string
   /** The hisRead query for that point, read under historyKey */
   history?: string
+  /** The expected kWh point, such as BaselineHVAC. Its current reading is the comparison. */
+  baseline?: string
+  /** Live readings key the baseline is polled under */
+  baselineKey?: string
 }
 
 export interface MeterLink {
@@ -444,6 +446,8 @@ export interface MeterLink {
   /** Its energy point, p:{project}:r:… */
   point?: string
   history?: string
+  /** Expected kWh, such as BaselineHVAC. The current reading is the baseline. */
+  baseline?: string
   main?: boolean
 }
 
