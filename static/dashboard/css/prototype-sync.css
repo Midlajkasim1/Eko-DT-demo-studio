@@ -2273,7 +2273,9 @@
 .dashboard-native-container .angrid39{align-items:stretch}
 .dashboard-native-container .angrid39 > .col{min-height:100%; min-width:0}
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
-.dashboard-native-container .anch39 .chplot39{overflow:hidden}
+.dashboard-native-container .pwarea[data-pg="anom"] .pwwidget:has(.anch39){overflow:visible}
+.dashboard-native-container .anch39 .chplot39{overflow:visible}
+.dashboard-native-container .anch39 .chplot39 > svg{overflow:hidden}
 .dashboard-native-container .anomslide{position:relative; height:22px; margin:6px 0 2px 28px}
 .dashboard-native-container .anomslide::before{content:""; position:absolute; z-index:0; left:0; right:0; top:9px; height:4px; border-radius:2px; background:var(--bd2)}
 .dashboard-native-container .anomslide input[type=range]{position:absolute; left:0; width:100%; margin:0; pointer-events:none; background:transparent; appearance:none; height:22px; z-index:2}
