@@ -356,6 +356,7 @@ window.EKO_A = (function(){
   }
   let lastEvidence = null;
   let lastTod = null;
+  const ANOM_RANGES = ['24h','7d','30d','6M'];
   function evidenceWindow(series, E){
     const n = series.vals.length;
     const range = E.state.anomRange || '24h';
@@ -367,15 +368,8 @@ window.EKO_A = (function(){
   }
   function windowLabels(keys, fallback){
     if(!keys || !keys.length) return fallback;
-    const n = keys.length;
-    return keys.map((k, i) => {
-      if(n <= 16) return k.head || k.lab || '';
-      if(i === 0 || i === n - 1) return k.head || k.title || '';
-      if(k.d === 1) return k.head || '';
-      if(k.h != null && k.h % 6 === 0) return k.head || '';
-      if(k.h == null && k.d != null && k.d % 5 === 0) return k.head || String(k.d);
-      return '';
-    });
+    if(keys.length > 16) return keys.map(k => k.lab || '');
+    return keys.map(k => k.head || k.lab || '');
   }
   function evidenceSlice(series, from, to){
     const keys = (series.keys || []).slice(from, to + 1);
@@ -422,11 +416,11 @@ window.EKO_A = (function(){
     const ids = (pmus || []).map(u => u.id);
     const want = pmuIds && pmuIds.length ? pmuIds : ids;
     const all = (power && power.pmuFlats) || {};
-    const flats = [];
+    const series = [];
     want.forEach(id => {
       const meter = (pmus || []).find(x => x.id === id);
       const flat = all[id] || (meter && meter.boardMeter && all[meter.boardMeter]) || [];
-      (flat || []).forEach(p => flats.push(p));
+      if(flat && flat.length) series.push(flat);
     });
     const now = anomNow();
     const end = new Date(now.y, now.m, now.d, now.h);
@@ -454,18 +448,29 @@ window.EKO_A = (function(){
       const t = new Date(p.y, p.m, p.d, p.h || 0).getTime();
       return t >= a.getTime() && t <= b.getTime();
     };
-    const avg = (from, to, a, b) => {
+    const meterMean = (flat, take) => {
       let s = 0, n = 0;
-      flats.forEach(p => {
-        if(p.h == null || p.h < from || p.h >= to) return;
-        if(daySet && daySet.indexOf(wd(p)) < 0) return;
-        if(!inWin(p, a, b)) return;
+      (flat || []).forEach(p => {
+        if(!take(p)) return;
         if(p.val == null || !isFinite(Number(p.val))) return;
         s += Number(p.val);
         n += 1;
       });
       return n ? s / n : null;
     };
+    const sumMeters = take => {
+      let s = 0, n = 0;
+      series.forEach(flat => {
+        const v = meterMean(flat, take);
+        if(v != null){ s += v; n += 1; }
+      });
+      return n ? s : null;
+    };
+    const avg = (from, to, a, b) => sumMeters(p => {
+      if(p.h == null || p.h < from || p.h >= to) return false;
+      if(daySet && daySet.indexOf(wd(p)) < 0) return false;
+      return inWin(p, a, b);
+    });
     const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const slotList = (a, b) => {
       const out = [];
@@ -488,22 +493,13 @@ window.EKO_A = (function(){
       }
       return out;
     };
-    const slotAvg = (slot, from, to) => {
-      let s = 0, n = 0;
-      flats.forEach(p => {
-        if(daySet && daySet.indexOf(wd(p)) < 0) return;
-        if(p.h == null || p.h < from || p.h >= to) return;
-        if(slot.h != null){
-          if(p.y !== slot.y || p.m !== slot.m || p.d !== slot.d || p.h !== slot.h) return;
-        } else if(slot.d != null){
-          if(p.y !== slot.y || p.m !== slot.m || p.d !== slot.d) return;
-        } else if(p.y !== slot.y || p.m !== slot.m) return;
-        if(p.val == null || !isFinite(Number(p.val))) return;
-        s += Number(p.val);
-        n += 1;
-      });
-      return n ? s / n : null;
-    };
+    const slotAvg = (slot, from, to) => sumMeters(p => {
+      if(daySet && daySet.indexOf(wd(p)) < 0) return false;
+      if(p.h == null || p.h < from || p.h >= to) return false;
+      if(slot.h != null) return p.y === slot.y && p.m === slot.m && p.d === slot.d && p.h === slot.h;
+      if(slot.d != null) return p.y === slot.y && p.m === slot.m && p.d === slot.d;
+      return p.y === slot.y && p.m === slot.m;
+    });
     const toSlot = k => ({ y: k.y, m: k.m, d: k.d, h: k.h, lab: k.head || k.lab || (k.d != null ? String(k.d) : '') });
     const curSlots = visibleKeys && visibleKeys.length ? visibleKeys.map(toSlot) : slotList(cur0, cur1);
     const prevSlots = visibleKeys ? (prevKeys || []).map(toSlot) : slotList(prev0, prev1);
@@ -546,7 +542,14 @@ window.EKO_A = (function(){
     });
     const chrome2 = tileCtl(E, E.t('anomEvidence'), '');
     const days = ['dayMonday','dayTuesday','dayWednesday','dayThursday','dayFriday','daySaturday','daySunday'];
-    const range = E.state.anomRange || '24h';
+    let range = E.state.anomRange;
+    if(ANOM_RANGES.indexOf(range) < 0){
+      range = '24h';
+      E.state.anomRange = range;
+      E.state.anomFrom = null;
+      E.state.anomTo = null;
+      E.state.anomWinRange = null;
+    }
     const daySel = E.state.anomDays || [];
     const pmuSel = E.state.anomPmus || [];
     const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
@@ -572,7 +575,7 @@ window.EKO_A = (function(){
       : E.t('showingAllDP');
     const evidence = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
-        <span class="segbox row msA">${['24h','7d','30d','6M','1Y'].map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
+        <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
       <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
       <div class="fcap">${esc(evCap)}</div>
