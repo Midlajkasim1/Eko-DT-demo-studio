@@ -2034,9 +2034,14 @@
     if(ev.target.matches && ev.target.matches('.anomfrom, .anomto')){
       const box = ev.target.closest('.anomslide');
       if(!box) return;
-      let from = +box.querySelector('.anomfrom').value;
-      let to = +box.querySelector('.anomto').value;
-      if(from > to){ const swap = from; from = to; to = swap; }
+      const fromEl = box.querySelector('.anomfrom');
+      const toEl = box.querySelector('.anomto');
+      const max = +fromEl.max;
+      let from = +fromEl.value;
+      let to = +toEl.value;
+      if(ev.target === fromEl && from > to - 1){ from = Math.max(0, to - 1); fromEl.value = String(from); }
+      if(ev.target === toEl && to < from + 1){ to = Math.min(max, from + 1); toEl.value = String(to); }
+      ev.target.style.zIndex = '3';
       E.state.anomFrom = from;
       E.state.anomTo = to;
       E.state.anomWinRange = E.state.anomRange || '24h';

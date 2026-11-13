@@ -2275,7 +2275,8 @@
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
 .dashboard-native-container .anch39 .chplot39{overflow:hidden}
 .dashboard-native-container .anomslide{position:relative; height:22px; margin:6px 0 2px 28px}
-.dashboard-native-container .anomslide input[type=range]{position:absolute; left:0; width:100%; margin:0; pointer-events:none; background:transparent; appearance:none; height:22px}
+.dashboard-native-container .anomslide input[type=range]{position:absolute; left:0; width:100%; margin:0; pointer-events:none; background:transparent; appearance:none; height:22px; z-index:1}
+.dashboard-native-container .anomslide .anomto{z-index:2}
 .dashboard-native-container .anomslide input[type=range]::-webkit-slider-runnable-track{height:4px; background:var(--bd2); border-radius:2px}
 .dashboard-native-container .anomslide input[type=range]::-webkit-slider-thumb{pointer-events:auto; appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:var(--acc); cursor:ew-resize}
 .dashboard-native-container .anomslide input[type=range]::-moz-range-track{height:4px; background:var(--bd2); border-radius:2px}

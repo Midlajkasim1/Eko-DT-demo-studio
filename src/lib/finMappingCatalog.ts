@@ -266,6 +266,22 @@ export function boardSuggestions(views: PointView[]): { name: string; view: Poin
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 }
 
+/** A current kWh point named BaselineHVAC, BaselineLighting, BaselineSmallPower, or BaselineHourlyEC. */
+export function baselineSuggestions(views: PointView[]): { name: string; view: PointView }[] {
+  const out: { name: string; view: PointView }[] = []
+  for (const v of views) {
+    if (v.kind && v.kind !== 'Number') continue
+    const compact = v.point.replace(/[\s_]+/g, '')
+    const matched = /^Baseline(.+)$/i.exec(compact)
+    if (!matched) continue
+    const raw = matched[1].replace(/energy$/i, '')
+    const part = raw.replace(/^hourly/i, '')
+    const name = !part || /^ec$/i.test(part) ? 'Energy' : boardName(part)
+    out.push({ name, view: v })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+
 /* ------------------------------------------------------------------ CSV */
 
 export function toCsv(rows: string[][]): string {

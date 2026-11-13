@@ -90,20 +90,21 @@ export function isTimeZone(tz: string): boolean {
 }
 
 /** A board as typed in the editor: every field text, possibly blank. With `point`, the keys are made from the name. */
-export interface PowerBoardRow { name: string; liveKey: string; historyKey: string; meter: string; point: string; history: string }
+export interface PowerBoardRow { name: string; liveKey: string; historyKey: string; meter: string; point: string; history: string; baseline: string }
 
 /** The boards to save: trimmed, wholly blank rows dropped, optional fields left out when empty.
  *  undefined when no board is left, so the project falls back to the built-in boards. */
 export function powerBoardsFromRows(rows: PowerBoardRow[]): PowerBoard[] | undefined {
   const out: PowerBoard[] = []
   for (const row of rows) {
-    const r = { name: row.name.trim(), liveKey: row.liveKey.trim(), historyKey: row.historyKey.trim(), meter: row.meter.trim(), point: row.point.trim(), history: row.history.trim() }
-    if (!r.name && !r.liveKey && !r.historyKey && !r.meter && !r.point) continue
+    const r = { name: row.name.trim(), liveKey: row.liveKey.trim(), historyKey: row.historyKey.trim(), meter: row.meter.trim(), point: row.point.trim(), history: row.history.trim(), baseline: row.baseline.trim() }
+    if (!r.name && !r.liveKey && !r.historyKey && !r.meter && !r.point && !r.baseline) continue
+    const base = r.baseline ? { baseline: r.baseline, baselineKey: `${boardKey(r.name || 'board')}_base` } : {}
     if (r.point) {
       const key = boardKey(r.name)
-      out.push({ name: r.name, liveKey: key, point: r.point, ...(r.history ? { historyKey: `${key}_his`, history: r.history } : {}), ...(r.meter ? { meter: r.meter } : {}) })
+      out.push({ name: r.name, liveKey: key, point: r.point, ...(r.history ? { historyKey: `${key}_his`, history: r.history } : {}), ...(r.meter ? { meter: r.meter } : {}), ...base, ...(r.baseline ? { baselineKey: `${key}_base` } : {}) })
     } else {
-      out.push({ name: r.name, liveKey: r.liveKey, ...(r.historyKey ? { historyKey: r.historyKey } : {}), ...(r.meter ? { meter: r.meter } : {}) })
+      out.push({ name: r.name, liveKey: r.liveKey, ...(r.historyKey ? { historyKey: r.historyKey } : {}), ...(r.meter ? { meter: r.meter } : {}), ...base })
     }
   }
   return out.length ? out : undefined
@@ -112,7 +113,7 @@ export function powerBoardsFromRows(rows: PowerBoardRow[]): PowerBoard[] | undef
 export function powerBoardRows(boards: PowerBoard[] | undefined): PowerBoardRow[] {
   return (boards ?? []).map(b => ({
     name: b.name ?? '', liveKey: b.point ? '' : b.liveKey ?? '', historyKey: b.point ? '' : b.historyKey ?? '',
-    meter: b.meter ?? '', point: b.point ?? '', history: b.history ?? '',
+    meter: b.meter ?? '', point: b.point ?? '', history: b.history ?? '', baseline: b.baseline ?? '',
   }))
 }
 
@@ -127,6 +128,7 @@ export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string,
     if (!b.point || !b.liveKey) continue
     live = { ...(live ?? {}), [b.liveKey]: b.point }
     if (b.history && b.historyKey) history = { ...(history ?? {}), [b.historyKey]: b.history }
+    if (b.baseline && b.baselineKey) live = { ...(live ?? {}), [b.baselineKey]: b.baseline }
   }
   for (const m of s.finMeters ?? []) {
     const expr = m.history || (m.point ? historyExpression(m.point) : '')
@@ -182,6 +184,7 @@ export function powerBoardsProblem(
       if (keysSeen.has(b.liveKey)) return `${at}: the name is too close to another board's.`
       keysSeen.add(b.liveKey)
       if (b.history && !isStandardHistory(b.history)) return `${at}: its chart history is not a history query for one point.`
+      if (b.baseline && !normalizeRef(b.baseline)) return `${at}: the expected point is not a FIN point ID.`
     } else {
       if (!b.liveKey) return `${at}: choose its FIN point.`
       if (!keys.live.includes(b.liveKey)) return `${at}: "${b.liveKey}" is not a key of this project's Live readings.`

@@ -1379,6 +1379,7 @@ window.EKO_I18N.en = {
   "anomTod": "TIME-OF-DAY DEVIATION",
   "anomTodCap": "today vs expected · %",
   "anomTodCapLive": "average vs previous period · %",
+  "anomTodCapBase": "vs energy baseline · %",
   "anomTodLive": "each band is its average kWh against the same band in the previous period",
   "anomTodFoot": "shade encodes deviation size; cells more than 20% above expected carry an amber outline",
   "fcstPeakDay": "FORECAST PEAK DAY",

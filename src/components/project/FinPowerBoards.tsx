@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { powerBoardRows, powerBoardsFromRows, type PowerBoardRow } from '@/lib/finSettings'
-import { boardSuggestions, historyExpression, pointRefOf, pointTitle, pointViews } from '@/lib/finMappingCatalog'
+import { baselineSuggestions, boardSuggestions, historyExpression, pointRefOf, pointTitle, pointViews } from '@/lib/finMappingCatalog'
 import { Chips, PointPicker } from '@/components/project/FinPointMapping'
 import type { PowerBoard } from '@/types'
 
@@ -15,15 +15,17 @@ interface PowerBoardsEditorProps {
 
 type Row = PowerBoardRow & { id: number }
 
-const blank = (): Row => ({ id: newRowId(), name: '', liveKey: '', historyKey: '', meter: '', point: '', history: '' })
+const blank = (): Row => ({ id: newRowId(), name: '', liveKey: '', historyKey: '', meter: '', point: '', history: '', baseline: '' })
 
 /** One board per row: its name and its FIN point. Remount (change `key`) to load a new value. */
 export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => powerBoardRows(value).map(r => ({ ...r, id: newRowId() })))
   const [open, setOpen] = useState<number | null>(null)
+  const [openBase, setOpenBase] = useState<number | null>(null)
   const views = useMemo(() => pointViews(points), [points])
   const byRef = useMemo(() => new Map(views.map(v => [v.ref, v])), [views])
   const suggestions = useMemo(() => boardSuggestions(views), [views])
+  const baselines = useMemo(() => baselineSuggestions(views), [views])
 
   const commit = (next: Row[]) => {
     setRows(next)
@@ -45,7 +47,12 @@ export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditor
   const row = (r: Row, i: number) => {
     const ref = pointRefOf(r.point)
     const view = ref ? byRef.get(ref) : undefined
+    const baseRef = pointRefOf(r.baseline)
+    const baseView = baseRef ? byRef.get(baseRef) : undefined
     const isOpen = open === r.id
+    const baseOpen = openBase === r.id
+    const fold = (s: string) => s.trim().toLowerCase()
+    const baseOffer = baselines.filter(b => fold(b.name) === fold(r.name) && pointRefOf(r.baseline) !== b.view.ref)
     return (
       <div key={r.id} className="fpm-item" data-open={isOpen}>
         <div className="fpm-row">
@@ -81,6 +88,21 @@ export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditor
                 Reads Live readings key <code>{r.liveKey}</code>{r.historyKey && <> and Chart history key <code>{r.historyKey}</code></>}
               </div>
             )}
+            <button type="button" className="fpm-pick" data-empty={!r.baseline} onClick={() => { setOpenBase(baseOpen ? null : r.id); setOpen(null) }}>
+              {baseView ? (
+                <><span className="fpm-pname">Expected · {pointTitle(baseView)}</span><Chips v={baseView} /></>
+              ) : r.baseline ? (
+                <code className="fpm-rawval">{r.baseline}</code>
+              ) : (
+                <span>Expected baseline, optional</span>
+              )}
+              <span className="fpm-caret" aria-hidden="true">▾</span>
+            </button>
+            {baseOffer.map(b => (
+              <button key={b.view.ref} type="button" className="fpm-use" onClick={() => edit(r.id, { baseline: b.view.ref })}>
+                + {b.name} baseline
+              </button>
+            ))}
           </div>
           <div className="fpm-side">
             <button type="button" className="fpm-x" title="Delete this board" aria-label={`Delete board ${i + 1}`}
@@ -96,6 +118,15 @@ export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditor
             current={r.point}
             onPick={text => { edit(r.id, pointPatch(text)); setOpen(null) }}
             onClose={() => setOpen(null)}
+          />
+        )}
+        {baseOpen && (
+          <PointPicker
+            block="live"
+            views={views}
+            current={r.baseline}
+            onPick={text => { edit(r.id, { baseline: pointRefOf(text) ?? text.trim() }); setOpenBase(null) }}
+            onClose={() => setOpenBase(null)}
           />
         )}
       </div>

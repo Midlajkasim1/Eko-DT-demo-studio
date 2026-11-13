@@ -989,7 +989,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
               <MappingSection
                 title="Power Boards"
-                hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
+                hint="The boards on Energy › Consumption. Choose each board's energy point, and its Baseline point when FIN has one. The baseline's current kWh is the expected value."
                 hasValue={!!settings.finPowerBoards?.length}
                 unsetText="No boards for this project yet. Add them here. The sample boards stay until you do."
                 error={boardsError ?? undefined}

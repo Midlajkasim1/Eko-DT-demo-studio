@@ -436,6 +436,10 @@ export interface PowerBoard {
   point?: string
   /** The hisRead query for that point, read under historyKey */
   history?: string
+  /** The expected kWh point, such as BaselineHVAC. Its current reading is the comparison. */
+  baseline?: string
+  /** Live readings key the baseline is polled under */
+  baselineKey?: string
 }
 
 export interface MeterLink {

@@ -388,6 +388,7 @@
     return list.filter(function (b) { return b && b.name && b.liveKey; }).map(function (b, i) {
       return { name: String(b.name), live: String(b.liveKey), his: b.historyKey ? String(b.historyKey) : null,
         point: b.point ? String(b.point) : '',
+        base: b.baselineKey ? String(b.baselineKey) : '',
         pmu: b.meter ? String(b.meter) : null, hue: HUES[i % HUES.length] };
     });
   })();
@@ -1488,6 +1489,13 @@
         var same = prev && prev.length === boards.length && boards.every(function (b, i) {
           return prev[i] && prev[i][0] === b[0] && prev[i][1] === b[1];
         });
+        var bases = {};
+        list.forEach(function (b) {
+          if (!b.base) return;
+          var v = asNum(p[b.base]);
+          if (v != null) bases[b.name] = v;
+        });
+        site.power.baselines = bases;
         if (!same) {
           site.power.boards = boards;
           site.power.zones = list.map(function (b) { return b.name; });
