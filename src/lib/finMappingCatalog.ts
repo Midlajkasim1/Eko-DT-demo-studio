@@ -211,6 +211,7 @@ export function findPointByName(text: string, views: PointView[]): PointView | n
 export const boardKey = (name: string) => 'board_' + (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'unnamed')
 
 export const meterHistoryKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_his'
+export const meterBaselineKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_base'
 
 const ENERGY_UNITS = ['kWh', 'MWh', 'Wh']
 

@@ -448,6 +448,8 @@ export interface MeterLink {
   /** Its energy point, p:{project}:r:… */
   point?: string
   history?: string
+  /** Expected kWh, such as BaselineHVAC. The current reading is the baseline. */
+  baseline?: string
   main?: boolean
 }
 

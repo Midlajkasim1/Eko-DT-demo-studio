@@ -20,6 +20,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  metersProblem,
   powerBoardsProblem,
   DEFAULT_CURRENCY,
   isTimeZone,
@@ -495,6 +496,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     return problem
   }
   const boardsError = boardsCheck(schema, schemaLoaded)
+  const metersError = metersProblem(settings.finMeters)
   // isFin only decides FIN-specific side effects below; every settings tab is for every project
   const isFin = !!currentProject.isFinProject
   // Validation reads the FIN project the backend session serves. A project picked here but not
@@ -591,6 +593,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         setSaveError(`Not saved. ${problem}`)
         return
       }
+    }
+    const meterProblem = metersProblem(settings.finMeters)
+    if (meterProblem) {
+      setActiveTab('data')
+      setSaveError(`Not saved. ${meterProblem}`)
+      return
     }
     if (docsError) {
       setActiveTab('data')
@@ -989,7 +997,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
               <MappingSection
                 title="Power Boards"
-                hint="The boards on Energy › Consumption. Choose each board's energy point, and its Baseline point when FIN has one. The baseline's current kWh is the expected value."
+                hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
                 hasValue={!!settings.finPowerBoards?.length}
                 unsetText="No boards for this project yet. Add them here. The sample boards stay until you do."
                 error={boardsError ?? undefined}
@@ -1005,9 +1013,10 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
               <MappingSection
                 title="Meters"
-                hint="The meters on Energy › Anomalies, in this order. From FIN offers electrical meters and hourly energy points such as HourlyHvacEnergy. Add one, then Save Settings. The chart reads that point's history."
+                hint="The meters on Energy › Anomalies. Choose the energy point, and the Baseline point (BaselineHVAC and the others) as the expected kWh. The percent is (actual − baseline) / baseline."
                 hasValue={!!settings.finMeters?.length}
                 unsetText="No meters set. Anomalies lists every meter FIN reports. It leads with the meters named in Power Boards (Meter), or with all of them when no board names one."
+                error={metersError ?? undefined}
                 onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
               >
                 <div className="ds-field">

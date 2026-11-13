@@ -1,5 +1,5 @@
 import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
-import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
+import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 
@@ -128,11 +128,11 @@ export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string,
     if (!b.point || !b.liveKey) continue
     live = { ...(live ?? {}), [b.liveKey]: b.point }
     if (b.history && b.historyKey) history = { ...(history ?? {}), [b.historyKey]: b.history }
-    if (b.baseline && b.baselineKey) live = { ...(live ?? {}), [b.baselineKey]: b.baseline }
   }
   for (const m of s.finMeters ?? []) {
     const expr = m.history || (m.point ? historyExpression(m.point) : '')
     if (m.name && expr) history = { ...(history ?? {}), [meterHistoryKey(m.name)]: expr }
+    if (m.name && m.baseline) live = { ...(live ?? {}), [meterBaselineKey(m.name)]: m.baseline }
   }
   return { live, history }
 }
@@ -198,6 +198,17 @@ export function powerBoardsProblem(
   return null
 }
 
+/** The first problem with a meter's expected point, or null when the meters can be saved */
+export function metersProblem(meters: MeterLink[] | undefined): string | null {
+  for (const [i, m] of (meters ?? []).entries()) {
+    if (m.baseline && !normalizeRef(m.baseline)) {
+      const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
+      return `${at}: the expected point is not a FIN point ID.`
+    }
+  }
+  return null
+}
+
 /** The currency shown with costs when a project sets none: every site so far is in the UAE */
 export const DEFAULT_CURRENCY = 'AED'
 
@@ -236,7 +247,7 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
     /* the project's own meters; null = every meter FIN reports */
     meters: Array.isArray(s.finMeters) && s.finMeters.length
-      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', main: m.main === true }))
+      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', baselineKey: m.baseline ? meterBaselineKey(m.name) : '', main: m.main === true }))
       : null,
     anomalyAllMeters: s.anomalyAllMeters === true,
     energyFromHourly: s.energyFromHourly === true,

@@ -400,7 +400,7 @@
     if (!list || !list.length) return null;
     return list.filter(function (m) { return m && m.name; }).map(function (m) {
       return { name: String(m.name), equip: String(m.equip || ""), his: m.his ? String(m.his) : null,
-        point: m.point ? String(m.point) : '', main: m.main === true };
+        point: m.point ? String(m.point) : '', base: m.baselineKey ? String(m.baselineKey) : '', main: m.main === true };
     });
   }
   /* Whose board ↔ meter links to trust: the project's configured ones, else Marsa Al Arab's own */
@@ -1494,6 +1494,11 @@
           if (!b.base) return;
           var v = asNum(p[b.base]);
           if (v != null) bases[b.name] = v;
+        });
+        (configuredMeters() || []).forEach(function (m) {
+          if (!m.base) return;
+          var mv = asNum(p[m.base]);
+          if (mv != null) bases[m.name] = mv;
         });
         site.power.baselines = bases;
         if (!same) {
