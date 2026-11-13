@@ -320,13 +320,31 @@ window.EKO_C = (function(){
     const pts = hasSpark ? d.perfSpark.map((v,i2) => `${(i2/(d.perfSpark.length-1)*90).toFixed(1)},${(18-(v-mn)/span*14).toFixed(1)}`).join(' ') : '';
     const perfDelta = ar ? d.perfDeltaAr : d.perfDeltaEn;
     const perfWord  = ar ? d.perfWordAr  : d.perfWordEn;
+    /* Energy Performance, as data-map.js fills it from FIN (perfState set): the status word, the comparison and the mini line.
+       Without perfState (the sample data sets) the card keeps its mini line and word. */
+    const live = d.perfState != null, hasVal = d.performancePct != null;
+    const perfCard = () => {
+      const st = d.perfStatus, cmp = d.perfCmp;
+      const note = (txt, tone) => `<span class="ovkcap msA epword" data-tone="${tone || 't3'}">${esc(txt)}</span>`;
+      /* the comparison, hidden when there is none: the difference in points and in %, then which period it is against */
+      const sg = v => (v > 0 ? '+' : '') + v.toFixed(1);
+      const deltaTxt = cmp ? E.t('enPerfDelta', { d: sg(cmp.diff) }) + (cmp.pct != null ? ` (${sg(cmp.pct)}%)` : '') : '';
+      /* the original mini line (the readings, then the current one) with the difference beside it; the status word and the period under it */
+      return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${hasVal && st ? st.dot : 'mute'}"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+          <div class="ovkval"><span class="ovknum">${hasVal ? fmt(d.performancePct,1) : '--'}</span>${hasVal ? '<span class="ovkunit">%</span>' : ''}</div>
+          ${hasVal && hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
+            <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
+          ${cmp ? note(deltaTxt) : ''}</div>` : ''}
+          <div class="scrow epw">${hasVal ? (st ? note(ar ? st.ar : st.en, st.tone) : '') : note(E.t(d.perfState === 'unmapped' ? 'sumNotConf' : 'enPerfUnavail'))}
+            ${hasVal && cmp ? note(E.t('enPerfVs_' + cmp.mode)) : ''}</div></div>`;
+    };
     return summaryShell(E, E.t('energySummary'), '<div class="ovklist">'
-      + `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+      + (live ? perfCard() : `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
           <div class="ovkval"><span class="ovknum">${d.performancePct == null ? '--' : fmt(d.performancePct,1)}</span>${d.performancePct != null ? '<span class="ovkunit">%</span>' : ''}</div>
           ${hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
           ${perfDelta ? `<span class="ovkcap msA" data-tone="t3">${esc(perfDelta)}</span>` : ''}</div>` : ''}
-          ${perfWord ? `<div class="scrow"><span class="ovkcap msA" data-tone="pos">${esc(perfWord)}</span></div>` : ''}</div>`
+          ${perfWord ? `<div class="scrow"><span class="ovkcap msA" data-tone="pos">${esc(perfWord)}</span></div>` : ''}</div>`)
       + gaugeRow(E.t('enOvernight'), d.overnightDeviationPct, 100, '%', ar ? (d.overnightWordAr || '') : (d.overnightWordEn || ''), d.overnightTone || 'ok')
       + d.sumGauges.map(g2 => gaugeRow(ar?g2.labelAr:g2.labelEn, g2.val, g2.max, g2.u, ar?g2.wordAr:g2.wordEn, g2.tone)).join('')
       + (function () {
