@@ -630,7 +630,9 @@ window.EKO_A = (function(){
       </div>` : todRows.map(pp => `<div class="todrow39">
         <div class="todlab39"><span>${esc(ar?pp.ar:pp.en)}</span><i class="tMonoS">${esc(pp.range)}</i></div>
       </div>`).join('')}
-      <span class="ovkcap">${esc(todBase != null ? E.t('anomTodBaseLive') : (todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty')))}</span></article>`;
+      ${todBase != null
+        ? `<div class="todleg">${[['low','anomTodLegLow'],['ok','anomTodLegOk'],['high','anomTodLegHigh']].map(([b,k]) => `<span><i data-band="${b}"></i>${esc(E.t(k))}</span>`).join('')}</div>`
+        : `<span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span>`}</article>`;
     const rail = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomPmuT'))}</span>
         <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>

@@ -2303,3 +2303,8 @@
 .dashboard-native-container .todvals span[data-band="low"]{background:#3b82f6}
 .dashboard-native-container .todvals span[data-band="ok"]{background:#22c55e}
 .dashboard-native-container .todvals span[data-band="high"]{background:#ef4444}
+.dashboard-native-container .todleg{display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-block-start:10px; font-size:var(--txCapSz); color:var(--t2)}
+.dashboard-native-container .todleg i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-inline-end:6px; vertical-align:-2px}
+.dashboard-native-container .todleg i[data-band="low"]{background:#3b82f6}
+.dashboard-native-container .todleg i[data-band="ok"]{background:#22c55e}
+.dashboard-native-container .todleg i[data-band="high"]{background:#ef4444}
