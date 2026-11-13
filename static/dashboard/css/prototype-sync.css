@@ -2271,7 +2271,16 @@
 .dashboard-native-container .pwgrid.pg39{align-items:stretch}
 .dashboard-native-container .pwgrid.pg39 > .pwwidget{height:100%}
 .dashboard-native-container .angrid39{align-items:stretch}
-.dashboard-native-container .angrid39 > .col{min-height:100%}
+.dashboard-native-container .angrid39 > .col{min-height:100%; min-width:0}
+.dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
+.dashboard-native-container .anch39 .chplot39{overflow:hidden}
+.dashboard-native-container .anomslide{position:relative; height:22px; margin:6px 0 2px 28px}
+.dashboard-native-container .anomslide input[type=range]{position:absolute; left:0; width:100%; margin:0; pointer-events:none; background:transparent; appearance:none; height:22px}
+.dashboard-native-container .anomslide input[type=range]::-webkit-slider-runnable-track{height:4px; background:var(--bd2); border-radius:2px}
+.dashboard-native-container .anomslide input[type=range]::-webkit-slider-thumb{pointer-events:auto; appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:var(--acc); cursor:ew-resize}
+.dashboard-native-container .anomslide input[type=range]::-moz-range-track{height:4px; background:var(--bd2); border-radius:2px}
+.dashboard-native-container .anomslide input[type=range]::-moz-range-thumb{pointer-events:auto; width:14px; height:14px; border:0; border-radius:50%; background:var(--acc); cursor:ew-resize}
+.dashboard-native-container .anomfill{position:absolute; top:9px; height:4px; background:var(--acc); opacity:.45; border-radius:2px; pointer-events:none}
 .dashboard-native-container .angrid39 > .col > .pwwidget:last-child{flex:1 1 auto}
 .dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget{max-height:none; height:100%}
 /* Three rows stay in view. The fourth and the rest scroll. */
