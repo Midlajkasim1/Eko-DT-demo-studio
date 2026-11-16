@@ -6,7 +6,7 @@ import { removeLocation, updateLocation, setCamera, setCity, setZoomLimits } fro
 import { findCityRegion } from '@/data/regions'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
-import type { MapConfig, MapLocation, ProjectMeta } from '@/types'
+import type { MapConfig, MapLocation, MapTheme, ProjectMeta } from '@/types'
 
 /** Renders ship with the app per region, so per-project imagery authoring stays out of the way */
 const SHOW_RENDER_EDITOR = false
@@ -84,6 +84,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const enterLevel = useMapStore(s => s.enterLevel)
   const setPath = useMapStore(s => s.setPath)
   const chosenMode = useMapStore(s => s.mode)
+  const setTheme = useMapStore(s => s.setTheme)
 
   const saveMapConfig = useProjectStore(s => s.saveMapConfig)
   const setDirty = useProjectStore(s => s.setDirty)
@@ -366,14 +367,30 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                   Offer the 3D city
                 </label>
                 {config.city && (
-                  <label className="map-check">
-                    <input
-                      type="checkbox"
-                      checked={!!config.city.start}
-                      onChange={e => patchDraft(d => setCity(d, { ...d.city, start: e.target.checked }))}
-                    />
-                    Open the map in 3D
-                  </label>
+                  <>
+                    <label className="map-check">
+                      <input
+                        type="checkbox"
+                        checked={!!config.city.start}
+                        onChange={e => patchDraft(d => setCity(d, { ...d.city, start: e.target.checked }))}
+                      />
+                      Open the map in 3D
+                    </label>
+                    <label className="map-label" htmlFor="map-city-theme">Default city theme</label>
+                    <select
+                      id="map-city-theme"
+                      className="map-select"
+                      value={config.city.theme ?? 'dark'}
+                      onChange={e => {
+                        const theme = e.target.value as MapTheme
+                        patchDraft(d => setCity(d, { ...d.city, theme }))
+                        setTheme(null)
+                      }}
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </>
                 )}
                 <p className="map-hint">
                   Adds a 2D / 3D switch. On the city, one click on a location with models flies

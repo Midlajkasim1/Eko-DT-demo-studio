@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { MercatorCoordinate } from 'maplibre-gl'
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from 'maplibre-gl'
-import type { LngLat } from '@/types'
+import type { LngLat, MapTheme } from '@/types'
 
 /** Written by scripts/buildCityMap.mjs. Positions are metres at the origin's latitude, Y up, Z south. */
 export interface CityIndex {
@@ -21,28 +21,42 @@ export type CityStatus = 'loading' | 'ready' | 'error'
 
 export interface CityLayer extends CustomLayerInterface {
   readonly status: CityStatus
+  setTheme(theme: MapTheme): void
   dispose(): void
 }
 
 export const CITY_LAYER_ID = 'city-3d'
-/** Also the sea, so the open water runs on past the edge of the model */
-export const CITY_BACKGROUND = '#0b1729'
 
 /** Flat groups in paint order; they are drawn without depth, so this order is what shows */
 const GROUND_ORDER = ['land', 'sand', 'green', 'airfield', 'water', 'path', 'road']
 const LIT = new Set(['building', 'rail'])
 
-const PALETTE: Record<string, string> = {
-  land: '#19233a',
-  sand: '#1f2538',
-  green: '#16302f',
-  airfield: '#212b40',
-  water: CITY_BACKGROUND,
-  path: '#212c42',
-  road: '#2e3b57',
-  rail: '#3f4b69',
-  building: '#c4cee0',
+const PALETTES: Record<MapTheme, Record<string, string>> = {
+  dark: {
+    land: '#19233a',
+    sand: '#1f2538',
+    green: '#16302f',
+    airfield: '#212b40',
+    water: '#0b1729',
+    path: '#212c42',
+    road: '#2e3b57',
+    rail: '#3f4b69',
+    building: '#c4cee0',
+  },
+  light: {
+    land: '#d9d3bf',
+    sand: '#e7d8b7',
+    green: '#a8bc8b',
+    airfield: '#cbc7bd',
+    water: '#96c6d8',
+    path: '#e9e4da',
+    road: '#f5f1e6',
+    rail: '#6e777c',
+    building: '#e6e9eb',
+  },
 }
+
+export const cityBackground = (theme: MapTheme) => PALETTES[theme].water
 
 const DETAIL_MIN_ZOOM = 13
 const MAX_DETAIL_TILES = 24
@@ -129,7 +143,11 @@ async function loadMeshes(url: string): Promise<SourceMesh[]> {
 
 /** Draws a city built by scripts/buildCityMap.mjs into MapLibre's own context. The whole city is
  *  one light overview; detail tiles replace it near the camera and are dropped behind it. */
-export function createCityLayer(indexUrl: string, onStatus: (status: CityStatus) => void): CityLayer {
+export function createCityLayer(
+  indexUrl: string,
+  onStatus: (status: CityStatus) => void,
+  theme: MapTheme = 'dark'
+): CityLayer {
   const url = new URL(indexUrl, document.baseURI).href
   let map: MaplibreMap | null = null
   let renderer: THREE.WebGLRenderer | null = null
@@ -152,11 +170,11 @@ export function createCityLayer(indexUrl: string, onStatus: (status: CityStatus)
   const shared = {
     uSun: { value: new THREE.Vector3(0.42, 0.55, 0.72).normalize() },
     uEye: { value: new THREE.Vector3() },
-    uFog: { value: rgb(CITY_BACKGROUND) },
+    uFog: { value: rgb(cityBackground(theme)) },
     uFogRange: { value: new THREE.Vector2(1e9, 2e9) },
   }
   const materials = new Map<string, THREE.ShaderMaterial>()
-  for (const [group, color] of Object.entries(PALETTE)) {
+  for (const [group, color] of Object.entries(PALETTES[theme])) {
     const lit = LIT.has(group)
     materials.set(group, new THREE.ShaderMaterial({
       name: group,
@@ -334,6 +352,14 @@ export function createCityLayer(indexUrl: string, onStatus: (status: CityStatus)
     renderingMode: '3d',
 
     get status() { return status },
+
+    setTheme(next: MapTheme) {
+      for (const [group, color] of Object.entries(PALETTES[next])) {
+        materials.get(group)?.uniforms.uColor.value.copy(rgb(color))
+      }
+      shared.uFog.value.copy(rgb(cityBackground(next)))
+      map?.triggerRepaint()
+    },
 
     onAdd(next: MaplibreMap, gl: WebGL2RenderingContext) {
       map = next

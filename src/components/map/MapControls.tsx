@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { MapEngine } from '@/lib/mapEngine'
-import type { MapMode } from '@/types'
+import type { MapMode, MapTheme } from '@/types'
 
 interface MapControlsProps {
   engine: MapEngine | null
   /** null when the map has no 3D city to switch to */
   mode: MapMode | null
   onModeChange: (mode: MapMode) => void
+  theme: MapTheme
+  onThemeChange: (theme: MapTheme) => void
 }
 
-export function MapControls({ engine, mode, onModeChange }: MapControlsProps) {
+export function MapControls({ engine, mode, onModeChange, theme, onThemeChange }: MapControlsProps) {
   const needleRef = useRef<SVGSVGElement>(null)
   const city = useSyncExternalStore(
     useCallback((notify: () => void) => engine?.subscribe(notify) ?? (() => {}), [engine]),
@@ -42,6 +44,22 @@ export function MapControls({ engine, mode, onModeChange }: MapControlsProps) {
               {option === '3d' && mode === '3d' && city === 'loading'
                 ? <span className="map-mode-spinner" aria-label="Loading 3D city" />
                 : option.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+      {mode === '3d' && (
+        <div className="map-mode" role="group" aria-label="3D map theme">
+          {(['light', 'dark'] as const).map(option => (
+            <button
+              key={option}
+              type="button"
+              className={`map-btn map-mode-btn ${theme === option ? 'active' : ''}`}
+              aria-pressed={theme === option}
+              title={`${option === 'light' ? 'Light' : 'Dark'} map theme`}
+              onClick={() => onThemeChange(option)}
+            >
+              {option === 'light' ? 'Light' : 'Dark'}
             </button>
           ))}
         </div>

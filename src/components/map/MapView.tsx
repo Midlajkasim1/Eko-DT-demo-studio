@@ -6,7 +6,7 @@ import { useMapStore } from '@/store/useMapStore'
 import { createAssetResolver } from '@/lib/mapAssets'
 import { addLocation, updateLocation } from '@/lib/mapDraft'
 import {
-  childrenOf, findLocation, hasChildren, liveModelIds, mapMode, offersCity, pathTo, starterMapConfig,
+  childrenOf, findLocation, hasChildren, liveModelIds, mapMode, mapTheme, offersCity, pathTo, starterMapConfig,
   withBuiltinRenders,
 } from '@/lib/mapConfig'
 import { MapBreadcrumb } from '@/components/map/MapBreadcrumb'
@@ -43,6 +43,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
   const setEditTool = useMapStore(s => s.setEditTool)
   const chosenMode = useMapStore(s => s.mode)
   const setMode = useMapStore(s => s.setMode)
+  const chosenTheme = useMapStore(s => s.theme)
+  const setTheme = useMapStore(s => s.setTheme)
 
   // A project being given its first map has nothing saved yet, so the starter config renders
   const config = useMemo(
@@ -63,11 +65,12 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
   )
   const cityOffered = offersCity(config)
   const mode = mapMode(config, chosenMode)
+  const theme = mapTheme(config, chosenTheme)
   const modeRef = useRef(mode)
 
   const engineOptions = useMemo(
-    () => ({ config, levelId, resolveAsset, mode, city }),
-    [config, levelId, resolveAsset, mode, city]
+    () => ({ config, levelId, resolveAsset, mode, theme, city }),
+    [config, levelId, resolveAsset, mode, theme, city]
   )
 
   /** On the city, a click on a site flies there and opens it on landing */
@@ -204,6 +207,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
         engine={engine}
         mode={cityOffered ? mode : null}
         onModeChange={setMode}
+        theme={theme}
+        onThemeChange={setTheme}
       />
 
       {selected && (

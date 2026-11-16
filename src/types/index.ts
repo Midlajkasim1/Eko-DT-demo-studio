@@ -142,9 +142,11 @@ export interface MapCity {
   start?: boolean
   /** the 3D start view; absent tilts the 2D one */
   camera?: MapCamera
+  theme?: MapTheme
 }
 
 export type MapMode = '2d' | '3d'
+export type MapTheme = 'light' | 'dark'
 
 export interface MapConfig {
   version: 1

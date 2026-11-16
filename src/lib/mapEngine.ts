@@ -2,10 +2,10 @@ import { Map as MaplibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { boundsCenter, minZoomToCover, quadContains, quadUnion } from '@/lib/geo'
 import { childrenOf, findLocation, overlaysForLevel } from '@/lib/mapConfig'
-import { CITY_BACKGROUND, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
+import { cityBackground, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
 import type { CityLayer, CityStatus } from '@/lib/cityLayer'
 import type { AssetHandle, AssetResolver } from '@/lib/mapAssets'
-import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay } from '@/types'
+import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme } from '@/types'
 import type { ImageSource, RasterLayerSpecification, StyleSpecification } from 'maplibre-gl'
 
 setWorkerUrl(workerUrl)
@@ -119,6 +119,7 @@ export interface MapEngineOptions {
   resolveAsset: AssetResolver
   levelId: string | null
   mode?: MapMode
+  theme?: MapTheme
   city?: MapCityRef | null
   reducedMotion?: boolean
   /** A click: show this location */
@@ -138,6 +139,7 @@ export interface MapEngine {
   setSelected(id: string | null): void
   setDraggable(draggable: boolean): void
   setMode(mode: MapMode): void
+  setTheme(theme: MapTheme): void
   /** Resolves true once the camera lands, false if anything cut the flight short */
   flyToLocation(id: string): Promise<boolean>
   flyToOverview(): void
@@ -166,6 +168,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   let draggable = false
   let styleReady = false
   let mode: MapMode = options.mode ?? '2d'
+  let theme: MapTheme = options.theme ?? config.city?.theme ?? 'dark'
   const city = options.city ?? null
   let cityLayer: CityLayer | null = null
 
@@ -437,13 +440,13 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   function syncCity() {
     const wanted = inCity()
     if (wanted && !cityLayer && city) {
-      cityLayer = createCityLayer(city.url, status => publish({ city: status }))
+      cityLayer = createCityLayer(city.url, status => publish({ city: status }), theme)
     }
     const mounted = !!map.getLayer(CITY_LAYER_ID)
     if (wanted && !mounted && cityLayer) map.addLayer(cityLayer)
     if (!wanted && mounted) map.removeLayer(CITY_LAYER_ID)
     if (map.getLayer('void')) {
-      map.setPaintProperty('void', 'background-color', wanted ? CITY_BACKGROUND : VOID_COLOR)
+      map.setPaintProperty('void', 'background-color', wanted ? cityBackground(theme) : VOID_COLOR)
     }
     const status = wanted && cityLayer ? cityLayer.status : 'off'
     if (status !== state.city) publish({ city: status })
@@ -775,6 +778,13 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
           })
         }
       })
+    },
+
+    setTheme(next: MapTheme) {
+      if (next === theme) return
+      theme = next
+      cityLayer?.setTheme(theme)
+      if (styleReady) syncCity()
     },
 
     setLevel(next: string | null) {
