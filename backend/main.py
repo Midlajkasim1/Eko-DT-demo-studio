@@ -144,10 +144,19 @@ _BOARD_HISTORY = re.compile(
     r"^/api/\{project\}/eval\?expr=hisRead\(@p:\{project\}:r:[\w.-]+,\d{4}-\d{2}-\d{2}\.\.today\(\)%2C%7B-limit%7D\)$")
 
 
+def _meter_slug(name: str) -> str:
+    """meter_<name>, letters and digits only. The same slug the dashboard uses."""
+    return re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_") or "unnamed"
+
+
 def _meter_history_key(name: str) -> str:
-    """Same key the dashboard looks up: meter_<name>_his, letters and digits only."""
-    slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_") or "unnamed"
-    return f"meter_{slug}_his"
+    """Same key the dashboard looks up: meter_<name>_his."""
+    return f"meter_{_meter_slug(name)}_his"
+
+
+def _meter_baseline_key(name: str) -> str:
+    """Same key the dashboard looks up: meter_<name>_base."""
+    return f"meter_{_meter_slug(name)}_base"
 
 
 def meter_points(settings: Optional[dict]) -> dict:
@@ -172,6 +181,19 @@ def meter_points(settings: Optional[dict]) -> dict:
             continue
         history[_meter_history_key(name)] = expr
     return history
+
+
+def meter_baselines(settings: Optional[dict]) -> dict:
+    """The expected kWh each meter names (BaselineHVAC and the others). The dashboard reads meter_<name>_base."""
+    live: dict = {}
+    meters = settings.get("finMeters") if isinstance(settings, dict) else None
+    for meter in meters if isinstance(meters, list) else []:
+        if not isinstance(meter, dict):
+            continue
+        name, point = meter.get("name"), meter.get("baseline")
+        if isinstance(name, str) and name.strip() and isinstance(point, str) and _BOARD_POINT.match(point):
+            live[_meter_baseline_key(name)] = point
+    return live
 
 
 def board_points(settings: Optional[dict]) -> tuple:
@@ -216,6 +238,7 @@ def merge_project_settings(base: dict, settings: Optional[dict], isolated: bool 
             merged[key] = copy.deepcopy(value)
     live, history = board_points(settings)
     history = {**history, **meter_points(settings)}
+    live = {**live, **meter_baselines(settings)}
     if live:
         merged["live_point_ids"] = {**(merged.get("live_point_ids") or {}), **live}
     if history:

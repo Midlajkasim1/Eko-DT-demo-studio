@@ -2236,7 +2236,8 @@
 .dashboard-native-container .pmchip{overflow:visible; text-overflow:clip; white-space:normal}
 }
 .dashboard-native-container .alcardm,.dashboard-native-container .sysclear span:last-child{white-space:normal; overflow:visible; text-overflow:clip}
-.dashboard-native-container .alrwhat{display:block; -webkit-line-clamp:unset; overflow:visible}
+.dashboard-native-container .alcard,.dashboard-native-container .allist,.dashboard-native-container .alr{min-width:0; max-width:100%}
+.dashboard-native-container .alrwhat,.dashboard-native-container .alrtech,.dashboard-native-container .alrid,.dashboard-native-container .alrack{display:block; -webkit-line-clamp:unset; overflow:visible; white-space:normal; overflow-wrap:anywhere}
 .dashboard-native-container .pwarea.evxpage .evxlines{flex-wrap:wrap; row-gap:2px}
 .dashboard-native-container .pwarea.evxpage .evxlines > *{white-space:normal; overflow:visible; text-overflow:clip}
 .dashboard-native-container[data-stacked="1"] .pwarea.evxpage .evxlegs{overflow:visible; white-space:normal}
