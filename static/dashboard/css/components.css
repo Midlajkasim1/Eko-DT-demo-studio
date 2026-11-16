@@ -16802,6 +16802,99 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 
+/* Eko-Chat history cards: two periods side by side with a bar each, and the change. */
+.dashboard-native-container .aicmps {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));
+  gap:8px
+}
+
+.dashboard-native-container .aicmp {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  padding:8px 10px;
+  border:1px solid var(--bd1);
+  border-radius:8px;
+  background:var(--s1)
+}
+
+.dashboard-native-container .aibar {
+  display:block;
+  height:6px;
+  margin-top:4px;
+  border-radius:3px;
+  background:var(--s3);
+  overflow:hidden
+}
+
+.dashboard-native-container .aibar i {
+  display:block;
+  height:100%;
+  background:var(--ai-accent)
+}
+
+.dashboard-native-container .aicmp.prev .aibar i {
+  background:var(--t3)
+}
+
+.dashboard-native-container .aichange[data-dir="up"] .aitilev {
+  color:var(--warnTx)
+}
+
+.dashboard-native-container .aichange[data-dir="down"] .aitilev {
+  color:var(--posTx)
+}
+
+.dashboard-native-container .aihistnote {
+  margin:0
+}
+
+
+/* Eko-Chat document sources: each passage with its document, page and section, quoted as written. */
+.dashboard-native-container .aidocs {
+  display:flex;
+  flex-direction:column;
+  gap:6px
+}
+
+.dashboard-native-container .aidoc {
+  border:1px solid var(--bd1);
+  border-radius:8px;
+  background:var(--s1)
+}
+
+.dashboard-native-container .aidoc summary {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  padding:6px 10px;
+  cursor:pointer
+}
+
+.dashboard-native-container .aidocn {
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .aidoclink {
+  margin-inline-start:auto;
+  color:var(--link);
+  font-size:var(--txCapSz)
+}
+
+.dashboard-native-container .aidoc blockquote {
+  margin:0;
+  padding:6px 10px 8px;
+  border-block-start:1px solid var(--bd1);
+  border-inline-start:2px solid var(--ai-accent);
+  color:var(--t2);
+  font-size:var(--txCapSz);
+  overflow-wrap:anywhere
+}
+
+
 .dashboard-native-container .aimeta {
   color:var(--t3)
 }

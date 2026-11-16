@@ -376,11 +376,52 @@ window.EKO_AI = (function(){
       return `<div class="aieq"><div class="aieqh"><b class="aieqn">${esc(name)}</b>${st}${al}</div>${sub ? `<span class="aieqs2 tCap">${esc(sub)}</span>` : ''}</div>`;
     }).join('')}</div>`;
   }
+  /* history: one period's peak or total, and two periods side by side with the change. The figures are the card's own (the backend computed them). */
+  function historyCardHtml(c, cols, rows){
+    const h = c.history, peak = h.metric === 'peak', u = h.unit || '';
+    const tiles = [tile(t('ai.hist.period'), esc(h.period)),
+      tile(t(peak ? 'ai.hist.peak' : 'ai.energy.total'), `${esc(num(h.value))} <small>${esc(u)}</small>`)];
+    if(peak && h.at_time) tiles.push(tile(t('ai.hist.peakAt'), esc(`${h.at_date} ${h.at_time}`)));
+    if(!peak && h.average_hourly != null) tiles.push(tile(t('ai.energy.average'), `${esc(num(h.average_hourly))} <small>${esc(u)}</small>`, t('ai.card.per.hour')));
+    if(h.readings != null && h.expected != null) tiles.push(tile(t('ai.energy.readings'), esc(t('ai.energy.readingsOf', { n: h.readings, total: h.expected })), h.complete ? '' : t('ai.hist.incomplete')));
+    return `<div class="aitiles">${tiles.join('')}</div>${rows.length > 1 ? plainTable(cols, rows) : ''}`;
+  }
+  function comparisonCardHtml(c){
+    const k = c.comparison, u = k.unit || '', peak = k.metric === 'peak', a = k.current, b = k.previous;
+    const top = Math.max(Math.abs(a.value), Math.abs(b.value)) || 1;
+    const side = (label, p, cls) => `<div class="aicmp ${cls}"><span class="aitilel">${esc(label)}</span><b class="aitilev">${esc(num(p.value))} <small>${esc(u)}</small></b>
+      <span class="aitilesub">${esc(p.label)}${peak && p.at_time ? ` · ${esc(p.at_date)} ${esc(p.at_time)}` : ''}</span>
+      <span class="aibar"><i style="width:${Math.max(2, Math.round(Math.abs(p.value) / top * 100))}%"></i></span></div>`;
+    const dir = k.direction === 'higher' ? 'up' : k.direction === 'lower' ? 'down' : 'same';
+    const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
+    const change = `<div class="aicmp aichange" data-dir="${dir}"><span class="aitilel">${esc(t('ai.hist.change'))}</span>
+      <b class="aitilev">${dir === 'same' ? esc(t('ai.hist.same')) : `${sign}${esc(num(Math.abs(k.difference)))} <small>${esc(u)}</small>`}</b>
+      <span class="aitilesub">${k.percent_change == null ? '' : `${sign}${esc(num(Math.abs(k.percent_change)))}%`}</span></div>`;
+    const notes = (k.notes || []).map(n => `<p class="tCap aihistnote">${esc(n)}</p>`).join('');
+    return `<div class="aicmps">${side(t('ai.hist.current'), a, 'cur')}${side(t('ai.hist.previous'), b, 'prev')}${change}</div>${notes}`;
+  }
+  /* documents: the passages the answer rests on, each with its document, page and section; the extract is quoted as written. The link is only ever this
+     server's own file route, and the page is checked to be a whole number before it is put in the address. */
+  function documentsCardHtml(c){
+    const list = (c.documents && c.documents.passages) || [];
+    const items = list.map((p, i) => {
+      const page = Number.isInteger(p.page) ? p.page : null;
+      const link = page && typeof p.url === 'string' && p.url.indexOf('/api/fin/file?ref=') === 0
+        ? `<a class="aidoclink" href="${esc(p.url)}#page=${page}" target="_blank" rel="noopener">${esc(t('ai.docs.open'))}</a>` : '';
+      const kind = p.kind === 'warranty' || p.kind === 'om' ? `<span class="aichip">${esc(t('ai.docs.kind.' + p.kind))}</span>` : '';
+      return `<details class="aidoc"${i === 0 ? ' open' : ''}><summary><b class="aidocn">${esc(p.doc)}</b>${kind}${page ? `<span class="aichip">${esc(t('ai.docs.page', { n: page }))}</span>` : ''}${p.section ? `<span class="aichip">${esc(p.section)}</span>` : ''}${link}</summary>
+        <blockquote dir="auto">${esc(p.text)}</blockquote></details>`;
+    }).join('');
+    return `<div class="aidocs"><span class="aitilel">${esc(t('ai.docs.sources'))}</span>${items}</div>`;
+  }
   function cardHtml(c){
     if(!c || !c.headline) return '';
     const cols = c.columns || [], rows = c.rows || [], key = cols.join();
     let body;
-    if(c.tool === 'get_alarms') body = alarmCardHtml(c, cols, rows);
+    if(c.documents) body = documentsCardHtml(c);
+    else if(c.comparison) body = comparisonCardHtml(c);
+    else if(c.history) body = historyCardHtml(c, cols, rows);
+    else if(c.tool === 'get_alarms') body = alarmCardHtml(c, cols, rows);
     else if(c.tool === 'get_energy' && c.summary) body = energyCardHtml(c, cols, rows);
     else if(key === 'metric,value,unit' && rows.length && rows.length <= 12) body = readingCardHtml(rows);
     else if((c.tool === 'find_equipment' || c.tool === 'get_hvac_status') && rows.length && rows.length <= 8) body = equipmentCardsHtml(c, cols, rows);

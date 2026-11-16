@@ -234,7 +234,37 @@ def _history(p: dict, r: dict) -> str:
     return text + " وهذا ليس أرشيفًا."
 
 
-_RENDER = {"get_alarms": _alarms, "find_equipment": _equipment, "get_equipment_status": _status, "get_environment": _environment, "get_energy": _energy,
+def _period_ends(p: dict) -> str:
+    return p["from"] if p["from"] == p["to"] else f"{p['from']} إلى {p['to']}"
+
+
+def _period_history(p: dict, r: dict) -> str:
+    per, u = r["period"], r["unit"]
+    if r.get("metric") == "peak":
+        text = f"ذروة الطلب ({_period_ends(per)}): {_g(r['value'])} {u} عند {r['at_time']}، وهي الأعلى بين {r['readings']} قراءة ساعية."
+    else:
+        text = f"استهلاك الطاقة ({_period_ends(per)}): {_g(r['value'])} {u}، {r['readings']} من {r['expected']} ساعات مُبلَّغة."
+    return text + ("" if r.get("complete") else " البيانات ناقصة ولم يتم تعويض أي قراءة.")
+
+
+def _period_compare(p: dict, r: dict) -> str:
+    a, b, u = r["current"], r["previous"], r["unit"]
+    name = "ذروة الطلب" if r.get("metric") == "peak" else "استهلاك الطاقة"
+    text = f"{name}: الفترة الحالية ({_period_ends(a)}) {_g(a['value'])} {u}، والسابقة ({_period_ends(b)}) {_g(b['value'])} {u}."
+    if r.get("direction") == "unchanged":
+        return text + " القيمتان متساويتان."
+    pct = f" ({_g(r['percent_change_abs'])}%)" if r.get("percent_change_abs") is not None else ""
+    return text + f" الفرق {_g(r['difference_abs'])} {u}{pct}، الفترة الحالية {'أعلى' if r['direction'] == 'higher' else 'أقل'}."
+
+
+def _documents(p: dict, r: dict) -> str:
+    if not r.get("found"):
+        return f"لم أجد ذلك في مستندات المشروع. تم البحث في {r.get('documents_searched', 0)} مستند(ات)."
+    top = r["passages"][0]
+    return f"بحسب {top['doc']} (صفحة {top['page']}): «{top['text']}»"
+
+
+_RENDER = {"search_documents": _documents, "get_history": _period_history, "compare_periods": _period_compare, "get_alarms": _alarms, "find_equipment": _equipment, "get_equipment_status": _status, "get_environment": _environment, "get_energy": _energy,
            "get_hvac_status": _hvac, "get_notifications": _notifications, "get_capabilities": _capabilities, "get_building_snapshot": _snapshot,
            "search_points": _search, "calculate_metric": _metric, "compare_equipment": _compare, "get_alarm_history": _history}
 
