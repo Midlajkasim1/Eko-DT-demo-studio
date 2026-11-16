@@ -6,7 +6,7 @@ export const LOCAL_AI_HELPER = 'local_ai_setup.py'
  * assistant, and starts the FastAPI backend (which serves the viewer and the API).
  *
  * The Python check and the pip line are exactly what they were. The local AI step is one optional section between the dependency install and the server
- * start; it calls backend/local_ai_setup.py, which does the work (detect Ollama, install it only if missing, start the service, download qwen3:8b only if
+ * start; it calls backend/local_ai_setup.py, which does the work (detect Ollama, install it only if missing, start the service, download qwen3:4b only if
  * missing, verify, and turn the assistant on in config.json when the administrator has not turned it off). Nothing in that step can stop Eko-DT: it never
  * exits the script, a failing, crashing or missing helper only prints a warning, and EKO_SKIP_LOCAL_AI=1 skips it. The logic is in the helper and not here
  * because a batch file cannot read or merge JSON, test an HTTP API or check a signature safely, and the helper is tested (backend/tests/test_local_ai_setup.py).
@@ -28,7 +28,7 @@ export function startViewerWindowsBat(): string {
     'cd /d "%~dp0backend"',
     'pip install -r requirements.txt --quiet',
     'echo.',
-    'echo Local AI assistant: Ollama and the qwen3:8b model. This step is optional, Eko-DT starts without it.',
+    'echo Local AI assistant: Ollama and the qwen3:4b model. This step is optional, Eko-DT starts without it.',
     'if /i "%EKO_SKIP_LOCAL_AI%"=="1" echo Local AI setup skipped because EKO_SKIP_LOCAL_AI is 1.',
     'if /i "%EKO_SKIP_LOCAL_AI%"=="1" goto :eko_local_ai_done',
     `if not exist "${LOCAL_AI_HELPER}" goto :eko_local_ai_done`,

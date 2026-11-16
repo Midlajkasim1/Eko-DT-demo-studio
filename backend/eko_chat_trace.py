@@ -2,10 +2,10 @@
 
 One line per event, on the server's standard output, always the same shape:
 
-  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3.5:4b
-  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3.5:4b ms=842 tool_selected=yes tool=get_environment outcome=ok
-  [eko-chat] LLM_CALL_FAILED    stage=interpret provider=ollama model=qwen3.5:4b ms=2012 code=llm_unavailable
-  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3.5:4b reason=rules_matched
+  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3:4b
+  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3:4b ms=842 tool_selected=yes tool=get_environment outcome=ok
+  [eko-chat] LLM_CALL_FAILED    stage=interpret provider=ollama model=qwen3:4b ms=2012 code=llm_unavailable
+  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3:4b reason=rules_matched
   [eko-chat] TOOL_RESULT        tool=get_environment available=false reason=metric_unavailable
   [eko-chat] CHAT_RESULT        mode=RULES_ONLY handler=rules rule=equipment.list.read tool=find_equipment llm_called=false ...
 

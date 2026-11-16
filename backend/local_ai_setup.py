@@ -1,4 +1,4 @@
-"""Eko-DT local AI step of Start_Viewer_Windows.bat: Ollama and the qwen3:8b model on this machine.
+"""Eko-DT local AI step of Start_Viewer_Windows.bat: Ollama and the qwen3:4b model on this machine.
 
 The batch file calls this after it has checked Python and installed the dependencies, and before it starts the backend. It is a step of that script, not a
 second installer, and it uses only the Python standard library. In order, it
@@ -8,7 +8,7 @@ second installer, and it uses only the Python standard library. In order, it
   2. finds Ollama, and installs it ONLY when it is missing: from OllamaSetup.exe next to the batch file if there is one, else from the official HTTPS download,
      in both cases only if the file is signed by Ollama Inc.; silent, for this user, no administrator rights
   3. checks that the service answers on http://127.0.0.1:11434 and starts `ollama serve` (loopback only) when it does not
-  4. checks the model list and downloads qwen3:8b ONLY when it is missing (never any other model)
+  4. checks the model list and downloads qwen3:4b ONLY when it is missing (never any other model)
   5. verifies the API, the model and its tool support, and only then
   6. turns the assistant on by recording a few chat keys in config.local.json (a backup of an existing one is kept; nothing else is rewritten)
 
@@ -41,8 +41,8 @@ import config_overlay as co
 
 HOST, PORT = "127.0.0.1", 11434
 BASE_URL = f"http://{HOST}:{PORT}"
-MODEL = "qwen3:8b"
-MIN_FREE_BYTES = 8 * 1024 ** 3          # the model is about 5.2 GB; the rest is room for the download
+MODEL = "qwen3:4b"
+MIN_FREE_BYTES = 5 * 1024 ** 3          # the model is about 2.5 GB; the rest is room for the download
 INSTALLER_URL = "https://ollama.com/download/OllamaSetup.exe"
 MIN_INSTALLER_BYTES = 10 * 1024 ** 2
 SIGNER = "CN=Ollama Inc."
@@ -89,8 +89,8 @@ def decide(cfg: Any, env: dict) -> dict:
     enabled = chat.get("enabled") is True
     if not enabled and chat.get("local_ai_enabled_by_setup") is True:
         return {"skip": "chat was turned off after this setup turned it on"}
-    model = str(chat.get("model") or "").strip()
-    managed = provider == "rules" or not model or model == MODEL
+    model = str(env.get("OLLAMA_MODEL") or chat.get("model") or "").strip()   # the same precedence the backend applies at run time
+    managed = (provider == "rules" and not str(env.get("OLLAMA_MODEL") or "").strip()) or not model or model == MODEL
     return {"skip": None, "provider": provider, "enabled": enabled, "model": MODEL if managed else model, "model_managed": managed}
 
 
@@ -389,7 +389,7 @@ class LocalAI:
 
     def pull(self, model: str) -> None:
         """Downloads `model` through the local service (which uses the proxy settings it was started with) and shows the progress."""
-        self.info(f"Downloading {model} (about 5 GB; this can take a long time) ...")
+        self.info(f"Downloading {model} (about 2.5 GB; this can take a long time) ...")
         req = urllib.request.Request(self.base + "/api/pull", data=json.dumps({"model": model, "stream": True}).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
         shown, ok = -1, False
@@ -518,7 +518,7 @@ class LocalAI:
                 if not plan["model_managed"] or model != MODEL:
                     return self.fail(f"The model {model} is not installed in Ollama, and only {MODEL} is downloaded automatically.")
                 if self.disk_free() < MIN_FREE_BYTES:
-                    return self.fail(f"There is not enough free disk space for {MODEL} (about 8 GB are needed).")
+                    return self.fail(f"There is not enough free disk space for {MODEL} (about 5 GB are needed).")
                 self.pull(model)
                 pulled = True
             else:

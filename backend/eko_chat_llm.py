@@ -34,7 +34,7 @@ from eko_chat import (ENV_METRICS, HELP_TEXT, LLM_GATE, MAX_LIMIT, NOT_VERIFIED,
 
 PROVIDER = "ollama"
 DEFAULT_BASE_URL = "http://localhost:11434"
-DEFAULT_MODEL = "qwen3.5:4b"
+DEFAULT_MODEL = "qwen3:4b"
 DEFAULT_TIMEOUT_S = 30.0
 DEFAULT_MAX_OUTPUT_TOKENS = 160     # an intent is about 40 tokens; this is the ceiling for it and for a narration
 DEFAULT_NUM_CTX = 2048              # the prompts are far smaller; a small context keeps the model inside a 4 GB GPU
