@@ -1,6 +1,6 @@
 import { roundLngLat } from '@/lib/geo'
-import { BUILTIN_RENDERS, findBuiltinRender } from '@/data/regions'
-import type { LngLat, MapConfig, MapLocation, MapOverlay, ProjectMeta } from '@/types'
+import { BUILTIN_RENDERS, findBuiltinRender, findCityRegion } from '@/data/regions'
+import type { LngLat, MapConfig, MapLocation, MapMode, MapOverlay, ProjectMeta } from '@/types'
 
 export const DEFAULT_MAP_CAMERA = { center: [55.161, 25.131] as LngLat, zoom: 12, bearing: 0, pitch: 0 }
 
@@ -56,6 +56,13 @@ export const withBuiltinRenders = (config: MapConfig): MapConfig =>
   config.builtinRenders === false
     ? config
     : { ...config, overlays: [...BUILTIN_RENDERS, ...(config.overlays ?? [])] }
+
+/** The 3D city is offered when the map asks for it and a bundled city covers the map */
+export const offersCity = (config: MapConfig) => !!config.city && !!findCityRegion(config.camera.center)
+
+/** `chosen` is the viewer's switch; until it is used the map's own setting decides */
+export const mapMode = (config: MapConfig, chosen: MapMode | null): MapMode =>
+  offersCity(config) ? chosen ?? (config.city?.start ? '3d' : '2d') : '2d'
 
 /** The single predicate behind routing and the project-list badge, so they cannot disagree */
 export const hasMap = (meta: ProjectMeta | null | undefined): boolean =>

@@ -1,12 +1,20 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { MapEngine } from '@/lib/mapEngine'
+import type { MapMode } from '@/types'
 
 interface MapControlsProps {
   engine: MapEngine | null
+  /** null when the map has no 3D city to switch to */
+  mode: MapMode | null
+  onModeChange: (mode: MapMode) => void
 }
 
-export function MapControls({ engine }: MapControlsProps) {
+export function MapControls({ engine, mode, onModeChange }: MapControlsProps) {
   const needleRef = useRef<SVGSVGElement>(null)
+  const city = useSyncExternalStore(
+    useCallback((notify: () => void) => engine?.subscribe(notify) ?? (() => {}), [engine]),
+    useCallback(() => engine?.getState().city ?? 'off', [engine])
+  )
 
   // Written straight to a custom property so rotating the needle costs no React render
   useEffect(() => {
@@ -18,6 +26,26 @@ export function MapControls({ engine }: MapControlsProps) {
 
   return (
     <div className="map-controls">
+      {mode && (
+        <div className="map-mode" role="group" aria-label="Map view">
+          {(['2d', '3d'] as const).map(option => (
+            <button
+              key={option}
+              type="button"
+              className={`map-btn map-mode-btn ${mode === option ? 'active' : ''}`}
+              aria-pressed={mode === option}
+              title={option === '3d'
+                ? city === 'error' ? '3D city could not be loaded' : '3D city'
+                : 'Map renders'}
+              onClick={() => onModeChange(option)}
+            >
+              {option === '3d' && mode === '3d' && city === 'loading'
+                ? <span className="map-mode-spinner" aria-label="Loading 3D city" />
+                : option.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
       <button className="map-btn" title="Zoom in" onClick={() => engine?.zoomBy(1)}>
         <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
           <path d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" />

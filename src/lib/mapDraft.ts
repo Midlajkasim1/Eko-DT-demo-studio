@@ -1,6 +1,6 @@
 import { roundLngLat } from '@/lib/geo'
 import { newId, subtreeIds, wouldCycle } from '@/lib/mapConfig'
-import type { LngLat, MapConfig, MapLocation, MapOverlay } from '@/types'
+import type { LngLat, MapCity, MapConfig, MapLocation, MapOverlay } from '@/types'
 
 /** Pure edits on a MapConfig draft. Every one returns a new config so the store's
  *  one-level spread stays the only mutation idiom in the app. */
@@ -73,3 +73,11 @@ export function setZoomLimits(config: MapConfig, limits: { minZoom?: number; max
 
 export const setBasemap = (config: MapConfig, basemap: MapConfig['basemap']): MapConfig =>
   ({ ...config, basemap })
+
+/** Absent means the map has no 3D city, so turning it off deletes the key */
+export function setCity(config: MapConfig, city: MapCity | undefined): MapConfig {
+  const next: MapConfig = { ...config }
+  if (city) next.city = city
+  else delete next.city
+  return next
+}

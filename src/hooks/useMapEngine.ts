@@ -28,6 +28,7 @@ export function useMapEngine(
   const enabled = !!options
   const config = options?.config
   const levelId = options?.levelId ?? null
+  const mode = options?.mode ?? '2d'
 
   useEffect(() => {
     const container = containerRef.current
@@ -63,6 +64,10 @@ export function useMapEngine(
   useEffect(() => {
     engine?.setLevel(levelId)
   }, [engine, levelId])
+
+  useEffect(() => {
+    engine?.setMode(mode)
+  }, [engine, mode])
 
   return { engine, ready }
 }

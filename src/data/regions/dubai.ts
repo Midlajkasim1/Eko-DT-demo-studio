@@ -10,6 +10,7 @@ export const DUBAI: MapRegion = {
   name: 'Dubai',
   country: 'United Arab Emirates',
   camera: { center: [55.161, 25.131], zoom: 12.35, bearing: 0, pitch: 0 },
+  city: { path: 'dubai/city', bounds: [[55.066, 24.84869], [55.41336, 25.28212]] },
   renders: [
     {
       id: 'dubai-overview',

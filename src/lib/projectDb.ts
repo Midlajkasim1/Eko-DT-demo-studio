@@ -2,7 +2,7 @@ import { get, set, del, keys, createStore } from 'idb-keyval'
 import type JSZip from 'jszip'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
-import { hasMap, pruneMapConfig } from '@/lib/mapConfig'
+import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings } from '@/lib/finSettings'
 import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
@@ -472,6 +472,11 @@ async function addTexturesToZip(
 }
 
 /** Export entire project as a ZIP blob */
+/** The 3D city is tens of megabytes, so only a map that offers it carries it */
+const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
+const shipsAsset = (meta: ProjectMeta, path: string) =>
+  !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
+
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
@@ -510,6 +515,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   const files: { path: string, content: string }[] = await res.json()
   for (const f of files) {
     if (f.path === 'index.html') continue // Skip the studio app entry
+    if (!shipsAsset(meta, f.path)) continue
     // Place all viewer static assets inside backend/static/ so FastAPI can serve them
     zip.file(`backend/static/${f.path}`, f.content, { base64: true })
   }
@@ -648,6 +654,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
     const files: { path: string, content: string }[] = await res.json()
     for (const f of files) {
       if (f.path === 'index.html') continue // Skip main studio app
+      if (!shipsAsset(meta, f.path)) continue
       
       if (f.path === 'viewer.html') {
         // Rename viewer.html to index.html and fix paths to be relative for static serving

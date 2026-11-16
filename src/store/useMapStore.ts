@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { MapConfig } from '@/types'
+import type { MapConfig, MapMode } from '@/types'
 
 export type MapPhase = 'idle' | 'flying' | 'loading' | 'leaving'
 export type MapEditTool = 'none' | 'pin'
@@ -11,6 +11,8 @@ interface MapState {
   /** The pin whose models are in the scene, so returning to the map can restore focus */
   activeLocationId: string | null
   phase: MapPhase
+  /** The 2D/3D switch; null follows the map's own setting */
+  mode: MapMode | null
 
   editing: boolean
   draft: MapConfig | null
@@ -24,6 +26,7 @@ interface MapState {
   select: (id: string | null) => void
   setPhase: (phase: MapPhase) => void
   setActiveLocationId: (id: string | null) => void
+  setMode: (mode: MapMode) => void
 
   beginEdit: (config: MapConfig) => void
   updateDraft: (patch: (draft: MapConfig) => MapConfig) => void
@@ -39,6 +42,7 @@ const INITIAL = {
   selectedId: null,
   activeLocationId: null,
   phase: 'idle' as MapPhase,
+  mode: null as MapMode | null,
   editing: false,
   draft: null,
   editTool: 'none' as MapEditTool,
@@ -56,6 +60,7 @@ export const useMapStore = create<MapState>((set, get) => ({
   select: (id) => set({ selectedId: id }),
   setPhase: (phase) => set({ phase }),
   setActiveLocationId: (id) => set({ activeLocationId: id }),
+  setMode: (mode) => set({ mode }),
 
   beginEdit: (config) => set({ editing: true, draft: config }),
   updateDraft: (patch) => {
