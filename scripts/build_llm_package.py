@@ -1,6 +1,7 @@
 """Builds eko-llm/, the offline package of Eko-DT's local AI assistant (Ollama in Docker with the approved model), for backend/local_ai_docker.py.
 
-Run on a build machine with Docker running and access to Docker Hub and registry.ollama.ai (not the client's network):
+Run on a build machine with Docker running (the image and the model are taken from what Docker already has: a running container eko-dt-ollama that
+holds the model is copied from, read-only; otherwise Docker Hub and registry.ollama.ai are needed, not the client's network):
 
     python scripts/build_llm_package.py --out D:\\eko-llm
     python scripts/build_llm_package.py --out D:\\eko-llm --docker-installer "Docker Desktop Installer.exe" --wsl-installer wsl.2.x.x.x64.msi
@@ -18,6 +19,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +41,33 @@ def docker(*args: str, capture: bool = True) -> str:
     return (done.stdout or "").strip() if capture else ""
 
 
+def source_has_model(model: str) -> bool:
+    """The existing container runs and `ollama list` shows the model. Read-only: inspect and list, never stop/start/rm."""
+    state = subprocess.run(["docker", "inspect", "--format", "{{.State.Running}}", ld.CONTAINER], capture_output=True, text=True)
+    if state.returncode != 0 or state.stdout.strip() != "true":
+        return False
+    listed = subprocess.run(["docker", "exec", ld.CONTAINER, "ollama", "list"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return listed.returncode == 0 and any(line.split()[:1] == [model] for line in listed.stdout.splitlines()[1:])
+
+
+def export_models(container: str, out: str, model: str) -> None:
+    """models.tar from /root/.ollama/models of the container, then checked to hold the model's manifest and blobs."""
+    dest = os.path.join(out, MODEL_TAR)
+    # a tar stream, never unpacked on Windows: Ollama's store holds Linux symlinks (manifests-v2/... -> blobs)
+    with open(dest, "wb") as tar:
+        if subprocess.run(["docker", "cp", f"{container}:/root/.ollama/models", "-"], stdout=tar).returncode != 0:
+            raise SystemExit("docker cp of the model store failed")
+    name, _, tag = model.partition(":")
+    manifest = f"models/manifests/registry.ollama.ai/library/{name}/{tag or 'latest'}"
+    try:
+        with tarfile.open(dest, "r:") as t:
+            names = t.getnames()
+    except tarfile.TarError:
+        names = []
+    if manifest not in names or not any(n.startswith("models/blobs/sha256-") for n in names):
+        raise SystemExit(f"{MODEL_TAR} does not hold {model} ({manifest} or the blobs are missing)")
+
+
 def main(argv: list) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--out", required=True, help="folder to create (it must not exist or be empty)")
@@ -53,23 +82,29 @@ def main(argv: list) -> int:
     model = local_ai_setup.MODEL
 
     docker("info", "--format", "{{.ServerVersion}}")
-    print(f"Pulling {a.image} ...", flush=True)
-    docker("pull", a.image, capture=False)
-    name = f"eko-llm-build-{os.getpid()}"
-    docker("run", "-d", "--name", name, "-v", f"{BUILD_VOLUME}:/root/.ollama", a.image)
-    try:
-        for _ in range(60):
-            if subprocess.run(["docker", "exec", name, "ollama", "list"], capture_output=True).returncode == 0:
-                break
-            time.sleep(1)
-        print(f"Pulling {model} from registry.ollama.ai ...", flush=True)
-        docker("exec", name, "ollama", "pull", model, capture=False)
-        # a tar stream, never unpacked on Windows: Ollama's store holds Linux symlinks (manifests-v2/... -> blobs)
-        with open(os.path.join(out, MODEL_TAR), "wb") as tar:
-            if subprocess.run(["docker", "cp", f"{name}:/root/.ollama/models", "-"], stdout=tar).returncode != 0:
-                raise SystemExit("docker cp of the model store failed")
-    finally:
-        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+    if subprocess.run(["docker", "image", "inspect", a.image], capture_output=True).returncode == 0:
+        print(f"{a.image} is already here, not pulling it.", flush=True)
+    else:
+        print(f"Pulling {a.image} ...", flush=True)
+        docker("pull", a.image, capture=False)
+    downloaded = not source_has_model(model)
+    if not downloaded:
+        print(f"Reusing {model} from the running container {ld.CONTAINER} (nothing is downloaded, the container is not touched) ...", flush=True)
+        export_models(ld.CONTAINER, out, model)
+    else:
+        print(f"{ld.CONTAINER} is not running or does not hold {model}: downloading it into the temporary volume {BUILD_VOLUME} ...", flush=True)
+        name = f"eko-llm-build-{os.getpid()}"
+        docker("run", "-d", "--name", name, "-v", f"{BUILD_VOLUME}:/root/.ollama", a.image)
+        try:
+            for _ in range(60):
+                if subprocess.run(["docker", "exec", name, "ollama", "list"], capture_output=True).returncode == 0:
+                    break
+                time.sleep(1)
+            print(f"Pulling {model} from registry.ollama.ai ...", flush=True)
+            docker("exec", name, "ollama", "pull", model, capture=False)
+            export_models(name, out, model)
+        finally:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True)   # only the temporary container, named above
     print(f"Saving {a.image} ...", flush=True)
     docker("save", "-o", os.path.join(out, IMAGE_TAR), a.image)
 
@@ -94,7 +129,8 @@ def main(argv: list) -> int:
         f.write("\n")
 
     ld.Package(out, manifest).verify(sorted(files))
-    subprocess.run(["docker", "volume", "rm", BUILD_VOLUME], capture_output=True)
+    if downloaded:
+        subprocess.run(["docker", "volume", "rm", BUILD_VOLUME], capture_output=True)   # our temporary volume only, never eko-dt-ollama-data
     size = sum(os.path.getsize(os.path.join(out, *r.split("/"))) for r in files)
     print(f"Done: {out} ({size / ld.GIB:.1f} GB, {len(files)} files, {model}, {a.image}). Put it next to Start_Viewer_Windows.bat as {ld.PACKAGE_DIR}/.")
     return 0
