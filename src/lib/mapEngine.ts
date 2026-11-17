@@ -4,7 +4,8 @@ import { boundsCenter, minZoomToCover, quadContains, quadUnion } from '@/lib/geo
 import { childrenOf, findLocation, overlaysForLevel } from '@/lib/mapConfig'
 import { cityBackground, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
 import type { CityLayer, CityStatus } from '@/lib/cityLayer'
-import type { AssetHandle, AssetResolver } from '@/lib/mapAssets'
+import type { AssetHandle, AssetResolver, FacadeResolver } from '@/lib/mapAssets'
+import type { FacadePin } from '@/lib/facadePins'
 import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme } from '@/types'
 import type { ImageSource, RasterLayerSpecification, StyleSpecification } from 'maplibre-gl'
 
@@ -117,6 +118,8 @@ export interface MapCityRef {
 export interface MapEngineOptions {
   config: MapConfig
   resolveAsset: AssetResolver
+  resolveFacade?: FacadeResolver
+  facadePins?: FacadePin[]
   levelId: string | null
   mode?: MapMode
   theme?: MapTheme
@@ -140,6 +143,7 @@ export interface MapEngine {
   setDraggable(draggable: boolean): void
   setMode(mode: MapMode): void
   setTheme(theme: MapTheme): void
+  setFacades(pins: FacadePin[]): void
   /** Resolves true once the camera lands, false if anything cut the flight short */
   flyToLocation(id: string): Promise<boolean>
   flyToOverview(): void
@@ -718,6 +722,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     styleReady = true
     void enqueue(async () => {
       syncCity()
+      syncFacades()
       await hydrateBasemap()
       await syncOverlays()
       syncMarkers()
@@ -728,9 +733,24 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     playIntro()
   })
 
-  on('click', ((event: { lngLat: { lng: number; lat: number } }) => {
+  on('click', ((event: { point: { x: number; y: number }; lngLat: { lng: number; lat: number } }) => {
+    if (inCity() && cityLayer) {
+      const canvas = map.getCanvas()
+      const id = cityLayer.pick(event.point.x, event.point.y, canvas.clientWidth, canvas.clientHeight)
+      const location = id ? findLocation(config.locations, id) : null
+      if (location) {
+        options.onSelectLocation?.(location)
+        return
+      }
+    }
     options.onMapClick?.([event.lngLat.lng, event.lngLat.lat])
   }) as never)
+
+  function syncFacades(pins: FacadePin[] = options.facadePins ?? []) {
+    if (!cityLayer || !options.resolveFacade) return
+    const resolve = options.resolveFacade
+    cityLayer.setFacades(pins, resolve)
+  }
 
   return {
     map,
@@ -747,6 +767,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
           if (!styleReady) return
         }
         syncCity()
+        syncFacades()
         applyInteractions()
         await hydrateBasemap()
         await syncOverlays()
@@ -765,6 +786,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
           await easeAndWait({ pitch: 0, bearing: 0 })
         }
         syncCity()
+        syncFacades()
         applyInteractions()
         await syncOverlays()
         syncBasemapVisibility()
@@ -778,6 +800,11 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
           })
         }
       })
+    },
+
+    setFacades(pins: FacadePin[]) {
+      options.facadePins = pins
+      syncFacades(pins)
     },
 
     setTheme(next: MapTheme) {

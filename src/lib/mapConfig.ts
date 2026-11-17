@@ -145,9 +145,11 @@ export function pruneMapConfig(config: MapConfig, bundledModels: Set<string>): M
   const byId = new Map(locations.map(l => [l.id, l]))
   const parents = new Set(locations.map(l => l.parentId).filter(Boolean) as string[])
 
+  const standsAlone = (l: MapLocation) =>
+    !!l.modelIds?.length || !!l.facade?.hash || l.kind === 'place' || l.kind === 'road'
+
   const alive = new Set(
-    locations.filter(l => l.modelIds?.length || parents.has(l.id) || l.kind === 'place' || l.kind === 'road')
-      .map(l => l.id)
+    locations.filter(l => standsAlone(l) || parents.has(l.id)).map(l => l.id)
   )
   // A node kept only because it has children dies once those children are gone
   for (let changed = true; changed;) {
@@ -161,7 +163,7 @@ export function pruneMapConfig(config: MapConfig, bundledModels: Set<string>): M
       }
       const node = byId.get(id)!
       const keepsChildren = locations.some(l => l.parentId === id && alive.has(l.id))
-      if (!node.modelIds?.length && !keepsChildren && node.kind !== 'place' && node.kind !== 'road') {
+      if (!standsAlone(node) && !keepsChildren) {
         alive.delete(id)
         changed = true
       }

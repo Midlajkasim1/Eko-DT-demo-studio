@@ -144,6 +144,14 @@ export interface MapLocation {
   /** the 3D camera restored once this pin's models are in */
   camera?: ProjectCamera
   stats?: { label: string; value: string }[]
+  /** outside of an IFC, drawn on this pin in the 3D city */
+  facade?: MapFacade
+}
+
+/** The shell GLB for one pin. Rotation and scale come from the linked model's viewer transform. */
+export interface MapFacade {
+  hash: string
+  modelId?: string
 }
 
 /** Present when the map offers its region's 3D city beside the renders */
@@ -178,7 +186,7 @@ export interface MapConfig {
 
 /** A map image or tile pack stored beside project.json at mapassets/<hash>.<ext> */
 export interface MapAsset {
-  kind: 'image' | 'pack'
+  kind: 'image' | 'pack' | 'glb'
   hash: string
   src: string
   mime: string

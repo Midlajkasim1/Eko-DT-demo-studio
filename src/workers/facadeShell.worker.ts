@@ -1,0 +1,63 @@
+import { IfcAPI } from 'web-ifc'
+import { SHELL_TYPES, addGeometry, buildShell, createBuckets, roleOf } from '@/lib/facadeGeometry.mjs'
+
+export type FacadeWorkerRequest = { type: 'build'; bytes: ArrayBuffer; wasmBase: string }
+
+export type FacadeWorkerResponse =
+  | { type: 'progress'; label: string }
+  | { type: 'done'; glb: ArrayBuffer; triangles: number }
+  | { type: 'error'; message: string }
+
+const scope = self as unknown as Worker
+const reply = (msg: FacadeWorkerResponse, transfer: Transferable[] = []) => scope.postMessage(msg, transfer)
+
+scope.onmessage = async (event: MessageEvent<FacadeWorkerRequest>) => {
+  const msg = event.data
+  const api = new IfcAPI()
+  let modelID = -1
+  try {
+    reply({ type: 'progress', label: 'Opening the IFC' })
+    await api.Init((file: string) => new URL(file, msg.wasmBase).href, true)
+    modelID = api.OpenModel(new Uint8Array(msg.bytes), { COORDINATE_TO_ORIGIN: true })
+    if (modelID < 0) throw new Error('web-ifc could not open this IFC')
+
+    reply({ type: 'progress', label: 'Reading walls, windows, and roof' })
+    const buckets = createBuckets()
+    const geometry = new Map<number, { verts: Float32Array; indices: Uint32Array }>()
+    api.StreamAllMeshesWithTypes(modelID, SHELL_TYPES, mesh => {
+      const role = roleOf(api.GetLineType(modelID, mesh.expressID))
+      const bucket = role ? buckets[role] : null
+      if (bucket) {
+        const placed = mesh.geometries
+        for (let i = 0, n = placed.size(); i < n; i++) {
+          const item = placed.get(i)
+          let cached = geometry.get(item.geometryExpressID)
+          if (!cached) {
+            const raw = api.GetGeometry(modelID, item.geometryExpressID)
+            cached = {
+              verts: api.GetVertexArray(raw.GetVertexData(), raw.GetVertexDataSize()),
+              indices: api.GetIndexArray(raw.GetIndexData(), raw.GetIndexDataSize()),
+            }
+            raw.delete()
+            geometry.set(item.geometryExpressID, cached)
+          }
+          if (cached.indices.length >= 3) addGeometry(bucket, cached.verts, cached.indices, item.flatTransformation)
+        }
+      }
+      mesh.delete()
+    })
+    geometry.clear()
+
+    reply({ type: 'progress', label: 'Keeping the outside and baking shade' })
+    const { glb, triangles } = await buildShell(buckets)
+    const copy = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer
+    reply({ type: 'done', glb: copy, triangles }, [copy])
+  } catch (err) {
+    reply({ type: 'error', message: err instanceof Error ? err.message : String(err) })
+  } finally {
+    if (modelID >= 0) {
+      try { api.CloseModel(modelID) } catch { /* the model may already be closed */ }
+    }
+    try { api.Dispose() } catch { /* wasm already gone */ }
+  }
+}

@@ -1,6 +1,6 @@
 import { encodeCapped, sha256Prefix } from '@/lib/textureAssets'
 import { BUILTIN_PREFIX, BUILTIN_RENDERS_DIR } from '@/data/regions'
-import type { MapAsset, ProjectMeta } from '@/types'
+import type { MapAsset, MapConfig, ProjectMeta } from '@/types'
 
 export const MAP_ASSETS_DIR = 'mapassets'
 /** Image sources are one untiled, un-mipmapped GPU texture each — add pyramid levels, not pixels */
@@ -59,12 +59,36 @@ export async function deleteMapAsset(handle: FileSystemDirectoryHandle, asset: M
   } catch { /* already gone */ }
 }
 
-/** Rooted on overlays and basemap packs — the two places a map asset can be referenced */
+export async function storeMapGlb(handle: FileSystemDirectoryHandle, bytes: ArrayBuffer): Promise<MapAsset> {
+  const hash = await sha256Prefix(bytes)
+  const asset: MapAsset = {
+    kind: 'glb',
+    hash,
+    src: `${MAP_ASSETS_DIR}/${hash}.glb`,
+    mime: 'model/gltf-binary',
+    bytes: bytes.byteLength,
+  }
+  const dir = await assetsDir(handle, true)
+  const file = await dir.getFileHandle(assetFileName(asset), { create: true })
+  const writable = await file.createWritable()
+  await writable.write(new Blob([bytes]))
+  await writable.close()
+  return asset
+}
+
+function referencedHashes(config: MapConfig | undefined, referenced: Set<string>) {
+  for (const overlay of config?.overlays ?? []) referenced.add(overlay.hash)
+  for (const location of config?.locations ?? []) {
+    if (location.facade?.hash) referenced.add(location.facade.hash)
+  }
+  const basemap = config?.basemap
+  if (basemap && (basemap.kind === 'image' || basemap.kind === 'pack')) referenced.add(basemap.hash)
+}
+
+/** Overlays, basemap packs, and building shells. Anything else is deleted on save. */
 export function collectMapGarbage(meta: ProjectMeta): Record<string, MapAsset> {
   const referenced = new Set<string>()
-  for (const overlay of meta.mapConfig?.overlays ?? []) referenced.add(overlay.hash)
-  const basemap = meta.mapConfig?.basemap
-  if (basemap && (basemap.kind === 'image' || basemap.kind === 'pack')) referenced.add(basemap.hash)
+  referencedHashes(meta.mapConfig, referenced)
 
   return Object.fromEntries(
     Object.entries(meta.mapAssets ?? {}).filter(([hash]) => referenced.has(hash))
@@ -76,6 +100,33 @@ export type AssetHandle =
   | { image: ImageBitmap; release: () => void }
 
 export type AssetResolver = (hash: string) => Promise<AssetHandle | null>
+export type FacadeResolver = (hash: string) => Promise<string | null>
+
+const facadeUrls = new Map<string, string>()
+
+/** A shell is a GLB, so it must not go through createImageBitmap. */
+export function createFacadeResolver(
+  meta: ProjectMeta,
+  handle: FileSystemDirectoryHandle | null,
+  base = './',
+): FacadeResolver {
+  return async (hash: string) => {
+    const cached = facadeUrls.get(hash)
+    if (cached) return cached
+    const asset = meta.mapAssets?.[hash]
+    if (!asset || asset.kind !== 'glb') return null
+    if (!handle) {
+      const url = base + asset.src
+      facadeUrls.set(hash, url)
+      return url
+    }
+    const dir = await assetsDir(handle, false)
+    const file = await (await dir.getFileHandle(assetFileName(asset))).getFile()
+    const url = URL.createObjectURL(file)
+    facadeUrls.set(hash, url)
+    return url
+  }
+}
 
 /** The exported viewer reads over HTTP; the studio owns the folder and has no server.
  *  Both go through here so the two paths cannot drift. */

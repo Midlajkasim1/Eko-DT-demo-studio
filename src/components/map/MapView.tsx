@@ -3,7 +3,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/styles/map.css'
 import { useMapEngine } from '@/hooks/useMapEngine'
 import { useMapStore } from '@/store/useMapStore'
-import { createAssetResolver } from '@/lib/mapAssets'
+import { createAssetResolver, createFacadeResolver } from '@/lib/mapAssets'
+import { facadePinsFor } from '@/lib/facadePins'
 import { addLocation, updateLocation } from '@/lib/mapDraft'
 import {
   childrenOf, findLocation, hasChildren, liveModelIds, mapMode, mapTheme, offersCity, pathTo, starterMapConfig,
@@ -57,6 +58,14 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
     () => createAssetResolver(meta, folderHandle),
     [meta, folderHandle]
   )
+  const resolveFacade = useMemo(
+    () => createFacadeResolver(meta, folderHandle),
+    [meta, folderHandle]
+  )
+  const facadePins = useMemo(
+    () => facadePinsFor(config, levelId, meta.models),
+    [config, levelId, meta.models]
+  )
 
   const cityRegion = findCityRegion(config.camera.center)
   const city = useMemo<MapCityRef | null>(
@@ -69,8 +78,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
   const modeRef = useRef(mode)
 
   const engineOptions = useMemo(
-    () => ({ config, levelId, resolveAsset, mode, theme, city }),
-    [config, levelId, resolveAsset, mode, theme, city]
+    () => ({ config, levelId, resolveAsset, resolveFacade, facadePins, mode, theme, city }),
+    [config, levelId, resolveAsset, resolveFacade, facadePins, mode, theme, city]
   )
 
   /** On the city, a click on a site flies there and opens it on landing */

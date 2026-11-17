@@ -4,6 +4,7 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { childrenOf, findLocation, mapMode, pathTo, starterMapConfig } from '@/lib/mapConfig'
 import { removeLocation, updateLocation, setCamera, setCity, setZoomLimits } from '@/lib/mapDraft'
 import { findCityRegion } from '@/data/regions'
+import { buildFacadeShell } from '@/lib/facadeShell'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
 import type { MapConfig, MapLocation, MapTheme, ProjectMeta } from '@/types'
@@ -87,9 +88,16 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const setTheme = useMapStore(s => s.setTheme)
 
   const saveMapConfig = useProjectStore(s => s.saveMapConfig)
+  const addMapGlb = useProjectStore(s => s.addMapGlb)
   const setDirty = useProjectStore(s => s.setDirty)
 
   const [open, setOpen] = useState(false)
+  const [shellBusy, setShellBusy] = useState(false)
+  const [shellLabel, setShellLabel] = useState<string | null>(null)
+  const [shellError, setShellError] = useState<string | null>(null)
+  const ifcRef = useRef<HTMLInputElement>(null)
+  const shellJob = useRef<{ cancel: () => void } | null>(null)
+  const shellSeq = useRef(0)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -275,6 +283,102 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
             <button className="map-ghost-btn" onClick={captureView}>
               {inCity ? 'Use current 3D view for this pin' : 'Use current view for this pin'}
             </button>
+
+            {cityAvailable && (
+              <>
+                <div className="map-section-title">Building shell</div>
+                <input
+                  ref={ifcRef}
+                  type="file"
+                  accept=".ifc"
+                  hidden
+                  onChange={event => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (!file || !selected) return
+                    shellJob.current?.cancel()
+                    const seq = ++shellSeq.current
+                    const locationId = selected.id
+                    const modelId = selected.modelIds?.length === 1
+                      ? selected.modelIds[0]
+                      : selected.facade?.modelId
+                    setShellBusy(true)
+                    setShellError(null)
+                    setShellLabel('Reading the IFC')
+                    void file.arrayBuffer().then(bytes => {
+                      if (seq !== shellSeq.current) return null
+                      const job = buildFacadeShell(bytes, label => {
+                        if (seq === shellSeq.current) setShellLabel(label)
+                      })
+                      shellJob.current = job
+                      return job.done
+                    }).then(async result => {
+                      if (!result || seq !== shellSeq.current) return
+                      const asset = await addMapGlb(result.glb)
+                      if (seq !== shellSeq.current) return
+                      if (!asset) {
+                        setShellError('Open a project folder before importing a shell.')
+                        return
+                      }
+                      patchDraft(d => updateLocation(d, locationId, {
+                        facade: { hash: asset.hash, ...(modelId ? { modelId } : {}) },
+                      }))
+                      setShellLabel(null)
+                    }).catch(err => {
+                      if (seq !== shellSeq.current) return
+                      if (err instanceof Error && err.message === 'Cancelled') return
+                      setShellError(err instanceof Error ? err.message : String(err))
+                      setShellLabel(null)
+                    }).finally(() => {
+                      if (seq === shellSeq.current) setShellBusy(false)
+                    })
+                  }}
+                />
+                <button
+                  className="map-ghost-btn"
+                  type="button"
+                  disabled={shellBusy}
+                  onClick={() => ifcRef.current?.click()}
+                >
+                  {shellBusy ? (shellLabel ?? 'Building the shell') : selected.facade ? 'Replace IFC shell' : 'Import IFC shell'}
+                </button>
+                {selected.facade && (
+                  <>
+                    <label className="map-label" htmlFor="map-shell-model">Follow model transform</label>
+                    <select
+                      id="map-shell-model"
+                      className="map-select"
+                      value={selected.facade.modelId ?? ''}
+                      onChange={event => {
+                        const modelId = event.target.value
+                        const hash = selected.facade?.hash
+                        if (!hash) return
+                        patchDraft(d => updateLocation(d, selected.id, {
+                          facade: { hash, ...(modelId ? { modelId } : {}) },
+                        }))
+                      }}
+                    >
+                      <option value="">Pin only</option>
+                      {meta.models.map(model => (
+                        <option key={model.modelId} value={model.modelId}>{model.originalFileName}</option>
+                      ))}
+                    </select>
+                    <button
+                      className="map-ghost-btn"
+                      type="button"
+                      onClick={() => patchDraft(d => updateLocation(d, selected.id, { facade: undefined }))}
+                    >
+                      Remove shell
+                    </button>
+                  </>
+                )}
+                {shellError && <p className="map-hint">{shellError}</p>}
+                <p className="map-hint">
+                  Drag this pin, or type its longitude and latitude, to place the shell.
+                  Rotation, height, and scale follow the linked model Transform panel in the viewer.
+                </p>
+              </>
+            )}
 
             {holdsModels && (
               <>
