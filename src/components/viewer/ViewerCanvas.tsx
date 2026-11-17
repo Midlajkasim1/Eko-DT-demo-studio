@@ -353,14 +353,17 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
 
   const loadedIdsRef = useRef<Set<string>>(new Set())
   const isLoadingRef = useRef(false)
+  const pumpLoadsRef = useRef<() => void>(() => {})
 
-  useEffect(() => {
+  useEffect(() => { pumpLoadsRef.current = () => {
     if (!isReady) return
     // Models stream in one at a time, so this effect re-runs while an earlier
     // pass is still going — keep engine loads strictly sequential. Teardown sits
     // inside the same section so it can never interleave with a load.
     if (isLoadingRef.current) return
     isLoadingRef.current = true
+    // The viewer leaves a model hidden at its turn unloaded until it is shown; the Studio loads all
+    const deferHidden = !adminMode
 
     const loadSequentially = async () => {
       try {
@@ -373,10 +376,15 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
         }
         for (;;) {
           // Re-read the store each pass so models added mid-load are picked up
-          const next = useModelStore.getState().models.find(
-            m => m.fragBytes && !loadedIdsRef.current.has(m.modelId)
-          )
-          if (!next) break
+          const { models: listed, modelVisibility } = useModelStore.getState()
+          // The first model sets the coordinate origin saved positions rely on, so it is never deferred
+          const anchored = (engineRef.current?.fragments.models.list.size ?? 0) > 0
+          const waiting = listed.filter(m => m.fragBytes && !loadedIdsRef.current.has(m.modelId))
+          const next = waiting.find(m => !(deferHidden && anchored && modelVisibility[m.modelId] === false))
+          if (!next) {
+            for (const m of waiting) useLoadingProgressStore.getState().updateEntry(m.modelId, { phase: 'deferred' })
+            break
+          }
           loadedIdsRef.current.add(next.modelId)
           const hasCamera = !!useProjectStore.getState().currentProject?.camera
           await loadModel(next.fragBytes, next.modelId, next.type, {
@@ -391,7 +399,15 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
     }
 
     loadSequentially()
+  } })
+
+  useEffect(() => {
+    pumpLoadsRef.current()
   }, [models, isReady])
+
+  useEffect(() => useModelStore.subscribe((state, prev) => {
+    if (state.modelVisibility !== prev.modelVisibility) queueMicrotask(() => pumpLoadsRef.current())
+  }), [])
 
   useEffect(() => {
     setPickerActive(false)

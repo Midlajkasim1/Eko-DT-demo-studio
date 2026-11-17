@@ -28,6 +28,8 @@ export function useMapEngine(
   const enabled = !!options
   const config = options?.config
   const levelId = options?.levelId ?? null
+  const mode = options?.mode ?? '2d'
+  const theme = options?.theme ?? 'dark'
 
   useEffect(() => {
     const container = containerRef.current
@@ -63,6 +65,14 @@ export function useMapEngine(
   useEffect(() => {
     engine?.setLevel(levelId)
   }, [engine, levelId])
+
+  useEffect(() => {
+    engine?.setMode(mode)
+  }, [engine, mode])
+
+  useEffect(() => {
+    engine?.setTheme(theme)
+  }, [engine, theme])
 
   return { engine, ready }
 }

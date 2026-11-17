@@ -2,9 +2,10 @@ interface ConversionProgressProps {
   progress: number
   stepLabel: string
   fileName: string
+  onCancel?: () => void
 }
 
-export function ConversionProgress({ progress, stepLabel, fileName }: ConversionProgressProps) {
+export function ConversionProgress({ progress, stepLabel, fileName, onCancel }: ConversionProgressProps) {
   const pct = Math.round(progress * 100)
 
   const steps = [
@@ -52,6 +53,10 @@ export function ConversionProgress({ progress, stepLabel, fileName }: Conversion
       <p className="conversion-note">
         Large models may take several minutes. The page will update automatically.
       </p>
+
+      {onCancel && (
+        <button className="load-another-btn" onClick={onCancel}>Cancel</button>
+      )}
     </div>
   )
 }

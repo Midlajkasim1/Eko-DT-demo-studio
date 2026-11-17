@@ -250,6 +250,13 @@ export function ModelInfoPanel({ engineRef }: ModelInfoPanelProps) {
                 </div>
               )}
 
+              {!!model.conversionReport?.cutOutsRemoved && (
+                <p className="model-info-note">
+                  {model.conversionReport.cutOutsRemoved} of {model.conversionReport.heavyCutOuts} detailed cut-outs
+                  were removed at conversion, so those walls are solid there.
+                </p>
+              )}
+
               {/* Render the Spatial Tree for this model (if not GLB) */}
               {model.type !== 'glb' && (
                 <div style={{ marginTop: '8px' }}>

@@ -6,8 +6,16 @@ export type AppStep =
   | 'idle'
   | 'uploading'
   | 'converting'
+  | 'reviewing'
   | 'viewing'
   | 'error'
+
+/** What the IFC geometry check found, and what the user chose to remove */
+export interface ConversionReport {
+  heavyCutOuts: number
+  cutOutsRemoved: number
+  heavyElements: Array<{ name: string; ifcClass: string; faces: number }>
+}
 
 export interface LoadedModel {
   modelId: string
@@ -20,6 +28,7 @@ export interface LoadedModel {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface ConversionProgress {
@@ -39,6 +48,7 @@ export interface ProjectModelEntry {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface MaterialOverride {
@@ -129,10 +139,24 @@ export interface MapLocation {
   modelIds?: string[]
   /** where the map lands when entering this node */
   view?: MapCamera
+  /** the same, on the 3D city */
+  view3d?: MapCamera
   /** the 3D camera restored once this pin's models are in */
   camera?: ProjectCamera
   stats?: { label: string; value: string }[]
 }
+
+/** Present when the map offers its region's 3D city beside the renders */
+export interface MapCity {
+  /** the map opens on the 3D city */
+  start?: boolean
+  /** the 3D start view; absent tilts the 2D one */
+  camera?: MapCamera
+  theme?: MapTheme
+}
+
+export type MapMode = '2d' | '3d'
+export type MapTheme = 'light' | 'dark'
 
 export interface MapConfig {
   version: 1
@@ -147,6 +171,7 @@ export interface MapConfig {
   builtinRenders?: boolean
   overlays?: MapOverlay[]
   locations?: MapLocation[]
+  city?: MapCity
   categories?: { id: string; label: string; color?: string }[]
   intro?: { enabled: boolean; pullBack: number; bearingOffset: number; duration: number }
 }

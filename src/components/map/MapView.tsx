@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/styles/map.css'
 import { useMapEngine } from '@/hooks/useMapEngine'
@@ -6,13 +6,16 @@ import { useMapStore } from '@/store/useMapStore'
 import { createAssetResolver } from '@/lib/mapAssets'
 import { addLocation, updateLocation } from '@/lib/mapDraft'
 import {
-  childrenOf, findLocation, hasChildren, liveModelIds, pathTo, starterMapConfig, withBuiltinRenders,
+  childrenOf, findLocation, hasChildren, liveModelIds, mapMode, mapTheme, offersCity, pathTo, starterMapConfig,
+  withBuiltinRenders,
 } from '@/lib/mapConfig'
 import { MapBreadcrumb } from '@/components/map/MapBreadcrumb'
 import { MapControls } from '@/components/map/MapControls'
 import { MapLocationPanel } from '@/components/map/MapLocationPanel'
 import { MapLoadProgress } from '@/components/map/MapLoadProgress'
 import { MapEditorPanel } from '@/components/map/MapEditorPanel'
+import { cityIndexUrl, findCityRegion } from '@/data/regions'
+import type { MapCityRef } from '@/lib/mapEngine'
 import type { MapLocation, ProjectMeta } from '@/types'
 
 interface MapViewProps {
@@ -38,6 +41,10 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
 
   const updateDraft = useMapStore(s => s.updateDraft)
   const setEditTool = useMapStore(s => s.setEditTool)
+  const chosenMode = useMapStore(s => s.mode)
+  const setMode = useMapStore(s => s.setMode)
+  const chosenTheme = useMapStore(s => s.theme)
+  const setTheme = useMapStore(s => s.setTheme)
 
   // A project being given its first map has nothing saved yet, so the starter config renders
   const config = useMemo(
@@ -51,14 +58,33 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
     [meta, folderHandle]
   )
 
+  const cityRegion = findCityRegion(config.camera.center)
+  const city = useMemo<MapCityRef | null>(
+    () => (cityRegion?.city ? { url: cityIndexUrl(cityRegion), bounds: cityRegion.city.bounds } : null),
+    [cityRegion]
+  )
+  const cityOffered = offersCity(config)
+  const mode = mapMode(config, chosenMode)
+  const theme = mapTheme(config, chosenTheme)
+  const modeRef = useRef(mode)
+
   const engineOptions = useMemo(
-    () => ({ config, levelId, resolveAsset }),
-    [config, levelId, resolveAsset]
+    () => ({ config, levelId, resolveAsset, mode, theme, city }),
+    [config, levelId, resolveAsset, mode, theme, city]
   )
 
+  /** On the city, a click on a site flies there and opens it on landing */
+  const openOnArrival = useRef<string | null>(null)
+  // Clicking the pin that is already selected must fly again, e.g. after a drag cut the last flight short
+  const [flightRequest, setFlightRequest] = useState(0)
+
   const handleSelect = useCallback((location: MapLocation) => {
+    const opens = modeRef.current === '3d' && !useMapStore.getState().editing &&
+      !hasChildren(locations, location.id) && liveModelIds(meta, location).length > 0
+    openOnArrival.current = opens ? location.id : null
     select(location.id)
-  }, [select])
+    setFlightRequest(n => n + 1)
+  }, [select, locations, meta])
 
   const handleEnter = useCallback((location: MapLocation) => {
     if (hasChildren(locations, location.id)) enterLevel(location.id)
@@ -66,6 +92,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
 
   /** Models win the double click; a pin with none falls back to going in, so it always does something */
   const handleOpen = useCallback((location: MapLocation) => {
+    openOnArrival.current = null
     if (liveModelIds(meta, location).length) onOpenLocation(location)
     else if (hasChildren(locations, location.id)) enterLevel(location.id)
   }, [locations, meta, enterLevel, onOpenLocation])
@@ -76,6 +103,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
       setEditTool('none')
       return
     }
+    openOnArrival.current = null
     select(null)
   }, [editTool, levelId, select, updateDraft, setEditTool])
 
@@ -104,13 +132,29 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
     ;(window as never as { __mapEngineForTest?: unknown }).__mapEngineForTest = engine?.map
   }, [engine])
 
-  // Only the main map flies on select: a level frames itself, and inside one the render already fills the screen
+  const openRef = useRef({ onOpenLocation, locations })
+  useEffect(() => {
+    modeRef.current = mode
+    openRef.current = { onOpenLocation, locations }
+  })
+
+  // A level frames itself. On the renders the main map is the only one that flies, because inside
+  // a level the render already fills the screen; on the city every level does.
   const selectedEntersLevel = !!selectedId && hasChildren(locations, selectedId)
   useEffect(() => {
-    if (!selectedId || levelId !== null || selectedEntersLevel) return
-    engine?.flyToLocation(selectedId)
+    if (!engine || !selectedId || selectedEntersLevel) return
+    if (levelId !== null && modeRef.current !== '3d') return
+    let cancelled = false
+    void engine.flyToLocation(selectedId).then(arrived => {
+      if (cancelled || openOnArrival.current !== selectedId) return
+      openOnArrival.current = null
+      if (!arrived) return
+      const location = findLocation(openRef.current.locations, selectedId)
+      if (location) openRef.current.onOpenLocation(location)
+    })
+    return () => { cancelled = true }
     // `locations` is deliberately not a dependency: renaming a pin would re-fly the camera
-  }, [engine, selectedId, levelId, selectedEntersLevel])
+  }, [engine, selectedId, levelId, selectedEntersLevel, flightRequest])
 
   const selected = findLocation(locations, selectedId)
   const canExplore = !!selected && liveModelIds(meta, selected).length > 0
@@ -132,6 +176,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
         return
       }
       if (useMapStore.getState().selectedId) {
+        openOnArrival.current = null
         select(null)
         return
       }
@@ -146,7 +191,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
 
   return (
     <div
-      className={`map-layer ${phase === 'leaving' ? 'map-layer--leaving' : ''}`}
+      className={`map-layer ${phase === 'leaving' ? 'map-layer--leaving' : ''} ${mode === '3d' ? 'map-layer--city' : ''}`}
       role="application"
       aria-label="Project location map"
     >
@@ -158,7 +203,13 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
         {onExit && <button className="map-pill" onClick={onExit}>Back to projects</button>}
       </header>
 
-      <MapControls engine={engine} />
+      <MapControls
+        engine={engine}
+        mode={cityOffered ? mode : null}
+        onModeChange={setMode}
+        theme={theme}
+        onThemeChange={setTheme}
+      />
 
       {selected && (
         <MapLocationPanel

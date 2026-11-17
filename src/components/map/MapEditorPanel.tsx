@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import { useMapStore } from '@/store/useMapStore'
 import { useProjectStore } from '@/store/useProjectStore'
-import { childrenOf, findLocation, pathTo, starterMapConfig } from '@/lib/mapConfig'
-import { removeLocation, updateLocation, setCamera, setZoomLimits } from '@/lib/mapDraft'
+import { childrenOf, findLocation, mapMode, pathTo, starterMapConfig } from '@/lib/mapConfig'
+import { removeLocation, updateLocation, setCamera, setCity, setZoomLimits } from '@/lib/mapDraft'
+import { findCityRegion } from '@/data/regions'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
-import type { MapConfig, MapLocation, ProjectMeta } from '@/types'
+import type { MapConfig, MapLocation, MapTheme, ProjectMeta } from '@/types'
 
 /** Renders ship with the app per region, so per-project imagery authoring stays out of the way */
 const SHOW_RENDER_EDITOR = false
@@ -82,6 +83,8 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const select = useMapStore(s => s.select)
   const enterLevel = useMapStore(s => s.enterLevel)
   const setPath = useMapStore(s => s.setPath)
+  const chosenMode = useMapStore(s => s.mode)
+  const setTheme = useMapStore(s => s.setTheme)
 
   const saveMapConfig = useProjectStore(s => s.saveMapConfig)
   const setDirty = useProjectStore(s => s.setDirty)
@@ -143,10 +146,20 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const selected = findLocation(config?.locations, selectedId)
   const roots = childrenOf(config?.locations, null)
 
+  const cityAvailable = !!config && !!findCityRegion(config.camera.center)
+  const inCity = !!config && mapMode(config, chosenMode) === '3d'
+  // Root pins hold models only on the city; on the renders they are the sites you click into
+  const holdsModels = !!selected && (selected.parentId != null || !!config?.city)
+
   const captureView = () => {
     if (!engine) return
     const state = engine.getState()
     const camera = { center: state.center, zoom: state.zoom, bearing: state.bearing, pitch: state.pitch }
+    if (inCity) {
+      if (selected) patchDraft(d => updateLocation(d, selected.id, { view3d: camera }))
+      else patchDraft(d => setCity(d, { ...d.city, camera }))
+      return
+    }
     if (selected) patchDraft(d => updateLocation(d, selected.id, { view: camera }))
     else patchDraft(d => setCamera(d, camera))
   }
@@ -260,10 +273,10 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
             </div>
 
             <button className="map-ghost-btn" onClick={captureView}>
-              Use current view for this pin
+              {inCity ? 'Use current 3D view for this pin' : 'Use current view for this pin'}
             </button>
 
-            {selected.parentId != null && (
+            {holdsModels && (
               <>
                 <div className="map-section-title">Models ({selected.modelIds?.length ?? 0})</div>
                 <div className="map-list">
@@ -302,7 +315,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
 
             <p className="map-hint">
               A location with sub-locations becomes a level you click into; one with models opens
-              the 3D viewer on a double click.
+              the 3D viewer on a double click{config.city ? ', or on one click on the 3D city' : ''}.
             </p>
 
             {/* Offered for empty pins too — it is how a first sub-location gets a level to sit in */}
@@ -339,8 +352,52 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
           <>
             <div className="map-section-title">Main map</div>
             <button className="map-ghost-btn" onClick={captureView}>
-              Use current view as start
+              {inCity ? 'Use current 3D view as start' : 'Use current view as start'}
             </button>
+
+            {cityAvailable && config && (
+              <>
+                <div className="map-section-title">3D city</div>
+                <label className="map-check">
+                  <input
+                    type="checkbox"
+                    checked={!!config.city}
+                    onChange={e => patchDraft(d => setCity(d, e.target.checked ? {} : undefined))}
+                  />
+                  Offer the 3D city
+                </label>
+                {config.city && (
+                  <>
+                    <label className="map-check">
+                      <input
+                        type="checkbox"
+                        checked={!!config.city.start}
+                        onChange={e => patchDraft(d => setCity(d, { ...d.city, start: e.target.checked }))}
+                      />
+                      Open the map in 3D
+                    </label>
+                    <label className="map-label" htmlFor="map-city-theme">Default city theme</label>
+                    <select
+                      id="map-city-theme"
+                      className="map-select"
+                      value={config.city.theme ?? 'dark'}
+                      onChange={e => {
+                        const theme = e.target.value as MapTheme
+                        patchDraft(d => setCity(d, { ...d.city, theme }))
+                        setTheme(null)
+                      }}
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </>
+                )}
+                <p className="map-hint">
+                  Adds a 2D / 3D switch. On the city, one click on a location with models flies
+                  there and opens it. Exports then carry the city model (about 60 MB).
+                </p>
+              </>
+            )}
 
             {/* <div className="map-section-title">Zoom limits</div>
             <label className="map-check">

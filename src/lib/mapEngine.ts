@@ -2,8 +2,10 @@ import { Map as MaplibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { boundsCenter, minZoomToCover, quadContains, quadUnion } from '@/lib/geo'
 import { childrenOf, findLocation, overlaysForLevel } from '@/lib/mapConfig'
+import { cityBackground, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
+import type { CityLayer, CityStatus } from '@/lib/cityLayer'
 import type { AssetHandle, AssetResolver } from '@/lib/mapAssets'
-import type { GeoQuad, MapCamera, MapConfig, MapLocation, MapOverlay } from '@/types'
+import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme } from '@/types'
 import type { ImageSource, RasterLayerSpecification, StyleSpecification } from 'maplibre-gl'
 
 setWorkerUrl(workerUrl)
@@ -26,6 +28,10 @@ const DEFAULT_MAX_PITCH = 70
 
 const OVERVIEW_DURATION = 1200
 const FOCUS_DURATION = 1600
+const CITY_FOCUS_DURATION = 2600
+const CITY_MIN_ZOOM = 9.5
+const CITY_PITCH = 55
+const CITY_FOCUS = { zoom: 16.6, pitch: 62 }
 const LEVEL_DURATION = 1200
 const ZOOM_STEP = 0.8
 const ZOOM_DURATION = 280
@@ -99,12 +105,22 @@ export interface MapEngineState {
   pitch: number
   zoom: number
   center: [number, number]
+  city: 'off' | CityStatus
+}
+
+/** The region's 3D city: its index.json and the area it covers */
+export interface MapCityRef {
+  url: string
+  bounds: [LngLat, LngLat]
 }
 
 export interface MapEngineOptions {
   config: MapConfig
   resolveAsset: AssetResolver
   levelId: string | null
+  mode?: MapMode
+  theme?: MapTheme
+  city?: MapCityRef | null
   reducedMotion?: boolean
   /** A click: show this location */
   onSelectLocation?: (location: MapLocation) => void
@@ -122,7 +138,10 @@ export interface MapEngine {
   setLevel(levelId: string | null): void
   setSelected(id: string | null): void
   setDraggable(draggable: boolean): void
-  flyToLocation(id: string): void
+  setMode(mode: MapMode): void
+  setTheme(theme: MapTheme): void
+  /** Resolves true once the camera lands, false if anything cut the flight short */
+  flyToLocation(id: string): Promise<boolean>
   flyToOverview(): void
   playIntro(): void
   zoomBy(delta: number): void
@@ -148,6 +167,10 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   let selectedId: string | null = null
   let draggable = false
   let styleReady = false
+  let mode: MapMode = options.mode ?? '2d'
+  let theme: MapTheme = options.theme ?? config.city?.theme ?? 'dark'
+  const city = options.city ?? null
+  let cityLayer: CityLayer | null = null
 
   const teardown: (() => void)[] = []
   const listeners = new Set<(state: MapEngineState) => void>()
@@ -160,21 +183,34 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const duration = (ms: number) => (reduced ? 0 : ms)
 
+  const inCity = () => mode === '3d' && !!city
+
   /** Inside a level, and under an image basemap, the imagery is one fixed rectangle: any bearing
    *  or pitch swings the viewport off it and exposes the void behind. */
-  const flat = () =>
-    levelId !== null || config.basemap.kind === 'void' || config.basemap.kind === 'image'
+  const flat = () => !inCity() &&
+    (levelId !== null || config.basemap.kind === 'void' || config.basemap.kind === 'image')
 
-  const tiled = () =>
+  const tiled = () => !inCity() &&
     levelId === null && (config.basemap.kind === 'xyz' || config.basemap.kind === 'pack')
+
+  /** The renders are photographs from above, so the city replaces them rather than sitting on them */
+  const levelOverlays = () => (inCity() ? [] : overlaysForLevel(config, levelId))
+
+  const cityCamera = (): MapCamera => config.city?.camera ?? {
+    ...config.camera,
+    pitch: CITY_PITCH,
+    bearing: config.camera.bearing || -20,
+  }
+
+  const startCamera = () => (inCity() ? cityCamera() : config.camera)
 
   const map = new MaplibreMap({
     container,
     style: buildStyle(config),
-    center: config.camera.center,
-    zoom: config.camera.zoom,
-    bearing: flat() ? 0 : config.camera.bearing ?? 0,
-    pitch: flat() ? 0 : config.camera.pitch ?? 0,
+    center: startCamera().center,
+    zoom: startCamera().zoom,
+    bearing: flat() ? 0 : startCamera().bearing ?? 0,
+    pitch: flat() ? 0 : startCamera().pitch ?? 0,
     minZoom: config.minZoom ?? DEFAULT_MIN_ZOOM,
     maxZoom: config.maxZoom ?? DEFAULT_MAX_ZOOM,
     maxPitch: flat() ? 0 : config.maxPitch ?? DEFAULT_MAX_PITCH,
@@ -217,14 +253,21 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     bearing: map.getBearing(),
     pitch: map.getPitch(),
     zoom: map.getZoom(),
-    center: config.camera.center,
+    center: startCamera().center,
+    city: 'off',
   }
   let frame = 0
+
+  const publish = (patch: Partial<MapEngineState>) => {
+    state = { ...state, ...patch }
+    for (const listener of listeners) listener(state)
+  }
 
   const flush = () => {
     frame = 0
     const center = map.getCenter()
     const next: MapEngineState = {
+      ...state,
       ready: state.ready,
       bearing: Math.round(map.getBearing() * 4) / 4,
       pitch: Math.round(map.getPitch() * 4) / 4,
@@ -266,12 +309,23 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   /** Only imagery constrains the camera. Pins alone must not, or a project with two pins and
    *  no renders would be locked into the degenerate box between them. */
   function imageryQuads(): GeoQuad[] {
-    const quads = overlaysForLevel(config, levelId).map(o => o.coordinates)
-    if (levelId === null && config.basemap.kind === 'image') quads.push(config.basemap.coordinates)
+    const quads = levelOverlays().map(o => o.coordinates)
+    if (!inCity() && levelId === null && config.basemap.kind === 'image') quads.push(config.basemap.coordinates)
     return quads
   }
 
   function applyLimits() {
+    if (inCity() && city) {
+      const [[west, south], [east, north]] = city.bounds
+      const padX = (east - west) * 0.15
+      const padY = (north - south) * 0.15
+      map.setMaxBounds([[west - padX, south - padY], [east + padX, north + padY]])
+      map.setMinZoom(0)
+      map.setMaxZoom(config.maxZoom ?? DEFAULT_MAX_ZOOM)
+      map.setMinZoom(CITY_MIN_ZOOM)
+      return
+    }
+
     const defaultMaxZoom = levelId === null ? 12 : DEFAULT_MAX_ZOOM
     const ceiling = config.maxZoom ?? defaultMaxZoom
     const floor = config.minZoom ?? DEFAULT_MIN_ZOOM
@@ -327,7 +381,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   let visibleOverlays: MapOverlay[] = []
 
   async function syncOverlays() {
-    const next = overlaysForLevel(config, levelId)
+    const next = levelOverlays()
     const nextById = new Map(next.map(o => [overlayId(o), o]))
     const previousById = new Map(visibleOverlays.map(o => [overlayId(o), o]))
 
@@ -379,7 +433,23 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
    *  through at the edges */
   function syncBasemapVisibility() {
     if (!map.getLayer(BASEMAP_SOURCE)) return
-    map.setLayoutProperty(BASEMAP_SOURCE, 'visibility', levelId === null ? 'visible' : 'none')
+    map.setLayoutProperty(BASEMAP_SOURCE, 'visibility', levelId === null && !inCity() ? 'visible' : 'none')
+  }
+
+  /** A style rebuild drops custom layers, so this runs after every one */
+  function syncCity() {
+    const wanted = inCity()
+    if (wanted && !cityLayer && city) {
+      cityLayer = createCityLayer(city.url, status => publish({ city: status }), theme)
+    }
+    const mounted = !!map.getLayer(CITY_LAYER_ID)
+    if (wanted && !mounted && cityLayer) map.addLayer(cityLayer)
+    if (!wanted && mounted) map.removeLayer(CITY_LAYER_ID)
+    if (map.getLayer('void')) {
+      map.setPaintProperty('void', 'background-color', wanted ? cityBackground(theme) : VOID_COLOR)
+    }
+    const status = wanted && cityLayer ? cityLayer.status : 'off'
+    if (status !== state.city) publish({ city: status })
   }
 
   /* ── Markers: diffed by id, with every visual transform on an inner element because
@@ -506,10 +576,52 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     })
   }
 
+  let flight = 0
+  let interrupted = false
+  const interrupt = () => { interrupted = true }
+  for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) {
+    container.addEventListener(type, interrupt, { capture: true, passive: true })
+    teardown.push(() => container.removeEventListener(type, interrupt, { capture: true }))
+  }
+
+  /** A newer flight stops this one, and stopping fires moveend at once, so the listener goes on
+   *  only after flyTo has returned */
+  function flyAndWait(camera: MapCamera, ms: number, curve?: number): Promise<boolean> {
+    const id = ++flight
+    interrupted = false
+    map.flyTo({
+      center: camera.center,
+      zoom: camera.zoom,
+      bearing: flat() ? 0 : camera.bearing ?? 0,
+      pitch: flat() ? 0 : camera.pitch ?? 0,
+      duration: duration(ms),
+      ...(curve ? { curve } : {}),
+    })
+    if (!map.isMoving()) return Promise.resolve(id === flight)
+    return new Promise(resolve => {
+      map.once('moveend', () => resolve(id === flight && !interrupted))
+    })
+  }
+
+  function easeAndWait(options: { pitch: number; bearing: number }): Promise<void> {
+    map.easeTo({ ...options, duration: duration(700) })
+    if (!map.isMoving()) return Promise.resolve()
+    return new Promise(resolve => {
+      map.once('moveend', () => resolve())
+    })
+  }
+
+  function boundsOf(points: LngLat[]): [LngLat, LngLat] {
+    const lngs = points.map(p => p[0])
+    const lats = points.map(p => p[1])
+    return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]]
+  }
+
   /** The one place a level change moves the camera. Framing anywhere else races the limits
    *  applied alongside it, and the map visibly snaps back mid-flight. */
   function frameLevel(ms: number) {
     const level = findLocation(config.locations, levelId)
+    if (inCity()) return frameCityLevel(level, ms)
     if (level?.view) return flyToCamera(level.view, ms)
     if (!level) return flyToCamera(config.camera, ms)
 
@@ -519,39 +631,62 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     flyToCamera({ center: level.position, zoom: map.getZoom() }, ms)
   }
 
-  function flyToLocation(id: string) {
+  /** A group on the city is framed around its sites rather than swapped for a render */
+  function frameCityLevel(level: MapLocation | null, ms: number) {
+    if (!level) return flyToCamera(cityCamera(), ms)
+    if (level.view3d) return flyToCamera(level.view3d, ms)
+    const points = [level.position, ...childrenOf(config.locations, level.id).map(l => l.position)]
+    const bearing = map.getBearing()
+    const fit = points.length > 1
+      ? map.cameraForBounds(boundsOf(points), { padding: 160, bearing, pitch: CITY_PITCH, maxZoom: CITY_FOCUS.zoom })
+      : null
+    map.flyTo({
+      center: fit?.center ?? level.position,
+      zoom: fit?.zoom ?? CITY_FOCUS.zoom - 1,
+      bearing,
+      pitch: CITY_PITCH,
+      duration: duration(ms),
+    })
+  }
+
+  function flyToLocation(id: string): Promise<boolean> {
     const location = findLocation(config.locations, id)
-    if (!location) return
-    if (location.view) return flyToCamera(location.view, FOCUS_DURATION)
+    if (!location) return Promise.resolve(false)
+
+    if (inCity()) {
+      const camera = location.view3d ?? { center: location.position, bearing: map.getBearing(), ...CITY_FOCUS }
+      return flyAndWait(camera, CITY_FOCUS_DURATION, 1.6)
+    }
+    if (location.view) return flyAndWait(location.view, FOCUS_DURATION)
 
     // Flat renders look wrong under tilt, so pitch drops where one covers the pin
     const covered = overlaysForLevel(config, levelId)
       .some(o => quadContains(o.coordinates, ...location.position))
-    map.flyTo({
+    return flyAndWait({
       center: location.position,
       zoom: covered ? 13.8 : 13.2,
-      pitch: flat() ? 0 : covered ? 30 : 58,
-      bearing: flat() ? 0 : config.camera.bearing ?? 0,
-      duration: duration(FOCUS_DURATION),
-    })
+      pitch: covered ? 30 : 58,
+      bearing: config.camera.bearing ?? 0,
+    }, FOCUS_DURATION)
   }
 
   function playIntro() {
     const intro = config.intro
     if (!intro?.enabled || reduced) return
-    const bearing = flat() ? 0 : config.camera.bearing ?? 0
+    const start = startCamera()
+    const bearing = flat() ? 0 : start.bearing ?? 0
     map.jumpTo({
-      center: config.camera.center,
-      zoom: config.camera.zoom - intro.pullBack,
+      center: start.center,
+      zoom: start.zoom - intro.pullBack,
       bearing: bearing + (flat() ? 0 : intro.bearingOffset),
       pitch: 0,
     })
     map.once('idle', () => {
       map.flyTo({
-        center: config.camera.center,
-        zoom: config.camera.zoom,
+        center: start.center,
+        zoom: start.zoom,
         bearing,
-        pitch: flat() ? 0 : config.camera.pitch ?? 0,
+        pitch: flat() ? 0 : start.pitch ?? 0,
         duration: intro.duration,
         curve: 1.15,
       })
@@ -582,13 +717,13 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
   map.once('load', () => {
     styleReady = true
     void enqueue(async () => {
+      syncCity()
       await hydrateBasemap()
       await syncOverlays()
       syncMarkers()
       syncBasemapVisibility()
       applyLimits()
-      state = { ...state, ready: true }
-      for (const listener of listeners) listener(state)
+      publish({ ready: true })
     })
     playIntro()
   })
@@ -611,6 +746,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
           await nextStyleData()
           if (!styleReady) return
         }
+        syncCity()
         applyInteractions()
         await hydrateBasemap()
         await syncOverlays()
@@ -618,6 +754,37 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
         syncBasemapVisibility()
         applyLimits()
       })
+    },
+
+    setMode(next: MapMode) {
+      if (next === mode) return
+      const wasCity = inCity()
+      mode = next
+      void enqueue(async () => {
+        if (wasCity && !inCity()) {
+          await easeAndWait({ pitch: 0, bearing: 0 })
+        }
+        syncCity()
+        applyInteractions()
+        await syncOverlays()
+        syncBasemapVisibility()
+        applyLimits()
+        if (levelId !== null) return frameLevel(LEVEL_DURATION)
+        if (inCity()) {
+          map.easeTo({
+            pitch: CITY_PITCH,
+            bearing: map.getBearing() || -20,
+            duration: duration(1400),
+          })
+        }
+      })
+    },
+
+    setTheme(next: MapTheme) {
+      if (next === theme) return
+      theme = next
+      cityLayer?.setTheme(theme)
+      if (styleReady) syncCity()
     },
 
     setLevel(next: string | null) {
@@ -676,6 +843,8 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
       // remove() aborts in-flight image requests, so the bitmaps are only safe to close after
       map.remove()
       releaseAll()
+      cityLayer?.dispose()
+      cityLayer = null
     },
   }
 }

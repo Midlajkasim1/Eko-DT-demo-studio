@@ -310,6 +310,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       fragFile: `models/${model.modelId}.${model.type === 'glb' ? 'glb' : 'frag'}`,
       addedAt: Date.now(),
       type: model.type,
+      ...(model.conversionReport ? { conversionReport: model.conversionReport } : {}),
     }
 
     const updated: ProjectMeta = {
