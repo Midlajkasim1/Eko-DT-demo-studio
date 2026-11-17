@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 
-export type LoadPhase = 'pending' | 'reading' | 'parsing' | 'done' | 'error'
+/** deferred: hidden when its turn came, so it loads the first time it is shown */
+export type LoadPhase = 'pending' | 'reading' | 'parsing' | 'done' | 'error' | 'deferred'
+
+export const isFinishedPhase = (phase: LoadPhase) => phase === 'done' || phase === 'error' || phase === 'deferred'
 
 export interface ModelLoadProgress {
   modelId: string
@@ -76,7 +79,7 @@ export const useLoadingProgressStore = create<LoadingProgressState>((set) => {
     },
     updateEntry: (modelId, patch) => {
       // Terminal phases decide when the session ends, so they never wait for a frame
-      if (patch.phase !== 'done' && patch.phase !== 'error') {
+      if (!patch.phase || !isFinishedPhase(patch.phase)) {
         const queued = pending.get(modelId)
         pending.set(modelId, queued ? { ...queued, ...patch } : patch)
         if (!frame) frame = requestAnimationFrame(applyPending)
@@ -108,7 +111,7 @@ export function sessionProgress(state: Pick<LoadingProgressState, 'order' | 'ent
     const readFrac = Math.min(1, e.bytesRead / size)
     let frac = 0.5 * readFrac
     if (e.phase === 'parsing') frac = 0.5 + 0.5 * (e.parseProgress ?? 0.5)
-    else if (e.phase === 'done' || e.phase === 'error') frac = 1
+    else if (isFinishedPhase(e.phase)) frac = 1
     weightSum += size
     progressSum += size * frac
   }

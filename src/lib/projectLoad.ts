@@ -43,6 +43,7 @@ export async function streamProjectModels(
       position: pm.position,
       rotation: pm.rotation,
       scale: pm.scale,
+      conversionReport: pm.conversionReport,
     })
   }, (modelId, bytesRead, totalBytes) => {
     updateEntry(modelId, { phase: 'reading', bytesRead, sizeBytes: totalBytes })

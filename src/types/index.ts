@@ -6,8 +6,16 @@ export type AppStep =
   | 'idle'
   | 'uploading'
   | 'converting'
+  | 'reviewing'
   | 'viewing'
   | 'error'
+
+/** What the IFC geometry check found, and what the user chose to remove */
+export interface ConversionReport {
+  heavyCutOuts: number
+  cutOutsRemoved: number
+  heavyElements: Array<{ name: string; ifcClass: string; faces: number }>
+}
 
 export interface LoadedModel {
   modelId: string
@@ -20,6 +28,7 @@ export interface LoadedModel {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface ConversionProgress {
@@ -39,6 +48,7 @@ export interface ProjectModelEntry {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface MaterialOverride {

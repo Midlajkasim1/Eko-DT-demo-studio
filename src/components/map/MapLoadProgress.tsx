@@ -1,4 +1,4 @@
-import { useLoadingProgressStore, sessionProgress } from '@/store/useLoadingProgressStore'
+import { useLoadingProgressStore, sessionProgress, isFinishedPhase } from '@/store/useLoadingProgressStore'
 import { EkoLoading } from '@/components/viewer/EkoLoading'
 
 /** The map sits above the shared loading veil, so while a pin opens it shows progress itself */
@@ -12,7 +12,7 @@ export function MapLoadProgress({ branded = false }: { branded?: boolean }) {
   const models = order.map(id => entries[id]).filter(Boolean)
   if (!models.length) return null
 
-  const done = models.filter(e => e.phase === 'done' || e.phase === 'error').length
+  const done = models.filter(e => isFinishedPhase(e.phase)).length
   const allDone = done === models.length
   const percent = allDone ? 100 : sessionProgress({ order, entries })
   const active =

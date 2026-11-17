@@ -71,8 +71,7 @@ export default function App() {
         setStep('viewing')
       } else {
         // IFC → convert → onConverted callback fires → saves to project
-        const buffer = await file.arrayBuffer()
-        await convert(new Uint8Array(buffer), file.name, file.size)
+        await convert(await file.arrayBuffer(), file.name, file.size)
       }
     }
   }, [convert, addModel, addModelEntry, setStep, updateThumbnail])

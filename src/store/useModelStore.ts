@@ -14,6 +14,7 @@ interface ModelState {
   updateModelTransform: (modelId: string, transform: { position?: [number, number, number], rotation?: [number, number, number], scale?: [number, number, number] }) => void
   modelsLoadedInEngine: Record<string, boolean>
   markModelLoadedInEngine: (modelId: string) => void
+  releaseModelBytes: (modelId: string) => void
 }
 
 export const useModelStore = create<ModelState>((set) => ({
@@ -49,5 +50,9 @@ export const useModelStore = create<ModelState>((set) => ({
   })),
   markModelLoadedInEngine: (modelId) => set((state) => ({
     modelsLoadedInEngine: { ...state.modelsLoadedInEngine, [modelId]: true }
+  })),
+  // A .frag buffer is already emptied by its transfer to the fragments worker; a parsed GLB's is not
+  releaseModelBytes: (modelId) => set((state) => ({
+    models: state.models.map(m => m.modelId === modelId ? { ...m, fragBytes: new ArrayBuffer(0) } : m),
   })),
 }))

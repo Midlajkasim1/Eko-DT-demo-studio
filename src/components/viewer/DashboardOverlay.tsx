@@ -3158,6 +3158,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         void refreshLevels()
         const layer = (window as any).EKO?.state?.dock?.layer
         if (layer && layer !== 'all') isolateLayer(layer)
+        // The viewer loads a deferred Spaces model only once the heat map shows it
+        if (!justLoaded && spaceHeatActive && heatReq) void applySpaceHeat(heatReq.zones, heatReq.mode)
       }
       // A control room opened from its own URL goes home once its models load.
       // Plan keeps the top-down camera of the loaded model.

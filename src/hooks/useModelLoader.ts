@@ -40,6 +40,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
           loader.parse(fragBytes, '', resolve, reject)
         })
         progress.updateEntry(modelId, { parseMs: performance.now() - parseStart })
+        useModelStore.getState().releaseModelBytes(modelId)
 
         gltf.scene.traverse((child: any) => {
           if (child.isMesh && child.material) {
@@ -71,6 +72,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
         } else {
           useModelStore.getState().updateModelTransform(modelId, { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] })
         }
+        gltf.scene.visible = useModelStore.getState().modelVisibility[modelId] !== false
         engine.world.scene.three.add(gltf.scene)
 
         if (fitToBox) {
@@ -113,6 +115,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
           useModelStore.getState().updateModelTransform(modelId, { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] })
         }
 
+        model.object.visible = useModelStore.getState().modelVisibility[modelId] !== false
         engine.world.scene.three.add(model.object)
         await engine.fragments.update(true)
         progress.updateEntry(modelId, { parseMs: performance.now() - parseStart })
