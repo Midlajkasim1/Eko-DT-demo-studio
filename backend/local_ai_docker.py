@@ -176,7 +176,11 @@ class DockerOllama:
             done = self.ai.run_cmd(args, stdin=stdin, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             self.ai.debug(f"timeout after {timeout}s: {' '.join(map(str, args[:3]))}")
-            raise SetupError(f"{os.path.basename(str(args[0]))} did not finish in time.") from None
+            program = os.path.basename(str(args[0]))
+            if program.lower().startswith("docker"):
+                raise SetupError(f"Docker did not respond (a Docker command took longer than {timeout:.0f} seconds). Docker Desktop may still be starting or may be stuck: open "
+                                 "Docker Desktop and wait until it says it is running (restart it if it does not), then start Eko-DT again. Until then Eko-DT answers with rules only.") from None
+            raise SetupError(f"{program} did not finish in time.") from None
         except (OSError, subprocess.SubprocessError) as exc:
             raise SetupError(f"{os.path.basename(str(args[0]))} could not be run ({type(exc).__name__}).") from None
         if done.returncode != 0:
@@ -254,15 +258,12 @@ class DockerOllama:
     # ── the whole Docker path ──
     def ensure(self, model: str, hint_port: Optional[int] = None) -> None:
         """hint_port: the port a previous run recorded for the container (config.local.json), where it is looked for while Docker is not running yet."""
-        ai = self.ai
         ours = self.ours()
         if ours and ours["port"]:
             self.use_port(ours["port"])                 # a container that exists says where it is
         elif hint_port:
             self.use_port(hint_port)
-        if ai.running() and not (ours and ours["running"]):
-            # With the package present Docker is the required mode: another Ollama is never used, whatever models it has (it is only never touched)
-            ai.info(f"Another Ollama is running on {ai.base}. It is left alone; Eko-DT's own Ollama in Docker uses another port.")
+        # Nothing is asked of an Ollama that is not ours (no probe of 11434 either): Docker is the only Ollama, and a port another program holds is only skipped
         self.ensure_engine()
         self.ensure_image()
         self.ensure_container()
@@ -451,8 +452,8 @@ class DockerOllama:
         ai = self.ai
         state = self.container()
         want = self.image_id()
-        if state and state["image"] != want:
-            ai.info("The Ollama image was updated; recreating the container (the model is kept) ...")
+        if state and (state["image"] != want or not state["port"]):      # no recorded port (made by an early build): its port is not known, and 11434 may be another program's
+            ai.info("The Ollama image was updated or the container has no recorded port; recreating the container (the model is kept) ...")
             self.dk("rm", "-f", CONTAINER)
             state = None
         if state and state["port"]:

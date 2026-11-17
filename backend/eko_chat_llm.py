@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+import config_overlay
 import eko_chat
 import eko_chat_capabilities as caps
 import eko_chat_trace as chat_trace
@@ -64,12 +65,14 @@ def _docker_endpoint(cfg: dict) -> bool:
     return base == f"http://127.0.0.1:{port}"
 
 
-def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
+def effective(cfg: Any, environ: Optional[dict] = None, bundled: Optional[bool] = None) -> dict:
     """chat.* from config.json with the deployment's environment applied on top (an invalid value is ignored).
 
     LLM_ENABLED=false always means the rules only; =true selects ollama when no other provider is set. LLM_PROVIDER names a
     provider outright. OLLAMA_BASE_URL, OLLAMA_MODEL apply to the ollama provider; LLM_TIMEOUT_SECONDS and LLM_MAX_OUTPUT_TOKENS
-    to the model calls. chat.enabled, the feature's own switch, is not an environment setting."""
+    to the model calls. chat.enabled, the feature's own switch, is not an environment setting.
+
+    bundled (default: eko-python/ or eko-llm/ next to the backend folder): Docker is the only Ollama, see below."""
     env = os.environ if environ is None else environ
     out = dict(cfg) if isinstance(cfg, dict) else {}
     provider = (env.get("LLM_PROVIDER") or "").strip().lower()
@@ -80,11 +83,19 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
         out["provider"] = eko_chat.RULES_PROVIDER
     elif flag in ("1", "true", "yes", "on") and out.get("provider") in (None, "", eko_chat.RULES_PROVIDER):
         out["provider"] = PROVIDER
+    if bundled is None:
+        bundled = config_overlay.is_bundled(os.path.dirname(os.path.abspath(__file__)))
+    docker_ok = _docker_endpoint(out)                    # the endpoint as configured, before any environment variable is applied
     if out.get("provider") == PROVIDER:
-        if env.get("OLLAMA_BASE_URL") and not _docker_endpoint(out):
-            out["base_url"] = env["OLLAMA_BASE_URL"].strip()
-        if env.get("OLLAMA_MODEL"):
-            out["model"] = env["OLLAMA_MODEL"].strip()
+        if bundled and not docker_ok:
+            # A bundled installation has one Ollama: the Docker one local_ai_setup verified and recorded. Anything else (a stale or missing endpoint, a setup that has not
+            # worked yet, LLM_PROVIDER / LLM_ENABLED / OLLAMA_BASE_URL) means the rules only; no request goes to any other Ollama.
+            out["provider"] = eko_chat.RULES_PROVIDER
+        else:
+            if env.get("OLLAMA_BASE_URL") and not docker_ok:
+                out["base_url"] = env["OLLAMA_BASE_URL"].strip()
+            if env.get("OLLAMA_MODEL"):
+                out["model"] = env["OLLAMA_MODEL"].strip()
     planner = (env.get("LLM_PLANNER") or "").strip().lower()      # the Phase 3 planner (eko_chat_planner): on by default for ollama
     if planner in ("0", "false", "no", "off"):
         out["planner"] = False

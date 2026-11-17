@@ -40,6 +40,7 @@ class FakeDocker:
         self.extra = {}                           # port -> the FakeOllama a container published on another port answers with
         self.virtualization, self.wsl = True, True
         self.elevated_code = 0
+        self.hang_on = set()                      # docker subcommands that never answer (the CLI call times out), like `image inspect` did on 2026-11-17 13:22
         self.log = []
 
     def __call__(self, args, **kw):
@@ -77,6 +78,8 @@ class FakeDocker:
             return ok("linux|29.0.0") if self.engine else bad("cannot connect")
         if not self.engine:
             return bad("cannot connect")
+        if cmd in self.hang_on:
+            raise subprocess.TimeoutExpired(["docker", cmd], 30)
         if cmd == "image":
             return ok("sha256:img") if rest[-1] in self.images else bad("no such image")
         if cmd == "load":
@@ -457,11 +460,82 @@ class StaleNativeConfigTests(DockerBase):
         with open(os.path.join(self.backend, "config.local.json"), "w", encoding="utf-8") as f:
             json.dump(data, f)
 
-    def backend_chat(self, env=None):
-        """chat as the backend sees it: config.json with config.local.json laid over it (main.py), then the provider/endpoint the chat client is built from."""
+    def backend_chat(self, env=None, bundled=True):
+        """chat as the backend sees it: config.json with config.local.json laid over it (main.py), then the provider/endpoint the chat client is built from.
+        These tests are the bundled installation (eko-python/ or eko-llm/ next to the backend), so the backend is told so."""
         with open(os.path.join(self.backend, "config.json"), encoding="utf-8") as f:
             merged = co.apply_local(json.load(f), os.path.join(self.backend, "config.local.json"))[0]
-        return llm.effective(merged["chat"], env or {})
+        return llm.effective(merged["chat"], env or {}, bundled=bundled)
+
+    FORCE_NATIVE = {"LLM_PROVIDER": "ollama", "LLM_ENABLED": "true", "OLLAMA_BASE_URL": "http://localhost:11434"}    # every way the environment could aim the backend at the native Ollama
+
+    def test_eko_python_without_eko_llm_is_an_error_and_never_the_native_ollama(self):
+        os.makedirs(os.path.join(self.root, "eko-python"))
+        self.put_local(self.OLD)
+        self.native_up()
+        self.assertEqual(self.run_setup(), 1)
+        self.assertIn("required Docker AI package (eko-llm) is missing", self.text())
+        self.assertIn("rules-only", self.text())
+        self.assertNotIn("Local AI is ready", self.text())
+        self.assert_nothing_went_native()
+        self.assertEqual(self.local()["chat"], dict(self.OLD["chat"], provider="rules"))
+        self.assertEqual(self.backend_chat(self.FORCE_NATIVE)["provider"], "rules")
+
+    def test_eko_python_without_eko_llm_writes_nothing_when_no_config_exists(self):
+        os.makedirs(os.path.join(self.root, "eko-python"))
+        self.native_up()
+        self.assertEqual(self.run_setup(), 1)
+        self.assertIsNone(self.local())
+        self.assert_nothing_went_native()
+
+    def test_a_docker_command_that_times_out_is_rules_only_with_instructions_and_the_next_start_retries(self):
+        write_package(self.root)
+        self.put_local(self.OLD)
+        self.native_up()
+        self.docker.hang_on = {"image"}
+        self.assertEqual(self.run_setup(), 1)
+        text = self.text()
+        self.assertIn("Docker did not respond", text)
+        self.assertIn("open Docker Desktop", text)
+        self.assertNotIn("did not finish in time", text)
+        self.assertEqual(self.backend_chat(self.FORCE_NATIVE)["provider"], "rules", "the stale native endpoint cannot serve the chat meanwhile")
+        self.assertEqual(self.fake.paths("POST"), [])
+        self.assertEqual(self.docker.ran("run"), [])
+        self.docker.hang_on = set()                              # Docker Desktop answers again: the next Start Viewer launch
+        self.said.clear()
+        self.assertEqual(self.run_setup(), 0, self.text())
+        port = self.docker.container["port"]
+        chat = self.backend_chat(self.FORCE_NATIVE)
+        self.assertEqual((chat["provider"], chat["base_url"], chat["local_ai_port"]), ("ollama", f"http://127.0.0.1:{port}", port))
+        self.assertGreater(port, self.fake.port)
+        self.assertEqual(self.local()["chat"]["timeout_s"], 90)
+        self.assertEqual(self.fake.paths("POST"), [])
+
+    def test_forced_environment_cannot_aim_a_bundled_backend_at_the_native_ollama_before_any_setup_worked(self):
+        os.makedirs(os.path.join(self.root, "eko-python"))
+        self.assertIsNone(self.local())
+        self.assertEqual(self.backend_chat(self.FORCE_NATIVE)["provider"], "rules")
+
+    def test_the_setup_does_not_probe_the_native_ollama_at_all(self):
+        write_package(self.root)
+        self.native_up()
+        self.assertEqual(self.run_setup(), 0, self.text())
+        self.assertEqual(self.fake.requests, [], "not even a GET went to the native Ollama")
+
+    def test_a_container_without_a_recorded_port_is_recreated_on_a_free_port_and_never_read_on_the_default_one(self):
+        write_package(self.root)
+        self.native_up()
+        self.assertEqual(self.run_setup(), 0, self.text())
+        os.remove(os.path.join(self.backend, "config.local.json"))            # an early build's container: no port label, no recorded port
+        self.docker.container["port"] = 0
+        n = len(self.docker.log)
+        self.assertEqual(self.run_setup(), 0, self.text())
+        new = [a[1] for a in self.docker.log[n:] if os.path.basename(a[0]).lower().startswith("docker")]
+        self.assertEqual((new.count("rm"), new.count("run"), new.count("cp")), (1, 1, 0))
+        port = self.docker.container["port"]
+        self.assertGreater(port, self.fake.port)
+        self.assertEqual(self.backend_chat()["base_url"], f"http://127.0.0.1:{port}")
+        self.assertEqual(self.fake.requests, [], "the native Ollama was never asked anything")
 
     def native_up(self):
         self.fake.models.append(MODEL)

@@ -518,7 +518,7 @@ class LocalAI:
                 self.info(f"The AI settings found in config.json were kept in {co.LOCAL_NAME}, which an update of Eko-DT does not replace.")
         cfg = co.deep_merge(base, local)
         import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module
-        docker_mode = os.path.isdir(os.path.join(self.root, ld.PACKAGE_DIR))     # the folder eko-llm/ is there: Docker is the required mode, complete or not
+        docker_mode = co.is_bundled(self.backend_dir)         # eko-python/ or eko-llm/ is there (a bundled installation): Docker is the only Ollama, complete package or not
         plan = decide(cfg, self.env, docker=docker_mode)
         if plan["skip"]:
             self.info(f"Local AI setup skipped: {plan['skip']}.")
@@ -526,6 +526,9 @@ class LocalAI:
         model = plan["model"]
         try:
             pkg = ld.find_package(self.root)
+            if pkg is None and docker_mode:
+                raise SetupError(f"The required Docker AI package ({ld.PACKAGE_DIR}) is missing from this Eko-DT installation. Copy the {ld.PACKAGE_DIR} folder next to "
+                                 f"{ld.BAT} again, or reinstall Eko-DT. The Ollama of this PC is not used instead.")
             if pkg is not None:                               # the offline package is there: Ollama runs in Docker
                 self.info(f"Checking the local AI assistant (Ollama in Docker) and the {model} model ...")
                 docker = ld.DockerOllama(self, pkg)
