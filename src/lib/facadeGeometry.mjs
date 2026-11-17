@@ -1,13 +1,15 @@
+import { MeshoptEncoder } from 'meshoptimizer/encoder'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 
 /** IFC type id → shell role. MEP, spaces, and furniture are absent on purpose. */
 const ROLE_OF = new Map([
   [2391406946, 'wall'],
   [3512223829, 'wall'],
+  [1095909175, 'wall'],
   [3304561284, 'glass'],
   [3495092785, 'glass'],
-  [3171933400, 'glass'],
-  [1156407060, 'glass'],
+  [3171933400, 'wall'],
+  [1156407060, 'wall'],
   [2016517767, 'roof'],
   [1529196076, 'roof'],
   [1973544240, 'roof'],
@@ -22,41 +24,54 @@ const ROLE_OF = new Map([
   [3242481149, 'frame'],
 ])
 
+/** Windows, curtain walls, plates, and doors: a see-through part is glass. */
+const GLAZED = new Set([3304561284, 3495092785, 3171933400, 1156407060, 395920057, 3242481149])
+
 export const SHELL_TYPES = [...ROLE_OF.keys()]
 
-export const roleOf = typeId => ROLE_OF.get(typeId) ?? null
+export const roleOf = (typeId, alpha = 1) => {
+  const role = ROLE_OF.get(typeId) ?? null
+  return role && GLAZED.has(typeId) && alpha < 0.99 ? 'glass' : role
+}
 
 const ROLES = ['wall', 'glass', 'roof', 'frame']
-const BODY = ['wall', 'glass', 'frame']
 const COLOR = {
   wall: [198, 196, 190],
   glass: [146, 186, 206],
   roof: [154, 148, 140],
   frame: [118, 124, 130],
-  shadow: [20, 22, 26],
 }
 
-const SUN = normalize([0.42, 0.72, 0.55])
-const SITE_PAD = 4
 const CELL = 0.5
-const SIMPLIFY_ERROR = 0.22
+/** Simplification error in metres, scaled to the building so a small one keeps its detail */
+const SIMPLIFY_MIN = 0.05
+const SIMPLIFY_MAX = 0.22
+const SIMPLIFY_PER_SPAN = 1 / 600
+const SITE_CELL = 2
+const SITE_TALL = 3.5
+const SITE_PAD = 4
+const MAX_SAMPLE_STEPS = 400
+
+let looseOwner = -1
 
 export function blankMesh() {
-  return { positions: [], indices: [] }
+  return { positions: [], indices: [], owners: [] }
 }
 
 export function createBuckets() {
   return { wall: blankMesh(), glass: blankMesh(), roof: blankMesh(), frame: blankMesh() }
 }
 
-export function addTri(mesh, a, b, c) {
+/** Without an owner the triangle counts as an element of its own. */
+export function addTri(mesh, a, b, c, owner = looseOwner--) {
   const n = mesh.positions.length / 3
   mesh.positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
   mesh.indices.push(n, n + 1, n + 2)
+  mesh.owners.push(owner)
 }
 
-/** verts is position+normal, 6 floats per vertex. matrix is column-major. */
-export function addGeometry(mesh, verts, indices, matrix) {
+/** verts is position+normal, 6 floats per vertex. matrix is column-major. owner is the element's express id. */
+export function addGeometry(mesh, verts, indices, matrix, owner = looseOwner--) {
   const m = matrix
   const base = mesh.positions.length / 3
   for (let i = 0; i < verts.length; i += 6) {
@@ -70,23 +85,11 @@ export function addGeometry(mesh, verts, indices, matrix) {
     )
   }
   for (let i = 0; i < indices.length; i++) mesh.indices.push(base + indices[i])
+  for (let t = 0; t < indices.length / 3; t++) mesh.owners.push(owner)
 }
 
 function triCount(mesh) {
   return (mesh.indices.length / 3) | 0
-}
-
-function centroid(mesh, t) {
-  const p = mesh.positions
-  const i = mesh.indices
-  const a = i[t * 3] * 3
-  const b = i[t * 3 + 1] * 3
-  const c = i[t * 3 + 2] * 3
-  return [
-    (p[a] + p[b] + p[c]) / 3,
-    (p[a + 1] + p[b + 1] + p[c + 1]) / 3,
-    (p[a + 2] + p[b + 2] + p[c + 2]) / 3,
-  ]
 }
 
 function boundsOf(mesh) {
@@ -109,36 +112,149 @@ function boundsOf(mesh) {
 
 function keepTriangles(mesh, keep) {
   const next = []
+  const owners = []
   for (let t = 0; t < keep.length; t++) {
     if (!keep[t]) continue
     next.push(mesh.indices[t * 3], mesh.indices[t * 3 + 1], mesh.indices[t * 3 + 2])
+    if (mesh.owners) owners.push(mesh.owners[t])
   }
   mesh.indices = next
+  if (mesh.owners) mesh.owners = owners
 }
 
-/** Slabs and coverings that run far past the walls are the site, not the building. */
-export function dropSitePads(buckets) {
-  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
-  let any = false
-  for (const role of BODY) {
-    const mesh = buckets[role]
-    for (let i = 0; i < mesh.indices.length; i++) {
-      const o = mesh.indices[i] * 3
-      const x = mesh.positions[o]
-      const z = mesh.positions[o + 2]
-      if (x < minX) minX = x
-      if (z < minZ) minZ = z
-      if (x > maxX) maxX = x
-      if (z > maxZ) maxZ = z
-      any = true
+/** Points spread over a triangle about `step` apart, corners included */
+function sampleTriangle(p, ia, ib, ic, step, visit) {
+  const ax = p[ia], ay = p[ia + 1], az = p[ia + 2]
+  const bx = p[ib], by = p[ib + 1], bz = p[ib + 2]
+  const cx = p[ic], cy = p[ic + 1], cz = p[ic + 2]
+  const edge = Math.max(
+    Math.hypot(bx - ax, by - ay, bz - az),
+    Math.hypot(cx - bx, cy - by, cz - bz),
+    Math.hypot(ax - cx, ay - cy, az - cz),
+  )
+  const n = Math.min(MAX_SAMPLE_STEPS, Math.max(1, Math.ceil(edge / step)))
+  for (let i = 0; i <= n; i++) {
+    for (let j = 0; j <= n - i; j++) {
+      const u = i / n
+      const v = j / n
+      const w = 1 - u - v
+      visit(ax * w + bx * u + cx * v, ay * w + by * u + cy * v, az * w + bz * u + cz * v)
     }
   }
-  if (!any) return
+}
+
+/** Drops elements mostly outside the roofed area at least SITE_TALL high: boundary walls, paving, fences. */
+export function dropSite(buckets) {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+  for (const role of ROLES) {
+    const mesh = buckets[role]
+    if (!mesh.indices.length) continue
+    const b = boundsOf(mesh)
+    if (b.minX < minX) minX = b.minX
+    if (b.minZ < minZ) minZ = b.minZ
+    if (b.maxX > maxX) maxX = b.maxX
+    if (b.maxZ > maxZ) maxZ = b.maxZ
+  }
+  if (!Number.isFinite(minX)) return
+
+  const nx = Math.ceil((maxX - minX) / SITE_CELL) + 1
+  const nz = Math.ceil((maxZ - minZ) / SITE_CELL) + 1
+  const cellOf = (x, z) =>
+    Math.min(nz - 1, Math.floor((z - minZ) / SITE_CELL)) * nx + Math.min(nx - 1, Math.floor((x - minX) / SITE_CELL))
+  const forEachSample = visit => {
+    for (const role of ROLES) {
+      const mesh = buckets[role]
+      const idx = mesh.indices
+      for (let t = 0; t < triCount(mesh); t++) {
+        sampleTriangle(mesh.positions, idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3, SITE_CELL,
+          (x, y, z) => visit(mesh, t, x, y, z))
+      }
+    }
+  }
+
+  const low = new Float32Array(nx * nz).fill(Infinity)
+  const high = new Float32Array(nx * nz).fill(-Infinity)
+  forEachSample((_mesh, _t, x, y, z) => {
+    const k = cellOf(x, z)
+    if (y < low[k]) low[k] = y
+    if (y > high[k]) high[k] = y
+  })
+
+  let base = Infinity
+  for (let k = 0; k < low.length; k++) if (low[k] < base) base = low[k]
+  const tall = new Uint8Array(nx * nz)
+  for (let k = 0; k < tall.length; k++) tall[k] = high[k] - base >= SITE_TALL ? 1 : 0
+  // A roof covers an area; a wall of any height is a line one or two cells wide
+  const core = new Uint8Array(nx * nz)
+  let anyCore = false
+  for (let z = 1; z < nz - 1; z++) {
+    for (let x = 1; x < nx - 1; x++) {
+      let full = true
+      for (let dz = -1; dz <= 1 && full; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!tall[(z + dz) * nx + x + dx]) {
+            full = false
+            break
+          }
+        }
+      }
+      if (full) {
+        core[z * nx + x] = 1
+        anyCore = true
+      }
+    }
+  }
+  if (!anyCore) return
+
+  const near = new Uint8Array(nx * nz)
+  const reach = 1 + Math.ceil(SITE_PAD / SITE_CELL)
+  for (let k = 0; k < core.length; k++) {
+    if (!core[k]) continue
+    const cx = k % nx
+    const cz = (k / nx) | 0
+    for (let z = Math.max(0, cz - reach); z <= Math.min(nz - 1, cz + reach); z++) {
+      for (let x = Math.max(0, cx - reach); x <= Math.min(nx - 1, cx + reach); x++) near[z * nx + x] = 1
+    }
+  }
+
+  const inside = new Map()
+  const total = new Map()
+  forEachSample((mesh, t, x, _y, z) => {
+    const owner = mesh.owners[t]
+    total.set(owner, (total.get(owner) ?? 0) + 1)
+    if (near[cellOf(x, z)]) inside.set(owner, (inside.get(owner) ?? 0) + 1)
+  })
+  for (const role of ROLES) {
+    const mesh = buckets[role]
+    const keep = mesh.owners.map(owner => (inside.get(owner) ?? 0) * 2 >= total.get(owner))
+    keepTriangles(mesh, keep)
+  }
+}
+
+/** Slab and covering triangles that run past the walls are site paving, not building. */
+export function dropSitePads(buckets) {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+  for (const role of ['wall', 'glass', 'frame']) {
+    const mesh = buckets[role]
+    if (!mesh.indices.length) continue
+    const b = boundsOf(mesh)
+    if (b.minX < minX) minX = b.minX
+    if (b.minZ < minZ) minZ = b.minZ
+    if (b.maxX > maxX) maxX = b.maxX
+    if (b.maxZ > maxZ) maxZ = b.maxZ
+  }
+  if (!Number.isFinite(minX)) return
   const roof = buckets.roof
+  const p = roof.positions
   const keep = []
   for (let t = 0; t < triCount(roof); t++) {
-    const c = centroid(roof, t)
-    keep.push(c[0] >= minX - SITE_PAD && c[0] <= maxX + SITE_PAD && c[2] >= minZ - SITE_PAD && c[2] <= maxZ + SITE_PAD)
+    let x = 0, z = 0
+    for (let c = 0; c < 3; c++) {
+      const o = roof.indices[t * 3 + c] * 3
+      x += p[o] / 3
+      z += p[o + 2] / 3
+    }
+    keep.push(x >= minX - SITE_PAD && x <= maxX + SITE_PAD && z >= minZ - SITE_PAD && z <= maxZ + SITE_PAD)
   }
   keepTriangles(roof, keep)
 }
@@ -326,14 +442,15 @@ function weld(mesh) {
   }
   mesh.positions = positions
   mesh.indices = indices
+  delete mesh.owners
 }
 
-async function simplify(mesh) {
+async function simplify(mesh, error) {
   if (mesh.indices.length < 30) return
   await MeshoptSimplifier.ready
   const positions = Float32Array.from(mesh.positions)
   const indices = Uint32Array.from(mesh.indices)
-  const [next] = MeshoptSimplifier.simplify(indices, positions, 3, 3, SIMPLIFY_ERROR, ['ErrorAbsolute', 'Prune'])
+  const [next] = MeshoptSimplifier.simplify(indices, positions, 3, 3, error, ['ErrorAbsolute', 'Prune'])
   const remap = new Int32Array(positions.length / 3).fill(-1)
   const packed = []
   const out = []
@@ -350,26 +467,24 @@ async function simplify(mesh) {
   mesh.indices = out
 }
 
-function bakeAo(mesh) {
-  const p = mesh.positions
-  const idx = mesh.indices
-  const count = p.length / 3
-  if (!count) {
-    mesh.colors = new Uint8Array(0)
-    return
-  }
+/** Darkens corners and the first metres above the base. Needs the base on Y = 0. */
+function bakeAo(buckets) {
   const cell = 0.8
   const occupied = new Set()
   const keyOf = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`
-  for (let t = 0; t < idx.length; t += 3) {
-    let x = 0, y = 0, z = 0
-    for (let c = 0; c < 3; c++) {
-      const o = idx[t + c] * 3
-      x += p[o]
-      y += p[o + 1]
-      z += p[o + 2]
+  for (const role of ROLES) {
+    const p = buckets[role].positions
+    const idx = buckets[role].indices
+    for (let t = 0; t < idx.length; t += 3) {
+      let x = 0, y = 0, z = 0
+      for (let c = 0; c < 3; c++) {
+        const o = idx[t + c] * 3
+        x += p[o]
+        y += p[o + 1]
+        z += p[o + 2]
+      }
+      occupied.add(keyOf(x / 3, y / 3, z / 3))
     }
-    occupied.add(keyOf(x / 3, y / 3, z / 3))
   }
   const rays = [
     [0, 1, 0],
@@ -378,42 +493,47 @@ function bakeAo(mesh) {
     [0, 0.83, 0.55],
     [0, 0.83, -0.55],
   ].map(normalize)
-  const colors = new Uint8Array(count * 3)
-  const base = COLOR[mesh.role] ?? COLOR.wall
-  for (let v = 0; v < count; v++) {
-    const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2]
-    let hits = 0
-    for (const dir of rays) {
-      for (let s = 2; s <= 8; s++) {
-        if (occupied.has(keyOf(x + dir[0] * cell * s, y + dir[1] * cell * s, z + dir[2] * cell * s))) {
-          hits++
-          break
-        }
-      }
-    }
-    const contact = Math.min(1, Math.max(0, y / 2.5))
-    const ao = (1 - hits / rays.length) * (0.55 + 0.45 * contact)
-    colors[v * 3] = Math.round(base[0] * ao)
-    colors[v * 3 + 1] = Math.round(base[1] * ao)
-    colors[v * 3 + 2] = Math.round(base[2] * ao)
-  }
-  mesh.colors = colors
-}
-
-function groundShadow(buckets) {
-  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
-  const tris = []
   for (const role of ROLES) {
     const mesh = buckets[role]
     const p = mesh.positions
-    const idx = mesh.indices
-    for (let t = 0; t < idx.length; t += 3) {
+    const count = p.length / 3
+    const colors = new Uint8Array(count * 3)
+    const base = COLOR[role]
+    for (let v = 0; v < count; v++) {
+      const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2]
+      let hits = 0
+      for (const dir of rays) {
+        for (let s = 2; s <= 8; s++) {
+          if (occupied.has(keyOf(x + dir[0] * cell * s, y + dir[1] * cell * s, z + dir[2] * cell * s))) {
+            hits++
+            break
+          }
+        }
+      }
+      const contact = Math.min(1, Math.max(0, y / 2.5))
+      const ao = (1 - hits / rays.length) * (0.55 + 0.45 * contact)
+      colors[v * 3] = Math.round(base[0] * ao)
+      colors[v * 3 + 1] = Math.round(base[1] * ao)
+      colors[v * 3 + 2] = Math.round(base[2] * ao)
+    }
+    mesh.colors = colors
+  }
+}
+
+/** Ground shadow of `parts` as merged rectangles on Y = 0.04, for a sun direction in the same frame. */
+export function groundShadow(parts, sun) {
+  const out = { positions: [], indices: [] }
+  if (sun[1] < 0.05) return out
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+  const tris = []
+  for (const { positions: p, indices: idx } of parts) {
+    for (let t = 0; t + 2 < idx.length; t += 3) {
       const poly = []
       for (let c = 0; c < 3; c++) {
         const o = idx[t + c] * 3
-        const x = p[o], y = p[o + 1], z = p[o + 2]
-        const hitX = x - SUN[0] * (y / SUN[1])
-        const hitZ = z - SUN[2] * (y / SUN[1])
+        const x = p[o], y = Math.max(0, p[o + 1]), z = p[o + 2]
+        const hitX = x - sun[0] * (y / sun[1])
+        const hitZ = z - sun[2] * (y / sun[1])
         poly.push([hitX, hitZ])
         if (hitX < minX) minX = hitX
         if (hitZ < minZ) minZ = hitZ
@@ -423,8 +543,8 @@ function groundShadow(buckets) {
       tris.push(poly)
     }
   }
-  if (!tris.length || !Number.isFinite(minX)) return blankMesh()
-  const cell = 0.75
+  if (!tris.length || !Number.isFinite(minX)) return out
+  const cell = 0.3
   const span = Math.max(maxX - minX, maxZ - minZ, cell)
   const step = Math.max(cell, span / 400)
   const nu = Math.max(1, Math.ceil((maxX - minX) / step) + 1)
@@ -439,14 +559,10 @@ function groundShadow(buckets) {
   for (const poly of tris) {
     for (const [x, z] of poly) stamp(x, z)
     const [a, b, c] = poly
-    const minU = Math.min(a[0], b[0], c[0])
-    const maxU = Math.max(a[0], b[0], c[0])
-    const minV = Math.min(a[1], b[1], c[1])
-    const maxV = Math.max(a[1], b[1], c[1])
-    const i0 = Math.max(0, Math.floor((minU - minX) / step))
-    const i1 = Math.min(nu - 1, Math.floor((maxU - minX) / step))
-    const j0 = Math.max(0, Math.floor((minV - minZ) / step))
-    const j1 = Math.min(nv - 1, Math.floor((maxV - minZ) / step))
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0], c[0]) - minX) / step))
+    const i1 = Math.min(nu - 1, Math.floor((Math.max(a[0], b[0], c[0]) - minX) / step))
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1], c[1]) - minZ) / step))
+    const j1 = Math.min(nv - 1, Math.floor((Math.max(a[1], b[1], c[1]) - minZ) / step))
     const denom = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
     if (Math.abs(denom) < 1e-8) continue
     for (let j = j0; j <= j1; j++) {
@@ -461,8 +577,36 @@ function groundShadow(buckets) {
     }
   }
 
-  const shadow = blankMesh()
+  // Close pinholes left between slats and thin members
+  const spread = (from, fillWhen) => {
+    const to = new Uint8Array(from.length)
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) {
+        let hit = !fillWhen
+        for (let dj = -1; dj <= 1 && hit !== fillWhen; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const jj = j + dj
+            const ii = i + di
+            const on = jj >= 0 && ii >= 0 && jj < nv && ii < nu ? from[jj * nu + ii] === 1 : !fillWhen
+            if (on === fillWhen) {
+              hit = fillWhen
+              break
+            }
+          }
+        }
+        to[j * nu + i] = hit ? 1 : 0
+      }
+    }
+    return to
+  }
+  grid.set(spread(spread(grid, true), false))
+
   const y = 0.04
+  const quad = (x0, z0, x1, z1) => {
+    const n = out.positions.length / 3
+    out.positions.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1)
+    out.indices.push(n, n + 2, n + 1, n, n + 3, n + 2)
+  }
   for (let j = 0; j < nv; j++) {
     let i = 0
     while (i < nu) {
@@ -487,41 +631,33 @@ function groundShadow(buckets) {
       for (let r = j; r < j1; r++) {
         for (let k = i; k < i1; k++) grid[r * nu + k] = 0
       }
-      const x0 = minX + i * step
-      const x1 = minX + i1 * step
-      const z0 = minZ + j * step
-      const z1 = minZ + j1 * step
-      addTri(shadow, [x0, y, z0], [x1, y, z0], [x1, y, z1])
-      addTri(shadow, [x0, y, z0], [x1, y, z1], [x0, y, z1])
+      quad(minX + i * step, minZ + j * step, minX + i1 * step, minZ + j1 * step)
       i = i1
     }
   }
-  shadow.role = 'shadow'
-  return shadow
+  return out
 }
 
 /** Base sits on Y = 0 and the walls are centered on XZ. The pin is the map location. */
 export function recenter(buckets) {
   let minX = Infinity, minY = Infinity, minZ = Infinity
   let maxX = -Infinity, maxZ = -Infinity
-  let any = false
   for (const role of ROLES) {
-    const p = buckets[role].positions
-    for (let i = 0; i < p.length; i += 3) {
-      if (p[i] < minX) minX = p[i]
-      if (p[i + 1] < minY) minY = p[i + 1]
-      if (p[i + 2] < minZ) minZ = p[i + 2]
-      if (p[i] > maxX) maxX = p[i]
-      if (p[i + 2] > maxZ) maxZ = p[i + 2]
-      any = true
-    }
+    const mesh = buckets[role]
+    if (!mesh.indices.length) continue
+    const b = boundsOf(mesh)
+    if (b.minX < minX) minX = b.minX
+    if (b.minY < minY) minY = b.minY
+    if (b.minZ < minZ) minZ = b.minZ
+    if (b.maxX > maxX) maxX = b.maxX
+    if (b.maxZ > maxZ) maxZ = b.maxZ
   }
-  if (!any) return { hx: 0, hz: 0 }
+  if (!Number.isFinite(minX)) return { hx: 0, hz: 0 }
   const dx = -((minX + maxX) / 2)
   const dy = -minY
   const dz = -((minZ + maxZ) / 2)
-  for (const mesh of Object.values(buckets)) {
-    const p = mesh.positions
+  for (const role of ROLES) {
+    const p = buckets[role].positions
     for (let i = 0; i < p.length; i += 3) {
       p[i] += dx
       p[i + 1] += dy
@@ -551,9 +687,12 @@ function concatBytes(parts) {
   return out
 }
 
+/** Positions quantised to uint16 per mesh, then meshopt compressed, as scripts/buildCityMap.mjs does. */
 function encodeGlb(buckets, footprint) {
   const json = {
     asset: { version: '2.0', generator: 'EKO map shell' },
+    extensionsUsed: ['EXT_meshopt_compression', 'KHR_mesh_quantization'],
+    extensionsRequired: ['EXT_meshopt_compression', 'KHR_mesh_quantization'],
     scene: 0,
     scenes: [{ nodes: [], extras: footprint }],
     nodes: [],
@@ -561,64 +700,100 @@ function encodeGlb(buckets, footprint) {
     materials: [],
     accessors: [],
     bufferViews: [],
-    buffers: [{ byteLength: 0 }],
+    buffers: [],
   }
-  const bins = []
-  let offset = 0
-  const push = (bytes, target) => {
-    const view = json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.byteLength, target }) - 1
-    bins.push(bytes)
-    offset = align4(offset + bytes.byteLength)
-    return view
+  const chunks = []
+  let binLength = 0
+  let fallbackLength = 0
+  const addView = (encoded, rawLength, count, stride, mode, target) => {
+    const view = {
+      buffer: 1,
+      byteOffset: fallbackLength,
+      byteLength: rawLength,
+      target,
+      extensions: {
+        EXT_meshopt_compression: { buffer: 0, byteOffset: binLength, byteLength: encoded.length, byteStride: stride, mode, count },
+      },
+    }
+    if (mode === 'ATTRIBUTES') view.byteStride = stride
+    json.bufferViews.push(view)
+    chunks.push({ offset: binLength, bytes: encoded })
+    binLength = align4(binLength + encoded.length)
+    fallbackLength = align4(fallbackLength + rawLength)
+    return json.bufferViews.length - 1
   }
 
   let triangles = 0
-  for (const [role, mesh] of Object.entries(buckets)) {
-    if (!mesh.indices?.length) continue
-    const positions = Float32Array.from(mesh.positions)
-    const indices = Uint32Array.from(mesh.indices)
-    const colors = mesh.colors ?? solidColor(mesh.role || role, positions.length / 3)
-    let min = [Infinity, Infinity, Infinity]
-    let max = [-Infinity, -Infinity, -Infinity]
-    for (let i = 0; i < positions.length; i += 3) {
+  for (const role of ROLES) {
+    const mesh = buckets[role]
+    if (!mesh.indices.length) continue
+    const p = mesh.positions
+    const min = [Infinity, Infinity, Infinity]
+    const max = [-Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < p.length; i += 3) {
       for (let a = 0; a < 3; a++) {
-        if (positions[i + a] < min[a]) min[a] = positions[i + a]
-        if (positions[i + a] > max[a]) max[a] = positions[i + a]
+        if (p[i + a] < min[a]) min[a] = p[i + a]
+        if (p[i + a] > max[a]) max[a] = p[i + a]
       }
     }
-    const pv = push(new Uint8Array(positions.buffer), 34962)
-    json.accessors.push({ bufferView: pv, componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max })
-    const cv = push(colors, 34962)
-    json.accessors.push({ bufferView: cv, componentType: 5121, count: colors.length / 3, type: 'VEC3', normalized: true })
-    const iv = push(new Uint8Array(indices.buffer), 34963)
-    json.accessors.push({ bufferView: iv, componentType: 5125, count: indices.length, type: 'SCALAR' })
+    const step = min.map((low, a) => Math.max(max[a] - low, 1e-3) / 65535)
+
+    const indices = Uint32Array.from(mesh.indices)
+    const [remap, unique] = MeshoptEncoder.reorderMesh(indices, true, true)
+    const vertices = new Uint16Array(unique * 4)
+    const colors = new Uint8Array(unique * 4)
+    const qmin = [65535, 65535, 65535]
+    const qmax = [0, 0, 0]
+    for (let i = 0; i < p.length / 3; i++) {
+      const r = remap[i]
+      if (r === 0xffffffff) continue
+      for (let a = 0; a < 3; a++) {
+        const q = Math.min(65535, Math.max(0, Math.round((p[i * 3 + a] - min[a]) / step[a])))
+        vertices[r * 4 + a] = q
+        if (q < qmin[a]) qmin[a] = q
+        if (q > qmax[a]) qmax[a] = q
+        colors[r * 4 + a] = mesh.colors[i * 3 + a]
+      }
+      colors[r * 4 + 3] = 255
+    }
+
+    const vertexView = addView(
+      MeshoptEncoder.encodeGltfBuffer(new Uint8Array(vertices.buffer), unique, 8, 'ATTRIBUTES'),
+      vertices.byteLength, unique, 8, 'ATTRIBUTES', 34962,
+    )
+    json.accessors.push({ bufferView: vertexView, componentType: 5123, count: unique, type: 'VEC3', min: qmin, max: qmax })
+    const colorView = addView(
+      MeshoptEncoder.encodeGltfBuffer(colors, unique, 4, 'ATTRIBUTES'),
+      colors.byteLength, unique, 4, 'ATTRIBUTES', 34962,
+    )
+    json.accessors.push({ bufferView: colorView, componentType: 5121, normalized: true, count: unique, type: 'VEC4' })
+    const packed = unique <= 65536 ? Uint16Array.from(indices) : indices
+    const indexView = addView(
+      MeshoptEncoder.encodeGltfBuffer(new Uint8Array(packed.buffer, 0, packed.byteLength), packed.length, packed.BYTES_PER_ELEMENT, 'TRIANGLES'),
+      packed.byteLength, packed.length, packed.BYTES_PER_ELEMENT, 'TRIANGLES', 34963,
+    )
+    json.accessors.push({
+      bufferView: indexView, componentType: packed.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, count: packed.length, type: 'SCALAR',
+    })
     const base = json.accessors.length
-    const mat = json.materials.push({
-      name: mesh.role || role,
+    const material = json.materials.push({
+      name: role,
       doubleSided: true,
-      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, mesh.role === 'shadow' || role === 'shadow' ? 0.45 : 1], metallicFactor: 0, roughnessFactor: 1 },
-      alphaMode: mesh.role === 'shadow' || role === 'shadow' ? 'BLEND' : 'OPAQUE',
+      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 },
     }) - 1
     json.meshes.push({
-      primitives: [{
-        attributes: { POSITION: base - 3, COLOR_0: base - 2 },
-        indices: base - 1,
-        material: mat,
-        mode: 4,
-      }],
+      primitives: [{ attributes: { POSITION: base - 3, COLOR_0: base - 2 }, indices: base - 1, material, mode: 4 }],
     })
-    json.nodes.push({ name: mesh.role || role, mesh: json.meshes.length - 1 })
+    json.nodes.push({ name: role, mesh: json.meshes.length - 1, translation: min, scale: step })
     json.scenes[0].nodes.push(json.nodes.length - 1)
-    triangles += indices.length / 3
+    triangles += packed.length / 3
   }
-  json.buffers[0].byteLength = offset
 
-  const bin = new Uint8Array(align4(offset))
-  let cursor = 0
-  for (const bytes of bins) {
-    bin.set(bytes, cursor)
-    cursor = align4(cursor + bytes.byteLength)
-  }
+  json.buffers.push({ byteLength: binLength })
+  json.buffers.push({ byteLength: fallbackLength, extensions: { EXT_meshopt_compression: { fallback: true } } })
+
+  const bin = new Uint8Array(align4(binLength))
+  for (const { offset, bytes } of chunks) bin.set(bytes, offset)
   const jsonRaw = new TextEncoder().encode(JSON.stringify(json))
   const jsonBytes = new Uint8Array(align4(jsonRaw.length))
   jsonBytes.set(jsonRaw)
@@ -632,35 +807,28 @@ function encodeGlb(buckets, footprint) {
   return { glb, triangles }
 }
 
-function solidColor(role, count) {
-  const base = COLOR[role] ?? COLOR.wall
-  const colors = new Uint8Array(count * 3)
-  for (let i = 0; i < count; i++) {
-    colors[i * 3] = base[0]
-    colors[i * 3 + 1] = base[1]
-    colors[i * 3 + 2] = base[2]
-  }
-  return colors
-}
-
 export async function buildShell(buckets) {
+  dropSite(buckets)
   dropSitePads(buckets)
   exteriorKeep(buckets)
+  let span = 0
+  for (const role of ROLES) {
+    if (!buckets[role].indices.length) continue
+    const b = boundsOf(buckets[role])
+    span = Math.max(span, b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ)
+  }
+  const error = Math.min(SIMPLIFY_MAX, Math.max(SIMPLIFY_MIN, span * SIMPLIFY_PER_SPAN))
   for (const role of ROLES) {
     const mesh = buckets[role]
     if (!mesh.indices.length) continue
     weld(mesh)
-    await simplify(mesh)
-    mesh.role = role
-    bakeAo(mesh)
+    await simplify(mesh, error)
   }
-  const bodyTris = ROLES.reduce((n, role) => n + meshTri(buckets[role]), 0)
-  if (!bodyTris) throw new Error('This IFC has no walls, windows, roof, or frame to put on the map.')
+  if (!ROLES.some(role => buckets[role].indices.length)) {
+    throw new Error('This IFC has no walls, windows, roof, or frame to put on the map.')
+  }
   const footprint = recenter(buckets)
-  buckets.shadow = groundShadow(buckets)
+  bakeAo(buckets)
+  await MeshoptEncoder.ready
   return encodeGlb(buckets, footprint)
-}
-
-function meshTri(mesh) {
-  return (mesh.indices.length / 3) | 0
 }

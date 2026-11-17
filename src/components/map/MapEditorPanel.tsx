@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMapStore } from '@/store/useMapStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { childrenOf, findLocation, mapMode, pathTo, starterMapConfig } from '@/lib/mapConfig'
 import { removeLocation, updateLocation, setCamera, setCity, setZoomLimits } from '@/lib/mapDraft'
 import { findCityRegion } from '@/data/regions'
-import { buildFacadeShell } from '@/lib/facadeShell'
+import { FacadeShellCancelled, startFacadeShell } from '@/lib/facadeShell'
+import { CutOutReviewPanel } from '@/components/upload/CutOutReview'
+import type { IfcGeometryReport } from '@/lib/ifcGeometryScan'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
 import type { MapConfig, MapFacade, MapLocation, MapTheme, ProjectMeta } from '@/types'
@@ -167,6 +169,18 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const ifcRef = useRef<HTMLInputElement>(null)
   const shellJob = useRef<{ cancel: () => void } | null>(null)
   const shellSeq = useRef(0)
+  const [shellReview, setShellReview] = useState<{ report: IfcGeometryReport; fileName: string } | null>(null)
+  const resolveShellReview = useRef<((decision: number[] | null) => void) | null>(null)
+  const decideShellReview = (decision: number[] | null) => {
+    const resolve = resolveShellReview.current
+    resolveShellReview.current = null
+    setShellReview(null)
+    resolve?.(decision)
+  }
+  useEffect(() => () => {
+    shellJob.current?.cancel()
+    resolveShellReview.current?.(null)
+  }, [])
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -366,20 +380,36 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                     event.target.value = ''
                     if (!file || !selected) return
                     shellJob.current?.cancel()
+                    decideShellReview(null)
                     const seq = ++shellSeq.current
                     const locationId = selected.id
                     setShellBusy(true)
                     setShellError(null)
-                    setShellLabel('Reading the IFC')
-                    void file.arrayBuffer().then(bytes => {
-                      if (seq !== shellSeq.current) return null
-                      const job = buildFacadeShell(bytes, label => {
+                    setShellLabel('Checking the IFC')
+                    void file.arrayBuffer().then(async bytes => {
+                      if (seq !== shellSeq.current) return
+                      const job = startFacadeShell(bytes)
+                      shellJob.current = job
+                      const report = await job.report
+                      if (seq !== shellSeq.current) return
+                      let remove: number[] = []
+                      if (report.heavyCutOuts.length) {
+                        setShellLabel('Waiting for your choice')
+                        const decision = await new Promise<number[] | null>(resolve => {
+                          resolveShellReview.current = resolve
+                          setShellReview({ report, fileName: file.name })
+                        })
+                        if (decision === null) {
+                          job.cancel()
+                          return
+                        }
+                        remove = decision
+                      }
+                      if (seq !== shellSeq.current) return
+                      const result = await job.build(remove, label => {
                         if (seq === shellSeq.current) setShellLabel(label)
                       })
-                      shellJob.current = job
-                      return job.done
-                    }).then(async result => {
-                      if (!result || seq !== shellSeq.current) return
+                      if (seq !== shellSeq.current) return
                       const asset = await addMapGlb(result.glb)
                       if (seq !== shellSeq.current) return
                       if (!asset) {
@@ -400,7 +430,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                       setShellLabel(null)
                     }).catch(err => {
                       if (seq !== shellSeq.current) return
-                      if (err instanceof Error && err.message === 'Cancelled') return
+                      if (err instanceof FacadeShellCancelled) return
                       setShellError(err instanceof Error ? err.message : String(err))
                       setShellLabel(null)
                     }).finally(() => {
@@ -430,6 +460,18 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                       Remove shell
                     </button>
                   </>
+                )}
+                {shellReview && (
+                  <CutOutReviewPanel
+                    report={shellReview.report}
+                    fileName={shellReview.fileName}
+                    action="build the shell"
+                    jobName="shell build"
+                    primaryClass="map-ghost-btn"
+                    secondaryClass="map-ghost-btn"
+                    onDecide={decideShellReview}
+                    onCancel={() => decideShellReview(null)}
+                  />
                 )}
                 {shellError && <p className="map-hint">{shellError}</p>}
                 <p className="map-hint">

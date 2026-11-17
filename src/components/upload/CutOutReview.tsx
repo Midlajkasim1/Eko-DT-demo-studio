@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useConversionStore } from '@/store/useConversionStore'
+import type { IfcGeometryReport } from '@/lib/ifcGeometryScan'
 
 interface HostGroup {
   hostId: number
@@ -16,11 +17,32 @@ export function CutOutReview() {
   const report = useConversionStore(s => s.review)
   const decide = useConversionStore(s => s.decide)
   const cancel = useConversionStore(s => s.cancel)
+  if (!report) return null
+  return <CutOutReviewPanel report={report} fileName={fileName} onDecide={decide} onCancel={cancel} />
+}
+
+interface CutOutReviewPanelProps {
+  report: IfcGeometryReport
+  fileName: string
+  /** what the buttons go on to do, e.g. "convert" */
+  action?: string
+  /** the job a kept cut-out slows down */
+  jobName?: string
+  primaryClass?: string
+  secondaryClass?: string
+  onDecide: (removeRelationIds: number[]) => void
+  onCancel: () => void
+}
+
+export function CutOutReviewPanel({
+  report, fileName, action = 'convert', jobName = 'conversion',
+  primaryClass = 'download-btn', secondaryClass = 'load-another-btn', onDecide, onCancel,
+}: CutOutReviewPanelProps) {
   const [kept, setKept] = useState<Set<number>>(new Set())
 
   const hosts = useMemo<HostGroup[]>(() => {
     const byHost = new Map<number, HostGroup>()
-    for (const cut of report?.heavyCutOuts ?? []) {
+    for (const cut of report.heavyCutOuts) {
       let group = byHost.get(cut.hostId)
       if (!group) {
         group = { hostId: cut.hostId, label: cut.hostName || `${cut.hostClass || 'Element'} #${cut.hostId}`, relationIds: [], faces: 0 }
@@ -31,8 +53,6 @@ export function CutOutReview() {
     }
     return [...byHost.values()].sort((a, b) => b.faces - a.faces)
   }, [report])
-
-  if (!report) return null
 
   const totalFaces = report.heavyCutOuts.reduce((sum, c) => sum + c.faces, 0)
   const selected = hosts.filter(h => !kept.has(h.hostId)).flatMap(h => h.relationIds)
@@ -54,7 +74,7 @@ export function CutOutReview() {
 
       <p className="cutout-review-text">
         {plural(report.heavyCutOuts.length, 'opening')} in {plural(hosts.length, 'element')} use very detailed shapes
-        ({count(totalFaces)} faces). Cutting them out can keep the conversion running for a very long time.
+        ({count(totalFaces)} faces). Cutting them out can keep the {jobName} running for a very long time.
         A removed cut-out leaves its wall solid; every element and its data are kept.
       </p>
 
@@ -83,11 +103,11 @@ export function CutOutReview() {
         </div>
       )}
 
-      <button className="download-btn" disabled={selected.length === 0} onClick={() => decide(selected)}>
-        Remove {plural(selected.length, 'cut-out')} and convert
+      <button className={primaryClass} disabled={selected.length === 0} onClick={() => onDecide(selected)}>
+        Remove {plural(selected.length, 'cut-out')} and {action}
       </button>
-      <button className="load-another-btn" onClick={() => decide([])}>Keep all and convert</button>
-      <button className="load-another-btn" onClick={cancel}>Cancel</button>
+      <button className={secondaryClass} onClick={() => onDecide([])}>Keep all and {action}</button>
+      <button className={secondaryClass} onClick={onCancel}>Cancel</button>
     </div>
   )
 }

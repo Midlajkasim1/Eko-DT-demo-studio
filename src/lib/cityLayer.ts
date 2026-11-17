@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { MercatorCoordinate } from 'maplibre-gl'
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from 'maplibre-gl'
+import { groundShadow } from '@/lib/facadeGeometry.mjs'
 import type { FacadePin } from '@/lib/facadePins'
 import type { LngLat, MapTheme } from '@/types'
 
@@ -251,23 +252,21 @@ export function createCityLayer(
   })
   const shadowMaterial = new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
-      varying vec3 vColor;
       void main() {
-        vColor = color.rgb;
         gl_Position = projectionMatrix * modelMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor;
-      void main() { gl_FragColor = vec4(vColor, 0.42); }
+      void main() { gl_FragColor = vec4(0.078, 0.086, 0.102, 0.42); }
     `,
     transparent: true,
     depthWrite: false,
-    vertexColors: true,
     side: THREE.DoubleSide,
   })
 
   const overviewChunks = new Map<string, THREE.Object3D>()
+  /** Bumped whenever ground meshes come or go, so shells sample it again */
+  let groundVersion = 0
   const shown = new Map<string, THREE.Object3D>()
   const cache = new Map<string, Promise<SourceMesh[]>>()
   const loading = new Set<string>()
@@ -329,6 +328,7 @@ export function createCityLayer(
         }
         root.add(group)
         shown.set(id, group)
+        groundVersion++
         const chunk = overviewChunks.get(id)
         if (chunk) chunk.visible = false
       })
@@ -391,6 +391,7 @@ export function createCityLayer(
       if (next.has(id)) continue
       root.remove(object)
       shown.delete(id)
+      groundVersion++
       const chunk = overviewChunks.get(id)
       if (chunk) chunk.visible = true
     }
@@ -417,6 +418,7 @@ export function createCityLayer(
         root.add(mesh)
         if (source.tile) overviewChunks.set(source.tile, mesh)
       }
+      groundVersion++
       setStatus('ready')
       map?.triggerRepaint()
     } catch (error) {
@@ -431,18 +433,28 @@ export function createCityLayer(
   const shellRoot = new THREE.Group()
   root.add(shellRoot)
 
+  interface ShellPart {
+    positions: Float32Array
+    indices: ArrayLike<number>
+  }
+
   interface ShellRecord {
     pin: FacadePin
     hash: string
     group: THREE.Group | null
+    parts: ShellPart[]
     hx: number
     hz: number
     ground: number
     groundAt: string
+    shadow: THREE.Mesh | null
+    shadowAt: string
   }
 
   const shells = new Map<string, ShellRecord>()
-  const shellCache = new Map<string, Promise<{ template: THREE.Group; hx: number; hz: number }>>()
+  const shellCache = new Map<string, Promise<{ template: THREE.Group; parts: ShellPart[]; hx: number; hz: number }>>()
+  const sunLocal = new THREE.Vector3()
+  const shellQuatInverse = new THREE.Quaternion()
   const raycaster = new THREE.Raycaster()
   const rayOrigin = new THREE.Vector3()
   const rayDir = new THREE.Vector3()
@@ -467,24 +479,38 @@ export function createCityLayer(
     if (!pending) {
       pending = loader.loadAsync(url).then(gltf => {
         const template = new THREE.Group()
+        const parts: ShellPart[] = []
         gltf.scene.updateMatrixWorld(true)
         gltf.scene.traverse(object => {
           const mesh = object as THREE.Mesh
           if (!mesh.isMesh) return
-          const name = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).name
-          const view = new THREE.Mesh(mesh.geometry, name === 'shadow' ? shadowMaterial : facadeMaterial)
-          view.matrixAutoUpdate = false
-          view.matrix.copy(mesh.matrixWorld)
-          view.renderOrder = name === 'shadow' ? 30 : 60
-          view.userData.facade = true
-          template.add(view)
           const material = mesh.material
+          const name = (Array.isArray(material) ? material[0] : material).name
           if (Array.isArray(material)) material.forEach(item => item.dispose())
           else material.dispose()
+          // A baked shadow in older shells ignores the city's sun
+          if (name === 'shadow') {
+            mesh.geometry.dispose()
+            return
+          }
+          const view = new THREE.Mesh(mesh.geometry, facadeMaterial)
+          view.matrixAutoUpdate = false
+          view.matrix.copy(mesh.matrixWorld)
+          view.renderOrder = 60
+          view.userData.facade = true
+          template.add(view)
+          const position = mesh.geometry.getAttribute('position')
+          const positions = new Float32Array(position.count * 3)
+          const point = new THREE.Vector3()
+          for (let i = 0; i < position.count; i++) {
+            point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(positions, i * 3)
+          }
+          const index = mesh.geometry.getIndex()
+          parts.push({ positions, indices: index ? index.array : Array.from({ length: position.count }, (_, i) => i) })
         })
         const hx = Number(gltf.scene.userData.hx) || 0
         const hz = Number(gltf.scene.userData.hz) || 0
-        return { template, hx, hz }
+        return { template, parts, hx, hz }
       })
       shellCache.set(url, pending)
     }
@@ -515,7 +541,7 @@ export function createCityLayer(
       const distance = Math.hypot(shared.uEye.value.x - east, shared.uEye.value.y - south)
       group.visible = close && distance < SHOW_REACH
       if (!group.visible) continue
-      const groundKey = `${east.toFixed(1)},${south.toFixed(1)}`
+      const groundKey = `${east.toFixed(1)},${south.toFixed(1)},${groundVersion}`
       if (rec.groundAt !== groundKey) {
         rec.ground = sampleGround(east, south)
         rec.groundAt = groundKey
@@ -530,6 +556,7 @@ export function createCityLayer(
         shellScale.set(sx || 1, sy || 1, sz || 1),
       )
       group.matrixWorldNeedsUpdate = true
+      placeShadow(rec)
       if (clips >= 8) continue
       const e = group.matrix.elements
       const len = Math.hypot(e[0], e[2]) || 1
@@ -540,14 +567,47 @@ export function createCityLayer(
     clipCount.value = clips
   }
 
+  /** Rebuilt when the heading changes so the shadow keeps falling away from the city's sun */
+  function placeShadow(rec: ShellRecord) {
+    const group = rec.group
+    if (!group) return
+    const key = shellQuat.toArray().map(n => n.toFixed(4)).join(',')
+    if (rec.shadowAt === key) return
+    rec.shadowAt = key
+    const sun = shared.uSun.value
+    shellQuatInverse.copy(shellQuat).invert()
+    sunLocal.set(sun.x, sun.z, sun.y).applyQuaternion(shellQuatInverse)
+    const built = groundShadow(rec.parts, sunLocal.toArray())
+    if (rec.shadow) {
+      group.remove(rec.shadow)
+      rec.shadow.geometry.dispose()
+      rec.shadow = null
+    }
+    if (!built.indices.length) return
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(built.positions, 3))
+    geometry.setIndex(built.indices)
+    const shadow = new THREE.Mesh(geometry, shadowMaterial)
+    shadow.renderOrder = 30
+    shadow.userData.facade = true
+    group.add(shadow)
+    rec.shadow = shadow
+  }
+
+  function dropShell(rec: ShellRecord) {
+    if (rec.group) shellRoot.remove(rec.group)
+    rec.shadow?.geometry.dispose()
+    rec.shadow = null
+  }
+
   function setFacades(pins: FacadePin[], resolve: (hash: string) => Promise<string | null>) {
     const seen = new Set<string>()
     for (const pin of pins) {
       seen.add(pin.id)
       let rec = shells.get(pin.id)
       if (!rec || rec.hash !== pin.hash) {
-        if (rec?.group) shellRoot.remove(rec.group)
-        rec = { pin, hash: pin.hash, group: null, hx: 0, hz: 0, ground: 0, groundAt: '' }
+        if (rec) dropShell(rec)
+        rec = { pin, hash: pin.hash, group: null, parts: [], hx: 0, hz: 0, ground: 0, groundAt: '', shadow: null, shadowAt: '' }
         shells.set(pin.id, rec)
         const record = rec
         void resolve(pin.hash).then(url => {
@@ -559,6 +619,7 @@ export function createCityLayer(
           group.matrixAutoUpdate = false
           group.userData.locationId = pin.id
           record.group = group
+          record.parts = loaded.parts
           record.hx = loaded.hx
           record.hz = loaded.hz
           shellRoot.add(group)
@@ -569,7 +630,7 @@ export function createCityLayer(
     }
     for (const [id, rec] of shells) {
       if (seen.has(id)) continue
-      if (rec.group) shellRoot.remove(rec.group)
+      dropShell(rec)
       shells.delete(id)
     }
     map?.triggerRepaint()
@@ -655,6 +716,7 @@ export function createCityLayer(
       for (const material of materials.values()) material.dispose()
       facadeMaterial.dispose()
       shadowMaterial.dispose()
+      for (const rec of shells.values()) dropShell(rec)
       shells.clear()
       renderer?.dispose()
       renderer = null
