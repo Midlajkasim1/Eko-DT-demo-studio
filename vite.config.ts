@@ -4,6 +4,7 @@ import wasm from 'vite-plugin-wasm'
 import topLevelAwait from 'vite-plugin-top-level-await'
 import path from 'path'
 import fs from 'fs'
+import { distributionEndpoint } from './scripts/distributionEndpoint.ts'
 
 // wasm is studio-only. models/ and mapassets/ at the export root are project data that
 // both exporters write from the project folder, so anything under dist/ is a dev fixture.
@@ -228,7 +229,8 @@ function staticFolderPlugin() {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), templatesPlugin(), staticFolderPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), templatesPlugin(), staticFolderPlugin(),
+    distributionEndpoint({ root: __dirname })],
   server: {
     proxy: {
       '/api/fin': {

@@ -18,6 +18,7 @@ import {
   cardFromMeta,
   writeJson,
 } from '@/lib/projectDb'
+import { buildDistribution, distributionMessage, requireDistributionPackages } from '@/lib/distributionExport'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
 import { collectMapGarbage, deleteMapAsset, storeMapImage } from '@/lib/mapAssets'
@@ -255,19 +256,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const liveRenderSettings = pickRenderSettings(useAppStore.getState())
     const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
 
-    let blob: Blob
+    // The project ZIP is made here as always; the dev server adds eko-llm/ and eko-python/ to it (scripts/build_distribution.py) and saves the distribution in
+    // export-output/. No packages, no export: it never falls back to a plain ZIP without Docker AI.
     try {
-      blob = await exportProjectAsZip(folderHandle, metaToExport)
+      await requireDistributionPackages()
+      const blob = await exportProjectAsZip(folderHandle, metaToExport)
+      alert(distributionMessage(await buildDistribution(blob, currentProject.name)))
     } catch (err) {
       alert('Export failed: ' + (err instanceof Error ? err.message : err))
-      return
     }
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_project.zip`
-    a.click()
-    URL.revokeObjectURL(url)
   },
 
   exportFinProjectAsZip: async () => {

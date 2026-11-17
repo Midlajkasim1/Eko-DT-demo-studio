@@ -266,10 +266,10 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   `LLM_CALL_STARTED` / `LLM_CALL_COMPLETED` (provider, model, milliseconds, whether a tool was chosen) around it:
 
   ```
-  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3.5:4b reason=rules_matched
+  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3:4b reason=rules_matched
   [eko-chat] CHAT_RESULT        mode=RULES_ONLY handler=rules rule=equipment.list.read tool=find_equipment llm_called=false ...
-  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3.5:4b
-  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3.5:4b ms=2175 tool_selected=yes tool=get_environment outcome=ok
+  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3:4b
+  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3:4b ms=2175 tool_selected=yes tool=get_environment outcome=ok
   [eko-chat] CHAT_RESULT        mode=LLM_USED handler=llm_intent tool=get_environment llm_called=true llm_calls=1 llm_ms=2175 ...
   ```
 
@@ -286,30 +286,43 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
 
 ### Local AI setup in `Start_Viewer_Windows.bat` (Phase 4)
 
-The batch file every export carries (its text is `src/lib/startViewerBat.ts`) checks Python and installs the dependencies exactly as before, then runs one **optional**
-step, `backend/local_ai_setup.py` (Python standard library only), and then starts the backend as before. The step:
+**Docker is the only Ollama Eko-DT uses.** A native Ollama on the PC is never selected, started, stopped, probed or changed, whatever models it has and whatever the
+environment says; if Docker cannot be prepared the assistant stays off (rules-only answers) and every start tries again. The batch file every export carries (its text is
+`src/lib/startViewerBat.ts`) checks Python and installs the dependencies exactly as before, then runs one **optional** step, `backend/local_ai_setup.py` (Python standard
+library only), and then starts the backend as before. In a development checkout (no `Start_Viewer_Windows.bat` beside `backend/`) `backend/start_viewer.py` runs the same step before it
+starts the backend. The step:
 
-1. reads the configuration (`config.json` with `config.local.json` laid over it, see below) and acts only if `chat.local_ai` is `"auto"` (the exports write that). It does nothing, and installs nothing, when `chat.local_ai` is `"off"`,
-   when `LLM_ENABLED` is off or `LLM_PROVIDER` is something other than `ollama` in the environment, when `chat.provider` is another provider, when `chat.base_url` is not
-   the default local Ollama, or when chat was turned off in `config.json` after this step turned it on (marker `chat.local_ai_enabled_by_setup`). An older folder without
-   `chat.local_ai` is left alone.
-2. finds Ollama (`PATH`, `%LOCALAPPDATA%\Programs\Ollama`, `%ProgramFiles%\Ollama`) and **installs it only if it is missing**: `OllamaSetup.exe` next to the batch file if
-   present (offline PCs), else the official download (`https://ollama.com/download/OllamaSetup.exe`, redirects only to GitHub release hosts, 1.6 GB, with the machine's
-   own proxy settings and nothing done to get around them). The file is run, silently and for this user only (no administrator rights), only if its Authenticode signature
-   is valid and issued to `CN=Ollama Inc.`
-3. checks the service on `http://127.0.0.1:11434` and starts `ollama serve` (with `OLLAMA_HOST=127.0.0.1:11434`) if it is not answering. An `OLLAMA_HOST` that exposes it
-   to the network is warned about, never changed.
-4. checks the model list and **downloads `qwen3:8b` only if it is missing** (about 5 GB; 8 GB of free disk are required first; progress is shown; a stall or an error
-   is a failure). Any other model is never downloaded: a model the administrator chose is only checked.
-5. verifies the API, the model and its tool support (a warm-up call after a download only), and **only then** records these `chat` keys in **`config.local.json`** (never in `config.json`): `enabled`,
-   `provider` (`ollama`, only if it was `rules`), `base_url` and `model` (only if absent or the rules defaults), and the marker. Every other setting, credential reference
+1. reads the configuration (`config.json` with `config.local.json` laid over it, see below) and acts only if `chat.local_ai` is `"auto"` (the exports write that). It does nothing when
+   `chat.local_ai` is `"off"`, when `LLM_ENABLED` is off or `LLM_PROVIDER` is something other than `ollama` in the environment, when `chat.provider` is another provider, or when chat
+   was turned off in `config.json` after this step turned it on (marker `chat.local_ai_enabled_by_setup`). An older folder without `chat.local_ai` is left alone. `OLLAMA_BASE_URL` and a saved
+   `chat.base_url` are not reasons to skip: the Docker endpoint replaces them.
+2. finds the offline package **`eko-llm/`** next to `backend/` (beside the batch file in an export or an installed Eko-DT; in a development checkout, at the repository root, see
+   below). Without it the step stops with a message that names the folder and how to prepare it: **there is no fallback to another Ollama**. It then prepares Docker
+   with it (next section): Docker Desktop, the image, the container, `qwen3:4b` in a persistent volume.
+3. verifies the API, the model and its tool support with a real test question, and **only then** records these `chat` keys in **`config.local.json`** (never in `config.json`): `enabled`,
+   `provider` (`ollama`), `base_url` and `local_ai_port` (the Docker endpoint that answered), `model` (only if absent or the rules default), and the marker. The backend uses an Ollama only while
+   `chat.base_url` is that recorded endpoint (`eko_chat_llm.effective`); `LLM_PROVIDER`, `LLM_ENABLED` and `OLLAMA_BASE_URL` cannot change that. Every other setting, credential reference
    and custom value stays; a file that was already there is copied to `config.local.json.pre-local-ai.bak` once; the write is atomic. A second run finds everything in
-   place and downloads, installs and writes nothing.
+   place and loads, creates, copies and writes nothing.
+4. if anything fails (Docker missing, stopped or not answering, a missing or damaged package, a model that does not answer), a saved endpoint that is not the Docker one (for example a
+   native `127.0.0.1:11434` kept by an earlier build) is switched to `provider: "rules"` in `config.local.json`, only that key, so the backend cannot use it; the next start sets it up again.
 
 If anything fails, the step prints `WARNING: ... Eko-DT will start in rules-only mode`, logs to `%LOCALAPPDATA%\EKO-DT\logs\local-ai-setup.log` (or `EKO_LOCAL_AI_LOG_DIR`),
 exits 1, and the batch file starts Eko-DT anyway. `EKO_SKIP_LOCAL_AI=1` skips the step. When a proxy is configured, the batch file adds `127.0.0.1,localhost` to `NO_PROXY`
 for the backend (so Ollama on loopback is not sent to the proxy; FIN and everything else keep using it). To keep the assistant off on a machine, put
 `{"chat": {"local_ai": "off"}}` in `config.local.json` (or set `LLM_ENABLED=false` for the machine).
+
+**Export with FIN Backend (the Studio).** The button builds the project ZIP in the browser as always, then hands it to the dev server (`scripts/distributionEndpoint.ts`, a Vite dev-server
+plugin: it is not part of `vite build` or `vite preview`), which runs the existing `scripts/build_distribution.py` with fixed arguments to add `eko-llm/` and `eko-python/` and saves the
+finished **distribution ZIP in `export-output/`** (git-ignored); the Studio shows its path. `scripts/build_installer.py --distribution <that ZIP>` takes it as it is. It needs the Studio run from
+`npm run dev` and opened as `http://localhost:<port>` on this PC, `python` on `PATH`, and both packages at the repository root: `eko-llm/` (below) and `eko-python/`
+(`python scripts/build_python_runtime.py --out eko-python`, or `mklink /J eko-python D:\\dist\\eko-python`). If either is missing, damaged (every checksum is checked before anything is written) or the
+Studio is not run that way, the export stops with the reason and creates nothing; it never falls back to a plain ZIP. The endpoint answers only this machine, only same-origin requests with the Studio's
+header, and nothing in a request can choose a path or a command. Test: `npm run test:export-distribution`.
+
+**Development.** The package lives where an export's does: `eko-llm/` at the repository root (git-ignored). Build it there once with the existing script, which reuses the model of a running
+`eko-dt-ollama` container (nothing is downloaded) or downloads it into a temporary volume: `python scripts/build_llm_package.py --out eko-llm`. An existing package folder works too, linked or copied:
+`mklink /J eko-llm D:\dist\eko-llm`. Then `python backend/start_viewer.py` prepares Docker Ollama and starts the viewer.
 
 **Updating an installation (`config.local.json`).** Every export writes `backend/config.json`, so extracting a newer ZIP over an installation replaces it, before any
 script runs; nothing kept in `config.json` can survive an update. The operator's settings therefore live in `backend/config.local.json`, which no export contains: the
@@ -322,6 +335,73 @@ of the keys it overrides at startup, never their values. A `config.local.json` t
 A folder set up by the earlier build, which wrote into `config.json`, has its AI settings (and only those) copied into `config.local.json` the first time the new setup
 runs, if `config.json` still has them (for example when you chose to keep the old file when extracting). Settings an update has already overwritten cannot be recovered:
 for a fleet, set the machine-wide `LLM_ENABLED=false`, or create `config.local.json` before the first update.
+
+### Offline deployment: Ollama in Docker (`eko-llm/` package)
+
+The folder **`eko-llm/`** is required, next to `Start_Viewer_Windows.bat` (export, installed Eko-DT) or at the repository root (development): the step runs Ollama in Docker with it
+(`local_ai_docker.py`) and downloads nothing. The configuration rules above (`chat.local_ai`, `config.local.json`, the kill switches) apply, and the endpoint is `http://127.0.0.1:11434`
+unless that port belongs to something else (step 1). A folder `eko-llm/` that is incomplete (no manifest, a missing image or model file, an invalid manifest) is an error, never a reason to use another Ollama.
+
+**Build the package** on a machine with Docker running and access to Docker Hub and `registry.ollama.ai` (not the client's network). The model is always
+`local_ai_setup.MODEL` (`qwen3:4b`); the image is pinned (`ollama/ollama:0.40.16`):
+
+```powershell
+python scripts/build_llm_package.py --out D:\dist\eko-llm `
+  --docker-installer "C:\path\Docker Desktop Installer.exe" `   # optional: for PCs without Docker Desktop
+  --wsl-installer C:\path\wsl.2.x.x.x64.msi                     # optional: for offline PCs without WSL 2
+```
+
+It writes `manifest.json` (model, image, the SHA-256 of every file), `ollama-image.tar` (`docker save`), `models.tar` (Ollama's store holding only the model,
+as the tar stream `docker cp` reads; it holds Linux symlinks, so it is only ever unpacked inside the container) and the installers given, then re-checks
+every checksum. Ship the export ZIP plus this folder; extract the ZIP and put `eko-llm/` beside the batch file. An update
+(a newer ZIP extracted over the folder) does not touch `eko-llm/`.
+
+**What every start does** (each step checks before it acts, so it resumes where it stopped):
+
+1. The port. Docker takes the first free port of 11434 to 11443 (a port Docker itself refuses is skipped too). Another Ollama (a native one, with or without the model), or any other program, on a
+   port is **never used, probed or changed**; its port is just skipped. The port is the container's label `eko.port` and is written, with `chat.base_url` (the URL that was checked), and
+   `chat.local_ai_port` (which the backend requires before it uses an Ollama), to `config.local.json`, so the backend always
+   connects to the Ollama that answered the test question, with no manual setting. If 11434 becomes free later, the next start still uses the recorded port; a
+   container that is gone is created again on the first free port. All ten ports taken: one plain message.
+2. Docker answers, or Docker Desktop is started and waited for (4 min). Not installed: Windows build, memory (8 GB), disk (15 GB) and virtualization are
+   checked, the installer's checksum and its Docker Inc. signature are checked, and **one** administrator prompt enables the WSL features (and installs
+   `wsl.msi`), installs Docker Desktop silently (`--accept-license --backend=wsl-2`) and adds the user to `docker-users`. Windows must then restart: the
+   batch file is registered under `HKCU\...\RunOnce` and the user is asked whether to restart now; after the next sign-in the setup continues by itself.
+3. The image is loaded from `ollama-image.tar` (checksum first) only when Docker does not have the pinned tag.
+4. One container, `eko-dt-ollama`, `--restart unless-stopped`, published on `127.0.0.1` only (the port of step 1), models in the named volume `eko-dt-ollama-data`. GPU: `--gpus all`
+   when `nvidia-smi` works on the host; if Docker cannot use the GPU the container is created for the CPU. A stopped container is started; it is recreated
+   only when the package brings a new image or its port was taken meanwhile (the volume, and so the model, stays).
+5. The model is streamed into the volume (`docker cp - eko-dt-ollama:/root/.ollama/`, checksum of `models.tar` first) only when Ollama does not list it.
+6. A real test question must be answered, `/api/show` must report tool support, and `/api/ps` tells whether the model really is on the GPU (logged, not assumed).
+   Only then is chat turned on in `config.local.json`.
+
+Every failure is a plain sentence on screen and in `%LOCALAPPDATA%\EKO-DT\logs\local-ai-setup.log` (Docker's own error output and the container's log go to
+the log file only); Eko-DT then starts in rules-only mode as before. Removing it completely (IT only): `docker rm -f eko-dt-ollama`, then
+`docker volume rm eko-dt-ollama-data` (this deletes the model). Uninstalling Docker Desktop, or its "Clean / Purge data", also deletes the volume.
+
+### Offline Python (`eko-python/`) and the distribution ZIP
+
+**No Python, no pip, no internet on the target PC.** When the folder **`eko-python/`** is next to `Start_Viewer_Windows.bat`, the batch file puts it first on `PATH`
+and jumps over the two lines that need a system Python (`python --version`, `pip install`); everything else, including the unchanged `python start_viewer.py`,
+runs on it. Without the folder the script behaves exactly as before (system Python, pip), so an export that has no package keeps working.
+`scripts/build_python_runtime.py --out D:\dist\eko-python` (build machine, internet) makes it: python.org's embeddable Python 3.12.10 (its signature is checked), the
+wheels of `requirements.txt` for that Python (`wheels/`, kept for repair), those wheels installed into `site-packages/` with `pip --no-index`, a `python312._pth` that adds
+`site-packages` and `../backend` (an embeddable Python ignores `PYTHONPATH` and the current folder), and a manifest of SHA-256s. It starts the runtime and imports every dependency
+before it ends. Adding a dependency to `requirements.txt` means rebuilding the folder.
+
+**The final ZIP.** The Studio exports in the browser, which cannot hold the several GB of packages, so the packages are added afterwards:
+
+```powershell
+python scripts/build_llm_package.py     --out D:\dist\eko-llm --docker-installer "...\Docker Desktop Installer.exe" --wsl-installer ...\wsl.x64.msi
+python scripts/build_python_runtime.py  --out D:\dist\eko-python
+python scripts/build_distribution.py --export Eko-DT-export.zip --llm D:\dist\eko-llm --python D:\dist\eko-python --out D:\dist\Eko-DT-Distribution.zip
+```
+
+The ZIP holds the export unchanged, `eko-llm/`, `eko-python/`, `SHA256SUMS.txt` (every file), `Verify_Files.bat` / `.ps1` (checks the extracted files, offline),
+and `Start_Here.txt`. `build_distribution.py` checks both packages against their manifests first and reads the finished ZIP back against `SHA256SUMS.txt`. It is ZIP64
+and stored (the packages are already compressed); Explorer, PowerShell's `Expand-Archive` and 7-Zip extract it. **Recovery** is the batch file itself: every step checks
+before it acts, so running it again continues where a failure, a closed window or a restart stopped it. The clean-machine procedure and its evidence collector are
+`scripts/vm_acceptance_runbook.txt` and `scripts/vm_collect_evidence.ps1`.
 
 ### The planner: a local model that plans read-only tool calls and explains the results (Ollama, Phase 3)
 
@@ -388,31 +468,18 @@ When Ollama is not running, is slow, or the model is not installed, the reply is
 answering, and the model is not called again for `llm_cooldown_s` (30 s) so a dead server does not delay every question (a refused
 connection alone takes about 2 s on Windows). Latency and an error category are logged (`[eko-chat-llm]`, and `/api/chat/stats`), never the question.
 
-**Model.** The default is `qwen3.5:4b` (a 4-billion-parameter model; the file is a few GB, so with a 4 GB GPU part of it may run on the CPU).
-Whether it runs on your Ollama depends on the Ollama version, which only `ollama pull` can tell you: if the pull or the first call fails,
-use `qwen3:4b` (smaller, long supported) or `qwen2.5:3b`. Set it with `OLLAMA_MODEL`; nothing else changes.
+**Model.** The only approved model is `qwen3:4b` (a 4-billion-parameter model, about 2.5 GB), the default in `config.json`, `eko_chat_llm.py` and the
+local AI setup. A deployment that must use another model sets `OLLAMA_MODEL` (or `chat.model` in `config.local.json`); nothing else changes, and the setup never downloads it.
 
-**Setup (Windows PowerShell)**
-
-```powershell
-# 1. install Ollama (https://ollama.com/download/windows), then check it
-ollama --version
-Invoke-RestMethod http://localhost:11434/api/version     # the service starts with Windows; or run: ollama serve
-# 2. pull the model once (a multi-GB download; run it deliberately, nothing in Eko-DT does)
-ollama pull qwen3.5:4b
-ollama list
-# 3. turn the hybrid mode on for this backend process only (config.json keeps provider "rules")
-$env:LLM_ENABLED = "true"
-$env:OLLAMA_MODEL = "qwen3.5:4b"
-# 4. chat itself must also be on: "chat": {"enabled": true} in config.json (local edit; do not commit it)
-cd backend; python -m uvicorn main:app --port 8000
-```
+**Setup.** Docker is the only Ollama: see "Local AI setup" and its **Development** paragraph above. There is no manual native-Ollama setup; `python backend/start_viewer.py` (or
+`python backend/local_ai_setup.py` alone) prepares Docker Ollama from `eko-llm/`.
 
 | Setting | Where | Meaning |
 |---|---|---|
-| `LLM_ENABLED` | env | `true` selects `ollama`; `false` is the kill switch (rules only), whatever `config.json` says |
-| `LLM_PROVIDER` | env | `ollama`, `rules` or `openai_compatible` (the older tool-calling provider) |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | env | default `http://localhost:11434`, `qwen3.5:4b`; a `/v1` suffix is ignored |
+| `LLM_ENABLED` | env | `false` is the kill switch (rules only), whatever `config.json` says; `true` selects `ollama`, which is used only at the recorded Docker endpoint |
+| `LLM_PROVIDER` | env | `ollama` (only at the recorded Docker endpoint, else rules), `rules` or `openai_compatible` (the older tool-calling provider) |
+| `OLLAMA_BASE_URL` | env | **not applied**: Docker is the only Ollama, and the endpoint is `chat.base_url` as recorded by the setup (`chat.local_ai_port`) |
+| `OLLAMA_MODEL` | env | default `qwen3:4b`; applies only at the recorded Docker endpoint (the package holds only `qwen3:4b`) |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_OUTPUT_TOKENS` | env | defaults 30 s (config.json: `timeout_s`) and 160 (`max_output_tokens`); the planner's are 60 s and 512 |
 | `LLM_PLANNER`, `LLM_PLANNER_MAX_ROUNDS` | env | `false` selects the one-intent path; `true` turns the planner on; rounds 1 to 8 (config.json: `chat.planner`, `false` or `{"enabled", "max_rounds"}`) |
 | `num_ctx`, `keep_alive`, `llm_cooldown_s`, `max_concurrent_llm` | config.json `chat` | context 2048, model kept loaded 10m, cooldown 30 s, 2 model calls at once |
