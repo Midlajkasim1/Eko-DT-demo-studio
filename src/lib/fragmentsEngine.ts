@@ -572,6 +572,21 @@ export async function initFragmentsEngine(
     /^IFCVIRTUALELEMENT$/, /^IFCGRID$/, /^IFCANNOTATION$/,
   ]
 
+  const ROOM_VOLUMES = [/^IFCSPACE$/, /^IFCSPATIALZONE$/, /^IFCZONE$/]
+
+  /** Hidden in every view. A model made mostly of rooms is a Spaces model, which the dashboard shows and hides whole. */
+  const hideRoomVolumes = async (model: FRAGS.FragmentsModel) => {
+    if (!fragments.models.list.has(model.modelId)) return
+    const rooms = await withRetry(async () =>
+      Object.values(await model.getItemsOfCategories(ROOM_VOLUMES)).flat())
+    if (!rooms?.length) return
+    const withGeometry = await withRetry(() => model.getItemsIdsWithGeometry())
+    if (!withGeometry || rooms.length > withGeometry.length / 2) return
+    await setHidden(model, 'rooms', rooms)
+    void fragments.update(true)
+    requestFrame()
+  }
+
   /** modelId -> the ids this hid, so nothing hidden by an override is revived */
   const hiddenNonPhysical = new Map<string, number[]>()
 
@@ -1985,6 +2000,16 @@ export async function initFragmentsEngine(
         child.receiveShadow = true
       }
     })
+
+    /* Category scans share the worker that is parsing the next file. */
+    const hideRoomsWhenFree = () => {
+      if (useLoadingProgressStore.getState().sessionActive) {
+        setTimeout(hideRoomsWhenFree, 400)
+        return
+      }
+      void hideRoomVolumes(model)
+    }
+    hideRoomsWhenFree()
 
     // A model arriving under a template has to be pinned to full geometry like the
     // ones already in, and stripped of the items a template does not draw
