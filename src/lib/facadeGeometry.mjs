@@ -492,59 +492,6 @@ async function simplify(mesh, error) {
   mesh.indices = out
 }
 
-/** Darkens corners and the first metres above the base. Needs the base on Y = 0. */
-function bakeAo(buckets) {
-  const cell = 0.8
-  const occupied = new Set()
-  const keyOf = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`
-  for (const role of ROLES) {
-    const p = buckets[role].positions
-    const idx = buckets[role].indices
-    for (let t = 0; t < idx.length; t += 3) {
-      let x = 0, y = 0, z = 0
-      for (let c = 0; c < 3; c++) {
-        const o = idx[t + c] * 3
-        x += p[o]
-        y += p[o + 1]
-        z += p[o + 2]
-      }
-      occupied.add(keyOf(x / 3, y / 3, z / 3))
-    }
-  }
-  const rays = [
-    [0, 1, 0],
-    [0.55, 0.83, 0],
-    [-0.55, 0.83, 0],
-    [0, 0.83, 0.55],
-    [0, 0.83, -0.55],
-  ].map(normalize)
-  for (const role of ROLES) {
-    const mesh = buckets[role]
-    const p = mesh.positions
-    const count = p.length / 3
-    const colors = new Uint8Array(count * 3)
-    const tint = mesh.tints
-    for (let v = 0; v < count; v++) {
-      const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2]
-      let hits = 0
-      for (const dir of rays) {
-        for (let s = 2; s <= 8; s++) {
-          if (occupied.has(keyOf(x + dir[0] * cell * s, y + dir[1] * cell * s, z + dir[2] * cell * s))) {
-            hits++
-            break
-          }
-        }
-      }
-      const contact = Math.min(1, Math.max(0, y / 2.5))
-      const ao = (1 - hits / rays.length) * (0.55 + 0.45 * contact)
-      colors[v * 3] = Math.round(tint[v * 3] * ao)
-      colors[v * 3 + 1] = Math.round(tint[v * 3 + 1] * ao)
-      colors[v * 3 + 2] = Math.round(tint[v * 3 + 2] * ao)
-    }
-    mesh.colors = colors
-  }
-}
-
 /** Soft ground-shadow mask of `parts` for a sun direction in the same frame; texel (i, j) sits at minX + i * step, minZ + j * step */
 export function groundShadow(parts, sun) {
   if (sun[1] < 0.05) return null
@@ -839,7 +786,7 @@ export async function buildShell(buckets) {
     throw new Error('This file has no walls, windows, or roof.')
   }
   const footprint = recenter(buckets)
-  bakeAo(buckets)
+  for (const role of ROLES) buckets[role].colors = Uint8Array.from(buckets[role].tints)
   await MeshoptEncoder.ready
   return encodeGlb(buckets, footprint)
 }

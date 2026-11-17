@@ -124,20 +124,14 @@ const FACADE_VERTEX = /* glsl */ `
 `
 
 const FACADE_FRAGMENT = /* glsl */ `
-  uniform vec3 uSun;
   uniform vec3 uEye;
   uniform vec3 uFog;
   uniform vec2 uFogRange;
   varying vec3 vColor;
   varying vec3 vWorld;
   void main() {
-    vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-    if (dot(normal, uEye - vWorld) < 0.0) normal = -normal;
-    float sun = max(dot(normal, uSun), 0.0);
-    float sky = 0.5 + 0.5 * normal.z;
-    vec3 color = vColor * (0.72 + 0.18 * sky + 0.28 * sun);
     float fog = smoothstep(uFogRange.x, uFogRange.y, distance(uEye.xy, vWorld.xy));
-    gl_FragColor = vec4(mix(color, uFog, fog), 1.0);
+    gl_FragColor = vec4(mix(vColor, uFog, fog), 1.0);
   }
 `
 
