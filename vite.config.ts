@@ -259,6 +259,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    include: ['meshoptimizer/simplifier'],
     exclude: ['@thatopen/fragments', 'web-ifc'],
   },
   worker: {

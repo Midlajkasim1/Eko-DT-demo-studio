@@ -148,10 +148,14 @@ export interface MapLocation {
   facade?: MapFacade
 }
 
-/** The shell GLB for one pin. Rotation and scale come from the linked model's viewer transform. */
+/** The shell GLB for one pin. Offset, rotation, and scale are edited on the map. */
 export interface MapFacade {
   hash: string
-  modelId?: string
+  /** metres east, up, and south of the pin */
+  offset?: [number, number, number]
+  /** Euler XYZ radians. Y is the heading. */
+  rotation?: [number, number, number]
+  scale?: [number, number, number]
 }
 
 /** Present when the map offers its region's 3D city beside the renders */

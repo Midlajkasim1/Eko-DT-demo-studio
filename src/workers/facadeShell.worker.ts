@@ -44,7 +44,7 @@ scope.onmessage = async (event: MessageEvent<FacadeWorkerRequest>) => {
           if (cached.indices.length >= 3) addGeometry(bucket, cached.verts, cached.indices, item.flatTransformation)
         }
       }
-      mesh.delete()
+      // FlatMesh is a value object. It has no delete(); web-ifc frees it after this callback.
     })
     geometry.clear()
 

@@ -7,7 +7,76 @@ import { findCityRegion } from '@/data/regions'
 import { buildFacadeShell } from '@/lib/facadeShell'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
-import type { MapConfig, MapLocation, MapTheme, ProjectMeta } from '@/types'
+import type { MapConfig, MapFacade, MapLocation, MapTheme, ProjectMeta } from '@/types'
+
+const DEG = 180 / Math.PI
+
+function round3(n: number) {
+  return Math.round(n * 1000) / 1000
+}
+
+function ShellNumber({
+  id, label, value, step, onChange,
+}: {
+  id: string
+  label: string
+  value: number
+  step: number
+  onChange: (n: number) => void
+}) {
+  return (
+    <div className="map-field">
+      <label className="map-label" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="map-input map-input-mono"
+        type="number"
+        step={step}
+        value={value}
+        onChange={event => {
+          const n = Number(event.target.value)
+          if (Number.isFinite(n)) onChange(n)
+        }}
+      />
+    </div>
+  )
+}
+
+function ShellTransform({ facade, onChange }: { facade: MapFacade; onChange: (facade: MapFacade) => void }) {
+  const offset = facade.offset ?? [0, 0, 0]
+  const rotation = facade.rotation ?? [0, 0, 0]
+  const scale = facade.scale?.[0] || 1
+  const setOffset = (index: 0 | 1 | 2, n: number) => {
+    const next: [number, number, number] = [...offset]
+    next[index] = n
+    onChange({ ...facade, offset: next })
+  }
+  return (
+    <>
+      <div className="map-row">
+        <ShellNumber id="map-shell-east" label="East m" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
+        <ShellNumber id="map-shell-height" label="Height m" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
+        <ShellNumber id="map-shell-south" label="South m" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
+      </div>
+      <div className="map-row">
+        <ShellNumber
+          id="map-shell-heading"
+          label="Heading °"
+          value={round3(rotation[1] * DEG)}
+          step={1}
+          onChange={n => onChange({ ...facade, rotation: [rotation[0], n / DEG, rotation[2]] })}
+        />
+        <ShellNumber
+          id="map-shell-scale"
+          label="Scale"
+          value={round3(scale)}
+          step={0.05}
+          onChange={n => { if (n > 0) onChange({ ...facade, scale: [n, n, n] }) }}
+        />
+      </div>
+    </>
+  )
+}
 
 /** Renders ship with the app per region, so per-project imagery authoring stays out of the way */
 const SHOW_RENDER_EDITOR = false
@@ -299,9 +368,6 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                     shellJob.current?.cancel()
                     const seq = ++shellSeq.current
                     const locationId = selected.id
-                    const modelId = selected.modelIds?.length === 1
-                      ? selected.modelIds[0]
-                      : selected.facade?.modelId
                     setShellBusy(true)
                     setShellError(null)
                     setShellLabel('Reading the IFC')
@@ -320,9 +386,17 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                         setShellError('Open a project folder before importing a shell.')
                         return
                       }
-                      patchDraft(d => updateLocation(d, locationId, {
-                        facade: { hash: asset.hash, ...(modelId ? { modelId } : {}) },
-                      }))
+                      patchDraft(d => {
+                        const current = d.locations?.find(l => l.id === locationId)?.facade
+                        return updateLocation(d, locationId, {
+                          facade: {
+                            hash: asset.hash,
+                            ...(current?.offset ? { offset: current.offset } : {}),
+                            ...(current?.rotation ? { rotation: current.rotation } : {}),
+                            ...(current?.scale ? { scale: current.scale } : {}),
+                          },
+                        })
+                      })
                       setShellLabel(null)
                     }).catch(err => {
                       if (seq !== shellSeq.current) return
@@ -344,25 +418,10 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                 </button>
                 {selected.facade && (
                   <>
-                    <label className="map-label" htmlFor="map-shell-model">Follow model transform</label>
-                    <select
-                      id="map-shell-model"
-                      className="map-select"
-                      value={selected.facade.modelId ?? ''}
-                      onChange={event => {
-                        const modelId = event.target.value
-                        const hash = selected.facade?.hash
-                        if (!hash) return
-                        patchDraft(d => updateLocation(d, selected.id, {
-                          facade: { hash, ...(modelId ? { modelId } : {}) },
-                        }))
-                      }}
-                    >
-                      <option value="">Pin only</option>
-                      {meta.models.map(model => (
-                        <option key={model.modelId} value={model.modelId}>{model.originalFileName}</option>
-                      ))}
-                    </select>
+                    <ShellTransform
+                      facade={selected.facade}
+                      onChange={facade => patchDraft(d => updateLocation(d, selected.id, { facade }))}
+                    />
                     <button
                       className="map-ghost-btn"
                       type="button"
@@ -374,8 +433,9 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                 )}
                 {shellError && <p className="map-hint">{shellError}</p>}
                 <p className="map-hint">
-                  Drag this pin, or type its longitude and latitude, to place the shell.
-                  Rotation, height, and scale follow the linked model Transform panel in the viewer.
+                  Drag this pin to place the shell. East, south, and height are metres from the pin.
+                  Heading is degrees. The shell shows on the 3D city when you are close to the pin.
+                  Save map keeps the placement.
                 </p>
               </>
             )}

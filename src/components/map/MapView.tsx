@@ -63,8 +63,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
     [meta, folderHandle]
   )
   const facadePins = useMemo(
-    () => facadePinsFor(config, levelId, meta.models),
-    [config, levelId, meta.models]
+    () => facadePinsFor(config, levelId),
+    [config, levelId]
   )
 
   const cityRegion = findCityRegion(config.camera.center)
