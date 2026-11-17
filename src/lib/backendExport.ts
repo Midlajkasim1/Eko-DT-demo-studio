@@ -19,6 +19,7 @@ export const BACKEND_EXPORT_FILES = [
   'fdd_recommendations.py',
   'start_viewer.py',
   'local_ai_setup.py',
+  'local_ai_docker.py',
   'config_overlay.py',
   'requirements.txt',
   'login.html',

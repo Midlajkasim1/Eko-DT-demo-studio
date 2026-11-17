@@ -20,6 +20,9 @@ Every failure is a warning and exit code 1; the batch file then starts Eko-DT an
 downloads, installs and writes nothing. All traffic to Ollama is on 127.0.0.1 and goes direct (a proxy is never used for loopback); the installer download uses
 the proxy settings this machine already has and nothing is done to get around one.
 
+When the offline package eko-llm/ is next to the batch file, steps 2-4 are done with Docker instead (local_ai_docker.py: Ollama in a container, the image and the
+model from the package, nothing downloaded); steps 1, 5 and 6 are the same.
+
 `--print-no-proxy` prints the NO_PROXY value that keeps loopback out of a configured proxy, for the batch file to set for the backend.
 """
 from __future__ import annotations
@@ -40,6 +43,7 @@ from typing import Any, Callable, Optional
 import config_overlay as co
 
 HOST, PORT = "127.0.0.1", 11434
+PORT_SPAN = 10                          # Eko-DT's own Ollama (Docker) takes the first free port of 11434..11443 when 11434 belongs to something else
 BASE_URL = f"http://{HOST}:{PORT}"
 MODEL = "qwen3:4b"
 MIN_FREE_BYTES = 5 * 1024 ** 3          # the model is about 2.5 GB; the rest is room for the download
@@ -75,6 +79,9 @@ def decide(cfg: Any, env: dict) -> dict:
     forced = str(env.get("LLM_PROVIDER") or "").strip().lower()
     if forced and forced != "ollama":
         return {"skip": f"LLM_PROVIDER is {forced} in the environment"}
+    env_url = str(env.get("OLLAMA_BASE_URL") or "").strip()      # the backend lets it override chat.base_url (eko_chat_llm.effective)
+    if env_url and not any(same_url(env_url, u) for u in DEFAULT_URLS):
+        return {"skip": "OLLAMA_BASE_URL in the environment is another connection"}
     mode = chat.get("local_ai")
     if mode == "off":
         return {"skip": "chat.local_ai is off"}
@@ -84,14 +91,17 @@ def decide(cfg: Any, env: dict) -> dict:
     if provider not in ("rules", "ollama"):
         return {"skip": f"chat.provider is {provider}"}
     base = str(chat.get("base_url") or "").strip().rstrip("/")
-    if base and base.lower() not in tuple(u.rstrip("/") for u in DEFAULT_URLS):
+    hint = chat.get("local_ai_port")                  # written by this setup when its Ollama had to use another port
+    hint = hint if isinstance(hint, int) and not isinstance(hint, bool) and 1024 <= hint <= 65535 else None   # loopback only, whatever the port
+    ours = tuple(u.rstrip("/") for u in DEFAULT_URLS) + ((f"http://{HOST}:{hint}", f"http://{HOST}:{hint}/v1") if hint else ())
+    if base and base.lower() not in ours:
         return {"skip": "chat.base_url is a connection that is not the default local Ollama"}
     enabled = chat.get("enabled") is True
     if not enabled and chat.get("local_ai_enabled_by_setup") is True:
         return {"skip": "chat was turned off after this setup turned it on"}
     model = str(env.get("OLLAMA_MODEL") or chat.get("model") or "").strip()   # the same precedence the backend applies at run time
     managed = (provider == "rules" and not str(env.get("OLLAMA_MODEL") or "").strip()) or not model or model == MODEL
-    return {"skip": None, "provider": provider, "enabled": enabled, "model": MODEL if managed else model, "model_managed": managed}
+    return {"skip": None, "provider": provider, "enabled": enabled, "model": MODEL if managed else model, "model_managed": managed, "port": hint}
 
 
 def legacy_ai_settings(chat: Any) -> dict:
@@ -105,8 +115,15 @@ def legacy_ai_settings(chat: Any) -> dict:
     return {k: chat[k] for k in AI_KEYS if k in chat and (k == "local_ai_enabled_by_setup" or chat[k] != SHIPPED_CHAT.get(k))}
 
 
-def merge(cfg: dict, plan: dict) -> tuple[dict, list]:
-    """(new config, the chat keys changed): enabled / provider / base_url / model where they are not already what the plan needs. A custom value stays."""
+def same_url(a: str, b: str) -> bool:
+    norm = lambda u: str(u or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", HOST)
+    return norm(a) == norm(b)
+
+
+def merge(cfg: dict, plan: dict, base: str = BASE_URL, port: Optional[int] = None) -> tuple[dict, list]:
+    """(new config, the chat keys changed): enabled / provider / base_url / model where they are not already what the plan needs. A custom value stays
+    (decide only lets the default local Ollama or the port this setup recorded reach here). `base` is where the Ollama this setup checked really answers;
+    `port` is recorded as local_ai_port when it is the Docker one, so a later start knows base_url is the setup's own."""
     new = copy.deepcopy(cfg)
     chat = new.get("chat")
     if not isinstance(chat, dict):
@@ -122,13 +139,15 @@ def merge(cfg: dict, plan: dict) -> tuple[dict, list]:
         put("local_ai_enabled_by_setup", True)
     if plan["provider"] == "rules":
         put("provider", "ollama")
-        put("base_url", BASE_URL)
+        put("base_url", base)
         put("model", plan["model"])
     else:
-        if not chat.get("base_url"):
-            put("base_url", BASE_URL)
+        if not chat.get("base_url") or not same_url(chat["base_url"], base):
+            put("base_url", base)
         if not chat.get("model"):
             put("model", plan["model"])
+    if port is not None:
+        put("local_ai_port", port)
     return new, changes
 
 
@@ -197,7 +216,8 @@ class LocalAI:
         if self.say_fn is not None:
             self.say_fn(level, text)
             return
-        print(f"[Local AI] {'WARNING: ' if level == 'WARNING' else ''}{text}", flush=True)
+        if level != "DEBUG":                # technical detail goes to the log only
+            print(f"[Local AI] {'WARNING: ' if level == 'WARNING' else ''}{text}", flush=True)
         try:
             os.makedirs(os.path.dirname(self._log), exist_ok=True)
             with open(self._log, "a", encoding="utf-8") as f:
@@ -208,9 +228,16 @@ class LocalAI:
     def info(self, text: str) -> None:
         self.say("INFO", text)
 
+    def debug(self, text: str) -> None:
+        self.say("DEBUG", text)
+
     def fail(self, text: str) -> int:
         self.say("WARNING", f"{text} Eko-DT will start in rules-only mode; run Start_Viewer_Windows.bat again to retry.")
         return 1
+
+    def use_port(self, port: int) -> None:
+        """The Ollama this step talks to answers on this loopback port from now on (the Docker path may have to move off 11434)."""
+        self.base = f"http://{HOST}:{int(port)}"
 
     # ── the service on loopback ──
     def call(self, method: str, path: str, body: Optional[dict] = None, timeout: float = 10.0) -> Any:
@@ -255,8 +282,9 @@ class LocalAI:
         found = self.which("ollama")
         if found:
             return found
-        for var, parts in (("LOCALAPPDATA", ("Programs", "Ollama", "ollama.exe")), ("ProgramFiles", ("Ollama", "ollama.exe"))):
-            base = self.env.get(var)
+        env = {k.upper(): v for k, v in self.env.items()}            # a copy of os.environ has upper-case keys on Windows
+        for var, parts in (("LOCALAPPDATA", ("Programs", "Ollama", "ollama.exe")), ("PROGRAMFILES", ("Ollama", "ollama.exe"))):
+            base = env.get(var)
             if base:
                 path = os.path.join(base, *parts)
                 if self.exists(path):
@@ -494,7 +522,15 @@ class LocalAI:
             self.info(f"Local AI setup skipped: {plan['skip']}.")
             return 0
         model = plan["model"]
+        import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module
         try:
+            pkg = ld.find_package(self.root)
+            if pkg is not None:                               # the offline package is there: Ollama runs in Docker
+                self.info(f"Checking the local AI assistant (Ollama in Docker) and the {model} model ...")
+                docker = ld.DockerOllama(self, pkg)
+                docker.ensure(model, hint_port=plan["port"])
+                self.verify(model)
+                return self.finish(cfg, local, plan, model, base=self.base, port=docker.port)
             self.info(f"Checking Ollama and the {model} model ...")
             self.check_exposure()
             exe = self.find_ollama()
@@ -526,16 +562,41 @@ class LocalAI:
             self.verify(model)
             if pulled:
                 self.warm_up(model)
-            new, changes = merge(cfg, plan)
-            if changes:
-                self.write_local(local, {"chat": {k: new["chat"][k] for k in changes}})
-                self.info(f"Eko-DT is set to use the local assistant ({', '.join(changes)} saved in {co.LOCAL_NAME}, which an update of Eko-DT does not replace).")
-            self.info(f"Local AI is ready: Ollama at {BASE_URL} with {model}.")
-            return 0
+            return self.finish(cfg, local, plan, model)
+        except ld.RestartNeeded as exc:
+            return self.restart_needed(str(exc))
         except SetupError as exc:
             return self.fail(str(exc))
         except Exception as exc:                              # never a traceback in front of the user, and never a reason not to start
             return self.fail(f"The local AI setup stopped unexpectedly ({type(exc).__name__}).")
+
+
+    def finish(self, cfg: dict, local: dict, plan: dict, model: str, base: str = BASE_URL, port: Optional[int] = None) -> int:
+        """Only after every check passed: turn the assistant on in config.local.json (base_url is where the checked Ollama really answers, so the backend always
+        connects to it: the Docker path may have moved off 11434, the native Ollama always runs there) and say it is ready."""
+        env_url = str(self.env.get("OLLAMA_BASE_URL") or "").strip()
+        if env_url and not same_url(env_url, base):          # the backend would use that instead of the Ollama that was just checked
+            return self.fail(f"The environment variable OLLAMA_BASE_URL is {env_url}, but Eko-DT's own Ollama is at {base} (the usual port is used by another program). "
+                             "Remove OLLAMA_BASE_URL (or set it to that address) so the backend uses it.")
+        new, changes = merge(cfg, plan, base, port)
+        if changes:
+            self.write_local(local, {"chat": {k: new["chat"][k] for k in changes}})
+            self.info(f"Eko-DT is set to use the local assistant ({', '.join(changes)} saved in {co.LOCAL_NAME}, which an update of Eko-DT does not replace).")
+        self.info(f"Local AI is ready: Ollama at {base} with {model}.")
+        return 0
+
+    def restart_needed(self, why: str) -> int:
+        self.say("WARNING", f"{why} Windows must restart to finish setting up the local AI assistant; the setup continues by itself at the next sign-in. "
+                            "Until then Eko-DT answers with rules only.")
+        if self.say_fn is None and sys.stdin is not None and sys.stdin.isatty():
+            try:
+                answer = input("[Local AI] Restart Windows now? Save your work first. [Y/N] ").strip().lower()
+            except EOFError:
+                answer = ""
+            if answer in ("y", "yes"):
+                self.run_cmd(["shutdown", "/r", "/t", "30", "/c", "Eko-DT: restarting to finish setting up the local AI assistant."])
+                self.info("Windows restarts in 30 seconds.")
+        return 1
 
 
 def main(argv: list) -> int:
@@ -550,4 +611,5 @@ def main(argv: list) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import local_ai_setup               # one module, one SetupError: local_ai_docker raises the imported module's, not __main__'s
+    sys.exit(local_ai_setup.main(sys.argv[1:]))
