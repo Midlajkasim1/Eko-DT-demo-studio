@@ -58,7 +58,8 @@ async function build(wasmBase: string, removeRelationIds: number[]) {
           geometry.set(item.geometryExpressID, cached)
         }
         if (cached.indices.length >= 3) {
-          addGeometry(buckets[role], cached.verts, cached.indices, item.flatTransformation, mesh.expressID)
+          addGeometry(buckets[role], cached.verts, cached.indices, item.flatTransformation, mesh.expressID,
+            [item.color.x, item.color.y, item.color.z])
         }
       }
       // FlatMesh is a value object. It has no delete(); web-ifc frees it after this callback.

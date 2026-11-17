@@ -250,14 +250,19 @@ export function createCityLayer(
     vertexColors: true,
     side: THREE.DoubleSide,
   })
-  const shadowMaterial = new THREE.ShaderMaterial({
+  const shadowMaterial = (mask: THREE.Texture) => new THREE.ShaderMaterial({
+    uniforms: { uMask: { value: mask } },
     vertexShader: /* glsl */ `
+      varying vec2 vUv;
       void main() {
+        vUv = uv;
         gl_Position = projectionMatrix * modelMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      void main() { gl_FragColor = vec4(0.078, 0.086, 0.102, 0.42); }
+      uniform sampler2D uMask;
+      varying vec2 vUv;
+      void main() { gl_FragColor = vec4(0.078, 0.086, 0.102, 0.42 * texture2D(uMask, vUv).r); }
     `,
     transparent: true,
     depthWrite: false,
@@ -578,26 +583,44 @@ export function createCityLayer(
     shellQuatInverse.copy(shellQuat).invert()
     sunLocal.set(sun.x, sun.z, sun.y).applyQuaternion(shellQuatInverse)
     const built = groundShadow(rec.parts, sunLocal.toArray())
-    if (rec.shadow) {
-      group.remove(rec.shadow)
-      rec.shadow.geometry.dispose()
-      rec.shadow = null
-    }
-    if (!built.indices.length) return
+    if (rec.shadow) group.remove(rec.shadow)
+    disposeShadow(rec)
+    if (!built) return
+    const mask = new THREE.DataTexture(built.alpha, built.width, built.height, THREE.RedFormat, THREE.UnsignedByteType)
+    mask.minFilter = THREE.LinearFilter
+    mask.magFilter = THREE.LinearFilter
+    mask.generateMipmaps = false
+    mask.unpackAlignment = 1
+    mask.needsUpdate = true
+    const x0 = built.minX
+    const z0 = built.minZ
+    const x1 = x0 + built.width * built.step
+    const z1 = z0 + built.height * built.step
+    const y = 0.04
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(built.positions, 3))
-    geometry.setIndex(built.indices)
-    const shadow = new THREE.Mesh(geometry, shadowMaterial)
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2))
+    geometry.setIndex([0, 2, 1, 0, 3, 2])
+    const shadow = new THREE.Mesh(geometry, shadowMaterial(mask))
     shadow.renderOrder = 30
     shadow.userData.facade = true
     group.add(shadow)
     rec.shadow = shadow
   }
 
+  function disposeShadow(rec: ShellRecord) {
+    const shadow = rec.shadow
+    if (!shadow) return
+    const material = shadow.material as THREE.ShaderMaterial
+    ;(material.uniforms.uMask.value as THREE.Texture).dispose()
+    material.dispose()
+    shadow.geometry.dispose()
+    rec.shadow = null
+  }
+
   function dropShell(rec: ShellRecord) {
     if (rec.group) shellRoot.remove(rec.group)
-    rec.shadow?.geometry.dispose()
-    rec.shadow = null
+    disposeShadow(rec)
   }
 
   function setFacades(pins: FacadePin[], resolve: (hash: string) => Promise<string | null>) {
@@ -715,7 +738,6 @@ export function createCityLayer(
       disposeSources(overviewSources)
       for (const material of materials.values()) material.dispose()
       facadeMaterial.dispose()
-      shadowMaterial.dispose()
       for (const rec of shells.values()) dropShell(rec)
       shells.clear()
       renderer?.dispose()

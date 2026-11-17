@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
-import { addTri, buildShell, createBuckets, dropSite, exteriorKeep, groundShadow, recenter, roleOf } from '../src/lib/facadeGeometry.mjs'
+import { addGeometry, addTri, buildShell, createBuckets, dropSite, exteriorKeep, groundShadow, recenter, roleOf } from '../src/lib/facadeGeometry.mjs'
 
 function box(mesh, x0, x1, y0, y1, z0, z1, owner) {
   const faces = [
@@ -65,14 +65,22 @@ test('see-through plates and doors are glass, opaque ones are not', () => {
   assert.equal(roleOf(1095909175), 'wall')
 })
 
-test('the ground shadow falls away from the sun', () => {
+test('the ground shadow falls away from the sun, with a soft edge', () => {
   const buckets = createBuckets()
   box(buckets.wall, -1, 1, 0, 10, -1, 1)
   const sun = [Math.SQRT1_2, Math.SQRT1_2, 0]
   const shadow = groundShadow([buckets.wall], sun)
   let minX = Infinity
-  for (let i = 0; i < shadow.positions.length; i += 3) minX = Math.min(minX, shadow.positions[i])
+  let partial = 0
+  for (let j = 0; j < shadow.height; j++) {
+    for (let i = 0; i < shadow.width; i++) {
+      const a = shadow.alpha[j * shadow.width + i]
+      if (a > 127) minX = Math.min(minX, shadow.minX + (i + 0.5) * shadow.step)
+      if (a > 0 && a < 255) partial++
+    }
+  }
   assert.ok(minX < -9 && minX > -12)
+  assert.ok(partial > 0)
 })
 
 test('a triangle inside a closed shell is not part of the outside', () => {
@@ -97,6 +105,19 @@ test('the shell sits on Y = 0 and its walls are centered', () => {
   assert.equal(Math.min(...ys), 0)
   assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2) < 1e-6)
   assert.equal(hx, 2)
+})
+
+test('an element keeps its IFC colour, and a part without one takes the role colour', async () => {
+  const buckets = createBuckets()
+  const verts = []
+  const idx = []
+  const quad = [[-4, 0, 3], [4, 0, 3], [4, 6, 3], [-4, 6, 3]]
+  for (const [x, y, z] of quad) verts.push(x, y, z, 0, 0, 1)
+  idx.push(0, 1, 2, 0, 2, 3)
+  addGeometry(buckets.wall, verts, idx, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 7, [0.8, 0.1, 0.1])
+  addTri(buckets.glass, [-4, 3, 3.2], [4, 3, 3.2], [0, 5, 3.2])
+  assert.deepEqual(buckets.wall.tints.slice(0, 3), [204, 26, 26])
+  assert.deepEqual(buckets.glass.tints.slice(0, 3), [146, 186, 206])
 })
 
 test('a box becomes a compressed glb the map can load', async () => {

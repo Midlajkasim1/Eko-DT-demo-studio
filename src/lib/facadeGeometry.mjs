@@ -35,6 +35,7 @@ export const roleOf = (typeId, alpha = 1) => {
 }
 
 const ROLES = ['wall', 'glass', 'roof', 'frame']
+/** Used where the IFC gives a part no colour of its own */
 const COLOR = {
   wall: [198, 196, 190],
   glass: [146, 186, 206],
@@ -42,7 +43,9 @@ const COLOR = {
   frame: [118, 124, 130],
 }
 
-const CELL = 0.5
+/** Visibility grid in metres; finer than the gap between roof seams or sign letters on a small building */
+const CELL = 0.05
+const VIEW_CELLS = 1000
 /** Simplification error in metres, scaled to the building so a small one keeps its detail */
 const SIMPLIFY_MIN = 0.05
 const SIMPLIFY_MAX = 0.22
@@ -51,30 +54,43 @@ const SITE_CELL = 2
 const SITE_TALL = 3.5
 const SITE_PAD = 4
 const MAX_SAMPLE_STEPS = 400
+const SHADOW_TEXEL = 0.15
+const SHADOW_TEXELS = 512
+const SHADOW_MARGIN = 3
 
 let looseOwner = -1
 
-export function blankMesh() {
-  return { positions: [], indices: [], owners: [] }
+export function blankMesh(role = 'wall') {
+  return { role, positions: [], indices: [], owners: [], tints: [] }
 }
 
 export function createBuckets() {
-  return { wall: blankMesh(), glass: blankMesh(), roof: blankMesh(), frame: blankMesh() }
+  return { wall: blankMesh('wall'), glass: blankMesh('glass'), roof: blankMesh('roof'), frame: blankMesh('frame') }
+}
+
+/** rgb in 0–1 from the IFC surface style; null falls back to the role's colour */
+function tintOf(mesh, rgb) {
+  if (!rgb) return COLOR[mesh.role] ?? COLOR.wall
+  return [0, 1, 2].map(i => Math.round(Math.min(1, Math.max(0, rgb[i])) * 255))
 }
 
 /** Without an owner the triangle counts as an element of its own. */
-export function addTri(mesh, a, b, c, owner = looseOwner--) {
+export function addTri(mesh, a, b, c, owner = looseOwner--, rgb = null) {
   const n = mesh.positions.length / 3
+  const tint = tintOf(mesh, rgb)
   mesh.positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
   mesh.indices.push(n, n + 1, n + 2)
   mesh.owners.push(owner)
+  for (let i = 0; i < 3; i++) mesh.tints.push(tint[0], tint[1], tint[2])
 }
 
 /** verts is position+normal, 6 floats per vertex. matrix is column-major. owner is the element's express id. */
-export function addGeometry(mesh, verts, indices, matrix, owner = looseOwner--) {
+export function addGeometry(mesh, verts, indices, matrix, owner = looseOwner--, rgb = null) {
   const m = matrix
   const base = mesh.positions.length / 3
+  const tint = tintOf(mesh, rgb)
   for (let i = 0; i < verts.length; i += 6) {
+    mesh.tints.push(tint[0], tint[1], tint[2])
     const x = verts[i]
     const y = verts[i + 1]
     const z = verts[i + 2]
@@ -344,7 +360,7 @@ export function exteriorKeep(buckets) {
       if (v > v1) v1 = v
     }
     const span = Math.max(u1 - u0, v1 - v0, CELL)
-    const cell = Math.max(CELL, span / 480)
+    const cell = Math.max(CELL, span / VIEW_CELLS)
     const nu = Math.max(1, Math.ceil((u1 - u0) / cell) + 1)
     const nv = Math.max(1, Math.ceil((v1 - v0) / cell) + 1)
     const depth = new Float32Array(nu * nv)
@@ -422,25 +438,31 @@ export function exteriorKeep(buckets) {
   }
 }
 
+/** Merges points that share a position and a colour, so a colour edge stays sharp */
 function weld(mesh) {
   const map = new Map()
   const positions = []
+  const tints = []
   const indices = []
   const src = mesh.positions
+  const tint = mesh.tints
   const idx = mesh.indices
   for (let i = 0; i < idx.length; i++) {
     const o = idx[i] * 3
     const x = src[o], y = src[o + 1], z = src[o + 2]
-    const key = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`
+    const r = tint[o], g = tint[o + 1], b = tint[o + 2]
+    const key = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)},${r},${g},${b}`
     let n = map.get(key)
     if (n === undefined) {
       n = positions.length / 3
       map.set(key, n)
       positions.push(x, y, z)
+      tints.push(r, g, b)
     }
     indices.push(n)
   }
   mesh.positions = positions
+  mesh.tints = tints
   mesh.indices = indices
   delete mesh.owners
 }
@@ -453,6 +475,7 @@ async function simplify(mesh, error) {
   const [next] = MeshoptSimplifier.simplify(indices, positions, 3, 3, error, ['ErrorAbsolute', 'Prune'])
   const remap = new Int32Array(positions.length / 3).fill(-1)
   const packed = []
+  const tints = []
   const out = []
   for (let i = 0; i < next.length; i++) {
     const v = next[i]
@@ -460,10 +483,12 @@ async function simplify(mesh, error) {
     if (n < 0) {
       n = remap[v] = packed.length / 3
       packed.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2])
+      tints.push(mesh.tints[v * 3], mesh.tints[v * 3 + 1], mesh.tints[v * 3 + 2])
     }
     out.push(n)
   }
   mesh.positions = packed
+  mesh.tints = tints
   mesh.indices = out
 }
 
@@ -498,7 +523,7 @@ function bakeAo(buckets) {
     const p = mesh.positions
     const count = p.length / 3
     const colors = new Uint8Array(count * 3)
-    const base = COLOR[role]
+    const tint = mesh.tints
     for (let v = 0; v < count; v++) {
       const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2]
       let hits = 0
@@ -512,18 +537,17 @@ function bakeAo(buckets) {
       }
       const contact = Math.min(1, Math.max(0, y / 2.5))
       const ao = (1 - hits / rays.length) * (0.55 + 0.45 * contact)
-      colors[v * 3] = Math.round(base[0] * ao)
-      colors[v * 3 + 1] = Math.round(base[1] * ao)
-      colors[v * 3 + 2] = Math.round(base[2] * ao)
+      colors[v * 3] = Math.round(tint[v * 3] * ao)
+      colors[v * 3 + 1] = Math.round(tint[v * 3 + 1] * ao)
+      colors[v * 3 + 2] = Math.round(tint[v * 3 + 2] * ao)
     }
     mesh.colors = colors
   }
 }
 
-/** Ground shadow of `parts` as merged rectangles on Y = 0.04, for a sun direction in the same frame. */
+/** Soft ground-shadow mask of `parts` for a sun direction in the same frame; texel (i, j) sits at minX + i * step, minZ + j * step */
 export function groundShadow(parts, sun) {
-  const out = { positions: [], indices: [] }
-  if (sun[1] < 0.05) return out
+  if (sun[1] < 0.05) return null
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
   const tris = []
   for (const { positions: p, indices: idx } of parts) {
@@ -543,12 +567,13 @@ export function groundShadow(parts, sun) {
       tris.push(poly)
     }
   }
-  if (!tris.length || !Number.isFinite(minX)) return out
-  const cell = 0.3
-  const span = Math.max(maxX - minX, maxZ - minZ, cell)
-  const step = Math.max(cell, span / 400)
-  const nu = Math.max(1, Math.ceil((maxX - minX) / step) + 1)
-  const nv = Math.max(1, Math.ceil((maxZ - minZ) / step) + 1)
+  if (!tris.length || !Number.isFinite(minX)) return null
+  const span = Math.max(maxX - minX, maxZ - minZ)
+  const step = Math.max(SHADOW_TEXEL, span / SHADOW_TEXELS)
+  minX -= SHADOW_MARGIN * step
+  minZ -= SHADOW_MARGIN * step
+  const nu = Math.ceil((maxX - minX) / step) + SHADOW_MARGIN + 1
+  const nv = Math.ceil((maxZ - minZ) / step) + SHADOW_MARGIN + 1
   const grid = new Uint8Array(nu * nv)
   const stamp = (x, z) => {
     const ix = Math.floor((x - minX) / step)
@@ -599,43 +624,29 @@ export function groundShadow(parts, sun) {
     }
     return to
   }
-  grid.set(spread(spread(grid, true), false))
+  const solid = spread(spread(grid, true), false)
 
-  const y = 0.04
-  const quad = (x0, z0, x1, z1) => {
-    const n = out.positions.length / 3
-    out.positions.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1)
-    out.indices.push(n, n + 2, n + 1, n, n + 3, n + 2)
-  }
-  for (let j = 0; j < nv; j++) {
-    let i = 0
-    while (i < nu) {
-      if (!grid[j * nu + i]) {
-        i++
-        continue
-      }
-      let i1 = i
-      while (i1 < nu && grid[j * nu + i1]) i1++
-      let j1 = j + 1
-      while (j1 < nv) {
-        let full = true
-        for (let k = i; k < i1; k++) {
-          if (!grid[j1 * nu + k]) {
-            full = false
-            break
-          }
+  // Two box blurs each way round the stair-steps off before the GPU filters between texels
+  let soft = Float32Array.from(solid)
+  const blur = (from, di, dj) => {
+    const to = new Float32Array(from.length)
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) {
+        let sum = 0
+        for (let k = -1; k <= 1; k++) {
+          const ii = Math.min(nu - 1, Math.max(0, i + k * di))
+          const jj = Math.min(nv - 1, Math.max(0, j + k * dj))
+          sum += from[jj * nu + ii]
         }
-        if (!full) break
-        j1++
+        to[j * nu + i] = sum / 3
       }
-      for (let r = j; r < j1; r++) {
-        for (let k = i; k < i1; k++) grid[r * nu + k] = 0
-      }
-      quad(minX + i * step, minZ + j * step, minX + i1 * step, minZ + j1 * step)
-      i = i1
     }
+    return to
   }
-  return out
+  for (let pass = 0; pass < 2; pass++) soft = blur(blur(soft, 1, 0), 0, 1)
+  const alpha = new Uint8Array(nu * nv)
+  for (let k = 0; k < alpha.length; k++) alpha[k] = Math.round(soft[k] * 255)
+  return { minX, minZ, step, width: nu, height: nv, alpha }
 }
 
 /** Base sits on Y = 0 and the walls are centered on XZ. The pin is the map location. */
@@ -825,7 +836,7 @@ export async function buildShell(buckets) {
     await simplify(mesh, error)
   }
   if (!ROLES.some(role => buckets[role].indices.length)) {
-    throw new Error('This IFC has no walls, windows, roof, or frame to put on the map.')
+    throw new Error('This file has no walls, windows, or roof.')
   }
   const footprint = recenter(buckets)
   bakeAo(buckets)
