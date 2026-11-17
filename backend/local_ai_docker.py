@@ -8,9 +8,10 @@ The package is the folder eko-llm/ (built by scripts/build_llm_package.py on a m
   DockerDesktopInstaller.exe, wsl.msi   optional: only used on a PC without Docker Desktop / WSL
 
 Every start of Eko-DT runs DockerOllama.ensure. Each step checks before it acts, so a second run, and the run after a Windows restart, simply continue:
-  1. an Ollama already answering on 127.0.0.1:11434 that is not ours is used if it has the model; if not, it is left exactly as it is and Eko-DT's own Ollama
-     takes the first free port of 11434..11443 instead. The port is recorded as the container's label and in config.local.json (chat.base_url,
-     chat.local_ai_port), so the backend always connects to the Ollama that was checked
+  1. an Ollama already answering on 127.0.0.1:11434 that is not ours (a native one), with or without the model, is never used and left exactly as it is: with
+     this package Docker is the required mode, and Eko-DT's own Ollama takes the first free port of 11434..11443 instead. The port is recorded as the
+     container's label and in config.local.json (chat.base_url, chat.local_ai_port), so the backend always connects to the Ollama that was checked.
+     If Docker cannot be prepared the setup reports why and stops; it never falls back to the native Ollama
   2. Docker: started if installed, else installed from the package (one administrator prompt; WSL features enabled), then a restart is requested and
      Start_Viewer_Windows.bat is registered to run once at the next sign-in, which resumes here
   3. the image is loaded from the package only when Docker lacks it (checksum first)
@@ -109,17 +110,24 @@ class Package:
 
 
 def find_package(root: str) -> Optional[Package]:
-    """The package next to the batch file, None when there is none; a manifest that cannot be read is an error, not "no package"."""
+    """The package next to the batch file. None only when the folder eko-llm/ is not there (the native Ollama path); when it is there, Docker is required, so a
+    missing or unreadable manifest, or an image/model file that is not there, is an error and never "no package"."""
     folder = os.path.join(root, PACKAGE_DIR)
     path = os.path.join(folder, MANIFEST)
-    if not os.path.isfile(path):
+    if not os.path.isdir(folder):
         return None
+    if not os.path.isfile(path):
+        raise SetupError(f"The Eko-DT AI package is incomplete: {PACKAGE_DIR}/{MANIFEST} is missing. Copy the {PACKAGE_DIR} folder again, or delete it to use Ollama without Docker.")
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, ValueError):
         raise SetupError(f"{PACKAGE_DIR}/{MANIFEST} could not be read.") from None
-    return Package(folder, data)
+    pkg = Package(folder, data)
+    for rel in (pkg.image_tar, pkg.model_tar):
+        if not os.path.isfile(pkg.path(rel)):
+            raise SetupError(f"The Eko-DT AI package is incomplete: {rel} is missing. Copy the {PACKAGE_DIR} folder again.")
+    return pkg
 
 
 def ps_literal(value: str) -> str:
@@ -253,10 +261,8 @@ class DockerOllama:
         elif hint_port:
             self.use_port(hint_port)
         if ai.running() and not (ours and ours["running"]):
-            if ai.has_model(ai.model_names(), model):
-                ai.info(f"An Ollama that is already running on {ai.base} has {model}; Eko-DT uses it and does not start its own container.")
-                return
-            ai.info(f"Another Ollama is running on {ai.base} without {model}. It is left as it is; Eko-DT's own Ollama uses another port.")
+            # With the package present Docker is the required mode: another Ollama is never used, whatever models it has (it is only never touched)
+            ai.info(f"Another Ollama is running on {ai.base}. It is left alone; Eko-DT's own Ollama in Docker uses another port.")
         self.ensure_engine()
         self.ensure_image()
         self.ensure_container()
@@ -324,7 +330,8 @@ class DockerOllama:
         if not self.virtualization_on():
             raise SetupError(self.VIRT_TEXT)
         if not pkg.docker_installer:
-            raise SetupError("Docker Desktop is not installed and the Eko-DT AI package has no Docker Desktop installer.")
+            raise SetupError("Docker Desktop is not installed and the Eko-DT AI package has no Docker Desktop installer. Install Docker Desktop (docker.com, or ask IT), "
+                             "start it once, then start Eko-DT again; the assistant is set up from the package then. Until then Eko-DT answers with rules only.")
         pkg.verify([pkg.docker_installer] + ([pkg.wsl_installer] if pkg.wsl_installer else []))
         installer = pkg.path(pkg.docker_installer)
         status, subject = ai.signature(installer)

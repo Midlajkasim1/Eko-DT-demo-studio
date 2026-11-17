@@ -55,6 +55,15 @@ def _number(raw: Any, lo: float, hi: float, whole: bool = False) -> Optional[flo
     return v if lo <= v <= hi else None
 
 
+def _docker_endpoint(cfg: dict) -> bool:
+    """chat.base_url is the Docker Ollama endpoint local_ai_setup verified and recorded (local_ai_port): no OLLAMA_BASE_URL of the machine or the user replaces it."""
+    port = cfg.get("local_ai_port")
+    if not isinstance(port, int) or isinstance(port, bool):
+        return False
+    base = str(cfg.get("base_url") or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", "127.0.0.1")
+    return base == f"http://127.0.0.1:{port}"
+
+
 def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
     """chat.* from config.json with the deployment's environment applied on top (an invalid value is ignored).
 
@@ -72,7 +81,7 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
     elif flag in ("1", "true", "yes", "on") and out.get("provider") in (None, "", eko_chat.RULES_PROVIDER):
         out["provider"] = PROVIDER
     if out.get("provider") == PROVIDER:
-        if env.get("OLLAMA_BASE_URL"):
+        if env.get("OLLAMA_BASE_URL") and not _docker_endpoint(out):
             out["base_url"] = env["OLLAMA_BASE_URL"].strip()
         if env.get("OLLAMA_MODEL"):
             out["model"] = env["OLLAMA_MODEL"].strip()

@@ -67,7 +67,7 @@ class SetupError(Exception):
 
 # ─── Who may change what ─────────────────────────────────────────────────────
 
-def decide(cfg: Any, env: dict) -> dict:
+def decide(cfg: Any, env: dict, docker: bool = False) -> dict:
     """{"skip": reason} when this step must not act, else the plan: provider, enabled, model and whether the model is ours to download.
 
     The batch file acts only for a configuration that opted in with chat.local_ai = "auto" (the exports write that). "off" is the administrator's way to keep the
@@ -80,7 +80,7 @@ def decide(cfg: Any, env: dict) -> dict:
     if forced and forced != "ollama":
         return {"skip": f"LLM_PROVIDER is {forced} in the environment"}
     env_url = str(env.get("OLLAMA_BASE_URL") or "").strip()      # the backend lets it override chat.base_url (eko_chat_llm.effective)
-    if env_url and not any(same_url(env_url, u) for u in DEFAULT_URLS):
+    if env_url and not docker and not any(same_url(env_url, u) for u in DEFAULT_URLS):    # with the Docker package the backend ignores it (eko_chat_llm.effective)
         return {"skip": "OLLAMA_BASE_URL in the environment is another connection"}
     mode = chat.get("local_ai")
     if mode == "off":
@@ -517,12 +517,13 @@ class LocalAI:
                 local = {"chat": kept}
                 self.info(f"The AI settings found in config.json were kept in {co.LOCAL_NAME}, which an update of Eko-DT does not replace.")
         cfg = co.deep_merge(base, local)
-        plan = decide(cfg, self.env)
+        import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module
+        docker_mode = os.path.isdir(os.path.join(self.root, ld.PACKAGE_DIR))     # the folder eko-llm/ is there: Docker is the required mode, complete or not
+        plan = decide(cfg, self.env, docker=docker_mode)
         if plan["skip"]:
             self.info(f"Local AI setup skipped: {plan['skip']}.")
             return 0
         model = plan["model"]
-        import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module
         try:
             pkg = ld.find_package(self.root)
             if pkg is not None:                               # the offline package is there: Ollama runs in Docker
@@ -564,18 +565,40 @@ class LocalAI:
                 self.warm_up(model)
             return self.finish(cfg, local, plan, model)
         except ld.RestartNeeded as exc:
+            if docker_mode:
+                self.keep_native_out(cfg, local)
             return self.restart_needed(str(exc))
         except SetupError as exc:
+            if docker_mode:
+                self.keep_native_out(cfg, local)
             return self.fail(str(exc))
         except Exception as exc:                              # never a traceback in front of the user, and never a reason not to start
+            if docker_mode:
+                self.keep_native_out(cfg, local)
             return self.fail(f"The local AI setup stopped unexpectedly ({type(exc).__name__}).")
+
+    def keep_native_out(self, cfg: dict, local: dict) -> None:
+        """Docker is the required mode and could not be prepared. A saved endpoint that is not Docker's own (a native Ollama, kept by an earlier setup) must not serve
+        the chat meanwhile: only chat.provider goes back to "rules" in config.local.json, every other key stays. decide() still accepts "rules", so the next start
+        retries, and merge() turns "ollama" on again with the Docker endpoint."""
+        chat = cfg.get("chat") if isinstance(cfg.get("chat"), dict) else {}
+        port = chat.get("local_ai_port")
+        docker_url = f"http://{HOST}:{port}" if isinstance(port, int) and not isinstance(port, bool) else None
+        if str(chat.get("provider") or "").strip().lower() != "ollama" or (docker_url and same_url(chat.get("base_url"), docker_url)):
+            return
+        try:
+            self.write_local(local, {"chat": {"provider": "rules"}})
+        except OSError as exc:
+            self.say("WARNING", f"The saved Ollama endpoint ({chat.get('base_url') or 'default'}) could not be switched off ({type(exc).__name__}); the assistant may still use it.")
+            return
+        self.info("The Ollama endpoint saved earlier is not Eko-DT's Docker one, so the assistant is switched to rules-only until the Docker setup works.")
 
 
     def finish(self, cfg: dict, local: dict, plan: dict, model: str, base: str = BASE_URL, port: Optional[int] = None) -> int:
         """Only after every check passed: turn the assistant on in config.local.json (base_url is where the checked Ollama really answers, so the backend always
         connects to it: the Docker path may have moved off 11434, the native Ollama always runs there) and say it is ready."""
         env_url = str(self.env.get("OLLAMA_BASE_URL") or "").strip()
-        if env_url and not same_url(env_url, base):          # the backend would use that instead of the Ollama that was just checked
+        if env_url and port is None and not same_url(env_url, base):     # native path: the backend would use that instead of the Ollama that was just checked (Docker: it ignores it)
             return self.fail(f"The environment variable OLLAMA_BASE_URL is {env_url}, but Eko-DT's own Ollama is at {base} (the usual port is used by another program). "
                              "Remove OLLAMA_BASE_URL (or set it to that address) so the backend uses it.")
         new, changes = merge(cfg, plan, base, port)
