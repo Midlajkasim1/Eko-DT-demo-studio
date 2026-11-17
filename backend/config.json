@@ -10,6 +10,7 @@
     "provider": "rules",
     "base_url": "http://localhost:11434/v1",
     "model": "qwen3:4b",
+    "local_ai": "auto",
     "api_key_env": "EKO_CHAT_API_KEY",
     "timeout_s": 60,
     "allowed_projects": [

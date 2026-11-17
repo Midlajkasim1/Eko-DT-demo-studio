@@ -19,13 +19,6 @@ import os
 from typing import Any, Optional
 
 LOCAL_NAME = "config.local.json"
-BUNDLE_DIRS = ("eko-python", "eko-llm")        # the folders the installer / distribution puts next to Start_Viewer_Windows.bat; a plain Studio export has neither
-
-
-def is_bundled(backend_dir: str) -> bool:
-    """A bundled installation (Docker AI is mandatory, the native Ollama is never used): eko-python/ or eko-llm/ sits next to the backend's folder."""
-    root = os.path.dirname(os.path.abspath(backend_dir))
-    return any(os.path.isdir(os.path.join(root, name)) for name in BUNDLE_DIRS)
 
 
 def deep_merge(base: dict, local: dict) -> dict:

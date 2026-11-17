@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Start_Viewer_Windows.bat is written into every exported ZIP by src/lib/startViewerBat.ts (called from exportProjectAsZip). Phase 4 adds ONE optional step to
-// it, between the dependency install and the server start: backend/local_ai_setup.py (Ollama and qwen3:8b). These tests check
+// it, between the dependency install and the server start: backend/local_ai_setup.py (Ollama and qwen3:4b). These tests check
 //   - the original script is unchanged: every original line, in order, the Python check and the pip line included
 //   - the new step is optional and cannot stop Eko-DT: it never exits the script, a failing, crashing or missing helper only prints a warning, and
 //     EKO_SKIP_LOCAL_AI=1 skips it
@@ -72,6 +72,20 @@ test('the Python check and the dependency install are not touched and run before
   const start = lines.indexOf('python start_viewer.py')
   assert.ok(python > 0 && python < pip && pip < helper && helper < start, `order ${python} ${pip} ${helper} ${start}`)
   assert.equal(lines.filter(l => /pip install|python --version/.test(l)).length, 2, 'no second dependency or Python logic')
+})
+
+test('the bundled Python (eko-python/) is used only when it is there, and skips only the two lines that need a system Python', () => {
+  const guarded = lines.filter(l => l.includes('eko-python'))
+  assert.ok(guarded.length >= 4 && guarded.every(l => /^if exist "%~dp0eko-python\\python\.exe" /.test(l)), 'every bundled-Python line is guarded by the file being there')
+  assert.ok(lines.includes('if exist "%~dp0eko-python\\python.exe" set "PATH=%~dp0eko-python;%PATH%"'), 'it goes first on PATH, so the unchanged python lines run on it')
+  const jump = lines.findIndex(l => /goto :eko_python_ready/.test(l))
+  const check = lines.findIndex(l => /^python --version/.test(l))
+  const pip = lines.indexOf('pip install -r requirements.txt --quiet')
+  const label = lines.indexOf(':eko_python_ready')
+  assert.ok(jump > 0 && jump < check && check < pip && pip < label, 'the jump is before the Python check and the label after the pip line')
+  assert.ok(lines.slice(jump + 1, label).every(l => !/eko-python/.test(l)))
+  const cd = lines.findIndex(l => /eko-python.*cd \/d "%~dp0backend"/.test(l))
+  assert.ok(cd > 0 && cd < jump, 'the backend folder is entered before the jump, as the skipped lines would have')
 })
 
 test('the local AI step is optional and never ends the script', () => {

@@ -67,8 +67,23 @@ def wait_ready(port: int, timeout: float = 45) -> bool:
     return False
 
 
+def prepare_local_ai() -> None:
+    """The local AI step (Ollama in Docker with qwen3:4b, from the package eko-llm/ next to backend/) in a development checkout. An export or installed Eko-DT has
+    Start_Viewer_Windows.bat, which has already run it, so it is not repeated there. A failure is only a warning: Eko-DT then answers with rules only."""
+    if os.path.isfile(os.path.join(os.path.dirname(HERE), "Start_Viewer_Windows.bat")) or os.environ.get("EKO_SKIP_LOCAL_AI") == "1":
+        return
+    try:
+        done = subprocess.run([sys.executable, os.path.join(HERE, "local_ai_setup.py")], cwd=HERE)
+    except OSError as exc:
+        print("WARNING: the local AI step could not be run (%s). Eko-DT will answer with rules only." % type(exc).__name__)
+        return
+    if done.returncode != 0:
+        print("WARNING: the local AI assistant is not ready. Eko-DT will answer with rules only; start it again to retry. Details are above and in %LOCALAPPDATA%\\EKO-DT\\logs.")
+
+
 def main() -> int:
     os.chdir(HERE)
+    prepare_local_ai()
     print("EKO viewer  http://127.0.0.1:%s/" % PORT)
     print("Stopping any previous instance on this port...")
     free_port(PORT)

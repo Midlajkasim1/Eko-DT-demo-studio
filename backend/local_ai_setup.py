@@ -1,27 +1,26 @@
-"""Eko-DT local AI step of Start_Viewer_Windows.bat: Ollama and the qwen3:4b model on this machine.
+"""Eko-DT local AI step of Start_Viewer_Windows.bat (and of backend/start_viewer.py in a development checkout): Ollama in Docker with the qwen3:4b model.
+
+Docker is the ONLY Ollama Eko-DT uses. A native Ollama on this PC is never selected, started, stopped, probed or changed, whatever it holds and whatever the
+environment says (OLLAMA_BASE_URL, LLM_PROVIDER, LLM_ENABLED); if Docker cannot be prepared the assistant stays off (rules-only answers) and the next start tries again.
 
 The batch file calls this after it has checked Python and installed the dependencies, and before it starts the backend. It is a step of that script, not a
 second installer, and it uses only the Python standard library. In order, it
 
   1. reads the configuration (config.json with the operator's config.local.json laid over it, see config_overlay) and decides whether it may act at all (see
      decide): an administrator's choice is never overridden
-  2. finds Ollama, and installs it ONLY when it is missing: from OllamaSetup.exe next to the batch file if there is one, else from the official HTTPS download,
-     in both cases only if the file is signed by Ollama Inc.; silent, for this user, no administrator rights
-  3. checks that the service answers on http://127.0.0.1:11434 and starts `ollama serve` (loopback only) when it does not
-  4. checks the model list and downloads qwen3:4b ONLY when it is missing (never any other model)
-  5. verifies the API, the model and its tool support, and only then
-  6. turns the assistant on by recording a few chat keys in config.local.json (a backup of an existing one is kept; nothing else is rewritten)
+  2. finds the offline package eko-llm/ (next to the batch file, or next to backend/ in a development checkout; built by scripts/build_llm_package.py) and prepares
+     Docker with it (local_ai_docker.py: Docker Desktop, the image, the eko-dt-ollama container on a free port, qwen3:4b in a persistent volume; nothing is downloaded)
+  3. verifies the API, the model and its tool support (a real test question), and only then
+  4. turns the assistant on by recording a few chat keys in config.local.json (a backup of an existing one is kept; nothing else is rewritten), including the
+     Docker endpoint and port, which the backend (eko_chat_llm.effective) requires before it will use any Ollama
 
 config.json itself is never written: every Eko-DT update replaces it, so anything kept there would be lost by the next update. config.local.json is not in the
 export, so an update leaves it alone. A folder set up by the earlier build, which wrote into config.json, has its AI settings copied into config.local.json
 the first time this runs (legacy_ai_settings), if config.json still has them.
 
-Every failure is a warning and exit code 1; the batch file then starts Eko-DT anyway, in rules-only mode. A second run finds everything in place and
-downloads, installs and writes nothing. All traffic to Ollama is on 127.0.0.1 and goes direct (a proxy is never used for loopback); the installer download uses
-the proxy settings this machine already has and nothing is done to get around one.
-
-When the offline package eko-llm/ is next to the batch file, steps 2-4 are done with Docker instead (local_ai_docker.py: Ollama in a container, the image and the
-model from the package, nothing downloaded); steps 1, 5 and 6 are the same.
+Every failure is a warning and exit code 1; the batch file then starts Eko-DT anyway, in rules-only mode. A saved endpoint that is not the Docker one is switched
+to rules-only until the setup works. A second run finds everything in place and loads, creates, copies and writes nothing. All traffic to Ollama is on 127.0.0.1 and
+goes direct (a proxy is never used for loopback).
 
 `--print-no-proxy` prints the NO_PROXY value that keeps loopback out of a configured proxy, for the batch file to set for the backend.
 """
@@ -46,19 +45,12 @@ HOST, PORT = "127.0.0.1", 11434
 PORT_SPAN = 10                          # Eko-DT's own Ollama (Docker) takes the first free port of 11434..11443 when 11434 belongs to something else
 BASE_URL = f"http://{HOST}:{PORT}"
 MODEL = "qwen3:4b"
-MIN_FREE_BYTES = 5 * 1024 ** 3          # the model is about 2.5 GB; the rest is room for the download
-INSTALLER_URL = "https://ollama.com/download/OllamaSetup.exe"
-MIN_INSTALLER_BYTES = 10 * 1024 ** 2
-SIGNER = "CN=Ollama Inc."
 OFF = ("0", "false", "no", "off")
-LOOPBACK = ("127.0.0.1", "localhost", "::1", "[::1]")
-DEFAULT_URLS = ("http://localhost:11434", "http://localhost:11434/v1", "http://127.0.0.1:11434", "http://127.0.0.1:11434/v1")
 PROXY_VARS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
 LOCAL_BACKUP = co.LOCAL_NAME + ".pre-local-ai.bak"
 # what the shipped config.json says about AI, and the keys this setup (or an operator) may have changed in it
 SHIPPED_CHAT = {"enabled": False, "provider": "rules", "base_url": "http://localhost:11434/v1", "model": "qwen3:4b", "local_ai": "auto"}
 AI_KEYS = ("local_ai", "local_ai_enabled_by_setup", "enabled", "provider", "base_url", "model")
-STALL_S = 180                           # a model download that reports no progress for this long has failed
 
 
 class SetupError(Exception):
@@ -67,11 +59,13 @@ class SetupError(Exception):
 
 # ─── Who may change what ─────────────────────────────────────────────────────
 
-def decide(cfg: Any, env: dict, docker: bool = False) -> dict:
-    """{"skip": reason} when this step must not act, else the plan: provider, enabled, model and whether the model is ours to download.
+def decide(cfg: Any, env: dict) -> dict:
+    """{"skip": reason} when this step must not act, else the plan: provider, enabled, model.
 
-    The batch file acts only for a configuration that opted in with chat.local_ai = "auto" (the exports write that). "off" is the administrator's way to keep the
-    assistant out; chat turned off after this step turned it on (the marker) stays off; a provider, a connection or a model somebody chose is theirs."""
+    The step acts only for a configuration that opted in with chat.local_ai = "auto" (the exports write that). "off" is the administrator's way to keep the
+    assistant out; chat turned off after this step turned it on (the marker) stays off; another provider is somebody's choice. Docker is the only Ollama, so
+    neither OLLAMA_BASE_URL nor a saved chat.base_url selects another one (the backend ignores both, see eko_chat_llm.effective): they are not reasons to skip, and
+    the setup records the Docker endpoint over them."""
     chat = cfg.get("chat") if isinstance(cfg, dict) and isinstance(cfg.get("chat"), dict) else {}
     flag = str(env.get("LLM_ENABLED") or "").strip().lower()
     if flag in OFF:
@@ -79,9 +73,6 @@ def decide(cfg: Any, env: dict, docker: bool = False) -> dict:
     forced = str(env.get("LLM_PROVIDER") or "").strip().lower()
     if forced and forced != "ollama":
         return {"skip": f"LLM_PROVIDER is {forced} in the environment"}
-    env_url = str(env.get("OLLAMA_BASE_URL") or "").strip()      # the backend lets it override chat.base_url (eko_chat_llm.effective)
-    if env_url and not docker and not any(same_url(env_url, u) for u in DEFAULT_URLS):    # with the Docker package the backend ignores it (eko_chat_llm.effective)
-        return {"skip": "OLLAMA_BASE_URL in the environment is another connection"}
     mode = chat.get("local_ai")
     if mode == "off":
         return {"skip": "chat.local_ai is off"}
@@ -90,12 +81,8 @@ def decide(cfg: Any, env: dict, docker: bool = False) -> dict:
     provider = str(chat.get("provider") or "rules").strip().lower()
     if provider not in ("rules", "ollama"):
         return {"skip": f"chat.provider is {provider}"}
-    base = str(chat.get("base_url") or "").strip().rstrip("/")
-    hint = chat.get("local_ai_port")                  # written by this setup when its Ollama had to use another port
+    hint = chat.get("local_ai_port")                  # written by this setup: where its Docker Ollama answered last time
     hint = hint if isinstance(hint, int) and not isinstance(hint, bool) and 1024 <= hint <= 65535 else None   # loopback only, whatever the port
-    ours = tuple(u.rstrip("/") for u in DEFAULT_URLS) + ((f"http://{HOST}:{hint}", f"http://{HOST}:{hint}/v1") if hint else ())
-    if base and base.lower() not in ours:
-        return {"skip": "chat.base_url is a connection that is not the default local Ollama"}
     enabled = chat.get("enabled") is True
     if not enabled and chat.get("local_ai_enabled_by_setup") is True:
         return {"skip": "chat was turned off after this setup turned it on"}
@@ -121,9 +108,9 @@ def same_url(a: str, b: str) -> bool:
 
 
 def merge(cfg: dict, plan: dict, base: str = BASE_URL, port: Optional[int] = None) -> tuple[dict, list]:
-    """(new config, the chat keys changed): enabled / provider / base_url / model where they are not already what the plan needs. A custom value stays
-    (decide only lets the default local Ollama or the port this setup recorded reach here). `base` is where the Ollama this setup checked really answers;
-    `port` is recorded as local_ai_port when it is the Docker one, so a later start knows base_url is the setup's own."""
+    """(new config, the chat keys changed): enabled / provider / base_url / model where they are not already what the plan needs; a model the operator chose stays.
+    `base` is where the Docker Ollama this setup checked really answers and always replaces any other base_url; `port` is recorded as local_ai_port, which the
+    backend requires (eko_chat_llm.effective) before it uses an Ollama at all."""
     new = copy.deepcopy(cfg)
     chat = new.get("chat")
     if not isinstance(chat, dict):
@@ -161,27 +148,6 @@ def merged_no_proxy(env: dict) -> str:
         if host not in parts:
             parts.append(host)
     return ",".join(parts)
-
-
-# ─── The official download chain ─────────────────────────────────────────────
-
-def allowed_download_url(url: str) -> bool:
-    """https, and a host of the official chain: ollama.com redirects to the GitHub release assets."""
-    try:
-        parts = urllib.parse.urlsplit(url)
-    except ValueError:
-        return False
-    host = (parts.hostname or "").lower()
-    return parts.scheme == "https" and (host in ("ollama.com", "github.com", "githubusercontent.com") or host.endswith(".githubusercontent.com"))
-
-
-class CheckedRedirect(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect only to a host of the official chain."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not allowed_download_url(newurl):
-            raise urllib.error.URLError(f"redirect to {urllib.parse.urlsplit(newurl).hostname or 'an unknown host'} refused")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 # ─── The step ────────────────────────────────────────────────────────────────
@@ -277,95 +243,6 @@ class LocalAI:
     def has_model(names: list, wanted: str) -> bool:
         return wanted in names or (":" not in wanted and f"{wanted}:latest" in names)
 
-    # ── the program ──
-    def find_ollama(self) -> Optional[str]:
-        found = self.which("ollama")
-        if found:
-            return found
-        env = {k.upper(): v for k, v in self.env.items()}            # a copy of os.environ has upper-case keys on Windows
-        for var, parts in (("LOCALAPPDATA", ("Programs", "Ollama", "ollama.exe")), ("PROGRAMFILES", ("Ollama", "ollama.exe"))):
-            base = env.get(var)
-            if base:
-                path = os.path.join(base, *parts)
-                if self.exists(path):
-                    return path
-        return None
-
-    def start(self, exe: str) -> bool:
-        """`ollama serve`, detached, on loopback only; it inherits this machine's proxy settings for the model download."""
-        env = dict(self.env)
-        env["OLLAMA_HOST"] = f"{HOST}:{PORT}"
-        flags = 0
-        if self.os_name == "nt":
-            flags = getattr(subprocess, "DETACHED_PROCESS", 0x8) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200) | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-        try:
-            out = open(os.path.join(os.path.dirname(self._log), "ollama-serve.log"), "ab") if os.path.isdir(os.path.dirname(self._log)) else subprocess.DEVNULL
-            self.popen([exe, "serve"], env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True)
-        except OSError as exc:
-            self.say("WARNING", f"Ollama could not be started ({type(exc).__name__}).")
-            return False
-        return self.wait_running()
-
-    # ── installing Ollama ──
-    def install(self) -> bool:
-        """Only called when Ollama is missing. True when it was installed."""
-        if self.os_name != "nt":
-            self.say("WARNING", "Ollama can only be installed automatically on Windows.")
-            return False
-        staged = os.path.join(self.root, "OllamaSetup.exe")
-        try:
-            if self.exists(staged):
-                self.info("Using OllamaSetup.exe from this folder.")
-                return self.install_from(staged)
-            downloaded = self.download_installer()
-        except SetupError as exc:
-            self.say("WARNING", str(exc))
-            return False
-        try:
-            return self.install_from(downloaded)
-        finally:
-            try:
-                os.remove(downloaded)
-            except OSError:
-                pass
-
-    def download_installer(self) -> str:
-        self.info("Downloading the Ollama installer from ollama.com ...")
-        opener = urllib.request.build_opener(CheckedRedirect)         # the machine's own proxy settings; nothing is done to get around them
-        req = urllib.request.Request(INSTALLER_URL, headers={"User-Agent": "EKO-DT-local-ai-setup"})
-        fd, path = tempfile.mkstemp(suffix=".exe", prefix="OllamaSetup-")
-        os.close(fd)
-        try:
-            with opener.open(req, timeout=60) as resp:
-                if not allowed_download_url(resp.geturl()):
-                    raise SetupError("The download was redirected away from the official Ollama host, so it was refused.")
-                total = int(resp.headers.get("Content-Length") or 0)
-                done, shown = 0, -1
-                with open(path, "wb") as f:
-                    while True:
-                        chunk = resp.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        done += len(chunk)
-                        if total and done * 10 // total != shown:
-                            shown = done * 10 // total
-                            self.info(f"Ollama installer: {done * 100 // total}%")
-            if done < MIN_INSTALLER_BYTES or (total and done < total):
-                raise SetupError("The Ollama installer download was incomplete.")
-            return path
-        except SetupError:
-            self._discard(path)
-            raise
-        except urllib.error.HTTPError as exc:
-            self._discard(path)
-            hint = " A proxy that needs a login has to be set up for this account." if exc.code == 407 else ""
-            raise SetupError(f"The Ollama installer could not be downloaded (HTTP {exc.code}).{hint}") from None
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            self._discard(path)
-            raise SetupError("The Ollama installer could not be downloaded. Check the internet connection and the proxy settings, "
-                             "or put OllamaSetup.exe next to Start_Viewer_Windows.bat.") from None
-
     @staticmethod
     def _discard(path: str) -> None:
         try:
@@ -383,67 +260,6 @@ class LocalAI:
         except (OSError, subprocess.SubprocessError):
             return "", ""
 
-    def install_from(self, path: str) -> bool:
-        status, subject = self.signature(path)
-        if status != "Valid" or SIGNER not in subject:
-            self.say("WARNING", "The Ollama installer is not signed by Ollama Inc., so it was not run.")
-            return False
-        self.info("Installing Ollama for this user (this can take a few minutes) ...")
-        return self.run_installer(path)
-
-    def run_installer(self, path: str) -> bool:
-        try:
-            done = self.run_cmd([path, "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"], timeout=1800)
-        except (OSError, subprocess.SubprocessError):
-            self.say("WARNING", "The Ollama installer could not be run.")
-            return False
-        if done.returncode != 0:
-            self.say("WARNING", f"The Ollama installer stopped with code {done.returncode}.")
-            return False
-        return True
-
-    # ── the model ──
-    def models_dir(self) -> str:
-        return self.env.get("OLLAMA_MODELS") or os.path.join(os.path.expanduser("~"), ".ollama", "models")
-
-    def disk_free(self) -> int:
-        path = os.path.abspath(self.models_dir())
-        while path and not os.path.exists(path):
-            parent = os.path.dirname(path)
-            if parent == path:
-                break
-            path = parent
-        return shutil.disk_usage(path).free
-
-    def pull(self, model: str) -> None:
-        """Downloads `model` through the local service (which uses the proxy settings it was started with) and shows the progress."""
-        self.info(f"Downloading {model} (about 2.5 GB; this can take a long time) ...")
-        req = urllib.request.Request(self.base + "/api/pull", data=json.dumps({"model": model, "stream": True}).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
-        shown, ok = -1, False
-        try:
-            with self.local_opener.open(req, timeout=STALL_S) as resp:
-                for line in resp:
-                    try:
-                        item = json.loads(line)
-                    except ValueError:
-                        continue
-                    if item.get("error"):
-                        raise SetupError(f"The model download failed: {item['error']}.")
-                    if item.get("total"):
-                        pct = int(item.get("completed", 0) * 100 / item["total"])
-                        if pct // 10 != shown:
-                            shown = pct // 10
-                            self.info(f"{model}: {pct}%")
-                    if item.get("status") == "success":
-                        ok = True
-        except SetupError:
-            raise
-        except (urllib.error.URLError, OSError, ValueError):
-            raise SetupError("The model download stopped (no progress). Check the connection and the proxy settings of the Ollama service.") from None
-        if not ok:
-            raise SetupError("The model download did not finish.")
-
     def verify(self, model: str) -> None:
         """The API answers, the model is there and it can use tools (the planner needs them)."""
         self.call("GET", "/api/version", timeout=5)
@@ -453,15 +269,6 @@ class LocalAI:
         caps = got.get("capabilities") if isinstance(got, dict) else None
         if isinstance(caps, list) and "tools" not in caps:
             raise SetupError(f"The model {model} does not support tools, which Eko-DT needs.")
-
-    def warm_up(self, model: str) -> None:
-        """Loads the model once after a download, so the first question does not pay for it. Only a hint: a failure is not one."""
-        self.info("Loading the model once so the first question is fast ...")
-        try:
-            self.call("POST", "/api/chat", {"model": model, "messages": [{"role": "user", "content": "ok"}], "stream": False, "think": False,
-                                            "keep_alive": "10m", "options": {"num_predict": 1}}, timeout=300)
-        except SetupError:
-            self.info("The model did not answer the warm-up yet; the first question may be slow.")
 
     # ── the configuration ──
     def read_config(self) -> Optional[dict]:
@@ -491,16 +298,6 @@ class LocalAI:
             self._discard(tmp)
             raise
 
-    def check_exposure(self) -> None:
-        value = str(self.env.get("OLLAMA_HOST") or "").strip().lower()
-        if not value:
-            return
-        value = value.split("://", 1)[-1]
-        host = "" if value.startswith(":") else (value.rsplit(":", 1)[0] if ":" in value else ("" if value.isdigit() else value))
-        if host not in LOOPBACK and not (host == "" and value.isdigit()):
-            self.say("WARNING", f"OLLAMA_HOST is {self.env.get('OLLAMA_HOST')}: Ollama may be reachable from the network. Eko-DT only uses {self.base}; "
-                                "set OLLAMA_HOST to 127.0.0.1 if that is not intended.")
-
     # ── the whole step ──
     def run(self) -> int:
         base = self.read_config()
@@ -517,67 +314,33 @@ class LocalAI:
                 local = {"chat": kept}
                 self.info(f"The AI settings found in config.json were kept in {co.LOCAL_NAME}, which an update of Eko-DT does not replace.")
         cfg = co.deep_merge(base, local)
-        import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module
-        docker_mode = co.is_bundled(self.backend_dir)         # eko-python/ or eko-llm/ is there (a bundled installation): Docker is the only Ollama, complete package or not
-        plan = decide(cfg, self.env, docker=docker_mode)
+        plan = decide(cfg, self.env)
         if plan["skip"]:
             self.info(f"Local AI setup skipped: {plan['skip']}.")
             return 0
         model = plan["model"]
+        import local_ai_docker as ld                          # here, not at the top: it imports SetupError from this module (and a skipped step needs none of it)
         try:
             pkg = ld.find_package(self.root)
-            if pkg is None and docker_mode:
-                raise SetupError(f"The required Docker AI package ({ld.PACKAGE_DIR}) is missing from this Eko-DT installation. Copy the {ld.PACKAGE_DIR} folder next to "
-                                 f"{ld.BAT} again, or reinstall Eko-DT. The Ollama of this PC is not used instead.")
-            if pkg is not None:                               # the offline package is there: Ollama runs in Docker
-                self.info(f"Checking the local AI assistant (Ollama in Docker) and the {model} model ...")
-                docker = ld.DockerOllama(self, pkg)
-                docker.ensure(model, hint_port=plan["port"])
-                self.verify(model)
-                return self.finish(cfg, local, plan, model, base=self.base, port=docker.port)
-            self.info(f"Checking Ollama and the {model} model ...")
-            self.check_exposure()
-            exe = self.find_ollama()
-            if not self.running():
-                if exe is None:
-                    self.info("Ollama is not installed.")
-                    if not self.install():
-                        return self.fail("Ollama could not be installed.")
-                    exe = self.find_ollama()
-                    self.wait_running()                       # the installer starts the service
-                if not self.running():
-                    if exe is None:
-                        return self.fail("Ollama was installed but its program could not be found.")
-                    self.info("Starting the Ollama service ...")
-                    if not self.start(exe) or not self.running():
-                        return self.fail(f"The Ollama service did not start on {self.base}.")
-            else:
-                self.info("Ollama is installed and running.")
-            pulled = False
-            if not self.has_model(self.model_names(), model):
-                if not plan["model_managed"] or model != MODEL:
-                    return self.fail(f"The model {model} is not installed in Ollama, and only {MODEL} is downloaded automatically.")
-                if self.disk_free() < MIN_FREE_BYTES:
-                    return self.fail(f"There is not enough free disk space for {MODEL} (about 5 GB are needed).")
-                self.pull(model)
-                pulled = True
-            else:
-                self.info(f"The model {model} is already installed.")
+            if pkg is None:
+                folder = os.path.join(self.root, ld.PACKAGE_DIR)
+                raise SetupError(f"The Docker AI package is required and is missing: {folder}. The assistant runs only in Docker ({model}); without the package there is no assistant "
+                                 f"and the Ollama of this PC is not used instead. Prepare the package once on a PC with Docker: python scripts\\build_llm_package.py --out \"{folder}\" "
+                                 "(it reuses the model of a running eko-dt-ollama container, else downloads it), or copy an existing eko-llm folder to that place. In an installed "
+                                 "Eko-DT, copy the eko-llm folder next to Start_Viewer_Windows.bat again or reinstall.")
+            self.info(f"Checking the local AI assistant (Ollama in Docker) and the {model} model ...")
+            docker = ld.DockerOllama(self, pkg)
+            docker.ensure(model, hint_port=plan["port"])
             self.verify(model)
-            if pulled:
-                self.warm_up(model)
-            return self.finish(cfg, local, plan, model)
+            return self.finish(cfg, local, plan, model, base=self.base, port=docker.port)
         except ld.RestartNeeded as exc:
-            if docker_mode:
-                self.keep_native_out(cfg, local)
+            self.keep_native_out(cfg, local)
             return self.restart_needed(str(exc))
         except SetupError as exc:
-            if docker_mode:
-                self.keep_native_out(cfg, local)
+            self.keep_native_out(cfg, local)
             return self.fail(str(exc))
         except Exception as exc:                              # never a traceback in front of the user, and never a reason not to start
-            if docker_mode:
-                self.keep_native_out(cfg, local)
+            self.keep_native_out(cfg, local)
             return self.fail(f"The local AI setup stopped unexpectedly ({type(exc).__name__}).")
 
     def keep_native_out(self, cfg: dict, local: dict) -> None:
@@ -597,18 +360,14 @@ class LocalAI:
         self.info("The Ollama endpoint saved earlier is not Eko-DT's Docker one, so the assistant is switched to rules-only until the Docker setup works.")
 
 
-    def finish(self, cfg: dict, local: dict, plan: dict, model: str, base: str = BASE_URL, port: Optional[int] = None) -> int:
-        """Only after every check passed: turn the assistant on in config.local.json (base_url is where the checked Ollama really answers, so the backend always
-        connects to it: the Docker path may have moved off 11434, the native Ollama always runs there) and say it is ready."""
-        env_url = str(self.env.get("OLLAMA_BASE_URL") or "").strip()
-        if env_url and port is None and not same_url(env_url, base):     # native path: the backend would use that instead of the Ollama that was just checked (Docker: it ignores it)
-            return self.fail(f"The environment variable OLLAMA_BASE_URL is {env_url}, but Eko-DT's own Ollama is at {base} (the usual port is used by another program). "
-                             "Remove OLLAMA_BASE_URL (or set it to that address) so the backend uses it.")
+    def finish(self, cfg: dict, local: dict, plan: dict, model: str, base: str, port: int) -> int:
+        """Only after every check passed: turn the assistant on in config.local.json. base is where the Docker Ollama really answered (the setup may have moved off
+        11434), and with port it is what the backend requires before it uses any Ollama; OLLAMA_BASE_URL in the environment cannot replace it."""
         new, changes = merge(cfg, plan, base, port)
         if changes:
             self.write_local(local, {"chat": {k: new["chat"][k] for k in changes}})
             self.info(f"Eko-DT is set to use the local assistant ({', '.join(changes)} saved in {co.LOCAL_NAME}, which an update of Eko-DT does not replace).")
-        self.info(f"Local AI is ready: Ollama at {base} with {model}.")
+        self.info(f"Local AI is ready: Ollama in Docker at {base} with {model}.")
         return 0
 
     def restart_needed(self, why: str) -> int:

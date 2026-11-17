@@ -6,8 +6,8 @@ export const LOCAL_AI_HELPER = 'local_ai_setup.py'
  * assistant, and starts the FastAPI backend (which serves the viewer and the API).
  *
  * The Python check and the pip line are exactly what they were. The local AI step is one optional section between the dependency install and the server
- * start; it calls backend/local_ai_setup.py, which does the work (detect Ollama, install it only if missing, start the service, download qwen3:4b only if
- * missing, verify, and turn the assistant on in config.json when the administrator has not turned it off). Nothing in that step can stop Eko-DT: it never
+ * start; it calls backend/local_ai_setup.py, which does the work (Ollama in Docker from the package eko-llm/ beside this file: Docker, the image, the container and
+ * qwen3:4b; verify; and turn the assistant on in config.local.json when the administrator has not turned it off; a native Ollama is never used). Nothing in that step can stop Eko-DT: it never
  * exits the script, a failing, crashing or missing helper only prints a warning, and EKO_SKIP_LOCAL_AI=1 skips it. The logic is in the helper and not here
  * because a batch file cannot read or merge JSON, test an HTTP API or check a signature safely, and the helper is tested (backend/tests/test_local_ai_setup.py).
  *
