@@ -56,14 +56,14 @@ function ShellTransform({ facade, onChange }: { facade: MapFacade; onChange: (fa
   return (
     <>
       <div className="map-row">
-        <ShellNumber id="map-shell-east" label="East m" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
-        <ShellNumber id="map-shell-height" label="Height m" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
-        <ShellNumber id="map-shell-south" label="South m" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
+        <ShellNumber id="map-shell-east" label="East" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
+        <ShellNumber id="map-shell-height" label="Height" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
+        <ShellNumber id="map-shell-south" label="South" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
       </div>
       <div className="map-row">
         <ShellNumber
           id="map-shell-heading"
-          label="Heading °"
+          label="Heading"
           value={round3(rotation[1] * DEG)}
           step={1}
           onChange={n => onChange({ ...facade, rotation: [rotation[0], n / DEG, rotation[2]] })}
@@ -369,7 +369,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
 
             {cityAvailable && (
               <>
-                <div className="map-section-title">Building shell</div>
+                <div className="map-section-title">Building</div>
                 <input
                   ref={ifcRef}
                   type="file"
@@ -385,7 +385,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                     const locationId = selected.id
                     setShellBusy(true)
                     setShellError(null)
-                    setShellLabel('Checking the IFC')
+                    setShellLabel('Checking the file')
                     void file.arrayBuffer().then(async bytes => {
                       if (seq !== shellSeq.current) return
                       const job = startFacadeShell(bytes)
@@ -413,7 +413,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                       const asset = await addMapGlb(result.glb)
                       if (seq !== shellSeq.current) return
                       if (!asset) {
-                        setShellError('Open a project folder before importing a shell.')
+                        setShellError('Open a project folder first.')
                         return
                       }
                       patchDraft(d => {
@@ -444,7 +444,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                   disabled={shellBusy}
                   onClick={() => ifcRef.current?.click()}
                 >
-                  {shellBusy ? (shellLabel ?? 'Building the shell') : selected.facade ? 'Replace IFC shell' : 'Import IFC shell'}
+                  {shellBusy ? (shellLabel ?? 'Placing the building') : selected.facade ? 'Replace building' : 'Import building'}
                 </button>
                 {selected.facade && (
                   <>
@@ -457,7 +457,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                       type="button"
                       onClick={() => patchDraft(d => updateLocation(d, selected.id, { facade: undefined }))}
                     >
-                      Remove shell
+                      Remove building
                     </button>
                   </>
                 )}
@@ -465,8 +465,8 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                   <CutOutReviewPanel
                     report={shellReview.report}
                     fileName={shellReview.fileName}
-                    action="build the shell"
-                    jobName="shell build"
+                    action="place the building"
+                    jobName="import"
                     primaryClass="map-ghost-btn"
                     secondaryClass="map-ghost-btn"
                     onDecide={decideShellReview}
@@ -474,11 +474,6 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
                   />
                 )}
                 {shellError && <p className="map-hint">{shellError}</p>}
-                <p className="map-hint">
-                  Drag this pin to place the shell. East, south, and height are metres from the pin.
-                  Heading is degrees. The shell shows on the 3D city when you are close to the pin.
-                  Save map keeps the placement.
-                </p>
               </>
             )}
 
@@ -520,8 +515,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
             )}
 
             <p className="map-hint">
-              A location with sub-locations becomes a level you click into; one with models opens
-              the 3D viewer on a double click{config.city ? ', or on one click on the 3D city' : ''}.
+              Sub-locations open a level. A model opens the viewer.
             </p>
 
             {/* Offered for empty pins too — it is how a first sub-location gets a level to sit in */}
