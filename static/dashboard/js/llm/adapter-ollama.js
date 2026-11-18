@@ -25,15 +25,18 @@
 window.EKO_LLM_OLLAMA = (function(){
   'use strict';
   let E = null, cfg = null, probe = { at:0, ok:false };
-  const DEFAULTS = { baseUrl:'http://localhost:11434', model:'llama3.1:8b', timeoutMs:20000, stream:false, probeMs:1500, probeTtlMs:30000 };
+  // Eko-DT's AI is the managed Ollama behind the backend (127.0.0.1:11435); a browser never calls the native Ollama of this PC (loopback, port 11434), and there is no default
+  // endpoint: an adapter without a configured one is simply unavailable.
+  const DEFAULTS = { baseUrl:'', model:'llama3.1:8b', timeoutMs:20000, stream:false, probeMs:1500, probeTtlMs:30000 };
   function withTimeout(p, ms){ return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('ollama: timeout after ' + ms + ' ms')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }); }
+  function nativeLoopback(u){ try{ const x = new URL(u); return x.port === '11434' && /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0)$/.test(x.hostname); }catch(e){ return false; } }
   const api = {
     name:'ollama',
     capabilities:{ narrate:true, stream:false, languages:['en','ar'] },
-    init(app){ E = app; cfg = Object.assign({}, DEFAULTS, (E.data.llm && E.data.llm.ollama) || {}); probe = { at:0, ok:false }; },
+    init(app){ E = app; cfg = Object.assign({}, DEFAULTS, (E.data.llm && E.data.llm.ollama) || {}); if(nativeLoopback(cfg.baseUrl)) cfg.baseUrl = ''; probe = { at:0, ok:false }; },
     config(){ return cfg; },
     async available(){
-      if(!cfg) return false;
+      if(!cfg || !cfg.baseUrl) return false;
       if(Date.now() - probe.at < cfg.probeTtlMs) return probe.ok;
       try{ const r = await withTimeout(fetch(cfg.baseUrl + '/api/tags', { method:'GET' }), cfg.probeMs); probe = { at:Date.now(), ok:!!(r && r.ok) }; }
       catch(e){ probe = { at:Date.now(), ok:false }; }
@@ -41,6 +44,7 @@ window.EKO_LLM_OLLAMA = (function(){
     },
     async generate(prompt, ctx, opts){
       if(!cfg) throw new Error('ollama: not initialised');
+      if(!cfg.baseUrl) throw new Error('ollama: no endpoint is configured (the native Ollama on port 11434 is never used)');
       const body = { model: cfg.model, prompt, stream:false, options:{ temperature:0.2 } };
       const r = await withTimeout(fetch(cfg.baseUrl + '/api/generate', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) }), (opts && opts.timeoutMs) || cfg.timeoutMs);
       if(!r.ok) throw new Error('ollama: HTTP ' + r.status);

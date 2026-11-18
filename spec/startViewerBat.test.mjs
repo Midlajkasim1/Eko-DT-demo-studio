@@ -107,9 +107,11 @@ test('loopback stays out of a configured proxy for the backend, through the help
   assert.ok(set > lines.indexOf('pip install -r requirements.txt --quiet') && set < lines.indexOf('python start_viewer.py'))
 })
 
-test('the helper is part of every export, and config.json opts in without overriding an administrator', () => {
-  assert.ok(M.BACKEND_EXPORT_FILES.includes('local_ai_setup.py'))
-  const base = { project_name: 'x', chat: { enabled: false, provider: 'rules', model: 'qwen3:4b', allowed_projects: ['a'] } }
+test('the new setup package is part of every export (the OLD offline helper is not any more), and config.json opts in without overriding an administrator', () => {
+  assert.ok(!M.BACKEND_EXPORT_FILES.includes('local_ai_setup.py') && !M.BACKEND_EXPORT_FILES.includes('local_ai_docker.py'), 'the old offline setup (it could start Docker Desktop) is not shipped')
+  for (const f of fs.readdirSync(path.join(root, 'backend', 'local_ai')).filter(n => /\.(py|txt)$/.test(n))) assert.ok(M.BACKEND_EXPORT_FILES.includes('local_ai/' + f), `local_ai/${f} is exported`)
+  assert.ok(M.BACKEND_EXPORT_FILES.includes('requirements.lock'))
+  const base ={ project_name: 'x', chat: { enabled: false, provider: 'rules', model: 'qwen3:4b', allowed_projects: ['a'] } }
   const cfg = M.exportedSiteConfig(base, {})
   assert.equal(cfg.chat.local_ai, 'auto')
   assert.deepEqual({ ...cfg.chat, local_ai: undefined }, { ...base.chat, local_ai: undefined }, 'the other chat settings are the repo file\'s')
@@ -124,6 +126,8 @@ test('the helper is part of every export, and config.json opts in without overri
 const windows = process.platform === 'win32'
 const HELPER = fs.readFileSync(path.join(root, 'backend', 'local_ai_setup.py'), 'utf8')
 const OVERLAY = fs.readFileSync(path.join(root, 'backend', 'config_overlay.py'), 'utf8')
+/** The files of the shared local AI package the helper imports (backend/local_ai/*): in every export too (the test above checks the list). */
+const LOCAL_AI_FILES = fs.readdirSync(path.join(root, 'backend', 'local_ai')).filter(f => /\.(py|txt)$/.test(f)).map(f => 'local_ai/' + f)
 
 function stub(rc, extra = '') {
   return `import os, sys\nif '--print-no-proxy' in sys.argv:\n    sys.exit(0)\nopen(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper-ran.txt'), 'w').write('ran')\n` +
@@ -139,7 +143,10 @@ function folder({ helper, config, local, env = {}, pathOnly } = {}) {
   fs.writeFileSync(path.join(backend, 'requirements.txt'), '')
   fs.writeFileSync(path.join(backend, 'start_viewer.py'), "import os\nopen('started.txt', 'w').write(os.environ.get('NO_PROXY', ''))\n")
   if (helper !== undefined) fs.writeFileSync(path.join(backend, 'local_ai_setup.py'), helper)
-  if (helper === HELPER) fs.writeFileSync(path.join(backend, 'config_overlay.py'), OVERLAY)   // shipped beside it in every export
+  if (helper === HELPER) {                                                                      // shipped beside it in every export
+    fs.writeFileSync(path.join(backend, 'config_overlay.py'), OVERLAY)
+    for (const f of LOCAL_AI_FILES) { fs.mkdirSync(path.join(backend, 'local_ai'), { recursive: true }); fs.copyFileSync(path.join(root, 'backend', f), path.join(backend, f)) }
+  }
   if (config !== undefined) fs.writeFileSync(path.join(backend, 'config.json'), JSON.stringify(config))
   if (local !== undefined) fs.writeFileSync(path.join(backend, 'config.local.json'), local)
   const childEnv = { ...process.env, EKO_LOCAL_AI_LOG_DIR: path.join(dir, 'logs'), EKO_SKIP_LOCAL_AI: '', NO_PROXY: '', HTTP_PROXY: '', HTTPS_PROXY: '', ...env }   // (not LOCALAPPDATA: the Store python alias is very slow without it)

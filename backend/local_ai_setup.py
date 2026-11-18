@@ -45,109 +45,20 @@ HOST, PORT = "127.0.0.1", 11434
 PORT_SPAN = 10                          # Eko-DT's own Ollama (Docker) takes the first free port of 11434..11443 when 11434 belongs to something else
 BASE_URL = f"http://{HOST}:{PORT}"
 MODEL = "qwen3:4b"
-OFF = ("0", "false", "no", "off")
-PROXY_VARS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
-LOCAL_BACKUP = co.LOCAL_NAME + ".pre-local-ai.bak"
-# what the shipped config.json says about AI, and the keys this setup (or an operator) may have changed in it
-SHIPPED_CHAT = {"enabled": False, "provider": "rules", "base_url": "http://localhost:11434/v1", "model": "qwen3:4b", "local_ai": "auto"}
-AI_KEYS = ("local_ai", "local_ai_enabled_by_setup", "enabled", "provider", "base_url", "model")
+from local_ai.config_policy import (AI_KEYS, LOCAL_BACKUP, OFF, PROXY_VARS, SHIPPED_CHAT, decide, legacy_ai_settings, merged_no_proxy,  # noqa: E402,F401
+                                    same_url)
+from local_ai.config_policy import merge as _merge  # noqa: E402
 
 
 class SetupError(Exception):
     """A step failed in a way the user can be told about in one sentence."""
 
 
-# ─── Who may change what ─────────────────────────────────────────────────────
-
-def decide(cfg: Any, env: dict) -> dict:
-    """{"skip": reason} when this step must not act, else the plan: provider, enabled, model.
-
-    The step acts only for a configuration that opted in with chat.local_ai = "auto" (the exports write that). "off" is the administrator's way to keep the
-    assistant out; chat turned off after this step turned it on (the marker) stays off; another provider is somebody's choice. Docker is the only Ollama, so
-    neither OLLAMA_BASE_URL nor a saved chat.base_url selects another one (the backend ignores both, see eko_chat_llm.effective): they are not reasons to skip, and
-    the setup records the Docker endpoint over them."""
-    chat = cfg.get("chat") if isinstance(cfg, dict) and isinstance(cfg.get("chat"), dict) else {}
-    flag = str(env.get("LLM_ENABLED") or "").strip().lower()
-    if flag in OFF:
-        return {"skip": "LLM_ENABLED is off in the environment"}
-    forced = str(env.get("LLM_PROVIDER") or "").strip().lower()
-    if forced and forced != "ollama":
-        return {"skip": f"LLM_PROVIDER is {forced} in the environment"}
-    mode = chat.get("local_ai")
-    if mode == "off":
-        return {"skip": "chat.local_ai is off"}
-    if mode != "auto":
-        return {"skip": "chat.local_ai is not auto (this folder was not set up for local AI)"}
-    provider = str(chat.get("provider") or "rules").strip().lower()
-    if provider not in ("rules", "ollama"):
-        return {"skip": f"chat.provider is {provider}"}
-    hint = chat.get("local_ai_port")                  # written by this setup: where its Docker Ollama answered last time
-    hint = hint if isinstance(hint, int) and not isinstance(hint, bool) and 1024 <= hint <= 65535 else None   # loopback only, whatever the port
-    enabled = chat.get("enabled") is True
-    if not enabled and chat.get("local_ai_enabled_by_setup") is True:
-        return {"skip": "chat was turned off after this setup turned it on"}
-    model = str(env.get("OLLAMA_MODEL") or chat.get("model") or "").strip()   # the same precedence the backend applies at run time
-    managed = (provider == "rules" and not str(env.get("OLLAMA_MODEL") or "").strip()) or not model or model == MODEL
-    return {"skip": None, "provider": provider, "enabled": enabled, "model": MODEL if managed else model, "model_managed": managed, "port": hint}
-
-
-def legacy_ai_settings(chat: Any) -> dict:
-    """The AI settings in a shipped-style config.json's chat block that an earlier build or an operator put there, to be kept in config.local.json: only when the
-    block shows it (the setup marker, local_ai off, or a provider other than rules), and only the AI keys that differ from what the release ships."""
-    if not isinstance(chat, dict):
-        return {}
-    shows = chat.get("local_ai_enabled_by_setup") is True or chat.get("local_ai") == "off" or str(chat.get("provider") or "rules").strip().lower() != "rules"
-    if not shows:
-        return {}
-    return {k: chat[k] for k in AI_KEYS if k in chat and (k == "local_ai_enabled_by_setup" or chat[k] != SHIPPED_CHAT.get(k))}
-
-
-def same_url(a: str, b: str) -> bool:
-    norm = lambda u: str(u or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", HOST)
-    return norm(a) == norm(b)
-
+# ─── Who may change what: local_ai/config_policy.py ──────────────────────────
 
 def merge(cfg: dict, plan: dict, base: str = BASE_URL, port: Optional[int] = None) -> tuple[dict, list]:
-    """(new config, the chat keys changed): enabled / provider / base_url / model where they are not already what the plan needs; a model the operator chose stays.
-    `base` is where the Docker Ollama this setup checked really answers and always replaces any other base_url; `port` is recorded as local_ai_port, which the
-    backend requires (eko_chat_llm.effective) before it uses an Ollama at all."""
-    new = copy.deepcopy(cfg)
-    chat = new.get("chat")
-    if not isinstance(chat, dict):
-        chat = new["chat"] = {}
-    changes: list = []
-
-    def put(key: str, value: Any) -> None:
-        if chat.get(key) != value:
-            chat[key] = value
-            changes.append(key)
-    if chat.get("enabled") is not True:
-        put("enabled", True)
-        put("local_ai_enabled_by_setup", True)
-    if plan["provider"] == "rules":
-        put("provider", "ollama")
-        put("base_url", base)
-        put("model", plan["model"])
-    else:
-        if not chat.get("base_url") or not same_url(chat["base_url"], base):
-            put("base_url", base)
-        if not chat.get("model"):
-            put("model", plan["model"])
-    if port is not None:
-        put("local_ai_port", port)
-    return new, changes
-
-
-def merged_no_proxy(env: dict) -> str:
-    """NO_PROXY with loopback added, but only when a proxy is configured (otherwise it is returned as it is)."""
-    current = env.get("NO_PROXY") or env.get("no_proxy") or ""
-    parts = [p.strip() for p in current.split(",") if p.strip()]
-    if not any(env.get(k) for k in PROXY_VARS):
-        return current
-    for host in ("127.0.0.1", "localhost"):
-        if host not in parts:
-            parts.append(host)
-    return ",".join(parts)
+    """config_policy.merge with this module's default endpoint (127.0.0.1:11434, the first port the earlier setup tried)."""
+    return _merge(cfg, plan, base, port)
 
 
 # ─── The step ────────────────────────────────────────────────────────────────

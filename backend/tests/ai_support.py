@@ -109,7 +109,7 @@ class FakeOllama:
 CONFIG = {
     "project_name": "marsaAlArab",
     "fin_server_url": "https://localhost",
-    "chat": {"enabled": False, "fast_router": True, "max_concurrent_llm": 2, "provider": "rules", "base_url": "http://localhost:11434/v1", "model": "qwen3:4b",
+    "chat": {"enabled": False, "fast_router": True, "max_concurrent_llm": 2, "provider": "rules", "base_url": "http://127.0.0.1:11435/v1", "model": "qwen3:4b",
              "api_key_env": "EKO_CHAT_API_KEY", "timeout_s": 60, "allowed_projects": ["marsaAlArab", "ekoHospital"], "local_ai": "auto"},
     "polling": {"live_ms": 5000},
 }

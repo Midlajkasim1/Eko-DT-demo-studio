@@ -1,0 +1,41 @@
+EKO Digital Twin - how to start
+
+This ZIP is the lightweight Eko-DT distribution. It contains Eko-DT (viewer, backend, your project and its models) and the launchers. It does NOT contain the AI
+assistant's language model, Docker or Python: the first start downloads and prepares them on this computer, once. An internet connection is needed for that first start.
+
+1. Extract the WHOLE ZIP to a folder on a local disk (for example C:\EKO-DT, or ~/EKO-DT). Do not run anything from inside the ZIP.
+2. Start Eko-DT:
+     Windows 10 / 11    double-click  Start_Viewer_Windows.bat
+     macOS 13 or newer  double-click  Start_Viewer_Mac.command   (if macOS blocks it: right-click > Open once)
+     Ubuntu 22.04/24.04 in a terminal:  ./Start_Viewer_Linux.sh   (run  chmod +x Start_Viewer_Linux.sh  first if needed)
+3. Sign in when the browser opens (http://127.0.0.1:8000/).
+
+What the first start does (about 30 to 60 minutes on a normal connection; the later starts take a few seconds)
+  - Python 3.12 and the backend's libraries (small), into Eko-DT's own data folder.
+  - The AI assistant's own container runtime:
+      Windows  a private WSL 2 Linux environment named EkoDT-Ubuntu with Docker Engine in it (about 350 MB, then about 6 GB on disk). Windows' own "Docker Desktop" is NOT used
+               or needed, and your other WSL distributions are not touched. Eko-DT asks once (Y/N) before creating it. Only on a PC where WSL 2 is not enabled yet, Windows
+               asks for administrator approval and a restart; start Eko-DT again afterwards and it continues where it stopped.
+      macOS    Colima, Lima and the Docker command-line tool (about 100 MB) in Eko-DT's folder. No administrator rights, no Homebrew, no Docker Desktop.
+      Ubuntu   Docker Engine from Docker's official repository. This asks for your sudo password once.
+  - Ollama in a container named eko-dt-ollama (about 3 GB) and the language model qwen3:4b (about 2.5 GB), kept in the volume eko-dt-ollama-data.
+  - The assistant is reachable only on this computer at http://127.0.0.1:11435. Eko-DT never uses another AI service, and never an Ollama you have on port 11434.
+
+Needs: 8 GB memory or more; free disk space of about 15 GB (Windows) or 20 GB (macOS); a Windows 10 22H2 / 11, macOS 13+ or Ubuntu 22.04 / 24.04 PC with hardware
+virtualization turned on. Set EKO_DT_DATA to another folder (for example D:\EkoDT) before starting to keep Eko-DT's data off a small system drive.
+
+Later starts reuse everything: no download, no model download. Eko-DT also works without the assistant (rules-based answers) while it is being prepared, or if this PC
+cannot run it. Starting again always repairs and continues.
+
+Where things are
+  Eko-DT's data (logs, Python, the Linux environment on Windows):  Windows %LOCALAPPDATA%\EKO-DT   macOS ~/Library/Application Support/EKO-DT   Ubuntu ~/.local/share/EKO-DT
+  The diagnostic log (send it to support if something fails):      <data folder>/logs/setup.log
+  Your settings changes (the assistant's switch, endpoint):        backend/config.local.json (an update of Eko-DT never replaces it)
+
+Checking that the files are complete and not damaged
+  SHA256SUMS.txt lists every OTHER file of the ZIP with its SHA-256 (a list cannot contain its own checksum, so the ZIP holds one more file than the list has lines).
+  Windows   double-click Verify_Files.bat
+  macOS     cd to this folder, then:  shasum -a 256 -c SHA256SUMS.txt
+  Ubuntu    cd to this folder, then:  sha256sum -c SHA256SUMS.txt
+
+Updating: extract a newer ZIP over the old folder (or into a new one). Your data folder, the model and backend/config.local.json are kept.

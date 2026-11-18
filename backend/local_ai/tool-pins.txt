@@ -1,0 +1,18 @@
+# Everything else Eko-DT downloads, pinned: <name> <os>-<arch> <SHA-256> <https URL>. A download is REFUSED unless its SHA-256 equals the value here (downloader.py); nothing is run
+# before it is verified, and no install script is ever downloaded or run. To update a tool, change its URL and hash together (tests check the shape and the platforms).
+#
+# ubuntu-rootfs: Canonical's official Ubuntu 24.04.5 LTS image for WSL (September 2026; 24.04 is supported until 2029): amd64 from https://releases.ubuntu.com/noble/, arm64 from
+#   https://cdimage.ubuntu.com/releases/noble/release/. The hashes are the lines of Canonical's own SHA256SUMS in those folders, whose GPG signatures were verified (GOODSIG by the
+#   "Ubuntu CD Image Automatic Signing Key (2012)", fingerprint 843938DF228D22F7B3742BC0D94AA3F0EFE21092) on 2026-11-17. The .wsl file is a gzip tar; it is imported with
+#   `wsl --import` as the dedicated WSL distro EkoDT-Ubuntu (Windows only). Setup still runs `apt-get upgrade` inside it for the updates published since.
+#   The earlier pin (24.04 of April 2024, cloud-images.ubuntu.com) was 2.5 years old and is no longer used.
+# colima / lima: GitHub release binaries (hashes from the releases' own .sha256sum / SHA256SUMS files). The Colima 0.10.3 + Lima 2.2.1 pairing is NOT yet verified on a real Mac.
+# docker-cli: the static Docker command-line client from download.docker.com (it publishes no checksum files: these were computed once from that https download).
+ubuntu-rootfs windows-x86_64 bb415d824822c4b878125729af451a5d18fb13d1cf5cbed9a7393ad64ac6039e https://releases.ubuntu.com/noble/ubuntu-24.04.5-wsl-amd64.wsl
+ubuntu-rootfs windows-arm64 74478b5024d9047397ba79d17c27f73caf85ada4988f88cffc2892d65e6a806b https://cdimage.ubuntu.com/releases/noble/release/ubuntu-24.04.5-wsl-arm64.wsl
+colima macos-arm64 980ad8bf61a4ca370243f4cb41401a61276dcd2c2502bee7b9b86f9250169f34 https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-arm64
+colima macos-x86_64 3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-x86_64
+lima macos-arm64 9e9eacce88f37e185c346bad73aa6136f738d8cdf8c3bb23cd42b071824bc66e https://github.com/lima-vm/lima/releases/download/v2.2.1/lima-2.2.1-Darwin-arm64.tar.gz
+lima macos-x86_64 6b776e4bc41f358e6ee01fefcc78e2eb26f11635a0fcff632234af77a566c6c4 https://github.com/lima-vm/lima/releases/download/v2.2.1/lima-2.2.1-Darwin-x86_64.tar.gz
+docker-cli macos-arm64 79145e169bca0b9571d02de8e1cd311a36e0e8fdb4599b6661a87b1bb3afbe13 https://download.docker.com/mac/static/stable/aarch64/docker-29.9.3.tgz
+docker-cli macos-x86_64 f7d8f835391cd0a8c676d9a8d2547f909da6a2d029595943b0ce8d5f169abe47 https://download.docker.com/mac/static/stable/x86_64/docker-29.9.3.tgz

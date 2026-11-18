@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 import httpx
 
 import eko_chat
+from local_ai import constants as managed
 import eko_chat_capabilities as caps
 import eko_chat_trace as chat_trace
 import eko_chat_context as chat_ctx
@@ -33,7 +34,7 @@ from eko_chat import (ENV_METRICS, HELP_TEXT, LLM_GATE, MAX_LIMIT, NOT_VERIFIED,
                       LLMError, LLMRun, _fold, _limit_from, _project, _ungrounded, _validate, leaks_reasoning, strip_reasoning)
 
 PROVIDER = "ollama"
-DEFAULT_BASE_URL = "http://localhost:11434"
+DEFAULT_BASE_URL = managed.BASE_URL       # Eko-DT's own Ollama; never the native one on 11434
 DEFAULT_MODEL = "qwen3:4b"
 DEFAULT_TIMEOUT_S = 30.0
 DEFAULT_MAX_OUTPUT_TOKENS = 160     # an intent is about 40 tokens; this is the ceiling for it and for a narration
@@ -56,12 +57,13 @@ def _number(raw: Any, lo: float, hi: float, whole: bool = False) -> Optional[flo
 
 
 def _docker_endpoint(cfg: dict) -> bool:
-    """chat.base_url is the Docker Ollama endpoint local_ai_setup verified and recorded (local_ai_port)."""
+    """chat.base_url is exactly Eko-DT's managed Ollama (the container on 127.0.0.1:11435, local_ai/constants.py) and the setup recorded it (local_ai_port). Any other
+    port, the native Ollama's 11434 included, and any other host is not: there is no endpoint to configure, only this one."""
     port = cfg.get("local_ai_port")
-    if not isinstance(port, int) or isinstance(port, bool):
+    if not isinstance(port, int) or isinstance(port, bool) or port != managed.HOST_PORT:
         return False
-    base = str(cfg.get("base_url") or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", "127.0.0.1")
-    return base == f"http://127.0.0.1:{port}"
+    base = str(cfg.get("base_url") or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", managed.HOST)
+    return base == f"http://{managed.HOST}:{managed.HOST_PORT}"
 
 
 def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
@@ -119,6 +121,8 @@ class OllamaClient:
         parsed = urlparse(base)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("chat.base_url must be an http(s) URL.")
+        if managed.is_native_ollama(base):
+            raise ValueError("chat.base_url is the native Ollama of this computer (port 11434), which Eko-DT never uses.")
         if parsed.hostname not in LOCAL_HOSTS and cfg.get("allow_remote_llm") is not True:
             raise ValueError("chat.base_url must be on this machine (localhost); set chat.allow_remote_llm to use another host.")
         model = str(cfg.get("model") or DEFAULT_MODEL).strip()

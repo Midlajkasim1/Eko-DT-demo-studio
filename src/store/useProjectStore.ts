@@ -18,7 +18,8 @@ import {
   cardFromMeta,
   writeJson,
 } from '@/lib/projectDb'
-import { buildDistribution, distributionMessage, requireDistributionPackages } from '@/lib/distributionExport'
+import { exportMessage } from '@/lib/lightDistribution'
+import { exportFailureMessage } from '@/lib/exportLimits'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
 import { collectMapGarbage, deleteMapAsset, storeMapImage } from '@/lib/mapAssets'
@@ -256,15 +257,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const liveRenderSettings = pickRenderSettings(useAppStore.getState())
     const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
 
-    // The project ZIP is made here as always; the dev server adds eko-llm/ and eko-python/ to it (scripts/build_distribution.py) and saves the distribution in
-    // export-output/. No packages, no export: it never falls back to a plain ZIP without Docker AI.
+    // The lightweight, online-first distribution (src/lib/lightDistribution.ts): the whole ZIP is made here in the browser, from `npm run dev` or a production build alike,
+    // and downloaded. It holds no AI model, Docker image or Python runtime; the launchers prepare those on the first start.
+    let blob: Blob
     try {
-      await requireDistributionPackages()
-      const blob = await exportProjectAsZip(folderHandle, metaToExport)
-      alert(distributionMessage(await buildDistribution(blob, currentProject.name)))
+      blob = await exportProjectAsZip(folderHandle, metaToExport)
     } catch (err) {
-      alert('Export failed: ' + (err instanceof Error ? err.message : err))
+      alert('Export failed: ' + exportFailureMessage(err))
+      return
     }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_Eko-DT.zip`
+    a.click()
+    URL.revokeObjectURL(url)
+    alert(exportMessage(blob.size))
   },
 
   exportFinProjectAsZip: async () => {
@@ -280,7 +288,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     try {
       blob = await exportFinProjectAsZip(folderHandle, metaToExport)
     } catch (err) {
-      alert('Export failed: ' + (err instanceof Error ? err.message : err))
+      alert('Export failed: ' + exportFailureMessage(err))
       return
     }
     const url = URL.createObjectURL(blob)

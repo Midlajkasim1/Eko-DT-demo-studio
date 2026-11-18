@@ -1,0 +1,108 @@
+"""The command the three launchers run (on the managed Python 3.12, standard library only):
+
+    python -m local_ai.cli run      prepare the Python environment and the AI, then start Eko-DT (the backend and the viewer)
+    python -m local_ai.cli setup    only the AI (container runtime, Ollama container, qwen3:4b)
+    python -m local_ai.cli python   only the Python environment
+    python -m local_ai.cli doctor   a read-only report of what is installed; changes nothing
+
+`run` starts Eko-DT even when the AI could not be prepared (the next launch retries; the assistant then answers with rules only), but not when the Python environment failed.
+The uv program is given by the launcher (EKO_DT_UV, already verified against its pinned SHA-256). Exit codes: 0 ready, 1 failed, 2 Windows must restart first.
+"""
+import os
+import subprocess
+import sys
+from typing import Optional
+
+from . import constants as C
+from .config_policy import merged_no_proxy
+from .errors import SetupError
+from .logger import Reporter
+from .platform_detector import detect_here
+from .python_env import PythonEnv
+from .setup_manager import EXIT_FAILED, EXIT_READY, EXIT_RESTART, SetupManager
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def interactive_approve(env: dict):
+    """Asks the person at the terminal; EKO_DT_ASSUME_YES=1 answers yes for unattended installs. Without a terminal and without that variable the answer is no."""
+    def ask(prompt: str) -> bool:
+        if env.get("EKO_DT_ASSUME_YES") == "1":
+            return True
+        if sys.stdin is None or not sys.stdin.isatty():
+            return False
+        try:
+            return input(f"\n[Eko-DT] {prompt} [Y/N] ").strip().lower() in ("y", "yes")
+        except EOFError:
+            return False
+    return ask
+
+
+def uv_path(env: dict, data_dir: str) -> str:
+    return env.get("EKO_DT_UV") or os.path.join(data_dir, "tools", "uv.exe" if sys.platform.startswith("win") else "uv")
+
+
+def doctor(rep: Reporter, env: dict, data_dir: str) -> int:
+    info = detect_here()
+    print(f"system: {info.label}  supported: {info.supported}")
+    if not info.supported:
+        print(f"  {info.reason}")
+        return EXIT_FAILED
+    try:
+        penv = PythonEnv(uv_path(env, data_dir), BACKEND_DIR, data_dir, reporter=rep)
+        print(f"python environment: {penv.status()}  ({penv.venv})")
+    except SetupError as exc:
+        print(f"python environment: {exc}")
+    if info.os == "windows":
+        from .windows_setup import Strategy
+        from .setup_manager import Context
+        from .runner import subprocess_runner
+        from .setup_state import SetupState
+        ctx = Context(info, SetupState(os.path.join(data_dir, "setup-state.json")), rep, subprocess_runner, data_dir, env)
+        s = Strategy().inspect(ctx)
+        print(f"virtualization: {s.virtualization}  memory GB: {None if s.ram is None else round(s.ram / 1024 ** 3, 1)}  free GB at {data_dir}: {s.free // 1024 ** 3}")
+        print(f"WSL: ok={s.wsl_ok} version={s.wsl_version}  distros: {s.distros}  {C.WSL_DISTRO} present: {s.has_distro}")
+    from .runner import tcp_listening
+    print(f"something listens on {C.HOST}:{C.HOST_PORT}: {tcp_listening(C.HOST, C.HOST_PORT)}  (Eko-DT's own container, or another program: not distinguished without the container runtime)")
+    return EXIT_READY
+
+
+def main(argv: Optional[list] = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    cmd = argv[0] if argv else "run"
+    env = dict(os.environ)
+    data_dir = C.app_data_dir(env)
+    rep = Reporter()
+    if cmd == "doctor":
+        return doctor(rep, env, data_dir)
+    if cmd not in ("run", "setup", "python"):
+        print(__doc__)
+        return EXIT_FAILED
+    python = None
+    if cmd in ("run", "python"):
+        penv = PythonEnv(uv_path(env, data_dir), BACKEND_DIR, data_dir, reporter=rep)
+        try:
+            penv.ensure()
+        except SetupError as exc:
+            rep.error(f"python: {exc}")
+            rep.user(str(exc))
+            rep.user(f"{C.MSG_FAILED} ({rep.path})")
+            return EXIT_FAILED
+        python = penv.python
+    code = EXIT_READY
+    if cmd in ("run", "setup"):
+        manager = SetupManager(BACKEND_DIR, detect_here(), env=env, rep=rep, data_dir=data_dir, approve=interactive_approve(env))
+        code = manager.run()
+        if code == EXIT_RESTART:
+            return code                                   # Windows must restart first: the launcher says so and waits
+    if cmd != "run":
+        return code
+    child_env = dict(env)
+    child_env.update(EKO_SKIP_LOCAL_AI="1",                    # the setup above already ran; the development hook in start_viewer.py must not run the old one
+                     OLLAMA_BASE_URL=C.BASE_URL, OLLAMA_MODEL=C.MODEL,
+                     NO_PROXY=merged_no_proxy(env))
+    return subprocess.call([python, "start_viewer.py"], cwd=BACKEND_DIR, env=child_env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

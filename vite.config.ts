@@ -1,10 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type ViteDevServer } from 'vite'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import react from '@vitejs/plugin-react'
 import wasm from 'vite-plugin-wasm'
 import topLevelAwait from 'vite-plugin-top-level-await'
 import path from 'path'
 import fs from 'fs'
 import { distributionEndpoint } from './scripts/distributionEndpoint.ts'
+import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 
 // wasm is studio-only. models/ and mapassets/ at the export root are project data that
 // both exporters write from the project folder, so anything under dist/ is a dev fixture.
@@ -31,7 +33,7 @@ function viewerAssetsPlugin() {
             if (fs.statSync(itemPath).isDirectory()) {
               walk(itemPath, path.join(base, item))
             } else {
-              if (item === 'viewer-assets.json') continue;
+              if (item === 'viewer-assets.json' || item === EXPORT_ASSETS_FILE) continue;
               const rel = path.join(base, item).replace(/\\/g, '/')
               if (skipFromExport(rel)) continue;
               const content = fs.readFileSync(itemPath, 'base64')
@@ -72,7 +74,7 @@ function viewerAssetsPlugin() {
           if (fs.statSync(itemPath).isDirectory()) {
             walk(itemPath, path.join(base, item))
           } else {
-            if (item === 'viewer-assets.json') continue;
+            if (item === 'viewer-assets.json' || item === EXPORT_ASSETS_FILE) continue;
             const rel = path.join(base, item).replace(/\\/g, '/')
             if (skipFromExport(rel)) continue;
             const content = fs.readFileSync(itemPath, 'base64')
@@ -88,6 +90,31 @@ function viewerAssetsPlugin() {
         walk(publicMapPath, 'map')
       }
       fs.writeFileSync(outPath, JSON.stringify(files))
+    }
+  }
+}
+
+// The backend, its config and the launchers the export ships (scripts/exportAssets.ts): served in dev and written into dist/ by the build, so a production Studio exports them too.
+// A failing read stops the build (a listed file is missing): an export must never be silently incomplete.
+function exportAssetsPlugin() {
+  return {
+    name: 'export-assets',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use('/' + EXPORT_ASSETS_FILE, (_req: IncomingMessage, res: ServerResponse) => {
+        try {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(exportAssetsJson(__dirname))
+        } catch (err) {
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: (err as Error).message }))
+        }
+      })
+    },
+    closeBundle() {
+      const dist = path.resolve(__dirname, 'dist')
+      if (!fs.existsSync(dist)) return
+      fs.writeFileSync(path.join(dist, EXPORT_ASSETS_FILE), exportAssetsJson(__dirname))
     }
   }
 }
@@ -229,7 +256,7 @@ function staticFolderPlugin() {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), templatesPlugin(), staticFolderPlugin(),
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), templatesPlugin(), staticFolderPlugin(),
     distributionEndpoint({ root: __dirname })],
   server: {
     proxy: {

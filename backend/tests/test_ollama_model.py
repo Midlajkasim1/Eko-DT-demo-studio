@@ -44,6 +44,26 @@ class ModelStandardisationTests(unittest.TestCase):
         got = eko_chat_llm.effective({"provider": "rules", "base_url": "http://127.0.0.1:11434"}, self.FORCE)       # forced on by the environment: still rules
         self.assertEqual(got["provider"], "rules")
 
+    def test_only_the_one_managed_endpoint_is_accepted_not_the_native_port_and_not_any_recorded_port(self):
+        managed = {"provider": "ollama", "base_url": "http://127.0.0.1:11435", "local_ai_port": 11435}
+        self.assertEqual(eko_chat_llm.effective(managed, {})["provider"], "ollama")
+        for label, cfg in (("native port, recorded", {"provider": "ollama", "base_url": "http://127.0.0.1:11434", "local_ai_port": 11434}),
+                           ("native port via localhost and /v1, recorded", {"provider": "ollama", "base_url": "http://localhost:11434/v1", "local_ai_port": 11434}),
+                           ("another port, recorded", {"provider": "ollama", "base_url": "http://127.0.0.1:11500", "local_ai_port": 11500}),
+                           ("the old auto ports", {"provider": "ollama", "base_url": "http://127.0.0.1:11436", "local_ai_port": 11436}),
+                           ("managed url, another port recorded", dict(managed, local_ai_port=11434)),
+                           ("managed port recorded, native url", dict(managed, base_url="http://127.0.0.1:11434")),
+                           ("another host on the managed port", dict(managed, base_url="http://192.168.1.5:11435")),
+                           ("0.0.0.0", dict(managed, base_url="http://0.0.0.0:11435"))):
+            with self.subTest(label):
+                for env in ({}, self.FORCE, {"OLLAMA_BASE_URL": "http://127.0.0.1:11435"}):
+                    self.assertEqual(eko_chat_llm.effective(cfg, env)["provider"], "rules")
+
+    def test_the_managed_endpoint_in_the_backend_is_the_one_in_local_ai_constants(self):
+        from local_ai import constants
+        self.assertEqual((constants.HOST, constants.HOST_PORT, constants.BASE_URL), ("127.0.0.1", 11435, "http://127.0.0.1:11435"))
+        self.assertEqual(eko_chat_llm.effective({"provider": "ollama", "base_url": constants.BASE_URL, "local_ai_port": constants.HOST_PORT}, {})["provider"], "ollama")
+
     def test_with_the_recorded_docker_endpoint_the_environment_cannot_redirect_the_backend(self):
         for env in ({}, self.FORCE, {"OLLAMA_BASE_URL": "http://127.0.0.1:11435"}, {"OLLAMA_BASE_URL": "http://10.0.0.5:11434"}):
             got = eko_chat_llm.effective(self.DOCKER, env)

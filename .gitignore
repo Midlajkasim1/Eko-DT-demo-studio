@@ -68,5 +68,17 @@ map_export.md
 # the operator's own backend settings (not part of any export)
 backend/config.local.json
 
+# downloaded document text cache of Eko-Chat's document search
+backend/doc_cache/
+
 # Graphify generated output
 graphify-out/
+
+/eko-llm/
+
+# Export with FIN Backend: the finished distribution ZIPs, and the offline Python runtime (like eko-llm/, built or linked here)
+/export-output/
+/eko-python/
+
+# Python bytecode
+__pycache__/

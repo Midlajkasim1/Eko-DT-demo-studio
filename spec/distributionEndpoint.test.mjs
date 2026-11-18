@@ -26,6 +26,7 @@ function makeRepo({ llm = true, python = true } = {}) {
   fs.mkdirSync(path.join(root, 'backend'))
   fs.copyFileSync(path.join(REPO, 'scripts', 'build_distribution.py'), path.join(root, 'scripts', 'build_distribution.py'))
   for (const f of ['local_ai_docker.py', 'local_ai_setup.py', 'config_overlay.py']) fs.copyFileSync(path.join(REPO, 'backend', f), path.join(root, 'backend', f))
+  fs.cpSync(path.join(REPO, 'backend', 'local_ai'), path.join(root, 'backend', 'local_ai'), { recursive: true, filter: p => !p.includes('__pycache__') })   // local_ai_setup.py imports it
   if (llm) {
     const dir = path.join(root, 'eko-llm')
     fs.mkdirSync(dir)
@@ -344,18 +345,22 @@ test('the browser side posts the ZIP with the Studio header and reports the fini
   await assert.rejects(() => client.buildDistribution(blob, 'P', async () => respond(404, '<html>', 'text/html')), /npm run dev/)
 })
 
-test('the Export with FIN Backend store action checks the packages first, never downloads a plain ZIP, and leaves the other export alone', () => {
+test('the Export with FIN Backend store action now downloads the lightweight ZIP and no longer uses the dev endpoint or the offline packages (the legacy modules stay in the repository)', () => {
   const store = fs.readFileSync(path.join(REPO, 'src', 'store', 'useProjectStore.ts'), 'utf8')
   const start = store.indexOf('exportAsZip: async () => {')
   const end = store.indexOf('exportFinProjectAsZip: async () => {')
   const body = store.slice(start, end)
-  assert.ok(body.indexOf('requireDistributionPackages()') > 0 && body.indexOf('requireDistributionPackages()') < body.indexOf('exportProjectAsZip('), 'packages are checked before any work')
-  assert.ok(body.indexOf('exportProjectAsZip(') < body.indexOf('buildDistribution('))
-  assert.ok(!/createObjectURL|\.download\s*=|\.click\(\)/.test(body), 'no plain ZIP download in this action')
+  assert.ok(!/buildDistribution|requireDistributionPackages|distributionExport/.test(store), 'the store no longer calls the dev-server distribution build')
+  assert.match(body, /exportProjectAsZip\(/)
+  assert.match(body, /createObjectURL/, 'the ZIP is downloaded from the browser')
+  assert.match(body, /exportMessage\(/)
   assert.match(body, /Export failed: /)
   const fin = store.slice(end, store.indexOf('addModelEntry', end))
   assert.match(fin, /createObjectURL/, 'the standalone export still downloads as before')
-  assert.ok(!/buildDistribution|requireDistributionPackages/.test(fin))
   const projectDb = fs.readFileSync(path.join(REPO, 'src', 'lib', 'projectDb.ts'), 'utf8')
-  assert.ok(!/distribution|eko-llm|eko-python/i.test(projectDb.slice(projectDb.indexOf('export async function exportProjectAsZip'), projectDb.indexOf('export async function exportFinProjectAsZip'))), 'the project ZIP code is unchanged')
+  const project = projectDb.slice(projectDb.indexOf('export async function exportProjectAsZip'), projectDb.indexOf('export async function exportFinProjectAsZip'))
+  assert.ok(!/eko-llm|eko-python|startViewerBat|\/backend\//.test(project), 'the project ZIP names no offline package, no old batch generator and no dev-only /backend/ fetch')
+  for (const legacy of ['scripts/build_distribution.py', 'scripts/build_llm_package.py', 'scripts/build_python_runtime.py', 'scripts/build_installer.py', 'src/lib/distributionExport.ts', 'scripts/distributionEndpoint.ts', 'src/lib/startViewerBat.ts', 'installer/EkoDT.iss', 'backend/local_ai_setup.py', 'backend/local_ai_docker.py']) {
+    assert.ok(fs.existsSync(path.join(REPO, legacy)), `${legacy} is kept until the retirement is approved`)
+  }
 })

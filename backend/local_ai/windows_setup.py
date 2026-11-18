@@ -1,0 +1,295 @@
+"""Windows 10 (2004+) and 11: Docker Engine CE inside a DEDICATED WSL 2 distro, EkoDT-Ubuntu, imported from Canonical's official Ubuntu image (pinned, SHA-256 verified).
+
+What it touches: Windows' WSL feature (only if missing, one administrator approval, maybe one restart) and the one distro it creates itself. What it never touches: any other WSL
+distro (your own Ubuntu, docker-desktop), Docker Desktop, or a native Windows Ollama. It never unregisters or deletes a distro. Inside EkoDT-Ubuntu, systemd runs the Docker daemon,
+Windows interop and the Windows PATH are switched off (so no Windows docker.exe can be reached from there) and the Windows drives are not mounted.
+
+Every command in the distro goes through `wsl.exe --exec` (no shell, so no quoting surprises); the docker CLI prefix handed to the shared code is
+    wsl.exe -d EkoDT-Ubuntu -u root --exec docker
+The container's port is published on the distro's 127.0.0.1:11435 and reaches Windows through WSL's localhost forwarding.
+"""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass, field
+from typing import Optional
+
+from . import constants as C
+from .docker_install import ubuntu_install_script
+from .downloader import pin_for
+from .errors import ApprovalDeclined, PortConflict, RestartRequired, SetupError
+from .runner import Result
+from .setup_manager import Context
+
+DISTRO = C.WSL_DISTRO
+GIB = 1024 ** 3
+MIN_RAM = int(7.5 * GIB)
+MIN_FREE = 15 * GIB
+PREFIX = ["wsl.exe", "-d", DISTRO, "-u", "root", "--exec", "docker"]
+KEEPALIVE = ["sleep", "2147483646"]                    # a process that keeps the distro (and its Docker daemon) running; a distro with nothing running is shut down by WSL
+WSL_CONF = "[boot]\nsystemd=true\n\n[interop]\nenabled=false\nappendWindowsPath=false\n\n[automount]\nenabled=false\n"
+VIRT_TEXT = "Hardware virtualization is turned off on this PC and WSL 2 needs it. Ask IT to turn on Intel VT-x / AMD-V in the BIOS/UEFI settings, then start Eko-DT again."
+CIM = ('$c = Get-CimInstance Win32_ComputerSystem; $p = Get-CimInstance Win32_Processor | Select-Object -First 1; '
+       '"$($c.HypervisorPresent)|$($p.VirtualizationFirmwareEnabled)|$($c.TotalPhysicalMemory)"')
+OWNER = ("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object "
+         "{{ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}")
+FOREIGN_OWNERS = ("com.docker", "docker", "vpnkit", "ollama")      # programs that must never be mistaken for Eko-DT's container
+ELEVATED_WSL = r"""$ErrorActionPreference = 'Stop'
+try {
+  & wsl.exe --install --no-distribution
+  $code = $LASTEXITCODE
+  if ($code -ne 0 -and $code -ne 3010) {
+    & dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+    $a = $LASTEXITCODE
+    & dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+    $b = $LASTEXITCODE
+    if (($a -eq 0 -or $a -eq 3010) -and ($b -eq 0 -or $b -eq 3010)) { $code = 3010 } else { $code = [Math]::Max($a, $b) }
+  }
+  exit $code
+} catch { exit 2 }
+"""
+APPROVE_WSL = ("Eko-DT needs Windows' WSL 2 (a built-in Windows feature) for its private AI environment. Windows will ask for administrator approval once and may need to "
+               "restart. Nothing else on this PC is changed. Continue?")
+APPROVE_DISTRO = (f"Eko-DT will create its own private Linux environment named {DISTRO} for the AI service (about 350 MB to download, about 6 GB on disk), install Docker Engine "
+                  "in it and download the AI model (about 2.5 GB). Your own WSL distributions, Docker Desktop and any Ollama on this PC are not used or changed. Continue?")
+
+
+@dataclass
+class WindowsState:
+    virtualization: Optional[bool] = None          # None: could not be read (never reported as off)
+    ram: Optional[int] = None
+    free: int = 0
+    wsl_ok: bool = False
+    wsl_version: Optional[tuple] = None
+    distros: list = field(default_factory=list)
+
+    @property
+    def has_distro(self) -> bool:
+        return DISTRO in self.distros
+
+
+def clean(text: str) -> str:
+    """wsl.exe may answer in UTF-16 (NULs between letters) or with a BOM when WSL_UTF8 is not honoured."""
+    return (text or "").replace("\x00", "").replace("ï»¿", "")
+
+
+class Strategy:
+    name = "windows-wsl"
+
+    # â”€â”€ wsl.exe â”€â”€
+    def wsl(self, ctx: Context, args: list, *, root: bool = False, distro: bool = True, timeout: float = 120, stdin: Optional[str] = None) -> Result:
+        cmd = ["wsl.exe"] + (["-d", DISTRO] if distro else []) + (["-u", "root"] if root and distro else []) + [str(a) for a in args]
+        env = dict(ctx.env)
+        env["WSL_UTF8"] = "1"
+        ctx.rep.debug("wsl: " + " ".join(cmd[1:]))
+        try:
+            got = ctx.run(cmd, timeout=timeout, env=env, stdin=stdin)
+        except subprocess.TimeoutExpired:
+            raise SetupError("Windows' WSL did not respond in time. Restart the computer and start Eko-DT again; if it keeps failing, see the diagnostic log.") from None
+        except OSError:
+            return Result(1, "", "wsl.exe could not be run")
+        return Result(got.returncode, clean(got.stdout), clean(got.stderr))
+
+    def elevated(self, ctx: Context, script: str) -> int:
+        """Runs the script as administrator (one UAC prompt). 1223 when the prompt was declined."""
+        fd, path = tempfile.mkstemp(suffix=".ps1", prefix="eko-dt-setup-")
+        with os.fdopen(fd, "w", encoding="utf-8-sig") as f:
+            f.write(script)
+        try:
+            outer = ("try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
+                     "-ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('\"' + $env:EKO_ELEVATED_SCRIPT + '\"')); exit $p.ExitCode } catch { exit 1223 }")
+            done = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", outer], timeout=3600, env=dict(ctx.env, EKO_ELEVATED_SCRIPT=path), stdin=None)
+            return done.returncode
+        except (OSError, subprocess.SubprocessError):
+            return 2
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    # â”€â”€ read-only inspection (also used by `doctor` and the real-machine test plan) â”€â”€
+    def free_bytes(self, path: str) -> int:
+        probe = path
+        while probe and not os.path.exists(probe):
+            parent = os.path.dirname(probe)
+            if parent == probe:
+                break
+            probe = parent
+        try:
+            return shutil.disk_usage(probe or ".").free
+        except OSError:
+            return 1 << 62
+
+    def inspect(self, ctx: Context) -> WindowsState:
+        s = WindowsState(free=self.free_bytes(ctx.data_dir))
+        got = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", CIM], timeout=60, env=None, stdin=None)
+        parts = (got.stdout or "").strip().split("|") if got.returncode == 0 else []
+        if len(parts) == 3:
+            s.virtualization = True if "True" in parts[:2] else (False if parts[0] == "False" and parts[1] == "False" else None)
+            s.ram = int(parts[2]) if parts[2].isdigit() else None
+        status = self.wsl(ctx, ["--status"], distro=False, timeout=60)
+        version = self.wsl(ctx, ["--version"], distro=False, timeout=60)
+        m = re.search(r"(\d+)\.(\d+)\.(\d+)", version.stdout) if version.returncode == 0 else None
+        s.wsl_version = tuple(int(x) for x in m.groups()) if m else None
+        s.wsl_ok = status.returncode == 0 and bool(self.wsl(ctx, ["--list", "--quiet"], distro=False, timeout=60).returncode == 0)
+        if s.wsl_ok:
+            s.distros = [l.strip() for l in self.wsl(ctx, ["--list", "--quiet"], distro=False, timeout=60).stdout.splitlines() if l.strip()]
+        return s
+
+    # â”€â”€ the steps â”€â”€
+    def check_prerequisites(self, ctx: Context, s: WindowsState) -> None:
+        if s.virtualization is False:
+            raise SetupError(VIRT_TEXT)
+        if s.ram is not None and s.ram < MIN_RAM:
+            raise SetupError(f"This PC has {s.ram / GIB:.1f} GB of memory; the AI environment needs at least 8 GB. Nothing was installed.")
+        if s.free < MIN_FREE:
+            raise SetupError(f"There is not enough free disk space ({s.free / GIB:.0f} GB): about {MIN_FREE // GIB} GB are needed for the AI environment and the model. Nothing was installed.")
+
+    def install_wsl(self, ctx: Context) -> None:
+        if not ctx.approve(APPROVE_WSL):
+            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed. Start Eko-DT again when you are ready.")
+        ctx.rep.user(C.MSG_INSTALLING)
+        code = self.elevated(ctx, ELEVATED_WSL)
+        ctx.rep.info(f"WSL installation exit code {code}")
+        if code == 1223:
+            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed.")
+        if code not in (0, 3010):
+            raise SetupError(f"Installing WSL 2 stopped (code {code}). Details are in the diagnostic log. Ask IT to enable 'Windows Subsystem for Linux' and 'Virtual Machine Platform'.")
+        if code == 3010 or not self.inspect(ctx).wsl_ok:
+            raise RestartRequired("WSL 2 was installed and Windows must restart to finish.")
+
+    def update_wsl_if_needed(self, ctx: Context) -> None:
+        """After a restart on an older Windows 10 the WSL package may still be missing: `wsl --update` needs no administrator rights."""
+        self.wsl(ctx, ["--update"], distro=False, timeout=900)
+
+    def create_distro(self, ctx: Context) -> None:
+        if not ctx.approve(APPROVE_DISTRO):
+            raise ApprovalDeclined(f"Nothing was installed: the private Linux environment {DISTRO} was not created. Start Eko-DT again when you are ready.")
+        arch = "windows-x86_64" if ctx.platform.arch == "x86_64" else "windows-arm64"
+        pin = pin_for("ubuntu-rootfs", arch)
+        ctx.rep.user(C.MSG_INSTALLING)
+        rootfs = ctx.downloader(pin, os.path.join(ctx.data_dir, "downloads", "ubuntu-rootfs.tar.gz"), ctx.rep, label="the Ubuntu image")
+        where = os.path.join(ctx.data_dir, "wsl", DISTRO)
+        os.makedirs(where, exist_ok=True)
+        got = self.wsl(ctx, ["--import", DISTRO, where, rootfs, "--version", "2"], distro=False, timeout=1800)
+        if got.returncode != 0:
+            ctx.rep.error("wsl --import failed: " + (got.stderr or got.stdout).strip()[-600:])
+            raise SetupError(f"The private Linux environment could not be created. If WSL 2 was just installed, restart Windows and start Eko-DT again; details are in the diagnostic log.")
+        try:
+            os.remove(rootfs)                                   # the image is in the distro now
+        except OSError:
+            pass
+        self.write_wsl_conf(ctx)
+        self.wsl(ctx, ["--terminate", DISTRO], distro=False)    # so that systemd starts at the next use
+
+    def write_wsl_conf(self, ctx: Context) -> None:
+        got = self.wsl(ctx, ["--exec", "sh", "-c", "cat > /etc/wsl.conf"], root=True, stdin=WSL_CONF)
+        if got.returncode != 0:
+            raise SetupError(f"The private Linux environment could not be configured ({got.stderr.strip()[-200:]}). See the diagnostic log.")
+
+    def pid1_is_systemd(self, ctx: Context) -> bool:
+        return self.wsl(ctx, ["--exec", "cat", "/proc/1/comm"], root=True).stdout.strip() == "systemd"
+
+    def ensure_systemd(self, ctx: Context) -> bool:
+        """True when systemd runs the distro. Microsoft's page lists the [boot] settings as Windows 11 only while the Store WSL supports systemd on Windows 10 in practice: if it does not
+        run here, that is not an error: Docker's daemon is then started directly (dockerd as the process that also keeps the distro alive)."""
+        if self.pid1_is_systemd(ctx):
+            return True
+        self.write_wsl_conf(ctx)
+        self.wsl(ctx, ["--terminate", DISTRO], distro=False)
+        ok = self.pid1_is_systemd(ctx)
+        ctx.rep.info(f"systemd in {DISTRO}: {'running' if ok else 'not available, dockerd will be started directly'}")
+        return ok
+
+    def docker_installed(self, ctx: Context) -> bool:
+        return self.wsl(ctx, ["--exec", "docker", "--version"], root=True).returncode == 0
+
+    def docker_active(self, ctx: Context) -> bool:
+        """The daemon answers (works with or without systemd)."""
+        return self.wsl(ctx, ["--exec", "docker", "info"], root=True, timeout=30).returncode == 0
+
+    def start_dockerd(self, ctx: Context) -> None:
+        """No systemd: run dockerd itself in a detached wsl.exe. It is a process of the distro, so it also keeps the distro running; its output goes to /var/log/dockerd.log."""
+        flags = 0x8 | 0x200 | 0x08000000
+        ctx.popen(["wsl.exe", "-d", DISTRO, "-u", "root", "--exec", "sh", "-c", "exec dockerd > /var/log/dockerd.log 2>&1"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
+
+    def ensure_docker_engine(self, ctx: Context, systemd: bool = True) -> None:
+        if not self.docker_installed(ctx):
+            ctx.rep.user(C.MSG_INSTALLING)
+            proxy = [f"{k}={v}" for k, v in sorted(ctx.env.items()) if k in C.PROXY_VARS and v]
+            got = self.wsl(ctx, ["--exec"] + (["env"] + proxy if proxy else []) + ["sh", "-s"], root=True, stdin=ubuntu_install_script(upgrade=True, systemd=systemd), timeout=3600)
+            ctx.rep.info("docker install script: " + (got.stdout + got.stderr).strip()[-1200:])
+            if got.returncode == 22:
+                raise SetupError("Docker's signing key could not be verified, so Docker Engine was not installed. Nothing was changed outside the private Linux environment.")
+            if got.returncode != 0:
+                raise SetupError("Docker Engine could not be installed in the private Linux environment. Check the internet connection and the proxy settings, then start Eko-DT again; "
+                                 "details are in the diagnostic log.")
+        if not self.docker_active(ctx):
+            if systemd:
+                self.wsl(ctx, ["--exec", "systemctl", "start", "docker"], root=True, timeout=120)
+            else:
+                self.start_dockerd(ctx)
+        deadline = time.monotonic() + 60
+        while not self.docker_active(ctx):
+            if time.monotonic() > deadline:
+                raise SetupError("Docker Engine did not start in the private Linux environment. Restart the computer and start Eko-DT again; see the diagnostic log.")
+            time.sleep(1.0)
+
+    def keepalive_running(self, ctx: Context) -> bool:
+        return self.wsl(ctx, ["--exec", "pgrep", "-f", " ".join(KEEPALIVE)], root=True).returncode == 0
+
+    def ensure_keepalive(self, ctx: Context) -> None:
+        """WSL stops a distro that has nothing running, and its Docker daemon with it: one quiet background process keeps it up until the user signs out."""
+        if self.keepalive_running(ctx):
+            return
+        flags = 0x8 | 0x200 | 0x08000000                     # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+        ctx.popen(["wsl.exe", "-d", DISTRO, "-u", "root", "--exec"] + KEEPALIVE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
+        deadline = time.monotonic() + 15
+        while not self.keepalive_running(ctx) and time.monotonic() < deadline:
+            time.sleep(0.5)
+
+    def prepare(self, ctx: Context) -> list:
+        state = self.inspect(ctx)
+        self.check_prerequisites(ctx, state)
+        if not state.wsl_ok:
+            self.update_wsl_if_needed(ctx)                     # (a restart may have just completed an installation)
+            state = self.inspect(ctx)
+        if not state.wsl_ok:
+            self.install_wsl(ctx)
+            state = self.inspect(ctx)
+        if not state.has_distro:
+            self.create_distro(ctx)
+        ctx.state.mark_done("platform-wsl", DISTRO)
+        systemd = self.ensure_systemd(ctx)
+        ctx.state.mark_done("systemd", "yes" if systemd else "no")
+        self.ensure_docker_engine(ctx, systemd)
+        if systemd:
+            self.ensure_keepalive(ctx)                         # (without systemd the dockerd process is the keep-alive)
+        return list(PREFIX)
+
+    def verify_endpoint(self, ctx: Context) -> None:
+        """Who owns 127.0.0.1:11435 on Windows? WSL's localhost forwarding does (a wsl* process). If another program (Docker Desktop's backend, an Ollama) holds the port, Windows
+        reaches THAT program, not our container, so the setup stops instead of using it. Anything else is only logged (the owner's name is verified on a real PC)."""
+        got = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", OWNER.format(port=C.HOST_PORT)], timeout=30, env=None, stdin=None)
+        names = sorted({l.strip() for l in (got.stdout or "").splitlines() if l.strip()}) if got.returncode == 0 else []
+        ctx.rep.info(f"owner of {C.HOST}:{C.HOST_PORT} on Windows: {names or 'not readable'}")
+        foreign = [n for n in names if n.lower().startswith(FOREIGN_OWNERS)]
+        if foreign:
+            raise PortConflict(f"Port {C.HOST_PORT} on this computer belongs to {', '.join(foreign)}, not to Eko-DT's container, so Windows would talk to that program. Eko-DT will not use it. "
+                               f"Close it (or stop its container), then start Eko-DT again.")
+
+    def hint_unreachable(self, ctx: Context) -> str:
+        """Why Windows may not reach the container: WSL's localhost forwarding switched off in %USERPROFILE%\\.wslconfig."""
+        try:
+            with open(os.path.join(ctx.env.get("USERPROFILE") or os.path.expanduser("~"), ".wslconfig"), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            text = ""
+        if re.search(r"(?im)^\s*localhostForwarding\s*=\s*false", text):
+            return "Your .wslconfig turns off WSL's localhost forwarding (localhostForwarding=false), which Windows needs to reach the AI service. Remove that line, run 'wsl --shutdown' and start Eko-DT again."
+        return "Windows could not reach the AI service inside WSL through localhost; check .wslconfig and VPN software that changes WSL networking."

@@ -497,7 +497,8 @@ class StartViewerTests(unittest.TestCase):
     def test_a_development_checkout_runs_the_setup(self):
         run, printed, backend = self.run_prepare(bat=False)
         run.assert_called_once()
-        self.assertEqual(run.call_args.args[0][1], os.path.join(backend, "local_ai_setup.py"))
+        self.assertEqual(run.call_args.args[0][1:], ["-m", "local_ai.cli", "setup"], "the new automatic setup, never the legacy Docker Desktop one")
+        self.assertEqual(run.call_args.kwargs["cwd"], backend)
         printed.assert_not_called()
 
     def test_an_export_or_installation_does_not_run_it_twice(self):

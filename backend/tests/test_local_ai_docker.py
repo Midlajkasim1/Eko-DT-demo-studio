@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 
 import config_overlay as co  # noqa: E402
 import eko_chat_llm as llm  # noqa: E402
+from local_ai import constants as managed  # noqa: E402
 import local_ai_docker as ld  # noqa: E402
 import local_ai_setup as las  # noqa: E402
 from ai_support import CONFIG, MODEL, IMAGE, DockerBase, FakeDocker, FakeOllama, write_package  # noqa: E402
@@ -212,8 +213,12 @@ class DockerOnlyTests(DockerBase):
         self.write_local(data)
 
     def backend_chat(self, env=None):
-        """chat as the backend sees it: config.json with config.local.json laid over it (main.py), then the provider/endpoint the chat client is built from."""
-        return llm.effective(self.config()["chat"], env or {})
+        """chat as the backend sees it: config.json with config.local.json laid over it (main.py), then the provider/endpoint the chat client is built from.
+        The backend only accepts the managed endpoint (127.0.0.1:11435); this legacy path's fake container is on a random port, so that port stands in for 11435 here
+        (the legacy Docker Desktop path, and these tests, stay until its retirement is approved)."""
+        port = self.docker.container["port"] if self.docker.container else managed.HOST_PORT
+        with mock.patch.object(managed, "HOST_PORT", port):
+            return llm.effective(self.config()["chat"], env or {})
 
     def layout(self, kind):
         """Files beside backend/ in each layout (the package itself is written by write_package)."""

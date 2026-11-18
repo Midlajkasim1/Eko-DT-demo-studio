@@ -34,6 +34,7 @@ from typing import Any, Callable, Optional, Protocol
 
 import httpx
 import eko_chat_analytics as an
+from local_ai import constants as managed_ai
 import eko_chat_periods as periods
 import eko_chat_docs as docs_mod
 import eko_chat_capabilities as caps
@@ -2005,6 +2006,8 @@ class OpenAICompatibleAdapter:
         model = str(cfg.get("model") or "").strip()
         if not re.match(r"^https?://", base) or not model:
             raise ValueError("chat.base_url (http or https) and chat.model must be set.")
+        if managed_ai.is_native_ollama(base):
+            raise ValueError("chat.base_url is the native Ollama of this computer (port 11434), which Eko-DT never uses. Use Eko-DT's own AI service or another server.")
         self.base_url = base
         self.model = model
         env_name = str(cfg.get("api_key_env") or DEFAULT_API_KEY_ENV)
