@@ -282,7 +282,7 @@ test('an export only READS the project folder: it creates no folder or file ther
   assert.deepEqual(created, [], 'nothing was created in the project folder')
 })
 
-// ── moved from the legacy specs (startViewerBat.test.mjs and the removed distributionEndpoint.test.mjs): what is still true of the export ──
+// ── moved from the removed legacy specs (startViewerBat.test.mjs, distributionEndpoint.test.mjs): what is still true of the export ──
 
 test('every file of the setup package is exported, and config.json opts in to the setup without overriding an administrator', () => {
   for (const f of fs.readdirSync(path.join(root, 'backend', 'local_ai')).filter(n => /\.(py|txt|sh|ps1)$/.test(n))) assert.ok(A.BACKEND_EXPORT_FILES.includes('local_ai/' + f), `local_ai/${f} is exported`)
@@ -331,18 +331,30 @@ test('the Export with FIN Backend store action downloads the lightweight ZIP, an
   }
 })
 
-test('the old dev-only distribution endpoint and its client are gone: no file, no plugin, no route, no package script', () => {
-  for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs']) {
+test('the old dev-only distribution endpoint, its client and the old generated BAT are gone: no file, no plugin, no route, no package script', () => {
+  for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs', 'src/lib/startViewerBat.ts', 'spec/startViewerBat.test.mjs']) {
     assert.ok(!fs.existsSync(path.join(root, gone)), `${gone} is removed`)
   }
   const vite = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8')
   assert.ok(!/distributionEndpoint|__eko/.test(vite), 'vite.config.ts registers no distribution endpoint')
   assert.match(vite, /exportAssetsPlugin\(\)/, 'while the plugin that publishes export-assets.json is still registered')
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  assert.ok(!JSON.stringify(pkg.scripts).includes('distributionEndpoint'), 'no package script runs its spec')
+  assert.ok(!/distributionEndpoint|startViewerBat/.test(JSON.stringify(pkg.scripts)), 'no package script runs a removed spec')
   assert.match(pkg.scripts['test:export-distribution'], /lightDistribution\.test\.mjs/)
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' || e.name === '__pycache__' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)])
   const offenders = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'scripts')), path.join(root, 'vite.config.ts')]
     .filter(f => /\.(ts|tsx|mjs|js|py)$/.test(f)).filter(f => /\/__eko\/|build-distribution|distribution-status/.test(fs.readFileSync(f, 'utf8')))
   assert.deepEqual(offenders.map(f => path.relative(root, f)), [], 'no source names the removed routes')
+})
+
+test('the old BAT generator left no trace in the source, and the three current launchers are what the export ships', () => {
+  const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' || e.name === '__pycache__' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)])
+  const offenders = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'scripts')), path.join(root, 'vite.config.ts')]
+    .filter(f => /\.(ts|tsx|mjs|js)$/.test(f)).filter(f => /startViewerWindowsBat|LOCAL_AI_HELPER/.test(fs.readFileSync(f, 'utf8')))
+  assert.deepEqual(offenders.map(f => path.relative(root, f)), [], 'nothing refers to the generator\'s exports')
+  for (const launcher of ['Start_Viewer_Windows.bat', 'Start_Viewer_Mac.command', 'Start_Viewer_Linux.sh']) {
+    assert.ok(fs.existsSync(path.join(root, 'launchers', launcher)), `launchers/${launcher} exists`)
+    assert.ok(A.DISTRIBUTION_ROOT_FILES.includes(launcher), `${launcher} is in the export list`)
+    assert.ok(typeof assets.root[launcher]?.text === 'string' && assets.root[launcher].text.length > 200, `${launcher} is in the published assets`)
+  }
 })

@@ -34,6 +34,9 @@ WSL_CONF = "[boot]\nsystemd=true\n\n[interop]\nenabled=false\nappendWindowsPath=
 VIRT_TEXT = "Hardware virtualization is turned off on this PC and WSL 2 needs it. Ask IT to turn on Intel VT-x / AMD-V in the BIOS/UEFI settings, then start Eko-DT again."
 CIM = ('$c = Get-CimInstance Win32_ComputerSystem; $p = Get-CimInstance Win32_Processor | Select-Object -First 1; '
        '"$($c.HypervisorPresent)|$($p.VirtualizationFirmwareEnabled)|$($c.TotalPhysicalMemory)"')
+MEMORY = '$o = Get-CimInstance Win32_OperatingSystem; "$($o.FreePhysicalMemory)|$($o.TotalVisibleMemorySize)"'          # both in KB; read-only
+NO_RESOURCES = "ERROR_NO_SYSTEM_RESOURCES"             # what WSL says when Windows cannot give its virtual machine the resources it asks for
+WSL_SERVICE_ERROR = re.compile(r"Error code:\s*Wsl/|Wsl/Service/")           # WSL's OWN failure (it could not run the command at all), as opposed to the command's own answer
 OWNER = ("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object "
          "{{ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}")
 FOREIGN_OWNERS = ("com.docker", "docker", "vpnkit", "ollama")      # programs that must never be mistaken for Eko-DT's container
@@ -78,6 +81,7 @@ def clean(text: str) -> str:
 
 class Strategy:
     name = "windows-wsl"
+    mem: Optional[tuple] = None          # (available, total) bytes as last read by report_memory, for the messages
 
     # â”€â”€ wsl.exe â”€â”€
     def wsl(self, ctx: Context, args: list, *, root: bool = False, distro: bool = True, timeout: float = 120, stdin: Optional[str] = None) -> Result:
@@ -91,7 +95,33 @@ class Strategy:
             raise SetupError("Windows' WSL did not respond in time. Restart the computer and start Eko-DT again; if it keeps failing, see the diagnostic log.") from None
         except OSError:
             return Result(1, "", "wsl.exe could not be run")
-        return Result(got.returncode, clean(got.stdout), clean(got.stderr))
+        result = Result(got.returncode, clean(got.stdout), clean(got.stderr))
+        self.guard(ctx, result, in_distro=distro)
+        return result
+
+    def guard(self, ctx: Context, got: Result, in_distro: bool) -> None:
+        """WSL's own failure to start (its virtual machine, or the distro) is not the answer of the command that was run, so it must never be read as "no systemd", "Docker is not
+        installed" or the like. It stops the setup with the real reason, and WSL's original message goes to the log. Windows without enough free resources
+        (ERROR_NO_SYSTEM_RESOURCES) gets its own clear message."""
+        if got.returncode == 0:
+            return
+        text = (got.stdout + "\n" + got.stderr).strip()
+        if NO_RESOURCES in text:
+            ctx.rep.error("WSL could not start its virtual machine; WSL's own message: " + text[-1200:])
+            raise SetupError(self.no_resources_message())
+        if in_distro and WSL_SERVICE_ERROR.search(text):
+            ctx.rep.error("WSL could not run a command in the private Linux environment; WSL's own message: " + text[-1200:])
+            raise SetupError(self.start_failed_message(text))
+
+    def no_resources_message(self) -> str:
+        note = f" Windows reports about {self.mem[0] / GIB:.1f} GB of memory available right now." if self.mem else ""
+        return ("Windows does not have enough free resources right now to start the private Linux environment (WSL reported ERROR_NO_SYSTEM_RESOURCES)." + note
+                + " Nothing else was changed. Close programs you do not need, such as web browsers, and start Eko-DT again.")
+
+    def start_failed_message(self, text: str) -> str:
+        first = next((l.strip() for l in (text or "").splitlines() if l.strip()), "WSL gave no details")
+        return (f"Windows' WSL could not start the private Linux environment ({first[:160]}). Nothing else was changed. Restart the computer and start Eko-DT again; "
+                "if it keeps failing, see the diagnostic log.")
 
     def elevated(self, ctx: Context, script: str) -> int:
         """Runs the script as administrator (one UAC prompt). 1223 when the prompt was declined."""
@@ -189,10 +219,20 @@ class Strategy:
     def write_wsl_conf(self, ctx: Context) -> None:
         got = self.wsl(ctx, ["--exec", "sh", "-c", "cat > /etc/wsl.conf"], root=True, stdin=WSL_CONF)
         if got.returncode != 0:
-            raise SetupError(f"The private Linux environment could not be configured ({got.stderr.strip()[-200:]}). See the diagnostic log.")
+            ctx.rep.error("writing /etc/wsl.conf failed: " + (got.stdout + got.stderr).strip()[-600:])
+            raise SetupError(f"The private Linux environment could not be configured ({((got.stderr or got.stdout).strip() or 'no details')[:200]}). See the diagnostic log.")
+
+    def pid1_comm(self, ctx: Context) -> str:
+        """What runs as PID 1 in the distro. A query that did not work says nothing about systemd, so it is an error here, never "not systemd"."""
+        got = self.wsl(ctx, ["--exec", "cat", "/proc/1/comm"], root=True)
+        comm = got.stdout.strip()
+        if got.returncode != 0 or not comm:
+            ctx.rep.error(f"PID 1 of {DISTRO} could not be read (exit {got.returncode}): " + (got.stdout + got.stderr).strip()[-600:])
+            raise SetupError(self.start_failed_message(got.stdout + "\n" + got.stderr))
+        return comm
 
     def pid1_is_systemd(self, ctx: Context) -> bool:
-        return self.wsl(ctx, ["--exec", "cat", "/proc/1/comm"], root=True).stdout.strip() == "systemd"
+        return self.pid1_comm(ctx) == "systemd"
 
     def ensure_systemd(self, ctx: Context) -> bool:
         """True when systemd runs the distro. Microsoft's page lists the [boot] settings as Windows 11 only while the Store WSL supports systemd on Windows 10 in practice: if it does not
@@ -253,6 +293,46 @@ class Strategy:
         while not self.keepalive_running(ctx) and time.monotonic() < deadline:
             time.sleep(0.5)
 
+    # ── available memory: a diagnostic only (nothing is closed, changed or required) ──
+    def memory_status(self, ctx: Context) -> Optional[tuple]:
+        """(available, total) physical memory in bytes, read from Windows, or None."""
+        got = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", MEMORY], timeout=30, env=None, stdin=None)
+        parts = [p.strip() for p in (got.stdout or "").strip().split("|")] if got.returncode == 0 else []
+        return (int(parts[0]) * 1024, int(parts[1]) * 1024) if len(parts) == 2 and all(p.isdigit() for p in parts) else None
+
+    def wsl_memory_limit(self, ctx: Context, total: int) -> int:
+        """What WSL's virtual machine may use: `memory=` in %USERPROFILE%\\.wslconfig when it is set (read only), else WSL's own default, half of this PC's memory."""
+        try:
+            with open(os.path.join(ctx.env.get("USERPROFILE") or os.path.expanduser("~"), ".wslconfig"), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            text = ""
+        m = re.search(r"(?im)^\s*memory\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(GB|MB|G|M)?\s*$", text)
+        if m:
+            return int(float(m.group(1)) * (GIB if (m.group(2) or "GB").upper().startswith("G") else 1024 ** 2))
+        return total // 2
+
+    def report_memory(self, ctx: Context) -> None:
+        """Logs the available memory before WSL is started and, when the distro is not running yet and less is available than WSL's virtual machine may use, adds a warning to the log.
+        There is no minimum of Eko-DT's own: the figure compared with is WSL's own limit. It only informs, and only in setup.log unless EKO_DT_SHOW_MEMORY_WARNING=1 puts it on the screen
+        too; the start is attempted anyway, and a start that really fails is always reported on the screen (guard)."""
+        mem = self.mem = self.memory_status(ctx)
+        if mem is None:
+            ctx.rep.info("memory: available memory could not be read")
+            return
+        free, total = mem
+        limit = self.wsl_memory_limit(ctx, total)
+        listed = self.wsl(ctx, ["--list", "--running", "--quiet"], distro=False, timeout=60)
+        running = listed.returncode == 0 and DISTRO in [l.strip() for l in listed.stdout.splitlines()]
+        ctx.rep.info(f"memory: {free / GIB:.1f} GB available of {total / GIB:.1f} GB; WSL's virtual machine may use up to {limit / GIB:.1f} GB; {DISTRO} is "
+                     f"{'already running' if running else 'not running'}")
+        if not running and free < limit:
+            note = (f"Windows reports {free / GIB:.1f} GB of memory available, and the private Linux environment may use up to {limit / GIB:.1f} GB while it runs. If it does not "
+                    "start, close programs you do not need (for example web browsers) and start Eko-DT again.")
+            ctx.rep.warn(note)
+            if ctx.env.get("EKO_DT_SHOW_MEMORY_WARNING") == "1":
+                ctx.rep.say(note)
+
     def prepare(self, ctx: Context) -> list:
         state = self.inspect(ctx)
         self.check_prerequisites(ctx, state)
@@ -262,6 +342,7 @@ class Strategy:
         if not state.wsl_ok:
             self.install_wsl(ctx)
             state = self.inspect(ctx)
+        self.report_memory(ctx)                                # (before anything starts WSL's virtual machine)
         if not state.has_distro:
             self.create_distro(ctx)
         ctx.state.mark_done("platform-wsl", DISTRO)

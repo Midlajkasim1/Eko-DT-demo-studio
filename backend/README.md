@@ -327,7 +327,7 @@ and nothing large is downloaded twice; progress is in `<data>/setup-state.json`)
 5. if anything fails, a saved endpoint that is not the managed one (for example a native `127.0.0.1:11434` kept by an earlier build) is switched to `provider: "rules"` in `config.local.json`, only that
    key, so the backend cannot use it; the next start sets it up again.
 
-Every failure is a plain sentence on screen; the diagnostic log is `<data>/logs/setup.log` (commands and results, passwords in proxy addresses hidden). When a proxy is configured, the setup adds
+Every failure is a plain sentence on screen; the diagnostic log is `<data>/logs/setup.log` (commands and results, passwords in proxy addresses hidden). On Windows the setup also logs the available memory before it starts WSL (a warning line in the log when less is available than WSL's virtual machine may use, on the screen only with `EKO_DT_SHOW_MEMORY_WARNING=1`; it changes no memory setting and closes nothing). When WSL itself cannot start, for example `ERROR_NO_SYSTEM_RESOURCES` because Windows is short of free resources, the setup says so, keeps WSL's own message in the log, and neither reconfigures nor installs anything because of it. When a proxy is configured, the setup adds
 `127.0.0.1,localhost` to `NO_PROXY` for the backend only. To keep the assistant off on a machine, put `{"chat": {"local_ai": "off"}}` in `config.local.json` (or set `LLM_ENABLED=false`).
 `EKO_DT_ASSUME_YES=1` answers the consent prompts for an unattended install. (`EKO_SKIP_LOCAL_AI=1` only stops `backend/start_viewer.py` from running the setup in a development checkout; it does
 not skip the launchers' setup.)

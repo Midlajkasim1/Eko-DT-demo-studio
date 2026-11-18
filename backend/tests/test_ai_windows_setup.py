@@ -2,6 +2,7 @@
 the Ubuntu image work on a real PC (docs/windows-real-test-plan.md is for that). The fake starts with what the owner's PC has: a user distro `Ubuntu` and `docker-desktop`."""
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,10 @@ class FakeWindows:
         self.docker_installed, self.docker_active, self.install_rc = False, False, 0
         self.keepalive = False
         self.owners = "wslrelay\n"                              # who listens on 11435 on Windows (None: not readable)
+        self.memory = f"{12 * 1024 * 1024}|{16 * 1024 * 1024}"   # Windows' FreePhysicalMemory|TotalVisibleMemorySize in KB: 12 GB free of 16 (None: not readable)
+        self.running = []                                       # distros WSL reports as running
+        self.vm_error = None                                    # WSL's own failure text: every in-distro command (and an import) fails with it, like a VM that cannot start
+        self.pid1_override = None                               # (returncode, stdout, stderr) for the PID 1 query, e.g. a silent failure
         self.import_rc = 0
         self.utf16 = False
         self.log, self.stdins, self.imports, self.conf = [], [], [], None
@@ -56,6 +61,9 @@ class FakeWindows:
         exe = os.path.basename(cmd[0]).lower()
         if exe == "powershell.exe":
             script = cmd[-1]
+            if "Win32_OperatingSystem" in script:
+                assert not re.search(r"Set-|Stop-|Remove-|Start-|Restart-|Clear-|Invoke-|wsl|shutdown", script), "the memory query only reads"
+                return Result(0, self.memory) if self.memory is not None else Result(1, "", "cim failed")
             if "Get-CimInstance" in script:
                 return Result(0, self.cim) if self.cim else Result(1, "", "cim failed")
             if "RunAs" in script:
@@ -74,12 +82,16 @@ class FakeWindows:
             return Result(0 if self.wsl_installed else 1, self.out("Default Version: 2") if self.wsl_installed else "", "")
         if a[0] == "--version":
             return Result(0, self.out("WSL version: 2.4.12.0\nKernel version: 5.15") , "") if self.wsl_installed else Result(1, "", "")
+        if a[:3] == ["--list", "--running", "--quiet"]:
+            return Result(0, self.out("\r\n".join(self.running) + "\r\n")) if self.wsl_installed else Result(1)
         if a[:2] == ["--list", "--quiet"]:
             return Result(0, self.out("\r\n".join(self.distros) + "\r\n")) if self.wsl_installed else Result(1)
         if a[0] == "--update":
             if self.update_installs:
                 self.wsl_installed = True
             return Result(0)
+        if a[0] == "--import" and self.vm_error:
+            return Result(-1, self.out(self.vm_error), "")
         if a[0] == "--import":
             self.imports.append(a[1:])
             if self.import_rc:
@@ -92,11 +104,15 @@ class FakeWindows:
             return Result(0)
         assert a[0] == "-d", f"an unknown wsl command: {a}"
         assert a[1] == C.WSL_DISTRO, f"a command aimed at a distro that is not Eko-DT's: {a}"
+        if self.vm_error:                                        # WSL could not start its virtual machine: it answers on stdout, with a failing exit code, whatever was asked
+            return Result(-1, self.out(self.vm_error), "")
         rest = a[2:]
         if rest[:2] == ["-u", "root"]:
             rest = rest[2:]
         assert rest[0] == "--exec", f"every in-distro command must use --exec (no shell): {a}"
         rest = rest[1:]
+        if rest[:2] == ["cat", "/proc/1/comm"] and self.pid1_override is not None:
+            return Result(*self.pid1_override)
         if rest[:2] == ["cat", "/proc/1/comm"]:
             return Result(0, "systemd\n" if self.systemd else "init\n")
         if rest[0] == "sh" and rest[1] == "-c":
@@ -495,6 +511,241 @@ class EndToEndTests(Base):
         self.assertIn("11435", " ".join(self.said))
         self.assertEqual(self.fake.engine.ran("run"), [])
         self.assertEqual(self.fake.user_distro_touched(), [])
+
+
+NO_RES = ("Insufficient system resources exist to complete the requested service. \n"
+          "Error code: Wsl/Service/CreateInstance/CreateVm/HCS/ERROR_NO_SYSTEM_RESOURCES\n"
+          "If this error was unexpected, please consider searching for existing issues or filing a new issue at https://github.com/microsoft/WSL/issues.\n")
+OTHER_WSL_ERROR = "The WSL service could not do that.\nError code: Wsl/Service/CreateInstance/E_FAIL\n"
+
+
+class WslStartupFailureTests(Base):
+    """WSL could not start its virtual machine (seen for real: ERROR_NO_SYSTEM_RESOURCES on a PC with 3.5 GB of its 15 GB free). That says nothing about systemd, Docker or the
+    distro: it must be reported as what it is, WSL's original message must be in the log, and nothing may be reconfigured, installed or retried because of it."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake.distros.append("EkoDT-Ubuntu")
+        self.fake.vm_error = NO_RES
+
+    def log_text(self):
+        with open(os.path.join(self.data, "logs", "setup.log"), encoding="utf-8") as f:
+            return f.read()
+
+    def in_distro_commands(self):
+        return [c for c in self.wsl_commands() if c[:1] == ["-d"]]
+
+    def test_no_system_resources_stops_with_a_clear_message(self):
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        msg = str(raised.exception)
+        for part in ("does not have enough free resources right now", "private Linux environment", "ERROR_NO_SYSTEM_RESOURCES", "Close programs you do not need", "web browsers",
+                     "start Eko-DT again", "Nothing else was changed"):
+            self.assertIn(part, msg)
+        self.assertNotIn("could not be configured", msg)
+        self.assertNotIn("()", msg, "no empty parentheses where the reason should be")
+
+    def test_wsls_original_message_is_kept_in_the_log(self):
+        with self.assertRaises(SetupError):
+            self.prepare()
+        text = self.log_text()
+        self.assertIn("Wsl/Service/CreateInstance/CreateVm/HCS/ERROR_NO_SYSTEM_RESOURCES", text)
+        self.assertIn("Insufficient system resources exist", text)
+        self.assertIn("WSL could not start its virtual machine", text)
+
+    def test_the_message_names_the_available_memory_when_it_is_known_and_not_otherwise(self):
+        self.fake.memory = f"{4 * 1024 * 1024}|{16 * 1024 * 1024}"
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        self.assertIn("about 4.0 GB of memory available", str(raised.exception))
+        self.fake.memory = None
+        self.strategy = ws.Strategy()
+        self.strategy.free_bytes = lambda path: 100 * GIB
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        self.assertNotIn("of memory available", str(raised.exception))
+
+    def test_a_failed_start_is_not_read_as_missing_systemd_and_wsl_conf_is_never_rewritten(self):
+        self.fake.systemd = False
+        with self.assertRaises(SetupError):
+            self.prepare()
+        self.assertIsNone(self.fake.conf, "/etc/wsl.conf was not written")
+        self.assertEqual([c for c in self.wsl_commands() if "--terminate" in c or c[-2:] == ["sh", "-c"] or "sh" in c], [], "no reconfiguration, no restart of the distro")
+        self.assertEqual(self.fake.stdins, [], "nothing was installed")
+
+    def test_a_pid1_query_that_fails_silently_is_an_error_not_missing_systemd(self):
+        self.fake.vm_error = None
+        self.fake.systemd = False
+        for override in ((1, "", ""), (0, "", ""), (-1, "", "")):
+            self.fake.pid1_override = override
+            with self.assertRaises(SetupError) as raised:
+                self.strategy.ensure_systemd(self.ctx())
+            self.assertIn("could not start the private Linux environment", str(raised.exception))
+            self.assertIn("WSL gave no details", str(raised.exception))
+            self.assertIsNone(self.fake.conf, override)
+
+    def test_other_wsl_service_errors_are_a_clear_start_failure_and_not_missing_docker(self):
+        self.fake.vm_error = OTHER_WSL_ERROR
+        self.fake.systemd = True
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        self.assertIn("could not start the private Linux environment", str(raised.exception))
+        self.assertIn("The WSL service could not do that", str(raised.exception))
+        self.assertIn("Error code: Wsl/Service/CreateInstance/E_FAIL", self.log_text())
+        self.assertEqual((self.fake.stdins, self.fake.conf), ([], None))
+
+    def test_the_docker_and_keepalive_queries_do_not_turn_a_failed_start_into_a_missing_docker(self):
+        ctx = self.ctx()
+        for query in (self.strategy.docker_installed, self.strategy.docker_active, self.strategy.keepalive_running):
+            with self.assertRaises(SetupError):
+                query(ctx)
+        self.assertEqual(self.fake.stdins, [], "Docker is not installed because WSL would not start")
+
+    def test_a_failed_import_gives_the_same_clear_message_and_creates_nothing(self):
+        self.fake.distros = list(USER_DISTROS)
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        self.assertIn("does not have enough free resources", str(raised.exception))
+        self.assertEqual((self.fake.imports, self.fake.conf, self.fake.distros), ([], None, USER_DISTROS))
+        self.assertEqual(self.fake.user_distro_touched(), [])
+
+    def test_a_dockers_own_failure_is_still_just_that(self):
+        """Not every failing exit code is WSL's: Docker saying it cannot connect is an answer, and the setup goes on to start it."""
+        self.fake.vm_error = None
+        self.fake.systemd, self.fake.docker_installed, self.fake.docker_active = True, True, False
+        self.assertFalse(self.strategy.docker_active(self.ctx()))
+
+    def test_nothing_is_retried(self):
+        with self.assertRaises(SetupError):
+            self.prepare()
+        self.assertEqual(len(self.in_distro_commands()), 1, "one WSL start, then the setup stops")
+
+    def test_the_whole_run_ends_with_that_message_and_changes_nothing(self):
+        backend = os.path.join(self.tmp.name, "backend")
+        os.makedirs(backend)
+        json.dump(CONFIG, open(os.path.join(backend, "config.json"), "w"))
+        ollama = FakeOllama()
+        ollama.start()
+        self.addCleanup(ollama.stop)
+        engine = self.fake.engine
+        m = SetupManager(backend, WIN11, ws.Strategy(), env=self.env, run=self.fake, rep=self.rep, state=SetupState(os.path.join(self.data, "setup-state.json")), data_dir=self.data,
+                         approve=self.approve, docker_factory=lambda prefix: DockerManager(prefix, self.fake, self.rep, probe=engine.probe),
+                         ollama=OllamaManager(ollama.base, self.rep, sleep=lambda s: None), popen=self.fake.popen, downloader=self.downloader)
+        m.strategy.free_bytes = lambda p: 100 * GIB
+        self.assertEqual(m.run(), EXIT_FAILED)
+        self.assertIn("does not have enough free resources", " ".join(self.said))
+        self.assertFalse(os.path.exists(os.path.join(backend, "config.local.json")), "the assistant was not turned on")
+        self.assertEqual(engine.ran("run"), [], "no container was created")
+        self.assertEqual(self.fake.user_distro_touched(), [])
+
+
+class MemoryDiagnosticTests(Base):
+    """Available memory is reported before WSL is started; low memory gets a helpful warning. There is no minimum of Eko-DT's own: the figure compared with is WSL's own limit
+    (memory= in .wslconfig, else half of this PC's memory). Nothing is closed, terminated or changed, and the start is always attempted."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake.distros.append("EkoDT-Ubuntu")
+        self.fake.systemd, self.fake.docker_installed, self.fake.docker_active, self.fake.keepalive = True, True, True, True
+
+    def memory(self, free_gb, total_gb=16):
+        self.fake.memory = f"{int(free_gb * 1024 * 1024)}|{total_gb * 1024 * 1024}"
+
+    def log_lines(self):
+        path = os.path.join(self.data, "logs", "setup.log")
+        if not os.path.exists(path):
+            return []
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def warned(self):
+        """the low-memory warnings in setup.log"""
+        return [l for l in self.log_lines() if " WARNING " in l and "of memory available" in l]
+
+    def shown(self):
+        """the low-memory warnings on the screen"""
+        return [m for m in self.said if "of memory available" in m]
+
+    def test_the_available_memory_is_logged_before_wsl_is_started(self):
+        self.memory(4)
+        self.prepare()
+        lines = self.log_lines()
+        at = next(i for i, l in enumerate(lines) if "memory: 4.0 GB available of 16.0 GB; WSL's virtual machine may use up to 8.0 GB; EkoDT-Ubuntu is not running" in l)
+        first_start = next(i for i, l in enumerate(lines) if "wsl: -d EkoDT-Ubuntu" in l)
+        self.assertLess(at, first_start)
+
+    def test_low_memory_gives_a_helpful_warning_in_the_log_only_and_the_setup_still_goes_on(self):
+        self.memory(4)
+        self.assertEqual(self.prepare()[:3], ["wsl.exe", "-d", "EkoDT-Ubuntu"], "the start is attempted anyway")
+        warning = self.warned()
+        self.assertEqual(len(warning), 1)
+        for part in ("Windows reports 4.0 GB of memory available", "up to 8.0 GB", "close programs you do not need", "web browsers"):
+            self.assertIn(part, warning[0])
+        self.assertEqual(self.shown(), [], "nothing about memory is put on the screen by default")
+
+    def test_the_warning_is_put_on_the_screen_only_when_asked_for(self):
+        self.memory(4)
+        self.env["EKO_DT_SHOW_MEMORY_WARNING"] = "1"
+        self.prepare()
+        self.assertEqual((len(self.shown()), len(self.warned())), (1, 1), "on the screen and in the log")
+        self.said.clear()
+        self.env["EKO_DT_SHOW_MEMORY_WARNING"] = "0"
+        self.prepare()
+        self.assertEqual(self.shown(), [])
+
+    def test_a_start_that_really_fails_is_still_reported_on_the_screen_without_the_opt_in(self):
+        self.memory(4)
+        self.fake.vm_error = NO_RES
+        with self.assertRaises(SetupError) as raised:
+            self.prepare()
+        self.assertIn("does not have enough free resources", str(raised.exception))
+        self.assertEqual(self.shown(), [], "the preflight stays quiet; the failure itself is the message")
+
+    def test_no_minimum_of_our_own_even_a_tiny_amount_only_warns(self):
+        self.memory(0.5)
+        self.prepare()
+        self.assertEqual(len(self.warned()), 1)
+
+    def test_enough_memory_gives_no_warning(self):
+        self.memory(12)
+        self.prepare()
+        self.assertEqual(self.warned(), [])
+
+    def test_a_distro_that_is_already_running_gets_no_warning_but_is_logged(self):
+        self.memory(4)
+        self.fake.running = ["EkoDT-Ubuntu"]
+        self.prepare()
+        self.assertEqual(self.warned(), [])
+        self.assertTrue(any("EkoDT-Ubuntu is already running" in l for l in self.log_lines()))
+
+    def test_wslconfig_memory_is_the_limit_and_the_file_is_only_read(self):
+        path = os.path.join(self.tmp.name, ".wslconfig")
+        for text, warns in (("[wsl2]\nmemory=2GB\n", False), ("[wsl2]\nmemory=12GB\n", True), ("[wsl2]\nMemory = 3072MB\nswap=0\n", False)):
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            self.said.clear()
+            self.memory(4)
+            before = len(self.warned())
+            self.prepare()
+            self.assertEqual(len(self.warned()) > before, warns, text)
+            with open(path, encoding="utf-8", newline="") as f:
+                self.assertEqual(f.read(), text, "the .wslconfig is never modified")
+
+    def test_unreadable_memory_is_logged_and_never_blocks(self):
+        self.fake.memory = None
+        self.assertEqual(self.prepare()[:3], ["wsl.exe", "-d", "EkoDT-Ubuntu"])
+        self.assertTrue(any("available memory could not be read" in l for l in self.log_lines()))
+        self.assertEqual(self.warned(), [])
+
+    def test_the_diagnostic_closes_terminates_and_changes_nothing(self):
+        self.memory(0.5)
+        self.prepare()
+        every = [" ".join(c) for c in self.fake.log if c[0] != "POPEN"]
+        for forbidden in ("--shutdown", "--terminate", "taskkill", "Stop-Process", ".wslconfig", "pagefile", "memory="):
+            self.assertFalse([c for c in every if forbidden.lower() in c.lower() and "Win32_OperatingSystem" not in c], forbidden)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, ".wslconfig")), "no .wslconfig was created")
+        query = [c for c in self.fake.log if c[0].lower().endswith("powershell.exe") and "Win32_OperatingSystem" in c[-1]]
+        self.assertEqual(len(query), 1, "one read-only memory query")
 
 
 if __name__ == "__main__":
