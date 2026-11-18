@@ -38,6 +38,7 @@ import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { HeatmapSetup, ProjectApiSettings } from '@/types'
+import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -274,6 +275,110 @@ function HeatmapPane({
   )
 }
 
+const DISCIPLINE_LABEL: Record<Exclude<LayerGroupId, 'spaces'>, string> = {
+  arch: 'Architecture',
+  elec: 'Electrical',
+  int: 'Interior',
+  mech: 'Mechanical',
+  str: 'Structures',
+  plumb: 'Plumbing',
+  firefight: 'Fire fighting',
+  firesafe: 'Fire safety',
+  firealarm: 'Fire alarm',
+  equip: 'Equipment',
+  site: 'Site',
+  land: 'Landscape',
+  other: 'Other',
+}
+const DISCIPLINE_OPTIONS = GROUP_ORDER.filter((id): id is Exclude<LayerGroupId, 'spaces'> => id !== 'spaces')
+
+function disciplineModels(
+  projectModels: { modelId: string; originalFileName: string }[] | undefined,
+  loaded: { modelId: string; originalFileName: string }[],
+): { modelId: string; name: string }[] {
+  const names = new Map<string, string>()
+  for (const m of projectModels || []) {
+    if (!m?.modelId) continue
+    names.set(m.modelId, m.originalFileName || m.modelId)
+  }
+  for (const m of loaded) {
+    if (!m?.modelId) continue
+    if (m.originalFileName) names.set(m.modelId, m.originalFileName)
+    else if (!names.has(m.modelId)) names.set(m.modelId, m.modelId)
+  }
+  return [...names.entries()]
+    .map(([modelId, name]) => ({ modelId, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+}
+
+function DisciplinePane({
+  projectModels,
+  loaded,
+  chosen,
+  onChange,
+}: {
+  projectModels: { modelId: string; originalFileName: string }[] | undefined
+  loaded: { modelId: string; originalFileName: string }[]
+  chosen: Record<string, string> | undefined
+  onChange: (modelId: string, group: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const rows = disciplineModels(projectModels, loaded)
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? rows.filter(row => {
+        const auto = classifyModel(row.name)
+        const guess = DISCIPLINE_LABEL[auto.group as keyof typeof DISCIPLINE_LABEL] || ''
+        const pick = DISCIPLINE_LABEL[chosen?.[row.modelId] as keyof typeof DISCIPLINE_LABEL] || ''
+        return `${row.name} ${guess} ${pick}`.toLowerCase().includes(q)
+      })
+    : rows
+  return (
+    <div className="ds-pane">
+      <h3 className="ds-section-title">Model disciplines</h3>
+      <p className="ds-hint">
+        The discipline you choose here is the one Layers and the model tree use. It stays with the model when the file name changes. Leave a model on Automatic to follow its file name. Save Settings to keep the list.
+      </p>
+      {!rows.length ? (
+        <p className="ds-hint">This project has no models yet.</p>
+      ) : (
+        <>
+          <div className="ds-field">
+            <label>Find a model</label>
+            <input type="text" value={query} placeholder="Name or discipline" onChange={e => setQuery(e.target.value)} />
+          </div>
+          <div className="ds-list">
+            {shown.map(row => {
+              const auto = classifyModel(row.name)
+              const guess = auto.known
+                ? (DISCIPLINE_LABEL[auto.group as keyof typeof DISCIPLINE_LABEL] || auto.group)
+                : 'no discipline'
+              const stored = chosen?.[row.modelId]
+              const value = stored && stored in DISCIPLINE_LABEL ? stored : ''
+              const file = row.name.split(/[/\\]/).pop() || row.name
+              return (
+                <div className="ds-model-row" key={row.modelId}>
+                  <div className="ds-model-name">
+                    <div title={row.name}>{file}</div>
+                    <div className="ds-model-guess">File name reads as {guess}</div>
+                  </div>
+                  <select className="ds-model-pick" value={value} onChange={e => onChange(row.modelId, e.target.value)} aria-label={`Discipline for ${file}`}>
+                    <option value="">Automatic</option>
+                    {DISCIPLINE_OPTIONS.map(id => (
+                      <option key={id} value={id}>{DISCIPLINE_LABEL[id]}</option>
+                    ))}
+                  </select>
+                </div>
+              )
+            })}
+            {q && !shown.length && <p className="ds-hint">No model matches.</p>}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // Connection values the modal starts from. A project that never set them is not given them on save.
 const CONNECTION_DEFAULTS = {
   finBaseUrl: 'https://localhost',
@@ -345,7 +450,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'>('fin')
+  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'>('fin')
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
   
@@ -654,6 +759,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSettings(prev => ({ ...prev, [field]: value }))
   }
 
+  const setModelDiscipline = (modelId: string, group: string) => {
+    setSettings(prev => {
+      const next = { ...(prev.modelDisciplines || {}) }
+      if (group) next[modelId] = group
+      else delete next[modelId]
+      return { ...prev, modelDisciplines: Object.keys(next).length ? next : undefined }
+    })
+  }
+
   const moveItem = (arrayKey: keyof ProjectApiSettings, index: number, direction: 'up' | 'down') => {
     const arr = [...(settings[arrayKey] as any[])]
     if (direction === 'up' && index > 0) {
@@ -698,6 +812,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'info' ? 'active' : ''}`} onClick={() => setActiveTab('info')}>Info Cards</button>
           <button className={`ds-tab ${activeTab === 'side' ? 'active' : ''}`} onClick={() => setActiveTab('side')}>Side Panel Dashboards</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
+          <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
         </div>
 
         <div className="dashboard-settings-body">
@@ -1136,6 +1251,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               onChange={next => update('heatmap', next)}
+            />
+          )}
+
+          {activeTab === 'models' && (
+            <DisciplinePane
+              projectModels={currentProject.models}
+              loaded={loadedModels}
+              chosen={settings.modelDisciplines}
+              onChange={setModelDiscipline}
             />
           )}
 

@@ -355,7 +355,7 @@ export function DashboardModelTree({ engineRef, engineReady }: Props) {
     const sources: DisciplineSource[] = []
     const byDiscipline = new Map<string, { discipline: string | null; label: string; recs: typeof models }>()
     for (const rec of models) {
-      // The same classifier as the Layers menu; a name it cannot place stays Unclassified
+      // The same classifier as the Layers menu; a model nothing places stays Unclassified
       const classified = classifyLoaded(rec)
       if (classified.group === 'spaces') continue // the heat map's own model: not browsed, only kept loaded
       const discipline = classified.known ? classified.group : null
