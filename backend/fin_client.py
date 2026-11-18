@@ -23,9 +23,10 @@ import httpx
 # ─── Zinc Parsing Utilities ─────────────────────────────────────────────────
 
 def decode_zinc_unicode(text: str) -> str:
-    """Decode FIN Zinc uXXXX unicode escapes to real characters."""
+    """Decode FIN Zinc uXXXX unicode escapes, and read \\$ as $ so a GlobalId stays intact."""
     if not text:
         return text
+    text = text.replace("\\$", "$")
     return re.sub(r'u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), text)
 
 

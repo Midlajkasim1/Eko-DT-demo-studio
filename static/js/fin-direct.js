@@ -62,7 +62,7 @@
   }
 
   function decodeZinc(text) {
-    return String(text || '').replace(/u([0-9a-fA-F]{4})/g, function (_, hex) {
+    return String(text || '').replace(/\\\$/g, '$').replace(/u([0-9a-fA-F]{4})/g, function (_, hex) {
       return String.fromCharCode(parseInt(hex, 16));
     });
   }

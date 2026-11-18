@@ -16,6 +16,7 @@ import {
   defaultClip,
   defaultType,
   elementLabel,
+  finGuid,
   foldName,
   isCctv,
   isGuid,
@@ -75,7 +76,7 @@ function toLinkEquipment(equipment: FinEquipment[]): LinkEquipment[] {
   for (const e of equipment) {
     if (!e?.name) continue
     const key = foldName(e.name)
-    if (!seen.has(key)) seen.set(key, { name: e.name, floor: e.floor, type: e.type, bimId: e.bimId, finId: e.finId, cctv: isCctv(e) })
+    if (!seen.has(key)) seen.set(key, { name: e.name, floor: e.floor, type: e.type, bimId: finGuid(e.bimId) ?? e.bimId, finId: e.finId, cctv: isCctv(e) })
   }
   return [...seen.values()]
 }
@@ -457,7 +458,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     return () => { cancelled = true }
   }, [mode, loadingModels, spaceGuidKey, modelChoices, engineRef])
 
-  const finBimIds = useMemo(() => equipment.filter(e => e && isGuid(e.bimId)).map(e => e.bimId), [equipment])
+  const finBimIds = useMemo(() => equipment.flatMap(e => {
+    const guid = e && finGuid(e.bimId)
+    return guid ? [guid] : []
+  }), [equipment])
   const guidKey = useMemo(() => [...new Set([...links.map(l => l.guid), ...finBimIds])].sort().join(','), [links, finBimIds])
   useEffect(() => {
     const engine = engineRef.current
@@ -635,7 +639,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   }
   const openPicker = (row: Row) => {
     setPickerFor(pickerFor === row.key ? null : row.key)
-    setPickerQuery('')
+    setPickerQuery(finGuid(row.eq?.bimId) ?? '')
     setPickerAll(false)
   }
   const setType = (row: Row, type: string) => setLinks(prev => prev.map(l => (l === row.link ? { ...l, type: type.toUpperCase() } : l)))
@@ -1084,7 +1088,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                     <button key={s.guid} className="al-chip" onClick={() => linkRow(row, s.guid)}
                       title={`${s.reason}\n${s.guid}${linkedBy.has(s.guid) ? `\nAlready linked to ${linkedBy.get(s.guid)!.join(', ')}` : ''}`}>
                       <b>{pct(s.score)}</b> {el ? elementLabel(el) : s.guid}
-                      <span className="al-sub">{[el?.level, linkedBy.has(s.guid) ? 'in use' : null].filter(Boolean).join(' · ')}</span>
+                      <span className="al-sub">{[el?.level, el ? fileLabel(el.modelName) : null, linkedBy.has(s.guid) ? 'in use' : null].filter(Boolean).join(' · ')}</span>
                     </button>
                   )
                 })}
