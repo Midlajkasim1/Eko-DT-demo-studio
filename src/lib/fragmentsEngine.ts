@@ -135,13 +135,19 @@ export async function initFragmentsEngine(
   })
 
   const viewCanvas = world.renderer.three.domElement
+  /** The studio post stack is unused while a template draws, so its buffers can be released. */
+  let studioComposerParked = false
+  const onContextLost = (event: Event) => { event.preventDefault() }
   const onContextRestored = () => {
     // The restored renderer is a new WebGLRenderer on the same canvas, so the
-    // cap has to be put back on before the next draw.
+    // cap has to be put back on before the next draw. Reapply the style inside
+    // the large-federation budget, or the same allocation loses the context again.
     world.renderer.three.setPixelRatio(cappedPixelRatio())
-    world.renderer.resize()
-    requestFrame()
+    studioComposerParked = false
+    if (lastLighting) setLightingParams(lastLighting)
+    else requestFrame()
   }
+  viewCanvas.addEventListener('webglcontextlost', onContextLost)
   viewCanvas.addEventListener('webglcontextrestored', onContextRestored)
   const onUserInput = () => requestFrame()
   viewCanvas.addEventListener('pointerdown', onUserInput)
@@ -393,20 +399,20 @@ export async function initFragmentsEngine(
   const buildTemplateComposer = (frame: TemplateScene['frame']) => {
     disposeTemplateComposer()
 
-    const css = world.renderer.three.getSize(new THREE.Vector2())
-    const ratio = world.renderer.three.getPixelRatio()
+    const { w, h } = templatePixelSize(1)
     // Multisampled and half float: the edges stay clean without a post-process
     // anti-aliasing pass, and tone mapping has headroom above white to work with.
     // The composer is built at CSS size first so its pixel ratio stays the cap.
     // Handing it a buffer-sized target would make setSize multiply the cap twice.
-    const composer = new EffectComposer(world.renderer.three)
-    const target = new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(css.x * ratio)),
-      Math.max(1, Math.floor(css.y * ratio)),
-      { type: THREE.HalfFloatType, samples: 4 },
-    )
-    composer.reset(target)
-    const size = css
+    // A large federation skips multisampling. Four samples of a half-float frame is what D3D11 fails to allocate.
+    const target = new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType,
+      samples: heavyScene() || softwareGl ? 0 : 4,
+    })
+    // Pass the target in. The default constructor allocates a full-screen buffer first, which is the allocation that fails.
+    const composer = new EffectComposer(world.renderer.three, target)
+    const cssSize = world.renderer.three.getSize(new THREE.Vector2())
+    const size = heavyScene() ? new THREE.Vector2(w, h) : cssSize
 
     templateRenderPass = new RenderPass(world.scene.three, world.camera.three)
     composer.addPass(templateRenderPass)
@@ -414,9 +420,14 @@ export async function initFragmentsEngine(
     if (frame.ao) {
       // GTAO, as the reference uses — its radius is in world units, and it reads
       // far cleaner on building-scale geometry than a screen-space pass does.
-      const ao = new GTAOPass(world.scene.three, world.camera.three, size.x, size.y)
-      if (softwareGl) {
-        // Without a GPU the occlusion is worked out at half size; it is soft shading, so it upscales cleanly
+      const aoDiv = softwareGl || heavyScene() ? 2 : 1
+      const ao = new GTAOPass(
+        world.scene.three, world.camera.three,
+        Math.max(1, Math.floor(size.x / aoDiv)),
+        Math.max(1, Math.floor(size.y / aoDiv)),
+      )
+      if (aoDiv > 1) {
+        // Half size: soft shading upscales cleanly, and the full buffer is what runs the GPU out of memory.
         const setFullSize = ao.setSize.bind(ao)
         ao.setSize = (w: number, h: number) => setFullSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)))
       }
@@ -456,15 +467,27 @@ export async function initFragmentsEngine(
 
   /** The template's frame at a share of its pixel ratio; only the composer's buffers resize, occlusion and edges keep theirs. */
   const templateFrameSize = new THREE.Vector2()
-  const scaleTemplateFrame = (scale: number) => {
-    if (!templateComposer) return
+  const templatePixelSize = (scale: number) => {
     const css = world.renderer.three.getSize(templateFrameSize)
-    let w = css.x * cappedPixelRatio()
-    let h = css.y * cappedPixelRatio()
+    const ratio = heavyScene() ? Math.min(cappedPixelRatio(), 1) : cappedPixelRatio()
+    let w = Math.max(1, Math.floor(css.x * ratio))
+    let h = Math.max(1, Math.floor(css.y * ratio))
+    const maxEdge = heavyScene() ? 1600 : Infinity
+    const edge = Math.max(w, h)
+    if (edge > maxEdge) {
+      const fit = maxEdge / edge
+      w = Math.max(1, Math.floor(w * fit))
+      h = Math.max(1, Math.floor(h * fit))
+    }
     if (scale < 1) {
       w = Math.max(1, Math.floor(w * scale))
       h = Math.max(1, Math.floor(h * scale))
     }
+    return { w, h }
+  }
+  const scaleTemplateFrame = (scale: number) => {
+    if (!templateComposer) return
+    const { w, h } = templatePixelSize(scale)
     if (templateComposer.renderTarget1.width === w && templateComposer.renderTarget1.height === h) return
     templateComposer.renderTarget1.setSize(w, h)
     templateComposer.renderTarget2.setSize(w, h)
@@ -628,8 +651,14 @@ export async function initFragmentsEngine(
    * ALL_GEOMETRY rather than ALL_VISIBLE: it still honours items hidden by a
    * material override.
    */
+  /** Past this many models a style switch uploads the whole federation and loses the GPU context. */
+  const HEAVY_MODELS = 24
+  const heavyScene = () => (fragments.models?.list.size ?? 0) >= HEAVY_MODELS
+
   const setTemplateStreaming = (on: boolean) => {
-    const mode = on ? FRAGS.LodMode.ALL_GEOMETRY : FRAGS.LodMode.DEFAULT
+    // A large federation stays on the normal LOD. Pinning every mesh is what blanks the view.
+    const full = on && !heavyScene()
+    const mode = full ? FRAGS.LodMode.ALL_GEOMETRY : FRAGS.LodMode.DEFAULT
     for (const model of fragments.models.list.values()) {
       if (typeof (model as any).setLodMode !== 'function') continue
       void withRetry(() => (model as any).setLodMode(mode))
@@ -641,8 +670,8 @@ export async function initFragmentsEngine(
     // Ellisdon reference viewer does (graphicsQuality=1, maxUpdateRate=16).
     // On exit, restore the defaults (graphicsQuality=0, maxUpdateRate=100) so
     // the project's own performance profile takes over again.
-    fragments.settings.graphicsQuality = on ? 1 : 0
-    fragments.settings.maxUpdateRate = on ? 16 : 100
+    fragments.settings.graphicsQuality = full ? 1 : 0
+    fragments.settings.maxUpdateRate = full ? 16 : 100
   }
 
   /**
@@ -792,6 +821,27 @@ export async function initFragmentsEngine(
 
     disposeTemplateComposer()
     setTemplateStreaming(false)
+    dressJob += 1
+    unparkStudioComposer()
+  }
+
+  /** Spreads shader compiles across frames once a federation has too many materials to compile at once. */
+  let dressJob = 0
+  const dressMaterials = (surfaces: TemplateScene['surfaces'], env: THREE.Texture | null) => {
+    const job = ++dressJob
+    const materials = [...fragments.models.materials.list.values()] as THREE.Material[]
+    const batch = heavyScene() ? 32 : materials.length
+    let index = 0
+    const step = () => {
+      if (job !== dressJob) return
+      const end = Math.min(index + batch, materials.length)
+      for (; index < end; index++) dressMaterial(materials[index], surfaces, env, templateBase)
+      if (index < materials.length) {
+        requestAnimationFrame(step)
+        requestFrame()
+      }
+    }
+    step()
   }
 
   /**
@@ -866,12 +916,17 @@ export async function initFragmentsEngine(
     // line. X-ray stays unshadowed, because ghosted surfaces turn a sun shadow
     // into a dark slab.
     const studioTune = params.templateId === 'studio' ? studioAdjustOf(params.studioAdjust) : null
-    const sunShadow = params.templateId === 'photoreal' || params.templateId === 'minimal' || !!studioTune?.shadows
+    // A sun shadow of the whole federation is a second full draw plus a new shader for every material.
+    const sunShadow = !heavyScene() && (params.templateId === 'photoreal' || params.templateId === 'minimal' || !!studioTune?.shadows)
     world.renderer.three.shadowMap.enabled = true
     world.renderer.three.shadowMap.type = THREE.PCFShadowMap
     world.renderer.three.shadowMap.autoUpdate = true
     world.renderer.three.shadowMap.needsUpdate = true
     tSun.castShadow = sunShadow
+    if (!sunShadow && tSun.shadow.map) {
+      tSun.shadow.map.dispose()
+      tSun.shadow.map = null
+    }
 
     if (sunShadow) {
       // Cover the whole model. A 1500 cap leaves a hard shadow edge through
@@ -912,9 +967,7 @@ export async function initFragmentsEngine(
     // ── Surfaces ────────────────────────────────────────────────────────────
     /* Not while files are still parsing. The category scan uses the same worker. */
     if (!useLoadingProgressStore.getState().sessionActive) void hideNonPhysical()
-    for (const material of fragments.models.materials.list.values()) {
-      dressMaterial(material as THREE.Material, surfaces, templateEnv, templateBase)
-    }
+    dressMaterials(surfaces, templateEnv)
 
     // ── Frame ───────────────────────────────────────────────────────────────
     // The template draws through its own composer, so none of the studio's passes
@@ -928,6 +981,7 @@ export async function initFragmentsEngine(
     savedAoEnabled = false
     savedEdgeEnabled = false
 
+    parkStudioComposer()
     buildTemplateComposer(frame)
 
     if (params.templateId === 'studio' && !studioActive) {
@@ -979,13 +1033,16 @@ export async function initFragmentsEngine(
       setTemplateStreaming(true)
       applyTemplate(template, params)
 
-      world.scene.three.traverse((child: any) => {
-        if (child.isMesh && child.material) {
-          const update = (m: any) => { if (m && !m.isShaderMaterial) m.needsUpdate = true }
-          if (Array.isArray(child.material)) child.material.forEach(update)
-          else update(child.material)
-        }
-      })
+      // The shared materials were already marked. Walking every mesh of a large federation compiles them all in one frame.
+      if (!heavyScene()) {
+        world.scene.three.traverse((child: any) => {
+          if (child.isMesh && child.material) {
+            const update = (m: any) => { if (m && !m.isShaderMaterial) m.needsUpdate = true }
+            if (Array.isArray(child.material)) child.material.forEach(update)
+            else update(child.material)
+          }
+        })
+      }
 
       if (dashboardDark) paintDashboardBackdrop()
       requestFrame()
@@ -1570,6 +1627,35 @@ export async function initFragmentsEngine(
     ;(world as any).__passes = () => (templateComposer ?? composer).passes
   }
 
+  const parkStudioComposer = () => {
+    if (studioComposerParked) return
+    composer.setSize(1, 1)
+    smaaPass.setSize(1, 1)
+    ssaoPass?.setSize?.(1, 1)
+    bloomPass?.setSize(1, 1)
+    ssrPass?.setSize?.(1, 1)
+    bokehPass?.setSize?.(1, 1)
+    sceneDepthRT.setSize(1, 1)
+    studioComposerParked = true
+  }
+
+  const unparkStudioComposer = () => {
+    if (!studioComposerParked) return
+    studioComposerParked = false
+    const css = world.renderer.three.getSize(new THREE.Vector2())
+    const ratio = cappedPixelRatio()
+    composer.setPixelRatio(ratio)
+    composer.setSize(css.x, css.y)
+    const buffer = world.renderer.three.getDrawingBufferSize(new THREE.Vector2())
+    smaaPass.setSize(buffer.x, buffer.y)
+    if (typeof ssaoPass?.setSize === 'function') ssaoPass.setSize(css.x, css.y)
+    if (bloomPass) bloomPass.setSize(css.x, css.y)
+    if (typeof ssrPass?.setSize === 'function') ssrPass.setSize(css.x, css.y)
+    if (typeof bokehPass?.setSize === 'function') bokehPass.setSize(css.x, css.y)
+    if (edgePass) edgePass.uniforms.resolution.value.copy(buffer)
+    sceneDepthRT.setSize(buffer.x, buffer.y)
+  }
+
   const clock = new THREE.Clock()
   const depthMaterial = new THREE.MeshDepthMaterial()
   const defaultUpdate = world.renderer.update.bind(world.renderer)
@@ -1825,16 +1911,27 @@ export async function initFragmentsEngine(
     if (world.renderer.three.getPixelRatio() !== ratio) {
       world.renderer.three.setPixelRatio(ratio)
     }
-    composer.setPixelRatio(ratio)
-    templateComposer?.setPixelRatio(ratio)
-    composer.setSize(size.x, size.y)
-    templateComposer?.setSize(size.x, size.y)
-    const buffer = world.renderer.three.getDrawingBufferSize(new THREE.Vector2())
-    smaaPass.setSize(buffer.x, buffer.y)
-    if (ssaoPass && typeof ssaoPass.setSize === 'function') ssaoPass.setSize(size.x, size.y)
-    if (bloomPass) bloomPass.setSize(size.x, size.y)
-    if (edgePass) edgePass.uniforms.resolution.value.copy(buffer)
-    if (sceneDepthRT) sceneDepthRT.setSize(buffer.x, buffer.y)
+    if (activeTemplate) {
+      if (!studioComposerParked) parkStudioComposer()
+      scaleTemplateFrame(1)
+      if (templateAoPass) {
+        const { w, h } = templatePixelSize(1)
+        templateAoPass.setSize(w, h)
+      }
+      if (templateInkPass) {
+        const { w, h } = templatePixelSize(1)
+        templateInkPass.setSize(w, h)
+      }
+    } else {
+      composer.setPixelRatio(ratio)
+      composer.setSize(size.x, size.y)
+      const buffer = world.renderer.three.getDrawingBufferSize(new THREE.Vector2())
+      smaaPass.setSize(buffer.x, buffer.y)
+      if (ssaoPass && typeof ssaoPass.setSize === 'function') ssaoPass.setSize(size.x, size.y)
+      if (bloomPass) bloomPass.setSize(size.x, size.y)
+      if (edgePass) edgePass.uniforms.resolution.value.copy(buffer)
+      if (sceneDepthRT) sceneDepthRT.setSize(buffer.x, buffer.y)
+    }
     requestFrame()
   })
 
@@ -2136,6 +2233,7 @@ export async function initFragmentsEngine(
     components.enabled = false
     removeOrbitFollow()
     darkBackdrop.dispose()
+    viewCanvas.removeEventListener('webglcontextlost', onContextLost)
     viewCanvas.removeEventListener('webglcontextrestored', onContextRestored)
     viewCanvas.removeEventListener('pointerdown', onUserInput)
     viewCanvas.removeEventListener('wheel', onUserInput)
