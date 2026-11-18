@@ -830,6 +830,13 @@ export async function initFragmentsEngine(
   const dressMaterials = (surfaces: TemplateScene['surfaces'], env: THREE.Texture | null) => {
     const job = ++dressJob
     const materials = [...fragments.models.materials.list.values()] as THREE.Material[]
+    for (const material of materials) {
+      const mat = material as THREE.Material & { isLodMaterial?: boolean }
+      if (mat.isLodMaterial) continue
+      mat.polygonOffset = true
+      mat.polygonOffsetUnits = 1
+      mat.polygonOffsetFactor = 1
+    }
     const batch = heavyScene() ? 32 : materials.length
     let index = 0
     const step = () => {
@@ -2058,7 +2065,8 @@ export async function initFragmentsEngine(
     if (!('isLodMaterial' in material && material.isLodMaterial)) {
       material.polygonOffset = true
       material.polygonOffsetUnits = 1
-      material.polygonOffsetFactor = Math.random()
+      // One shared offset. A unique factor per material is a unique D3D11 rasterizer state, and 4096 of those lose the context.
+      material.polygonOffsetFactor = 1
     }
     // Materials are made as tiles arrive, so the template has to be put on each
     // one as it appears, not only when the template changes
