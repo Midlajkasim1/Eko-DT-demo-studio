@@ -2705,7 +2705,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     let lastLayerKey = ''
     const isolateLayer = (layerId: string | string[], force?: boolean) => {
       const models = useModelStore.getState().models
-      /* A view the dashboard set up (heat map, Systems page, Reset) keeps site, landscape and other models around it */
+      /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
       const key = (Array.isArray(layerId) ? layerId.slice().sort().join('|') : String(layerId || ''))
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')

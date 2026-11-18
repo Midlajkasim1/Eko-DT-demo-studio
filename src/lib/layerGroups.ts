@@ -227,9 +227,8 @@ const CONTEXT: ReadonlySet<LayerGroupId> = new Set<LayerGroupId>(['equip', 'site
 
 export interface VisibilityOptions {
   /**
-   * The choice is a view the dashboard sets up (the heat map, a Systems page, Reset on either), not a pick
-   * from the menu: Site, Landscape and Other models stay in view around the chosen disciplines, as unrecognised
-   * models always have there.
+   * The heat map sets this. Site, Landscape and Other models stay in view around the chosen
+   * disciplines. A Systems page leaves it off, so only the named discipline shows.
    */
   keepContext?: boolean
   /** The heat map is running, so the Spaces model is shown. Otherwise it is hidden, whatever the choice. */
