@@ -17,10 +17,18 @@ free only for small businesses, personal use, education and open source; redistr
 **Ready for automatic setup once licensing is approved.** Everything else is already in place (`backend/local_ai_docker.py` installs Docker Desktop and WSL 2 with one UAC prompt,
 verifies the installer's SHA-256 and Docker Inc.'s signature, and resumes after the restart). To turn it on:
 
-1. Build the package with the installers: `python scripts/build_llm_package.py --out D:\dist\eko-llm --docker-installer "...\Docker Desktop Installer.exe" --wsl-installer ...\wsl.x64.msi`
+1. (The three scripts of steps 1 and 2 were removed from the repository in the legacy cleanup; they exist in the git tag `pre-legacy-cleanup`, where this procedure still works.) Build the package with the installers: `python scripts/build_llm_package.py --out D:\dist\eko-llm --docker-installer "...\Docker Desktop Installer.exe" --wsl-installer ...\wsl.x64.msi`
 2. Build the distribution ZIP (`scripts/build_distribution.py`), then `python scripts/build_installer.py ... --docker-redistribution-approved`.
    Without that flag the build **refuses** a package that contains a Docker Desktop installer. With it, Setup is compiled with `DockerBundled`, the pre-check no longer
    treats a missing Docker as a blocker, and the AI step installs Docker (administrator approval, restart, automatic resume).
+
+## Compatibility after the legacy cleanup (Phase 5)
+
+`scripts/build_llm_package.py`, `scripts/build_python_runtime.py` and `scripts/build_distribution.py`, which produced the old distribution ZIP this installer packages, were removed from the repository (the Docker Desktop based `backend/local_ai_docker.py` / `local_ai_setup.py` went in Phase 4). Consequences:
+
+- `scripts/build_installer.py` is unchanged and imports none of them: it still turns an **existing** old-style distribution ZIP (one that holds `eko-python/`, `eko-llm/` and `backend/local_ai_setup.py`, such as one built earlier) into `Eko-DT-Setup.exe` + `.bin`, with Inno Setup 6.5.2+.
+- A **new** old-style distribution ZIP can no longer be created from this branch. To make one, use the git tag `pre-legacy-cleanup` (a worktree of it has all the scripts and modules). Such a ZIP is the OLD product: it needs Docker Desktop, which the lightweight distribution never uses.
+- The lightweight ZIP that "Export with FIN Backend" produces cannot be packaged by this installer; a replacement installer is the condition for retiring it.
 
 ## What it builds
 

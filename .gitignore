@@ -76,7 +76,7 @@ graphify-out/
 
 /eko-llm/
 
-# Export with FIN Backend: the finished distribution ZIPs, and the offline Python runtime (like eko-llm/, built or linked here)
+# Legacy offline distribution (removed workflow): old distribution ZIPs and the linked/built package folders. Kept ignored so they never show up in git status.
 /export-output/
 /eko-python/
 

@@ -331,9 +331,9 @@ test('the Export with FIN Backend store action downloads the lightweight ZIP, an
   }
 })
 
-test('the old dev-only distribution endpoint, its client, the old generated BAT and the Docker Desktop based setup modules are gone: no file, no plugin, no route, no package script', () => {
+test('the old dev-only distribution endpoint, its client, the old generated BAT, the Docker Desktop based setup modules and the offline packaging scripts are gone: no file, no plugin, no route, no package script', () => {
   for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs', 'src/lib/startViewerBat.ts', 'spec/startViewerBat.test.mjs',
-    'backend/local_ai_docker.py', 'backend/local_ai_setup.py']) {
+    'backend/local_ai_docker.py', 'backend/local_ai_setup.py', 'scripts/build_llm_package.py', 'scripts/build_python_runtime.py', 'scripts/build_distribution.py']) {
     assert.ok(!fs.existsSync(path.join(root, gone)), `${gone} is removed`)
   }
   const vite = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8')
@@ -358,4 +358,13 @@ test('the old BAT generator left no trace in the source, and the three current l
     assert.ok(A.DISTRIBUTION_ROOT_FILES.includes(launcher), `${launcher} is in the export list`)
     assert.ok(typeof assets.root[launcher]?.text === 'string' && assets.root[launcher].text.length > 200, `${launcher} is in the published assets`)
   }
+})
+
+test('the frozen installer stays in the repository, marked deprecated, with its builder (Option C); it is not part of the lightweight export', () => {
+  for (const kept of ['installer/EkoDT.iss', 'installer/precheck.ps1', 'installer/Setup_Local_AI.bat', 'installer/README.md', 'scripts/build_installer.py', 'scripts/vm_acceptance_runbook.txt', 'scripts/vm_collect_evidence.ps1']) {
+    assert.ok(fs.existsSync(path.join(root, kept)), `${kept} is kept until a replacement installer exists`)
+  }
+  assert.match(fs.readFileSync(path.join(root, 'installer', 'README.md'), 'utf8'), /DEPRECATED \/ LEGACY/)
+  assert.match(fs.readFileSync(path.join(root, 'scripts', 'build_installer.py'), 'utf8'), /DEPRECATED \/ LEGACY/)
+  assert.ok(![...Object.keys(assets.backend), ...Object.keys(assets.root)].some(n => /installer|EkoDT\.iss|build_installer/i.test(n)), 'nothing of the installer is exported')
 })

@@ -2,7 +2,8 @@
 
 Run from backend/:   python -m unittest tests.test_legacy_isolation
 The legacy modules (which could start or install Docker Desktop) were removed in the legacy cleanup (Phase 4; the git tag pre-legacy-cleanup has them). These tests keep them gone: nothing
-may import them or bring their fixtures back, and the two offline packaging scripts that used them (kept until Phase 5) must say so instead of failing with a bare ImportError.
+may import them or bring their fixtures back. The offline packaging scripts that used them (build_llm_package.py, build_python_runtime.py, build_distribution.py) were removed in Phase 5, and
+the lightweight distribution (the export, the launchers, backend/local_ai) must not depend on any of that.
 """
 import os
 import re
@@ -33,17 +34,31 @@ class IsolationTests(unittest.TestCase):
                     with open(os.path.join(HERE, name), encoding="utf-8") as f:
                         self.assertNotIn(fixture, f.read(), f"{name} still uses the legacy fixture {fixture}")
 
-    def test_the_offline_packaging_scripts_that_used_the_modules_explain_themselves(self):
-        """build_llm_package.py and build_distribution.py (removed in Phase 5) imported the modules; they now stop with the reason and the way back, never a traceback."""
-        for script in ("build_llm_package.py", "build_distribution.py"):
-            path = os.path.join(ROOT, "scripts", script)
-            if not os.path.exists(path):
-                continue
-            got = subprocess.run([sys.executable, "-I", "-B", path, "--help"], capture_output=True, text=True, timeout=60)
-            self.assertEqual(got.returncode, 1, script)
-            self.assertIn("legacy cleanup", got.stderr)
-            self.assertIn("pre-legacy-cleanup", got.stderr)
-            self.assertNotIn("Traceback", got.stderr)
+    def test_the_offline_packaging_scripts_are_gone_and_nothing_current_names_them(self):
+        """The three scripts that built the old 5.5 GB distribution are removed (git tag pre-legacy-cleanup has them). The lightweight distribution does not depend on them: no backend
+        module, no setup module, no launcher, no source of the Studio and no export asset names one."""
+        names = ("build_llm_package", "build_python_runtime", "build_distribution")
+        for name in names:
+            self.assertFalse(os.path.exists(os.path.join(ROOT, "scripts", name + ".py")), name)
+        folders = [BACKEND, os.path.join(BACKEND, "local_ai"), os.path.join(ROOT, "launchers"), os.path.join(ROOT, "src")]
+        offenders = []
+        for single in (os.path.join(ROOT, "scripts", "exportAssets.ts"), os.path.join(ROOT, "vite.config.ts")):       # (the frozen installer's files, which legitimately name them, are not current code)
+            with open(single, encoding="utf-8") as fh:
+                if any(n in fh.read() for n in names):
+                    offenders.append(os.path.relpath(single, ROOT))
+        for folder in folders:
+            for dirpath, dirnames, filenames in os.walk(folder):
+                dirnames[:] = [d for d in dirnames if d not in ("__pycache__", "tests", "node_modules", "static", "models")]
+                if dirpath != folder and folder == BACKEND and os.path.basename(dirpath) != "local_ai":
+                    continue
+                for f in filenames:
+                    if not f.endswith((".py", ".ts", ".tsx", ".sh", ".bat", ".command", ".ps1", ".txt")):
+                        continue
+                    with open(os.path.join(dirpath, f), encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                    if any(n in text for n in names):
+                        offenders.append(os.path.relpath(os.path.join(dirpath, f), ROOT))
+        self.assertEqual(sorted(set(offenders)), [])
 
     def test_the_list_of_current_tests_is_not_empty(self):
         self.assertGreaterEqual(len(CURRENT_TESTS), 15, CURRENT_TESTS)

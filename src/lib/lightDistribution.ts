@@ -7,7 +7,7 @@
  *                                                                                   config.json, the project, its models and the built viewer (backend/static)
  *
  * It does NOT contain Ollama's Docker image, the Qwen model, a Python runtime or any offline archive: the first launch downloads and prepares those on the target PC
- * (backend/local_ai), and later launches reuse them. The old offline packaging (eko-llm/, eko-python/, scripts/build_distribution.py) is not used by this export.
+ * (backend/local_ai), and later launches reuse them. The old offline packaging (eko-llm/, eko-python/ and the scripts that built them, removed in the legacy cleanup) is not used by this export.
  */
 import type JSZip from 'jszip'
 import { sha256Hex } from '@/lib/checksums'

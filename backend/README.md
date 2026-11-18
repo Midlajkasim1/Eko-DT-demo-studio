@@ -359,7 +359,7 @@ for a fleet, set the machine-wide `LLM_ENABLED=false`, or create `config.local.j
 on Windows removing the private distribution `EkoDT-Ubuntu` (`wsl --unregister EkoDT-Ubuntu`, which also deletes the model inside it); on macOS deleting Eko-DT's data folder. Removing the data folder
 alone also removes the logs, the managed Python and the downloaded tools.
 
-*The earlier offline distribution (the `eko-llm/` and `eko-python/` packages, `build_distribution.py`, the Docker Desktop based `local_ai_setup.py` / `local_ai_docker.py` and the Inno Setup installer) is superseded. The two Docker Desktop based modules were removed from the repository in the legacy cleanup (the git tag `pre-legacy-cleanup` still has them); the offline packaging scripts and the installer stay, unused and not part of any export, until their retirement is approved.*
+*The earlier offline distribution (the `eko-llm/` and `eko-python/` packages and the Docker Desktop based `local_ai_setup.py` / `local_ai_docker.py`) is superseded and was removed from the repository, together with the scripts that built it (`build_llm_package.py`, `build_python_runtime.py`, `build_distribution.py`); the git tag `pre-legacy-cleanup` still has all of it. The Inno Setup installer (`installer/`) is kept frozen, unused and not part of any export, until a replacement installer for the lightweight distribution exists; see `installer/README.md` for what it can still build.*
 in the repository, unused, until their retirement is approved; none of it is in an export.*
 
 ### The planner: a local model that plans read-only tool calls and explains the results (Ollama, Phase 3)

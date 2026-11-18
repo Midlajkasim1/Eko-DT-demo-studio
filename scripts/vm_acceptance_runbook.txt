@@ -15,7 +15,8 @@ VM requirements (a Windows Home PC cannot host this: Hyper-V / Sandbox need Pro 
     and check it (ping 8.8.8.8 must fail). Take a snapshot now: "clean".
   - Not installed: Docker Desktop, WSL, Python, Ollama. No Eko-DT folder. Record that: run  scripts\vm_collect_evidence.ps1  once now (it only reads).
 
-Build the distribution (on the build machine, with internet):
+Build the distribution (on the build machine, with internet). The three scripts below were removed from the repository in the legacy cleanup: run this from a worktree of the git tag
+  pre-legacy-cleanup, or use an existing distribution ZIP:
   1. python scripts\build_llm_package.py --out D:\dist\eko-llm --docker-installer "Docker Desktop Installer.exe" --wsl-installer wsl.2.x.x.x64.msi
   2. python scripts\build_python_runtime.py --out D:\dist\eko-python
   3. export the project ZIP from the Studio (Export), then
