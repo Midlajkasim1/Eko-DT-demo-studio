@@ -40,20 +40,42 @@ WSL_SERVICE_ERROR = re.compile(r"Error code:\s*Wsl/|Wsl/Service/")           # W
 OWNER = ("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object "
          "{{ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}")
 FOREIGN_OWNERS = ("com.docker", "docker", "vpnkit", "ollama")      # programs that must never be mistaken for Eko-DT's container
-ELEVATED_WSL = r"""$ErrorActionPreference = 'Stop'
+FEATURE_WSL, FEATURE_VMP = "Microsoft-Windows-Subsystem-Linux", "VirtualMachinePlatform"
+# Read-only and needs no administrator rights: Win32_OptionalFeature.InstallState is 1 enabled, 2 disabled, 3 absent. LastBootUpTime tells whether Windows restarted since the install.
+FEATURES = ('Get-CimInstance Win32_OptionalFeature -Filter "Name=\'Microsoft-Windows-Subsystem-Linux\' OR Name=\'VirtualMachinePlatform\'" | '
+            'ForEach-Object { "$($_.Name)=$($_.InstallState)" }')
+BOOT = '(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString("s")'
+# Runs elevated, once. `wsl --install --no-distribution` installs only the WSL components (never a distribution); then each of the two Windows features is verified and, if it is
+# still not enabled (older Windows 10 builds do not know `wsl --install`, which can also exit 0 having done nothing), enabled with DISM. Everything it prints goes to the log file.
+# 3010 = a restart is needed. It never restarts Windows itself.
+ELEVATED_WSL = r"""$ErrorActionPreference = 'Continue'
+$log = '__LOG__'
+function Say($t) { Add-Content -LiteralPath $log -Value $t -Encoding UTF8 }
 try {
-  & wsl.exe --install --no-distribution
-  $code = $LASTEXITCODE
-  if ($code -ne 0 -and $code -ne 3010) {
-    & dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
-    $a = $LASTEXITCODE
-    & dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
-    $b = $LASTEXITCODE
-    if (($a -eq 0 -or $a -eq 3010) -and ($b -eq 0 -or $b -eq 3010)) { $code = 3010 } else { $code = [Math]::Max($a, $b) }
+  $env:WSL_UTF8 = '1'
+  Say '> wsl.exe --install --no-distribution'
+  & wsl.exe --install --no-distribution 2>&1 | Out-String | ForEach-Object { Say $_ }
+  $wslCode = $LASTEXITCODE
+  $restart = ($wslCode -eq 3010)
+  foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
+    $s = (Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue).State
+    Say "$f : $s"
+    if ($s -eq 'Enabled') { continue }
+    if ($s -eq 'EnablePending') { $restart = $true; continue }
+    Say "> dism.exe /online /enable-feature /featurename:$f"
+    & dism.exe /online /enable-feature /featurename:$f /all /norestart 2>&1 | Out-String | ForEach-Object { Say $_ }
+    $d = $LASTEXITCODE
+    if ($d -eq 3010) { $restart = $true } elseif ($d -ne 0) { Say "dism exit code $d"; exit $d }
   }
-  exit $code
-} catch { exit 2 }
+  if ($restart) { exit 3010 }
+  if ($wslCode -ne 0) { exit $wslCode }
+  exit 0
+} catch { Say $_.Exception.Message; exit 2 }
 """
+IT_HINT = ("If you cannot approve administrator prompts on this PC, ask IT to run `wsl --install --no-distribution` once as administrator, then restart Windows and start Eko-DT again.")
+POLICY_CODES = {0x800F0954, 0x800F0950, 0x800F0906, 0x800F081F, 0x800F0922}      # Windows Update / WSUS / a policy stops "Features on Demand" from being installed
+POLICY_TEXT = re.compile(r"group policy|WSUS|blocked by|disabled by (your|an) administrator|administrator has|not allowed", re.I)
+VM_START_FAILED = re.compile(r"0x80370102|0x80370114|0x80370110|Virtual Machine Platform|virtualization", re.I)       # what `wsl --import --version 2` says when WSL 2 cannot start a VM
 APPROVE_WSL = ("Eko-DT needs Windows' WSL 2 (a built-in Windows feature) for its private AI environment. Windows will ask for administrator approval once and may need to "
                "restart. Nothing else on this PC is changed. Continue?")
 APPROVE_DISTRO = (f"Eko-DT will create its own private Linux environment named {DISTRO} for the AI service (about 350 MB to download, about 6 GB on disk), install Docker Engine "
@@ -68,10 +90,18 @@ class WindowsState:
     wsl_ok: bool = False
     wsl_version: Optional[tuple] = None
     distros: list = field(default_factory=list)
+    features: dict = field(default_factory=dict)   # Windows optional feature -> True enabled / False disabled or absent; a feature that could not be read is missing (never "off")
+    boot: Optional[str] = None                     # when Windows last started, "YYYY-MM-DDTHH:MM:SS" local time (None: could not be read)
 
     @property
     def has_distro(self) -> bool:
         return DISTRO in self.distros
+
+    @property
+    def needs_wsl_install(self) -> bool:
+        """WSL does not work, or it works but Virtual Machine Platform (which every WSL 2 distro needs) is off. The older Microsoft-Windows-Subsystem-Linux feature is only needed
+        when WSL does not work at all: the Store version of WSL runs without it, so it being off is not a reason to ask for administrator rights."""
+        return not self.wsl_ok or self.features.get(FEATURE_VMP) is False
 
 
 def clean(text: str) -> str:
@@ -161,6 +191,14 @@ class Strategy:
         if len(parts) == 3:
             s.virtualization = True if "True" in parts[:2] else (False if parts[0] == "False" and parts[1] == "False" else None)
             s.ram = int(parts[2]) if parts[2].isdigit() else None
+        feats = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", FEATURES], timeout=60, env=None, stdin=None)
+        for line in (feats.stdout or "").splitlines() if feats.returncode == 0 else []:
+            name, _, value = line.strip().partition("=")
+            if name in (FEATURE_WSL, FEATURE_VMP) and value.strip() in ("1", "2", "3"):
+                s.features[name] = value.strip() == "1"
+        boot = ctx.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", BOOT], timeout=60, env=None, stdin=None)
+        text = (boot.stdout or "").strip() if boot.returncode == 0 else ""
+        s.boot = text if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", text) else None
         status = self.wsl(ctx, ["--status"], distro=False, timeout=60)
         version = self.wsl(ctx, ["--version"], distro=False, timeout=60)
         m = re.search(r"(\d+)\.(\d+)\.(\d+)", version.stdout) if version.returncode == 0 else None
@@ -179,18 +217,64 @@ class Strategy:
         if s.free < MIN_FREE:
             raise SetupError(f"There is not enough free disk space ({s.free / GIB:.0f} GB): about {MIN_FREE // GIB} GB are needed for the AI environment and the model. Nothing was installed.")
 
-    def install_wsl(self, ctx: Context) -> None:
+    def restarted_since_install(self, ctx: Context, s: WindowsState) -> Optional[bool]:
+        """After an installation that asked for a restart: has Windows restarted since? None when there is no such request, or it cannot be told."""
+        pending = ctx.state.restart_pending
+        if not pending or not s.boot or not pending.get("at"):
+            return None
+        return s.boot >= pending["at"]
+
+    def wait_for_restart(self, ctx: Context, s: WindowsState) -> None:
+        """Started again without restarting Windows: nothing is asked or installed a second time, the person is only told to restart."""
+        if self.restarted_since_install(ctx, s) is False:
+            raise RestartRequired("WSL 2 was installed, but Windows has not been restarted since.")
+
+    def install_wsl(self, ctx: Context, s: WindowsState) -> None:
+        if self.restarted_since_install(ctx, s):
+            ctx.rep.error(f"WSL is still not usable after the restart (wsl ok={s.wsl_ok}, features={s.features}); the installation is not repeated")
+            raise SetupError("WSL 2 was installed and Windows was restarted, but WSL 2 still does not work on this PC (the installation is not repeated). Open a command prompt and run "
+                             "`wsl --update` and `wsl --status`, or ask IT to check that 'Windows Subsystem for Linux' and 'Virtual Machine Platform' are enabled and not blocked by a policy. "
+                             "Details are in the diagnostic log.")
         if not ctx.approve(APPROVE_WSL):
-            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed. Start Eko-DT again when you are ready.")
+            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed. " + IT_HINT)
+        ctx.rep.info(f"installing WSL 2: wsl ok={s.wsl_ok}, Windows features={s.features or 'not readable'}")
         ctx.rep.user(C.MSG_INSTALLING)
-        code = self.elevated(ctx, ELEVATED_WSL)
-        ctx.rep.info(f"WSL installation exit code {code}")
+        fd, log = tempfile.mkstemp(suffix=".log", prefix="eko-dt-wsl-install-")
+        os.close(fd)
+        try:
+            code = self.elevated(ctx, ELEVATED_WSL.replace("__LOG__", log.replace("'", "''")))
+            try:
+                with open(log, encoding="utf-8-sig", errors="replace") as f:
+                    text = f.read().strip()
+            except OSError:
+                text = ""
+        finally:
+            try:
+                os.remove(log)
+            except OSError:
+                pass
+        ctx.rep.info(f"WSL installation exit code {code}" + (f"; its output: {text[-1500:]}" if text else ""))
         if code == 1223:
-            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed.")
+            raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed. " + IT_HINT)
         if code not in (0, 3010):
-            raise SetupError(f"Installing WSL 2 stopped (code {code}). Details are in the diagnostic log. Ask IT to enable 'Windows Subsystem for Linux' and 'Virtual Machine Platform'.")
-        if code == 3010 or not self.inspect(ctx).wsl_ok:
+            raise SetupError(self.install_failure(code, text))
+        after = self.inspect(ctx)
+        if code == 3010 or not after.wsl_ok or after.features.get(FEATURE_VMP) is False:
             raise RestartRequired("WSL 2 was installed and Windows must restart to finish.")
+
+    def install_failure(self, code: int, text: str) -> str:
+        """The installer's own failure, in words: a policy or update server that blocks the Windows features, missing administrator rights, an unsupported Windows, or just the code."""
+        tag = f"(code {code})"
+        if (code & 0xFFFFFFFF) in POLICY_CODES or POLICY_TEXT.search(text):
+            return (f"Windows would not install WSL 2 on this PC {tag}: a company policy or an update server is blocking the Windows features it needs. Nothing else was changed. "
+                    "Ask IT to enable 'Windows Subsystem for Linux' and 'Virtual Machine Platform' (or to run `wsl --install --no-distribution` as administrator), then restart Windows "
+                    "and start Eko-DT again. Details are in the diagnostic log.")
+        if code in (5, 740) or (code & 0xFFFFFFFF) == 0x80070005:
+            return f"Windows did not give the installer administrator rights {tag}, so WSL 2 was not installed. Nothing was changed. " + IT_HINT
+        if code == 50:
+            return f"This edition or version of Windows does not support WSL 2 {tag}. Nothing was changed. Details are in the diagnostic log."
+        return (f"Installing WSL 2 stopped (code {code}). Details are in the diagnostic log. Ask IT to enable 'Windows Subsystem for Linux' and 'Virtual Machine Platform', "
+                "or to run `wsl --install --no-distribution` as administrator.")
 
     def update_wsl_if_needed(self, ctx: Context) -> None:
         """After a restart on an older Windows 10 the WSL package may still be missing: `wsl --update` needs no administrator rights."""
@@ -207,7 +291,11 @@ class Strategy:
         os.makedirs(where, exist_ok=True)
         got = self.wsl(ctx, ["--import", DISTRO, where, rootfs, "--version", "2"], distro=False, timeout=1800)
         if got.returncode != 0:
-            ctx.rep.error("wsl --import failed: " + (got.stderr or got.stdout).strip()[-600:])
+            said = (got.stderr or got.stdout).strip()
+            ctx.rep.error("wsl --import failed: " + said[-600:])
+            if VM_START_FAILED.search(said):                    # nothing was created: WSL 2 cannot run a virtual machine here
+                raise SetupError("WSL 2 could not start a virtual machine, so the private Linux environment was not created. Either hardware virtualization (Intel VT-x / AMD-V) is turned "
+                                 "off in the BIOS/UEFI settings, or Windows' 'Virtual Machine Platform' feature is not active yet (restart Windows once). Nothing was installed.")
             raise SetupError(f"The private Linux environment could not be created. If WSL 2 was just installed, restart Windows and start Eko-DT again; details are in the diagnostic log.")
         try:
             os.remove(rootfs)                                   # the image is in the distro now
@@ -336,11 +424,12 @@ class Strategy:
     def prepare(self, ctx: Context) -> list:
         state = self.inspect(ctx)
         self.check_prerequisites(ctx, state)
+        self.wait_for_restart(ctx, state)                      # (a repeated launch before the restart: no second installation, no second prompt)
         if not state.wsl_ok:
             self.update_wsl_if_needed(ctx)                     # (a restart may have just completed an installation)
             state = self.inspect(ctx)
-        if not state.wsl_ok:
-            self.install_wsl(ctx)
+        if state.needs_wsl_install:
+            self.install_wsl(ctx, state)
             state = self.inspect(ctx)
         self.report_memory(ctx)                                # (before anything starts WSL's virtual machine)
         if not state.has_distro:

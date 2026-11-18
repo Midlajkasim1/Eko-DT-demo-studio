@@ -315,6 +315,10 @@ and nothing large is downloaded twice; progress is in `<data>/setup-state.json`)
    - **Windows:** WSL 2 and a dedicated distribution `EkoDT-Ubuntu` (a pinned Ubuntu 24.04 image, its SHA-256 checked; **your own WSL distributions and Docker Desktop are never touched**), with Docker Engine
      CE installed in it from Docker's official apt repository (Docker's signing key fingerprint is checked first) and one background process that keeps the distribution running. If WSL 2 itself is
      missing, one administrator prompt enables it and Windows restarts; the setup resumes at the next start. Needs 8 GB of memory and about 15 GB free.
+     The Windows features are read without administrator rights first (`python -m local_ai.cli doctor` prints them): the prompt only appears when WSL does not work or *Virtual Machine Platform*
+     is off, and it runs `wsl --install --no-distribution` (never a distribution) plus DISM for any feature still off; its output goes to `setup.log`. Eko-DT never restarts Windows by itself:
+     starting it again before the restart changes nothing and asks nothing again, and a WSL that still does not work after the restart is reported instead of being installed a second time.
+     Where a company policy or update server blocks the features (or administrator prompts cannot be approved), the message says so; IT can run `wsl --install --no-distribution` once as administrator.
    - **macOS:** Colima, Lima and the Docker command-line tool, pinned and checksum-verified, in Eko-DT's own folder (its own Colima profile): no administrator rights, no Homebrew, no Docker Desktop. About 20 GB free.
    - **Ubuntu 22.04 / 24.04:** Docker Engine CE from Docker's official repository; the system asks for the `sudo` password once.
 3. pulls the pinned image, creates the volume and the container (`--restart unless-stopped`, `127.0.0.1:11435` only), and waits until it answers. An engine that turns out to be Docker Desktop is

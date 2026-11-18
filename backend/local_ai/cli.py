@@ -62,6 +62,7 @@ def doctor(rep: Reporter, env: dict, data_dir: str) -> int:
         s = Strategy().inspect(ctx)
         print(f"virtualization: {s.virtualization}  memory GB: {None if s.ram is None else round(s.ram / 1024 ** 3, 1)}  free GB at {data_dir}: {s.free // 1024 ** 3}")
         print(f"WSL: ok={s.wsl_ok} version={s.wsl_version}  distros: {s.distros}  {C.WSL_DISTRO} present: {s.has_distro}")
+        print(f"Windows features (True = enabled): {s.features or 'not readable'}  last Windows start: {s.boot}  WSL install needed: {s.needs_wsl_install}")
     from .runner import tcp_listening
     print(f"something listens on {C.HOST}:{C.HOST_PORT}: {tcp_listening(C.HOST, C.HOST_PORT)}  (Eko-DT's own container, or another program: not distinguished without the container runtime)")
     return EXIT_READY
