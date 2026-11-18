@@ -240,6 +240,15 @@ class StaleConfigTests(Base):
         chat = self.local()["chat"]
         self.assertEqual((chat["provider"], chat["base_url"], chat["timeout_s"]), ("ollama", C.BASE_URL, 90))
 
+    def test_a_failed_setup_never_writes_config_json_and_creates_no_local_file(self):
+        with open(os.path.join(self.backend, "config.json"), "rb") as f:
+            shipped = f.read()
+        self.engine.up = False
+        self.assertEqual(self.run_setup(), EXIT_FAILED)
+        with open(os.path.join(self.backend, "config.json"), "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        self.assertEqual(sorted(os.listdir(self.backend)), ["config.json"])
+
     def test_the_managed_endpoint_itself_is_left_alone_when_the_setup_fails(self):
         self.run_setup()
         before = open(os.path.join(self.backend, "config.local.json"), "rb").read()
@@ -262,6 +271,14 @@ class ConfigurationGateTests(Base):
             self.assertNotIn(C.MSG_READY, self.said, "it is not announced as ready when nothing was prepared")
             if os.path.exists(os.path.join(self.backend, "config.local.json")):
                 os.remove(os.path.join(self.backend, "config.local.json"))
+
+    def test_an_older_folder_that_never_opted_in_is_left_exactly_as_it_is(self):
+        chat = {k: v for k, v in CONFIG["chat"].items() if k != "local_ai"}
+        self.write(os.path.join(self.backend, "config.json"), dict(CONFIG, chat=chat))
+        before = sorted(os.listdir(self.backend))
+        self.assertEqual(self.run_setup(), EXIT_READY)
+        self.assertEqual((self.strategy.calls, self.engine.log, self.fake.requests), (0, [], []))
+        self.assertEqual(sorted(os.listdir(self.backend)), before, "nothing was created next to config.json")
 
     def test_the_environment_kill_switch_is_respected(self):
         self.assertEqual(self.run_setup(env={"HOME": self.tmp.name, "LLM_ENABLED": "false"}), EXIT_READY)

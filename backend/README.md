@@ -359,7 +359,7 @@ for a fleet, set the machine-wide `LLM_ENABLED=false`, or create `config.local.j
 on Windows removing the private distribution `EkoDT-Ubuntu` (`wsl --unregister EkoDT-Ubuntu`, which also deletes the model inside it); on macOS deleting Eko-DT's data folder. Removing the data folder
 alone also removes the logs, the managed Python and the downloaded tools.
 
-*The earlier offline distribution (the `eko-llm/` and `eko-python/` packages, `build_distribution.py`, the Docker Desktop based `local_ai_setup.py` and the Inno Setup installer) is superseded. Its files stay
+*The earlier offline distribution (the `eko-llm/` and `eko-python/` packages, `build_distribution.py`, the Docker Desktop based `local_ai_setup.py` / `local_ai_docker.py` and the Inno Setup installer) is superseded. The two Docker Desktop based modules were removed from the repository in the legacy cleanup (the git tag `pre-legacy-cleanup` still has them); the offline packaging scripts and the installer stay, unused and not part of any export, until their retirement is approved.*
 in the repository, unused, until their retirement is approved; none of it is in an export.*
 
 ### The planner: a local model that plans read-only tool calls and explains the results (Ollama, Phase 3)
@@ -456,7 +456,7 @@ call the model (`/api/chat/stats` shows the runs).
 ```powershell
 cd backend
 $env:EKO_NOTIFICATION_DB = "$env:TEMP\eko-test-notifications.db"      # keeps the tests off the real notification history
-python -m unittest tests.test_eko_chat_rules tests.test_eko_chat_metrics tests.test_eko_chat_projects tests.test_eko_chat_inventory tests.test_eko_chat_capabilities tests.test_eko_chat_messages tests.test_eko_chat_trace tests.test_eko_chat_alarms tests.test_eko_chat_scope tests.test_eko_chat_multi tests.test_eko_chat_analytics tests.test_eko_chat_points tests.test_eko_chat_analytics_chat tests.test_eko_chat_analytics_capabilities tests.test_eko_chat_planner tests.test_eko_chat_arabic_partial tests.test_local_ai_setup tests.test_config_overlay tests.test_fin_documents tests.test_backend_export tests.test_fin_projects
+python -m unittest tests.test_eko_chat_rules tests.test_eko_chat_metrics tests.test_eko_chat_projects tests.test_eko_chat_inventory tests.test_eko_chat_capabilities tests.test_eko_chat_messages tests.test_eko_chat_trace tests.test_eko_chat_alarms tests.test_eko_chat_scope tests.test_eko_chat_multi tests.test_eko_chat_analytics tests.test_eko_chat_points tests.test_eko_chat_analytics_chat tests.test_eko_chat_analytics_capabilities tests.test_eko_chat_planner tests.test_eko_chat_arabic_partial tests.test_config_overlay tests.test_fin_documents tests.test_backend_export tests.test_fin_projects
 cd ..
 python scripts/eko_chat_llm_benchmark.py                 # live: cold start, intent latency, end-to-end, accuracy (needs Ollama + the model)
 python scripts/eko_chat_llm_benchmark.py --unavailable   # how the chat behaves with Ollama off

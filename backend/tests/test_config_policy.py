@@ -1,7 +1,7 @@
 """The configuration policy of the local AI setup: backend/local_ai/config_policy.py, shared by every platform. Who may change what, and how config.local.json is read and written.
 
 Run from backend/:   python -m unittest tests.test_config_policy
-These tests were first written against the earlier Windows-only setup (test_local_ai_setup.py); they are ported here to the module the automatic setup really uses, with the managed
+These tests were first written against the earlier Windows-only setup (removed in the legacy cleanup); they were ported here to the module the automatic setup really uses, with the managed
 endpoint (127.0.0.1:11435) as the one endpoint. The policy: an administrator's choice is never overridden; the setup writes only config.local.json, key by key; an unreadable file
 is never overwritten. Nothing here touches Docker, Ollama, the network or a real configuration.
 """

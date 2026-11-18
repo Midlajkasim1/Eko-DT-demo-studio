@@ -1,8 +1,8 @@
 """The automatic local AI setup, the backend and their tests do not depend on the legacy offline setup (backend/local_ai_setup.py, backend/local_ai_docker.py).
 
 Run from backend/:   python -m unittest tests.test_legacy_isolation
-The legacy modules (which could start or install Docker Desktop) are kept, unused, until their retirement is approved. This test is what makes that retirement safe: nothing current may
-import them, so deleting them cannot break anything that is still used. It passes whether or not the legacy files exist.
+The legacy modules (which could start or install Docker Desktop) were removed in the legacy cleanup (Phase 4; the git tag pre-legacy-cleanup has them). These tests keep them gone: nothing
+may import them or bring their fixtures back, and the two offline packaging scripts that used them (kept until Phase 5) must say so instead of failing with a bare ImportError.
 """
 import os
 import re
@@ -12,6 +12,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.dirname(HERE)
+ROOT = os.path.dirname(BACKEND)
 LEGACY = ("local_ai_setup", "local_ai_docker")
 
 # the test modules of what is in use today (the legacy tests, and ai_support.py that holds their Docker fixtures, are deliberately not in this list)
@@ -22,6 +23,28 @@ CURRENT_MODULES = ["eko_chat", "eko_chat_llm", "eko_chat_planner", "config_overl
 
 
 class IsolationTests(unittest.TestCase):
+    def test_the_legacy_modules_their_tests_and_their_fixtures_are_gone(self):
+        gone = [os.path.join(BACKEND, "local_ai_docker.py"), os.path.join(BACKEND, "local_ai_setup.py"), os.path.join(HERE, "ai_support.py"), os.path.join(HERE, "test_local_ai_docker.py"),
+                os.path.join(HERE, "test_local_ai_setup.py"), os.path.join(HERE, "test_build_llm_package.py")]
+        self.assertEqual([os.path.relpath(p, ROOT) for p in gone if os.path.exists(p)], [])
+        for fixture in ("FakeDocker", "DockerBase", "write_package"):
+            for name in os.listdir(HERE):
+                if name.endswith(".py") and name != "test_legacy_isolation.py":
+                    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+                        self.assertNotIn(fixture, f.read(), f"{name} still uses the legacy fixture {fixture}")
+
+    def test_the_offline_packaging_scripts_that_used_the_modules_explain_themselves(self):
+        """build_llm_package.py and build_distribution.py (removed in Phase 5) imported the modules; they now stop with the reason and the way back, never a traceback."""
+        for script in ("build_llm_package.py", "build_distribution.py"):
+            path = os.path.join(ROOT, "scripts", script)
+            if not os.path.exists(path):
+                continue
+            got = subprocess.run([sys.executable, "-I", "-B", path, "--help"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(got.returncode, 1, script)
+            self.assertIn("legacy cleanup", got.stderr)
+            self.assertIn("pre-legacy-cleanup", got.stderr)
+            self.assertNotIn("Traceback", got.stderr)
+
     def test_the_list_of_current_tests_is_not_empty(self):
         self.assertGreaterEqual(len(CURRENT_TESTS), 15, CURRENT_TESTS)
         self.assertGreaterEqual(len(CURRENT_MODULES), 20)

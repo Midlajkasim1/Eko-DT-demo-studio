@@ -331,8 +331,9 @@ test('the Export with FIN Backend store action downloads the lightweight ZIP, an
   }
 })
 
-test('the old dev-only distribution endpoint, its client and the old generated BAT are gone: no file, no plugin, no route, no package script', () => {
-  for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs', 'src/lib/startViewerBat.ts', 'spec/startViewerBat.test.mjs']) {
+test('the old dev-only distribution endpoint, its client, the old generated BAT and the Docker Desktop based setup modules are gone: no file, no plugin, no route, no package script', () => {
+  for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs', 'src/lib/startViewerBat.ts', 'spec/startViewerBat.test.mjs',
+    'backend/local_ai_docker.py', 'backend/local_ai_setup.py']) {
     assert.ok(!fs.existsSync(path.join(root, gone)), `${gone} is removed`)
   }
   const vite = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8')

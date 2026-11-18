@@ -1,5 +1,5 @@
 """A fake Ollama server and the shipped-config fixture of the local AI tests. Nothing here touches a real Ollama, Docker, the network or a real config, and nothing here imports the
-legacy offline setup (local_ai_setup.py, local_ai_docker.py): the tests of the automatic setup (backend/local_ai/) use this module, not ai_support.py.
+legacy Docker Desktop based setup (it was removed in the legacy cleanup): the tests of the automatic setup (backend/local_ai/) use this module.
 
 FakeOllama is a loopback server that answers like Ollama and records every request. CONFIG is what the shipped backend/config.json says about the assistant.
 """

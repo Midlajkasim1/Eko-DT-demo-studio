@@ -12,7 +12,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
-import local_ai_docker as ld  # noqa: E402
+
+class FROZEN:
+    """The values of the retired backend/local_ai_docker.py (removed in the legacy cleanup; the git tag pre-legacy-cleanup has it) that the frozen installer was built against.
+    The installer is kept as it is (it cannot package the lightweight distribution), so its consistency with these values is what is checked, not with any current code."""
+    GIB = 1024 ** 3
+    MIN_RAM = int(7.5 * GIB)
+    MIN_FREE_INSTALL = 15 * GIB
+    MIN_WINDOWS_BUILD = 19045
+    RUNONCE = r"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce"
+    RUNONCE_NAME = "EKO-DT-LocalAI"
 
 
 def read(*parts) -> str:
@@ -27,9 +36,9 @@ PRECHECK = read("installer", "precheck.ps1")
 
 class InstallerScriptTests(unittest.TestCase):
     def test_restart_resume_uses_the_value_the_setup_registers(self):
-        self.assertIn(f"'{ld.RUNONCE_NAME}'", ISS)
-        self.assertTrue(ld.RUNONCE.startswith("HKCU\\"))
-        self.assertIn(ld.RUNONCE[len("HKCU\\"):], ISS)
+        self.assertIn(f"'{FROZEN.RUNONCE_NAME}'", ISS)
+        self.assertTrue(FROZEN.RUNONCE.startswith("HKCU\\"))
+        self.assertIn(FROZEN.RUNONCE[len("HKCU\\"):], ISS)
 
     def test_the_ai_step_is_the_existing_helper_run_with_the_bundled_python(self):
         self.assertIn("{app}\\eko-python\\python.exe", ISS)
@@ -59,10 +68,10 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertNotRegex(PRECHECK, r"(?i)\b(Remove-Item|Set-ItemProperty|New-Item|Enable-WindowsOptionalFeature|Start-Process|Stop-Service)\b")
 
     def test_precheck_limits_match_the_setup(self):
-        self.assertIn(str(ld.MIN_WINDOWS_BUILD), PRECHECK)
-        self.assertIn(str(ld.MIN_RAM / ld.GIB), PRECHECK)                  # 7.5
-        self.assertIn(str(ld.MIN_FREE_INSTALL // ld.GIB), PRECHECK)        # 15
-        self.assertIn(str(ld.MIN_WINDOWS_BUILD), ISS)                      # MinVersion=10.0.<build>
+        self.assertIn(str(FROZEN.MIN_WINDOWS_BUILD), PRECHECK)
+        self.assertIn(str(FROZEN.MIN_RAM / FROZEN.GIB), PRECHECK)                  # 7.5
+        self.assertIn(str(FROZEN.MIN_FREE_INSTALL // FROZEN.GIB), PRECHECK)        # 15
+        self.assertIn(str(FROZEN.MIN_WINDOWS_BUILD), ISS)                      # MinVersion=10.0.<build>
 
     def test_docker_desktop_is_a_prerequisite_unless_the_package_bundles_it(self):
         self.assertIn("[switch]$DockerBundled", PRECHECK)

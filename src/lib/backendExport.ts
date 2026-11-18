@@ -25,7 +25,7 @@ export const BACKEND_EXPORT_FILES = [
   'config_overlay.py',
   // The automatic local AI setup (Docker Engine in a private WSL distro / Colima / Ubuntu, Ollama in a container, qwen3:4b) that the three launchers run with
   // `python -m local_ai.cli run`. uv-pins.txt and tool-pins.txt hold the pinned download checksums the setup verifies. The OLD offline setup (local_ai_setup.py,
-  // local_ai_docker.py, which could start or install Docker Desktop) is deliberately not shipped any more; it stays in the repository until it is retired.
+  // local_ai_docker.py, which could start or install Docker Desktop) is not shipped and was removed from the repository (git tag pre-legacy-cleanup has it).
   'local_ai/__init__.py',
   'local_ai/constants.py',
   'local_ai/errors.py',

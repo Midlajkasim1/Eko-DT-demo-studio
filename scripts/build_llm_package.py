@@ -27,8 +27,11 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-import local_ai_docker as ld  # noqa: E402
-import local_ai_setup  # noqa: E402
+try:
+    import local_ai_docker as ld  # noqa: E402
+    import local_ai_setup  # noqa: E402
+except ImportError:
+    raise SystemExit('This LEGACY script needs backend/local_ai_docker.py and backend/local_ai_setup.py, which were removed in the legacy cleanup (Phase 4). Check out the git tag pre-legacy-cleanup to use it, or use the lightweight export (Export with FIN Backend); the script itself is removed in Phase 5.')
 
 IMAGE = "ollama/ollama:0.40.16"      # the Ollama version Eko-DT was tested with
 IMAGE_TAR = "ollama-image.tar"
