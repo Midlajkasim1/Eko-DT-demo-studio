@@ -1,6 +1,6 @@
 # Eko-DT Windows installer (`Eko-DT-Setup.exe`)
 
-> **LEGACY (Stage 4, kept temporarily).** This installer packages the OLD offline distribution (`eko-llm/`, `eko-python/`, the old `local_ai_setup.py` that relies on Docker Desktop). "Export with FIN Backend" now produces the lightweight, online-first ZIP (`docs/lightweight-distribution.md`), which this installer cannot package yet and which never uses Docker Desktop. Nothing here was changed; retiring or adapting it is pending the owner's approval.
+> **DEPRECATED / LEGACY: frozen until a replacement installer for the lightweight distribution exists.** This installer packages the OLD offline distribution (`eko-llm/`, `eko-python/`, the old `local_ai_setup.py` that relies on Docker Desktop). "Export with FIN Backend" now produces the lightweight, online-first ZIP (see `backend/README.md`), which this installer cannot package and which never uses Docker Desktop. It is deliberately not adapted and not deleted; retiring it is a separate decision.
 
 **Status: built and partly tested, not release-ready.** The wizard, administrator approval, restart/resume and a clean-PC install have never been run (see "What is not verified").
 

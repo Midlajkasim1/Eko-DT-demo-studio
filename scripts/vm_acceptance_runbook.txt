@@ -1,3 +1,5 @@
+LEGACY: this is the acceptance test of the OLD offline distribution and its installer (kept until its retirement is approved).
+
 EKO-DT DISTRIBUTION - CLEAN WINDOWS VM ACCEPTANCE TEST
 =======================================================
 

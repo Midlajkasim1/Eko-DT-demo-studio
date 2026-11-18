@@ -1,4 +1,4 @@
-"""One model everywhere: qwen3:4b in config.json, eko_chat_llm and local_ai_setup, and the environment overrides still work."""
+"""One model everywhere: qwen3:4b in config.json, eko_chat_llm and the local AI setup (local_ai/), and the environment overrides still work."""
 import json
 import os
 import sys
@@ -8,7 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import eko_chat_llm  # noqa: E402
-import local_ai_setup  # noqa: E402
+from local_ai import config_policy  # noqa: E402
+from local_ai import constants  # noqa: E402
 
 APPROVED = "qwen3:4b"
 
@@ -17,7 +18,7 @@ class ModelStandardisationTests(unittest.TestCase):
     def test_every_default_is_the_approved_model(self):
         with open(os.path.join(os.path.dirname(HERE), "config.json"), encoding="utf-8-sig") as f:
             shipped = json.load(f)["chat"]["model"]
-        self.assertEqual((shipped, eko_chat_llm.DEFAULT_MODEL, local_ai_setup.MODEL, local_ai_setup.SHIPPED_CHAT["model"]), (APPROVED,) * 4)
+        self.assertEqual((shipped, eko_chat_llm.DEFAULT_MODEL, constants.MODEL, config_policy.SHIPPED_CHAT["model"]), (APPROVED,) * 4)
 
     def test_the_client_uses_the_default_when_no_model_is_configured(self):
         self.assertEqual(eko_chat_llm.OllamaClient({"provider": "ollama"}).model, APPROVED)
@@ -60,7 +61,6 @@ class ModelStandardisationTests(unittest.TestCase):
                     self.assertEqual(eko_chat_llm.effective(cfg, env)["provider"], "rules")
 
     def test_the_managed_endpoint_in_the_backend_is_the_one_in_local_ai_constants(self):
-        from local_ai import constants
         self.assertEqual((constants.HOST, constants.HOST_PORT, constants.BASE_URL), ("127.0.0.1", 11435, "http://127.0.0.1:11435"))
         self.assertEqual(eko_chat_llm.effective({"provider": "ollama", "base_url": constants.BASE_URL, "local_ai_port": constants.HOST_PORT}, {})["provider"], "ollama")
 
@@ -82,7 +82,7 @@ class ModelStandardisationTests(unittest.TestCase):
         self.assertEqual(eko_chat_llm.effective(stale, {"OLLAMA_BASE_URL": "http://127.0.0.1:11435"})["provider"], "rules")
 
     def test_the_old_defaults_are_not_used_anywhere(self):
-        for name in ("eko_chat_llm.py", "local_ai_setup.py", "config.json"):
+        for name in ("eko_chat_llm.py", os.path.join("local_ai", "constants.py"), os.path.join("local_ai", "config_policy.py"), "config.json"):
             with open(os.path.join(os.path.dirname(HERE), name), encoding="utf-8-sig") as f:
                 text = f.read()
             for old in ("qwen3:8b", "qwen3.5:4b"):

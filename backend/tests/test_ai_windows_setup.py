@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 from ai_fakes import FakeEngine  # noqa: E402
-from ai_support import CONFIG, FakeOllama  # noqa: E402
+from ai_ollama_fake import CONFIG, FakeOllama  # noqa: E402
 from local_ai import constants as C  # noqa: E402
 from local_ai import platform_detector as pd  # noqa: E402
 from local_ai import windows_setup as ws  # noqa: E402

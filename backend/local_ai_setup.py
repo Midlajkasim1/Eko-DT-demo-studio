@@ -1,4 +1,6 @@
-"""Eko-DT local AI step of Start_Viewer_Windows.bat (and of backend/start_viewer.py in a development checkout): Ollama in Docker with the qwen3:4b model.
+"""LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+
+Eko-DT local AI step of Start_Viewer_Windows.bat (and of backend/start_viewer.py in a development checkout): Ollama in Docker with the qwen3:4b model.
 
 Docker is the ONLY Ollama Eko-DT uses. A native Ollama on this PC is never selected, started, stopped, probed or changed, whatever it holds and whatever the
 environment says (OLLAMA_BASE_URL, LLM_PROVIDER, LLM_ENABLED); if Docker cannot be prepared the assistant stays off (rules-only answers) and the next start tries again.

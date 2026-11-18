@@ -2,7 +2,7 @@
 
 Every Eko-DT export writes backend/config.json, so extracting a newer ZIP over an installation replaces it, and that happens before any of our code runs: nothing
 the operator (or the local AI setup) puts in config.json can survive an update. config.local.json is the file an update cannot touch: the export never contains it.
-The backend lays it over config.json when it starts (main.py), and backend/local_ai_setup.py records its AI settings in it and nowhere else.
+The backend lays it over config.json when it starts (main.py), and the local AI setup (backend/local_ai/) records its AI settings in it and nowhere else.
 
   * dicts are merged key by key; anything else (a list, a string, a number) in config.local.json replaces the shipped value whole
   * a key that only config.local.json has is added; a key it does not mention keeps the shipped value, so a newer release can change a default or add a setting

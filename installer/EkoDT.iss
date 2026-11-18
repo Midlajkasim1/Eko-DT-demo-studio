@@ -1,3 +1,6 @@
+; DEPRECATED / LEGACY - frozen until a replacement installer for the lightweight distribution exists. It packages the OLD offline distribution
+; (eko-llm/, eko-python/, the Docker Desktop based backend/local_ai_setup.py) and cannot package the lightweight ZIP that "Export with FIN Backend" now
+; produces. Not adapted, not to be used for new releases.
 ; Eko-DT Windows installer (Inno Setup 6.5.2 or later). Built by scripts/build_installer.py from a distribution ZIP (scripts/build_distribution.py):
 ;   Eko-DT-Setup.exe + Eko-DT-Setup-1.bin  (a payload over 4 GB cannot live inside one .exe, so Setup reads the .bin next to it; hand both over together)
 ; It installs the distribution's files (Studio export, backend, eko-python/, eko-llm/) for the current user, then runs the SAME local AI setup the batch file

@@ -1,3 +1,4 @@
+# LEGACY: acceptance kit of the old offline distribution and its installer (kept until its retirement is approved).
 # Collects the evidence of a clean-VM acceptance test of the Eko-DT distribution (see vm_acceptance_runbook.txt). Run it inside the VM after the test, from the
 # folder the distribution was extracted to (or pass -Root). It only reads: nothing is installed, changed or stopped. Output: a folder and a ZIP on the Desktop.
 param(

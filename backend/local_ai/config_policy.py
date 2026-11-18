@@ -1,7 +1,7 @@
 """Who may change what in the configuration, and how the AI settings are recorded: config.json (the release's, replaced by every update) with the operator's
 config.local.json laid over it (see config_overlay). The setup records its settings in config.local.json only, never in config.json, and never overrides an administrator.
 
-These are the rules the earlier setup (local_ai_setup.py) already followed, moved here so every platform shares them.
+The rules of who may change what, shared by every platform (they were moved here from the earlier Windows-only setup).
 """
 import copy
 import json

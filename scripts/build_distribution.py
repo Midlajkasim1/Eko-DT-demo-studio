@@ -1,4 +1,6 @@
-"""Builds the Eko-DT distribution ZIP: the Studio's export plus the offline packages, with a SHA-256 manifest. Extract it on a PC and run Start_Viewer_Windows.bat.
+"""LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+
+Builds the Eko-DT distribution ZIP: the Studio's export plus the offline packages, with a SHA-256 manifest. Extract it on a PC and run Start_Viewer_Windows.bat.
 
     python scripts/build_distribution.py --export Eko-DT-export.zip --llm D:\\dist\\eko-llm --python D:\\dist\\eko-python --out D:\\dist\\Eko-DT-Distribution.zip
 

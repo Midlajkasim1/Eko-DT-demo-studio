@@ -1,4 +1,6 @@
-"""Builds eko-llm/, the offline package of Eko-DT's local AI assistant (Ollama in Docker with the approved model), for backend/local_ai_docker.py.
+"""LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+
+Builds eko-llm/, the offline package of Eko-DT's local AI assistant (Ollama in Docker with the approved model), for backend/local_ai_docker.py.
 
 Run on a build machine with Docker running (the image and the model are taken from what Docker already has: a running container eko-dt-ollama that
 holds the model is copied from, read-only; otherwise Docker Hub and registry.ollama.ai are needed, not the client's network):

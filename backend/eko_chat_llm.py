@@ -73,7 +73,7 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
     provider outright. OLLAMA_MODEL applies to the ollama provider; LLM_TIMEOUT_SECONDS and LLM_MAX_OUTPUT_TOKENS
     to the model calls. chat.enabled, the feature's own switch, is not an environment setting.
 
-    Docker is the only Ollama: the ollama provider is allowed only while chat.base_url is the Docker endpoint local_ai_setup verified and recorded
+    Docker is the only Ollama: the ollama provider is allowed only while chat.base_url is Eko-DT's managed endpoint that the local AI setup (backend/local_ai/) verified and recorded
     (chat.local_ai_port). Anything else (a native Ollama, a stale or missing endpoint, a setup that has not worked yet or failed) means the rules only, and
     LLM_PROVIDER, LLM_ENABLED and OLLAMA_BASE_URL cannot change that: OLLAMA_BASE_URL is never applied, so no request goes to any other Ollama."""
     env = os.environ if environ is None else environ

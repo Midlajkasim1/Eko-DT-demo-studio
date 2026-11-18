@@ -69,7 +69,7 @@ def wait_ready(port: int, timeout: float = 45) -> bool:
 
 def prepare_local_ai() -> None:
     """The automatic local AI setup (local_ai.cli: Docker Engine in a private WSL distro / Colima / Ubuntu, then Ollama in Docker with qwen3:4b) in a development checkout. An
-    export or installed Eko-DT has a launcher that has already run it, so it is not repeated there. A failure is only a warning: Eko-DT then answers with rules only."""
+    export or installed Eko-DT has a launcher that has already run it (Start_Viewer_Windows.bat beside backend/, or EKO_SKIP_LOCAL_AI=1 set by the launcher's own `local_ai.cli run`), so it is not repeated there. A failure is only a warning: Eko-DT then answers with rules only."""
     if os.path.isfile(os.path.join(os.path.dirname(HERE), "Start_Viewer_Windows.bat")) or os.environ.get("EKO_SKIP_LOCAL_AI") == "1":
         return
     try:

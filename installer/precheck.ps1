@@ -1,3 +1,6 @@
+# DEPRECATED / LEGACY - frozen until a replacement installer for the lightweight distribution exists. It packages the OLD offline distribution
+# (eko-llm/, eko-python/, the Docker Desktop based backend/local_ai_setup.py) and cannot package the lightweight ZIP that "Export with FIN Backend" now
+# produces. Not adapted, not to be used for new releases.
 # Eko-DT installer: system checks, run by Setup before anything is copied. Read-only: it changes nothing on the PC.
 # Writes one line per check to -Out as "LEVEL|Check|Text" (ASCII). LEVEL: OK, INFO, WARN, FAIL. FAIL = the local AI assistant cannot be set up on this PC.
 param([Parameter(Mandatory)][string]$Out, [switch]$DockerBundled)   # -DockerBundled: the package carries a Docker Desktop installer (see installer/README.md)

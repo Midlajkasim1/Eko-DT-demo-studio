@@ -1,3 +1,4 @@
+/** LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export. */
 /** The helper the batch file runs for the local AI step; it ships in backend/ (see backendExport.ts). */
 export const LOCAL_AI_HELPER = 'local_ai_setup.py'
 

@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 from ai_fakes import FakeEngine, FakeStrategy  # noqa: E402
-from ai_support import CONFIG, FakeOllama  # noqa: E402
+from ai_ollama_fake import CONFIG, FakeOllama  # noqa: E402
 from local_ai import constants as C  # noqa: E402
 from local_ai import platform_detector as pd  # noqa: E402
 from local_ai.docker_manager import DockerManager  # noqa: E402
@@ -288,6 +288,78 @@ class ConfigurationGateTests(Base):
         self.assertEqual(self.run_setup(), EXIT_FAILED)
         with open(os.path.join(self.backend, "config.local.json")) as f:
             self.assertEqual(f.read(), "{ oops")
+
+
+class OlderBuildConfigTests(Base):
+    """A folder set up by an earlier build that wrote its AI settings into config.json: they move to config.local.json the first time this setup runs (if config.json still has them, for
+    example when the user kept the old file at extraction), so the next update cannot take them away. (Ported from the earlier setup's tests.)"""
+    OLD = {"enabled": True, "provider": "ollama", "base_url": "http://127.0.0.1:11434", "model": C.MODEL, "local_ai": "auto", "local_ai_enabled_by_setup": True}
+
+    def config_json(self, **chat):
+        self.write(os.path.join(self.backend, "config.json"), dict(CONFIG, polling={"live_ms": 777}, chat=dict(CONFIG["chat"], **chat)))
+
+    def merged_chat(self):
+        import config_overlay as co
+        with open(os.path.join(self.backend, "config.json"), encoding="utf-8") as f:
+            return co.apply_local(json.load(f), os.path.join(self.backend, "config.local.json"))[0]["chat"]
+
+    def local_bytes(self):
+        with open(os.path.join(self.backend, "config.local.json"), "rb") as f:
+            return f.read()
+
+    def test_the_ai_settings_of_the_old_build_are_kept_and_only_those_then_pointed_at_the_managed_endpoint(self):
+        self.config_json(**self.OLD, timeout_s=77)
+        with open(os.path.join(self.backend, "config.json"), "rb") as f:
+            shipped = f.read()
+        self.assertEqual(self.run_setup(), EXIT_READY, self.said)
+        self.assertEqual(self.local(), {"chat": {"enabled": True, "provider": "ollama", "base_url": C.BASE_URL, "local_ai_enabled_by_setup": True, "local_ai_port": C.HOST_PORT}})
+        with open(os.path.join(self.backend, "config.json"), "rb") as f:
+            self.assertEqual(f.read(), shipped, "config.json is never written")
+        self.assertIn("were kept in config.local.json", self.log_text())
+
+    def test_the_old_installation_then_survives_the_update_that_replaces_its_config_json(self):
+        self.config_json(**self.OLD)
+        self.run_setup()
+        self.write(os.path.join(self.backend, "config.json"), CONFIG)                    # the update
+        before = self.local_bytes()
+        self.fake.requests.clear()
+        self.assertEqual(self.run_setup(), EXIT_READY, self.said)
+        self.assertEqual(self.local_bytes(), before)
+        chat = self.merged_chat()
+        self.assertEqual((chat["enabled"], chat["model"], chat["provider"]), (True, C.MODEL, "ollama"))
+        self.assertNotIn("/api/pull", [p for _, p in self.fake.paths()], "the model is not downloaded again")
+
+    def test_an_off_in_the_old_config_json_becomes_durable_and_is_respected(self):
+        self.config_json(local_ai="off")
+        self.assertEqual(self.run_setup(), EXIT_READY)
+        self.assertEqual((self.strategy.calls, self.engine.log, self.fake.requests), (0, [], []))
+        self.assertEqual(self.local(), {"chat": {"local_ai": "off"}})
+        self.write(os.path.join(self.backend, "config.json"), CONFIG)                    # the update brings back "auto"
+        self.assertEqual(self.run_setup(), EXIT_READY)
+        self.assertEqual((self.strategy.calls, self.engine.log, self.fake.requests), (0, [], []))
+        self.assertEqual(self.merged_chat()["local_ai"], "off")
+
+    def test_a_provider_chosen_by_hand_in_config_json_is_kept_too_and_nothing_is_prepared(self):
+        self.config_json(enabled=True, provider="openai_compatible", base_url="https://llm.corp/v1", model="gpt-corp")
+        self.assertEqual(self.run_setup(), EXIT_READY)
+        self.assertEqual(self.local(), {"chat": {"enabled": True, "provider": "openai_compatible", "base_url": "https://llm.corp/v1", "model": "gpt-corp"}})
+        self.assertEqual((self.strategy.calls, self.engine.log), (0, []))
+
+    def test_a_shipped_config_has_nothing_to_keep_and_creates_no_file_before_a_successful_setup(self):
+        self.engine.up = False
+        self.assertEqual(self.run_setup(), EXIT_FAILED)
+        self.assertEqual(sorted(os.listdir(self.backend)), ["config.json"])
+        self.engine.up = True
+        self.assertEqual(self.run_setup(), EXIT_READY, self.said)
+        self.assertEqual(sorted(os.listdir(self.backend)), ["config.json", "config.local.json"])
+
+    def test_an_existing_local_file_is_never_overridden_by_the_old_settings(self):
+        self.config_json(**self.OLD)
+        self.write(os.path.join(self.backend, "config.local.json"), {"chat": {"local_ai": "off"}})
+        before = self.local_bytes()
+        self.assertEqual(self.run_setup(), EXIT_READY)
+        self.assertEqual(self.local_bytes(), before)
+        self.assertEqual((self.strategy.calls, self.engine.log), (0, []))
 
 
 class NeverNativeTests(Base):

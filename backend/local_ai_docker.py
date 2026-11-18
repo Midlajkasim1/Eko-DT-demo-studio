@@ -1,4 +1,6 @@
-"""Docker path of the local AI step (local_ai_setup.py): Ollama in a container, prepared from the offline package next to Start_Viewer_Windows.bat.
+"""LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+
+Docker path of the local AI step (local_ai_setup.py): Ollama in a container, prepared from the offline package next to Start_Viewer_Windows.bat.
 
 The package is the folder eko-llm/ (built by scripts/build_llm_package.py on a machine with Docker and internet access; nothing here downloads anything):
   manifest.json            the model tag, the image tag and id, and the SHA-256 of every file below

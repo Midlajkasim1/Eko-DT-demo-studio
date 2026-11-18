@@ -1,4 +1,6 @@
 /**
+ * LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+ *
  * Dev-server endpoint behind "Export with FIN Backend": the Studio builds the project ZIP in the browser exactly as before and hands it here, and this runs the
  * existing scripts/build_distribution.py to add the two offline packages (eko-llm/ and eko-python/, several GB, which a browser cannot hold). The finished distribution
  * ZIP is saved in <repo>/export-output/ and scripts/build_installer.py takes it as it is.

@@ -1,4 +1,6 @@
-"""Builds eko-python/, the Python runtime Start_Viewer_Windows.bat uses when it sits next to the batch file, so a PC needs no Python and no pip and no internet.
+"""LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+
+Builds eko-python/, the Python runtime Start_Viewer_Windows.bat uses when it sits next to the batch file, so a PC needs no Python and no pip and no internet.
 
 Run on a build machine with internet access (not the client's network), any Python 3 with pip:
 

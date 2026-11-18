@@ -26,7 +26,7 @@ async function load(contents) {
 globalThis.indexedDB = { open: () => ({}) }
 const A = await load("export { buildExportAssets, withLineEndings } from './scripts/exportAssets.ts'\nexport * from './src/lib/backendExport.ts'")
 const L = await load("export { exportProjectAsZip } from '@/lib/projectDb'\nexport { sha256Plain, sha256Hex } from '@/lib/checksums'\nexport { validateExportAssets, loadExportAssets } from '@/lib/exportAssets'\n"
-  + "export { exportMessage, CHECKSUMS_FILE } from '@/lib/lightDistribution'")
+  + "export { exportMessage, CHECKSUMS_FILE } from '@/lib/lightDistribution'\nexport { exportedSiteConfig } from '@/lib/finSettings'")
 
 const assets = A.buildExportAssets(root)
 
@@ -280,4 +280,53 @@ test('an export only READS the project folder: it creates no folder or file ther
   const again = await L.exportProjectAsZip(thin, withAssets)
   assert.ok(again.size > 1000, 'the export still works')
   assert.deepEqual(created, [], 'nothing was created in the project folder')
+})
+
+// ── moved from the legacy specs (startViewerBat.test.mjs, distributionEndpoint.test.mjs): what is still true of the export ─────────────────────
+
+test('every file of the setup package is exported, and config.json opts in to the setup without overriding an administrator', () => {
+  for (const f of fs.readdirSync(path.join(root, 'backend', 'local_ai')).filter(n => /\.(py|txt|sh|ps1)$/.test(n))) assert.ok(A.BACKEND_EXPORT_FILES.includes('local_ai/' + f), `local_ai/${f} is exported`)
+  assert.ok(A.BACKEND_EXPORT_FILES.includes('requirements.lock'))
+  const base = { project_name: 'x', chat: { enabled: false, provider: 'rules', model: 'qwen3:4b', allowed_projects: ['a'] } }
+  const cfg = L.exportedSiteConfig(base, {})
+  assert.equal(cfg.chat.local_ai, 'auto')
+  assert.deepEqual({ ...cfg.chat, local_ai: undefined }, { ...base.chat, local_ai: undefined }, 'the other chat settings are the repo file\'s')
+  assert.equal(L.exportedSiteConfig({ ...base, chat: { ...base.chat, local_ai: 'off' } }, {}).chat.local_ai, 'off')
+  assert.equal(L.exportedSiteConfig({ ...base, chat: { ...base.chat, local_ai: 'auto' } }, {}).chat.local_ai, 'auto')
+  assert.deepEqual(L.exportedSiteConfig({ project_name: 'x' }, {}).chat, { local_ai: 'auto' })
+  assert.equal(base.chat.local_ai, undefined, 'the input is not modified')
+})
+
+test('no part of an export can write config.local.json: not the file list, not the zip code, not the launchers', () => {
+  assert.ok(A.BACKEND_EXPORT_FILES.includes('config_overlay.py'), 'the overlay the backend needs is exported')
+  assert.ok(!A.BACKEND_EXPORT_FILES.some(f => /config\.local/.test(f)))
+  const source = fs.readFileSync(path.join(root, 'src', 'lib', 'projectDb.ts'), 'utf8')
+  const writes = [...source.matchAll(/zip\.(?:file|folder)\(([^)]*)\)/g)].map(m => m[1])
+  assert.ok(writes.length > 5, 'the export\'s writes were found')
+  assert.ok(!writes.some(w => /config\.local/.test(w)), 'projectDb.ts never adds config.local.json to the zip')
+  for (const [name, file] of Object.entries(assets.root)) {
+    if (/^Start_Viewer/.test(name)) assert.ok(!/config\.local/.test(file.text), `${name} never writes, copies or deletes it`)
+  }
+  assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /backend\/config\.local\.json/, 'and a developer\'s own copy is never committed')
+})
+
+test('the Export with FIN Backend store action downloads the lightweight ZIP, and nothing in the export code uses the dev endpoint, the offline packages or the old batch generator', () => {
+  const store = fs.readFileSync(path.join(root, 'src', 'store', 'useProjectStore.ts'), 'utf8')
+  const start = store.indexOf('exportAsZip: async () => {')
+  const end = store.indexOf('exportFinProjectAsZip: async () => {')
+  const body = store.slice(start, end)
+  assert.ok(!/buildDistribution|requireDistributionPackages|distributionExport/.test(store), 'the store does not call the dev-server distribution build')
+  assert.match(body, /exportProjectAsZip\(/)
+  assert.match(body, /createObjectURL/, 'the ZIP is downloaded from the browser')
+  assert.match(body, /exportMessage\(/)
+  assert.match(body, /Export failed: /)
+  const fin = store.slice(end, store.indexOf('addModelEntry', end))
+  assert.match(fin, /createObjectURL/, 'the standalone export downloads as before')
+  const db = fs.readFileSync(path.join(root, 'src', 'lib', 'projectDb.ts'), 'utf8')
+  const project = db.slice(db.indexOf('export async function exportProjectAsZip'), db.indexOf('export async function exportFinProjectAsZip'))
+  assert.ok(!/eko-llm|eko-python|startViewerBat|\/backend\//.test(project), 'the project ZIP names no offline package, no old batch generator and no dev-only /backend/ fetch')
+  for (const file of ['src/lib/projectDb.ts', 'src/lib/lightDistribution.ts', 'src/lib/exportAssets.ts', 'src/lib/exportLimits.ts', 'src/store/useProjectStore.ts', 'scripts/exportAssets.ts']) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')      // comments may explain what is not used
+    assert.ok(!/from ['"][^'"]*(distributionExport|startViewerBat|distributionEndpoint)['"]/.test(text), `${file} imports none of the legacy export modules`)
+  }
 })

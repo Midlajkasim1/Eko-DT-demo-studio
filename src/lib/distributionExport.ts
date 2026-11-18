@@ -1,4 +1,6 @@
 /**
+ * LEGACY - superseded by the automatic setup in backend/local_ai/ and the launchers in launchers/. Kept, unused, until its retirement is approved; it is not part of any export.
+ *
  * "Export with FIN Backend" ends in a distribution ZIP, not a plain project ZIP: the project ZIP made in the browser (exportProjectAsZip, unchanged) is handed to the dev
  * server, which runs scripts/build_distribution.py to add eko-llm/ and eko-python/ (several GB, more than a browser can hold) and saves the result in
  * <repo>/export-output/ (scripts/distributionEndpoint.ts). There is no fallback: if the packages are missing or invalid, or the Studio is not running from
