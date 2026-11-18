@@ -8,13 +8,13 @@
  * whatever it is called. That second source only ever fills a gap; a name that classifies always wins.
  * The Tree Viewer groups its models with the same functions, so the two always agree.
  */
-import { TOKEN } from './modelDiscipline.ts'
+import { FIRE_NEXT, TOKEN } from './modelDiscipline.ts'
 
-export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
+export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'plumb' | 'firefight' | 'firesafe' | 'firealarm' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
 
 /** Menu order. Other comes last and only exists when a model's name matched nothing. */
 /** Spaces is last and is not a menu entry: it is the heat map's own model, shown only while the heat map runs. */
-export const GROUP_ORDER: LayerGroupId[] = ['arch', 'elec', 'int', 'mech', 'str', 'equip', 'site', 'land', 'other', 'spaces']
+export const GROUP_ORDER: LayerGroupId[] = ['arch', 'elec', 'int', 'mech', 'str', 'plumb', 'firefight', 'firesafe', 'firealarm', 'equip', 'site', 'land', 'other', 'spaces']
 
 /* Whole tokens only. The short forms are the ones the Tree Viewer already understands
    (modelDiscipline.TOKEN); the long forms are what discipline files are usually called. */
@@ -24,7 +24,7 @@ const WORDS: Record<string, LayerGroupId> = {
   MECHANICAL: 'mech', MECH: 'mech',
   ARCHITECTURE: 'arch', ARCHITECTURAL: 'arch', ARCHI: 'arch',
   STRUCTURE: 'str', STRUCTURES: 'str', STRUC: 'str',
-  CON: 'str', // "Eng-CON": the construction set. Its content is beams, columns and footings.
+  CON: 'str', CONSTRUCTION: 'str', CONST: 'str',
   INTERIOR: 'int', INTERIORS: 'int',
   LANDSCAPE: 'land', LANDSCAPES: 'land', LANDSCAPING: 'land',
   SITE: 'site', SITEWORK: 'site', SITEWORKS: 'site',
@@ -49,9 +49,12 @@ const SPACES_NAME = /^(?:3D[ _-]*)?SPACES$/
 const ISO_NAME = /^[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z][A-Z0-9]-([A-Z]{1,2})-\d{3,6}(?:-|$)/
 const ISO_ROLES: Record<string, LayerGroupId> = {
   A: 'arch', AR: 'arch',
-  S: 'str', ST: 'str',
+  S: 'str', ST: 'str', SS: 'str',
   E: 'elec', EL: 'elec',
   M: 'mech', ME: 'mech', H: 'mech',
+  P: 'plumb', PL: 'plumb',
+  FF: 'firefight', FS: 'firefight',
+  FA: 'firealarm',
   I: 'int', ID: 'int',
   L: 'land', LA: 'land',
 }
@@ -142,7 +145,13 @@ export function classifyModel(fileName: string): Classification {
   }
   if (JOB_EQUIPMENT.test(base.toUpperCase())) return { group: 'equip', known: true }
   if (SPACES_NAME.test(base.trim().toUpperCase())) return { group: 'spaces', known: true }
-  for (const token of modelTokens(fileName)) {
+  const tokens = modelTokens(fileName)
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token === 'FIRE') {
+      const paired = FIRE_NEXT[tokens[i + 1] ?? '']
+      if (paired) return { group: paired, known: true }
+    }
     const bare = token.replace(/\d+$/, '')
     const hit = WORDS[token] ?? (bare && bare !== token && !NOT_WITH_DIGITS.has(bare) ? WORDS[bare] : undefined)
     if (hit) return { group: hit, known: true }
