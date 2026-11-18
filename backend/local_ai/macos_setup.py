@@ -3,7 +3,7 @@ administrator rights. Colima, Lima and the Docker command-line client are downlo
 and never installed system-wide. Colima runs as its own profile "ekodt" with its own home folder, so an existing Colima or Lima setup of the user is neither used nor changed.
 
 STATUS: written and unit-tested with mocked commands only. It has NOT been run on a real Mac; in particular the Colima 0.10.3 + Lima 2.2.1 pairing and the location of the Colima
-socket below are assumptions to verify (docs/local-ai-setup-plan.md).
+socket below are assumptions to verify (docs/archive/local-ai-setup-plan.md).
 """
 import os
 import shutil

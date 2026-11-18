@@ -1,5 +1,5 @@
 """The Windows strategy (WSL 2 + the dedicated distro EkoDT-Ubuntu + Docker Engine inside it) with a FAKE wsl.exe. MOCKED TESTS ONLY: they prove the logic, not that WSL, Docker or
-the Ubuntu image work on a real PC (docs/windows-real-test-plan.md is for that). The fake starts with what the owner's PC has: a user distro `Ubuntu` and `docker-desktop`."""
+the Ubuntu image work on a real PC (docs/archive/windows-real-test-plan.md is for that). The fake starts with what the owner's PC has: a user distro `Ubuntu` and `docker-desktop`."""
 import json
 import os
 import re
