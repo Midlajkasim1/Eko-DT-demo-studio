@@ -282,7 +282,7 @@ test('an export only READS the project folder: it creates no folder or file ther
   assert.deepEqual(created, [], 'nothing was created in the project folder')
 })
 
-// ── moved from the legacy specs (startViewerBat.test.mjs, distributionEndpoint.test.mjs): what is still true of the export ─────────────────────
+// ── moved from the legacy specs (startViewerBat.test.mjs and the removed distributionEndpoint.test.mjs): what is still true of the export ──
 
 test('every file of the setup package is exported, and config.json opts in to the setup without overriding an administrator', () => {
   for (const f of fs.readdirSync(path.join(root, 'backend', 'local_ai')).filter(n => /\.(py|txt|sh|ps1)$/.test(n))) assert.ok(A.BACKEND_EXPORT_FILES.includes('local_ai/' + f), `local_ai/${f} is exported`)
@@ -329,4 +329,20 @@ test('the Export with FIN Backend store action downloads the lightweight ZIP, an
     const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')      // comments may explain what is not used
     assert.ok(!/from ['"][^'"]*(distributionExport|startViewerBat|distributionEndpoint)['"]/.test(text), `${file} imports none of the legacy export modules`)
   }
+})
+
+test('the old dev-only distribution endpoint and its client are gone: no file, no plugin, no route, no package script', () => {
+  for (const gone of ['scripts/distributionEndpoint.ts', 'src/lib/distributionExport.ts', 'spec/distributionEndpoint.test.mjs']) {
+    assert.ok(!fs.existsSync(path.join(root, gone)), `${gone} is removed`)
+  }
+  const vite = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8')
+  assert.ok(!/distributionEndpoint|__eko/.test(vite), 'vite.config.ts registers no distribution endpoint')
+  assert.match(vite, /exportAssetsPlugin\(\)/, 'while the plugin that publishes export-assets.json is still registered')
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  assert.ok(!JSON.stringify(pkg.scripts).includes('distributionEndpoint'), 'no package script runs its spec')
+  assert.match(pkg.scripts['test:export-distribution'], /lightDistribution\.test\.mjs/)
+  const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' || e.name === '__pycache__' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)])
+  const offenders = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'scripts')), path.join(root, 'vite.config.ts')]
+    .filter(f => /\.(ts|tsx|mjs|js|py)$/.test(f)).filter(f => /\/__eko\/|build-distribution|distribution-status/.test(fs.readFileSync(f, 'utf8')))
+  assert.deepEqual(offenders.map(f => path.relative(root, f)), [], 'no source names the removed routes')
 })
