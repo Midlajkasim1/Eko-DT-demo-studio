@@ -1183,16 +1183,31 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
       seen.add(key)
       return true
     })
-    const equipHits = finList.filter(eq => !eq.cctv && (finKind === 'all' || (finKind === 'sensor' ? sensorEq(eq) : !sensorEq(eq))))
-      .filter(eq => !q || `${eq.name} ${eq.type || ''} ${eq.floor || ''}`.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    const kpiHits = kpis.filter(p => !q || `${p.name} ${p.parent}`.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    const count = finKind === 'kpi' ? kpiHits.length : equipHits.length
+    const equipOn = finKind === 'all' || finKind === 'sensor' || finKind === 'equip'
+    const equipHits = equipOn ? finList.filter(eq => !eq.cctv && (finKind === 'all' || (finKind === 'sensor' ? sensorEq(eq) : !sensorEq(eq))))
+      .filter(eq => !q || `${eq.name} ${eq.type || ''} ${eq.floor || ''}`.toLowerCase().includes(q)) : []
+    const kpiHits = finKind === 'all' || finKind === 'kpi'
+      ? kpis.filter(p => !q || `${p.name} ${p.parent}`.toLowerCase().includes(q)) : []
+    const rows = [
+      ...equipHits.map(eq => ({
+        key: eq.finId || eq.name,
+        name: eq.name,
+        finId: eq.finId,
+        sub: [sensorEq(eq) ? 'Sensor' : 'Equipment', eq.floor, eq.type && eq.type !== 'other' ? eq.type : null].filter(Boolean).join(' · '),
+        fromEquip: eq,
+      })),
+      ...kpiHits.map(p => ({
+        key: `kpi:${p.finId || p.name}`,
+        name: p.name,
+        finId: p.finId,
+        sub: ['KPI', p.parent].filter(Boolean).join(' · '),
+        fromEquip: null as { finId?: string } | null,
+      })),
+    ].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     return (
       <div className="al-picker">
         <div className="al-picker-head">
-          <input autoFocus className="al-search" placeholder={finKind === 'kpi' ? 'Search KPI points' : 'Search FIN sensors or equipment'} value={finQuery} onChange={e => setFinQuery(e.target.value)} />
+          <input autoFocus className="al-search" placeholder="Search FIN sensors, equipment, or KPI" value={finQuery} onChange={e => setFinQuery(e.target.value)} />
           <div className="al-filters">
             {(['all', 'sensor', 'equip', 'kpi'] as const).map(id => (
               <button key={id} type="button" className={`ds-toggle-btn ${finKind === id ? 'active' : ''}`} onClick={() => setFinKind(id)}>
@@ -1200,22 +1215,17 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               </button>
             ))}
           </div>
-          <span className="al-sub">{count > 80 ? `First 80 of ${count.toLocaleString()}` : `${count.toLocaleString()} found`}</span>
+          <span className="al-sub">{rows.length > 80 ? `First 80 of ${rows.length.toLocaleString()}` : `${rows.length.toLocaleString()} found`}</span>
           <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => setFinFor(null)}>Close</button>
         </div>
         <div className="al-picker-list">
-          {finKind === 'kpi' ? kpiHits.slice(0, 80).map(p => (
-            <button key={p.finId || p.name} type="button" className="al-option" onClick={() => { setHeatName(guid, p.name, { finId: p.finId }); setFinFor(null) }}>
-              <span className="al-option-name">{p.name}</span>
-              <span className="al-sub">{['KPI', p.parent].filter(Boolean).join(' · ')}</span>
-            </button>
-          )) : equipHits.slice(0, 80).map(eq => (
-            <button key={eq.finId || eq.name} type="button" className="al-option" onClick={() => { setHeatName(guid, eq.name, eq); setFinFor(null) }}>
-              <span className="al-option-name">{eq.name}</span>
-              <span className="al-sub">{[sensorEq(eq) ? 'Sensor' : 'Equipment', eq.floor, eq.type && eq.type !== 'other' ? eq.type : null].filter(Boolean).join(' · ')}</span>
+          {rows.slice(0, 80).map(row => (
+            <button key={row.key} type="button" className="al-option" onClick={() => { setHeatName(guid, row.name, row.fromEquip ?? { finId: row.finId }); setFinFor(null) }}>
+              <span className="al-option-name">{row.name}</span>
+              <span className="al-sub">{row.sub}</span>
             </button>
           ))}
-          {!count && <div className="al-sub al-empty">{finConnected ? 'Nothing in FIN matches.' : 'FIN is not connected.'}</div>}
+          {!rows.length && <div className="al-sub al-empty">{finConnected ? 'Nothing in FIN matches.' : 'FIN is not connected.'}</div>}
         </div>
       </div>
     )
