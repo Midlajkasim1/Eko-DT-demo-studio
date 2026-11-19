@@ -404,7 +404,7 @@
           if (targetSub === 'hvac' || targetSub === 'mechanical') targetLayer = 'mech';
           else if (targetSub === 'electrical') targetLayer = 'elec';
         }
-        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = targetLayer !== 'all'; }   /* a page's layer is a view: site and landscape stay around it */
+        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }   /* HVAC and Electrical show only that discipline */
         if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (moved && this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
       }
@@ -1395,7 +1395,7 @@
       ? (E.state.sub === 'hvac' || E.state.sub === 'mechanical' ? 'mech' : E.state.sub === 'electrical' ? 'elec' : null)
       : null;
     E.state.dock.floorAlone = false;   /* Reset goes back to how the viewer opens: the floor filter is cumulative again */
-    E.state.dock.layerContext = E.state.pageId === 'heatmap' || !!mepLayer;   /* the layers Reset restores are views, not picks */
+    E.state.dock.layerContext = E.state.pageId === 'heatmap';   /* only the heat map keeps site and other models around its layers */
     if(E.state.pageId === 'heatmap'){
       E.state.hmRoomView = null;
       E.state.hmSel = null;
@@ -1418,7 +1418,7 @@
     E.set(Object.assign({
       dock: heat
         ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:E.systemsStyle, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
-        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: !!mepLayer, alerts:'all', minimap:false },
+        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: false, alerts:'all', minimap:false },
       histAge:null, measureResult:null
     }, NO_SEL));
   }

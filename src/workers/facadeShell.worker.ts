@@ -19,7 +19,7 @@ let source: Uint8Array | null = null
 let scan: IfcGeometryScan | null = null
 
 async function build(wasmBase: string, removeRelationIds: number[]) {
-  if (!source || !scan) throw new Error('The IFC file was not read before the shell build')
+  if (!source || !scan) throw new Error('The file was not read.')
   const { relationRanges } = scan
   const ranges = removeRelationIds.flatMap(id => {
     const range = relationRanges.get(id)
@@ -32,12 +32,12 @@ async function build(wasmBase: string, removeRelationIds: number[]) {
   const api = new IfcAPI()
   let modelID = -1
   try {
-    reply({ type: 'progress', label: 'Opening the IFC' })
+    reply({ type: 'progress', label: 'Opening the file' })
     await api.Init((file: string) => new URL(file, wasmBase).href, true)
     modelID = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true })
-    if (modelID < 0) throw new Error('web-ifc could not open this IFC')
+    if (modelID < 0) throw new Error('This file could not be opened.')
 
-    reply({ type: 'progress', label: 'Reading walls, windows, and roof' })
+    reply({ type: 'progress', label: 'Reading the building' })
     const buckets = createBuckets()
     const geometry = new Map<number, { verts: Float32Array; indices: Uint32Array }>()
     api.StreamAllMeshesWithTypes(modelID, SHELL_TYPES, mesh => {
@@ -58,14 +58,15 @@ async function build(wasmBase: string, removeRelationIds: number[]) {
           geometry.set(item.geometryExpressID, cached)
         }
         if (cached.indices.length >= 3) {
-          addGeometry(buckets[role], cached.verts, cached.indices, item.flatTransformation, mesh.expressID)
+          addGeometry(buckets[role], cached.verts, cached.indices, item.flatTransformation, mesh.expressID,
+            [item.color.x, item.color.y, item.color.z])
         }
       }
       // FlatMesh is a value object. It has no delete(); web-ifc frees it after this callback.
     })
     geometry.clear()
 
-    reply({ type: 'progress', label: 'Keeping the outside and baking shade' })
+    reply({ type: 'progress', label: 'Adding shade' })
     const { glb, triangles } = await buildShell(buckets)
     const copy = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer
     reply({ type: 'done', glb: copy, triangles }, [copy])

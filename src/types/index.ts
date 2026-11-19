@@ -437,6 +437,8 @@ export interface ProjectApiSettings {
   floorsConfig?: Array<{ id: string, label: string, name: string }>
   /** Heatmap camera, floor, and which models fade. Absent keeps the Marsa heatmap. */
   heatmap?: HeatmapSetup
+  /** Discipline chosen in Dashboard Settings, by model id. Wins over the file name. Stays in project.json. */
+  modelDisciplines?: Record<string, string>
 }
 
 export type PointControlClass = 'fcu' | 'vav' | 'ahu' | 'fahu' | 'mahu'

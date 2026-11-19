@@ -15,8 +15,8 @@ import { frameSphereInView } from '@/lib/viewFraming'
 import { startPeekFramer } from '@/lib/peekFrame'
 import { createMiniMap } from '@/lib/miniMap'
 import {
-  classifyLoaded, classifyModel, describeModels, describeUnclassified, hasContentProfile, isProjectSwitch, layerIds, layerVisibility,
-  onContentProfiles, pruneContentProfiles, setContentProfile, type ContentProfile,
+  classifyLoaded, classifyModel, describeModels, describeUnclassified, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
+  onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile,
 } from '@/lib/layerGroups'
 import { runIfcDiagnostics } from '@/lib/ifcDiagnostics' // TEMPORARY, with EKO_IFC_DIAGNOSTICS below
 import { HVAC_GENERIC, HVAC_SPECIFIC, floorFilterSkips, isCeilingType, levelHides, reportLevel, type LevelIndex, type MechanicalInfo } from '@/lib/floorPolicy'
@@ -1251,9 +1251,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
               })
               coverings.forEach((id, i) => { if (isCeilingType(attrText(rows[i], 'PredefinedType'))) ceilings.add(id) })
             }
-            const fileName = useModelStore.getState().models.find(r => r.modelId === model.modelId)?.originalFileName || ''
+            const recForGroup = useModelStore.getState().models.find(r => r.modelId === model.modelId)
             // The generic flow classes are electrical work too, in an electrical model
-            const patterns = classifyModel(fileName).group === 'elec' ? [HVAC_SPECIFIC] : [HVAC_SPECIFIC, HVAC_GENERIC]
+            const patterns = (recForGroup ? classifyLoaded(recForGroup).group : 'other') === 'elec' ? [HVAC_SPECIFIC] : [HVAC_SPECIFIC, HVAC_GENERIC]
             const mech = idsOf(await model.getItemsOfCategories(patterns))
             if (mech.length) {
               const assigned = new Set<number>()
@@ -2700,12 +2700,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       wakeView()
     }
 
-    /* Whole models, by the discipline in the file name (lib/layerGroups): every model of a chosen
-       discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
+    /* Whole models, by discipline (lib/layerGroups): a Dashboard Settings choice, else the file name.
+       Every model of a chosen discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
     let lastLayerKey = ''
     const isolateLayer = (layerId: string | string[], force?: boolean) => {
       const models = useModelStore.getState().models
-      /* A view the dashboard set up (heat map, Systems page, Reset) keeps site, landscape and other models around it */
+      /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
       const key = (Array.isArray(layerId) ? layerId.slice().sort().join('|') : String(layerId || ''))
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')
@@ -2760,7 +2760,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (!fragList) return
       for (const rec of useModelStore.getState().models) {
         const id = rec.modelId
-        if (rec.type === 'glb' || hasContentProfile(id) || profiling.has(id) || classifyModel(rec.originalFileName).known) continue
+        if (rec.type === 'glb' || hasContentProfile(id) || profiling.has(id) || hasMappedDiscipline(id) || classifyModel(rec.originalFileName).known) continue
         const model = fragList.get(id) as any
         if (!model || (profileTries.get(id) ?? 0) >= 5) continue
         profileTries.set(id, (profileTries.get(id) ?? 0) + 1)
@@ -2788,20 +2788,25 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const lines = describeUnclassified(models.filter(m => m.type === 'glb' || hasContentProfile(m.modelId))).sort()
       const other = lines.join(' | ')
       if (other && other !== warnedOther) {
-        console.warn(`[layers] ${lines.length} model(s) have no recognised discipline: listed under Other in Layers and Unclassified in the tree. Add a rule in src/lib/layerGroups.ts: ${other}`)
+        console.warn(`[layers] ${lines.length} model(s) have no recognised discipline: listed under Other in Layers and Unclassified in the tree. Set one in Dashboard Settings, or add a rule in src/lib/layerGroups.ts: ${other}`)
       }
       warnedOther = other
       // Only a real choice is applied; All layers leaves each model's own visibility alone
       if (dock?.layer && dock.layer !== 'all') isolateLayer(dock.layer, true)
       try { eko?.set?.({}) } catch { /* the dashboard redraws on its next render */ }
     }
+    const applyDisciplineMap = () => {
+      setModelDisciplines(useProjectStore.getState().currentProject?.apiSettings?.modelDisciplines)
+    }
+    applyDisciplineMap()
     const unsubStore = useModelStore.subscribe(syncLayers)
-    // Content read: the Layers menu and the tree both place the model from it
+    // Content read, or a saved discipline: the Layers menu and the tree both place the model from it
     const unsubProfiles = onContentProfiles(() => {
       syncLayers()
       window.dispatchEvent(new Event('eko-tree-sync'))
     })
-    const unsubLayers = () => { unsubStore(); unsubProfiles() }
+    const unsubProject = useProjectStore.subscribe(applyDisciplineMap)
+    const unsubLayers = () => { unsubStore(); unsubProfiles(); unsubProject() }
     syncLayers()
     ;(window as any).EKO_MODEL_DISCIPLINES = () => describeModels(useModelStore.getState().models)
     // TEMPORARY, read-only: why the floor filter hides what it hides (describeLevelFilter above)

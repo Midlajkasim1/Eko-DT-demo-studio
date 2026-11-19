@@ -1972,6 +1972,54 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   background: var(--bg-surface);
 }
 
+.ds-model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 12px;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.ds-model-name {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.ds-model-name > div:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-model-guess {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-model-pick {
+  width: 100%;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.ds-model-pick:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .ds-list {
   display: flex;
   flex-direction: column;

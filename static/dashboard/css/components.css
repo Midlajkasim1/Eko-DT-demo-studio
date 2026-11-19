@@ -2394,8 +2394,8 @@
 .dashboard-native-container .alract {
   position:absolute;
   inset-inline-end:8px;
-  top:50%;
-  transform:translateY(-50%);
+  top:7px;
+  transform:none;
   display:inline-flex;
   gap:5px;
   flex:none;

@@ -55,7 +55,7 @@ export function startFacadeShell(bytes: ArrayBuffer): FacadeShellJob {
   }
   worker.onerror = event => {
     event.preventDefault()
-    stop(new Error(event.message || 'The shell builder failed to start'))
+    stop(new Error(event.message || 'The building could not be placed.'))
   }
 
   const request = <T>(msg: FacadeWorkerRequest, transfer?: Transferable[]) =>
