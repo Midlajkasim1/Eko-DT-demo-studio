@@ -212,7 +212,7 @@ window.EKO_V = (function(){
       if(!inView){ delete pop.dataset.placed; lastPop = null; return; }   /* the marker left the view: the popup waits, hidden, and returns with it */
       const par = (pop.offsetParent || host).getBoundingClientRect();
       const mx = p.x + hr.left - par.left, my = p.y + hr.top - par.top;   /* the marker in the popup's own frame */
-      const W = par.width, H = par.height, pw = pop.offsetWidth, ph = pop.offsetHeight, GAP = 72, PAD = 12, MK = 28;
+      const W = par.width, H = par.height, pw = pop.offsetWidth, ph = pop.offsetHeight, GAP = 108, PAD = 12, MK = 28;
       let left, top;
       if(mx + GAP + pw <= W - PAD) left = mx + GAP;
       else if(mx - GAP - pw >= PAD) left = mx - GAP - pw;
