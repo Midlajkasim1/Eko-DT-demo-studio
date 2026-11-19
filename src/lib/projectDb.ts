@@ -509,11 +509,22 @@ export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta
   return items
 }
 
+const VIEWER_NOT_BUILT = 'The viewer is not built: viewer.html or its assets/ files are missing. Run `npm run build` in the Studio, then export again. Nothing was exported.'
+
+/** The built viewer, from viewer-assets.json. Without dist/ the dev server still answers, with only templates/, static/ and map/: a ZIP made from that has no viewer page. */
+async function loadViewerAssets(): Promise<{ path: string, content: string }[]> {
+  const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
+  const files = res.ok ? await res.json().catch(() => null) : null
+  if (!Array.isArray(files) || !files.some(f => f.path === 'viewer.html') || !files.some(f => f.path.startsWith('assets/'))) throw new Error(VIEWER_NOT_BUILT)
+  return files
+}
+
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
 
   // Models — placed inside backend/models/ so FastAPI /models/{filename} route serves them
   const models = await readBundledModels(handle, meta)
@@ -542,12 +553,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 
 
   // Include Built Viewer App + Backend
-  const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
-  if (!res.ok) {
-    throw new Error('Viewer assets not bundled. Run `npm run build` in the studio first.')
-  }
-  const files: { path: string, content: string }[] = await res.json()
-  for (const f of files) {
+  for (const f of viewerFiles) {
     if (f.path === 'index.html') continue // Skip the studio app entry
     // Place all viewer static assets inside backend/static/ so FastAPI can serve them
     zip.file(`backend/static/${f.path}`, f.content, { base64: true })
@@ -586,6 +592,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   checkExportSize(await measureExportFiles(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
 
   // 1. Add project config and models at the root
   const models = await readBundledModels(handle, meta)
@@ -670,30 +677,19 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   } catch { /* no thumbnail yet */ }
 
   // 2. Add static Viewer App directly to root structure (No backend)
-  try {
-    const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
-    if (!res.ok) {
-      throw new Error("Viewer assets not bundled. You must run `npm run build` in the studio first.")
-    }
+  for (const f of viewerFiles) {
+    if (f.path === 'index.html') continue // Skip main studio app
 
-    const files: { path: string, content: string }[] = await res.json()
-    for (const f of files) {
-      if (f.path === 'index.html') continue // Skip main studio app
-      
-      if (f.path === 'viewer.html') {
-        // Rename viewer.html to index.html and fix paths to be relative for static serving
-        let htmlContent = atob(f.content)
-        htmlContent = htmlContent.replace(/(href|src)="\/assets\//g, '$1="assets/')
-        htmlContent = htmlContent.replace(/(href|src)="\/vite\.svg"/g, '$1="vite.svg"')
-        zip.file('index.html', htmlContent)
-      } else {
-        // e.g. assets/viewer-123.js
-        zip.file(f.path, f.content, { base64: true })
-      }
+    if (f.path === 'viewer.html') {
+      // Rename viewer.html to index.html and fix paths to be relative for static serving
+      let htmlContent = atob(f.content)
+      htmlContent = htmlContent.replace(/(href|src)="\/assets\//g, '$1="assets/')
+      htmlContent = htmlContent.replace(/(href|src)="\/vite\.svg"/g, '$1="vite.svg"')
+      zip.file('index.html', htmlContent)
+    } else {
+      // e.g. assets/viewer-123.js
+      zip.file(f.path, f.content, { base64: true })
     }
-  } catch (err) {
-    console.error("Failed to include viewer assets in FIN zip", err)
-    throw new Error("Failed to bundle static viewer assets. Check console.")
   }
 
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } })

@@ -25,7 +25,7 @@ async function load(contents) {
 // idb-keyval opens its database when projectDb is imported; a stand-in is all this test needs
 globalThis.indexedDB = { open: () => ({}) }
 const A = await load("export { buildExportAssets, withLineEndings } from './scripts/exportAssets.ts'\nexport * from './src/lib/backendExport.ts'")
-const L = await load("export { exportProjectAsZip } from '@/lib/projectDb'\nexport { sha256Plain, sha256Hex } from '@/lib/checksums'\nexport { validateExportAssets, loadExportAssets } from '@/lib/exportAssets'\n"
+const L = await load("export { exportProjectAsZip, exportFinProjectAsZip } from '@/lib/projectDb'\nexport { default as JSZip } from 'jszip'\nexport { sha256Plain, sha256Hex } from '@/lib/checksums'\nexport { validateExportAssets, loadExportAssets } from '@/lib/exportAssets'\n"
   + "export { exportMessage, CHECKSUMS_FILE } from '@/lib/lightDistribution'\nexport { exportedSiteConfig } from '@/lib/finSettings'")
 
 const assets = A.buildExportAssets(root)
@@ -280,6 +280,42 @@ test('an export only READS the project folder: it creates no folder or file ther
   const again = await L.exportProjectAsZip(thin, withAssets)
   assert.ok(again.size > 1000, 'the export still works')
   assert.deepEqual(created, [], 'nothing was created in the project folder')
+})
+
+// ── the built viewer: without dist/ the dev server still serves viewer-assets.json, holding only templates/, static/ and map/ (the client's broken ZIP) ──
+
+test('the FIN standalone ZIP holds the built viewer as its index.html with its assets, and not the Studio\'s entry page', async () => {
+  const zip = await L.JSZip.loadAsync(await (await L.exportFinProjectAsZip(handle, meta)).arrayBuffer())
+  assert.equal(await zip.file('index.html').async('string'), '<viewer>', 'index.html is the viewer, not the Studio')
+  assert.ok(zip.file('assets/viewer-1.js'), 'the viewer\'s script is shipped')
+  assert.ok(!zip.file('viewer.html'))
+})
+
+test('both exports refuse a missing viewer build with a clear message, before reading the project', async () => {
+  const devWithoutDist = [
+    { path: 'templates/index.html', content: Buffer.from('<dashboard>').toString('base64') },
+    { path: 'static/css/overlay.css', content: Buffer.from('a{}').toString('base64') },
+    { path: 'map/regions/x.png', content: '' },
+  ]
+  const broken = {
+    'no dist/ (the dev server without a build)': { ok: true, status: 200, json: async () => devWithoutDist },
+    'no viewer.html': { ok: true, status: 200, json: async () => viewer.filter(f => f.path !== 'viewer.html') },
+    'no assets/': { ok: true, status: 200, json: async () => viewer.filter(f => !f.path.startsWith('assets/')) },
+    'viewer-assets.json not found': { ok: false, status: 404, json: async () => ({}) },
+    'viewer-assets.json not JSON': { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <') } },
+  }
+  const real = globalThis.fetch
+  try {
+    for (const [why, response] of Object.entries(broken)) {
+      globalThis.fetch = async url => String(url).startsWith('/viewer-assets.json') ? response : real(url)
+      for (const exporter of [L.exportProjectAsZip, L.exportFinProjectAsZip]) {
+        const reads = []
+        const watched = { ...handle, getDirectoryHandle: async (name, opts) => { const d = await handle.getDirectoryHandle(name, opts); return { getFileHandle: async f => { const fh = await d.getFileHandle(f); return { getFile: async () => { const file = await fh.getFile(); return { size: MODEL.length, arrayBuffer: async () => { reads.push(f); return file.arrayBuffer() } } } } } } } }
+        await assert.rejects(() => exporter(watched, meta), /The viewer is not built: viewer\.html or its assets\/ files are missing\. Run `npm run build`/, `${exporter.name}: ${why}`)
+        assert.deepEqual(reads, [], `${exporter.name}: ${why}: no model was read`)
+      }
+    }
+  } finally { globalThis.fetch = real }
 })
 
 // ── moved from the removed legacy specs (startViewerBat.test.mjs, distributionEndpoint.test.mjs): what is still true of the export ──
