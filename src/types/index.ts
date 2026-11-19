@@ -373,8 +373,8 @@ export interface ProjectApiSettings {
   /** Show the sample data set's demo figures in the dashboard. Off: FIN readings and this project's
    *  own settings; with the medical set, its figures stay wherever the project maps no FIN data. */
   dashboardDemo?: boolean
-  /** The sample data set: the dashboard's layout and its sample figures; absent = Marsa Al Arab. */
-  dashboardSampleData?: 'medical'
+  /** The sample data set: the dashboard's layout and its sample figures; absent = Marsa Al Arab. ADNOC is that dashboard with gas and IAQ hidden. */
+  dashboardSampleData?: 'medical' | 'adnoc'
   /** The dashboard's module set. 'extended' adds ESG, Maintenance, and Security and life safety; absent = standard. */
   dashboardModules?: 'extended'
   /** 'model': every CCTV element of the loaded model; absent: only linked FIN cameras */
