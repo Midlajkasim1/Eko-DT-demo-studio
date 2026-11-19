@@ -22,7 +22,7 @@ import { exportMessage } from '@/lib/lightDistribution'
 import { exportFailureMessage } from '@/lib/exportLimits'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
-import { collectMapGarbage, deleteMapAsset, storeMapImage } from '@/lib/mapAssets'
+import { collectMapGarbage, deleteMapAsset, storeMapGlb, storeMapImage } from '@/lib/mapAssets'
 import { pickRenderSettings } from '@/constants/renderSettings'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -90,6 +90,7 @@ interface ProjectState {
   saveViewAndSettings: (camera: import('@/types').ProjectCamera, renderSettings: import('@/types').ProjectRenderSettings) => Promise<void>
   saveMapConfig: (mapConfig: import('@/types').MapConfig) => Promise<void>
   addMapImage: (file: Blob) => Promise<import('@/types').MapAsset | null>
+  addMapGlb: (bytes: ArrayBuffer) => Promise<import('@/types').MapAsset | null>
   addTextureAsset: (asset: import('@/types').TextureAsset) => Promise<void>
   /** Dashboard Settings → Save Settings. Writes project.json (and api-config.json for a FIN
    *  project) into this project's folder, then makes it the open project's configuration.
@@ -332,6 +333,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       fragFile: `models/${model.modelId}.${model.type === 'glb' ? 'glb' : 'frag'}`,
       addedAt: Date.now(),
       type: model.type,
+      ...(model.conversionReport ? { conversionReport: model.conversionReport } : {}),
     }
 
     const updated: ProjectMeta = {
@@ -446,6 +448,19 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       mapAssets: { ...(currentProject.mapAssets ?? {}), [asset.hash]: asset },
     }
     // Written to disk immediately; project.json catches up when the map is saved
+    set({ currentProject: updated })
+    return asset
+  },
+
+  addMapGlb: async (bytes) => {
+    const { folderHandle, currentProject } = get()
+    if (!folderHandle || !currentProject) return null
+
+    const asset = await storeMapGlb(folderHandle, bytes)
+    const updated: ProjectMeta = {
+      ...currentProject,
+      mapAssets: { ...(currentProject.mapAssets ?? {}), [asset.hash]: asset },
+    }
     set({ currentProject: updated })
     return asset
   },

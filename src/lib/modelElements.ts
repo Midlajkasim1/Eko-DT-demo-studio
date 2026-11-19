@@ -7,6 +7,7 @@ import { useModelStore } from '@/store/useModelStore'
 const EQUIPMENT_CLASSES = /^IFC(BUILDINGELEMENTPROXY|UNITARYEQUIPMENT|AIRTERMINALBOX|FLOWTERMINAL|ENERGYCONVERSIONDEVICE|FLOWMOVINGDEVICE|FLOWCONTROLLER|FLOWSTORAGEDEVICE|FLOWTREATMENTDEVICE|FLOWMETER|DISTRIBUTIONCONTROLELEMENT|DISTRIBUTIONFLOWELEMENT|DISTRIBUTIONELEMENT|ELECTRICDISTRIBUTIONBOARD|ELECTRICAPPLIANCE|ELECTRICGENERATOR|ELECTRICMOTOR|TRANSFORMER|TRANSPORTELEMENT|FAN|PUMP|COIL|CHILLER|BOILER|COOLINGTOWER|CONDENSER|COMPRESSOR|HEATEXCHANGER|HUMIDIFIER|AIRTOAIRHEATRECOVERY|EVAPORATIVECOOLER|TANK|FILTER|DAMPER|VALVE|SWITCHINGDEVICE|PROTECTIVEDEVICE|CONTROLLER|SENSOR|ACTUATOR|ALARM|UNITARYCONTROLELEMENT|SPACEHEATER|MEDICALDEVICE|COMMUNICATIONSAPPLIANCE|AUDIOVISUALAPPLIANCE)$/i
 
 const SPACE_CLASSES = /^IFCSPACE$/i
+// const SPACE_PROXY = /^IFCBUILDINGELEMENTPROXY$/i
 const STOREY = /^IFCBUILDINGSTOREY$/i
 
 interface SpatialNode { category: string | null; localId: number | null; children?: SpatialNode[] }
@@ -83,8 +84,7 @@ export function defaultSpaceModelKeys(models: { key: string; name: string }[]): 
   return (named.length ? named : models).map(m => m.key)
 }
 
-/** Equipment-like elements, or IfcSpace rooms, of the loaded IFC models. One per GlobalId.
- *  `onlyKeys` limits the scrape. Omit it to read every model. An empty list reads none. */
+/** Equipment, or IfcSpace rooms. `onlyKeys` limits the scrape; an empty list reads none. */
 export async function listModelElements(
   engine: FragmentsEngine,
   scan: ElementScan = 'equip',
@@ -100,6 +100,10 @@ export async function listModelElements(
     if (limit && !limit.has(stable) && !limit.has(key)) continue
     const name = rec?.originalFileName ?? key
     const byClass = await model.getItemsOfCategories([classes])
+    // Spaces file with no IfcSpace: also list its proxies.
+    // if (scan === 'space' && /space/i.test(name) && !Object.values(byClass).some(ids => ids.length)) {
+    //   byClass = await model.getItemsOfCategories([SPACE_PROXY])
+    // }
     const storeys = await storeysOf(model).catch(() => new Map<number, Storey>())
     for (const [category, ids] of Object.entries(byClass)) {
       for (let i = 0; i < ids.length; i += CHUNK) {

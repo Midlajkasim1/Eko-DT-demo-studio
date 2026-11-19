@@ -59,6 +59,13 @@
       : { esg: 'available', maintenance: 'available', security: 'available' };
     ['systems.other', 'systems.data', 'spaces.occ', 'security.evac', 'security.nurse'].forEach(v => { states[v] = extended ? 'active' : 'hidden'; });
     if(cfg.hospitalHvac === true) states['spaces.occ'] = 'hidden';
+    /* ADNOC is the Marsa dashboard with gas and IAQ left off Overview, and gas left off Utilities */
+    window.EKO_ADNOC = cfg.profile === 'adnoc';
+    if(window.EKO_ADNOC && D.marsa){
+      D.marsa.summary = (D.marsa.summary || []).filter(r => r.key !== 'gas' && r.key !== 'iaq');
+      D.marsa.hideGas = true;
+      states['utilities.gas'] = 'hidden';
+    }
     if(window.INJECTED_PROJECT_CONFIG) states['energy.anom'] = 'active';   /* every Studio project: its meters, the sample's, or none yet */
     states['systems.twin'] = cfg.hospitalHvac === true ? 'active' : 'hidden';   /* Systems > Live Twin (layouts/hospital-twin.js): the Eko Hospital project only, as the roof schematic */
     /* Ask EKO asks the backend's Eko-Chat for every Studio and exported project, whatever sample data it shows */
@@ -165,7 +172,7 @@
       histAge: null,
       regQ: '', regStF: null, regSysF: null, regSevF: null, regSort: null, regSortDir: 'asc',
       markersOn: ss.get('eko-mk') !== '0', eqLabelsOn: ss.get('eko-eql') !== '0', showAcked: true, tlMetric: 'kwh', tlRange: 'day',   /* D70: per session */
-      hmMode: 'temp', hmFloor: 'All', hmSel: null, hmRange: 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
+      hmMode: window.EKO_ADNOC ? 'energy' : 'temp', hmFloor: 'All', hmSel: null, hmRange: 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
       hmList: 'sensors', hmOpen: {}, hmRoomView: null,
       hmLayers: { sensors: false, labels: true, values: true },
       woRaised: {}, dlg: null, palQ: '', palSel: 0,
@@ -404,7 +411,7 @@
           if (targetSub === 'hvac' || targetSub === 'mechanical') targetLayer = 'mech';
           else if (targetSub === 'electrical') targetLayer = 'elec';
         }
-        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = targetLayer !== 'all'; }   /* a page's layer is a view: site and landscape stay around it */
+        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }   /* HVAC and Electrical show only that discipline */
         if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (moved && this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
       }
@@ -1251,7 +1258,7 @@
     if(window.EKO_HIT) window.EKO_HIT.schedule();                 /* E17: the hit areas again */
     if(window.EKO_HOST_ENGINE){
       if(E.state.pageId === 'heatmap' && typeof window.EKO_HOST_ENGINE.applySpaceHeat === 'function'){
-        const mode = E.state.hmMode === 'comfort' ? 'comfort' : E.state.hmMode === 'hum' ? 'hum' : E.state.hmMode === 'occ' ? 'occ' : 'temp';
+        const mode = window.EKO_ADNOC ? 'energy' : E.state.hmMode === 'comfort' ? 'comfort' : E.state.hmMode === 'hum' ? 'hum' : E.state.hmMode === 'occ' ? 'occ' : 'temp';
         /* E15: the sample engine's zones name their room gid and their readings rhPct and co2Ppm; the Studio reads bimId, rh and co2 */
         const zones = ((E.data.heat && E.data.heat.zones) || []).map(z => z.gid && !z.bimId ? Object.assign({}, z, { bimId: z.gid, rh: z.rh ?? z.rhPct, co2: z.co2 ?? z.co2Ppm }) : z);
         window.EKO_HOST_ENGINE.applySpaceHeat(zones, mode);
@@ -1395,7 +1402,7 @@
       ? (E.state.sub === 'hvac' || E.state.sub === 'mechanical' ? 'mech' : E.state.sub === 'electrical' ? 'elec' : null)
       : null;
     E.state.dock.floorAlone = false;   /* Reset goes back to how the viewer opens: the floor filter is cumulative again */
-    E.state.dock.layerContext = E.state.pageId === 'heatmap' || !!mepLayer;   /* the layers Reset restores are views, not picks */
+    E.state.dock.layerContext = E.state.pageId === 'heatmap';   /* only the heat map keeps site and other models around its layers */
     if(E.state.pageId === 'heatmap'){
       E.state.hmRoomView = null;
       E.state.hmSel = null;
@@ -1418,7 +1425,7 @@
     E.set(Object.assign({
       dock: heat
         ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:E.systemsStyle, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
-        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: !!mepLayer, alerts:'all', minimap:false },
+        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: false, alerts:'all', minimap:false },
       histAge:null, measureResult:null
     }, NO_SEL));
   }
@@ -1522,7 +1529,7 @@
       const v = el.dataset.i;
       E.set({ pwBoard: String(E.state.pwBoard) === String(v) ? null : v });
     },
-    anomRange(el){ E.set({ anomRange: el.dataset.v }); },
+    anomRange(el){ E.set({ anomRange: el.dataset.v, anomFrom: null, anomTo: null, anomWinRange: null }); },
     anomDay(el){
       const v = Number(el.dataset.d);
       const cur = (E.state.anomDays || []).slice();
@@ -2031,6 +2038,22 @@
   });
 
   document.addEventListener('input', ev => {
+    if(ev.target.matches && ev.target.matches('.anomfrom, .anomto')){
+      const box = ev.target.closest('.anomslide');
+      if(!box) return;
+      const fromEl = box.querySelector('.anomfrom');
+      const toEl = box.querySelector('.anomto');
+      const max = +fromEl.max;
+      let from = +fromEl.value;
+      let to = +toEl.value;
+      if(ev.target === fromEl && from > to - 1){ from = Math.max(0, to - 1); fromEl.value = String(from); }
+      if(ev.target === toEl && to < from + 1){ to = Math.min(max, from + 1); toEl.value = String(to); }
+      ev.target.style.zIndex = '3';
+      E.state.anomFrom = from;
+      E.state.anomTo = to;
+      E.state.anomWinRange = E.state.anomRange || '24h';
+      if(window.EKO_A && window.EKO_A.redrawEvidence) window.EKO_A.redrawEvidence(E);
+      return; }
     if(ev.target.matches && ev.target.matches('.hpq')){            /* D78: filter the legend in place */
       const q = ev.target.value.trim().toLowerCase(), box = ev.target.closest('.dlghelp');
       box.querySelectorAll('.hprow').forEach(r => { r.hidden = !!q && !(r.dataset.q || '').includes(q); });
@@ -2050,6 +2073,7 @@
   });
   /* D91: the intent confirmation form is editable before anything generates */
   document.addEventListener('change', ev => {
+    if(ev.target.matches && ev.target.matches('.anomfrom, .anomto')){ if(window.EKO === E) E.set({}); return; }
     if(!(ev.target.matches && ev.target.matches('.rpf')) || !E.state.rp || !E.state.rp.intent) return;
     const it = E.state.rp.intent, f = ev.target.dataset.f;
     if(f === 'templateId'){ it.templateId = ev.target.value || null; it.ambiguous = !it.templateId;

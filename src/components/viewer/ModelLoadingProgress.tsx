@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useLoadingProgressStore, sessionProgress } from '@/store/useLoadingProgressStore'
+import { useLoadingProgressStore, sessionProgress, isFinishedPhase } from '@/store/useLoadingProgressStore'
 import type { ModelLoadProgress } from '@/store/useLoadingProgressStore'
 import { EkoLoading } from '@/components/viewer/EkoLoading'
 
@@ -26,6 +26,7 @@ function statusLabel(e: ModelLoadProgress, source: 'disk' | 'server' | null) {
         : `parsing ${Math.min(100, Math.round(e.parseProgress * 100))}%`
     case 'done': return `done · ${fmtMs((e.readMs ?? 0) + (e.parseMs ?? 0))}`
     case 'error': return 'failed'
+    case 'deferred': return 'loads when shown'
   }
 }
 
@@ -40,7 +41,7 @@ export function ModelLoadingProgress({ branded = false }: { branded?: boolean })
   const loggedRef = useRef(false)
 
   const models = order.map(id => entries[id]).filter(Boolean)
-  const doneCount = models.filter(e => e.phase === 'done' || e.phase === 'error').length
+  const doneCount = models.filter(e => isFinishedPhase(e.phase)).length
   const allDone = models.length > 0 && doneCount === models.length
   const percent = allDone ? 100 : sessionProgress({ order, entries })
 
@@ -56,7 +57,7 @@ export function ModelLoadingProgress({ branded = false }: { branded?: boolean })
       size: fmtMB(e.sizeBytes || e.bytesRead),
       [source === 'server' ? 'download' : 'disk read']: fmtMs(e.readMs),
       'engine parse': fmtMs(e.parseMs),
-      status: e.phase === 'error' ? `error: ${e.error}` : 'ok',
+      status: e.phase === 'error' ? `error: ${e.error}` : e.phase === 'deferred' ? 'loads when shown' : 'ok',
     })))
     console.groupEnd()
 

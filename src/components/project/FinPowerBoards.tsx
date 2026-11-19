@@ -15,7 +15,7 @@ interface PowerBoardsEditorProps {
 
 type Row = PowerBoardRow & { id: number }
 
-const blank = (): Row => ({ id: newRowId(), name: '', liveKey: '', historyKey: '', meter: '', point: '', history: '' })
+const blank = (): Row => ({ id: newRowId(), name: '', liveKey: '', historyKey: '', meter: '', point: '', history: '', baseline: '' })
 
 /** One board per row: its name and its FIN point. Remount (change `key`) to load a new value. */
 export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditorProps) {

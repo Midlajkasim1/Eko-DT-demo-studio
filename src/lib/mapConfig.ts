@@ -1,6 +1,6 @@
 import { roundLngLat } from '@/lib/geo'
-import { BUILTIN_RENDERS, findBuiltinRender } from '@/data/regions'
-import type { LngLat, MapConfig, MapLocation, MapOverlay, ProjectMeta } from '@/types'
+import { BUILTIN_RENDERS, findBuiltinRender, findCityRegion } from '@/data/regions'
+import type { LngLat, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme, ProjectMeta } from '@/types'
 
 export const DEFAULT_MAP_CAMERA = { center: [55.161, 25.131] as LngLat, zoom: 12, bearing: 0, pitch: 0 }
 
@@ -56,6 +56,16 @@ export const withBuiltinRenders = (config: MapConfig): MapConfig =>
   config.builtinRenders === false
     ? config
     : { ...config, overlays: [...BUILTIN_RENDERS, ...(config.overlays ?? [])] }
+
+/** The 3D city is offered when the map asks for it and a bundled city covers the map */
+export const offersCity = (config: MapConfig) => !!config.city && !!findCityRegion(config.camera.center)
+
+/** `chosen` is the viewer's switch; until it is used the map's own setting decides */
+export const mapMode = (config: MapConfig, chosen: MapMode | null): MapMode =>
+  offersCity(config) ? chosen ?? (config.city?.start ? '3d' : '2d') : '2d'
+
+export const mapTheme = (config: MapConfig, chosen: MapTheme | null): MapTheme =>
+  chosen ?? config.city?.theme ?? 'dark'
 
 /** The single predicate behind routing and the project-list badge, so they cannot disagree */
 export const hasMap = (meta: ProjectMeta | null | undefined): boolean =>
@@ -135,9 +145,11 @@ export function pruneMapConfig(config: MapConfig, bundledModels: Set<string>): M
   const byId = new Map(locations.map(l => [l.id, l]))
   const parents = new Set(locations.map(l => l.parentId).filter(Boolean) as string[])
 
+  const standsAlone = (l: MapLocation) =>
+    !!l.modelIds?.length || !!l.facade?.hash || l.kind === 'place' || l.kind === 'road'
+
   const alive = new Set(
-    locations.filter(l => l.modelIds?.length || parents.has(l.id) || l.kind === 'place' || l.kind === 'road')
-      .map(l => l.id)
+    locations.filter(l => standsAlone(l) || parents.has(l.id)).map(l => l.id)
   )
   // A node kept only because it has children dies once those children are gone
   for (let changed = true; changed;) {
@@ -151,7 +163,7 @@ export function pruneMapConfig(config: MapConfig, bundledModels: Set<string>): M
       }
       const node = byId.get(id)!
       const keepsChildren = locations.some(l => l.parentId === id && alive.has(l.id))
-      if (!node.modelIds?.length && !keepsChildren && node.kind !== 'place' && node.kind !== 'road') {
+      if (!standsAlone(node) && !keepsChildren) {
         alive.delete(id)
         changed = true
       }

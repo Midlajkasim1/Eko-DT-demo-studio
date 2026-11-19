@@ -212,6 +212,7 @@ export function findPointByName(text: string, views: PointView[]): PointView | n
 export const boardKey = (name: string) => 'board_' + (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'unnamed')
 
 export const meterHistoryKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_his'
+export const meterBaselineKey = (name: string) => boardKey(name).replace(/^board_/, 'meter_') + '_base'
 
 const ENERGY_UNITS = ['kWh', 'MWh', 'Wh']
 
@@ -263,6 +264,22 @@ export function boardSuggestions(views: PointView[]): { name: string; view: Poin
     const part = hourly ? hourly[1] : floor ? floor[1] : null
     if (!part || /^(consumption|total|daily)$/i.test(part)) continue
     out.push({ name: hourly ? boardName(part) : part.toUpperCase(), view: v })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+
+/** A current kWh point named BaselineHVAC, BaselineLighting, BaselineSmallPower, or BaselineHourlyEC. */
+export function baselineSuggestions(views: PointView[]): { name: string; view: PointView }[] {
+  const out: { name: string; view: PointView }[] = []
+  for (const v of views) {
+    if (v.kind && v.kind !== 'Number') continue
+    const compact = v.point.replace(/[\s_]+/g, '')
+    const matched = /^Baseline(.+)$/i.exec(compact)
+    if (!matched) continue
+    const raw = matched[1].replace(/energy$/i, '')
+    const part = raw.replace(/^hourly/i, '')
+    const name = !part || /^ec$/i.test(part) ? 'Energy' : boardName(part)
+    out.push({ name, view: v })
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 }

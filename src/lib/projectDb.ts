@@ -2,7 +2,7 @@ import { get, set, del, keys, createStore } from 'idb-keyval'
 import type JSZip from 'jszip'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
-import { hasMap, pruneMapConfig } from '@/lib/mapConfig'
+import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings } from '@/lib/finSettings'
 import { BACKEND_CONFIG_FILE } from '@/lib/backendExport'
@@ -519,6 +519,11 @@ async function loadViewerAssets(): Promise<{ path: string, content: string }[]> 
   return files
 }
 
+/** The 3D city is tens of megabytes, so only a map that offers it carries it */
+const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
+const shipsAsset = (meta: ProjectMeta, path: string) =>
+  !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
+
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
@@ -555,6 +560,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // Include Built Viewer App + Backend
   for (const f of viewerFiles) {
     if (f.path === 'index.html') continue // Skip the studio app entry
+    if (!shipsAsset(meta, f.path)) continue
     // Place all viewer static assets inside backend/static/ so FastAPI can serve them
     zip.file(`backend/static/${f.path}`, f.content, { base64: true })
   }
@@ -679,6 +685,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   // 2. Add static Viewer App directly to root structure (No backend)
   for (const f of viewerFiles) {
     if (f.path === 'index.html') continue // Skip main studio app
+    if (!shipsAsset(meta, f.path)) continue
 
     if (f.path === 'viewer.html') {
       // Rename viewer.html to index.html and fix paths to be relative for static serving

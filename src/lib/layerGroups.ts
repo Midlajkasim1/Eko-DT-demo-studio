@@ -3,18 +3,17 @@
  * shows. The registry (useModelStore) is the project's model list; nothing here keeps a list of
  * its own, so a project switch or a late-loading model only means calling these again.
  *
- * Discipline comes from the file name, because the registry holds no discipline field. When the name
+ * A discipline chosen in Dashboard Settings wins. Otherwise it comes from the file name. When the name
  * says nothing, what the model contains can: a model that is nearly all beams and columns is structural
- * whatever it is called. That second source only ever fills a gap; a name that classifies always wins.
- * The Tree Viewer groups its models with the same functions, so the two always agree.
+ * whatever it is called. That reading only fills a gap. The Tree Viewer uses the same functions.
  */
-import { TOKEN } from './modelDiscipline.ts'
+import { FIRE_NEXT, TOKEN } from './modelDiscipline.ts'
 
-export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
+export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'plumb' | 'firefight' | 'firesafe' | 'firealarm' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
 
 /** Menu order. Other comes last and only exists when a model's name matched nothing. */
 /** Spaces is last and is not a menu entry: it is the heat map's own model, shown only while the heat map runs. */
-export const GROUP_ORDER: LayerGroupId[] = ['arch', 'elec', 'int', 'mech', 'str', 'equip', 'site', 'land', 'other', 'spaces']
+export const GROUP_ORDER: LayerGroupId[] = ['arch', 'elec', 'int', 'mech', 'str', 'plumb', 'firefight', 'firesafe', 'firealarm', 'equip', 'site', 'land', 'other', 'spaces']
 
 /* Whole tokens only. The short forms are the ones the Tree Viewer already understands
    (modelDiscipline.TOKEN); the long forms are what discipline files are usually called. */
@@ -24,7 +23,7 @@ const WORDS: Record<string, LayerGroupId> = {
   MECHANICAL: 'mech', MECH: 'mech',
   ARCHITECTURE: 'arch', ARCHITECTURAL: 'arch', ARCHI: 'arch',
   STRUCTURE: 'str', STRUCTURES: 'str', STRUC: 'str',
-  CON: 'str', // "Eng-CON": the construction set. Its content is beams, columns and footings.
+  CON: 'str', CONSTRUCTION: 'str', CONST: 'str',
   INTERIOR: 'int', INTERIORS: 'int',
   LANDSCAPE: 'land', LANDSCAPES: 'land', LANDSCAPING: 'land',
   SITE: 'site', SITEWORK: 'site', SITEWORKS: 'site',
@@ -49,9 +48,12 @@ const SPACES_NAME = /^(?:3D[ _-]*)?SPACES$/
 const ISO_NAME = /^[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z][A-Z0-9]-([A-Z]{1,2})-\d{3,6}(?:-|$)/
 const ISO_ROLES: Record<string, LayerGroupId> = {
   A: 'arch', AR: 'arch',
-  S: 'str', ST: 'str',
+  S: 'str', ST: 'str', SS: 'str',
   E: 'elec', EL: 'elec',
   M: 'mech', ME: 'mech', H: 'mech',
+  P: 'plumb', PL: 'plumb',
+  FF: 'firefight', FS: 'firefight',
+  FA: 'firealarm',
   I: 'int', ID: 'int',
   L: 'land', LA: 'land',
 }
@@ -113,6 +115,30 @@ export function disciplineFromContent(profile: ContentProfile): { group: LayerGr
 const profiles = new Map<string, ContentProfile>()
 const profileListeners = new Set<() => void>()
 
+/** Disciplines a project may assign. Spaces stays a file-name rule: it is the heat map's own model. */
+const ASSIGNABLE = new Set<LayerGroupId>(GROUP_ORDER.filter(id => id !== 'spaces'))
+const mapped = new Map<string, LayerGroupId>()
+let mappedKey = ''
+
+export const hasMappedDiscipline = (modelId: string): boolean => mapped.has(modelId)
+
+/** Replaces the project's discipline choices. The same map does not notify again. */
+export function setModelDisciplines(map: Record<string, string> | null | undefined): void {
+  const next = new Map<string, LayerGroupId>()
+  if (map && typeof map === 'object') {
+    for (const [id, group] of Object.entries(map)) {
+      if (!id || typeof group !== 'string' || !ASSIGNABLE.has(group as LayerGroupId)) continue
+      next.set(id, group as LayerGroupId)
+    }
+  }
+  const key = [...next.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, group]) => `${id}=${group}`).join('\n')
+  if (key === mappedKey) return
+  mappedKey = key
+  mapped.clear()
+  for (const [id, group] of next) mapped.set(id, group)
+  profileListeners.forEach(cb => cb())
+}
+
 export function setContentProfile(modelId: string, profile: ContentProfile): void {
   profiles.set(modelId, profile)
   profileListeners.forEach(cb => cb())
@@ -142,7 +168,13 @@ export function classifyModel(fileName: string): Classification {
   }
   if (JOB_EQUIPMENT.test(base.toUpperCase())) return { group: 'equip', known: true }
   if (SPACES_NAME.test(base.trim().toUpperCase())) return { group: 'spaces', known: true }
-  for (const token of modelTokens(fileName)) {
+  const tokens = modelTokens(fileName)
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token === 'FIRE') {
+      const paired = FIRE_NEXT[tokens[i + 1] ?? '']
+      if (paired) return { group: paired, known: true }
+    }
     const bare = token.replace(/\d+$/, '')
     const hit = WORDS[token] ?? (bare && bare !== token && !NOT_WITH_DIGITS.has(bare) ? WORDS[bare] : undefined)
     if (hit) return { group: hit, known: true }
@@ -155,8 +187,10 @@ export interface LayerModel {
   originalFileName: string
 }
 
-/** A registered model's discipline: its name first, and only when the name says nothing, what it contains */
+/** A registered model's discipline: the project mapping, else its name, else what it contains */
 export function classifyLoaded(model: LayerModel): Classification {
+  const chosen = model.modelId ? mapped.get(model.modelId) : undefined
+  if (chosen) return { group: chosen, known: true, basis: 'project mapping' }
   const byName = classifyModel(model.originalFileName)
   if (byName.known) return byName
   const profile = profiles.get(model.modelId)
@@ -218,9 +252,8 @@ const CONTEXT: ReadonlySet<LayerGroupId> = new Set<LayerGroupId>(['equip', 'site
 
 export interface VisibilityOptions {
   /**
-   * The choice is a view the dashboard sets up (the heat map, a Systems page, Reset on either), not a pick
-   * from the menu: Site, Landscape and Other models stay in view around the chosen disciplines, as unrecognised
-   * models always have there.
+   * The heat map sets this. Site, Landscape and Other models stay in view around the chosen
+   * disciplines. A Systems page leaves it off, so only the named discipline shows.
    */
   keepContext?: boolean
   /** The heat map is running, so the Spaces model is shown. Otherwise it is hidden, whatever the choice. */

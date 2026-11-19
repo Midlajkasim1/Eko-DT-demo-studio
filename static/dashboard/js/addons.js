@@ -49,6 +49,7 @@ window.EKO_ADDONS = (function(){
     /* E15: the project's module set decides the extra modules (app.js projectSetup); a browser override cannot change them */
     const om = Object.assign({}, o.modules || {});
     if(window.EKO_MODULES) ['esg', 'maintenance', 'security'].forEach(k => { delete om[k]; });
+    if(window.EKO_ADNOC) delete om['utilities.gas'];
     return { showAddOns: o.showAddOns != null ? !!o.showAddOns : base.showAddOns !== false,
              modules: Object.assign({}, base.modules || {}, om),
              overridden: Object.keys(o).length > 0 };

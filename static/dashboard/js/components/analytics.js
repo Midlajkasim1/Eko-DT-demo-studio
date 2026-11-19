@@ -291,20 +291,20 @@ window.EKO_A = (function(){
     if(range === '7d'){
       for(let i=6;i>=0;i--){
         const dt = new Date(now.y, now.m, now.d - i);
-        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate(), lab: String(dt.getDate()), title: dt.getDate()+' '+MON[dt.getMonth()] });
+        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate(), lab: String(dt.getDate()), head: String(dt.getDate()), y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate(), title: dt.getDate()+' '+MON[dt.getMonth()] });
       }
     } else if(range === '30d'){
       for(let i=29;i>=0;i--){
         const dt = new Date(now.y, now.m, now.d - i);
         const lab = (i===29 || i===0 || dt.getDate()%5===0) ? String(dt.getDate()) : '';
-        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate(), lab, title: dt.getDate()+' '+MON[dt.getMonth()] });
+        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate(), lab, head: String(dt.getDate()), y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate(), title: dt.getDate()+' '+MON[dt.getMonth()] });
       }
     } else if(range === '6M' || range === '1Y'){
       const start = new Date(now.y, now.m - (range === '6M' ? 6 : 12), now.d);
       const end = new Date(now.y, now.m, now.d);
       for(let t = new Date(start); t.getTime() <= end.getTime(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)){
         const lab = t.getDate() === 1 || t.getTime() === end.getTime() ? MON[t.getMonth()] : '';
-        keys.push({ id: t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate(), lab, title: t.getDate()+' '+MON[t.getMonth()]+' '+t.getFullYear() });
+        keys.push({ id: t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate(), lab, head: t.getDate() === 1 ? t.getDate()+' '+MON[t.getMonth()] : String(t.getDate()), y: t.getFullYear(), m: t.getMonth(), d: t.getDate(), title: t.getDate()+' '+MON[t.getMonth()]+' '+t.getFullYear() });
       }
     } else {
       const end = new Date(now.y, now.m, now.d, now.h);
@@ -312,7 +312,7 @@ window.EKO_A = (function(){
         const dt = new Date(end.getTime() - i*36e5);
         const hh = String(dt.getHours()).padStart(2,'0');
         const lab = (i===23 || i===0 || dt.getHours()%6===0) ? hh : '';
-        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate()+'-'+dt.getHours(), lab, title: hh+':00' });
+        keys.push({ id: dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate()+'-'+dt.getHours(), lab, head: hh, y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate(), h: dt.getHours(), title: hh+':00' });
       }
     }
     const idx = {};
@@ -351,8 +351,40 @@ window.EKO_A = (function(){
     const any = per.some(row => row.vals.some(v => v != null));
     const reported = vals.filter(v => v != null);
     const rawMax = reported.length ? Math.max.apply(null, reported) : 0;
-    const yMax = rawMax > 0 ? Math.max(1, Math.ceil(rawMax)) : 1;
-    return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), per, yMax, any };
+    const yMax = rawMax > 0 ? Math.max(1, Math.ceil(rawMax * 1.15)) : 1;
+    return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), keys, per, yMax, any };
+  }
+  let lastEvidence = null;
+  let lastTod = null;
+  const ANOM_RANGES = ['24h','7d','30d','6M'];
+  function evidenceWindow(series, E){
+    const n = series.vals.length;
+    const range = E.state.anomRange || '24h';
+    let from = E.state.anomFrom, to = E.state.anomTo;
+    if(E.state.anomWinRange !== range || from == null || to == null){ from = 0; to = Math.max(0, n - 1); }
+    from = Math.max(0, Math.min(from, Math.max(0, n - 1)));
+    to = Math.max(from, Math.min(to, Math.max(0, n - 1)));
+    return { from, to, n };
+  }
+  function windowLabels(keys, fallback){
+    if(!keys || !keys.length) return fallback;
+    if(keys.length > 16) return keys.map(k => k.lab || '');
+    return keys.map(k => k.head || k.lab || '');
+  }
+  function evidenceSlice(series, from, to){
+    const keys = (series.keys || []).slice(from, to + 1);
+    const vals = series.vals.slice(from, to + 1);
+    const reported = vals.filter(v => v != null);
+    const rawMax = reported.length ? Math.max.apply(null, reported) : 0;
+    return {
+      vals,
+      labels: windowLabels(keys, series.labels.slice(from, to + 1)),
+      titles: series.titles.slice(from, to + 1),
+      keys,
+      per: series.per.map(row => Object.assign({}, row, { vals: row.vals.slice(from, to + 1) })),
+      yMax: rawMax > 0 ? Math.max(1, Math.ceil(rawMax * 1.15)) : 1,
+      any: reported.length > 0
+    };
   }
 
   /* ------------------------------ ANOMALIES -------------------------------- */
@@ -363,15 +395,32 @@ window.EKO_A = (function(){
     { en: 'Afternoon', ar: '\u0628\u0639\u062f \u0627\u0644\u0638\u0647\u0631', range: '11:00-15:00', from: 11, to: 15 },
     { en: 'Evening', ar: '\u0627\u0644\u0645\u0633\u0627\u0621', range: '15:00-19:00', from: 15, to: 19 },
     { en: 'Night', ar: '\u0627\u0644\u0644\u064a\u0644', range: '19:00-24:00', from: 19, to: 24 } ];
-  function anomTodBands(power, range, daySel, pmuIds, pmus){
+  function selectedBaseline(E, pmuSel){
+    const map = (E.data.power && E.data.power.baselines) || {};
+    const ids = pmuSel && pmuSel.length ? pmuSel : Object.keys(map);
+    let sum = 0, n = 0;
+    ids.forEach(id => {
+      const v = map[id];
+      if(v != null && isFinite(+v)){ sum += +v; n += 1; }
+    });
+    return n ? sum : null;
+  }
+  function bandTone(pct){
+    if(pct == null || !isFinite(Number(pct))) return '';
+    const n = Number(pct);
+    if(n < -20) return 'low';
+    if(n > 20) return 'high';
+    return 'ok';
+  }
+  function anomTodBands(power, range, daySel, pmuIds, pmus, visibleKeys, prevKeys, baseline){
     const ids = (pmus || []).map(u => u.id);
     const want = pmuIds && pmuIds.length ? pmuIds : ids;
     const all = (power && power.pmuFlats) || {};
-    const flats = [];
+    const series = [];
     want.forEach(id => {
       const meter = (pmus || []).find(x => x.id === id);
       const flat = all[id] || (meter && meter.boardMeter && all[meter.boardMeter]) || [];
-      (flat || []).forEach(p => flats.push(p));
+      if(flat && flat.length) series.push(flat);
     });
     const now = anomNow();
     const end = new Date(now.y, now.m, now.d, now.h);
@@ -399,18 +448,29 @@ window.EKO_A = (function(){
       const t = new Date(p.y, p.m, p.d, p.h || 0).getTime();
       return t >= a.getTime() && t <= b.getTime();
     };
-    const avg = (from, to, a, b) => {
+    const meterMean = (flat, take) => {
       let s = 0, n = 0;
-      flats.forEach(p => {
-        if(p.h == null || p.h < from || p.h >= to) return;
-        if(daySet && daySet.indexOf(wd(p)) < 0) return;
-        if(!inWin(p, a, b)) return;
+      (flat || []).forEach(p => {
+        if(!take(p)) return;
         if(p.val == null || !isFinite(Number(p.val))) return;
         s += Number(p.val);
         n += 1;
       });
       return n ? s / n : null;
     };
+    const sumMeters = take => {
+      let s = 0, n = 0;
+      series.forEach(flat => {
+        const v = meterMean(flat, take);
+        if(v != null){ s += v; n += 1; }
+      });
+      return n ? s : null;
+    };
+    const avg = (from, to, a, b) => sumMeters(p => {
+      if(p.h == null || p.h < from || p.h >= to) return false;
+      if(daySet && daySet.indexOf(wd(p)) < 0) return false;
+      return inWin(p, a, b);
+    });
     const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const slotList = (a, b) => {
       const out = [];
@@ -433,37 +493,31 @@ window.EKO_A = (function(){
       }
       return out;
     };
-    const slotAvg = (slot, from, to) => {
-      let s = 0, n = 0;
-      flats.forEach(p => {
-        if(daySet && daySet.indexOf(wd(p)) < 0) return;
-        if(p.h == null || p.h < from || p.h >= to) return;
-        if(slot.h != null){
-          if(p.y !== slot.y || p.m !== slot.m || p.d !== slot.d || p.h !== slot.h) return;
-        } else if(slot.d != null){
-          if(p.y !== slot.y || p.m !== slot.m || p.d !== slot.d) return;
-        } else if(p.y !== slot.y || p.m !== slot.m) return;
-        if(p.val == null || !isFinite(Number(p.val))) return;
-        s += Number(p.val);
-        n += 1;
-      });
-      return n ? s / n : null;
-    };
-    const curSlots = slotList(cur0, cur1);
-    const prevSlots = slotList(prev0, prev1);
-    const hourly = !(range === '7d' || range === '30d' || range === '6M' || range === '1Y');
+    const slotAvg = (slot, from, to) => sumMeters(p => {
+      if(daySet && daySet.indexOf(wd(p)) < 0) return false;
+      if(p.h == null || p.h < from || p.h >= to) return false;
+      if(slot.h != null) return p.y === slot.y && p.m === slot.m && p.d === slot.d && p.h === slot.h;
+      if(slot.d != null) return p.y === slot.y && p.m === slot.m && p.d === slot.d;
+      return p.y === slot.y && p.m === slot.m;
+    });
+    const toSlot = k => ({ y: k.y, m: k.m, d: k.d, h: k.h, lab: k.head || k.lab || (k.d != null ? String(k.d) : '') });
+    const curSlots = visibleKeys && visibleKeys.length ? visibleKeys.map(toSlot) : slotList(cur0, cur1);
+    const prevSlots = visibleKeys ? (prevKeys || []).map(toSlot) : slotList(prev0, prev1);
+    const mean = list => { const xs = list.filter(v => v != null); return xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null; };
     const rows = TOD_PARTS.map(b => {
-      const nowAvg = avg(b.from, b.to, cur0, cur1);
-      const prevAvg = avg(b.from, b.to, prev0, prev1);
-      const pct = (nowAvg != null && prevAvg) ? (nowAvg - prevAvg) / prevAvg * 100 : null;
       const slots = curSlots.map((slot, i2) => {
         const inBand = slot.h == null || (slot.h >= b.from && slot.h < b.to);
         const slotNow = inBand ? slotAvg(slot, b.from, b.to) : null;
         const prev = prevSlots[i2];
         const slotPrev = inBand && prev ? slotAvg(prev, b.from, b.to) : null;
-        const slotPct = (slotNow != null && slotPrev) ? (slotNow - slotPrev) / slotPrev * 100 : null;
-        return { lab: slot.lab, avg: slotNow, pct: slotPct };
+        const slotExp = baseline != null && isFinite(+baseline) && +baseline !== 0 ? +baseline : null;
+        const slotPct = (slotNow != null && slotExp != null) ? (slotNow - slotExp) / slotExp * 100 : null;
+        return { lab: slot.lab, avg: slotNow, pct: slotPct, prevAvg: slotPrev };
       });
+      const nowAvg = visibleKeys ? mean(slots.map(s => s.avg)) : avg(b.from, b.to, cur0, cur1);
+      const prevAvg = visibleKeys ? mean(slots.map(s => s.prevAvg)) : avg(b.from, b.to, prev0, prev1);
+      const bandBase = baseline != null && isFinite(+baseline) && +baseline !== 0 ? +baseline : prevAvg;
+      const pct = (nowAvg != null && bandBase) ? (nowAvg - bandBase) / bandBase * 100 : null;
       return { en: b.en, ar: b.ar, range: b.range, pct, slots };
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
@@ -488,16 +542,27 @@ window.EKO_A = (function(){
     });
     const chrome2 = tileCtl(E, E.t('anomEvidence'), '');
     const days = ['dayMonday','dayTuesday','dayWednesday','dayThursday','dayFriday','daySaturday','daySunday'];
-    const range = E.state.anomRange || '24h';
+    let range = E.state.anomRange;
+    if(ANOM_RANGES.indexOf(range) < 0){
+      range = '24h';
+      E.state.anomRange = range;
+      E.state.anomFrom = null;
+      E.state.anomTo = null;
+      E.state.anomWinRange = null;
+    }
     const daySel = E.state.anomDays || [];
     const pmuSel = E.state.anomPmus || [];
-    const evSeries = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
+    const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
+    lastEvidence = evFull;
+    const evWin = evidenceWindow(evFull, E);
+    const evSeries = evidenceSlice(evFull, evWin.from, evWin.to);
     const evX = i2 => evSeries.vals.length < 2 ? 50 : i2 / (evSeries.vals.length - 1) * 100;
     const evSegs = [];
     let evSeg = [];
     evSeries.vals.forEach((v, i2) => {
       if(v == null){ if(evSeg.length > 1) evSegs.push(evSeg.join(' ')); evSeg = []; return; }
-      evSeg.push(`${evX(i2).toFixed(2)},${(100 - v / evSeries.yMax * 100).toFixed(2)}`);
+      const y = Math.max(2, Math.min(98, 100 - v / evSeries.yMax * 100));
+      evSeg.push(`${evX(i2).toFixed(2)},${y.toFixed(2)}`);
     });
     if(evSeg.length > 1) evSegs.push(evSeg.join(' '));
     const evDot = evSeries.vals.length === 1 && evSeries.vals[0] != null
@@ -510,7 +575,7 @@ window.EKO_A = (function(){
       : E.t('showingAllDP');
     const evidence = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
-        <span class="segbox row msA">${['24h','7d','30d','6M','1Y'].map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
+        <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
       <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
       <div class="fcap">${esc(evCap)}</div>
@@ -533,31 +598,44 @@ window.EKO_A = (function(){
           }).join('')}</div>` : ''}
         </div></div>
       <div class="chx39" style="display:grid;grid-template-columns:repeat(${Math.max(evSeries.labels.length,1)},minmax(0,1fr));padding-inline-start:28px">${evSeries.labels.map(t2=>`<span>${esc(t2)}</span>`).join('')}</div>
-      <span class="ovkcap">${esc(evSeries.any ? E.t('anomEvidenceLive') : E.t('anomEvidenceEmpty'))}</span></article>`;
-    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
+      ${evWin.n > 2 ? `<div class="anomslide" data-n="${evWin.n}">
+        <span class="anomfill" style="left:${(evWin.from / Math.max(evWin.n - 1, 1) * 100).toFixed(2)}%;right:${(100 - evWin.to / Math.max(evWin.n - 1, 1) * 100).toFixed(2)}%"></span>
+        <input class="anomfrom" type="range" min="0" max="${evWin.n - 1}" value="${evWin.from}" aria-label="From">
+        <input class="anomto" type="range" min="0" max="${evWin.n - 1}" value="${evWin.to}" aria-label="To">
+      </div>` : ''}
+    </article>`;
+    const todLen = evWin.to - evWin.from + 1;
+    const todKeys = (evFull.keys || []).slice(evWin.from, evWin.to + 1);
+    const todPrev = (evFull.keys || []).slice(Math.max(0, evWin.from - todLen), evWin.from);
+    const todMeters = boards.length ? boards : pmus;
+    lastTod = { power: E.data.power, range, daySel, pmuSel, meters: todMeters, ar };
+    const todBase = selectedBaseline(E, pmuSel);
+    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, todMeters, todKeys, todPrev, todBase);
     const todRows = todLive.any ? todLive.rows : (d.todParts || TOD_PARTS);
-    const pctTxt = v => (v == null || !isFinite(Number(v))) ? '--' : ((Number(v) > 0 ? '+' : '') + fmt(Number(v), 0) + '%');
     const tod = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomTod'))}</span>
         <span class="todate39 tMonoS">${esc(range)}</span>
-        <span class="alcardm msA">${esc(todLive.any ? E.t('anomTodCapLive') : E.t('anomTodCap'))}</span>${chrome2}</div>
+        <span class="alcardm msA">${esc(todBase != null ? E.t('anomTodCapBase') : (todLive.any ? E.t('anomTodCapLive') : E.t('anomTodCap')))}</span>${chrome2}</div>
       ${todRows[0] && todRows[0].slots && todRows[0].slots.length ? `<div class="todsheet">
         <div class="todsheet-names">
           <div class="todlab39 todlab39-gap"></div>
           ${todRows.map(pp => `<div class="todrow39">
             <div class="todlab39"><span>${esc(ar?pp.ar:pp.en)}</span><i class="tMonoS">${esc(pp.range)}</i></div>
-            <span class="todcell39" data-hot="${Number(pp.pct) > 20 ? 1 : 0}">${pctTxt(pp.pct)}</span>
           </div>`).join('')}
         </div>
         <div class="todsheet-scroll">
           <div class="todhead">${todRows[0].slots.map(s => `<span class="tMonoS">${esc(s.lab)}</span>`).join('')}</div>
-          ${todRows.map(pp => `<div class="todvals">${(pp.slots || []).map(s => `<span class="tMonoS">${s.avg == null ? '--' : fmt(s.avg, 1)}</span>`).join('')}</div>`).join('')}
+          ${todRows.map(pp => `<div class="todvals">${(pp.slots || []).map(s => {
+            const tone = bandTone(s.pct);
+            return `<span class="tMonoS"${tone ? ` data-band="${tone}"` : ''}>${s.avg == null ? '--' : fmt(s.avg, 1)}</span>`;
+          }).join('')}</div>`).join('')}
         </div>
       </div>` : todRows.map(pp => `<div class="todrow39">
         <div class="todlab39"><span>${esc(ar?pp.ar:pp.en)}</span><i class="tMonoS">${esc(pp.range)}</i></div>
-        <span class="todcell39" data-hot="${Number(pp.pct) > 20 ? 1 : 0}">${pctTxt(pp.pct)}</span>
       </div>`).join('')}
-      <span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span></article>`;
+      ${todBase != null
+        ? `<div class="todleg">${[['low','anomTodLegLow'],['ok','anomTodLegOk'],['high','anomTodLegHigh']].map(([b,k]) => `<span><i data-band="${b}"></i>${esc(E.t(k))}</span>`).join('')}</div>`
+        : `<span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span>`}</article>`;
     const rail = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomPmuT'))}</span>
         <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>
@@ -844,6 +922,7 @@ window.EKO_A = (function(){
   const TEMP_SP = 21, RH_SP = 60, CO2_SP = 800;
 
   function heatMode(s){
+    if(window.EKO_ADNOC) return 'energy';
     if(s.hmMode === 'comfort') return 'comfort';
     if(s.hmMode === 'hum') return 'hum';
     if(s.hmMode === 'occ') return 'occ';
@@ -935,6 +1014,7 @@ window.EKO_A = (function(){
     if(mode === 'occ') return occOf(z, zones || [z]).count;
     if(mode === 'comfort') return z.co2;
     if(mode === 'hum') return z.rh;
+    if(mode === 'energy') return z.kwh;
     return z.tempC;
   }
   function heatText(z, mode, zones){
@@ -943,12 +1023,19 @@ window.EKO_A = (function(){
     if(mode === 'occ') return String(Math.round(v));
     if(mode === 'comfort') return fmt(v, 1) + ' ppm';
     if(mode === 'hum') return fmt(v, 1) + '%';
+    if(mode === 'energy') return fmt(v, 0) + (window.EKO && EKO.lang === 'ar' ? ' ك.و.س' : ' kWh');
     return fmt(v, 1) + '\u00b0C';
+  }
+  function heatSpan(zones){
+    const vals = (zones || []).map(z => z.kwh).filter(v => v != null && isFinite(v));
+    if(!vals.length) return null;
+    return { mn: Math.min.apply(null, vals), mx: Math.max.apply(null, vals) };
   }
   function heatBar(z, mode, zones){
     if(mode === 'occ') return occOf(z, zones || [z]).ratio * 100;
     const v = heatValue(z, mode, zones);
     if(v == null || !isFinite(v)) return 0;
+    if(mode === 'energy'){ const span = heatSpan(zones); return span && span.mx > 0 ? Math.max(0, Math.min(100, v / span.mx * 100)) : 0; }
     if(mode === 'comfort') return Math.max(0, Math.min(100, (v - 400) / 12));
     if(mode === 'hum') return Math.max(0, Math.min(100, v));
     return Math.max(0, Math.min(100, (v - 18) / 10 * 100));
@@ -958,9 +1045,10 @@ window.EKO_A = (function(){
     if(mode === 'comfort') return ['#6BCB77', '#C45C26'];
     if(mode === 'hum') return ['#E6C35C', '#0E7C74'];
     if(mode === 'occ') return ['#60a5fa', '#fbbf24', '#ef4444'];
+    if(mode === 'energy') return ['#6BCB77', '#D61F1F'];
     return ['#5B8DEF', '#D61F1F'];
   }
-  function heatCell(mode, v, ratio){
+  function heatCell(mode, v, ratio, zones){
     if(mode === 'occ'){
       const t = Math.max(0, Math.min(1, ratio == null ? 0 : ratio));
       const stops = heatStops('occ');
@@ -968,6 +1056,12 @@ window.EKO_A = (function(){
       return 'color-mix(in srgb, ' + stops[2] + ' ' + ((t - 0.5) * 200).toFixed(0) + '%, ' + stops[1] + ')';
     }
     if(v == null || !isFinite(v)) return 'var(--s3)';
+    if(mode === 'energy'){
+      const span = heatSpan(zones);
+      const x = !span || span.mx === span.mn ? 1 : (v - span.mn) / (span.mx - span.mn);
+      const stops = heatStops('energy');
+      return 'color-mix(in srgb, ' + stops[1] + ' ' + (Math.max(0, Math.min(1, x)) * 100).toFixed(0) + '%, ' + stops[0] + ')';
+    }
     const t = mode === 'comfort' ? (v - 600) / 600 : mode === 'hum' ? (v - 40) / 40 : (v - 21) / 4;
     const x = Math.max(0, Math.min(1, t));
     const stops = heatStops(mode);
@@ -975,6 +1069,11 @@ window.EKO_A = (function(){
   }
   function heatOver(z, mode){
     if(mode === 'occ') return occOf(z, [z]).ratio > 0.75;
+    if(mode === 'energy'){
+      const span = heatSpan((window.EKO && EKO.data && EKO.data.heat && EKO.data.heat.zones) || []);
+      const v = z.kwh;
+      return !!(span && v != null && isFinite(v) && v > (span.mn + span.mx) / 2);
+    }
     const v = heatValue(z, mode);
     if(v == null || !isFinite(v)) return false;
     if(mode === 'comfort') return v > CO2_SP;
@@ -1043,7 +1142,7 @@ window.EKO_A = (function(){
     const rankRows = rank.length ? rank.map((z, i) =>
       `<button class="hmrank selrow" data-on="${s.hmSel===z.nameEn}" data-act="hmSel" data-v="${esc(z.nameEn)}">
         <span class="tMonoS cT3">${i+1}</span><span class="grow taS">${esc(zn(z))}</span>
-        <span class="hmrbar"><span style="width:${heatBar(z, mode, zones).toFixed(0)}%;background:${heatCell(mode, heatValue(z, mode, zones), mode==='occ'?occOf(z, zones).ratio:null)}"></span></span>
+        <span class="hmrbar"><span style="width:${heatBar(z, mode, zones).toFixed(0)}%;background:${heatCell(mode, heatValue(z, mode, zones), mode==='occ'?occOf(z, zones).ratio:null, zones)}"></span></span>
         <span class="tMonoS">${esc(heatText(z, mode, zones))}</span></button>`).join('')
       : `<p class="alempty">${esc(E.t('hmNone'))}</p>`;
     const openLevels = s.hmOpen || {};
@@ -1075,26 +1174,33 @@ window.EKO_A = (function(){
       : sel
       ? `<div class="aprow"><dt>${esc(zn(sel))}</dt><dd>${esc(heatText(sel, mode, zones))}</dd></div>`
       : `<p class="alempty">${esc(E.t(roomsOn ? 'hmRoomPick' : 'hmSelectedEmpty'))}</p>`;
-    const cap = roomsOn ? E.t('hmRoomCap') : mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : E.t('hmRankTempCap');
+    const cap = roomsOn ? E.t('hmRoomCap') : mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : mode === 'energy' ? E.t('hmRankEnergyCap') : E.t('hmRankTempCap');
     const listSwitch = heatPanelMode() === 'both'
       ? `<span class="row gap2">${['sensors','rooms'].map(v => `<button class="hmseg" data-on="${(v==='rooms')===roomsOn}" data-act="hmList" data-v="${v}">${esc(E.t(v==='rooms'?'hmListRooms':'hmListSensors'))}</button>`).join('')}</span>`
       : '';
-    const unit = mode === 'occ' ? '' : mode === 'comfort' ? E.t('hmUnitDt') : mode === 'hum' ? E.t('hmUnitPpl') : E.t('hmUnitTemp');
+    const unit = mode === 'occ' ? '' : mode === 'comfort' ? E.t('hmUnitDt') : mode === 'hum' ? E.t('hmUnitPpl') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmUnitTemp');
     const mseg = (lbl, on, v) => `<button class="hmseg" data-on="${on}" data-act="hmMode" data-v="${v}">${esc(lbl)}</button>`;
     const fseg = (lbl, on, v) => `<button class="hmfloor" data-on="${on}" data-act="hmFloor" data-v="${esc(v)}">${esc(lbl)}</button>`;
     const realFloors = (d.floors || []).filter(f => f && f !== 'All');
     const floorBar = realFloors.length > 1
       ? `<span class="row gap4 msA">${['All'].concat(realFloors).map(f => fseg(f==='All'?E.t('fltAll'):f, s.hmFloor===f, f)).join('')}</span>`
       : '';
+    const kwhs = (d.zones || []).map(z => z.kwh).filter(v => v != null && isFinite(v));
+    const siteKwh = kwhs.length ? kwhs.reduce((n, v) => n + v, 0) : ((E.data.metrics || {}).energyTodayKwh);
     const foot = mode === 'occ'
       ? E.t('hmLegendOcc')
       : mode === 'comfort'
       ? E.t('hmCo2Foot', { m: co2Mean == null ? '—' : Math.round(co2Mean) })
       : mode === 'hum' ? E.t('hmOccFoot')
+      : mode === 'energy'
+      ? E.t('hmEnergyFoot', { t: (E.data.basis && E.data.basis.asOf) || '—', kwh: siteKwh == null ? '—' : fmt(siteKwh, 0) })
       : E.t('hmTempFoot', { m: siteMean == null ? '—' : fmt(siteMean, 1) });
+    const modeBar = window.EKO_ADNOC
+      ? mseg(E.t('hmEnergy'), true, 'energy')
+      : `${mseg(E.t('hmTemp'), mode==='temp', 'temp')}${mseg(E.t('hmComfort'), mode==='comfort', 'comfort')}${mseg(E.t('hmOcc'), mode==='hum', 'hum')}${mseg(E.t('hmPeople'), mode==='occ', 'occ')}`;
     return C().modShell(E, E.t('subHeat'), '', '',
       `<div class="hmwrap"><div class="row gap8">
-        <span class="row gap2">${mseg(E.t('hmTemp'), mode==='temp', 'temp')}${mseg(E.t('hmComfort'), mode==='comfort', 'comfort')}${mseg(E.t('hmOcc'), mode==='hum', 'hum')}${mseg(E.t('hmPeople'), mode==='occ', 'occ')}</span>
+        <span class="row gap2">${modeBar}</span>
         ${floorBar}</div>
       <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
         ${listSwitch}<span class="alcardm">${esc(cap)}</span></div>
@@ -1138,7 +1244,7 @@ window.EKO_A = (function(){
         return `<button class="hmrank hmroom" style="top:${(from + i) * rowH}px" data-on="${s.hmSel===r.guid}" data-act="hmSel" data-v="${esc(r.guid)}">
           <span class="grow taS">${esc(r.name)}</span>
           ${r.sensor && r.sensor !== r.name ? `<span class="tMonoS cT3">${esc(r.sensor)}</span>` : ''}
-          <span class="hmrbar"><span style="width:${heatBar(shaped, mode, band).toFixed(0)}%;background:${heatCell(mode, heatValue(shaped, mode, band), mode==='occ'?occOf(shaped, band).ratio:null)}"></span></span>
+          <span class="hmrbar"><span style="width:${heatBar(shaped, mode, band).toFixed(0)}%;background:${heatCell(mode, heatValue(shaped, mode, band), mode==='occ'?occOf(shaped, band).ratio:null, band)}"></span></span>
           <span class="tMonoS">${esc(heatText(shaped, mode, band))}</span></button>`;
       }).join('');
     });
@@ -1163,7 +1269,7 @@ window.EKO_A = (function(){
         const pin = bimId
           ? (pinFn ? pinFn(bimId, key) : `data-bimid="${esc(bimId)}" data-key="${esc(key)}"`)
           : `style="left:${z.rect[0]}%;top:${z.rect[1]}%;width:${Math.max(z.rect[2], 14)}%;height:auto;min-height:72px"`;
-        const tone = heatCell(mode, heatValue(z, mode, heatZones(d, s, mode)), mode==='occ' ? occOf(z, heatZones(d, s, mode)).ratio : null);
+        const tone = heatCell(mode, heatValue(z, mode, heatZones(d, s, mode)), mode==='occ' ? occOf(z, heatZones(d, s, mode)).ratio : null, heatZones(d, s, mode));
         const onlyDot = showDot && !showLabel && !showValue && !!bimId;
         return `<button class="hmzone${bimId ? ' hmzone3d' : ''}${onlyDot ? ' hmdotonly' : ''}" data-on="${s.hmSel===z.nameEn || s.hmSel===bimId}" data-out="${out}" data-act="hmSel" data-v="${esc(z.nameEn)}" ${pin}>
         ${showDot?`<span class="hmdot" style="background:${tone}"></span>`:''}
@@ -1171,7 +1277,7 @@ window.EKO_A = (function(){
         ${showValue?`<span class="hmzv">${esc(label)}</span>`:''}</button>`;
       });
     }).join('');
-    const legend = mode === 'occ' ? E.t('hmLegendOcc') : mode === 'comfort' ? E.t('hmLegend') : mode === 'hum' ? E.t('hmLegendHum') : E.t('hmLegendTemp');
+    const legend = mode === 'occ' ? E.t('hmLegendOcc') : mode === 'comfort' ? E.t('hmLegend') : mode === 'hum' ? E.t('hmLegendHum') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmLegendTemp');
     const stillOn = ((window.INJECTED_PROJECT_CONFIG || {}).heatmap || {}).stillRooms !== false;
     const range = s.hmRange === 'week' || s.hmRange === 'month' ? s.hmRange : 'today';
     const seg = (lbl, v) => `<button class="seg" data-on="${range===v}" data-act="hmRange" data-v="${v}">${esc(lbl)}</button>`;
@@ -1195,7 +1301,61 @@ window.EKO_A = (function(){
       </div>`;
   }
 
-  return { systemsSummary, systemsPanel, benchPage, anomPage, fcstPage,
+  function redrawEvidence(E){
+    if(!lastEvidence) return;
+    const win = evidenceWindow(lastEvidence, E);
+    const box = document.querySelector('.pwarea[data-pg="anom"] .anch39');
+    if(!box) return;
+    E.state.anomFrom = win.from;
+    E.state.anomTo = win.to;
+    E.state.anomWinRange = E.state.anomRange || '24h';
+    const view = evidenceSlice(lastEvidence, win.from, win.to);
+    const x = i2 => view.vals.length < 2 ? 50 : i2 / (view.vals.length - 1) * 100;
+    const segs = [];
+    let seg = [];
+    view.vals.forEach((v, i2) => {
+      if(v == null){ if(seg.length > 1) segs.push(seg.join(' ')); seg = []; return; }
+      const y = Math.max(2, Math.min(98, 100 - v / view.yMax * 100));
+      seg.push(`${x(i2).toFixed(2)},${y.toFixed(2)}`);
+    });
+    if(seg.length > 1) segs.push(seg.join(' '));
+    const svg = box.querySelector('svg');
+    if(svg){
+      svg.querySelectorAll('polyline, circle').forEach(n => n.remove());
+      segs.forEach(points => {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        line.setAttribute('points', points);
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', '#F0A93B');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('vector-effect', 'non-scaling-stroke');
+        svg.appendChild(line);
+      });
+    }
+    const axis = box.parentElement.querySelector('.chx39');
+    if(axis){
+      const labs = view.labels;
+      const spans = axis.children;
+      if(spans.length !== labs.length){
+        axis.style.gridTemplateColumns = `repeat(${Math.max(labs.length, 1)},minmax(0,1fr))`;
+        axis.innerHTML = labs.map(t2 => `<span>${esc(t2)}</span>`).join('');
+      } else {
+        labs.forEach((t2, i) => { if(spans[i].textContent !== t2) spans[i].textContent = t2; });
+      }
+    }
+    const yLabs = box.querySelectorAll('.chy39 span');
+    if(yLabs.length >= 3 && view.any){
+      yLabs[0].textContent = String(view.yMax);
+      yLabs[1].textContent = String(Math.round(view.yMax / 2));
+    }
+    const fill = document.querySelector('.pwarea[data-pg="anom"] .anomfill');
+    if(fill && win.n > 1){
+      fill.style.left = (win.from / (win.n - 1) * 100).toFixed(2) + '%';
+      fill.style.right = (100 - win.to / (win.n - 1) * 100).toFixed(2) + '%';
+    }
+  }
+
+  return { systemsSummary, systemsPanel, benchPage, anomPage, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
            heatPanel, heatOverlay, fillHeatRooms, widget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

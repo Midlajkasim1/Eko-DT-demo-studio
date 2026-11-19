@@ -6,6 +6,8 @@ import { useModelStore } from '@/store/useModelStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { UploadZone } from '@/components/upload/UploadZone'
 import { ConversionProgress } from '@/components/upload/ConversionProgress'
+import { CutOutReview } from '@/components/upload/CutOutReview'
+import { useConversionStore } from '@/store/useConversionStore'
 import { ModelInfoPanel } from '@/components/model/ModelInfoPanel'
 import { DownloadButton } from '@/components/download/DownloadButton'
 import { FinLoginPanel } from '@/components/fin/FinLoginPanel'
@@ -25,6 +27,8 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
   const conversionStepLabel = useAppStore(s => s.conversionStepLabel)
   const error = useAppStore(s => s.error)
   const { reset } = useAppStore()
+  const conversionFileName = useConversionStore(s => s.fileName)
+  const cancelConversion = useConversionStore(s => s.cancel)
 
   const clearModels = useModelStore(s => s.clearModels)
 
@@ -152,9 +156,12 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
           <ConversionProgress
             progress={conversionProgress}
             stepLabel={conversionStepLabel}
-            fileName="Converting models..."
+            fileName={conversionFileName || 'Converting models...'}
+            onCancel={cancelConversion}
           />
         )}
+
+        {(step === 'reviewing') && <CutOutReview />}
 
         {(step === 'viewing') && (
           <>

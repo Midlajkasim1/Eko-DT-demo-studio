@@ -21,6 +21,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  metersProblem,
   powerBoardsProblem,
   severityBandsFromBackend,
   DEFAULT_CURRENCY,
@@ -37,6 +38,7 @@ import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { HeatmapSetup, ProjectApiSettings } from '@/types'
+import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -273,6 +275,110 @@ function HeatmapPane({
   )
 }
 
+const DISCIPLINE_LABEL: Record<Exclude<LayerGroupId, 'spaces'>, string> = {
+  arch: 'Architecture',
+  elec: 'Electrical',
+  int: 'Interior',
+  mech: 'Mechanical',
+  str: 'Structures',
+  plumb: 'Plumbing',
+  firefight: 'Fire fighting',
+  firesafe: 'Fire safety',
+  firealarm: 'Fire alarm',
+  equip: 'Equipment',
+  site: 'Site',
+  land: 'Landscape',
+  other: 'Other',
+}
+const DISCIPLINE_OPTIONS = GROUP_ORDER.filter((id): id is Exclude<LayerGroupId, 'spaces'> => id !== 'spaces')
+
+function disciplineModels(
+  projectModels: { modelId: string; originalFileName: string }[] | undefined,
+  loaded: { modelId: string; originalFileName: string }[],
+): { modelId: string; name: string }[] {
+  const names = new Map<string, string>()
+  for (const m of projectModels || []) {
+    if (!m?.modelId) continue
+    names.set(m.modelId, m.originalFileName || m.modelId)
+  }
+  for (const m of loaded) {
+    if (!m?.modelId) continue
+    if (m.originalFileName) names.set(m.modelId, m.originalFileName)
+    else if (!names.has(m.modelId)) names.set(m.modelId, m.modelId)
+  }
+  return [...names.entries()]
+    .map(([modelId, name]) => ({ modelId, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+}
+
+function DisciplinePane({
+  projectModels,
+  loaded,
+  chosen,
+  onChange,
+}: {
+  projectModels: { modelId: string; originalFileName: string }[] | undefined
+  loaded: { modelId: string; originalFileName: string }[]
+  chosen: Record<string, string> | undefined
+  onChange: (modelId: string, group: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const rows = disciplineModels(projectModels, loaded)
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? rows.filter(row => {
+        const auto = classifyModel(row.name)
+        const guess = DISCIPLINE_LABEL[auto.group as keyof typeof DISCIPLINE_LABEL] || ''
+        const pick = DISCIPLINE_LABEL[chosen?.[row.modelId] as keyof typeof DISCIPLINE_LABEL] || ''
+        return `${row.name} ${guess} ${pick}`.toLowerCase().includes(q)
+      })
+    : rows
+  return (
+    <div className="ds-pane">
+      <h3 className="ds-section-title">Model disciplines</h3>
+      <p className="ds-hint">
+        The discipline you choose here is the one Layers and the model tree use. It stays with the model when the file name changes. Leave a model on Automatic to follow its file name. Save Settings to keep the list.
+      </p>
+      {!rows.length ? (
+        <p className="ds-hint">This project has no models yet.</p>
+      ) : (
+        <>
+          <div className="ds-field">
+            <label>Find a model</label>
+            <input type="text" value={query} placeholder="Name or discipline" onChange={e => setQuery(e.target.value)} />
+          </div>
+          <div className="ds-list">
+            {shown.map(row => {
+              const auto = classifyModel(row.name)
+              const guess = auto.known
+                ? (DISCIPLINE_LABEL[auto.group as keyof typeof DISCIPLINE_LABEL] || auto.group)
+                : 'no discipline'
+              const stored = chosen?.[row.modelId]
+              const value = stored && stored in DISCIPLINE_LABEL ? stored : ''
+              const file = row.name.split(/[/\\]/).pop() || row.name
+              return (
+                <div className="ds-model-row" key={row.modelId}>
+                  <div className="ds-model-name">
+                    <div title={row.name}>{file}</div>
+                    <div className="ds-model-guess">File name reads as {guess}</div>
+                  </div>
+                  <select className="ds-model-pick" value={value} onChange={e => onChange(row.modelId, e.target.value)} aria-label={`Discipline for ${file}`}>
+                    <option value="">Automatic</option>
+                    {DISCIPLINE_OPTIONS.map(id => (
+                      <option key={id} value={id}>{DISCIPLINE_LABEL[id]}</option>
+                    ))}
+                  </select>
+                </div>
+              )
+            })}
+            {q && !shown.length && <p className="ds-hint">No model matches.</p>}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // Connection values the modal starts from. A project that never set them is not given them on save.
 const CONNECTION_DEFAULTS = {
   finBaseUrl: 'https://localhost',
@@ -344,7 +450,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'>('fin')
+  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'>('fin')
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
   
@@ -497,6 +603,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     return problem
   }
   const boardsError = boardsCheck(schema, schemaLoaded)
+  const metersError = metersProblem(settings.finMeters)
   // isFin only decides FIN-specific side effects below; every settings tab is for every project
   const isFin = !!currentProject.isFinProject
   // Validation reads the FIN project the backend session serves. A project picked here but not
@@ -594,6 +701,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         return
       }
     }
+    const meterProblem = metersProblem(settings.finMeters)
+    if (meterProblem) {
+      setActiveTab('data')
+      setSaveError(`Not saved. ${meterProblem}`)
+      return
+    }
     if (docsError) {
       setActiveTab('data')
       setSaveError(`Not saved. ${docsError}`)
@@ -646,6 +759,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSettings(prev => ({ ...prev, [field]: value }))
   }
 
+  const setModelDiscipline = (modelId: string, group: string) => {
+    setSettings(prev => {
+      const next = { ...(prev.modelDisciplines || {}) }
+      if (group) next[modelId] = group
+      else delete next[modelId]
+      return { ...prev, modelDisciplines: Object.keys(next).length ? next : undefined }
+    })
+  }
+
   const moveItem = (arrayKey: keyof ProjectApiSettings, index: number, direction: 'up' | 'down') => {
     const arr = [...(settings[arrayKey] as any[])]
     if (direction === 'up' && index > 0) {
@@ -690,6 +812,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'info' ? 'active' : ''}`} onClick={() => setActiveTab('info')}>Info Cards</button>
           <button className={`ds-tab ${activeTab === 'side' ? 'active' : ''}`} onClick={() => setActiveTab('side')}>Side Panel Dashboards</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
+          <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
         </div>
 
         <div className="dashboard-settings-body">
@@ -768,16 +891,17 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                     onChange={e => update('dashboardDemo', e.target.checked || undefined)} />
                   Show the prototype's demo figures
                 </label>
-                <p className="ds-hint">Off: the dashboard shows this project's FIN readings and settings. With Medical centre sample data, a reading this project maps in FIN shows FIN's value (-- when FIN has none), and everything else stays as sample data. With Marsa Al Arab the rest is left empty, and modules with no FIN source (forecast, benchmark) are hidden. Anomalies shows empty until FIN reports meters.</p>
+                <p className="ds-hint">Off: the dashboard shows this project's FIN readings and settings. With Medical centre sample data, a reading this project maps in FIN shows FIN's value (-- when FIN has none), and everything else stays as sample data. With Marsa Al Arab and ADNOC the rest is left empty, and modules with no FIN source (forecast, benchmark) are hidden. Anomalies shows empty until FIN reports meters.</p>
               </div>
               <div className="ds-field">
                 <label>Sample data</label>
                 <select value={settings.dashboardSampleData || ''}
                   onChange={e => update('dashboardSampleData', e.target.value || undefined)}>
                   <option value="">Marsa Al Arab</option>
+                  <option value="adnoc">ADNOC</option>
                   <option value="medical">Medical centre</option>
                 </select>
-                <p className="ds-hint">The dashboard's tabs and panels, and the sample figures. Takes effect the next time the dashboard opens.</p>
+                <p className="ds-hint">The dashboard's tabs and panels, and the sample figures. ADNOC is Marsa Al Arab with gas and IAQ hidden on Overview, and gas hidden on Utilities. Takes effect the next time the dashboard opens.</p>
               </div>
 
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Modules</h3>
@@ -1000,9 +1124,10 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
               <MappingSection
                 title="Meters"
-                hint="The meters on Energy › Anomalies, in this order. From FIN offers electrical meters and hourly energy points such as HourlyHvacEnergy. Add one, then Save Settings. The chart reads that point's history."
+                hint="The meters on Energy › Anomalies. Choose the energy point, and the Baseline point (BaselineHVAC and the others) as the expected kWh. The percent is (actual − baseline) / baseline."
                 hasValue={!!settings.finMeters?.length}
                 unsetText="No meters set. Anomalies lists every meter FIN reports. It leads with the meters named in Power Boards (Meter), or with all of them when no board names one."
+                error={metersError ?? undefined}
                 onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
               >
                 <div className="ds-field">
@@ -1127,6 +1252,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               onChange={next => update('heatmap', next)}
+            />
+          )}
+
+          {activeTab === 'models' && (
+            <DisciplinePane
+              projectModels={currentProject.models}
+              loaded={loadedModels}
+              chosen={settings.modelDisciplines}
+              onChange={setModelDiscipline}
             />
           )}
 

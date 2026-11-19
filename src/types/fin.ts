@@ -4,6 +4,8 @@
 export interface FinEquipmentPoint {
   navName: string
   currentValue: string
+  /** FIN point id, when the live payload includes it */
+  id?: string
   /** FIN's curStatus */
   status: string | null
   kind?: 'Bool' | 'Number' | 'Str' | 'Null'

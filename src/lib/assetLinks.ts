@@ -1,6 +1,12 @@
 import type { AssetLink } from '@/types'
 
-/** IFC GlobalIds are 22 chars of [0-9A-Za-z_$] */
+/** IFC GlobalIds are 22 chars of [0-9A-Za-z_$]. FIN Zinc writes the dollar as \$. */
+export function finGuid(id: unknown): string | undefined {
+  if (typeof id !== 'string') return undefined
+  const text = id.trim().replace(/\\\$/g, '$')
+  return /^[0-9A-Za-z_$]{22}$/.test(text) ? text : undefined
+}
+
 export const isGuid = (id: unknown): id is string => typeof id === 'string' && /^[0-9A-Za-z_$]{22}$/.test(id)
 
 /** FIN names differ from the dashboard's asset ids by the ast- prefix, spaces and dashes ("FCU ANC09 GF 02") */
@@ -199,8 +205,9 @@ function scoreOne(eq: LinkEquipment, eqFold: string, eqTokens: string[], eqLastN
 
 /** The likeliest model elements for one FIN equipment, best first */
 export function suggest(eq: LinkEquipment, elements: PreparedElement[], limit = 3, min = 0.5, nameWords = false): Suggestion[] {
-  if (isGuid(eq.bimId) && elements.some(p => p.el.guid === eq.bimId)) {
-    return [{ guid: eq.bimId, score: 1, reason: 'FIN bimId tag' }]
+  const bimId = finGuid(eq.bimId)
+  if (bimId && elements.some(p => p.el.guid === bimId)) {
+    return [{ guid: bimId, score: 1, reason: 'FIN bimId tag' }]
   }
   const eqFold = foldName(eq.name)
   const eqTokens = tokens(eq.name)
@@ -221,7 +228,8 @@ export function suggestAll(finList: LinkEquipment[], prepared: PreparedElement[]
   const known = new Set(prepared.map(p => p.el.guid))
   for (const eq of finList) {
     const key = foldName(eq.name)
-    if (isGuid(eq.bimId) && !known.has(eq.bimId) && present?.has(eq.bimId)) out.set(key, [{ guid: eq.bimId, score: 1, reason: 'FIN bimId tag' }])
+    const bimId = finGuid(eq.bimId)
+    if (bimId && !known.has(bimId) && present?.has(bimId)) out.set(key, [{ guid: bimId, score: 1, reason: 'FIN bimId tag' }])
     else out.set(key, prepared.length ? suggest(eq, prepared, 3, 0.5, nameWords) : [])
   }
   return out
@@ -295,9 +303,9 @@ function linkFrom(rec: Record<string, unknown>, nameWords: boolean): AssetLink |
   const kindText = String(rec.kind ?? '').trim().toLowerCase()
   const kind = kindText === 'space' ? 'space' as const : kindText === 'cctv' ? 'cctv' as const : undefined
   const equip = String(rec.equip ?? rec.name ?? rec.id ?? '').trim()
-  const guid = String(rec.guid ?? rec.bimId ?? '').trim()
+  const guid = finGuid(rec.guid ?? rec.bimId)
   if (!equip) return kind === 'space' ? 'a space link has no heatmap name' : 'a link has no equipment name'
-  if (!isGuid(guid)) return `"${equip}" has no valid IFC GlobalId`
+  if (!guid) return `"${equip}" has no valid IFC GlobalId`
   const link: AssetLink = {
     equip,
     guid,
@@ -358,7 +366,7 @@ export function parseLinks(text: string, nameWords = false): { links?: AssetLink
     } else if (parsed && typeof parsed === 'object') {
       // Old table: entries with no element only carried a type, so they are not links
       for (const [equip, rec] of Object.entries(parsed as Record<string, { bimId?: unknown; type?: unknown }>)) {
-        if (!rec || !isGuid(rec.bimId)) continue
+        if (!rec || !finGuid(rec.bimId)) continue
         const link = linkFrom({ equip, guid: rec.bimId, type: rec.type }, nameWords)
         if (typeof link !== 'string') out.push(link)
       }

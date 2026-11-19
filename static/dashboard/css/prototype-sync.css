@@ -1032,10 +1032,10 @@
 .dashboard-native-container .e3dsw{position:absolute; z-index:6; top:52px; inset-inline-end:66px; display:flex; align-items:center; gap:2px; padding:3px; border-radius:8px; background:var(--elev); border:1px solid var(--elevBd); box-shadow:var(--shadow)}
 .dashboard-native-container[data-stacked="1"] .e3dsw,.dashboard-native-container .regmodelwrap .e3dsw{inset-inline-end:12px}
 .dashboard-native-container .e3dsw .seg{padding:3px 10px; font-size:var(--txCapSz)}
-.dashboard-native-container .secloc{position:absolute; z-index:57; top:92px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:3px 3px 3px 12px; border-radius:8px; background:var(--elev); border:1px solid var(--elevBd); box-shadow:var(--shadow); color:var(--t1); font-size:var(--txCapSz); white-space:nowrap; pointer-events:auto; max-width:min(440px, calc(100% - 24px))}
+.dashboard-native-container .secloc{position:absolute; z-index:57; top:60px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:3px 3px 3px 12px; border-radius:8px; background:var(--elev); border:1px solid var(--elevBd); box-shadow:var(--shadow); color:var(--t1); font-size:var(--txCapSz); white-space:nowrap; pointer-events:auto; max-width:min(440px, calc(100% - 24px))}
 .dashboard-native-container .secloc > span:first-child{min-width:0; overflow:hidden; text-overflow:ellipsis}
 .dashboard-native-container .secloc > button{flex:none}
-.dashboard-native-container[data-stacked="1"] .secloc{top:108px}
+.dashboard-native-container[data-stacked="1"] .secloc{top:76px}
 .dashboard-native-container .e3dnote{padding:0 8px; font-size:var(--txCapSz); color:var(--t2); white-space:nowrap}
 .dashboard-native-container #scnbarhost{position:fixed; z-index:60; inset-inline:0; top:58px; display:flex; justify-content:center; pointer-events:none}
 .dashboard-native-container .scnbar{pointer-events:auto; display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:8px; background:var(--s1); border:1px solid var(--bd2); box-shadow:var(--shadowPop, 0 6px 24px rgba(0,0,0,.3)); max-width:calc(100vw - 32px); flex-wrap:wrap}
@@ -2236,7 +2236,8 @@
 .dashboard-native-container .pmchip{overflow:visible; text-overflow:clip; white-space:normal}
 }
 .dashboard-native-container .alcardm,.dashboard-native-container .sysclear span:last-child{white-space:normal; overflow:visible; text-overflow:clip}
-.dashboard-native-container .alrwhat{display:block; -webkit-line-clamp:unset; overflow:visible}
+.dashboard-native-container .alcard,.dashboard-native-container .allist,.dashboard-native-container .alr{min-width:0; max-width:100%}
+.dashboard-native-container .alrwhat,.dashboard-native-container .alrtech,.dashboard-native-container .alrid,.dashboard-native-container .alrack{display:block; -webkit-line-clamp:unset; overflow:visible; white-space:normal; overflow-wrap:anywhere}
 .dashboard-native-container .pwarea.evxpage .evxlines{flex-wrap:wrap; row-gap:2px}
 .dashboard-native-container .pwarea.evxpage .evxlines > *{white-space:normal; overflow:visible; text-overflow:clip}
 .dashboard-native-container[data-stacked="1"] .pwarea.evxpage .evxlegs{overflow:visible; white-space:normal}
@@ -2271,7 +2272,19 @@
 .dashboard-native-container .pwgrid.pg39{align-items:stretch}
 .dashboard-native-container .pwgrid.pg39 > .pwwidget{height:100%}
 .dashboard-native-container .angrid39{align-items:stretch}
-.dashboard-native-container .angrid39 > .col{min-height:100%}
+.dashboard-native-container .angrid39 > .col{min-height:100%; min-width:0}
+.dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
+.dashboard-native-container .pwarea[data-pg="anom"] .pwwidget:has(.anch39){overflow:visible}
+.dashboard-native-container .anch39 .chplot39{overflow:visible}
+.dashboard-native-container .anch39 .chplot39 > svg{overflow:hidden}
+.dashboard-native-container .anomslide{position:relative; height:22px; margin:6px 0 2px 28px}
+.dashboard-native-container .anomslide::before{content:""; position:absolute; z-index:0; left:0; right:0; top:9px; height:4px; border-radius:2px; background:var(--bd2)}
+.dashboard-native-container .anomslide input[type=range]{position:absolute; left:0; width:100%; margin:0; pointer-events:none; background:transparent; appearance:none; height:22px; z-index:2}
+.dashboard-native-container .anomslide input[type=range]::-webkit-slider-runnable-track{height:4px; background:transparent; border-radius:2px}
+.dashboard-native-container .anomslide input[type=range]::-webkit-slider-thumb{pointer-events:auto; appearance:none; position:relative; z-index:5; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:var(--acc); cursor:ew-resize}
+.dashboard-native-container .anomslide input[type=range]::-moz-range-track{height:4px; background:transparent; border-radius:2px}
+.dashboard-native-container .anomslide input[type=range]::-moz-range-thumb{pointer-events:auto; position:relative; z-index:5; width:14px; height:14px; border:0; border-radius:50%; background:var(--acc); cursor:ew-resize}
+.dashboard-native-container .anomfill{position:absolute; z-index:1; top:9px; height:4px; background:var(--acc); opacity:.45; border-radius:2px; pointer-events:none}
 .dashboard-native-container .angrid39 > .col > .pwwidget:last-child{flex:1 1 auto}
 .dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget{max-height:none; height:100%}
 /* Three rows stay in view. The fourth and the rest scroll. */
@@ -2289,3 +2302,12 @@
 .dashboard-native-container .todhead span{color:var(--t3); height:22px}
 .dashboard-native-container .todvals{min-height:42px; align-items:center}
 .dashboard-native-container .todvals span{color:var(--t1)}
+.dashboard-native-container .todvals span[data-band]{border-radius:4px; color:#fff; line-height:22px}
+.dashboard-native-container .todvals span[data-band="low"]{background:#3b82f6}
+.dashboard-native-container .todvals span[data-band="ok"]{background:#22c55e}
+.dashboard-native-container .todvals span[data-band="high"]{background:#ef4444}
+.dashboard-native-container .todleg{display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-block-start:10px; font-size:var(--txCapSz); color:var(--t2)}
+.dashboard-native-container .todleg i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-inline-end:6px; vertical-align:-2px}
+.dashboard-native-container .todleg i[data-band="low"]{background:#3b82f6}
+.dashboard-native-container .todleg i[data-band="ok"]{background:#22c55e}
+.dashboard-native-container .todleg i[data-band="high"]{background:#ef4444}

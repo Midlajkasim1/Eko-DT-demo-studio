@@ -222,10 +222,11 @@ window.EKO_TIP = (function(){
     L.style.display = 'flex';
     const pr = plot.getBoundingClientRect();
     const w = L.offsetWidth, h = L.offsetHeight;
-    let x = ev.clientX - pr.left + GAP;
-    let y = ev.clientY - pr.top + GAP;
-    if(x + w > pr.width - 8) x = ev.clientX - pr.left - GAP - w;
-    if(y + h > pr.height - 8) y = ev.clientY - pr.top - GAP - h;
+    const cx = ev.clientX - pr.left;
+    const cy = ev.clientY - pr.top;
+    let x = cx + GAP;
+    let y = cy - h / 2;
+    if(x + w > pr.width - 8) x = cx - GAP - w;
     x = Math.max(8, Math.min(x, Math.max(8, pr.width - w - 8)));
     y = Math.max(8, Math.min(y, Math.max(8, pr.height - h - 8)));
     L.style.left = Math.round(x) + 'px';

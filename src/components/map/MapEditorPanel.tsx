@@ -1,11 +1,84 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMapStore } from '@/store/useMapStore'
 import { useProjectStore } from '@/store/useProjectStore'
-import { childrenOf, findLocation, pathTo, starterMapConfig } from '@/lib/mapConfig'
-import { removeLocation, updateLocation, setCamera, setZoomLimits } from '@/lib/mapDraft'
+import { childrenOf, findLocation, mapMode, pathTo, starterMapConfig } from '@/lib/mapConfig'
+import { removeLocation, updateLocation, setCamera, setCity, setZoomLimits } from '@/lib/mapDraft'
+import { findCityRegion } from '@/data/regions'
+import { FacadeShellCancelled, startFacadeShell } from '@/lib/facadeShell'
+import { CutOutReviewPanel } from '@/components/upload/CutOutReview'
+import type { IfcGeometryReport } from '@/lib/ifcGeometryScan'
 import { MapOverlayEditor } from '@/components/map/MapOverlayEditor'
 import type { MapEngine } from '@/lib/mapEngine'
-import type { MapConfig, MapLocation, ProjectMeta } from '@/types'
+import type { MapConfig, MapFacade, MapLocation, MapTheme, ProjectMeta } from '@/types'
+
+const DEG = 180 / Math.PI
+
+function round3(n: number) {
+  return Math.round(n * 1000) / 1000
+}
+
+function ShellNumber({
+  id, label, value, step, onChange,
+}: {
+  id: string
+  label: string
+  value: number
+  step: number
+  onChange: (n: number) => void
+}) {
+  return (
+    <div className="map-field">
+      <label className="map-label" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="map-input map-input-mono"
+        type="number"
+        step={step}
+        value={value}
+        onChange={event => {
+          const n = Number(event.target.value)
+          if (Number.isFinite(n)) onChange(n)
+        }}
+      />
+    </div>
+  )
+}
+
+function ShellTransform({ facade, onChange }: { facade: MapFacade; onChange: (facade: MapFacade) => void }) {
+  const offset = facade.offset ?? [0, 0, 0]
+  const rotation = facade.rotation ?? [0, 0, 0]
+  const scale = facade.scale?.[0] || 1
+  const setOffset = (index: 0 | 1 | 2, n: number) => {
+    const next: [number, number, number] = [...offset]
+    next[index] = n
+    onChange({ ...facade, offset: next })
+  }
+  return (
+    <>
+      <div className="map-row">
+        <ShellNumber id="map-shell-east" label="East" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
+        <ShellNumber id="map-shell-height" label="Height" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
+        <ShellNumber id="map-shell-south" label="South" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
+      </div>
+      <div className="map-row">
+        <ShellNumber
+          id="map-shell-heading"
+          label="Heading"
+          value={round3(rotation[1] * DEG)}
+          step={1}
+          onChange={n => onChange({ ...facade, rotation: [rotation[0], n / DEG, rotation[2]] })}
+        />
+        <ShellNumber
+          id="map-shell-scale"
+          label="Scale"
+          value={round3(scale)}
+          step={0.05}
+          onChange={n => { if (n > 0) onChange({ ...facade, scale: [n, n, n] }) }}
+        />
+      </div>
+    </>
+  )
+}
 
 /** Renders ship with the app per region, so per-project imagery authoring stays out of the way */
 const SHOW_RENDER_EDITOR = false
@@ -82,11 +155,32 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const select = useMapStore(s => s.select)
   const enterLevel = useMapStore(s => s.enterLevel)
   const setPath = useMapStore(s => s.setPath)
+  const chosenMode = useMapStore(s => s.mode)
+  const setTheme = useMapStore(s => s.setTheme)
 
   const saveMapConfig = useProjectStore(s => s.saveMapConfig)
+  const addMapGlb = useProjectStore(s => s.addMapGlb)
   const setDirty = useProjectStore(s => s.setDirty)
 
   const [open, setOpen] = useState(false)
+  const [shellBusy, setShellBusy] = useState(false)
+  const [shellLabel, setShellLabel] = useState<string | null>(null)
+  const [shellError, setShellError] = useState<string | null>(null)
+  const ifcRef = useRef<HTMLInputElement>(null)
+  const shellJob = useRef<{ cancel: () => void } | null>(null)
+  const shellSeq = useRef(0)
+  const [shellReview, setShellReview] = useState<{ report: IfcGeometryReport; fileName: string } | null>(null)
+  const resolveShellReview = useRef<((decision: number[] | null) => void) | null>(null)
+  const decideShellReview = (decision: number[] | null) => {
+    const resolve = resolveShellReview.current
+    resolveShellReview.current = null
+    setShellReview(null)
+    resolve?.(decision)
+  }
+  useEffect(() => () => {
+    shellJob.current?.cancel()
+    resolveShellReview.current?.(null)
+  }, [])
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -143,10 +237,20 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
   const selected = findLocation(config?.locations, selectedId)
   const roots = childrenOf(config?.locations, null)
 
+  const cityAvailable = !!config && !!findCityRegion(config.camera.center)
+  const inCity = !!config && mapMode(config, chosenMode) === '3d'
+  // Root pins hold models only on the city; on the renders they are the sites you click into
+  const holdsModels = !!selected && (selected.parentId != null || !!config?.city)
+
   const captureView = () => {
     if (!engine) return
     const state = engine.getState()
     const camera = { center: state.center, zoom: state.zoom, bearing: state.bearing, pitch: state.pitch }
+    if (inCity) {
+      if (selected) patchDraft(d => updateLocation(d, selected.id, { view3d: camera }))
+      else patchDraft(d => setCity(d, { ...d.city, camera }))
+      return
+    }
     if (selected) patchDraft(d => updateLocation(d, selected.id, { view: camera }))
     else patchDraft(d => setCamera(d, camera))
   }
@@ -260,10 +364,120 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
             </div>
 
             <button className="map-ghost-btn" onClick={captureView}>
-              Use current view for this pin
+              {inCity ? 'Use current 3D view for this pin' : 'Use current view for this pin'}
             </button>
 
-            {selected.parentId != null && (
+            {cityAvailable && (
+              <>
+                <div className="map-section-title">Building</div>
+                <input
+                  ref={ifcRef}
+                  type="file"
+                  accept=".ifc"
+                  hidden
+                  onChange={event => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (!file || !selected) return
+                    shellJob.current?.cancel()
+                    decideShellReview(null)
+                    const seq = ++shellSeq.current
+                    const locationId = selected.id
+                    setShellBusy(true)
+                    setShellError(null)
+                    setShellLabel('Checking the file')
+                    void file.arrayBuffer().then(async bytes => {
+                      if (seq !== shellSeq.current) return
+                      const job = startFacadeShell(bytes)
+                      shellJob.current = job
+                      const report = await job.report
+                      if (seq !== shellSeq.current) return
+                      let remove: number[] = []
+                      if (report.heavyCutOuts.length) {
+                        setShellLabel('Waiting for your choice')
+                        const decision = await new Promise<number[] | null>(resolve => {
+                          resolveShellReview.current = resolve
+                          setShellReview({ report, fileName: file.name })
+                        })
+                        if (decision === null) {
+                          job.cancel()
+                          return
+                        }
+                        remove = decision
+                      }
+                      if (seq !== shellSeq.current) return
+                      const result = await job.build(remove, label => {
+                        if (seq === shellSeq.current) setShellLabel(label)
+                      })
+                      if (seq !== shellSeq.current) return
+                      const asset = await addMapGlb(result.glb)
+                      if (seq !== shellSeq.current) return
+                      if (!asset) {
+                        setShellError('Open a project folder first.')
+                        return
+                      }
+                      patchDraft(d => {
+                        const current = d.locations?.find(l => l.id === locationId)?.facade
+                        return updateLocation(d, locationId, {
+                          facade: {
+                            hash: asset.hash,
+                            ...(current?.offset ? { offset: current.offset } : {}),
+                            ...(current?.rotation ? { rotation: current.rotation } : {}),
+                            ...(current?.scale ? { scale: current.scale } : {}),
+                          },
+                        })
+                      })
+                      setShellLabel(null)
+                    }).catch(err => {
+                      if (seq !== shellSeq.current) return
+                      if (err instanceof FacadeShellCancelled) return
+                      setShellError(err instanceof Error ? err.message : String(err))
+                      setShellLabel(null)
+                    }).finally(() => {
+                      if (seq === shellSeq.current) setShellBusy(false)
+                    })
+                  }}
+                />
+                <button
+                  className="map-ghost-btn"
+                  type="button"
+                  disabled={shellBusy}
+                  onClick={() => ifcRef.current?.click()}
+                >
+                  {shellBusy ? (shellLabel ?? 'Placing the building') : selected.facade ? 'Replace building' : 'Import building'}
+                </button>
+                {selected.facade && (
+                  <>
+                    <ShellTransform
+                      facade={selected.facade}
+                      onChange={facade => patchDraft(d => updateLocation(d, selected.id, { facade }))}
+                    />
+                    <button
+                      className="map-ghost-btn"
+                      type="button"
+                      onClick={() => patchDraft(d => updateLocation(d, selected.id, { facade: undefined }))}
+                    >
+                      Remove building
+                    </button>
+                  </>
+                )}
+                {shellReview && (
+                  <CutOutReviewPanel
+                    report={shellReview.report}
+                    fileName={shellReview.fileName}
+                    action="place the building"
+                    jobName="import"
+                    primaryClass="map-ghost-btn"
+                    secondaryClass="map-ghost-btn"
+                    onDecide={decideShellReview}
+                    onCancel={() => decideShellReview(null)}
+                  />
+                )}
+                {shellError && <p className="map-hint">{shellError}</p>}
+              </>
+            )}
+
+            {holdsModels && (
               <>
                 <div className="map-section-title">Models ({selected.modelIds?.length ?? 0})</div>
                 <div className="map-list">
@@ -301,8 +515,7 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
             )}
 
             <p className="map-hint">
-              A location with sub-locations becomes a level you click into; one with models opens
-              the 3D viewer on a double click.
+              Sub-locations open a level. A model opens the viewer.
             </p>
 
             {/* Offered for empty pins too — it is how a first sub-location gets a level to sit in */}
@@ -339,8 +552,52 @@ export function MapEditorPanel({ engine, meta, levelId }: MapEditorPanelProps) {
           <>
             <div className="map-section-title">Main map</div>
             <button className="map-ghost-btn" onClick={captureView}>
-              Use current view as start
+              {inCity ? 'Use current 3D view as start' : 'Use current view as start'}
             </button>
+
+            {cityAvailable && config && (
+              <>
+                <div className="map-section-title">3D city</div>
+                <label className="map-check">
+                  <input
+                    type="checkbox"
+                    checked={!!config.city}
+                    onChange={e => patchDraft(d => setCity(d, e.target.checked ? {} : undefined))}
+                  />
+                  Offer the 3D city
+                </label>
+                {config.city && (
+                  <>
+                    <label className="map-check">
+                      <input
+                        type="checkbox"
+                        checked={!!config.city.start}
+                        onChange={e => patchDraft(d => setCity(d, { ...d.city, start: e.target.checked }))}
+                      />
+                      Open the map in 3D
+                    </label>
+                    <label className="map-label" htmlFor="map-city-theme">Default city theme</label>
+                    <select
+                      id="map-city-theme"
+                      className="map-select"
+                      value={config.city.theme ?? 'dark'}
+                      onChange={e => {
+                        const theme = e.target.value as MapTheme
+                        patchDraft(d => setCity(d, { ...d.city, theme }))
+                        setTheme(null)
+                      }}
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </>
+                )}
+                <p className="map-hint">
+                  Adds a 2D / 3D switch. On the city, one click on a location with models flies
+                  there and opens it. Exports then carry the city model (about 60 MB).
+                </p>
+              </>
+            )}
 
             {/* <div className="map-section-title">Zoom limits</div>
             <label className="map-check">

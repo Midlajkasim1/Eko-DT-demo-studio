@@ -6,8 +6,16 @@ export type AppStep =
   | 'idle'
   | 'uploading'
   | 'converting'
+  | 'reviewing'
   | 'viewing'
   | 'error'
+
+/** What the IFC geometry check found, and what the user chose to remove */
+export interface ConversionReport {
+  heavyCutOuts: number
+  cutOutsRemoved: number
+  heavyElements: Array<{ name: string; ifcClass: string; faces: number }>
+}
 
 export interface LoadedModel {
   modelId: string
@@ -20,6 +28,7 @@ export interface LoadedModel {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface ConversionProgress {
@@ -39,6 +48,7 @@ export interface ProjectModelEntry {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: [number, number, number]
+  conversionReport?: ConversionReport
 }
 
 export interface MaterialOverride {
@@ -129,10 +139,36 @@ export interface MapLocation {
   modelIds?: string[]
   /** where the map lands when entering this node */
   view?: MapCamera
+  /** the same, on the 3D city */
+  view3d?: MapCamera
   /** the 3D camera restored once this pin's models are in */
   camera?: ProjectCamera
   stats?: { label: string; value: string }[]
+  /** outside of an IFC, drawn on this pin in the 3D city */
+  facade?: MapFacade
 }
+
+/** The shell GLB for one pin. Offset, rotation, and scale are edited on the map. */
+export interface MapFacade {
+  hash: string
+  /** metres east, up, and south of the pin */
+  offset?: [number, number, number]
+  /** Euler XYZ radians. Y is the heading. */
+  rotation?: [number, number, number]
+  scale?: [number, number, number]
+}
+
+/** Present when the map offers its region's 3D city beside the renders */
+export interface MapCity {
+  /** the map opens on the 3D city */
+  start?: boolean
+  /** the 3D start view; absent tilts the 2D one */
+  camera?: MapCamera
+  theme?: MapTheme
+}
+
+export type MapMode = '2d' | '3d'
+export type MapTheme = 'light' | 'dark'
 
 export interface MapConfig {
   version: 1
@@ -147,13 +183,14 @@ export interface MapConfig {
   builtinRenders?: boolean
   overlays?: MapOverlay[]
   locations?: MapLocation[]
+  city?: MapCity
   categories?: { id: string; label: string; color?: string }[]
   intro?: { enabled: boolean; pullBack: number; bearingOffset: number; duration: number }
 }
 
 /** A map image or tile pack stored beside project.json at mapassets/<hash>.<ext> */
 export interface MapAsset {
-  kind: 'image' | 'pack'
+  kind: 'image' | 'pack' | 'glb'
   hash: string
   src: string
   mime: string
@@ -336,8 +373,8 @@ export interface ProjectApiSettings {
   /** Show the sample data set's demo figures in the dashboard. Off: FIN readings and this project's
    *  own settings; with the medical set, its figures stay wherever the project maps no FIN data. */
   dashboardDemo?: boolean
-  /** The sample data set: the dashboard's layout and its sample figures; absent = Marsa Al Arab. */
-  dashboardSampleData?: 'medical'
+  /** The sample data set: the dashboard's layout and its sample figures; absent = Marsa Al Arab. ADNOC is that dashboard with gas and IAQ hidden. */
+  dashboardSampleData?: 'medical' | 'adnoc'
   /** The dashboard's module set. 'extended' adds ESG, Maintenance, and Security and life safety; absent = standard. */
   dashboardModules?: 'extended'
   /** 'model': every CCTV element of the loaded model; absent: only linked FIN cameras */
@@ -400,6 +437,8 @@ export interface ProjectApiSettings {
   floorsConfig?: Array<{ id: string, label: string, name: string }>
   /** Heatmap camera, floor, and which models fade. Absent keeps the Marsa heatmap. */
   heatmap?: HeatmapSetup
+  /** Discipline chosen in Dashboard Settings, by model id. Wins over the file name. Stays in project.json. */
+  modelDisciplines?: Record<string, string>
 }
 
 export type PointControlClass = 'fcu' | 'vav' | 'ahu' | 'fahu' | 'mahu'
@@ -434,6 +473,10 @@ export interface PowerBoard {
   point?: string
   /** The hisRead query for that point, read under historyKey */
   history?: string
+  /** The expected kWh point, such as BaselineHVAC. Its current reading is the comparison. */
+  baseline?: string
+  /** Live readings key the baseline is polled under */
+  baselineKey?: string
 }
 
 export interface MeterLink {
@@ -442,6 +485,8 @@ export interface MeterLink {
   /** Its energy point, p:{project}:r:… */
   point?: string
   history?: string
+  /** Expected kWh, such as BaselineHVAC. The current reading is the baseline. */
+  baseline?: string
   main?: boolean
 }
 

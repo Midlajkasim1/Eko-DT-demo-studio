@@ -2394,8 +2394,8 @@
 .dashboard-native-container .alract {
   position:absolute;
   inset-inline-end:8px;
-  top:50%;
-  transform:translateY(-50%);
+  top:7px;
+  transform:none;
   display:inline-flex;
   gap:5px;
   flex:none;
@@ -3714,6 +3714,10 @@
 
 .dashboard-native-container .hmgrad[data-mode="comfort"] {
   background:linear-gradient(90deg, #6BCB77, #C45C26)
+}
+
+.dashboard-native-container .hmgrad[data-mode="energy"] {
+  background:linear-gradient(90deg, #6BCB77, #D61F1F)
 }
 
 .dashboard-native-container .hmgrad[data-mode="occ"] {

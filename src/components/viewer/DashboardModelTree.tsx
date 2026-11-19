@@ -2,7 +2,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useReducer, us
 import { createPortal } from 'react-dom'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { useModelStore } from '@/store/useModelStore'
-import { classifyLoaded } from '@/lib/layerGroups'
+import { classifyLoaded, GROUP_ORDER } from '@/lib/layerGroups'
 import { setHidden, type VisibilityModel } from '@/lib/visibilityCoordinator'
 import {
   buildModelTree, categoryLabel, checkStateOf, disciplineKey, hiddenItems, loadElementNames, mergeByDiscipline,
@@ -23,7 +23,9 @@ import {
 
 const PAGE = 50
 const DISCIPLINE_KEY: Record<string, string> = {
-  arch: 'layArch', elec: 'layElec', int: 'layInt', mech: 'layMech', str: 'layStr', equip: 'layEquip', site: 'laySite', land: 'layLand',
+  arch: 'layArch', elec: 'layElec', int: 'layInt', mech: 'layMech', str: 'layStr', plumb: 'layPlumb',
+  firefight: 'layFireFight', firesafe: 'layFireSafe', firealarm: 'layFireAlarm',
+  equip: 'layEquip', site: 'laySite', land: 'layLand',
 }
 
 type FragModel = TreeSourceModel & VisibilityModel & object
@@ -353,7 +355,7 @@ export function DashboardModelTree({ engineRef, engineReady }: Props) {
     const sources: DisciplineSource[] = []
     const byDiscipline = new Map<string, { discipline: string | null; label: string; recs: typeof models }>()
     for (const rec of models) {
-      // The same classifier as the Layers menu; a name it cannot place stays Unclassified
+      // The same classifier as the Layers menu; a model nothing places stays Unclassified
       const classified = classifyLoaded(rec)
       if (classified.group === 'spaces') continue // the heat map's own model: not browsed, only kept loaded
       const discipline = classified.known ? classified.group : null
@@ -368,10 +370,8 @@ export function DashboardModelTree({ engineRef, engineReady }: Props) {
       if (rec.type !== 'glb' && entry?.status === 'ready') sources.push({ modelId: rec.modelId, discipline, data: entry.data })
     }
     const merged = new Map(mergeByDiscipline(sources).map(d => [d.key, d]))
-    const disciplines = [...byDiscipline.entries()].sort(([, a], [, b]) => {
-      if ((a.discipline == null) !== (b.discipline == null)) return a.discipline == null ? 1 : -1
-      return a.label.localeCompare(b.label)
-    })
+    const rank = (id: string | null) => id == null ? GROUP_ORDER.length + 1 : GROUP_ORDER.indexOf(id as typeof GROUP_ORDER[number])
+    const disciplines = [...byDiscipline.entries()].sort(([, a], [, b]) => rank(a.discipline) - rank(b.discipline))
 
     const blocks: Row[][] = []
     for (const [dKey, d] of disciplines) {

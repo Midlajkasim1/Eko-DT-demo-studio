@@ -27,7 +27,10 @@ This is a FastAPI-based backend server designed to act as a connector between th
    
    # Activate on Windows:
    venv\Scripts\activate
-   
+
+  # pip failed
+   python -m pip install --upgrade pip --use-feature=truststore
+
    # Activate on macOS/Linux:
    source venv/bin/activate
    ```

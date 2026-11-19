@@ -15,8 +15,8 @@ import { frameSphereInView } from '@/lib/viewFraming'
 import { startPeekFramer } from '@/lib/peekFrame'
 import { createMiniMap } from '@/lib/miniMap'
 import {
-  classifyLoaded, classifyModel, describeModels, describeUnclassified, hasContentProfile, isProjectSwitch, layerIds, layerVisibility,
-  onContentProfiles, pruneContentProfiles, setContentProfile, type ContentProfile,
+  classifyLoaded, classifyModel, describeModels, describeUnclassified, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
+  onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile,
 } from '@/lib/layerGroups'
 import { runIfcDiagnostics } from '@/lib/ifcDiagnostics' // TEMPORARY, with EKO_IFC_DIAGNOSTICS below
 import { HVAC_GENERIC, HVAC_SPECIFIC, floorFilterSkips, isCeilingType, levelHides, reportLevel, type LevelIndex, type MechanicalInfo } from '@/lib/floorPolicy'
@@ -1251,9 +1251,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
               })
               coverings.forEach((id, i) => { if (isCeilingType(attrText(rows[i], 'PredefinedType'))) ceilings.add(id) })
             }
-            const fileName = useModelStore.getState().models.find(r => r.modelId === model.modelId)?.originalFileName || ''
+            const recForGroup = useModelStore.getState().models.find(r => r.modelId === model.modelId)
             // The generic flow classes are electrical work too, in an electrical model
-            const patterns = classifyModel(fileName).group === 'elec' ? [HVAC_SPECIFIC] : [HVAC_SPECIFIC, HVAC_GENERIC]
+            const patterns = (recForGroup ? classifyLoaded(recForGroup).group : 'other') === 'elec' ? [HVAC_SPECIFIC] : [HVAC_SPECIFIC, HVAC_GENERIC]
             const mech = idsOf(await model.getItemsOfCategories(patterns))
             if (mech.length) {
               const assigned = new Set<number>()
@@ -1638,7 +1638,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     let crowdPlacedSig = ''
     let crowdJob = 0
     let crowdJobBusy = 0
-    let heatReq: { zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null }[]; mode?: string } | null = null
+    let heatReq: { zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null; kwh?: number | null }[]; mode?: string } | null = null
     /* Colour sits in the room and is tested against the building, so a ceiling does not hide it from an angled view. */
     let heatInsideWalls = false
     const heatInsideOf = () => {
@@ -1660,6 +1660,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       temp: [0x5B8DEF, 0xD61F1F],
       hum: [0xE6C35C, 0x0E7C74],
       comfort: [0x6BCB77, 0xC45C26],
+      energy: [0x6BCB77, 0xD61F1F],
     }
     /* Empty blue, busy amber, full red. Same three stops as the medical twin. */
     const occBlue = new THREE.Color(0x60a5fa)
@@ -2355,9 +2356,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       mesh.renderOrder = 2
       return mesh
     }
-    const applySpaceHeat = async (zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null }[], mode?: string) => {
+    const applySpaceHeat = async (zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null; kwh?: number | null }[], mode?: string) => {
       heatReq = { zones, mode }
-      const md = mode === 'comfort' || mode === 'hum' || mode === 'occ' ? mode : 'temp'
+      const md = mode === 'comfort' || mode === 'hum' || mode === 'occ' || mode === 'energy' ? mode : 'temp'
       heatModeNow = md
       /* People belong to Occupancy only. Clear them before any early return so another tab cannot keep the crowd. */
       if (md !== 'occ') clearCrowd()
@@ -2392,13 +2393,23 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         return saved + '|r' + (h >>> 0).toString(16) + '.' + rooms.length
       }
       const jobs: { bimId: string; t: number }[] = []
+      let eMin = Infinity, eMax = -Infinity
+      if (md === 'energy') {
+        for (const z of zones || []) {
+          const v = Number(z.kwh)
+          if (isFinite(v)) { eMin = Math.min(eMin, v); eMax = Math.max(eMax, v) }
+        }
+      }
       for (const z of zones || []) {
         if (md === 'occ') {
           for (const bimId of idsOf(z)) jobs.push({ bimId, t: 0 })
           continue
         }
-        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : z.tempC
-        const t = heatT(md, raw == null ? null : Number(raw))
+        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+        const n = raw == null ? null : Number(raw)
+        const t = md === 'energy'
+          ? (n == null || !isFinite(n) ? null : (eMax > eMin ? (n - eMin) / (eMax - eMin) : 1))
+          : heatT(md, n)
         if (t == null) continue
         for (const bimId of idsOf(z)) jobs.push({ bimId, t })
       }
@@ -2700,12 +2711,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       wakeView()
     }
 
-    /* Whole models, by the discipline in the file name (lib/layerGroups): every model of a chosen
-       discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
+    /* Whole models, by discipline (lib/layerGroups): a Dashboard Settings choice, else the file name.
+       Every model of a chosen discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
     let lastLayerKey = ''
     const isolateLayer = (layerId: string | string[], force?: boolean) => {
       const models = useModelStore.getState().models
-      /* A view the dashboard set up (heat map, Systems page, Reset) keeps site, landscape and other models around it */
+      /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
       const key = (Array.isArray(layerId) ? layerId.slice().sort().join('|') : String(layerId || ''))
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')
@@ -2760,7 +2771,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (!fragList) return
       for (const rec of useModelStore.getState().models) {
         const id = rec.modelId
-        if (rec.type === 'glb' || hasContentProfile(id) || profiling.has(id) || classifyModel(rec.originalFileName).known) continue
+        if (rec.type === 'glb' || hasContentProfile(id) || profiling.has(id) || hasMappedDiscipline(id) || classifyModel(rec.originalFileName).known) continue
         const model = fragList.get(id) as any
         if (!model || (profileTries.get(id) ?? 0) >= 5) continue
         profileTries.set(id, (profileTries.get(id) ?? 0) + 1)
@@ -2788,20 +2799,25 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const lines = describeUnclassified(models.filter(m => m.type === 'glb' || hasContentProfile(m.modelId))).sort()
       const other = lines.join(' | ')
       if (other && other !== warnedOther) {
-        console.warn(`[layers] ${lines.length} model(s) have no recognised discipline: listed under Other in Layers and Unclassified in the tree. Add a rule in src/lib/layerGroups.ts: ${other}`)
+        console.warn(`[layers] ${lines.length} model(s) have no recognised discipline: listed under Other in Layers and Unclassified in the tree. Set one in Dashboard Settings, or add a rule in src/lib/layerGroups.ts: ${other}`)
       }
       warnedOther = other
       // Only a real choice is applied; All layers leaves each model's own visibility alone
       if (dock?.layer && dock.layer !== 'all') isolateLayer(dock.layer, true)
       try { eko?.set?.({}) } catch { /* the dashboard redraws on its next render */ }
     }
+    const applyDisciplineMap = () => {
+      setModelDisciplines(useProjectStore.getState().currentProject?.apiSettings?.modelDisciplines)
+    }
+    applyDisciplineMap()
     const unsubStore = useModelStore.subscribe(syncLayers)
-    // Content read: the Layers menu and the tree both place the model from it
+    // Content read, or a saved discipline: the Layers menu and the tree both place the model from it
     const unsubProfiles = onContentProfiles(() => {
       syncLayers()
       window.dispatchEvent(new Event('eko-tree-sync'))
     })
-    const unsubLayers = () => { unsubStore(); unsubProfiles() }
+    const unsubProject = useProjectStore.subscribe(applyDisciplineMap)
+    const unsubLayers = () => { unsubStore(); unsubProfiles(); unsubProject() }
     syncLayers()
     ;(window as any).EKO_MODEL_DISCIPLINES = () => describeModels(useModelStore.getState().models)
     // TEMPORARY, read-only: why the floor filter hides what it hides (describeLevelFilter above)
@@ -3158,6 +3174,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         void refreshLevels()
         const layer = (window as any).EKO?.state?.dock?.layer
         if (layer && layer !== 'all') isolateLayer(layer)
+        // The viewer loads a deferred Spaces model only once the heat map shows it
+        if (!justLoaded && spaceHeatActive && heatReq) void applySpaceHeat(heatReq.zones, heatReq.mode)
       }
       // A control room opened from its own URL goes home once its models load.
       // Plan keeps the top-down camera of the loaded model.
