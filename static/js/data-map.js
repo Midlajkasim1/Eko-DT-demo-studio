@@ -2664,6 +2664,7 @@
 
   function shownId(z) {
     var mode = window.EKO && EKO.state && EKO.state.hmMode;
+    if ((mode === 'energy' || window.EKO_ADNOC) && z.kwhId) return z.kwhId;
     if (mode === 'comfort') return z.co2Id;
     if (mode === 'hum' || mode === 'occ') return z.rhId;
     return z.tempId;
@@ -2678,6 +2679,7 @@
       z.tempC = sliceValue(z.tempId, z.liveTemp);
       z.rh = sliceValue(z.rhId, z.liveRh);
       z.co2 = sliceValue(z.co2Id, z.liveCo2);
+      if (z.kwhId || z.liveKwh != null) z.kwh = sliceValue(z.kwhId, z.liveKwh);
       z.hours = hourBands(shownId(z), heatRange);
       byName[z.nameEn] = z;
     });
@@ -2797,7 +2799,7 @@
       var ids = z.bimIds && z.bimIds.length ? z.bimIds : (z.bimId ? [z.bimId] : []);
       var linked = false;
       for (var i = 0; i < ids.length; i++) if (guids[ids[i]]) linked = true;
-      if (!linked) return;
+      if (!linked || z.kwhId) return;
       var key = sensorKey(z.nameEn);
       var n = key ? sampleIndex(key) : sampleIndexFromGuid(z.nameEn || z.bimId || ids[0]);
       var tag = key || z.nameEn || String(z.bimId || ids[0]);
@@ -2825,6 +2827,21 @@
         }
       }
     });
+  }
+
+  function kpiReading(name) {
+    var want = foldId(name);
+    if (!want) return null;
+    var rows = (window.EKO_DATA && EKO_DATA.marsa && EKO_DATA.marsa.finExcluded) || [];
+    for (var i = 0; i < rows.length; i++) {
+      var pts = rows[i].points || [];
+      for (var j = 0; j < pts.length; j++) {
+        if (foldId(pts[j].navName) !== want) continue;
+        var n = parseFloat(String(pts[j].currentValue == null ? '' : pts[j].currentValue).replace(/[^0-9.\-]/g, ''));
+        return { id: pts[j].id || '', value: isFinite(n) ? n : null };
+      }
+    }
+    return null;
   }
 
   function applyHeat(list) {
@@ -2867,6 +2884,18 @@
     /* Unnamed rooms share S-01..S-07. A room already named IS-01 or IAQ-02 stays on that sensor. */
     linkedSpaces.forEach(function (l) {
       if (!l || !l.guid || usedGuid[l.guid]) return;
+      var kpi = kpiReading(l.name);
+      if (kpi) {
+        usedGuid[l.guid] = true;
+        var label = l.element || l.name;
+        zones.push({
+          nameEn: label, nameAr: label, floor: l.level ? floorToken(l.level) : '', kind: 'is',
+          tempC: null, rh: null, co2: null, hours: [],
+          kwh: kpi.value, liveKwh: kpi.value, kwhId: kpi.id,
+          bimId: l.guid, bimIds: [l.guid], spaceName: label
+        });
+        return;
+      }
       var key = sensorKey(l.name);
       if (!key && !sampleSpacesOn()) return;
       usedGuid[l.guid] = true;
@@ -2902,6 +2931,7 @@
        returns before touching them. A live FIN number is never replaced. */
     fillSampleReadings(zones, linkedSpaces);
     zones.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn, undefined, { numeric: true }); });
+    zones.forEach(function (z) { ensureHistory(z.kwhId); });
     zones.forEach(function (z, i) {
       z.rect = [10 + (i % 4) * 22, 16 + Math.floor(i / 4) * 22, 18, 16];
     });

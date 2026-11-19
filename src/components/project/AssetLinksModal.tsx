@@ -95,7 +95,7 @@ function newLink(eq: LinkEquipment, guid: string, nameWords: boolean, el?: Model
 const HINTS: Record<Mode, string> = {
   equip: 'Link each FIN equipment to its element in the model, or add one by name and GlobalId. A link keeps the IFC GlobalId, so it carries over to a revised model.',
   cctv: 'Link each FIN camera to its element in the model, or add a camera by name and GlobalId, then set the room it is in. Frame the model as that camera should see the building, then Save this view. Locate in 3D opens that picture. FIN’s bimId is suggested first. Rooms come from the Spaces tab.',
-  space: 'Rooms for the heatmap, grouped by level. Choose a FIN sensor or a piece of equipment for a room, or type a name such as IS-01. Rooms with no sensor of their own share the sample sensors.',
+  space: 'Rooms for the heatmap, grouped by level. Choose a FIN sensor, a piece of equipment, or a KPI point for energy, or type a name such as IS-01. Rooms with no sensor of their own share the sample sensors.',
 }
 
 export function AssetLinksModal({ visible, onClose, engineRef }: AssetLinksModalProps) {
@@ -129,6 +129,7 @@ interface AssetLinksDialogProps {
 
 function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onClose, engineRef }: AssetLinksDialogProps) {
   const equipment = useFinStore(s => s.equipment)
+  const excluded = useFinStore(s => s.excluded)
   const finConnected = useFinStore(s => s.isConnected)
 
   const [links, setLinks] = useState<AssetLink[]>(initial)
@@ -167,7 +168,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [pickerAll, setPickerAll] = useState(false)
   const [finFor, setFinFor] = useState<string | null>(null)
   const [finQuery, setFinQuery] = useState('')
-  const [finKind, setFinKind] = useState<'all' | 'sensor' | 'equip'>('all')
+  const [finKind, setFinKind] = useState<'all' | 'sensor' | 'equip' | 'kpi'>('all')
   const spaceFold = useRef('')
   const linksRef = useRef(links)
   const scannedRef = useRef<ModelElement[] | null>(null)
@@ -761,7 +762,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setLinks(prev => prev.map(l => {
       if (!(l.kind === 'space' && l.guid === guid)) return l
       const next: AssetLink = { ...l, equip: name }
-      const hit = fromFin ?? finList.find(eq => !eq.cctv && foldName(eq.name) === foldName(name))
+      const kpi = (excluded || []).flatMap(eq => eq.points || []).find(p => foldName(p.navName) === foldName(name))
+      const hit = fromFin ?? finList.find(eq => !eq.cctv && foldName(eq.name) === foldName(name)) ?? (kpi ? { finId: kpi.id } : undefined)
       if (hit?.finId) next.finId = hit.finId
       else delete next.finId
       return next
@@ -1169,31 +1171,51 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
 
   const renderFinPick = (guid: string) => {
     const q = finQuery.trim().toLowerCase()
-    const pool = finList.filter(eq => !eq.cctv && (finKind === 'all' || (finKind === 'sensor' ? sensorEq(eq) : !sensorEq(eq))))
-    const hits = pool.filter(eq => !q || `${eq.name} ${eq.type || ''} ${eq.floor || ''}`.toLowerCase().includes(q))
+    const kpiRows = (excluded || []).flatMap(eq => (eq.points || []).map(p => ({
+      name: (p.navName || '').trim(),
+      parent: eq.name,
+      finId: p.id,
+    }))).filter(p => p.name)
+    const seen = new Set<string>()
+    const kpis = kpiRows.filter(p => {
+      const key = p.name.toUpperCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    const equipHits = finList.filter(eq => !eq.cctv && (finKind === 'all' || (finKind === 'sensor' ? sensorEq(eq) : !sensorEq(eq))))
+      .filter(eq => !q || `${eq.name} ${eq.type || ''} ${eq.floor || ''}`.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const kpiHits = kpis.filter(p => !q || `${p.name} ${p.parent}`.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const count = finKind === 'kpi' ? kpiHits.length : equipHits.length
     return (
       <div className="al-picker">
         <div className="al-picker-head">
-          <input autoFocus className="al-search" placeholder="Search FIN sensors or equipment" value={finQuery} onChange={e => setFinQuery(e.target.value)} />
+          <input autoFocus className="al-search" placeholder={finKind === 'kpi' ? 'Search KPI points' : 'Search FIN sensors or equipment'} value={finQuery} onChange={e => setFinQuery(e.target.value)} />
           <div className="al-filters">
-            {(['all', 'sensor', 'equip'] as const).map(id => (
+            {(['all', 'sensor', 'equip', 'kpi'] as const).map(id => (
               <button key={id} type="button" className={`ds-toggle-btn ${finKind === id ? 'active' : ''}`} onClick={() => setFinKind(id)}>
-                {id === 'all' ? 'All' : id === 'sensor' ? 'Sensors' : 'Equipment'}
+                {id === 'all' ? 'All' : id === 'sensor' ? 'Sensors' : id === 'equip' ? 'Equipment' : 'KPI'}
               </button>
             ))}
           </div>
-          <span className="al-sub">{hits.length > 80 ? `First 80 of ${hits.length.toLocaleString()}` : `${hits.length.toLocaleString()} found`}</span>
+          <span className="al-sub">{count > 80 ? `First 80 of ${count.toLocaleString()}` : `${count.toLocaleString()} found`}</span>
           <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => setFinFor(null)}>Close</button>
         </div>
         <div className="al-picker-list">
-          {hits.slice(0, 80).map(eq => (
+          {finKind === 'kpi' ? kpiHits.slice(0, 80).map(p => (
+            <button key={p.finId || p.name} type="button" className="al-option" onClick={() => { setHeatName(guid, p.name, { finId: p.finId }); setFinFor(null) }}>
+              <span className="al-option-name">{p.name}</span>
+              <span className="al-sub">{['KPI', p.parent].filter(Boolean).join(' · ')}</span>
+            </button>
+          )) : equipHits.slice(0, 80).map(eq => (
             <button key={eq.finId || eq.name} type="button" className="al-option" onClick={() => { setHeatName(guid, eq.name, eq); setFinFor(null) }}>
               <span className="al-option-name">{eq.name}</span>
               <span className="al-sub">{[sensorEq(eq) ? 'Sensor' : 'Equipment', eq.floor, eq.type && eq.type !== 'other' ? eq.type : null].filter(Boolean).join(' · ')}</span>
             </button>
           ))}
-          {!hits.length && <div className="al-sub al-empty">{finConnected ? 'Nothing in FIN matches.' : 'FIN is not connected.'}</div>}
+          {!count && <div className="al-sub al-empty">{finConnected ? 'Nothing in FIN matches.' : 'FIN is not connected.'}</div>}
         </div>
       </div>
     )
@@ -1574,6 +1596,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               {mode === 'space' && (
                 <datalist id="al-fin-names">
                   {finList.filter(eq => !eq.cctv).map(eq => <option key={eq.finId || eq.name} value={eq.name} />)}
+                  {(excluded || []).flatMap(eq => (eq.points || []).map(p => p.navName).filter(Boolean)).filter((name, i, all) => all.indexOf(name) === i).map(name => <option key={name} value={name} />)}
                 </datalist>
               )}
               {mode !== 'space' && (

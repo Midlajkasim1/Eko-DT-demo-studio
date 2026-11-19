@@ -24,6 +24,8 @@ interface FinState {
 
   // Data
   equipment: FinEquipment[]
+  /** Energy meters and KPI calculations the equipment list leaves out */
+  excluded: FinEquipment[]
   powerData: FinPowerLiveResponse | null
   lastUpdated: string | null
 
@@ -95,6 +97,7 @@ export const useFinStore = create<FinState>((set, get) => ({
   session: null,
   sessionCheck: 'unknown',
   equipment: [],
+  excluded: [],
   powerData: null,
   lastUpdated: null,
 
@@ -162,6 +165,7 @@ export const useFinStore = create<FinState>((set, get) => ({
       session: null,
       sessionCheck: 'signed_out',
       equipment: [],
+      excluded: [],
       powerData: null,
       lastUpdated: null,
       status: null,
@@ -196,6 +200,7 @@ export const useFinStore = create<FinState>((set, get) => ({
         if (epoch !== dataEpoch) return
         set({
           equipment: data.equipment || [],
+          excluded: data.excluded || [],
           lastUpdated: data.timestamp || new Date().toISOString(),
         })
       } else if (res.status === 401) {
@@ -255,7 +260,7 @@ async function syncOnce(get: Get, set: Set): Promise<void> {
     // The switch re-validates the project name, so the badge must follow it
     void get().fetchStatus()
     // Whatever was polled under the previous project must not linger on screen
-    set({ equipment: [], powerData: null, lastUpdated: null })
+    set({ equipment: [], excluded: [], powerData: null, lastUpdated: null })
     const data = await res.json().catch(() => ({}))
     if (data.reconnect_required) {
       set({ connectionError: 'This project uses a different FIN server. Disconnect and sign in again.' })
