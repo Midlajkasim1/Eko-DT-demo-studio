@@ -261,6 +261,8 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     demo: s.dashboardDemo === true,
     /* the sample data set: the layout, and with demo off the figures the project maps no FIN data for; null = Marsa Al Arab */
     sampleData: s.dashboardSampleData === 'medical' ? 'medical' : null,
+    /* ADNOC uses the Marsa dashboard and hides gas and IAQ; sampleData stays null so readings follow Marsa */
+    profile: s.dashboardSampleData === 'adnoc' ? 'adnoc' : null,
     /* the module set: 'extended' or 'standard' */
     modules: s.dashboardModules === 'extended' ? 'extended' : 'standard',
     /* Hospital HVAC graphics: the project whose FIN project is Eko Hospital's (hospitalHvac.ts); the dashboard's equipment mapping reads this too */

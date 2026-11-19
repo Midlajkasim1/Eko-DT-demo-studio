@@ -392,11 +392,12 @@ window.EKO_C = (function(){
     const gCap = ar ? (u.gasChipAr || E.t('enEmsCap', { n: gTot })) : (u.gasChipEn || E.t('enEmsCap', { n: gTot }));
     const wTone = u.waterChipEn ? 'warn' : 't3';
     const gTone = u.gasChipEn ? 'warn' : 't3';
+    const gasOn = E.data.hideGas !== true;
     return summaryShell(E, E.t('utilitiesOverview'), '<div class="ovklist">'
       + row(W,'meter','#60A5FA',E.t('kWaterMeters'), wAct + ' / ' + wTot, '', wCap, wTone)
       + row(W,'droplet','#60A5FA',E.t('kWaterConsToday'), wVal, 'm\u00b3', wDelta||'', 't3', wVal !== '--' ? u.waterSparkPath : null)
-      + row(G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone)
-      + row(G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null)
+      + (gasOn ? row(G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone) : '')
+      + (gasOn ? row(G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null) : '')
       + '</div>');
   }
 
@@ -412,7 +413,8 @@ window.EKO_C = (function(){
     });
     const wa = live.filter(a => E.utilDomain(a) === 'water');
     const ga = live.filter(a => E.utilDomain(a) === 'gas');
-    const n = wa.length + ga.length;                     /* count derives */
+    const gasOn = E.data.hideGas !== true;
+    const n = wa.length + (gasOn ? ga.length : 0);                     /* count derives */
     const row = (a, subName, page) => `<button class="uprow" data-act="goSub" data-mod="utilities" data-sub="${subName}" data-page="${page}">
       <span class="uadot" data-sev="${esc(a.sev)}"></span>
       <span class="col grow minw0 taS gap1">
@@ -426,8 +428,8 @@ window.EKO_C = (function(){
       `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(E.t('utilPanelMeta',{n}))}</span></div>
         <div class="upgrp">${esc(E.t('utilGrpWater'))}</div>${wa.map(i=>row(i,'water','water')).join('')}
-        <div class="upgrp">${esc(E.t('utilGrpGas'))}</div>${ga.map(i=>row(i,'gas','gas')).join('')}</div>
-      <div class="upcard">${foot('subWater','water','water','water')}${foot('subGas','gas','gas','gas')}</div>`);
+        ${gasOn ? `<div class="upgrp">${esc(E.t('utilGrpGas'))}</div>${ga.map(i=>row(i,'gas','gas')).join('')}` : ''}</div>
+      <div class="upcard">${foot('subWater','water','water','water')}${gasOn ? foot('subGas','gas','gas','gas') : ''}</div>`);
   }
 
   /* --------------------- module panel (right, 378px) ----------------------- */

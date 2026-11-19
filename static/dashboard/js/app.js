@@ -59,6 +59,13 @@
       : { esg: 'available', maintenance: 'available', security: 'available' };
     ['systems.other', 'systems.data', 'spaces.occ', 'security.evac', 'security.nurse'].forEach(v => { states[v] = extended ? 'active' : 'hidden'; });
     if(cfg.hospitalHvac === true) states['spaces.occ'] = 'hidden';
+    /* ADNOC is the Marsa dashboard with gas and IAQ left off Overview, and gas left off Utilities */
+    window.EKO_ADNOC = cfg.profile === 'adnoc';
+    if(window.EKO_ADNOC && D.marsa){
+      D.marsa.summary = (D.marsa.summary || []).filter(r => r.key !== 'gas' && r.key !== 'iaq');
+      D.marsa.hideGas = true;
+      states['utilities.gas'] = 'hidden';
+    }
     if(window.INJECTED_PROJECT_CONFIG) states['energy.anom'] = 'active';   /* every Studio project: its meters, the sample's, or none yet */
     states['systems.twin'] = cfg.hospitalHvac === true ? 'active' : 'hidden';   /* Systems > Live Twin (layouts/hospital-twin.js): the Eko Hospital project only, as the roof schematic */
     /* Ask EKO asks the backend's Eko-Chat for every Studio and exported project, whatever sample data it shows */
