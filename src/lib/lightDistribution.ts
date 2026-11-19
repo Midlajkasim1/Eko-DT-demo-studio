@@ -31,8 +31,14 @@ export async function addChecksums(zip: JSZip): Promise<number> {
   return names.length
 }
 
+/** A ZIP's size for people: "30 MB", "2.5 GB". */
+export function exportSize(sizeBytes: number): string {
+  return sizeBytes >= 1024 ** 3 ? `${(sizeBytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(sizeBytes / 1024 ** 2))} MB`
+}
+
+/** The instructions shown with the finished ZIP (the success notice's "View export instructions" action). */
 export function exportMessage(sizeBytes: number): string {
-  const size = sizeBytes >= 1024 ** 3 ? `${(sizeBytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(sizeBytes / 1024 ** 2))} MB`
+  const size = exportSize(sizeBytes)
   return `Export finished (${size}).\n\nThe ZIP contains Eko-DT, the backend and its launchers; it does not contain the AI model or Docker. On the target PC:\n`
     + '1. Extract the whole ZIP to a folder on a local disk (do not run it from inside the ZIP).\n'
     + '2. Start_Viewer_Windows.bat (Windows 10/11), Start_Viewer_Mac.command (macOS) or Start_Viewer_Linux.sh (Ubuntu 22.04/24.04).\n'
