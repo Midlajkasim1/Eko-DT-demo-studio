@@ -1638,7 +1638,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     let crowdPlacedSig = ''
     let crowdJob = 0
     let crowdJobBusy = 0
-    let heatReq: { zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null }[]; mode?: string } | null = null
+    let heatReq: { zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null; kwh?: number | null }[]; mode?: string } | null = null
     /* Colour sits in the room and is tested against the building, so a ceiling does not hide it from an angled view. */
     let heatInsideWalls = false
     const heatInsideOf = () => {
@@ -1660,6 +1660,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       temp: [0x5B8DEF, 0xD61F1F],
       hum: [0xE6C35C, 0x0E7C74],
       comfort: [0x6BCB77, 0xC45C26],
+      energy: [0x6BCB77, 0xD61F1F],
     }
     /* Empty blue, busy amber, full red. Same three stops as the medical twin. */
     const occBlue = new THREE.Color(0x60a5fa)
@@ -2355,9 +2356,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       mesh.renderOrder = 2
       return mesh
     }
-    const applySpaceHeat = async (zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null }[], mode?: string) => {
+    const applySpaceHeat = async (zones: { bimId?: string; bimIds?: string[]; gid?: string; nameEn?: string; tempC?: number | null; rh?: number | null; co2?: number | null; kwh?: number | null }[], mode?: string) => {
       heatReq = { zones, mode }
-      const md = mode === 'comfort' || mode === 'hum' || mode === 'occ' ? mode : 'temp'
+      const md = mode === 'comfort' || mode === 'hum' || mode === 'occ' || mode === 'energy' ? mode : 'temp'
       heatModeNow = md
       /* People belong to Occupancy only. Clear them before any early return so another tab cannot keep the crowd. */
       if (md !== 'occ') clearCrowd()
@@ -2392,13 +2393,23 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         return saved + '|r' + (h >>> 0).toString(16) + '.' + rooms.length
       }
       const jobs: { bimId: string; t: number }[] = []
+      let eMin = Infinity, eMax = -Infinity
+      if (md === 'energy') {
+        for (const z of zones || []) {
+          const v = Number(z.kwh)
+          if (isFinite(v)) { eMin = Math.min(eMin, v); eMax = Math.max(eMax, v) }
+        }
+      }
       for (const z of zones || []) {
         if (md === 'occ') {
           for (const bimId of idsOf(z)) jobs.push({ bimId, t: 0 })
           continue
         }
-        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : z.tempC
-        const t = heatT(md, raw == null ? null : Number(raw))
+        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+        const n = raw == null ? null : Number(raw)
+        const t = md === 'energy'
+          ? (n == null || !isFinite(n) ? null : (eMax > eMin ? (n - eMin) / (eMax - eMin) : 1))
+          : heatT(md, n)
         if (t == null) continue
         for (const bimId of idsOf(z)) jobs.push({ bimId, t })
       }
