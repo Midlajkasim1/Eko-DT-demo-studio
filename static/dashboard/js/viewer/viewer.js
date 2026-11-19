@@ -499,12 +499,21 @@ window.EKO_V = (function(){
       + (config && config.markToggle ? `<button class="seg" data-act="secMarksShow" data-on="${marks}" aria-pressed="${marks}">${C().esc(t('e3d.marks'))}</button>` : '')
       + `</div>`;
   }
+  /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
+  function timelineWanted(E, config){
+    if(!config.timeline) return false;
+    if((window.INJECTED_PROJECT_CONFIG || {}).hospitalHvac !== true) return true;
+    const mod = E.state && E.state.module;
+    return mod === 'energy' || mod === 'spaces';
+  }
+
   /* Viewer surface. summaryHtml (the #ovp overlay) renders INSIDE vpmain,
      exactly as the reference layers it. */
   function viewer(E, config, summaryHtml){
     const t = E.t.bind(E);
     const feed = E.state.cctvFeed;
-    return `<main id="vpmain" data-vst="${E.state.dock.style}" data-tl="${config.timeline?1:0}" data-cctv="${feed ? 1 : 0}">
+    const tl = timelineWanted(E, config);
+    return `<main id="vpmain" data-vst="${E.state.dock.style}" data-tl="${tl?1:0}" data-cctv="${feed ? 1 : 0}">
       <div id="enginehost"></div>
       ${planSwitch(E, config)}
       <div class="v3tint" aria-hidden="true"></div>
@@ -524,8 +533,8 @@ window.EKO_V = (function(){
       ${config.dock === 'none' ? '' : `<div id="vbottom">${window.EKO_VT.readout(E)}${dock(E)}</div>`}
       ${config.dock === 'none' ? '' : (E.state.dock.minimap ? minimap(E) : '') + window.EKO_VT.extras(E)}
       ${config.pills === false ? '' : `<div id="vcap">${config.dock === 'none' ? '' : window.EKO_VT.chip(E)}${caption(E)}</div>`}
-      ${config.timeline ? timeline(E) : ''}
-      ${E.state.histAge!=null?`<div class="histbanner">${C().icon('clock',12,2)} <span>${C().esc(t('viewingHist'))}: <b class="tMonoS">${C().esc(E.hhmmAgo(E.state.histAge))}</b></span> <span aria-hidden="true">·</span> <button class="histback" data-act="tlLive">${C().esc(t('backToLive'))}</button></div>`:''}
+      ${tl ? timeline(E) : ''}
+      ${tl && E.state.histAge!=null?`<div class="histbanner">${C().icon('clock',12,2)} <span>${C().esc(t('viewingHist'))}: <b class="tMonoS">${C().esc(E.hhmmAgo(E.state.histAge))}</b></span> <span aria-hidden="true">·</span> <button class="histback" data-act="tlLive">${C().esc(t('backToLive'))}</button></div>`:''}
     </main>`;
   }
 
