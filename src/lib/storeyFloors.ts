@@ -91,7 +91,7 @@ export function aliasFloor(raw: string, saved: unknown): FloorSpec | null {
   return null
 }
 
-/** "Ground floor (FPL)". A model name that already is the floor name is left off. */
+/** Joins a floor name with model storey names. The level list shows the floor name on its own. */
 export function floorCaption(name: string, model: string[]): string {
   const extra: string[] = []
   for (const raw of model) {

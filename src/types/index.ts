@@ -333,9 +333,13 @@ export interface HeatmapSetup {
    * Storey names that are not Ground, Level 1, or Roof. `name` is the name in the model.
    * `floor` is ground, basement, roof, or a level number (1 is the first floor).
    * Absent keeps FPL as the ground floor. A saved list replaces that.
-   * The level list shows the model's name beside the floor, as in Ground floor (FPL).
+   * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
+  /** Fade the building while the heatmap is open, so the colour inside the rooms shows through the walls. Absent is off. */
+  seeThrough?: boolean
+  /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */
+  cutCeiling?: boolean
   /** File names to fade while the heatmap is open. Absent, or an empty list, fades nothing. */
   fadeModels?: string[]
   /** How solid a faded model stays, from 0.15 to 0.8. Absent is 0.35. */
