@@ -1,6 +1,5 @@
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
-import { resetCameraToHome } from '@/lib/cameraUtils'
-import * as THREE from 'three'
+import { loadedModelBox, resetCameraToHome } from '@/lib/cameraUtils'
 import { useProjectStore } from '@/store/useProjectStore'
 import { hasMap } from '@/lib/mapConfig'
 
@@ -30,10 +29,7 @@ export function ViewerToolbar({ engineRef, onToggleStats, statsVisible, pickerAc
   const fitView = async () => {
     if (!engine) return
     try {
-      const box = new THREE.Box3()
-      engine.world.scene.three.traverse((obj: THREE.Object3D) => {
-        if ((obj as THREE.Mesh).isMesh) box.expandByObject(obj)
-      })
+      const box = loadedModelBox(engine)
       if (!box.isEmpty()) {
         await engine.world.camera.controls.fitToBox(box, true)
       }

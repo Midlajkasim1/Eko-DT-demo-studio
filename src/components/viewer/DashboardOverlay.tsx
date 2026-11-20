@@ -2826,34 +2826,6 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       console.log('[EKO_FLOOR_FILTER_REPORT]', JSON.stringify(report, null, 2))
       return report
     }
-    // TEMPORARY, read-only: each model's bounds and offset against the camera, for zoom clipping reports
-    ;(window as any).EKO_CAMERA_REPORT = async () => {
-      const cam = engine.world?.camera?.three as THREE.PerspectiveCamera | undefined
-      const controls = engine.world?.camera?.controls as any
-      if (!cam) return null
-      const r = (v: THREE.Vector3) => [v.x, v.y, v.z].map(n => +n.toFixed(3))
-      const names = new Map(useModelStore.getState().models.map(m => [m.modelId, m.originalFileName]))
-      const models = await Promise.all([...(engine.fragments?.models?.list ?? new Map()).values()].map(async (model: any) => {
-        const box: THREE.Box3 = model.box
-        const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3())
-        const coords = await model.getCoordinates().catch(() => null)
-        return {
-          modelId: model.modelId, fileName: names.get(model.modelId) ?? '', visible: model.object.visible,
-          min: r(box.min), max: r(box.max), size: r(size), center: r(center),
-          objectPosition: r(model.object.position), ifcOffset: coords,
-          cameraToCenter: +cam.position.distanceTo(center).toFixed(3),
-          cameraInsideBox: box.containsPoint(cam.position),
-        }
-      }))
-      const report = {
-        camera: { position: r(cam.position), target: controls?.getTarget ? r(controls.getTarget(new THREE.Vector3())) : null,
-          near: cam.near, far: cam.far, farOverNear: Math.round(cam.far / cam.near), fov: cam.fov,
-          distance: controls?.distance, minDistance: controls?.minDistance, infinityDolly: controls?.infinityDolly },
-        models,
-      }
-      console.log('[EKO_CAMERA_REPORT]', JSON.stringify(report, null, 2))
-      return report
-    }
     // TEMPORARY, read-only: what the loaded models contain (lib/ifcDiagnostics.ts)
     ;(window as any).EKO_IFC_DIAGNOSTICS = (which?: string | string[]) => runIfcDiagnostics({
       models: useModelStore.getState().models, fragments: engine.fragments?.models?.list,
@@ -3280,7 +3252,6 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       delete (window as any).EKO_HOST_ENGINE
       delete (window as any).EKO_MODEL_DISCIPLINES
       delete (window as any).EKO_IFC_DIAGNOSTICS
-      delete (window as any).EKO_CAMERA_REPORT
       delete (window as any).EKO_FLOOR_FILTER_REPORT
     }
   }, [engineReady])

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { FragmentsEngine } from './fragmentsEngine'
 import { useProjectStore } from '@/store/useProjectStore'
+import { framingBoxOf, type FramingModel } from './framingBounds'
 
 /** Radians from straight down within which a view is a plan (Top, Plan, or orbited all the way up). */
 const FROM_ABOVE_RAD = THREE.MathUtils.degToRad(15)
@@ -50,13 +51,8 @@ export function resetCameraToHome(engine: FragmentsEngine | null) {
     return
   }
 
-  // 2. If no saved camera, calculate smart isometric overview
-  const box = new THREE.Box3()
-  engine.world.scene.three.traverse((obj: any) => {
-    if (obj.isMesh && obj.name !== 'SkyDome' && obj.name !== 'CloudsDome') {
-      box.expandByObject(obj)
-    }
-  })
+  // 2. If no saved camera, calculate smart isometric overview of the loaded models (not the 10 km shadow plane)
+  const box = loadedModelBox(engine)
   
   const size = new THREE.Vector3()
   box.getSize(size)
@@ -75,17 +71,22 @@ export function resetCameraToHome(engine: FragmentsEngine | null) {
   )
 }
 
-const SKIP_PLAN = new Set(['SkyDome', 'CloudsDome'])
+const SKIP_PLAN = new Set(['SkyDome', 'CloudsDome', 'ShadowCatcherPlane'])
 
-/** Bounds of the loaded fragments models. The sky dome is not part of the building. */
-function loadedModelBox(engine: FragmentsEngine): THREE.Box3 {
+/**
+ * Bounds the camera frames: the loaded models, each by its framing box (lib/framingBounds: stray
+ * elements far from the building left out), GLB models by their own bounds. Sky, clouds and the
+ * shadow plane are not part of the building.
+ */
+export function loadedModelBox(engine: FragmentsEngine): THREE.Box3 {
   const box = new THREE.Box3()
   const models = engine.fragments?.models?.list
   if (models && models.size) {
-    for (const model of models.values()) {
-      const obj = (model as { object?: THREE.Object3D }).object || (model as unknown as THREE.Object3D)
-      if (obj && typeof obj.traverse === 'function') box.expandByObject(obj)
-    }
+    for (const model of models.values()) box.union(framingBoxOf(model as unknown as FramingModel))
+  }
+  for (const child of engine.world.scene.three.children) {
+    const id = child.userData?.modelId
+    if (id && !models?.has(id)) box.expandByObject(child)
   }
   if (box.isEmpty()) {
     engine.world.scene.three.traverse((obj: THREE.Object3D) => {

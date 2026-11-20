@@ -6,6 +6,7 @@ import { useModelStore } from '@/store/useModelStore'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { applyModelTransform } from '@/lib/transformUtils'
+import { computeFramingBox } from '@/lib/framingBounds'
 
 // The engine reports progress within a stage, not overall
 const PARSE_STAGE_SPANS: Record<string, [number, number]> = {
@@ -124,9 +125,12 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
         /* Rooms are not read here. The spaces file stays hidden until the heatmap,
            and Equipment & Spaces reads IfcSpace only when Scan is pressed. */
 
+        // Measured now even without a fit, so Reset view and Top view have it ready; stray elements far
+        // from the building do not move the camera's aim. Never rejects.
+        const framing = computeFramingBox(model)
         if (fitToBox) {
           try {
-            const box = new Box3().setFromObject(model.object)
+            const box = await framing
             if (!box.isEmpty()) {
               await engine.world.camera.controls.fitToBox(box, true)
             }
