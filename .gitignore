@@ -68,5 +68,17 @@ map_export.md
 # the operator's own backend settings (not part of any export)
 backend/config.local.json
 
+# downloaded document text cache of Eko-Chat's document search
+backend/doc_cache/
+
 # Graphify generated output
 graphify-out/
+
+/eko-llm/
+
+# Legacy offline distribution (removed workflow): old distribution ZIPs and the linked/built package folders. Kept ignored so they never show up in git status.
+/export-output/
+/eko-python/
+
+# Python bytecode
+__pycache__/

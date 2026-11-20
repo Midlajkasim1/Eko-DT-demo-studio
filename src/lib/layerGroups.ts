@@ -27,6 +27,7 @@ const WORDS: Record<string, LayerGroupId> = {
   INTERIOR: 'int', INTERIORS: 'int',
   LANDSCAPE: 'land', LANDSCAPES: 'land', LANDSCAPING: 'land',
   SITE: 'site', SITEWORK: 'site', SITEWORKS: 'site',
+  SPRINKLER: 'firefight', SPRINKLERS: 'firefight', FIREPROTECTION: 'firefight',
 }
 
 /**

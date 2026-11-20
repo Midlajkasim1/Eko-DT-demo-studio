@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { ExportInstructions, ExportNotice, type ExportNoticeState } from '@/components/layout/ExportNotice'
 import { pickRenderSettings } from '@/constants/renderSettings'
 import { useAppStore } from '@/store/useAppStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -43,24 +44,32 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
   const [isExporting, setIsExporting] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showLinks, setShowLinks] = useState(false)
+  const [exportNotice, setExportNotice] = useState<ExportNoticeState | null>(null)
+  const [instructionsText, setInstructionsText] = useState<string | null>(null)
+  const noticeSeq = useRef(0)
+  const closeNotice = useCallback(() => setExportNotice(null), [])
+  const closeInstructions = useCallback(() => setInstructionsText(null), [])
 
   const handleExport = async (target: 'standalone' | 'backend') => {
     // Zipping runs on the main thread, so a scene still rendering every frame
     // starves it for the whole export
     const renderer = engineRef.current?.world.renderer
     const wasEnabled = renderer?.enabled
+    let outcome
     try {
       setIsExporting(true)
       if (renderer) renderer.enabled = false
       if (target === 'standalone') {
-        await exportFinProjectAsZip()
+        outcome = await exportFinProjectAsZip()
       } else {
-        await exportAsZip()
+        outcome = await exportAsZip()
       }
     } finally {
       if (renderer && wasEnabled !== undefined) renderer.enabled = wasEnabled
       setIsExporting(false)
     }
+    // An export already running returns nothing: no second notice for the same click
+    if (outcome) setExportNotice({ ...outcome, id: ++noticeSeq.current })
   }
 
   const handleClearAll = async () => {
@@ -272,6 +281,13 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
           <p style={{ color: 'rgba(255, 255, 255, 0.7)', marginTop: '8px', fontSize: '14px' }}>Please wait while your standalone viewer is prepared.</p>
         </div>
       )}
+
+      <ExportNotice
+        notice={exportNotice}
+        onClose={closeNotice}
+        onShowInstructions={() => setInstructionsText(exportNotice?.kind === 'success' ? exportNotice.instructions ?? null : null)}
+      />
+      <ExportInstructions text={instructionsText} onClose={closeInstructions} />
 
       <ProjectSettingsModal visible={showSettings} onClose={() => setShowSettings(false)} />
       <AssetLinksModal visible={showLinks} onClose={() => setShowLinks(false)} engineRef={engineRef} />

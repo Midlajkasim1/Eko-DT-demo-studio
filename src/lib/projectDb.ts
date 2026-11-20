@@ -5,9 +5,11 @@ import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAsset
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings } from '@/lib/finSettings'
-import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
+import { BACKEND_CONFIG_FILE } from '@/lib/backendExport'
+import { loadExportAssets } from '@/lib/exportAssets'
+import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
+import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
 import { readProjectJson, type ProjectFileRead } from '@/lib/projectFile'
-import { startViewerWindowsBat } from '@/lib/startViewerBat'
 import type { MapAsset, ProjectMeta, ProjectModel, RecentProjectCard, TextureAsset } from '@/types'
 
 // Only used to CACHE folder handles for "recent projects" — no actual data stored here
@@ -342,8 +344,14 @@ export async function saveThumbnailToProject(handle: FileSystemDirectoryHandle, 
 const STORED = { compression: 'STORE' } as const
 
 /** Read every model listed in `meta` that still has a file on disk */
+/** A project folder for an export to READ: the folder when the project has it, else an empty stand-in. An export never creates a folder in the project. */
+const NO_FILES = { getFileHandle: async () => { throw new DOMException('not found', 'NotFoundError') } } as unknown as FileSystemDirectoryHandle
+async function existingDir(handle: FileSystemDirectoryHandle, name: string): Promise<FileSystemDirectoryHandle> {
+  try { return await handle.getDirectoryHandle(name) } catch { return NO_FILES }
+}
+
 async function readBundledModels(handle: FileSystemDirectoryHandle, meta: ProjectMeta) {
-  const modelsDir = await handle.getDirectoryHandle('models', { create: true })
+  const modelsDir = await existingDir(handle, 'models')
   const bundled: { modelId: string; fileName: string; bytes: ArrayBuffer }[] = []
   for (const entry of meta.models) {
     const ext = entry.type === 'glb' ? 'glb' : 'frag'
@@ -394,7 +402,7 @@ async function addMapAssetsToZip(
 ): Promise<ProjectMeta> {
   if (!meta.mapConfig || !meta.mapAssets || !Object.keys(meta.mapAssets).length) return meta
 
-  const dir = await handle.getDirectoryHandle(MAP_ASSETS_DIR, { create: true })
+  const dir = await existingDir(handle, MAP_ASSETS_DIR)
   const shipped: Record<string, MapAsset> = {}
   const missing: string[] = []
 
@@ -460,7 +468,7 @@ async function addTexturesToZip(
   }
 
   // Textures the project already keeps as sidecars are copied straight across
-  const dir = await handle.getDirectoryHandle(TEXTURES_DIR, { create: true })
+  const dir = await existingDir(handle, TEXTURES_DIR)
   for (const asset of Object.values(textures)) {
     if (zip.file(`${prefix}${asset.src}`)) continue
     const bytes = await readBinary(dir, asset.src.slice(TEXTURES_DIR.length + 1))
@@ -471,15 +479,57 @@ async function addTexturesToZip(
   return { ...meta, assetsVersion: ASSETS_VERSION, textures, materialOverrides: overrides }
 }
 
-/** Export entire project as a ZIP blob */
+/** What an export would put in a ZIP from the project folder, measured from the files' sizes: nothing is read into memory and nothing is created or written (a directory
+ *  that is not there is simply not counted). The model, texture and map files are the ones the exporters below read. */
+export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<ExportItem[]> {
+  const items: ExportItem[] = []
+  const folder = async (name: string) => { try { return await handle.getDirectoryHandle(name) } catch { return null } }
+  const add = async (dir: FileSystemDirectoryHandle | null, file: string, label: string) => {
+    if (!dir) return
+    try { items.push({ name: label, size: (await (await dir.getFileHandle(file)).getFile()).size }) } catch { /* not on disk: the export skips it too */ }
+  }
+  const models = await folder('models')
+  for (const entry of meta.models || []) {
+    const file = `${entry.modelId}.${entry.type === 'glb' ? 'glb' : 'frag'}`
+    await add(models, file, `models/${file}`)
+  }
+  const textures = await folder(TEXTURES_DIR)
+  for (const asset of Object.values(meta.textures || {})) await add(textures, asset.src.slice(TEXTURES_DIR.length + 1), asset.src)
+  const inline = new Set<string>()
+  for (const o of Object.values(meta.materialOverrides || {})) {
+    if (o.textureDataUrl && !inline.has(o.textureDataUrl)) {            // a texture still stored inline is encoded into the ZIP: about its decoded size
+      inline.add(o.textureDataUrl)
+      items.push({ name: 'an inline material texture', size: Math.ceil(o.textureDataUrl.length * 0.75) })
+    }
+  }
+  if (meta.mapConfig && meta.mapAssets && Object.keys(meta.mapAssets).length) {
+    const maps = await folder(MAP_ASSETS_DIR)
+    for (const asset of Object.values(meta.mapAssets)) await add(maps, assetFileName(asset), asset.src)
+  }
+  return items
+}
+
+const VIEWER_NOT_BUILT = 'The viewer is not built: viewer.html or its assets/ files are missing. Run `npm run build` in the Studio, then export again. Nothing was exported.'
+
+/** The built viewer, from viewer-assets.json. Without dist/ the dev server still answers, with only templates/, static/ and map/: a ZIP made from that has no viewer page. */
+async function loadViewerAssets(): Promise<{ path: string, content: string }[]> {
+  const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
+  const files = res.ok ? await res.json().catch(() => null) : null
+  if (!Array.isArray(files) || !files.some(f => f.path === 'viewer.html') || !files.some(f => f.path.startsWith('assets/'))) throw new Error(VIEWER_NOT_BUILT)
+  return files
+}
+
 /** The 3D city is tens of megabytes, so only a map that offers it carries it */
 const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
 const shipsAsset = (meta: ProjectMeta, path: string) =>
   !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
 
+/** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
+  checkExportSize(await measureExportFiles(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
 
   // Models — placed inside backend/models/ so FastAPI /models/{filename} route serves them
   const models = await readBundledModels(handle, meta)
@@ -508,26 +558,18 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 
 
   // Include Built Viewer App + Backend
-  const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
-  if (!res.ok) {
-    throw new Error('Viewer assets not bundled. Run `npm run build` in the studio first.')
-  }
-  const files: { path: string, content: string }[] = await res.json()
-  for (const f of files) {
+  for (const f of viewerFiles) {
     if (f.path === 'index.html') continue // Skip the studio app entry
     if (!shipsAsset(meta, f.path)) continue
     // Place all viewer static assets inside backend/static/ so FastAPI can serve them
     zip.file(`backend/static/${f.path}`, f.content, { base64: true })
   }
 
-  // Served by a dev-server middleware only, so a studio running from dist/ cannot reach them
-  for (const name of BACKEND_EXPORT_FILES) {
-    const url = `/backend/${name}`
-    const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' })
-    if (!r.ok) {
-      throw new Error(`Could not read ${url} (HTTP ${r.status}). Export the project from \`npm run dev\`.`)
-    }
-    zip.file(`backend/${name}`, await r.text())
+  // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
+  // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
+  const assets = await loadExportAssets()
+  for (const [name, text] of Object.entries(assets.backend)) {
+    if (name !== BACKEND_CONFIG_FILE) zip.file(`backend/${name}`, text)
   }
 
   const catalog = documentCatalogText(meta.apiSettings?.finDocuments)
@@ -540,25 +582,23 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // holds equipment_classes / meter_profile / realtime_endpoints and an audited
   // live_point_ids set that the modal does not model, so overwriting them from
   // apiSettings would drop backend-only mappings and revive retired point IDs.
-  try {
-    const r = await fetch('/backend/config.json?t=' + Date.now(), { cache: 'no-store' })
-    if (r.ok) {
-      const cfg = exportedSiteConfig(await r.json(), meta.apiSettings)
-      zip.file('backend/config.json', JSON.stringify(cfg, null, 2))
-    }
-  } catch { /* skip if not available */ }
+  zip.file('backend/config.json', JSON.stringify(exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), meta.apiSettings), null, 2))
 
-  // Launch script: checks Python, installs deps, sets up the optional local AI assistant (backend/local_ai_setup.py) and starts the FastAPI backend
-  // (serves viewer + API). Its text is startViewerBat.ts.
-  zip.file('Start_Viewer_Windows.bat', startViewerWindowsBat())
+  // The lightweight distribution: the three launchers (Windows, macOS, Ubuntu; they prepare Python, Docker, Ollama and the model on the first start), the guide and the
+  // file check, then SHA256SUMS.txt over everything above (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.
+  addDistributionRootFiles(zip, assets)
+  await addChecksums(zip)
 
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } })
+  // platform UNIX keeps the launchers' executable bit (the Mac and Linux launchers need it); Windows' Explorer and 7-Zip ignore it
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 }, platform: 'UNIX' })
 }
 
 /** Export FIN Project as a lightweight static viewer ZIP */
 export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
+  checkExportSize(await measureExportFiles(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
 
   // 1. Add project config and models at the root
   const models = await readBundledModels(handle, meta)
@@ -570,10 +610,11 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   // The audited point maps live in backend/config.json. The settings modal's
   // copies are older and still contain retired ekoMedical ids.
   let siteCfg: Record<string, any> = {}
+  let assets: Awaited<ReturnType<typeof loadExportAssets>> | null = null
   try {
-    const r = await fetch('/backend/config.json?t=' + Date.now(), { cache: 'no-store' })
-    if (r.ok) siteCfg = await r.json()
-  } catch { /* studio export is the path that can read this file */ }
+    assets = await loadExportAssets()
+    siteCfg = JSON.parse(assets.backend[BACKEND_CONFIG_FILE])
+  } catch { /* the export files are not available: the maps stay at the settings modal's copies */ }
 
   const apiSettings = meta.apiSettings || {}
   // An unnamed project is not config.json's site: it never takes that site's name or maps
@@ -597,10 +638,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   const catalog = documentCatalogText(apiSettings.finDocuments)
   if (catalog != null) zip.file('om-warranty.json', catalog)
   else {
-    try {
-      const docs = await fetch('/backend/om-warranty.json?t=' + Date.now(), { cache: 'no-store' })
-      if (docs.ok) zip.file('om-warranty.json', await docs.text())
-    } catch { /* manuals stay on the fixture set when the catalog is absent */ }
+    if (assets) zip.file('om-warranty.json', assets.backend['om-warranty.json'])    // (manuals stay on the fixture set when the catalog is absent)
   }
 
   // Also include api-config.json for standalone FIN dashboard (direct API mode)
@@ -645,31 +683,20 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   } catch { /* no thumbnail yet */ }
 
   // 2. Add static Viewer App directly to root structure (No backend)
-  try {
-    const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
-    if (!res.ok) {
-      throw new Error("Viewer assets not bundled. You must run `npm run build` in the studio first.")
-    }
+  for (const f of viewerFiles) {
+    if (f.path === 'index.html') continue // Skip main studio app
+    if (!shipsAsset(meta, f.path)) continue
 
-    const files: { path: string, content: string }[] = await res.json()
-    for (const f of files) {
-      if (f.path === 'index.html') continue // Skip main studio app
-      if (!shipsAsset(meta, f.path)) continue
-      
-      if (f.path === 'viewer.html') {
-        // Rename viewer.html to index.html and fix paths to be relative for static serving
-        let htmlContent = atob(f.content)
-        htmlContent = htmlContent.replace(/(href|src)="\/assets\//g, '$1="assets/')
-        htmlContent = htmlContent.replace(/(href|src)="\/vite\.svg"/g, '$1="vite.svg"')
-        zip.file('index.html', htmlContent)
-      } else {
-        // e.g. assets/viewer-123.js
-        zip.file(f.path, f.content, { base64: true })
-      }
+    if (f.path === 'viewer.html') {
+      // Rename viewer.html to index.html and fix paths to be relative for static serving
+      let htmlContent = atob(f.content)
+      htmlContent = htmlContent.replace(/(href|src)="\/assets\//g, '$1="assets/')
+      htmlContent = htmlContent.replace(/(href|src)="\/vite\.svg"/g, '$1="vite.svg"')
+      zip.file('index.html', htmlContent)
+    } else {
+      // e.g. assets/viewer-123.js
+      zip.file(f.path, f.content, { base64: true })
     }
-  } catch (err) {
-    console.error("Failed to include viewer assets in FIN zip", err)
-    throw new Error("Failed to bundle static viewer assets. Check console.")
   }
 
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } })

@@ -1,7 +1,7 @@
 """Measure Eko-Chat's hybrid mode against a local Ollama: intent latency, answer latency, structured-output rate, intent accuracy.
 
 Run from the repository root (Windows PowerShell):
-    python scripts/eko_chat_llm_benchmark.py                       # live: the configured model on http://localhost:11434
+    python scripts/eko_chat_llm_benchmark.py                       # live: Eko-DT's own Ollama on http://127.0.0.1:11435 (--base-url or OLLAMA_BASE_URL override it)
     python scripts/eko_chat_llm_benchmark.py --model qwen3:4b --repeat 3
     python scripts/eko_chat_llm_benchmark.py --unavailable          # nothing listening: how the chat behaves without Ollama
     python scripts/eko_chat_llm_benchmark.py --simulate             # checks this harness with a canned model; NOT a measurement

@@ -57,13 +57,12 @@ test('one section per part, in the order asked, numbered, with its own heading a
   }
 })
 
-test('only a part that was not answered carries a status label, and only an answered part shows its card and its source', () => {
+test('only a part that was not answered carries a status label, and only an answered part shows its card; no source footer is shown', () => {
   const html = view('en').partsHtml(PARTS, 'ekoHospital')
   assert.deepEqual([...html.matchAll(/<span class="aipartst" data-status="([a-z]+)">([^<]*)<\/span>/g)].map(m => [m[1], m[2]]),
     [['unavailable', 'Unavailable'], ['unsupported', 'Not supported'], ['failed', 'Failed']])
   assert.ok(html.includes('CARD-ONE') && !html.includes('CARD-NEVER'), 'the card of an unavailable part is not shown')
-  assert.equal((html.match(/class="aisrc"/g) || []).length, 1)
-  assert.ok(html.includes('From live FIN data · ekoHospital · data as of T(2026-11-04T10:00:00)'))
+  assert.ok(!html.includes('aisrc') && !html.includes('From live'), 'no "From live EKO data" footer under an answer')
 })
 
 test('the same in Arabic: the labels are Arabic, every line takes its own direction, the questions and answers are left as written', () => {

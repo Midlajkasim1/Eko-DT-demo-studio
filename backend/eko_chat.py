@@ -34,6 +34,9 @@ from typing import Any, Callable, Optional, Protocol
 
 import httpx
 import eko_chat_analytics as an
+from local_ai import constants as managed_ai
+import eko_chat_periods as periods
+import eko_chat_docs as docs_mod
 import eko_chat_capabilities as caps
 import eko_chat_trace as chat_trace
 import eko_chat_context as chat_ctx
@@ -86,6 +89,8 @@ class DataView:
     power_history_at: Optional[str] = None                # when power_history was last read from FIN
     power_boards: list = field(default_factory=list)      # [{"name", "live", "history"}] distribution boards the project maps
     site_now: Optional[datetime] = None                   # the site's wall clock (naive); None: Asia/Dubai, as main.py reads it
+    documents: Optional[Callable[[], dict]] = None        # main.py's reader of the project's document index: {"state", "index"}; one project only
+    timezone: Optional[str] = None                        # the project's IANA timezone (config "timezone"); None: Asia/Dubai
     mapped: dict = field(default_factory=dict)            # the Data Mapping NAMES the project has (finLivePoints / finEndpoints keys; others set or not), never a point ID
 
 
@@ -441,8 +446,18 @@ def get_alarms(args: dict, view: DataView) -> dict:
         key = _fold(args["equipment"])
         # the equipment list counts an alarm by the id of the record it is on; match the same way, and by name as before
         on_equipment = [e for e in equipment if isinstance(e, dict) and key and (_fold(e.get("name")) == key or _loose(_fold(e.get("name"))) == _loose(key))]
+        if not on_equipment and key:
+            # not one item's exact name: the equipment whose name holds the words, or whose type is the word ("cooling tower", "ahu")
+            word = str(args["equipment"]).strip().lower()
+            on_equipment = [e for e in equipment if isinstance(e, dict) and (key in _fold(e.get("name")) or _kind_match(e, word) or _kind_match(e, word.rstrip("s")))]
+            matched = sorted({str(e.get("name")) for e in on_equipment})
+            if len(matched) > 1:     # never pick one of several: the user is asked which
+                return {"available": False, "reason": "ambiguous", "project": _project(view), "candidates": matched[:10],
+                        "message": f"More than one equipment item matches \"{args['equipment']}\": {', '.join(matched[:10])}. Which one do you mean?"}
         ids = {e["finId"] for e in on_equipment if e.get("finId")}
         rows = [a for a in rows if key and (key == _fold(a.get("source")) or key in _fold(a.get("source")) or (a.get("source_id") and a["source_id"] in ids))]
+        if not on_equipment and not rows and not any(key in _fold(a.get("source")) for a in source if isinstance(a, dict)):
+            return _unavailable("not_found", f"No equipment named \"{args['equipment']}\" was found in this project's data.", view)
     if args.get("severity"):
         rows = [a for a in rows if a.get("severity") == args["severity"]]
     if args.get("state"):
@@ -527,7 +542,11 @@ def _site_now(view: DataView) -> datetime:
         return view.site_now
     try:
         from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Asia/Dubai")).replace(tzinfo=None)
+        try:
+            zone = ZoneInfo(view.timezone or "Asia/Dubai")
+        except Exception:         # an unknown zone name in the settings: the default, not an error
+            zone = ZoneInfo("Asia/Dubai")
+        return datetime.now(zone).replace(tzinfo=None)
     except Exception:   # no tz database: Dubai is UTC+4 all year
         return datetime.utcnow().replace(microsecond=0) + timedelta(hours=4)
 
@@ -723,6 +742,11 @@ def get_energy(args: dict, view: DataView) -> dict:
         return problem
     period, by = args.get("period", "today"), args.get("by", "building")
     breakdown, lo, hi = args.get("breakdown"), args.get("from_hour"), args.get("to_hour")
+    if args.get("last_hours") and lo is None and period == "today":    # the last N completed hours of the site's day, as an hour range
+        hi = _site_now(view).hour
+        lo = max(0, hi - args["last_hours"])
+        if hi == 0:
+            return _unavailable("period_not_supported", "No hour of today has completed yet in the site's time, so there is nothing to total for the last hours.", view)
     shape = _energy_shape_problem(period, by, breakdown, lo, hi)
     if shape == "invalid":
         return {"available": False, "reason": "invalid_arguments", "details": ["from_hour and to_hour go together, with from_hour before to_hour"]}
@@ -812,6 +836,226 @@ def get_energy(args: dict, view: DataView) -> dict:
     boards.sort(key=lambda b: -b["value"])
     return {**base, "metric": "Energy by distribution board", "boards": boards, "boards_without_data": absent,
             "note": "Boards are distribution boards, not individual equipment: per-equipment energy is not measured."}
+
+
+# ─── Historical queries: a date, a range, a peak, two periods compared ───────
+# The hourly series are FIN's own history (see fin_client.aggregate_and_restructure: each hour is the MEAN of the samples FIN holds for it). A period is an
+# hour-aligned interval on the site's clock (eko_chat_periods); only COMPLETE hours are read, a missing or negative hour is counted as missing and never
+# filled in. What a period's value is depends on the metric (HISTORY_METRICS): energy is a SUM of hourly kWh, peak demand is the MAXIMUM of the hourly
+# power values of the mapped peak-demand series, never a sum of energy. Energy and power are never mixed: each has its own series and unit.
+
+PEAK_SERIES = "Peak_Demand_his"
+HISTORY_METRICS = {"energy": {"aggregation": "sum", "quantity": "energy", "label": "Energy consumption"},
+                   "peak": {"aggregation": "max", "quantity": "power", "label": "Peak demand"}}
+MAX_DAY_ROWS = 62
+
+
+def _history_source(metric: str, view: DataView) -> tuple[Optional[str], dict, str, bool, Optional[dict]]:
+    """(series key, hourly points, unit, unit_assumed, problem): the problem is an unavailable result when the project maps no such series."""
+    if metric == "energy":
+        key, points = _series(view, ENERGY_SERIES)
+        if key is None:
+            return None, {}, ENERGY_UNIT, False, _unavailable("metric_unavailable", "Energy consumption: FIN returned no hourly energy series for this project." + _series_hint(view),
+                                                              view, missing=_series_missing(view))
+        return key, points, ENERGY_UNIT, False, None
+    if not view.power_history.get(PEAK_SERIES):
+        mapped = bool(view.mapped) and PEAK_SERIES not in caps.mapped_names(view.mapped, "finEndpoints")
+        why = f" Map {PEAK_SERIES} under {caps.where({'mapping': 'finEndpoints', 'key': None})}." if mapped else ""
+        return None, {}, "kW", False, _unavailable("metric_unavailable", f"Peak demand: FIN returned no hourly peak-demand series for this project.{why}", view,
+                                                   missing=[{"mapping": "finEndpoints", "key": PEAK_SERIES}] if mapped else None)
+    unit = str((view.power.get("units") or {}).get(PEAK_SERIES) or "").strip()
+    return PEAK_SERIES, _hourly(view.power_history[PEAK_SERIES]), unit or "kW", not unit, None
+
+
+def _period_stats(points: dict, metric: str, p: "periods.Period") -> dict:
+    """What one period holds: its hours expected and read, the value by the metric's aggregation, and for a peak the hour it fell in."""
+    read, expected, h = [], 0, p.start
+    while h < p.end:
+        expected += 1
+        v = points.get((h.year, h.month, h.day, h.hour))
+        if v is not None and v >= 0:       # a negative sample is a counter reset, not a reading
+            read.append((h, v))
+        h += timedelta(hours=1)
+    out = {"expected": expected, "readings": len(read), "complete": len(read) == expected, "value": None}
+    if not read:
+        return out
+    if metric == "energy":
+        out.update(value=round(sum(v for _, v in read), 1), average_hourly=round(sum(v for _, v in read) / len(read), 1))
+        days: dict = {}
+        for h, v in read:
+            d = days.setdefault(h.date(), [0.0, 0])
+            d[0] += v
+            d[1] += 1
+        out["days"] = [{"date": d.isoformat(), "value": round(t, 1), "readings": n} for d, (t, n) in sorted(days.items())]
+    else:
+        at, top = max(read, key=lambda x: (x[1], -x[0].timestamp()))     # the earliest hour wins a tie
+        out.update(value=round(top, 1), at=at.strftime("%Y-%m-%d %H:%M"), at_time=at.strftime("%H:%M"), at_date=at.date().isoformat(),
+                   lowest=round(min(v for _, v in read), 1), average_hourly=round(sum(v for _, v in read) / len(read), 1))
+    return out
+
+
+def _history_common(args: dict, view: DataView) -> tuple[Optional[dict], Optional[tuple]]:
+    """(unavailable result, None) or (None, (metric, key, points, unit, assumed, now))."""
+    problem = _session_problem(view)
+    if problem:
+        return problem, None
+    metric = args["metric"]
+    ok, as_of, why = _freshness({"timestamp": view.power_history_at}, view)
+    if not ok:
+        return _cache_problem(why, as_of, view), None
+    key, points, unit, assumed, bad = _history_source(metric, view)
+    if bad:
+        return bad, None
+    return None, (metric, key, points, unit, assumed, _site_now(view))
+
+
+def _period_view(p: "periods.Period", stats: dict, unit: str) -> dict:
+    out = {"label": p.label, "from": p.start.strftime("%Y-%m-%d"), "to": (p.end - timedelta(hours=1)).strftime("%Y-%m-%d") if p.hours else p.start.strftime("%Y-%m-%d"),
+           "hours": p.hours, "open": p.open, "unit": unit, **{k: v for k, v in stats.items() if k != "days"}}
+    return out
+
+
+def _earliest(points: dict) -> Optional[str]:
+    seen = [k[:3] for k, v in points.items() if v is not None]
+    return "%04d-%02d-%02d" % min(seen) if seen else None
+
+
+def get_history(args: dict, view: DataView) -> dict:
+    """One period's energy (sum) or peak demand (maximum): a date, a date range, last month, this week so far."""
+    bad, ctx = _history_common(args, view)
+    if bad:
+        return bad
+    metric, key, points, unit, assumed, now = ctx
+    try:
+        p = periods.resolve(args["period"], now)
+    except periods.PeriodError as exc:
+        return {"available": False, "reason": "ambiguous", "project": _project(view), "message": str(exc)}
+    if p.hours == 0:
+        return _unavailable("period_not_supported", "No hour of that period has completed yet, so there is nothing to read.", view)
+    stats = _period_stats(points, metric, p)
+    earliest = _earliest(points)
+    if stats["value"] is None:
+        since = f" The series starts on {earliest}." if earliest and p.start.strftime("%Y-%m-%d") < earliest else ""
+        return _unavailable("metric_unavailable", f"{HISTORY_METRICS[metric]['label']} for {p.label}: the hourly series has no usable reading in that period.{since}", view)
+    spec = HISTORY_METRICS[metric]
+    out = {"available": True, "project": _project(view), "metric": metric, "label": spec["label"], "quantity": spec["quantity"], "aggregation": spec["aggregation"],
+           "period": _period_view(p, stats, unit), "value": stats["value"], "unit": unit, "unit_assumed": assumed, "as_of": view.power_history_at, "source": key,
+           "site_time": now.strftime("%Y-%m-%d %H:%M"),
+           "method": ("sum of the hourly energy readings" if metric == "energy" else
+                      "highest hourly value of the peak-demand series (each hour is FIN's mean for that hour, so a shorter spike inside an hour can be higher)")
+                     + "; hours with no reading are not counted and nothing is filled in"}
+    for k in ("readings", "expected", "complete", "at", "at_time", "at_date", "lowest", "average_hourly"):
+        if k in stats:
+            out[k] = stats[k]
+    if "days" in stats and len(stats["days"]) > 1:
+        out["days"] = stats["days"][:MAX_DAY_ROWS]
+        out["days_truncated"] = len(stats["days"]) > MAX_DAY_ROWS
+    if earliest and p.start.strftime("%Y-%m-%d") < earliest:
+        out["history_from"] = earliest         # the series starts after the period does: the earlier hours cannot be read
+    return out
+
+
+NATURAL_PREVIOUS = {"today": "yesterday", "this_week": "last_week", "this_month": "last_month"}
+
+
+def compare_periods(args: dict, view: DataView) -> dict:
+    """Two periods of the same metric side by side, with the difference and the percentage change. An open period (today, this week, this month) is
+    compared with the same length of the one before it, never with the whole of it. Two dates are ordered by time: the later one is the current."""
+    bad, ctx = _history_common(args, view)
+    if bad:
+        return bad
+    metric, key, points, unit, assumed, now = ctx
+    try:
+        a, b = periods.resolve(args["current"], now), periods.resolve(args["previous"], now)
+        if b.open and not a.open or (not a.open and not b.open and a.start < b.start):
+            a, b = b, a                   # the running period, or else the later of two dates, is the current one
+        if NATURAL_PREVIOUS.get(a.spec) == b.spec:
+            b = periods.equivalent(a, b.spec, now)
+    except periods.PeriodError as exc:
+        return {"available": False, "reason": "ambiguous", "project": _project(view), "message": str(exc)}
+    notes = []
+    stats = []
+    for p in (a, b):
+        if p.hours == 0:
+            return _unavailable("period_not_supported", f"No hour of {p.label} has completed yet, so there is nothing to compare.", view)
+        s = _period_stats(points, metric, p)
+        if s["value"] is None:
+            return _unavailable("metric_unavailable", f"{HISTORY_METRICS[metric]['label']} for {p.label}: the hourly series has no usable reading in that period, so the two periods cannot be compared.", view)
+        stats.append(s)
+    (sa, sb), spec = stats, HISTORY_METRICS[metric]
+    diff = round(sa["value"] - sb["value"], 1)
+    pct = round(diff / sb["value"] * 100, 1) if sb["value"] else None
+    if a.hours != b.hours:
+        notes.append("The two periods have different lengths, so compare the averages, not the totals." if metric == "energy" else "The two periods have different lengths.")
+    if not (sa["complete"] and sb["complete"]):
+        notes.append("Some hourly readings are missing in at least one period; only the readings that exist are used.")
+    earliest = _earliest(points)
+    if earliest and min(a.start, b.start).strftime("%Y-%m-%d") < earliest:
+        notes.append(f"The series starts on {earliest}; earlier hours cannot be read.")
+    return {"available": True, "project": _project(view), "metric": metric, "label": spec["label"], "quantity": spec["quantity"], "aggregation": spec["aggregation"],
+            "unit": unit, "unit_assumed": assumed, "as_of": view.power_history_at, "site_time": now.strftime("%Y-%m-%d %H:%M"), "source": key,
+            "current": _period_view(a, sa, unit), "previous": _period_view(b, sb, unit),
+            "difference": diff, "difference_abs": abs(diff), "percent_change": pct, "percent_change_abs": abs(pct) if pct is not None else None,
+            "direction": "higher" if diff > 0 else "lower" if diff < 0 else "unchanged", "availability": "complete" if sa["complete"] and sb["complete"] else "partial", "notes": notes}
+
+
+# ─── Project documents (O&M manuals, warranties) ─────────────────────────────
+# The index is built by main.py from the project's own catalogue of PDF records (see eko_chat_docs) and handed in through view.documents(), one project
+# at a time. This tool only retrieves: passages with their document, page and section, quoted as written. What the passages do not say is "not found";
+# nothing is summarised, inferred or filled in here.
+
+DOC_KIND = (("warranty", re.compile(r"warrant|guarant")),
+            ("om", re.compile(r"maintenan|filter|troubleshoot|operat|o&m|o and m|procedure|clean|lubricat|inspect|fault|manual")))
+
+
+def _doc_kind(question: str) -> Optional[str]:
+    return next((k for k, pattern in DOC_KIND if pattern.search(question.lower())), None)
+
+
+def search_documents(args: dict, view: DataView) -> dict:
+    problem = _session_problem(view)
+    if problem:
+        return problem
+    state = view.documents() if view.documents else None
+    if not state:
+        return _unavailable("metric_unavailable", "The project documents are not available for this session.", view)
+    if state["state"] == "building":
+        return _unavailable("no_data_yet", "The project's documents are being read for the first time. Please ask again in a minute.", view)
+    if state["state"] == "empty":
+        return _unavailable("metric_unavailable", "No O&M or warranty documents are set up for this project (Dashboard Settings > Documents).", view)
+    index = state.get("index") or {}
+    if state["state"] != "ready" or index.get("project") != view.project_name:         # an index is only ever read for the project it was built for
+        return _unavailable("metric_unavailable", "The project's documents could not be read right now.", view)
+    question, name = args["question"], args.get("equipment")
+    kind = args.get("kind") or _doc_kind(question)
+    families = index.get("families") or []
+    docs = [d for d in index.get("docs") or [] if isinstance(d, dict)]
+    base = {"available": True, "project": _project(view), "as_of": index.get("built_at"), "equipment": name, "kind": kind,
+            "unreadable": [d["name"] for d in docs if d.get("status") != "ok"],
+            "method": "keyword search of the project's own documents, with trade synonyms; passages are quoted as written"}
+    if name:
+        item = next((e for e in _equipment_list(view) if isinstance(e, dict) and _fold(e.get("name")) == _fold(name)), None)
+        shown = str(item.get("name")) if item else name
+        base["equipment"] = shown
+        picked = [f for f in families if docs_mod.family_matches(shown, (item or {}).get("type"), (item or {}).get("tags"), f)]
+        if not picked:
+            return {**base, "found": False, "documents_searched": 0, "document_names": [], "passages": [],
+                    "message": f"No O&M or warranty document is linked to {shown} in this project's document list."}
+    else:
+        picked = docs_mod.families_in_text(question, families)
+    ids = {f["id"] for f in picked}
+    chosen = [d for d in docs if d.get("status") == "ok" and (not picked or d.get("family") in ids) and (not kind or d.get("kind") == kind)]
+    base.update(documents_searched=len(chosen), document_names=[d["name"] for d in chosen][:6])
+    if not chosen:
+        what = {"warranty": "warranty", "om": "O&M"}.get(kind, "O&M or warranty")
+        who = f" for {base['equipment']}" if name else ""
+        return {**base, "found": False, "passages": [], "message": f"No readable {what} document is set up{who} in this project."}
+    refs = {d["ref"] for d in chosen}
+    got = docs_mod.search([c for c in index.get("chunks") or [] if c.get("ref") in refs], question, drop=[name] if name else [])
+    urls = {d["ref"]: d.get("url") for d in chosen}
+    passages = [{"doc": c["doc"], "kind": c.get("kind"), "page": c["page"], "section": c.get("section"), "url": urls.get(c.get("ref")),
+                 "text": docs_mod.snippet(c["text"], got["terms"])} for c in got["passages"]]
+    return {**base, "found": got["found"], "passages": passages}
 
 
 def _read_states(view: DataView) -> dict:
@@ -1269,7 +1513,33 @@ TOOLS: dict[str, dict] = {
             "period": {"type": "string", "enum": PERIODS}, "by": {"type": "string", "enum": ["building", "board"]},
             "breakdown": {"type": "string", "enum": BREAKDOWNS, "description": "hour: today or yesterday; day: this week or month; week: this month."},
             "from_hour": {"type": "integer", "minimum": 0, "maximum": 23, "description": "First clock hour (0-23) of a range, with to_hour."},
-            "to_hour": {"type": "integer", "minimum": 1, "maximum": 24, "description": "End of the range: the hour it stops before."}}},
+            "to_hour": {"type": "integer", "minimum": 1, "maximum": 24, "description": "End of the range: the hour it stops before."},
+            "last_hours": {"type": "integer", "minimum": 1, "maximum": 23, "description": "The last N completed hours of today (period today), instead of from_hour and to_hour."}}},
+    },
+    "get_history": {
+        "fn": get_history,
+        "description": "One past or running period of FIN's hourly history: a date, a date range, last month, this week so far. metric energy is the total kWh "
+                       "(a sum); metric peak is the peak demand, the highest hourly power value with the hour it fell in (a maximum, never a sum of energy). "
+                       "period is today, yesterday, this_week, last_week, this_month, last_month, YYYY-MM-DD, MM-DD (this year), --DD (a day this month) or two of "
+                       "those joined by .. as a range. Never guess a missing month or year: ask.",
+        "parameters": {"type": "object", "additionalProperties": False, "required": ["metric", "period"], "properties": {
+            "metric": {"type": "string", "enum": list(HISTORY_METRICS)}, "period": {"type": "string", "minLength": 1, "maxLength": 40}}},
+    },
+    "search_documents": {
+        "fn": search_documents,
+        "description": "Search the open project's own O&M manuals, warranties and other documents and return the passages that answer the question, each with its "
+                       "document name, page and section. Pass equipment when the question names one item (for example AHU-03). If found is false the documents do "
+                       "not say it: say that, never answer from memory. Never invent a date, interval or specification.",
+        "parameters": {"type": "object", "additionalProperties": False, "required": ["question"], "properties": {
+            "question": {"type": "string", "minLength": 3, "maxLength": 300}, "equipment": dict(_NAME), "kind": {"type": "string", "enum": ["om", "warranty"]}}},
+    },
+    "compare_periods": {
+        "fn": compare_periods,
+        "description": "Two periods of the same metric (energy or peak) with the difference and the percentage change. current and previous are periods as in "
+                       "get_history; an open period (today, this_week, this_month) is compared with the same length of the one before it.",
+        "parameters": {"type": "object", "additionalProperties": False, "required": ["metric", "current", "previous"], "properties": {
+            "metric": {"type": "string", "enum": list(HISTORY_METRICS)}, "current": {"type": "string", "minLength": 1, "maxLength": 40},
+            "previous": {"type": "string", "minLength": 1, "maxLength": 40}}},
     },
     "get_capabilities": {
         "fn": get_capabilities,
@@ -1507,6 +1777,15 @@ def build_card(tool: str, args: Optional[dict], result: dict) -> Optional[dict]:
                 headline=_text("energy", "Energy consumption {period}: {value} {unit}", period=when,
                                value=result.get("value"), unit=result.get("unit")),
                 columns=["metric", "value", "unit", "hours"], rows=rows, total=1)
+        if result.get("period") != "now" and result.get("boards") is None and result.get("value") is not None:
+            # the summary the chat shows: the average is worked out here, over the entries that have a value, never by the browser or the model
+            series = result.get("entries") if result.get("entries") is not None else result.get("hourly")
+            valid = [e for e in series or [] if e.get("value") is not None]
+            card["summary"] = {"period": result.get("period"), "total": result.get("value"), "unit": result.get("unit"),
+                               "from_hour": result.get("from_hour"), "to_hour": result.get("to_hour"),
+                               "average": round(result["value"] / len(valid), 1) if len(valid) > 1 else None,
+                               "average_per": (result.get("breakdown") if result.get("entries") is not None else "hour") if len(valid) > 1 else None,
+                               "readings": result.get("hours_reported"), "expected": result.get("hours_expected")}
         card["interpreted_as"] = _text("energy", "Energy over the period, from FIN readings{f}", f=_filters_text(filters))
     elif tool == "get_hvac_status":
         filters = _filters(args, ["type"])
@@ -1575,7 +1854,42 @@ def build_card(tool: str, args: Optional[dict], result: dict) -> Optional[dict]:
                            open=result.get("open", 0), cleared=result.get("cleared", 0)),
             interpreted_as=_text("alarmHistory", "Alarm records of FIN's latest read, open and cleared; not an archive{f}", f=_filters_text(filters)),
             columns=["date", "total"], rows=rows[:MAX_CARD_ROWS], total=len(rows))
+    elif tool == "search_documents":
+        filters = []
+        passages = result.get("passages") or []
+        if not passages:
+            return None            # nothing was found: the sentence says so, an empty card would add nothing
+        card.update(
+            headline=_text("documents", "Project documents: {total} passages", total=len(passages)),
+            interpreted_as=_text("documents", "Passages of the project's own documents, quoted as written"),
+            columns=["document", "page", "section"], rows=[[p.get("doc"), p.get("page"), p.get("section")] for p in passages], total=len(passages),
+            documents={"found": result.get("found"), "equipment": result.get("equipment"), "kind": result.get("kind"), "searched": result.get("documents_searched"),
+                       "passages": passages})
+    elif tool == "get_history":
+        filters = _filters(args, ["metric"])
+        p = result.get("period") or {}
+        rows = [[d["date"], d["value"], result.get("unit"), d["readings"]] for d in result.get("days") or []]
+        card.update(
+            headline=_text("history", "{label}, {period}: {value} {unit}", label=result.get("label"), period=p.get("label"), value=result.get("value"), unit=result.get("unit")),
+            interpreted_as=_text("history", "From FIN's hourly history, site time{f}", f=_filters_text(filters)),
+            columns=["date", "value", "unit", "readings"], rows=rows[:MAX_CARD_ROWS], total=len(rows),
+            history={k: result.get(k) for k in ("metric", "label", "quantity", "aggregation", "value", "unit", "at_date", "at_time", "readings", "expected", "complete",
+                                                "average_hourly", "lowest", "unit_assumed")} | {"period": p.get("label"), "from": p.get("from"), "to": p.get("to")})
+    elif tool == "compare_periods":
+        filters = _filters(args, ["metric"])
+        cur, prev = result.get("current") or {}, result.get("previous") or {}
+        side = lambda p: {k: p.get(k) for k in ("label", "from", "to", "value", "readings", "expected", "complete", "at_date", "at_time")}      # noqa: E731
+        card.update(
+            headline=_text("compare_periods", "{label}: {current} compared with {previous}", label=result.get("label"), current=cur.get("label"), previous=prev.get("label")),
+            interpreted_as=_text("compare_periods", "Two periods of FIN's hourly history, site time{f}", f=_filters_text(filters)),
+            columns=["period", "value", "unit", "hours"], total=2,
+            rows=[[p.get("label"), p.get("value"), result.get("unit"), f"{p.get('readings')} of {p.get('expected')}"] for p in (cur, prev)],
+            comparison={"metric": result.get("metric"), "label": result.get("label"), "unit": result.get("unit"), "unit_assumed": result.get("unit_assumed"),
+                        "current": side(cur), "previous": side(prev), "difference": result.get("difference"), "percent_change": result.get("percent_change"),
+                        "direction": result.get("direction"), "availability": result.get("availability"), "notes": result.get("notes") or []})
     elif tool == "get_capabilities":
+        if result.get("about"):       # one capability: the sentence says it; its raw status and id are internal, not a card
+            return None
         filters = _filters(args, ["about"])
         if result.get("show") == "unavailable":
             counts = result.get("counts") or {}
@@ -1692,6 +2006,8 @@ class OpenAICompatibleAdapter:
         model = str(cfg.get("model") or "").strip()
         if not re.match(r"^https?://", base) or not model:
             raise ValueError("chat.base_url (http or https) and chat.model must be set.")
+        if managed_ai.is_native_ollama(base):
+            raise ValueError("chat.base_url is the native Ollama of this computer (port 11434), which Eko-DT never uses. Use Eko-DT's own AI service or another server.")
         self.base_url = base
         self.model = model
         env_name = str(cfg.get("api_key_env") or DEFAULT_API_KEY_ENV)
@@ -2566,12 +2882,8 @@ def try_multi(message: str, view_fn: Callable[[], DataView], info: Optional[dict
 
 
 RULES_PROVIDER = "rules"   # chat.provider: answer from the rules and the backend's data only; no language model is ever called
-HELP_TEXT = ("I can answer these questions from this project's live FIN data: "
-             "equipment (list it, count it, the status of one item by name, how many systems are online), "
-             "alarms and alerts (open, critical or warning, latest, on one item by name), and "
-             "notifications (recent, unread, acknowledgements). "
-             "Ask one thing at a time and name the equipment, for example \"status of <equipment name>\". "
-             "Ask \"what can you do\" to see what is available for this project.")
+HELP_TEXT = ("Try asking about alarms, equipment, energy, live readings or notifications, for example \"show critical alarms\" or "
+             "\"status of <equipment name>\", or ask \"what can you do\".")
 
 
 NOT_VERIFIED = "The answer could not be checked against the data, so it was not shown. Please try again."
@@ -2634,7 +2946,7 @@ def _trace_direct(trace: chat_trace.ChatTrace, direct: dict, info: dict, rules_o
     """The summary line for an answer the endpoint already holds (rules, a clarification, a topic reply, or the hybrid model's intent)."""
     route, calls = direct.get("route"), direct.get("tool_calls") or []
     tool = calls[0].get("name") if calls and isinstance(calls[0], dict) else None
-    handler = {"direct": "rules", "multi": "multi", "llm_intent": "llm_intent", "llm_planner": "planner", "clarification": "clarification",
+    handler = {"direct": "rules", "multi": "multi", "llm_intent": "llm_intent", "llm_planner": "planner", "general": "general", "clarification": "clarification",
                "timeout": "timeout"}.get(route) or ("topic" if calls else "help")
     why = info.get("reason")
     skipped = "provider_rules" if rules_only else ("unsafe_or_empty_question" if why in ("unsafe_content", "empty") else "rules_matched")
@@ -2684,8 +2996,10 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
         _debug("question", question)
         fallback: dict = {}
         # the deployment's environment (LLM_ENABLED, OLLAMA_MODEL, ...) is applied on top of config.json's chat block
-        from eko_chat_llm import DEFAULT_MODEL, PROVIDER as HYBRID, effective, hybrid   # imported here: that module imports this one
+        from eko_chat_llm import DEFAULT_MODEL, GENERAL_RULES_ONLY, PROVIDER as HYBRID, effective, general_reply, hybrid   # imported here: that module imports this one
         import eko_chat_planner as chat_planner                                          # (so does the planner)
+        from eko_chat_router import general_question
+        from eko_chat_llm import refine_document_answer
         cfg = effective(cfg)
         planning = chat_planner.settings(cfg) is not None       # the ollama provider plans with tools (Phase 3) unless chat.planner is false
         trace = chat_trace.ChatTrace.for_config(cfg, DEFAULT_MODEL, t0)     # which provider and model this request would use; no text, key or address
@@ -2712,6 +3026,10 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
                 direct = try_multi(question, vf, fallback, deadline, allow_unresolved=rules_only or (cfg.get("provider") == HYBRID and not planning))
             if direct is None and rules_on:
                 direct = topic_reply(question, vf, PRE_MODEL_TOPICS)      # outdoor / supply-air: decided by code, before a model could answer with the indoor value
+            if direct is None and general_question(question) and (rules_only or cfg.get("provider") == HYBRID):
+                # "what is an FCU": a general explanation by the model with no tool; with no model, said so in one line
+                direct = (await general_reply(cfg, question, bool(req.stream), t0, trace, deadline) if not rules_only else
+                          {"answer": GENERAL_RULES_ONLY, "answer_source": "code", "route": "unsupported", "grounded": True, "tool_calls": [], "card": None, "model": None})
             if direct is None and rules_only:
                 direct = topic_reply(question, vf) or unsupported(fallback.get("reason"))
             if direct is None and planning:
@@ -2725,6 +3043,12 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
                     direct = await hybrid(cfg, question, vf, fallback.get("reason"), bool(req.stream), t0, trace, deadline)
                 if direct.get("route") == "unsupported":    # the model did not answer it: ask back or say which capability it is, when it names one
                     direct = topic_reply(question, vf) or direct
+            if (direct is not None and cfg.get("provider") == HYBRID and direct.get("route") == "direct" and (direct.get("card") or {}).get("tool") == "search_documents"
+                    and ((direct["card"].get("documents") or {}).get("passages"))):
+                # the passages were found by code; the model may only put them in words (checked against them), else the quoted extract stands
+                worded = await refine_document_answer(cfg, question, direct["card"]["documents"]["passages"], bool(req.stream), t0, trace, deadline)
+                if worded:
+                    direct = {**direct, "answer": worded, "answer_source": "llm", "model": cfg.get("model") or DEFAULT_MODEL}
             if direct is not None:
                 if understood and direct.get("route") in ("direct", "multi", "llm_planner", "llm_intent") and direct.get("answer"):
                     direct = {**direct, "answer": f"{direct['answer']}\n\n({understood})", "corrected_from": req.message}
