@@ -14,6 +14,7 @@ export const TOKEN: Record<string, Exclude<LayerId, 'all'>> = {
 
 export const FIRE_NEXT: Record<string, Exclude<LayerId, 'all'>> = {
   FIGHTING: 'firefight',
+  PROTECTION: 'firefight',
   SAFETY: 'firesafe',
   ALARM: 'firealarm',
   ALARMS: 'firealarm',

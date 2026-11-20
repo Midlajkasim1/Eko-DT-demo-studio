@@ -1,0 +1,47 @@
+LEGACY: this is the acceptance test of the OLD offline distribution and its installer (kept until its retirement is approved).
+
+EKO-DT DISTRIBUTION - CLEAN WINDOWS VM ACCEPTANCE TEST
+=======================================================
+
+Why this exists: the Docker/WSL installation, the administrator prompt, the Windows restart and the automatic resume can only be proven on a PC that has
+none of them. The unit tests use fakes for these; nothing replaces this run. Do not call the distribution done until every box below is ticked, with the
+evidence ZIP kept.
+
+VM requirements (a Windows Home PC cannot host this: Hyper-V / Sandbox need Pro or Enterprise, or use VirtualBox / VMware / a cloud VM that allows nested virtualization)
+  - Windows 10 22H2 (build 19045) or Windows 11, 64-bit, fresh install with Windows Update done. Not a Docker/WSL/Python/Ollama image.
+  - 4+ CPUs, 12 GB RAM (8 GB is the product minimum; 12 leaves room for Windows), 60 GB free disk, NESTED VIRTUALIZATION ON (Hyper-V: Set-VMProcessor
+    -VMName <vm> -ExposeVirtualizationExtensions $true; VMware: "Virtualize Intel VT-x"; VirtualBox: "Nested VT-x" - or use a physical spare PC).
+  - A standard user that is an administrator (so the UAC prompt can be approved), signed in. NO internet: disconnect the VM's network adapter before step 1,
+    and check it (ping 8.8.8.8 must fail). Take a snapshot now: "clean".
+  - Not installed: Docker Desktop, WSL, Python, Ollama. No Eko-DT folder. Record that: run  scripts\vm_collect_evidence.ps1  once now (it only reads).
+
+Build the distribution (on the build machine, with internet). The three scripts below were removed from the repository in the legacy cleanup: run this from a worktree of the git tag
+  pre-legacy-cleanup, or use an existing distribution ZIP:
+  1. python scripts\build_llm_package.py --out D:\dist\eko-llm --docker-installer "Docker Desktop Installer.exe" --wsl-installer wsl.2.x.x.x64.msi
+  2. python scripts\build_python_runtime.py --out D:\dist\eko-python
+  3. export the project ZIP from the Studio (Export), then
+     python scripts\build_distribution.py --export Eko-DT-export.zip --llm D:\dist\eko-llm --python D:\dist\eko-python --out D:\dist\Eko-DT-Distribution.zip
+  Copy the ZIP into the VM (shared folder or USB; not the network). Optionally sign-check the Docker installer: it must be signed by Docker Inc.
+
+The test (note the time of every step; take a screenshot of each prompt):
+  A. Extract the ZIP with Explorer (right-click > Extract All) to C:\EKO-DT.                                         [ ] extracted with no error
+  B. Double-click Verify_Files.bat.                                                                                  [ ] "All N files are intact."
+  C. Double-click Start_Viewer_Windows.bat.
+       - [ ] "Using the Python that comes with Eko-DT." appears (no "Python not found", no pip)
+       - [ ] the setup checks the package, then installs Docker Desktop; Windows shows ONE administrator prompt (screenshot); approve it
+       - [ ] when it finishes, the text says Windows must restart to finish setting up the assistant, and asks "Restart Windows now? [Y/N]"; answer Y
+         (Eko-DT itself also starts in rules-only mode before the restart: the browser login page opens)
+  D. After the restart, sign in.                                                                                      [ ] the setup resumes by itself (a console window
+     runs Start_Viewer_Windows.bat from RunOnce) without anyone opening a file; it loads the image and the model from the package (10-30 minutes, offline).
+       - [ ] the screen ends with "Local AI is ready: Ollama at http://127.0.0.1:<port> with qwen3:4b."
+       - [ ] the browser opens Eko-DT; sign in to FIN is not possible offline, which is expected (Marsa / EKO HOSPITAL need their FIN server on the network)
+  E. Run  scripts\vm_collect_evidence.ps1  from C:\EKO-DT (copy the script in).                                         [ ] evidence ZIP created
+     Check in it: 03-docker.txt (container Up, restart=unless-stopped, image 0.40.16), 05-ollama-api.txt (qwen3:4b listed; /api/chat answered; size_vram value),
+     04-config-local-chat-block.txt (enabled true, provider ollama, base_url the port that answers), 02 (RunOnce empty, docker-users membership).
+  F. Persistence: restart Windows again, sign in, double-click Start_Viewer_Windows.bat.                              [ ] ready in under a minute, nothing copied again
+     (log: %LOCALAPPDATA%\EKO-DT\logs\local-ai-setup.log shows no "Copying qwen3:4b").
+  G. Chat: with a FIN server reachable (a second VM or the real one) sign in and ask Eko-Chat a question the rules do not answer.        [ ] answer comes from the model
+  H. Failure handling (revert to snapshot "clean" first for each): virtualization off (no nested virtualization) -> a plain message, Eko-DT still starts;
+     decline the UAC prompt -> "Administrator approval was not given"; 6 GB RAM VM -> "needs at least 8 GB"; 30 GB disk nearly full -> disk message.
+
+Record: the evidence ZIPs, the screenshots, the setup log, the elapsed times, the VM's Windows build, and anything that differed from the above.

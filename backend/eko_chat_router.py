@@ -24,6 +24,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+import eko_chat_periods as periods
+
 from eko_chat import MAX_MESSAGE_CHARS, TOOLS, DataView, _validate, build_card, run_tool
 
 SEVERITY_WORDS = {"critical": "critical", "warning": "warning", "warnings": "warning", "info": "info"}
@@ -55,6 +57,8 @@ POLITE_SUFFIX = re.compile(r"(?: please| thanks| thank you)+$")
 NOW = r"(?: (?:right now|now|currently|at the moment|at present))?"
 SEV = r"(?:(?P<sev>critical|warnings?|info) )?"
 SHOW = r"(?:what are |what is |what's |which are |show(?: me)? |list |get |give me |display |check )?"
+ALARM1 = r"(?:alarms?|alerts?)"
+NOT_A_NAME = r"(?:this|that|these|those|our|my|your|all|every|any|each|today|yesterday|now|building|site|project|floor|level|last|latest|recent|week|month)\b"
 ALARMS = r"(?:alarms|alerts)"                       # "alerts" is the everyday word for FIN alarms
 # "latest alarms" are the newest alarm RECORDS (open or cleared); only "latest open/active alarms" is the open list
 OPEN = r"(?:(?:current|currently|active|open|live|ongoing|(?:latest|recent|newest)(?= (?:open|active)\b)) )*"
@@ -97,7 +101,10 @@ RULES: list[tuple[str, str, re.Pattern]] = [(rid, intent, re.compile("^" + pat +
      r"how many " + OPEN + SEV + ALARMS + r"(?: (?:are there|are open|are active|do we have|are raised))?" + NOW),
     # alarms on one explicit equipment item
     ("alarms.equipment", "get_alarms",
-     SHOW + r"(?:any |the )?" + OPEN + ALARMS + r" (?:on|for|of) <eq>" + NOW),
+     SHOW + r"(?:any |the )?" + OPEN + SEV + ALARM1 + r" (?:on|for|of|in) <eq>" + NOW),
+    # ... or on equipment named only by words or type ("alarms for cooling tower"): the tool matches it against the equipment list, and asks which when several fit
+    ("alarms.named", "get_alarms",
+     SHOW + r"(?:any |the )?" + OPEN + SEV + ALARM1 + r" (?:on|for|of) (?:the )?(?!" + NOT_A_NAME + r")(?P<name>[a-z][a-z0-9 ]{1,40}?)" + NOW),
     ("alarms.equipment.has", "get_alarms",
      r"(?:does|has) <eq> (?:have |got )?(?:any )?" + OPEN + ALARMS + NOW),
     # building snapshot / status
@@ -257,7 +264,6 @@ UNSUPPORTED_TOPICS: list[tuple[str, re.Pattern]] = [(cid, re.compile(pat)) for c
     ("alarms.history_summary", r"\b(?:alarm|alert)s? history\b|\b(?:alarm|alert)s?\b.*\b(?:history|historical|trend|per day|by day|each day|last week|last month|this week)\b"),
     ("utilities.water_gas", r"\b(?:water|gas)\b.*\b(?:consumption|usage|use|meter|reading)\b"),
     ("maintenance.workorders", r"\b(?:work ?orders?|maintenance (?:jobs?|tasks?|requests?|schedule)|cmms)\b"),
-    ("documents.om", r"\b(?:warranty|warranties|o&m|o and m|manuals?|documents?)\b"),
     ("meters.power", r"\b(?:power meters?|meter readings?|meters?|pmu|voltage|power factor)\b"),
 ]]
 
@@ -268,6 +274,11 @@ CLARIFICATIONS: list[tuple[re.Pattern, str]] = [(re.compile(pat), ask) for pat, 
     (r"^(?:(?:what is|what's|show|get|check|tell me|read)(?: me)? )?(?:the )?(?:current |present |live )?(?:temperature|temp)(?: reading| level)?" + NOW + "$",
      "Which temperature do you mean? I can read this project's average indoor (zone) temperature: ask \"what is the indoor temperature\". "
      "Outdoor and supply-air temperatures are not read."),
+    (r"^(?:is (?:the |a )?)?(?:(?:what is|what's|show|get|check|tell me|read)(?: me)? )?(?:the )?(?:(?:current|present|live|latest) )?(?:readings?|values?)(?: available)?" + NOW + "$",
+     "Which reading do you mean? For example the current power (\"what is the current power\"), the indoor temperature, humidity or CO2, or one piece of equipment "
+     "(\"status of <equipment name>\")."),
+    (r"^(?!.*[a-z]+[-_][a-z0-9]*\d)(?=.*\b(?:this|that|the same) (?:equipment|unit|asset|machine)\b)(?=.*(?:warrant|guarantee|manual|maintenance|troubleshoot|o&m)).*$",
+     "Which equipment do you mean? Name it exactly as in the equipment list, for example \"when does the warranty of AHU-03 expire\"."),
     (r"^compare (?:the )?(?:(?:current|live|latest) )?(?:(?:status|state|readings) )?(?:of )?(?:the )?(?:two|2|both|several|some|all) (?:[a-z]{2,8}?)s?$",
      "Name the two units to compare, exactly as they are written in the equipment list, for example \"compare AHU-01 and AHU-02\"."),
 ]]
@@ -282,6 +293,25 @@ def clarification_for(question: Any) -> Optional[str]:
         if pattern.match(text):
             return ask
     return None
+
+
+# A question about what a building-systems term IS or how it works, not about this building's data: the language model explains it, with no tool.
+# Decided by code: an explanatory opener, a term of the trade, and no word that asks for live data or names one item.
+GENERAL_OPENER = re.compile(r"^(?:what(?:'s| is| are| does| do)|explain|define|describe|tell me about|how (?:does|do|is|are)|difference(?:s)? between|meaning of)\b")
+GENERAL_TERMS = re.compile(r"\b(?:ahus?|fcus?|vavs?|fahus?|hvac|chillers?|cooling towers?|boilers?|vfds?|vsds?|bms|dampers?|economi[sz]ers?|air handling units?|"
+                           r"fan coil units?|fan coils?|heat exchangers?|chilled water|set ?points?|thermostats?|compressors?|refrigerants?|digital twins?)\b")
+LIVE_WORDS = re.compile(r"\b(?:current|currently|now|today|yesterday|latest|our|my|this (?:building|project|site)|status|state of|alarms?|alerts?|readings?|how many|"
+                        r"which|show|list|count|in alarm|running|online|offline)\b")
+
+
+def general_question(question: Any) -> bool:
+    """True for an explanatory question about a building-systems term ("what is an FCU"), which needs no tool and no building data."""
+    if not isinstance(question, str) or not question.strip() or len(question) > MAX_MESSAGE_CHARS or UNSAFE.search(question):
+        return False
+    if any(re.search(r"\d", m.group(1)) for m in EQUIPMENT_ID.finditer(question)):
+        return False
+    text = _normalize(question)
+    return bool(GENERAL_OPENER.match(text) and GENERAL_TERMS.search(text) and not LIVE_WORDS.search(text))
 
 
 def unsupported_topic(question: Any, only: Optional[set] = None) -> Optional[str]:
@@ -311,6 +341,8 @@ LOADS = r"(?:power(?: consumption| usage| demand| draw)?|electrical load|electri
 NOW_REQ = r" (?:right now|now|currently|at the moment|at present)"
 CLOCK = r"(?P<h{n}>\d{{1,2}})(?::00)? ?(?P<a{n}>[ap]\.?m\.?)?"
 RANGE = r"between " + CLOCK.format(n=1) + r" and " + CLOCK.format(n=2) + r"(?: (?:on )?(?P<p>today|yesterday))?"
+# "for the last 3 hours": the question text has already been through _normalize, which writes "last 3" as "latest 3"
+LASTH = r"(?:for |in |over |during |within )?(?:the )?(?:last|latest|past) (?:(?P<lh>\d{1,2}|one|two|three|four|five|ten) hours?|(?P<lh1>hour))"
 BD_WORD = {"hourly": "hour", "hour": "hour", "daily": "day", "day": "day", "weekly": "week", "week": "week", "day by day": "day", "day-by-day": "day"}
 CONSUMING = r"(?:equipment|system|systems|asset|assets|board|boards|load|loads|unit|units|panel|panels)"
 ONLINE = r"(?:running|online|on|operating|working|active)"
@@ -339,6 +371,9 @@ METRIC_RULES: list[tuple[str, str, dict, re.Pattern]] = [(rid, intent, fixed, re
     ("energy.range.howmuch", "get_energy", {},
      r"how much " + ONLY + r" (?:was|were|did we|did the building|have we|has the building|is) (?:consumed|used|consume|use)(?: so far)? " + RANGE),
     ("energy.range", "get_energy", {}, LEAD_C + r"(?:total )?" + ONLY + " " + USE + " " + RANGE),
+    ("energy.lasthours", "get_energy", {"period": "today"}, LEAD_C + r"(?:total )?" + ONLY + r"(?: " + USE + r")? " + LASTH),
+    ("energy.lasthours.howmuch", "get_energy", {"period": "today"},
+     r"how much " + ONLY + r" (?:was|were|did we|did the building|have we|has the building)(?: consumed| used| consume| use)? " + LASTH),
     ("energy.period", "get_energy", {}, LEAD + r"(?:total )?" + EN + " " + USE + " " + AFTER),
     ("energy.period.short", "get_energy", {}, LEAD + r"(?:total )?" + ONLY + " " + AFTER),
     ("energy.period.poss", "get_energy", {}, LEAD + POSS + r" (?:total )?" + EN + " " + USE),
@@ -386,6 +421,9 @@ def _metric(text: str) -> Optional[dict]:
             if not bd:
                 continue                     # no hour/day/week named: the plain period rules answer it
             params["breakdown"] = bd
+        if rid.startswith("energy.lasthours"):
+            n = gd.get("lh")
+            params["last_hours"] = NUMBER_WORDS.get(n) or int(n) if n else 1
         if rid.startswith("energy.range"):
             if (gd["a1"] is None) != (gd["a2"] is None):
                 return _fallback("unsupported_or_ambiguous")       # "between 10 and 2 pm": which 10, which 2?
@@ -516,6 +554,67 @@ def _compare(question: str, ids: list) -> Optional[dict]:
     return None
 
 
+# ─── Historical questions: a date, a range, a peak, two periods ──────────────
+# Tried after the fixed energy rules, so "energy today" keeps its own handler; this catches what those do not: a named date or range, last month, a peak,
+# and every comparison. Nothing is resolved against a clock here: the question's words become period specs (eko_chat_periods) and the tool, which has the
+# site's clock, resolves them, or asks which month or year when the question did not say.
+PEAK_WORDS = re.compile(r"\b(?:peak|maximum|max|highest) (?:power |electrical |electricity |energy )?(?:demand|load)\b|\bpeak (?:power|load)\b|\bdemand peak\b")
+ENERGY_WORDS = re.compile(r"\b(?:energy|electricity|consumption|usage)\b")
+COMPARE_WORDS = re.compile(r"\b(?:compare|compared|comparison|versus|vs|difference between|against)\b")
+NOT_A_LOOKUP = re.compile(r"\b(?:why|cause[sd]?|reason|recommend|suggest|improve|should|predict|forecast|expect|will|if|how can)\b")
+UTILITY_WORDS = re.compile(r"\b(?:water|gas|fuel|steam)\b")
+CURRENT_OF = {"yesterday": "today", "last_week": "this_week", "last_month": "this_month"}       # "compare with last month" means this month so far
+
+
+def _history_query(text: str) -> Optional[dict]:
+    """The decision for a question about the history of energy or peak demand, or None."""
+    metric = "peak" if PEAK_WORDS.search(text) else "energy" if ENERGY_WORDS.search(text) else None
+    if NOT_A_LOOKUP.search(text) or UTILITY_WORDS.search(text):                 # a cause, advice or a forecast is the model's, not a lookup
+        return None
+    specs = periods.specs_in(text) if metric else []
+    if not specs:
+        return None
+    if COMPARE_WORDS.search(text):
+        if len(specs) >= 2:
+            current, previous = specs[0], specs[1]
+        elif specs[0] in CURRENT_OF:
+            current, previous = CURRENT_OF[specs[0]], specs[0]
+        else:
+            return None
+        intent, params, rule = "compare_periods", {"metric": metric, "current": current, "previous": previous}, "history.compare"
+    elif len(specs) == 1:
+        intent, params, rule = "get_history", {"metric": metric, "period": specs[0]}, "history.peak" if metric == "peak" else "history.energy"
+    else:
+        return None
+    if _validate(params, TOOLS[intent]["parameters"]):
+        return _fallback("invalid_parameters")
+    return {"route": "direct", "intent": intent, "parameters": params, "confidence": "high", "rule": rule}
+
+
+# ─── Document questions ──────────────────────────────────────────────────────
+# A question about what the project's manuals or warranties SAY (a warranty period, a maintenance interval, a procedure). It is answered from the passages of
+# those documents (search_documents), never from the building's live data and never from memory. The words are the documents' own vocabulary.
+DOC_WORDS = re.compile(r"\b(?:warrant(?:y|ies)|guarantee[sd]?|o&m|o and m|manuals?|datasheets?|troubleshoot(?:ing)?|"
+                       r"maintenance|filter (?:replacement|change)|"
+                       r"replace(?:ment)? (?:of )?(?:the )?filters?|operating (?:requirements?|instructions?|procedures?)|"
+                       r"installation (?:instructions?|requirements?)|technical specifications?|according to the (?:manual|documentation))\b")
+
+
+WORK_ORDER_WORDS = re.compile(r"\b(?:work ?orders?|cmms|maintenance (?:jobs?|requests?|due|overdue|history|log|team|contractor))\b")
+
+
+def _document_query(question: str, text: str, equipment: Optional[str]) -> Optional[dict]:
+    """The decision for a question about the project documents, or None."""
+    if not DOC_WORDS.search(text) or WORK_ORDER_WORDS.search(text):
+        return None
+    params = {"question": re.sub(r"\s+", " ", question).strip()[:300]}
+    if equipment:
+        params["equipment"] = equipment
+    if _validate(params, TOOLS["search_documents"]["parameters"]):
+        return _fallback("invalid_parameters")
+    return {"route": "direct", "intent": "search_documents", "parameters": params, "confidence": "high", "rule": "documents.search"}
+
+
 def _fallback(reason: str) -> dict:
     return {"route": "llm_fallback", "reason": reason}
 
@@ -560,6 +659,8 @@ def route(question: Any) -> dict:
         params: dict = {}
         if "<eq>" in pattern.pattern:
             params["equipment"] = equipment
+        if gd.get("name"):
+            params["equipment"] = gd["name"].strip()
         if kind:
             params["type"] = kind
         sev = gd.get("sev")
@@ -583,7 +684,7 @@ def route(question: Any) -> dict:
     metric = _metric(text)
     if metric:
         return metric
-    for found in (_history(text), _analytic(text)):
+    for found in (_history_query(text), _document_query(question, text, equipment), _history(text), _analytic(text)):
         if found:
             return found
     return _fallback("complex_question" if complex_q else "unsupported_or_ambiguous")
@@ -1056,6 +1157,64 @@ def _energy_text(r: dict) -> str:
     return head + (f"\n\n{gaps}" if gaps else "")
 
 
+def _when(p: dict) -> str:
+    """A period's label in a sentence: "on November 17, 2026", "from November 1, 2026 to November 10, 2026", "last month"."""
+    label = p["label"]
+    if " to " in label:
+        return "from " + label
+    return "on " + label if label[0].isdigit() or label.split()[0] in periods.MONTH_NAMES else label
+
+
+def _period_history_text(r: dict) -> str:
+    """Peak demand or energy of one period. Every number is a field of the result."""
+    p, u = r["period"], r["unit"]
+    if r["metric"] == "peak":
+        where = f", on {r['at_date']}" if p["from"] != p["to"] else ""
+        text = f"Peak demand {_when(p)} was {_g(r['value'])} {u}{where} at {r['at_time']}. It is the highest of {r['readings']} hourly readings."
+    else:
+        text = f"Energy consumption {_when(p)} was {_g(r['value'])} {u}."
+        if r.get("days"):
+            text += "\n" + "\n".join(f"- {d['date']}: {_g(d['value'])} {u}" for d in r["days"][:14]) + ("\n- ..." if len(r["days"]) > 14 else "")
+    notes = []
+    if r.get("unit_assumed"):
+        notes.append("FIN sent no unit for this series, so kW is assumed.")
+    if not r.get("complete"):
+        notes.append(f"Data is incomplete: {r['readings']} of {r['expected']} hours have a reading, and nothing was filled in.")
+    if r.get("history_from"):
+        notes.append(f"FIN's history starts on {r['history_from']}; earlier hours cannot be read.")
+    return text + ("\n\n" + " ".join(notes) if notes else "")
+
+
+def _period_compare_text(r: dict) -> str:
+    a, b, u = r["current"], r["previous"], r["unit"]
+    what = r["label"]
+
+    def side(p: dict) -> str:
+        extra = f" (on {p['at_date']} at {p['at_time']})" if r["metric"] == "peak" else ""
+        return f"{_g(p['value'])} {u}{extra}"
+    text = f"{what}, {a['label']}: {side(a)}. {b['label'][0].upper() + b['label'][1:]}: {side(b)}."
+    if r["direction"] == "unchanged":
+        text += " The two are the same."
+    else:
+        pct = f" ({_g(r['percent_change_abs'])}%)" if r.get("percent_change_abs") is not None else " (no percentage: the previous value is zero)"
+        text += f" The current period is {_g(r['difference_abs'])} {u}{pct} {r['direction']}."
+    return text + ("\n\n" + " ".join(r["notes"]) if r.get("notes") else "")
+
+
+def _documents_text(r: dict) -> str:
+    """What the documents say, quoted, with where; or that they do not say it. Every number is a field of the result."""
+    if not r.get("found"):
+        if r.get("message"):
+            return r["message"]
+        who = f" for {r['equipment']}" if r.get("equipment") else ""
+        names = ", ".join(r.get("document_names") or [])
+        text = f"I could not find that in the project documents{who}. I searched {r['documents_searched']} document(s): {names}."
+        return text + (f" These could not be read: {', '.join(r['unreadable'])}." if r.get("unreadable") else "")
+    p = r["passages"][0]
+    where = f"page {p['page']}" + (f", {p['section']}" if p.get("section") else "")
+    return f"According to {p['doc']} ({where}): “{p['text']}”" + (" More passages are listed below." if len(r["passages"]) > 1 else "")
+
+
 def direct_text(out: dict, rule: str = "") -> str:
     """The answer sentence for an execute() result."""
     intent, params, r = out.get("intent"), out.get("parameters") or {}, out.get("result") or {}
@@ -1086,6 +1245,12 @@ def direct_text(out: dict, rule: str = "") -> str:
         text += "." if sev else f" ({c.get('critical', 0)} critical, {c.get('warning', 0)} warning, {c.get('info', 0)} info)."
         shown = [f"{a.get('source')} ({a.get('severity')}): {a.get('message')}" for a in (r.get("alarms") or [])[:3]]
         return text + (" " + "; ".join(shown) + "." if shown else "") + note
+    if intent == "search_documents":
+        return _documents_text(r)
+    if intent == "get_history":
+        return _period_history_text(r)
+    if intent == "compare_periods":
+        return _period_compare_text(r)
     if intent == "find_equipment":
         total, names = r.get("total", 0), [i.get("name") for i in r.get("items") or []]
         if params.get("in_alarm"):

@@ -18,14 +18,24 @@ import {
   cardFromMeta,
   writeJson,
 } from '@/lib/projectDb'
+import { exportMessage } from '@/lib/lightDistribution'
+import { exportFailureMessage } from '@/lib/exportLimits'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
 import { collectMapGarbage, deleteMapAsset, storeMapGlb, storeMapImage } from '@/lib/mapAssets'
 import { pickRenderSettings } from '@/constants/renderSettings'
 import { useAppStore } from '@/store/useAppStore'
 
+/** How a ZIP export ended: shown by the sidebar as a notice (never a blocking alert). `instructions` only for the ZIP with the FIN backend. */
+export type ExportOutcome =
+  | { kind: 'success'; fileName: string; size: number; instructions?: string }
+  | { kind: 'error'; message: string }
+
+// One export at a time: a second call while one runs is ignored (no second download, no second notice)
+let exportInFlight = false
+
 interface RecentProject {
-  card: RecentProjectCard
+card: RecentProjectCard
   handle: FileSystemDirectoryHandle
 }
 
@@ -69,8 +79,8 @@ interface ProjectState {
   closeProject: () => void
   saveProject: () => Promise<void>
   deleteRecentProject: (projectId: string) => Promise<void>
-  exportAsZip: () => Promise<void>
-  exportFinProjectAsZip: () => Promise<void>
+  exportAsZip: () => Promise<ExportOutcome | undefined>
+  exportFinProjectAsZip: () => Promise<ExportOutcome | undefined>
 
   // Model management within project
   addModelEntry: (model: LoadedModel) => Promise<ProjectModelEntry | null>
@@ -249,50 +259,62 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   exportAsZip: async () => {
     const { currentProject, folderHandle } = get()
-    if (!currentProject || !folderHandle) return
-
-    // Always bake the current live render settings into the export so the
-    // viewer renders exactly as it looks on screen — no need to save first.
-    const liveRenderSettings = pickRenderSettings(useAppStore.getState())
-    const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
-
-    let blob: Blob
+    if (!currentProject || !folderHandle || exportInFlight) return
+    exportInFlight = true
     try {
-      blob = await exportProjectAsZip(folderHandle, metaToExport)
-    } catch (err) {
-      alert('Export failed: ' + (err instanceof Error ? err.message : err))
-      return
+      // Always bake the current live render settings into the export so the
+      // viewer renders exactly as it looks on screen — no need to save first.
+      const liveRenderSettings = pickRenderSettings(useAppStore.getState())
+      const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
+
+      // The lightweight, online-first distribution (src/lib/lightDistribution.ts): the whole ZIP is made here in the browser, from `npm run dev` or a production build alike,
+      // and downloaded. It holds no AI model, Docker image or Python runtime; the launchers prepare those on the first start.
+      let blob: Blob
+      try {
+        blob = await exportProjectAsZip(folderHandle, metaToExport)
+      } catch (err) {
+        return { kind: 'error', message: 'Export failed: ' + exportFailureMessage(err) }
+      }
+      const fileName = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_Eko-DT.zip`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+      return { kind: 'success', fileName, size: blob.size, instructions: exportMessage(blob.size) }
+    } finally {
+      exportInFlight = false
     }
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_project.zip`
-    a.click()
-    URL.revokeObjectURL(url)
   },
 
   exportFinProjectAsZip: async () => {
     const { currentProject, folderHandle } = get()
-    if (!currentProject || !folderHandle) return
-
-    // Always bake the current live render settings into the export
-    const liveRenderSettings = pickRenderSettings(useAppStore.getState())
-    const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
-
-    const { exportFinProjectAsZip } = await import('@/lib/projectDb')
-    let blob: Blob
+    if (!currentProject || !folderHandle || exportInFlight) return
+    exportInFlight = true
     try {
-      blob = await exportFinProjectAsZip(folderHandle, metaToExport)
-    } catch (err) {
-      alert('Export failed: ' + (err instanceof Error ? err.message : err))
-      return
+      // Always bake the current live render settings into the export
+      const liveRenderSettings = pickRenderSettings(useAppStore.getState())
+      const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
+
+      const { exportFinProjectAsZip } = await import('@/lib/projectDb')
+      let blob: Blob
+      try {
+        blob = await exportFinProjectAsZip(folderHandle, metaToExport)
+      } catch (err) {
+        return { kind: 'error', message: 'Export failed: ' + exportFailureMessage(err) }
+      }
+      const fileName = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_FIN_viewer.zip`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+      return { kind: 'success', fileName, size: blob.size }
+    } finally {
+      exportInFlight = false
     }
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_FIN_viewer.zip`
-    a.click()
-    URL.revokeObjectURL(url)
   },
 
   addModelEntry: async (model: LoadedModel) => {

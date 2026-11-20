@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 import config_overlay
 import eko_chat
+import eko_chat_docs
 from fin_client import (
     PROJECT_ID_RE,
     FinScramClient,
@@ -2974,6 +2975,143 @@ async def serve_viewer():
     return {"error": "Viewer not found. Make sure static/ folder is present."}
 
 
+# ─── Eko-Chat document index ─────────────────────────────────────────────────
+# The project's O&M and warranty PDFs (the catalogue above) read once through the signed-in FIN session, their text split into page-bound passages
+# (eko_chat_docs), and kept per FIN project in memory. The extracted pages are also cached on disk (backend/doc_cache/<project>/) so a restart does not
+# download the manuals again. An index is built lazily by the first document question, in the background, and only from records of THAT project
+# (_ref_project): another project's documents are never fetched, indexed or retrievable.
+DOC_INDEX: dict = {}              # FIN project -> {"project", "built_at", "signature", "docs", "families", "chunks"}
+DOC_BUILD: dict = {}              # FIN project -> the running build task
+DOC_FAILED: dict = {}             # FIN project -> time.monotonic() of the last build that read nothing (retried after DOC_RETRY_S)
+DOC_RETRY_S = 60
+DOC_CACHE_DAYS = 7
+MAX_PDF_BYTES = 40 * 1024 * 1024
+
+
+def _doc_records(project: str) -> list:
+    """[(family, kind, record)] of this project's catalogue: only records whose FIN ref belongs to `project`."""
+    out = []
+    for fam in _stored_document_families():
+        if not isinstance(fam, dict):
+            continue
+        for kind in ("om", "warranty"):
+            doc = fam.get(kind)
+            if isinstance(doc, dict) and doc.get("ref") and _ref_project(str(doc["ref"])) == project:
+                out.append((fam, kind, doc))
+    return out
+
+
+def _doc_signature(project: str) -> str:
+    return hashlib.sha1("|".join(sorted(str(d["ref"]) for _, _, d in _doc_records(project))).encode()).hexdigest()[:12]
+
+
+def _doc_cache_file(project: str, ref: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", project)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "doc_cache", safe, hashlib.sha1(ref.encode()).hexdigest()[:20] + ".json")
+
+
+def _doc_cache_get(project: str, ref: str) -> Optional[list]:
+    try:
+        with open(_doc_cache_file(project, ref), "r", encoding="utf-8") as handle:
+            saved = json.load(handle)
+        fresh = time.time() - float(saved["saved"]) < DOC_CACHE_DAYS * 86400
+        return saved["pages"] if fresh and saved.get("ref") == ref and isinstance(saved.get("pages"), list) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _doc_cache_put(project: str, ref: str, pages: list) -> None:
+    path = _doc_cache_file(project, ref)
+    with suppress(OSError):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"ref": ref, "saved": time.time(), "pages": pages}, handle)
+
+
+async def _fetch_fin_pdf(ref: str) -> bytes:
+    """One catalogue PDF through the signed-in FIN session (the same request get_fin_file streams), whole, up to MAX_PDF_BYTES."""
+    if not client or _ref_project(ref) != client.project_name:      # the open project changed under a build: never fetch another project's record
+        raise eko_chat_docs.DocError("The open project changed while the document was being read.")
+    url = _fin_rec_file_url(client.base_url, client.project_name, ref)
+    headers = {"Accept": "application/pdf,*/*"}
+    auth = (client.auth_headers or {}).get("Authorization")
+    if auth:
+        headers["Authorization"] = auth
+    resp = await client.client.send(client.client.build_request("GET", url, headers=headers), stream=True)
+    try:
+        ctype = (resp.headers.get("content-type") or "").lower()
+        if resp.status_code != 200 or "html" in ctype or ctype.startswith("text/") or "json" in ctype:
+            raise eko_chat_docs.DocError("FIN did not return the PDF.")
+        data = bytearray()
+        async for chunk in resp.aiter_bytes(65536):
+            data += chunk
+            if len(data) > MAX_PDF_BYTES:
+                raise eko_chat_docs.DocError("The PDF is larger than the limit for reading documents.")
+        return bytes(data)
+    finally:
+        await resp.aclose()
+
+
+async def build_doc_index(project: str) -> Optional[dict]:
+    """Read, split and index this project's catalogue. A document that cannot be read is listed with its reason and left out; the rest are indexed."""
+    docs, chunks, families, seen = [], [], [], set()
+    for fam, kind, rec in _doc_records(project):
+        ref = str(rec["ref"])
+        entry = {"ref": ref, "name": str(rec.get("name") or ref), "kind": kind, "family": str(fam.get("id") or ""), "url": _viewer_file_url(ref)}
+        pages = _doc_cache_get(project, ref)
+        if pages is None:
+            try:
+                pages = await asyncio.to_thread(eko_chat_docs.extract_pages, await _fetch_fin_pdf(ref))
+                _doc_cache_put(project, ref, pages)
+            except eko_chat_docs.DocError as exc:
+                entry.update(status="failed", reason=str(exc))
+            except Exception:                    # a link failure, a closed session: this document is left out for now, and says so
+                entry.update(status="failed", reason="FIN could not be reached for this document.")
+        if pages:
+            entry.update(status="ok", pages=len(pages))
+            chunks += eko_chat_docs.chunk_pages(pages, entry)
+        docs.append(entry)
+        if fam.get("id") not in seen:
+            seen.add(fam.get("id"))
+            families.append({k: fam.get(k) for k in ("id", "tags", "codes", "types", "names", "label")})
+    if not any(d["status"] == "ok" for d in docs):
+        return None
+    index = {"project": project, "built_at": datetime.now().isoformat(timespec="seconds"), "signature": _doc_signature(project),
+             "docs": docs, "families": families, "chunks": chunks}
+    DOC_INDEX[project] = index
+    return index
+
+
+async def _doc_build_task(project: str) -> None:
+    try:
+        if await build_doc_index(project) is None:
+            DOC_FAILED[project] = time.monotonic()
+    except Exception:
+        DOC_FAILED[project] = time.monotonic()
+    finally:
+        DOC_BUILD.pop(project, None)
+
+
+def _chat_documents() -> dict:
+    """What Eko-Chat's document search may read: {"state": "ready" | "building" | "empty" | "failed", "index"}, for the open project only. The first call
+    for a project starts its index in the background; it never waits for it."""
+    project = PROJECT_NAME
+    if not _doc_records(project):
+        return {"state": "empty"}
+    index = DOC_INDEX.get(project)
+    if index and index.get("signature") == _doc_signature(project):
+        return {"state": "ready", "index": index}
+    if project in DOC_BUILD:
+        return {"state": "building"}
+    if time.monotonic() - DOC_FAILED.get(project, -1e9) < DOC_RETRY_S:
+        return {"state": "failed"}
+    try:
+        DOC_BUILD[project] = asyncio.get_running_loop().create_task(_doc_build_task(project))
+    except RuntimeError:                         # no running loop (a tool run outside a request): nothing to start
+        return {"state": "failed"}
+    return {"state": "building"}
+
+
 # ─── Eko-Chat ────────────────────────────────────────────────────────────────
 # Read-only tools over the caches above; registered before the static mount so it is reachable.
 
@@ -2994,6 +3132,8 @@ def _chat_view() -> eko_chat.DataView:
         power_history=cached_power_history,
         power_history_at=cached_power_history_at,
         power_boards=CONFIG.get("power_boards") or [],
+        documents=_chat_documents,
+        timezone=CONFIG.get("timezone") if isinstance(CONFIG.get("timezone"), str) else None,
         mapped=_chat_mapped(),
     )
 
