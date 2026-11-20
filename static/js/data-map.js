@@ -2564,6 +2564,8 @@
           var sum = 0, count = 0;
           var slotSum = [0, 0, 0, 0, 0, 0, 0, 0];
           var slotN = [0, 0, 0, 0, 0, 0, 0, 0];
+          var hourSum = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+          var hourN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
           Object.keys(hours).forEach(function (hr) {
             var n = parseFloat(hours[hr]);
             var at = HOUR_AT[String(hr).toLowerCase()];
@@ -2571,18 +2573,82 @@
             var band = Math.floor(at / 3);
             slotSum[band] += n;
             slotN[band]++;
+            hourSum[at] += n;
+            hourN[at]++;
             sum += n;
             count++;
           });
           if (!count) return;
           out[ymd(new Date(Number(year), mi, Number(dm[1])))] = {
             v: sum / count,
-            slots: slotSum.map(function (s, i) { return slotN[i] ? s / slotN[i] : null; })
+            sum: sum,
+            slots: slotSum.map(function (s, i) { return slotN[i] ? s / slotN[i] : null; }),
+            slotSum: slotSum.slice(),
+            hourSum: hourSum,
+            hourN: hourN
           };
         });
       });
     });
     return out;
+  }
+
+  /* The site's clock, so "this hour" is the site's hour. */
+  function siteClock() {
+    var tz = siteTimezone();
+    try {
+      var parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date());
+      var g = {};
+      parts.forEach(function (p) { g[p.type] = p.value; });
+      var hour = Number(g.hour);
+      return { ymd: g.year + '-' + g.month + '-' + g.day, hour: hour >= 0 && hour <= 23 ? hour : 0 };
+    } catch (e) {
+      var now = new Date();
+      return { ymd: ymd(now), hour: now.getHours() };
+    }
+  }
+
+  function specRange(spec) {
+    var w = spec && spec.window;
+    if (w === 'hour' || w === 'today' || w === 'week') return w;
+    if (w === 'month') return 'calmonth';
+    return heatRange === 'week' || heatRange === 'month' ? heatRange : 'today';
+  }
+
+  function boundsFor(range) {
+    var clock = siteClock();
+    var p = clock.ymd.split('-');
+    var start = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    if (range === 'week') start.setDate(start.getDate() - 6);
+    else if (range === 'month') start.setDate(start.getDate() - 29);
+    else if (range === 'calmonth') start = new Date(start.getFullYear(), start.getMonth(), 1);
+    return { from: ymd(start), to: clock.ymd };
+  }
+
+  function reduced(id, live, range, how) {
+    var days = id && heatHist[id] && heatHist[id].days;
+    if (range === 'hour') {
+      if (!days) return live;
+      var clock = siteClock();
+      var today = days[clock.ymd];
+      if (!today || !today.hourN || !today.hourN[clock.hour]) return live;
+      return how === 'sum' ? today.hourSum[clock.hour] : today.hourSum[clock.hour] / today.hourN[clock.hour];
+    }
+    if (!days) return live;
+    var b = boundsFor(range);
+    var keys = Object.keys(days).filter(function (k) {
+      var row = days[k];
+      var piece = row && (how === 'sum' ? (isFinite(row.sum) ? row.sum : row.v) : row.v);
+      return k >= b.from && k <= b.to && isFinite(piece);
+    });
+    if (!keys.length) return range === 'today' ? live : null;
+    if (how === 'sum') return keys.reduce(function (n, k) {
+      var row = days[k];
+      return n + (isFinite(row.sum) ? row.sum : row.v);
+    }, 0);
+    return keys.reduce(function (n, k) { return n + days[k].v; }, 0) / keys.length;
   }
 
   function windowed(id, live, range) {
@@ -2640,7 +2706,25 @@
     return out;
   }
 
-  function sliceValue(id, live) {
+  function sliceValue(id, live, spec) {
+    var locked = !!(spec && spec.window);
+    var summing = !!(spec && spec.reduce === 'sum');
+    if (locked || summing) {
+      var range = specRange(spec);
+      if (heatStep == null || range === 'hour' || locked) return reduced(id, live, range, summing ? 'sum' : 'avg');
+      var packStep = id && heatHist[id] && heatHist[id].days;
+      if (!packStep) return null;
+      if (range === 'today') {
+        var dayStep = packStep[siteClock().ymd];
+        if (!dayStep) return null;
+        if (summing && dayStep.slotSum) return isFinite(dayStep.slotSum[heatStep]) ? dayStep.slotSum[heatStep] : null;
+        return dayStep.slots ? dayStep.slots[heatStep] : null;
+      }
+      var stepKey = playDates()[heatStep];
+      var stepHit = stepKey && packStep[stepKey];
+      if (!stepHit) return null;
+      return summing && isFinite(stepHit.sum) ? stepHit.sum : stepHit.v;
+    }
     if (heatStep == null) return windowed(id, live, heatRange);
     var pack = id && heatHist[id] && heatHist[id].days;
     if (!pack) return null;
@@ -2663,8 +2747,10 @@
   }
 
   function shownId(z) {
-    var mode = window.EKO && EKO.state && EKO.state.hmMode;
-    if ((mode === 'energy' || window.EKO_ADNOC) && z.kwhId) return z.kwhId;
+    var mode = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.mode
+      ? EKO_HEAT_SPEC.mode()
+      : (window.EKO && EKO.state && EKO.state.hmMode);
+    if (mode === 'energy' && z.kwhId) return z.kwhId;
     if (mode === 'comfort') return z.co2Id;
     if (mode === 'hum' || mode === 'occ') return z.rhId;
     return z.tempId;
@@ -2675,19 +2761,23 @@
     var zones = site && site.heat && site.heat.zones;
     if (!zones) return;
     var byName = {};
+    var tempSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('temp');
+    var humSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('hum');
+    var co2Spec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('comfort');
+    var kwhSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('energy');
     zones.forEach(function (z) {
-      z.tempC = sliceValue(z.tempId, z.liveTemp);
-      z.rh = sliceValue(z.rhId, z.liveRh);
-      z.co2 = sliceValue(z.co2Id, z.liveCo2);
-      if (z.kwhId || z.liveKwh != null) z.kwh = sliceValue(z.kwhId, z.liveKwh);
+      z.tempC = sliceValue(z.tempId, z.liveTemp, tempSpec);
+      z.rh = sliceValue(z.rhId, z.liveRh, humSpec);
+      z.co2 = sliceValue(z.co2Id, z.liveCo2, co2Spec);
+      if (z.kwhId || z.liveKwh != null) z.kwh = sliceValue(z.kwhId, z.liveKwh, kwhSpec);
       z.hours = hourBands(shownId(z), heatRange);
       byName[z.nameEn] = z;
     });
     (site.heat.rooms || []).forEach(function (r) {
       if (r.own) {
-        r.tempC = sliceValue(r.tempId, r.liveTemp);
-        r.rh = sliceValue(r.rhId, r.liveRh);
-        r.co2 = sliceValue(r.co2Id, r.liveCo2);
+        r.tempC = sliceValue(r.tempId, r.liveTemp, tempSpec);
+        r.rh = sliceValue(r.rhId, r.liveRh, humSpec);
+        r.co2 = sliceValue(r.co2Id, r.liveCo2, co2Spec);
         return;
       }
       var z = byName[r.zone];

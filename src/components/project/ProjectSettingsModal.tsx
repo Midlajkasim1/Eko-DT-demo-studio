@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -37,7 +37,8 @@ import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
-import type { HeatmapSetup, ProjectApiSettings } from '@/types'
+import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings } from '@/types'
+import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
 interface ProjectSettingsModalProps {
@@ -45,15 +46,167 @@ interface ProjectSettingsModalProps {
   onClose: () => void
 }
 
+function HeatColour({
+  heat,
+  sample,
+  onChange,
+}: {
+  heat: HeatmapSetup | undefined
+  sample?: string | null
+  onChange: (next: HeatmapSetup) => void
+}) {
+  const current = heat ?? {}
+  const saved = Array.isArray(current.measures) && current.measures.length > 0
+  const rows = heatMeasures(current.measures, sample)
+  const write = (next: HeatMeasure[]) => onChange({ ...current, measures: next })
+  const edit = (id: HeatMeasureId, part: Partial<HeatMeasure>) => {
+    write(rows.map(m => m.id === id ? { ...m, ...part } : m))
+  }
+  const field: CSSProperties = {
+    width: 72, padding: '4px 8px', borderRadius: 6,
+    background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)',
+  }
+  return (
+    <>
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Colour</h3>
+      <p className="ds-hint">
+        Turn on the readings this project colours by. Scale runs from the low number to the high number.
+        Rank compares the rooms, and the highest takes the last colour.
+        The room's point is chosen in Equipment & Spaces.
+      </p>
+      {rows.map(m => {
+        const unit = HEAT_UNIT[m.id]
+        const occ = m.id === 'occ'
+        const colors = m.colors && m.colors.length >= 2 ? m.colors : (HEAT_BUILTIN[m.id].colors || [])
+        return (
+          <div key={m.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px', marginBottom: 10 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={m.on !== false}
+                onChange={e => {
+                  if (!e.target.checked && rows.filter(r => r.on !== false && r.id !== m.id).length === 0) return
+                  edit(m.id, { on: e.target.checked })
+                }}
+              />
+              {HEAT_LABEL[m.id]}
+            </label>
+            <div className="al-filters" style={{ margin: '8px 0' }}>
+              <button type="button" className={`ds-toggle-btn ${m.method !== 'rank' ? 'active' : ''}`} onClick={() => edit(m.id, { method: 'scale' })}>Scale</button>
+              <button type="button" className={`ds-toggle-btn ${m.method === 'rank' ? 'active' : ''}`} onClick={() => edit(m.id, { method: 'rank' })}>Rank</button>
+            </div>
+            {!occ && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 13, marginBottom: 8 }}>
+                <label>From
+                  <input
+                    type="number"
+                    value={m.low ?? ''}
+                    disabled={m.method === 'rank'}
+                    onChange={e => edit(m.id, { low: Number(e.target.value) })}
+                    style={{ ...field, marginLeft: 6 }}
+                  />
+                </label>
+                <label>to
+                  <input
+                    type="number"
+                    value={m.high ?? ''}
+                    disabled={m.method === 'rank'}
+                    onChange={e => edit(m.id, { high: Number(e.target.value) })}
+                    style={{ ...field, marginLeft: 6 }}
+                  />
+                  {unit ? ` ${unit}` : ''}
+                </label>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+              {colors.map((c, i) => (
+                <input
+                  key={i}
+                  type="color"
+                  aria-label={`${HEAT_LABEL[m.id]} colour ${i + 1}`}
+                  value={c}
+                  onChange={e => {
+                    const next = colors.slice()
+                    next[i] = e.target.value
+                    edit(m.id, { colors: next })
+                  }}
+                  style={{ width: 28, height: 22, padding: 0, border: '1px solid var(--border)', background: 'transparent' }}
+                />
+              ))}
+              {colors.length < 6 && (
+                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => edit(m.id, { colors: [...colors, colors[colors.length - 1] || '#888888'] })}>Add colour</button>
+              )}
+              {colors.length > 2 && (
+                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => edit(m.id, { colors: colors.slice(0, -1) })}>Remove last</button>
+              )}
+              <button
+                type="button"
+                className="ds-btn ds-btn-secondary al-small"
+                onClick={() => edit(m.id, { colors: (m.id === 'energy' && sample === 'adnoc' ? HEAT_ADNOC_ENERGY.colors : HEAT_BUILTIN[m.id].colors)?.slice() })}
+              >Reset colours</button>
+            </div>
+            {!occ && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+                <label>Window
+                  <select
+                    value={m.window || ''}
+                    onChange={e => {
+                      const win = e.target.value as HeatMeasure['window'] | ''
+                      if (!win) {
+                        const next = { ...m }
+                        delete next.window
+                        write(rows.map(row => row.id === m.id ? next : row))
+                      } else edit(m.id, { window: win })
+                    }}
+                    style={{ ...field, width: 140, marginLeft: 6 }}
+                  >
+                    <option value="">Heat bar</option>
+                    <option value="hour">This hour</option>
+                    <option value="today">Today</option>
+                    <option value="week">Last 7 days</option>
+                    <option value="month">This month</option>
+                  </select>
+                </label>
+                <span className="al-filters">
+                  <button type="button" className={`ds-toggle-btn ${m.reduce !== 'sum' ? 'active' : ''}`} onClick={() => edit(m.id, { reduce: 'avg' })}>Average</button>
+                  <button type="button" className={`ds-toggle-btn ${m.reduce === 'sum' ? 'active' : ''}`} onClick={() => edit(m.id, { reduce: 'sum' })}>Sum</button>
+                </span>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="ds-btn ds-btn-secondary al-small"
+        onClick={() => {
+          const next = { ...current }
+          delete next.measures
+          onChange(next)
+        }}
+      >Usual colours</button>
+      <p className="ds-hint">
+        {saved
+          ? 'Save Settings to keep this. Usual colours puts the project back.'
+          : sample === 'adnoc'
+            ? 'Nothing saved yet, so this project uses Energy, ranked, for this hour, added up.'
+            : 'Nothing saved yet, so this project uses temperature, comfort, humidity, and occupancy.'}
+      </p>
+    </>
+  )
+}
+
 function HeatmapPane({
   heat,
   floors,
   models,
+  sample,
   onChange,
 }: {
   heat: HeatmapSetup | undefined
   floors: { id: string; name: string }[]
   models: string[]
+  sample?: string | null
   onChange: (next: HeatmapSetup) => void
 }) {
   const current = heat ?? {}
@@ -69,6 +222,7 @@ function HeatmapPane({
     <div className="ds-pane">
       <h3 className="ds-section-title">Heatmap</h3>
       <p className="ds-hint">Rooms are coloured from FIN readings.</p>
+      <HeatColour heat={current} sample={sample} onChange={onChange} />
 
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>Style</h3>
       <div className="al-filters" style={{ marginBottom: 8 }}>
@@ -1275,6 +1429,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               heat={settings.heatmap}
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
+              sample={settings.dashboardSampleData}
               onChange={next => update('heatmap', next)}
             />
           )}

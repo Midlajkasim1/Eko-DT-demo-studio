@@ -174,7 +174,7 @@
       histAge: null,
       regQ: '', regStF: null, regSysF: null, regSevF: null, regSort: null, regSortDir: 'asc',
       markersOn: ss.get('eko-mk') !== '0', eqLabelsOn: ss.get('eko-eql') !== '0', showAcked: true, tlMetric: 'kwh', tlRange: 'day',   /* D70: per session */
-      hmMode: window.EKO_ADNOC ? 'energy' : 'temp', hmFloor: 'All', hmSel: null, hmRange: 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
+      hmMode: (window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.first) ? EKO_HEAT_SPEC.first() : 'temp', hmFloor: 'All', hmSel: null, hmRange: 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
       hmList: 'sensors', hmOpen: {}, hmRoomView: null,
       hmLayers: { sensors: false, labels: true, values: true },
       woRaised: {}, dlg: null, palQ: '', palSel: 0,
@@ -1261,7 +1261,7 @@
     if(window.EKO_HIT) window.EKO_HIT.schedule();                 /* E17: the hit areas again */
     if(window.EKO_HOST_ENGINE){
       if(E.state.pageId === 'heatmap' && typeof window.EKO_HOST_ENGINE.applySpaceHeat === 'function'){
-        const mode = window.EKO_ADNOC ? 'energy' : E.state.hmMode === 'comfort' ? 'comfort' : E.state.hmMode === 'hum' ? 'hum' : E.state.hmMode === 'occ' ? 'occ' : 'temp';
+        const mode = window.EKO_HEAT_SPEC ? EKO_HEAT_SPEC.mode() : (E.state.hmMode === 'comfort' ? 'comfort' : E.state.hmMode === 'hum' ? 'hum' : E.state.hmMode === 'occ' ? 'occ' : E.state.hmMode === 'energy' ? 'energy' : 'temp');
         /* E15: the sample engine's zones name their room gid and their readings rhPct and co2Ppm; the Studio reads bimId, rh and co2 */
         const zones = ((E.data.heat && E.data.heat.zones) || []).map(z => z.gid && !z.bimId ? Object.assign({}, z, { bimId: z.gid, rh: z.rh ?? z.rhPct, co2: z.co2 ?? z.co2Ppm }) : z);
         window.EKO_HOST_ENGINE.applySpaceHeat(zones, mode);
@@ -1946,8 +1946,12 @@
       else { E.state.dlg = null; E.go(h.go.page, h.go.mod, h.go.sub || null); } },
     hmMode(el){
       E.state.hmMode = el.dataset.v;
+      var spec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure(el.dataset.v);
+      if(spec && spec.window && E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
       if (window.EKO_HEAT) window.EKO_HEAT.apply(E.state.hmRange);
-      E.set({ hmMode: el.dataset.v });
+      E.set(spec && spec.window
+        ? { hmMode: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '' }
+        : { hmMode: el.dataset.v });
     },
     hmRange(el){
       if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }

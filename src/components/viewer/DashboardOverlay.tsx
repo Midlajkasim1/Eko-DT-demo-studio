@@ -1654,18 +1654,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const at = planes.indexOf(heatClip)
       if (at >= 0) planes.splice(at, 1)
     }
-    /* Two colours per category so the low end and the high end stay distinct.
-       The same pairs are in analytics.js heatStops. */
+    /* Usual pairs. A saved measure replaces these. The same pairs are in heat-spec.js. */
     const HEAT_STOPS: Record<string, [number, number]> = {
       temp: [0x5B8DEF, 0xD61F1F],
       hum: [0xE6C35C, 0x0E7C74],
       comfort: [0x6BCB77, 0xC45C26],
       energy: [0x6BCB77, 0xD61F1F],
     }
-    /* Empty blue, busy amber, full red. Same three stops as the medical twin. */
-    const occBlue = new THREE.Color(0x60a5fa)
-    const occAmber = new THREE.Color(0xfbbf24)
-    const occRed = new THREE.Color(0xef4444)
     const heatT = (mode: string, v: number | null) => {
       if (v == null || !isFinite(v)) return null
       const t = mode === 'comfort' ? (v - 600) / 600 : mode === 'hum' ? (v - 40) / 40 : (v - 21) / 4
@@ -2309,9 +2304,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       own: { x: number; y: number; z: number; t: number; hx: number; hy: number; hz: number },
       samples: { x: number; z: number; t: number }[],
       sigma: number,
-      low: THREE.Color,
-      high: THREE.Color,
-      occRamp = false,
+      colors: THREE.Color[],
+      flat: boolean,
     ) => {
       const g = subdivideHeat(geom, Math.max(sigma * 0.45, 0.4))
       const pos = g.getAttribute('position') as THREE.BufferAttribute
@@ -2324,31 +2318,45 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         pos.setZ(i, own.z + (pos.getZ(i) - own.z) * sz)
       }
       pos.needsUpdate = true
-      const colors = new Float32Array(pos.count * 4)
+      const painted = new Float32Array(pos.count * 4)
       const tmp = new THREE.Color()
+      const tint = (t: number) => {
+        const x = Math.max(0, Math.min(1, t))
+        if (colors.length < 2) {
+          tmp.copy(colors[0] || new THREE.Color(HEAT_STOPS.temp[0]))
+          return
+        }
+        if (flat) {
+          const i = Math.round(x * (colors.length - 1))
+          tmp.copy(colors[Math.max(0, Math.min(colors.length - 1, i))])
+          return
+        }
+        const scaled = x * (colors.length - 1)
+        const i = Math.min(colors.length - 2, Math.floor(scaled))
+        tmp.copy(colors[i]).lerp(colors[i + 1], scaled - i)
+      }
       const sigma2 = 2 * sigma * sigma
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i)
-        let wsum = 0, tsum = 0
-        for (const s of samples) {
-          const d2 = (x - s.x) ** 2 + (z - s.z) ** 2
-          const w = Math.exp(-d2 / sigma2)
-          wsum += w
-          tsum += w * s.t
+        let t = own.t
+        if (!flat) {
+          const x = pos.getX(i), z = pos.getZ(i)
+          let wsum = 0, tsum = 0
+          for (const s of samples) {
+            const d2 = (x - s.x) ** 2 + (z - s.z) ** 2
+            const w = Math.exp(-d2 / sigma2)
+            wsum += w
+            tsum += w * s.t
+          }
+          t = wsum > 0 ? tsum / wsum : own.t
         }
-        const t = wsum > 0 ? tsum / wsum : own.t
-        if (occRamp) {
-          const a = t < 0.5 ? occBlue : occAmber
-          const b = t < 0.5 ? occAmber : occRed
-          tmp.copy(a).lerp(b, t < 0.5 ? t * 2 : (t - 0.5) * 2)
-        } else tmp.copy(low).lerp(high, t)
+        tint(t)
         const o = i * 4
-        colors[o] = tmp.r
-        colors[o + 1] = tmp.g
-        colors[o + 2] = tmp.b
-        colors[o + 3] = 0.55
+        painted[o] = tmp.r
+        painted[o + 1] = tmp.g
+        painted[o + 2] = tmp.b
+        painted[o + 3] = 0.55
       }
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 4))
+      g.setAttribute('color', new THREE.BufferAttribute(painted, 4))
       g.computeBoundingBox()
       g.computeBoundingSphere()
       const mesh = new THREE.Mesh(g, heatRoomMat())
@@ -2393,27 +2401,52 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         return saved + '|r' + (h >>> 0).toString(16) + '.' + rooms.length
       }
       const jobs: { bimId: string; t: number }[] = []
-      let eMin = Infinity, eMax = -Infinity
-      if (md === 'energy') {
+      const spec = (window as any).EKO_HEAT_SPEC?.measure?.(md) as { method?: string; low?: number; high?: number; colors?: string[] } | undefined
+      const fallbackHex: Record<string, string[]> = {
+        temp: ['#5B8DEF', '#D61F1F'], hum: ['#E6C35C', '#0E7C74'], comfort: ['#6BCB77', '#C45C26'],
+        energy: ['#6BCB77', '#D61F1F'], occ: ['#60a5fa', '#fbbf24', '#ef4444'],
+      }
+      const picked = spec && Array.isArray(spec.colors) ? spec.colors.filter(c => /^#[0-9a-fA-F]{6}$/.test(c)) : []
+      const colorHex = picked.length >= 2 ? picked : (fallbackHex[md] || fallbackHex.temp)
+      const heatColors = colorHex.map(h => new THREE.Color(h))
+      const method = spec ? (spec.method === 'rank' ? 'rank' : 'scale') : (md === 'energy' ? 'rank' : 'scale')
+      const flat = method === 'rank' && heatColors.length >= 3
+      const rawOf = (z: { co2?: number | null; rh?: number | null; kwh?: number | null; tempC?: number | null }) =>
+        md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+      const rankVals: number[] = []
+      if (method === 'rank') {
         for (const z of zones || []) {
-          const v = Number(z.kwh)
-          if (isFinite(v)) { eMin = Math.min(eMin, v); eMax = Math.max(eMax, v) }
+          const n = Number(rawOf(z))
+          if (isFinite(n)) rankVals.push(n)
         }
+      }
+      const tintT = (n: number) => {
+        if (!spec && md !== 'energy') return heatT(md, n)
+        if (method === 'rank') {
+          const rank = (window as any).EKO_HEAT_SPEC
+          if (flat && rank?.orderRank) return rank.orderRank(n, rankVals) as number
+          if (rank?.spanRank) return Math.max(0, Math.min(1, rank.spanRank(n, rankVals) as number))
+          const mn = Math.min(...rankVals), mx = Math.max(...rankVals)
+          return mx > mn ? (n - mn) / (mx - mn) : 1
+        }
+        const ends: Record<string, [number, number]> = { temp: [21, 25], comfort: [600, 1200], hum: [40, 80] }
+        const d = ends[md] || [21, 25]
+        const lowN = spec && Number.isFinite(Number(spec.low)) ? Number(spec.low) : d[0]
+        const highN = spec && Number.isFinite(Number(spec.high)) ? Number(spec.high) : d[1]
+        return Math.max(0, Math.min(1, (n - lowN) / ((highN - lowN) || 1)))
       }
       for (const z of zones || []) {
         if (md === 'occ') {
           for (const bimId of idsOf(z)) jobs.push({ bimId, t: 0 })
           continue
         }
-        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+        const raw = rawOf(z)
         const n = raw == null ? null : Number(raw)
-        const t = md === 'energy'
-          ? (n == null || !isFinite(n) ? null : (eMax > eMin ? (n - eMin) / (eMax - eMin) : 1))
-          : heatT(md, n)
+        const t = n == null || !isFinite(n) ? null : tintT(n)
         if (t == null) continue
         for (const bimId of idsOf(z)) jobs.push({ bimId, t })
       }
-      const valueSig = (inside ? 'in|' : 'out|') + md + '|' + (md === 'occ' ? 'p' + occPeople() + '|' + levelSig() + '|' + walkSig() + '|' : '') + jobs.map(j => `${j.bimId}:${round1(j.t)}`).join(';')
+      const valueSig = (inside ? 'in|' : 'out|') + md + '|' + colorHex.join(',') + (flat ? '|flat|' : '|blend|') + (md === 'occ' ? 'p' + occPeople() + '|' + levelSig() + '|' + walkSig() + '|' : '') + jobs.map(j => `${j.bimId}:${flat ? j.t.toFixed(3) : round1(j.t)}`).join(';')
       // The zones the dashboard counts people in, keyed as it keys them
       const crowdZones = md === 'occ'
         ? (zones || []).filter(z => z.bimId || z.gid || (z.bimIds && z.bimIds.length))
@@ -2460,9 +2493,6 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         if (wake) wake.needsUpdate = true
         return
       }
-      const stops = HEAT_STOPS[md] || HEAT_STOPS.temp
-      const low = new THREE.Color(stops[0])
-      const high = new THREE.Color(stops[1])
       /* Batches yield to the page, not to a drawn frame: without a GPU one frame takes seconds and would set the pace */
       const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0))
       let batchFrom = performance.now()
@@ -2536,7 +2566,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           for (const room of samples) {
             if (seq !== heatSeq) return
             for (const geom of room.geoms) {
-              const mesh = paintRoom(geom, room, graded, sigma, low, high)
+              const mesh = paintRoom(geom, room, graded, sigma, heatColors, flat)
               mesh.visible = true
               root.add(mesh)
               heatSheets.push(mesh)
