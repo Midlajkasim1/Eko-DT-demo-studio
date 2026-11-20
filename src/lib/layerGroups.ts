@@ -37,8 +37,16 @@ const WORDS: Record<string, LayerGroupId> = {
  */
 const JOB_EQUIPMENT = /^\d{3,5}-[A-Z0-9]+-[A-Z0-9]+-EQUIPMENT(?:[_-]R\d+)?$/
 
-/** The room-volume model: "3D - SPACES", or just "Spaces". The word inside a longer name is not a rule. */
+/** "Spaces", "3D - SPACES", or a name ending _Spaces / -Spaces. "Including Spaces" keeps its discipline. */
 const SPACES_NAME = /^(?:3D[ _-]*)?SPACES$/
+const SPACES_SUFFIX = /[_-]SPACES$/
+const INCLUDING_SPACES = /INCLUDING[ _-]+SPACES$/
+
+const isSpacesFile = (base: string): boolean => {
+  const name = base.trim().toUpperCase()
+  if (INCLUDING_SPACES.test(name)) return false
+  return SPACES_NAME.test(name) || SPACES_SUFFIX.test(name)
+}
 
 /**
  * ISO 19650 style names: Project-Originator-Volume-Level-Type-Role-Number, as in
@@ -161,13 +169,13 @@ export function pruneContentProfiles(keep: ReadonlySet<string>): void {
  */
 export function classifyModel(fileName: string): Classification {
   const base = stripExtension(fileName)
+  if (isSpacesFile(base)) return { group: 'spaces', known: true }
   const iso = ISO_NAME.exec(base.toUpperCase())
   if (iso) {
     const group = ISO_ROLES[iso[1]]
     return group ? { group, known: true } : { group: 'other', known: false }
   }
   if (JOB_EQUIPMENT.test(base.toUpperCase())) return { group: 'equip', known: true }
-  if (SPACES_NAME.test(base.trim().toUpperCase())) return { group: 'spaces', known: true }
   const tokens = modelTokens(fileName)
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]
