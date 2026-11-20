@@ -3418,10 +3418,14 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       fin.meterNames = meterEquipNames(s)
     }
     try { (window as any).EKO_HEAT?.relink?.() } catch { /* the next data tick rebuilds the zones */ }
-    try { (window as any).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
-    const prev = savedSettings.current
+    const eko = (window as any).EKO
+    const prev = savedSettings.current as { heatmap?: { style?: string } } | undefined
     const next = currentProject.apiSettings
     savedSettings.current = next
+    const savedStyle = next?.heatmap?.style
+    const heatStyle = savedStyle === 'default' || savedStyle === 'minimal' || savedStyle === 'xray' || savedStyle === 'studio' ? savedStyle : 'studio'
+    if (prev !== undefined && prev.heatmap?.style !== savedStyle && eko?.state?.pageId === 'heatmap' && eko.state.dock) eko.state.dock.style = heatStyle
+    try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     const page = (window as any).EKO?.state?.pageId
     /* Save Settings while Overview is open must not keep the heatmap camera. */
     if (prev !== undefined && prev !== next && page && page !== 'heatmap') {

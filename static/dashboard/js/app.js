@@ -99,10 +99,12 @@
     var floor = h.floor || 'Ground floor';
     var view = h.view && h.view.position && h.view.target
       && h.view.position.length === 3 && h.view.target.length === 3 ? h.view : null;
+    var style = h.style === 'default' || h.style === 'minimal' || h.style === 'xray' || h.style === 'studio' ? h.style : 'studio';
     return {
       camera: h.camera === 'inside' ? 'inside' : 'top',
       floor: floor,
       view: view,
+      style: style,
       /* Same rule as the Levels menu. Isolate floor in the toolbar is what shows one floor on its own. */
       alone: false
     };
@@ -378,13 +380,14 @@
     pageView(pageId, targetModule, targetSub, from, moved){
       const enteringHeat = pageId === 'heatmap' && from !== 'heatmap';
       const leavingHeat = from === 'heatmap' && pageId !== 'heatmap';
-      /* HVAC & Mechanical share one model. Electrical is the other. Those two and the Heat Map open in Studio, whatever the Style panel's default is.
+      /* HVAC & Mechanical share one model. Electrical is the other. Those two open in Studio.
+         The heat map opens on the style saved in Dashboard Settings, or Studio when none is saved.
          Any other page returns to the style it had. */
       const mep = pageId !== 'heatmap' && targetModule === 'systems' && (targetSub === 'hvac' || targetSub === 'mechanical' || targetSub === 'electrical');
       if (this.state.dock) {
         if (mep || pageId === 'heatmap') {
           if (this.state._styleBeforeMep == null) this.state._styleBeforeMep = this.state.dock.style;
-          this.state.dock.style = this.systemsStyle;
+          this.state.dock.style = pageId === 'heatmap' ? heatSetup().style : this.systemsStyle;
         } else if (this.state._styleBeforeMep != null) {
           this.state.dock.style = this.state._styleBeforeMep;
           this.state._styleBeforeMep = null;
@@ -1424,7 +1427,7 @@
     const heat = E.state.pageId === 'heatmap';
     E.set(Object.assign({
       dock: heat
-        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:E.systemsStyle, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
+        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:heatSetup().style, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
         : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: false, alerts:'all', minimap:false },
       histAge:null, measureResult:null
     }, NO_SEL));

@@ -70,6 +70,30 @@ function HeatmapPane({
       <h3 className="ds-section-title">Heatmap</h3>
       <p className="ds-hint">Rooms are coloured from FIN readings.</p>
 
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Style</h3>
+      <div className="al-filters" style={{ marginBottom: 8 }}>
+        {([
+          ['studio', 'Studio'],
+          ['default', 'Basic'],
+          ['minimal', 'B/W'],
+          ['xray', 'X-ray'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`ds-toggle-btn ${(current.style || 'studio') === id ? 'active' : ''}`}
+            onClick={() => {
+              if (id === 'studio') {
+                const next = { ...current }
+                delete next.style
+                onChange(next)
+              } else patch({ style: id })
+            }}
+          >{label}</button>
+        ))}
+      </div>
+      <p className="ds-hint">The look the heat map uses. Studio is the usual one. Save Settings to keep it.</p>
+
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>Right panel</h3>
       <div className="al-filters" style={{ marginBottom: 8 }}>
         <button type="button" className={`ds-toggle-btn ${current.panel !== 'rooms' && current.panel !== 'both' ? 'active' : ''}`} onClick={() => {

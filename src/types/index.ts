@@ -340,6 +340,11 @@ export interface HeatmapSetup {
    * both puts a Sensors / Rooms switch on that panel.
    */
   panel?: 'sensors' | 'rooms' | 'both'
+  /**
+   * The viewer look the heat map opens on. Absent is Studio.
+   * The same ids as the Style toolbar: Basic, B/W, Studio, X-ray.
+   */
+  style?: 'default' | 'minimal' | 'studio' | 'xray'
 }
 
 /** One O&M or warranty PDF. `ref` is the FIN record, "@p:project:r:id". */
