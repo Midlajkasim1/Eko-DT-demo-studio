@@ -329,6 +329,13 @@ export interface HeatmapSetup {
   view?: ProjectCamera
   /** A storey id from the model, or ALL. Absent isolates Ground floor. */
   floor?: string
+  /**
+   * Storey names that are not Ground, Level 1, or Roof. `name` is the name in the model.
+   * `floor` is ground, basement, roof, or a level number (1 is the first floor).
+   * Absent keeps FPL as the ground floor. A saved list replaces that.
+   * The level list shows the model's name beside the floor, as in Ground floor (FPL).
+   */
+  storeyFloors?: { name: string; floor: string }[]
   /** File names to fade while the heatmap is open. Absent, or an empty list, fades nothing. */
   fadeModels?: string[]
   /** How solid a faded model stays, from 0.15 to 0.8. Absent is 0.35. */

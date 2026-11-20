@@ -38,6 +38,7 @@ import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings } from '@/types'
+import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
@@ -196,16 +197,96 @@ function HeatColour({
   )
 }
 
+function StoreyNames({
+  heat,
+  storeys,
+  onChange,
+}: {
+  heat: HeatmapSetup
+  storeys: string[]
+  onChange: (next: HeatmapSetup) => void
+}) {
+  const custom = Array.isArray(heat.storeyFloors)
+  const rows: StoreyFloorRow[] = custom ? heat.storeyFloors : [{ name: 'FPL', floor: 'ground' }]
+  const write = (next: StoreyFloorRow[]) => onChange({ ...heat, storeyFloors: next })
+  const taken = (name: string) => rows.some(row => row.name.trim().toUpperCase() === name.trim().toUpperCase())
+  const spare = storeys.filter(name => name.trim() && !isProperStorey(name) && !taken(name))
+  const choicesFor = (floor: string) => (
+    STOREY_FLOOR_OPTIONS.some(opt => opt.floor === floor)
+      ? STOREY_FLOOR_OPTIONS
+      : [...STOREY_FLOOR_OPTIONS, { floor, label: floor }]
+  )
+  return (
+    <>
+      <h3 className="ds-section-title" style={{ marginTop: 8 }}>Storey names</h3>
+      <p className="ds-hint">When a storey is not called Ground or Level 1, say which floor it is. The level list shows the model's name beside it, such as Ground floor (FPL). Nothing saved keeps FPL as the ground floor. A saved list replaces that.</p>
+      {rows.map((row, i) => (
+        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>
+          <input
+            type="text"
+            value={row.name}
+            placeholder="FPL"
+            aria-label="Storey name"
+            onChange={e => {
+              const next = rows.map((item, at) => at === i ? { ...item, name: e.target.value } : item)
+              write(next)
+            }}
+            style={{ width: 120, padding: '4px 8px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
+          />
+          <select
+            value={row.floor}
+            aria-label="Floor for this storey"
+            onChange={e => {
+              const next = rows.map((item, at) => at === i ? { ...item, floor: e.target.value } : item)
+              write(next)
+            }}
+            style={{ padding: '6px 10px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
+          >
+            {choicesFor(row.floor).map(opt => <option key={opt.floor} value={opt.floor}>{opt.label}</option>)}
+          </select>
+          <button
+            type="button"
+            className="ds-btn ds-btn-secondary al-small"
+            onClick={() => write(rows.filter((_, at) => at !== i))}
+          >Remove</button>
+        </div>
+      ))}
+      <div className="al-filters" style={{ margin: '8px 0' }}>
+        <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => write([...rows, { name: '', floor: 'ground' }])}>Add storey</button>
+        {custom && (
+          <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
+            const next = { ...heat }
+            delete next.storeyFloors
+            onChange(next)
+          }}>Usual names</button>
+        )}
+      </div>
+      {spare.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <p className="ds-hint">In this model, not mapped yet:</p>
+          <div className="al-filters">
+            {spare.map(name => (
+              <button key={name} type="button" className="ds-toggle-btn" onClick={() => write([...rows, { name, floor: 'ground' }])}>{name}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 function HeatmapPane({
   heat,
   floors,
   models,
+  storeys,
   sample,
   onChange,
 }: {
   heat: HeatmapSetup | undefined
   floors: { id: string; name: string }[]
   models: string[]
+  storeys: string[]
   sample?: string | null
   onChange: (next: HeatmapSetup) => void
 }) {
@@ -414,13 +495,14 @@ function HeatmapPane({
         onChange={e => patch({ floor: e.target.value || undefined })}
         style={{ marginBottom: 16, padding: '6px 10px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
       >
-        <option value="">Ground floor</option>
+        <option value="">{floors.find(f => f.id === 'Ground floor')?.name || 'Ground floor'}</option>
         <option value="ALL">All floors</option>
         {floors.filter(f => f.id && f.id !== 'Ground floor').map(f => (
           <option key={f.id} value={f.id}>{f.name || f.id}</option>
         ))}
       </select>
       {!floors.length && <p className="ds-hint">Open the model to list its floors.</p>}
+      <StoreyNames heat={current} storeys={storeys} onChange={onChange} />
 
       <h3 className="ds-section-title" style={{ marginTop: 8 }}>Fade</h3>
       <p className="ds-hint">Ticked models stay light so the colour shows through.</p>
@@ -631,6 +713,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'>('fin')
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
+  const [heatStoreys, setHeatStoreys] = useState<string[]>([])
   
   const [settings, setSettings] = useState<ProjectApiSettings>({
     ...CONNECTION_DEFAULTS,
@@ -702,10 +785,16 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   useEffect(() => {
     if (!visible || activeTab !== 'heat') return
     const read = () => {
-      const list = (window as { EKO_HOST_ENGINE?: { listLevels?: () => { id: string; name: string }[] } }).EKO_HOST_ENGINE?.listLevels?.()
+      const host = (window as { EKO_HOST_ENGINE?: { listLevels?: () => { id: string; name: string }[]; listStoreys?: () => string[] } }).EKO_HOST_ENGINE
+      const list = host?.listLevels?.()
       const next = Array.isArray(list) ? list : []
       setHeatFloors(prev => (
         prev.length === next.length && prev.every((f, i) => f.id === next[i]?.id && f.name === next[i]?.name) ? prev : next
+      ))
+      const names = host?.listStoreys?.()
+      const storeys = Array.isArray(names) ? names : []
+      setHeatStoreys(prev => (
+        prev.length === storeys.length && prev.every((n, i) => n === storeys[i]) ? prev : storeys
       ))
     }
     read()
@@ -1429,6 +1518,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               heat={settings.heatmap}
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
+              storeys={heatStoreys}
               sample={settings.dashboardSampleData}
               onChange={next => update('heatmap', next)}
             />
