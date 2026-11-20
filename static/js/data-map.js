@@ -2765,6 +2765,7 @@
     var humSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('hum');
     var co2Spec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('comfort');
     var kwhSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('energy');
+    var byGuid = {};
     zones.forEach(function (z) {
       z.tempC = sliceValue(z.tempId, z.liveTemp, tempSpec);
       z.rh = sliceValue(z.rhId, z.liveRh, humSpec);
@@ -2772,18 +2773,21 @@
       if (z.kwhId || z.liveKwh != null) z.kwh = sliceValue(z.kwhId, z.liveKwh, kwhSpec);
       z.hours = hourBands(shownId(z), heatRange);
       byName[z.nameEn] = z;
+      (z.bimIds || []).forEach(function (id) { if (id) byGuid[id] = z; });
+      if (z.bimId) byGuid[z.bimId] = z;
     });
     (site.heat.rooms || []).forEach(function (r) {
+      var z = byGuid[r.guid] || byName[r.zone];
       if (r.own) {
         r.tempC = sliceValue(r.tempId, r.liveTemp, tempSpec);
         r.rh = sliceValue(r.rhId, r.liveRh, humSpec);
         r.co2 = sliceValue(r.co2Id, r.liveCo2, co2Spec);
-        return;
+      } else {
+        r.tempC = z ? z.tempC : null;
+        r.rh = z ? z.rh : null;
+        r.co2 = z ? z.co2 : null;
       }
-      var z = byName[r.zone];
-      r.tempC = z ? z.tempC : null;
-      r.rh = z ? z.rh : null;
-      r.co2 = z ? z.co2 : null;
+      r.kwh = z ? z.kwh : null;
     });
   }
 
