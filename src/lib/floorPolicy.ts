@@ -55,6 +55,8 @@ export interface LevelIndex {
    * stands on. They are not part of the floor stack, so a pick that keeps the floors below keeps them too.
    */
   ground?: ReadonlySet<number>
+  /** The model still has storeys with no floor, so a pick leaves the whole model visible. */
+  open?: boolean
 }
 
 export interface PickedFloor {
@@ -77,6 +79,7 @@ export function levelHides(
   rankOf: (floorId: string) => number | undefined,
   options: LevelOptions = {},
 ): number[] | null {
+  if (ix.open) return null
   if (!picked) return ix.geom
   const alone = !!options.alone
   /** Is a floor of this rank one the picked floor shows? */

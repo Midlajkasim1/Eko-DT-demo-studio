@@ -40,6 +40,7 @@ import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/f
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
 import { isJunkStorey } from '@/lib/modelTree'
+import { aliasFloor, floorCaption, properFloor } from '@/lib/storeyFloors'
 
 interface DashboardOverlayProps {
   visible: boolean
@@ -1037,11 +1038,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     /* One menu row per real floor. Discipline models name the same floor
        differently ("Level 01", "FIRST FLR"); junk storeys ("delete …") are dropped.
        Picking a floor shows that floor and everything below it. */
-    type Floor = { id: string; name: string; rank: number }
+    type Floor = { id: string; name: string; rank: number; model: string[] }
     let levels: Floor[] = []
     let levelSig = ''
     let levelSeq = 0
-    const floorJobs = new WeakMap<object, Promise<LevelIndex>>()
+    let floorGen = 0
+    const floorJobs = new WeakMap<object, { gen: number; job: Promise<LevelIndex> }>()
     const floorCatalog = new Map<string, Floor>()
     /* World-Y samples per storey, so the heat colour follows the open floor
        and not a roof that happens to be the highest box. */
@@ -1061,57 +1063,75 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const ys = list.slice().sort((a, b) => a - b)
       return { yLo: ys[Math.floor(ys.length * 0.05)], yHi: ys[Math.floor(ys.length * 0.95)] }
     }
-    const ORDINALS = ['Ground floor', 'First floor', 'Second floor', 'Third floor', 'Fourth floor', 'Fifth floor', 'Sixth floor', 'Seventh floor', 'Eighth floor', 'Ninth floor', 'Tenth floor', 'Eleventh floor', 'Twelfth floor', 'Thirteenth floor', 'Fourteenth floor', 'Fifteenth floor', 'Sixteenth floor', 'Seventeenth floor', 'Eighteenth floor', 'Nineteenth floor', 'Twentieth floor']
     const attrText = (row: any, key: string) => {
       const v = row?.[key]
       const raw = v && typeof v === 'object' && 'value' in v ? v.value : v
       return raw == null || raw === '' ? '' : String(raw)
     }
-    const namedFloor = (rank: number, name: string): Floor => {
-      const floor = { id: name, name, rank }
-      floorCatalog.set(name, floor)
+    const savedStoreyFloors = () => useProjectStore.getState().currentProject?.apiSettings?.heatmap?.storeyFloors
+    const adopt = (spec: { id: string; name: string; rank: number }, modelName?: string): Floor => {
+      let floor = floorCatalog.get(spec.id)
+      if (!floor) {
+        floor = { id: spec.id, name: spec.name, rank: spec.rank, model: [] }
+        floorCatalog.set(spec.id, floor)
+      }
+      if (modelName) {
+        const shown = modelName.trim()
+        if (shown && !floor.model.some(n => n.toUpperCase() === shown.toUpperCase())) floor.model.push(shown)
+      }
+      floor.name = floorCaption(floor.id, floor.model)
       return floor
     }
-    const numberedFloor = (n: number) => namedFloor(n, n >= 0 && n < ORDINALS.length ? ORDINALS[n] : `Floor ${n}`)
     const floorKey = (raw: string): Floor | null => {
       const name = raw.trim()
       if (!name || isJunkStorey(name)) return null
-      const s = name.toUpperCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
-      if (/\bBASEMENT\b|^BF$|^B\d+$/.test(s)) return namedFloor(-10, 'Basement')
-      if (/\bROOF\b|^RF$/.test(s)) return namedFloor(1000, 'Roof')
-      if (/\bGROUND\b|^GF$|\bENTRANCE\b|^LEVEL\s*0+$|^00$|^L0$/.test(s)) return numberedFloor(0)
-      const words: [RegExp, number][] = [
-        [/\bFIRST\b|\b1ST\b/, 1], [/\bSECOND\b|\b2ND\b/, 2], [/\bTHIRD\b|\b3RD\b/, 3],
-        [/\bFOURTH\b|\b4TH\b/, 4], [/\bFIFTH\b|\b5TH\b/, 5], [/\bSIXTH\b|\b6TH\b/, 6],
-        [/\bSEVENTH\b|\b7TH\b/, 7], [/\bEIGHTH\b|\b8TH\b/, 8], [/\bNINTH\b|\b9TH\b/, 9],
-        [/\bTENTH\b|\b10TH\b/, 10],
-      ]
-      for (const [re, n] of words) if (re.test(s)) return numberedFloor(n)
-      const lv = s.match(/\bLEVEL\s*0*(\d+)\b/) || s.match(/^L\s*0*(\d+)$/) || s.match(/^0*(\d+)\s*F$/) || s.match(/^0*(\d+)$/)
-      if (!lv) return null
-      const n = parseInt(lv[1], 10)
-      return Number.isFinite(n) ? numberedFloor(n) : null
+      const proper = properFloor(name)
+      if (proper) return adopt(proper)
+      const alias = aliasFloor(name, savedStoreyFloors())
+      if (!alias) return null
+      return adopt(alias, name)
     }
-    const storeyCache = new WeakMap<object, Promise<{ localId: number; floor: Floor; elevation: number }[]>>()
+    let storeyGen = 0
+    const storeyCache = new WeakMap<object, { gen: number; job: Promise<{ localId: number; floor: Floor; elevation: number }[]> }>()
+    const storeyOpen = new WeakMap<object, boolean>()
+    const storeyNames = new Map<string, string>()
+    const rememberStorey = (raw: string) => {
+      const shown = raw.trim()
+      if (!shown || isJunkStorey(shown)) return
+      const key = shown.toUpperCase()
+      if (!storeyNames.has(key)) storeyNames.set(key, shown)
+    }
     const readStoreys = async (model: any) => {
       const cached = storeyCache.get(model)
-      if (cached) return cached
+      if (cached && cached.gen === storeyGen) return cached.job
+      const gen = storeyGen
       const job = readStoreysNow(model)
-      storeyCache.set(model, job)
+      storeyCache.set(model, { gen, job })
       return job
     }
     const readStoreysNow = async (model: any) => {
       if (typeof model.getItemsOfCategories !== 'function') return [] as { localId: number; floor: Floor; elevation: number }[]
       const cats = await model.getItemsOfCategories([/IFCBUILDINGSTOREY/i])
       const ids = Object.values(cats || {}).flat() as number[]
-      if (!ids.length) return []
+      if (!ids.length) {
+        storeyOpen.set(model, false)
+        return []
+      }
       const rows = typeof model.getItemsData === 'function' ? await model.getItemsData(ids) : []
       const out: { localId: number; floor: Floor; elevation: number }[] = []
+      let unresolved = 0
       ids.forEach((localId, i) => {
-        const floor = floorKey(attrText(rows[i], 'Name') || attrText(rows[i], 'LongName'))
+        const raw = attrText(rows[i], 'Name') || attrText(rows[i], 'LongName')
+        rememberStorey(raw)
+        const floor = floorKey(raw)
+        if (!floor) {
+          if (raw.trim() && !isJunkStorey(raw)) unresolved++
+          return
+        }
         const elevation = parseFloat(attrText(rows[i], 'Elevation'))
-        if (floor && Number.isFinite(elevation)) out.push({ localId, floor, elevation })
+        if (Number.isFinite(elevation)) out.push({ localId, floor, elevation })
       })
+      storeyOpen.set(model, unresolved > 0)
       return out
     }
     /* BIMvision shows an element on the storey that contains it. A wall on
@@ -1167,7 +1187,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     }
     const indexModel = (model: any) => {
       const pending = floorJobs.get(model)
-      if (pending) return pending
+      if (pending && pending.gen === floorGen) return pending.job
+      const gen = floorGen
       const job = (async () => {
         const geom: number[] = typeof model.getItemsIdsWithGeometry === 'function' ? await model.getItemsIdsWithGeometry() : []
         const boxes: THREE.Box3[] = geom.length && typeof model.getBoxes === 'function' ? await model.getBoxes(geom) : []
@@ -1269,14 +1290,17 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
             }
           }
         } catch { /* plain floor filter */ }
-        return { geom, byFloor, ceilings, hvac, ground }
+        return { geom, byFloor, ceilings, hvac, ground, open: storeyOpen.get(model) === true }
       })().catch((err) => { floorJobs.delete(model); throw err })
-      floorJobs.set(model, job)
+      floorJobs.set(model, { gen, job })
       return job
     }
     const refreshLevels = async () => {
       const byId = new Map<string, Floor>()
       for (const model of engine.fragments?.models?.list?.values() ?? []) {
+        try {
+          for (const s of await readStoreys(model)) byId.set(s.floor.id, s.floor)
+        } catch { /* model not ready */ }
         let entry: LevelIndex = { geom: [], byFloor: new Map(), ceilings: new Set(), hvac: new Map() }
         try { entry = await indexModel(model) } catch { /* model not ready */ }
         for (const id of entry.byFloor.keys()) {
@@ -1654,18 +1678,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const at = planes.indexOf(heatClip)
       if (at >= 0) planes.splice(at, 1)
     }
-    /* Two colours per category so the low end and the high end stay distinct.
-       The same pairs are in analytics.js heatStops. */
+    /* Usual pairs. A saved measure replaces these. The same pairs are in heat-spec.js. */
     const HEAT_STOPS: Record<string, [number, number]> = {
       temp: [0x5B8DEF, 0xD61F1F],
       hum: [0xE6C35C, 0x0E7C74],
       comfort: [0x6BCB77, 0xC45C26],
       energy: [0x6BCB77, 0xD61F1F],
     }
-    /* Empty blue, busy amber, full red. Same three stops as the medical twin. */
-    const occBlue = new THREE.Color(0x60a5fa)
-    const occAmber = new THREE.Color(0xfbbf24)
-    const occRed = new THREE.Color(0xef4444)
     const heatT = (mode: string, v: number | null) => {
       if (v == null || !isFinite(v)) return null
       const t = mode === 'comfort' ? (v - 600) / 600 : mode === 'hum' ? (v - 40) / 40 : (v - 21) / 4
@@ -2309,9 +2328,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       own: { x: number; y: number; z: number; t: number; hx: number; hy: number; hz: number },
       samples: { x: number; z: number; t: number }[],
       sigma: number,
-      low: THREE.Color,
-      high: THREE.Color,
-      occRamp = false,
+      colors: THREE.Color[],
+      flat: boolean,
     ) => {
       const g = subdivideHeat(geom, Math.max(sigma * 0.45, 0.4))
       const pos = g.getAttribute('position') as THREE.BufferAttribute
@@ -2324,31 +2342,45 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         pos.setZ(i, own.z + (pos.getZ(i) - own.z) * sz)
       }
       pos.needsUpdate = true
-      const colors = new Float32Array(pos.count * 4)
+      const painted = new Float32Array(pos.count * 4)
       const tmp = new THREE.Color()
+      const tint = (t: number) => {
+        const x = Math.max(0, Math.min(1, t))
+        if (colors.length < 2) {
+          tmp.copy(colors[0] || new THREE.Color(HEAT_STOPS.temp[0]))
+          return
+        }
+        if (flat) {
+          const i = Math.round(x * (colors.length - 1))
+          tmp.copy(colors[Math.max(0, Math.min(colors.length - 1, i))])
+          return
+        }
+        const scaled = x * (colors.length - 1)
+        const i = Math.min(colors.length - 2, Math.floor(scaled))
+        tmp.copy(colors[i]).lerp(colors[i + 1], scaled - i)
+      }
       const sigma2 = 2 * sigma * sigma
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i)
-        let wsum = 0, tsum = 0
-        for (const s of samples) {
-          const d2 = (x - s.x) ** 2 + (z - s.z) ** 2
-          const w = Math.exp(-d2 / sigma2)
-          wsum += w
-          tsum += w * s.t
+        let t = own.t
+        if (!flat) {
+          const x = pos.getX(i), z = pos.getZ(i)
+          let wsum = 0, tsum = 0
+          for (const s of samples) {
+            const d2 = (x - s.x) ** 2 + (z - s.z) ** 2
+            const w = Math.exp(-d2 / sigma2)
+            wsum += w
+            tsum += w * s.t
+          }
+          t = wsum > 0 ? tsum / wsum : own.t
         }
-        const t = wsum > 0 ? tsum / wsum : own.t
-        if (occRamp) {
-          const a = t < 0.5 ? occBlue : occAmber
-          const b = t < 0.5 ? occAmber : occRed
-          tmp.copy(a).lerp(b, t < 0.5 ? t * 2 : (t - 0.5) * 2)
-        } else tmp.copy(low).lerp(high, t)
+        tint(t)
         const o = i * 4
-        colors[o] = tmp.r
-        colors[o + 1] = tmp.g
-        colors[o + 2] = tmp.b
-        colors[o + 3] = 0.55
+        painted[o] = tmp.r
+        painted[o + 1] = tmp.g
+        painted[o + 2] = tmp.b
+        painted[o + 3] = 0.55
       }
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 4))
+      g.setAttribute('color', new THREE.BufferAttribute(painted, 4))
       g.computeBoundingBox()
       g.computeBoundingSphere()
       const mesh = new THREE.Mesh(g, heatRoomMat())
@@ -2393,27 +2425,52 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         return saved + '|r' + (h >>> 0).toString(16) + '.' + rooms.length
       }
       const jobs: { bimId: string; t: number }[] = []
-      let eMin = Infinity, eMax = -Infinity
-      if (md === 'energy') {
+      const spec = (window as any).EKO_HEAT_SPEC?.measure?.(md) as { method?: string; low?: number; high?: number; colors?: string[] } | undefined
+      const fallbackHex: Record<string, string[]> = {
+        temp: ['#5B8DEF', '#D61F1F'], hum: ['#E6C35C', '#0E7C74'], comfort: ['#6BCB77', '#C45C26'],
+        energy: ['#6BCB77', '#D61F1F'], occ: ['#60a5fa', '#fbbf24', '#ef4444'],
+      }
+      const picked = spec && Array.isArray(spec.colors) ? spec.colors.filter(c => /^#[0-9a-fA-F]{6}$/.test(c)) : []
+      const colorHex = picked.length >= 2 ? picked : (fallbackHex[md] || fallbackHex.temp)
+      const heatColors = colorHex.map(h => new THREE.Color(h))
+      const method = spec ? (spec.method === 'rank' ? 'rank' : 'scale') : (md === 'energy' ? 'rank' : 'scale')
+      const flat = method === 'rank' && heatColors.length >= 3
+      const rawOf = (z: { co2?: number | null; rh?: number | null; kwh?: number | null; tempC?: number | null }) =>
+        md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+      const rankVals: number[] = []
+      if (method === 'rank') {
         for (const z of zones || []) {
-          const v = Number(z.kwh)
-          if (isFinite(v)) { eMin = Math.min(eMin, v); eMax = Math.max(eMax, v) }
+          const n = Number(rawOf(z))
+          if (isFinite(n)) rankVals.push(n)
         }
+      }
+      const tintT = (n: number) => {
+        if (!spec && md !== 'energy') return heatT(md, n)
+        if (method === 'rank') {
+          const rank = (window as any).EKO_HEAT_SPEC
+          if (flat && rank?.orderRank) return rank.orderRank(n, rankVals) as number
+          if (rank?.spanRank) return Math.max(0, Math.min(1, rank.spanRank(n, rankVals) as number))
+          const mn = Math.min(...rankVals), mx = Math.max(...rankVals)
+          return mx > mn ? (n - mn) / (mx - mn) : 1
+        }
+        const ends: Record<string, [number, number]> = { temp: [21, 25], comfort: [600, 1200], hum: [40, 80] }
+        const d = ends[md] || [21, 25]
+        const lowN = spec && Number.isFinite(Number(spec.low)) ? Number(spec.low) : d[0]
+        const highN = spec && Number.isFinite(Number(spec.high)) ? Number(spec.high) : d[1]
+        return Math.max(0, Math.min(1, (n - lowN) / ((highN - lowN) || 1)))
       }
       for (const z of zones || []) {
         if (md === 'occ') {
           for (const bimId of idsOf(z)) jobs.push({ bimId, t: 0 })
           continue
         }
-        const raw = md === 'comfort' ? z.co2 : md === 'hum' ? z.rh : md === 'energy' ? z.kwh : z.tempC
+        const raw = rawOf(z)
         const n = raw == null ? null : Number(raw)
-        const t = md === 'energy'
-          ? (n == null || !isFinite(n) ? null : (eMax > eMin ? (n - eMin) / (eMax - eMin) : 1))
-          : heatT(md, n)
+        const t = n == null || !isFinite(n) ? null : tintT(n)
         if (t == null) continue
         for (const bimId of idsOf(z)) jobs.push({ bimId, t })
       }
-      const valueSig = (inside ? 'in|' : 'out|') + md + '|' + (md === 'occ' ? 'p' + occPeople() + '|' + levelSig() + '|' + walkSig() + '|' : '') + jobs.map(j => `${j.bimId}:${round1(j.t)}`).join(';')
+      const valueSig = (inside ? 'in|' : 'out|') + md + '|' + colorHex.join(',') + (flat ? '|flat|' : '|blend|') + (md === 'occ' ? 'p' + occPeople() + '|' + levelSig() + '|' + walkSig() + '|' : '') + jobs.map(j => `${j.bimId}:${flat ? j.t.toFixed(3) : round1(j.t)}`).join(';')
       // The zones the dashboard counts people in, keyed as it keys them
       const crowdZones = md === 'occ'
         ? (zones || []).filter(z => z.bimId || z.gid || (z.bimIds && z.bimIds.length))
@@ -2460,9 +2517,6 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         if (wake) wake.needsUpdate = true
         return
       }
-      const stops = HEAT_STOPS[md] || HEAT_STOPS.temp
-      const low = new THREE.Color(stops[0])
-      const high = new THREE.Color(stops[1])
       /* Batches yield to the page, not to a drawn frame: without a GPU one frame takes seconds and would set the pace */
       const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0))
       let batchFrom = performance.now()
@@ -2536,7 +2590,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           for (const room of samples) {
             if (seq !== heatSeq) return
             for (const geom of room.geoms) {
-              const mesh = paintRoom(geom, room, graded, sigma, low, high)
+              const mesh = paintRoom(geom, room, graded, sigma, heatColors, flat)
               mesh.visible = true
               root.add(mesh)
               heatSheets.push(mesh)
@@ -3016,6 +3070,23 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       listMapped: () => links().list.map(m => ({ id: m.equip, bimId: m.guid })),
       spaceLinks: () => indexSpaceLinks(useProjectStore.getState().currentProject?.assetLinks),
       listLevels: () => levels.map(l => ({ id: l.id, name: l.name, rank: l.rank })),
+      listStoreys: () => [...storeyNames.values()],
+      rebuildFloors: async () => {
+        storeyGen++
+        floorGen++
+        floorCatalog.clear()
+        floorSamples.clear()
+        floorRooms.clear()
+        guidFloor.clear()
+        storeyNames.clear()
+        dropHeatSheets()
+        heatSig = ''
+        lastLevelId = null
+        await refreshLevels()
+        const level = (window as any).EKO?.state?.dock?.level as string | undefined
+        if (level) await isolateLevel(level, true)
+        if (spaceHeatActive && heatReq) await applySpaceHeat(heatReq.zones, heatReq.mode)
+      },
       /* The toolbar name for a storey string: "Level 1" and "LEVEL 1" are both First floor. */
       floorOf: (raw: string) => {
         const text = String(raw || '').trim()
@@ -3418,10 +3489,19 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       fin.meterNames = meterEquipNames(s)
     }
     try { (window as any).EKO_HEAT?.relink?.() } catch { /* the next data tick rebuilds the zones */ }
-    try { (window as any).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
-    const prev = savedSettings.current
+    const eko = (window as any).EKO
+    const prev = savedSettings.current as { heatmap?: { style?: string; storeyFloors?: unknown } } | undefined
     const next = currentProject.apiSettings
     savedSettings.current = next
+    const prevFloors = JSON.stringify(prev?.heatmap?.storeyFloors ?? null)
+    const nextFloors = JSON.stringify(next?.heatmap?.storeyFloors ?? null)
+    if (prev !== undefined && prevFloors !== nextFloors) {
+      try { void (window as any).EKO_HOST_ENGINE?.rebuildFloors?.() } catch { /* the next model load reads the names */ }
+    }
+    const savedStyle = next?.heatmap?.style
+    const heatStyle = savedStyle === 'default' || savedStyle === 'minimal' || savedStyle === 'xray' || savedStyle === 'studio' ? savedStyle : 'studio'
+    if (prev !== undefined && prev.heatmap?.style !== savedStyle && eko?.state?.pageId === 'heatmap' && eko.state.dock) eko.state.dock.style = heatStyle
+    try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     const page = (window as any).EKO?.state?.pageId
     /* Save Settings while Overview is open must not keep the heatmap camera. */
     if (prev !== undefined && prev !== next && page && page !== 'heatmap') {
