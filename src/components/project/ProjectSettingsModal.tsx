@@ -509,7 +509,7 @@ function HeatmapPane({
         />
         Cut the ceiling
       </label>
-      <p className="ds-hint">See through fades the walls so the colour shows. Cut the ceiling takes the roof off. Save Settings while the heatmap is open.</p>
+      <p className="ds-hint">See through draws the room colour through the walls. The other models stay as they are. Cut the ceiling takes the roof off. Save Settings while the heatmap is open.</p>
 
       <h3 className="ds-section-title">Floor</h3>
       <select
@@ -527,7 +527,7 @@ function HeatmapPane({
       <StoreyNames heat={current} storeys={storeys} onChange={onChange} />
 
       <h3 className="ds-section-title" style={{ marginTop: 8 }}>Fade</h3>
-      <p className="ds-hint">Ticked models stay light so the colour shows through. See through the walls fades the whole building, except site, landscape, and spaces. The solidity below applies to both.</p>
+      <p className="ds-hint">Ticked models stay light so the colour shows through.</p>
       {models.length ? models.map(name => (
         <label key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, fontSize: 13 }}>
           <input type="checkbox" checked={namedFade && faded.has(name)} onChange={() => toggleModel(name)} />

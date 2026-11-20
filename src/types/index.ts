@@ -336,7 +336,7 @@ export interface HeatmapSetup {
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
-  /** Fade the building while the heatmap is open, so the colour inside the rooms shows through the walls. Absent is off. */
+  /** Draw the room colour through the walls. The other models stay as they are. Absent is off. */
   seeThrough?: boolean
   /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */
   cutCeiling?: boolean

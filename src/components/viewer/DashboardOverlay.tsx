@@ -681,6 +681,11 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           const savedSee = seeThrough.map(g => g.visible)
           seeThrough.forEach(g => { g.visible = false })
           try {
+            /* See through keeps the picture as it was drawn and lays the room colour on it. */
+            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true && heatModeNow !== 'occ') {
+              renderer.clearDepth()
+              renderer.render(overlay, camera)
+            } else {
             /* The rooms being coloured do not cover their own colour */
             heatRoots.forEach((_root, model) => {
               const obj = model?.object
@@ -713,6 +718,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
             renderer.clearDepth()
             renderer.render(scene, camera)
             renderer.render(overlay, camera)
+            }
           } finally {
             scene.overrideMaterial = prevOverride
             scene.background = prevBackground
@@ -2688,21 +2694,15 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       try { (window as { EKO?: { set?: (patch: object) => void } }).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     })
 
-    /* While the heatmap is open, ticked files stay light. See through fades the building the same way.
-       Site, landscape, and spaces stay solid. Glass that is already fainter is left as it is. */
+    /* While the heatmap is open, only the models the project ticked stay light.
+       Nothing fades until a file is named. Glass that is already fainter is left as it is. */
     const heatFadeOf = () => {
       const heat = useProjectStore.getState().currentProject?.apiSettings?.heatmap
       const names = Array.isArray(heat?.fadeModels) ? heat.fadeModels : []
       const amount = typeof heat?.fadeAmount === 'number' ? Math.min(0.8, Math.max(0.15, heat.fadeAmount)) : 0.35
-      return { names, amount, seeThrough: heat?.seeThrough === true, cutCeiling: heat?.cutCeiling === true }
+      return { names, amount, cutCeiling: heat?.cutCeiling === true }
     }
-    const modelFades = (rec: { modelId: string; originalFileName?: string }) => {
-      const look = heatFadeOf()
-      if (look.names.includes(rec.originalFileName || '')) return true
-      if (!look.seeThrough) return false
-      const group = classifyLoaded({ modelId: rec.modelId, originalFileName: rec.originalFileName || '' }).group
-      return group !== 'spaces' && group !== 'site' && group !== 'land'
-    }
+    const modelFades = (fileName: string) => heatFadeOf().names.includes(fileName)
     let archFadeOn = false
     const modelObject = (rec: { modelId: string; type?: string }) => {
       const fragList = engine.fragments?.models?.list
@@ -2779,7 +2779,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       archFadeOn = on
       const amount = heatFadeOf().amount
       for (const rec of useModelStore.getState().models) {
-        const fadeThis = on && modelFades(rec)
+        const fadeThis = on && modelFades(rec.originalFileName || '')
         const root = modelObject(rec)
         if (!root) continue
         root.traverse((obj: any) => {
