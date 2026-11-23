@@ -35,6 +35,7 @@ import { RENDER_DEFAULTS, studioAdjustOf, type RenderSettings, type ToneMappingI
 import { applyStudioAdjust, DASHBOARD_DARK_SKY, getTemplateScene, type TemplateScene } from '../constants/viewTemplates'
 import { paintStudioModel } from '../constants/studioPalette'
 import { azimuthDragSign } from './cameraUtils'
+import type { ProjectNavigation } from '@/types'
 import { enableOrbitOverPoles } from './orbitOverPoles'
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { N8AOPass } from 'n8ao'
@@ -57,6 +58,8 @@ export interface FragmentsEngine {
   setLightingParams: (params: RenderSettings) => void
   /** Dark backdrop for every style. On only while the dashboard is open in dark mode. */
   setDashboardDark: (on: boolean) => void
+  /** The project's camera tuning; undefined puts the defaults back */
+  setNavigation: (nav?: ProjectNavigation) => void
 }
 
 export async function initFragmentsEngine(
@@ -100,6 +103,8 @@ export async function initFragmentsEngine(
   let inLoop = false
   let rendererNeedsUpdate = false
   let runLoop: () => void = () => {}
+  /** Set once the camera tuning below exists; the loop can start before that */
+  let beforeFrame: () => void = () => {}
   let frameDirty = false
   let cameraChanged = false
   /** A frame was asked for by something other than the camera, so the sun shadow may be out of date. */
@@ -1948,6 +1953,7 @@ export async function initFragmentsEngine(
     if (!components.enabled || inLoop) return
     inLoop = true
     try {
+      beforeFrame()
       const timer = (components as unknown as { _timer: THREE.Timer })._timer
       timer.update()
       // A frame that took seconds would jump a camera transition to its end in one step, and camera-controls then never reports 'rest'
@@ -1985,6 +1991,57 @@ export async function initFragmentsEngine(
 
   const fragments = new FRAGS.FragmentsModels()
 
+  // Per-project camera tuning (ProjectMeta.navigation). The defaults are the speeds set where the camera is created.
+  const NEAR_MIN = 0.1
+  let orbitSpeed = 1
+  let distanceNear = false
+  const nearBox = new THREE.Box3()
+  /**
+   * With distanceNearPlane, the near plane is 1/200 of the view distance (depth precision at site range),
+   * but never more than half the gap between the eye and the loaded models' full boxes, so no geometry
+   * near the eye can be cut. Inside a model's box it is NEAR_MIN, as before. Run before every frame, so a
+   * model moved in the Model Position panel or loaded with a saved placement is measured where it now is.
+   */
+  const fitNearPlane = () => {
+    const cam = world.camera.three
+    if (!(cam instanceof THREE.PerspectiveCamera)) return
+    let near = NEAR_MIN
+    if (distanceNear) {
+      nearBox.makeEmpty()
+      for (const model of fragments.models.list.values()) {
+        try {
+          // A placement set since the last draw is not in matrixWorld yet; this object only, not its tiles
+          model.object.updateWorldMatrix(true, false)
+          nearBox.union(model.box)
+        } catch { /* disposed meanwhile */ }
+      }
+      for (const child of world.scene.three.children) {
+        const id = child.userData?.modelId
+        if (id && !fragments.models.list.has(id)) nearBox.expandByObject(child)
+      }
+      const clear = nearBox.isEmpty() ? 0 : nearBox.distanceToPoint(cam.position)
+      near = Math.max(NEAR_MIN, Math.min(world.camera.controls.distance / 200, clear / 2))
+    }
+    if (Math.abs(cam.near - near) > near * 0.01) {
+      cam.near = near
+      cam.updateProjectionMatrix()
+    }
+  }
+  /** A missing, zero, negative or absurd multiplier from a hand-edited project.json keeps the default */
+  const speedFactor = (v: unknown) => (typeof v === 'number' && v > 0 && v <= 4 ? v : 1)
+  const setNavigation = (nav?: ProjectNavigation) => {
+    const controls = world.camera.controls
+    orbitSpeed = speedFactor(nav?.orbit)
+    controls.azimuthRotateSpeed = Math.sign(controls.azimuthRotateSpeed || 1) * orbitSpeed
+    controls.polarRotateSpeed = orbitSpeed
+    controls.truckSpeed = 2 * speedFactor(nav?.pan)
+    controls.dollySpeed = 2 * speedFactor(nav?.zoom)
+    distanceNear = nav?.distanceNearPlane === true
+    fitNearPlane()
+    requestFrame()
+  }
+  beforeFrame = fitNearPlane
+
   // A sideways drag turns a plan view clockwise, wherever it is grabbed. Read when the drag starts and kept until release.
   let removeOrbitFollow = () => {}
   {
@@ -1993,13 +2050,12 @@ export async function initFragmentsEngine(
       polarAngle: number
       _domElement?: HTMLElement
     }
-    const baseAzimuth = Math.abs(controls.azimuthRotateSpeed || 1)
     const doc = viewCanvas.ownerDocument
     // The dashboard wall binds the controls to its own layer, so the press is caught on the document
     const onPointerDown = (e: PointerEvent) => {
       const el = controls._domElement || viewCanvas
       if (e.button !== 0 || !(e.target instanceof Node) || !el.contains(e.target)) return
-      controls.azimuthRotateSpeed = azimuthDragSign(controls.polarAngle) * baseAzimuth
+      controls.azimuthRotateSpeed = azimuthDragSign(controls.polarAngle) * orbitSpeed
     }
     doc.addEventListener('pointerdown', onPointerDown, { capture: true })
     const restorePoles = enableOrbitOverPoles(world.camera.controls, world.camera.three)
@@ -2014,6 +2070,7 @@ export async function initFragmentsEngine(
     // both redraw and keep the next tick.
     cameraChanged = true
     cameraChangedAt = performance.now()
+    fitNearPlane()
     void fragments.update()
     inCameraRequest = true
     requestFrame()
@@ -2258,5 +2315,5 @@ export async function initFragmentsEngine(
   // Everything a template reads is built now
   if (RENDER_DEFAULTS.templateId !== 'default') setLightingParams(RENDER_DEFAULTS)
 
-  return { fragments, world, components, dispose, setLightingParams, setDashboardDark }
+  return { fragments, world, components, dispose, setLightingParams, setDashboardDark, setNavigation }
 }

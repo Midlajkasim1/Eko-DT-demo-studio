@@ -205,6 +205,15 @@ export interface MapAsset {
 export type ProjectRenderSettings =
   Partial<RenderSettings> & Pick<RenderSettings, 'realisticMode'>
 
+export interface ProjectNavigation {
+  /** Multipliers on the default orbit, pan and zoom speeds: 1 is unchanged, 0.75 is 25% slower */
+  orbit?: number
+  pan?: number
+  zoom?: number
+  /** The near plane follows the view distance, for sites seen from hundreds of metres. Off: a fixed 0.1 m. */
+  distanceNearPlane?: boolean
+}
+
 export interface ProjectMeta {
   version: number
   /** 2 once textures live in textures/ instead of inline data URLs. Emitted first
@@ -224,6 +233,8 @@ export interface ProjectMeta {
     rotation: number
   } | null
   camera?: ProjectCamera
+  /** Camera tuning for this project. Absent: the viewer defaults. */
+  navigation?: ProjectNavigation
   renderSettings?: ProjectRenderSettings
   isFinProject?: boolean
   apiSettings?: ProjectApiSettings
