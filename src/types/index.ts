@@ -212,6 +212,8 @@ export interface ProjectNavigation {
   zoom?: number
   /** The near plane follows the view distance, for sites seen from hundreds of metres. Off: a fixed 0.1 m. */
   distanceNearPlane?: boolean
+  /** Wheel zoom sized on the surface under the cursor, finer up close. Off: camera-controls' own step. */
+  adaptiveZoom?: boolean
 }
 
 export interface ProjectMeta {
