@@ -219,7 +219,7 @@ function StoreyNames({
   return (
     <>
       <h3 className="ds-section-title" style={{ marginTop: 8 }}>Storey names</h3>
-      <p className="ds-hint">When a storey is not called Ground or Level 1, say which floor it is. The level list shows the model's name beside it, such as Ground floor (FPL). Nothing saved keeps FPL as the ground floor. A saved list replaces that.</p>
+      <p className="ds-hint">When a storey is not called Ground or Level 1, say which floor it is. The level list keeps the floor name, such as Ground floor. Nothing saved keeps FPL as the ground floor. A saved list replaces that.</p>
       {rows.map((row, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>
           <input
@@ -462,7 +462,7 @@ function HeatmapPane({
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>View</h3>
       <div className="al-filters" style={{ marginBottom: 12 }}>
         <button type="button" className={`ds-toggle-btn ${current.camera !== 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'top' })}>Top view</button>
-        <button type="button" className={`ds-toggle-btn ${current.camera === 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'inside', insideWalls: true })}>Inside the floor</button>
+        <button type="button" className={`ds-toggle-btn ${current.camera === 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'inside' })}>Inside the floor</button>
       </div>
       <div className="al-filters" style={{ marginBottom: 8 }}>
         <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
@@ -478,16 +478,38 @@ function HeatmapPane({
           }}>Use the automatic top view</button>
         )}
       </div>
-      <p className="ds-hint">The heatmap opens on the saved top view.</p>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0 16px', fontSize: 13 }}>
+      <p className="ds-hint">The heatmap opens on the saved top view. The colour is already inside the rooms.</p>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
         <input
           type="checkbox"
-          checked={!!current.insideWalls || current.camera === 'inside'}
-          disabled={current.camera === 'inside'}
-          onChange={e => patch({ insideWalls: e.target.checked })}
+          checked={current.seeThrough === true}
+          onChange={e => {
+            if (e.target.checked) patch({ seeThrough: true })
+            else {
+              const next = { ...current }
+              delete next.seeThrough
+              onChange(next)
+            }
+          }}
         />
-        Colour inside the room, under the ceiling
+        See through the walls
       </label>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0 4px', fontSize: 13 }}>
+        <input
+          type="checkbox"
+          checked={current.cutCeiling === true}
+          onChange={e => {
+            if (e.target.checked) patch({ cutCeiling: true })
+            else {
+              const next = { ...current }
+              delete next.cutCeiling
+              onChange(next)
+            }
+          }}
+        />
+        Cut the ceiling
+      </label>
+      <p className="ds-hint">See through draws the room colour through the walls. The other models stay as they are. Cut the ceiling takes the roof off. Save Settings while the heatmap is open.</p>
 
       <h3 className="ds-section-title">Floor</h3>
       <select
@@ -495,7 +517,7 @@ function HeatmapPane({
         onChange={e => patch({ floor: e.target.value || undefined })}
         style={{ marginBottom: 16, padding: '6px 10px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
       >
-        <option value="">{floors.find(f => f.id === 'Ground floor')?.name || 'Ground floor'}</option>
+        <option value="">Ground floor</option>
         <option value="ALL">All floors</option>
         {floors.filter(f => f.id && f.id !== 'Ground floor').map(f => (
           <option key={f.id} value={f.id}>{f.name || f.id}</option>

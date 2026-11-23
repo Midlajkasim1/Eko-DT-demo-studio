@@ -40,7 +40,7 @@ import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/f
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
 import { isJunkStorey } from '@/lib/modelTree'
-import { aliasFloor, floorCaption, properFloor } from '@/lib/storeyFloors'
+import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
 interface DashboardOverlayProps {
   visible: boolean
@@ -681,6 +681,11 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           const savedSee = seeThrough.map(g => g.visible)
           seeThrough.forEach(g => { g.visible = false })
           try {
+            /* See through keeps the picture as it was drawn and lays the room colour on it. */
+            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true && heatModeNow !== 'occ') {
+              renderer.clearDepth()
+              renderer.render(overlay, camera)
+            } else {
             /* The rooms being coloured do not cover their own colour */
             heatRoots.forEach((_root, model) => {
               const obj = model?.object
@@ -713,6 +718,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
             renderer.clearDepth()
             renderer.render(scene, camera)
             renderer.render(overlay, camera)
+            }
           } finally {
             scene.overrideMaterial = prevOverride
             scene.background = prevBackground
@@ -1069,17 +1075,14 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       return raw == null || raw === '' ? '' : String(raw)
     }
     const savedStoreyFloors = () => useProjectStore.getState().currentProject?.apiSettings?.heatmap?.storeyFloors
-    const adopt = (spec: { id: string; name: string; rank: number }, modelName?: string): Floor => {
+    const adopt = (spec: { id: string; name: string; rank: number }): Floor => {
       let floor = floorCatalog.get(spec.id)
       if (!floor) {
         floor = { id: spec.id, name: spec.name, rank: spec.rank, model: [] }
         floorCatalog.set(spec.id, floor)
+      } else if (floor.name !== spec.name) {
+        floor.name = spec.name
       }
-      if (modelName) {
-        const shown = modelName.trim()
-        if (shown && !floor.model.some(n => n.toUpperCase() === shown.toUpperCase())) floor.model.push(shown)
-      }
-      floor.name = floorCaption(floor.id, floor.model)
       return floor
     }
     const floorKey = (raw: string): Floor | null => {
@@ -1088,8 +1091,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const proper = properFloor(name)
       if (proper) return adopt(proper)
       const alias = aliasFloor(name, savedStoreyFloors())
-      if (!alias) return null
-      return adopt(alias, name)
+      return alias ? adopt(alias) : null
     }
     let storeyGen = 0
     const storeyCache = new WeakMap<object, { gen: number; job: Promise<{ localId: number; floor: Floor; elevation: number }[]> }>()
@@ -1669,7 +1671,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const heat = useProjectStore.getState().currentProject?.apiSettings?.heatmap
       return !!(heat && (heat.insideWalls || heat.camera === 'inside'))
     }
-    /* The heatmap does not cut the ceiling. A floor pick uses the Levels rule only. */
+    /* No clip plane. Cut the ceiling hides the roof elements instead. */
     const heatClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
     const syncHeatClip = () => {
       const renderer = engine.world?.renderer?.three as THREE.WebGLRenderer | undefined
@@ -2692,13 +2694,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       try { (window as { EKO?: { set?: (patch: object) => void } }).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     })
 
-    /* While the heatmap is up, only the models the project ticked stay light.
+    /* While the heatmap is open, only the models the project ticked stay light.
        Nothing fades until a file is named. Glass that is already fainter is left as it is. */
     const heatFadeOf = () => {
       const heat = useProjectStore.getState().currentProject?.apiSettings?.heatmap
       const names = Array.isArray(heat?.fadeModels) ? heat.fadeModels : []
       const amount = typeof heat?.fadeAmount === 'number' ? Math.min(0.8, Math.max(0.15, heat.fadeAmount)) : 0.35
-      return { names, amount }
+      return { names, amount, cutCeiling: heat?.cutCeiling === true }
     }
     const modelFades = (fileName: string) => heatFadeOf().names.includes(fileName)
     let archFadeOn = false
@@ -2719,6 +2721,59 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     const wakeView = () => {
       const renderer = engine.world?.renderer as { needsUpdate?: boolean } | undefined
       if (renderer) renderer.needsUpdate = true
+    }
+    /* Roofs and ceilings, kept apart from the floor filter so an open model can still lose its lid. */
+    const ceilingCache = new WeakMap<object, number[]>()
+    const ceilingIdsOf = async (model: any): Promise<number[]> => {
+      const hit = ceilingCache.get(model)
+      if (hit) return hit
+      if (typeof model.getItemsOfCategories !== 'function') return []
+      try {
+        const geom = typeof model.getItemsIdsWithGeometry === 'function'
+          ? new Set<number>(await model.getItemsIdsWithGeometry())
+          : null
+        const idsOf = (found: any) => {
+          const ids = Object.values(found || {}).flat() as number[]
+          return geom ? ids.filter(id => geom.has(id)) : ids
+        }
+        const out = new Set<number>(idsOf(await model.getItemsOfCategories([/^IFCROOF$/i])))
+        const coverings = idsOf(await model.getItemsOfCategories([/^IFCCOVERING$/i]))
+        const slabs = idsOf(await model.getItemsOfCategories([/^IFCSLAB$/i]))
+        const ask = [...coverings, ...slabs]
+        if (ask.length && typeof model.getItemsData === 'function') {
+          const coveringSet = new Set(coverings)
+          const rows = await model.getItemsData(ask, {
+            attributesDefault: false, attributes: ['PredefinedType'], relationsDefault: { attributes: false, relations: false },
+          })
+          ask.forEach((id, i) => {
+            const kind = attrText(rows[i], 'PredefinedType')
+            if (coveringSet.has(id) ? isCeilingType(kind) : kind.replace(/\./g, '').trim().toUpperCase() === 'ROOF') out.add(id)
+          })
+        }
+        const ids = [...out]
+        if (ids.length) ceilingCache.set(model, ids)
+        return ids
+      } catch {
+        return []
+      }
+    }
+    const applyHeatCeiling = (on: boolean) => {
+      const cut = on && heatFadeOf().cutCeiling
+      for (const model of engine.fragments?.models?.list?.values() ?? []) {
+        const m = model as any
+        if (typeof m.setVisible !== 'function') continue
+        if (!cut) {
+          if (hiddenBy(m, 'ceiling').size) void setHidden(m, 'ceiling', [])
+          continue
+        }
+        void ceilingIdsOf(m).then(ids => {
+          if (!archFadeOn || !heatFadeOf().cutCeiling) {
+            if (hiddenBy(m, 'ceiling').size) void setHidden(m, 'ceiling', [])
+            return
+          }
+          void setHidden(m, 'ceiling', ids)
+        })
+      }
     }
     const fadeArch = (on: boolean) => {
       archFadeOn = on
@@ -2762,6 +2817,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           }
         })
       }
+      applyHeatCeiling(on)
       wakeView()
     }
 
@@ -3260,6 +3316,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (justLoaded && heatReq && (window as any).EKO?.state?.pageId === 'heatmap') {
         void applySpaceHeat(heatReq.zones, heatReq.mode)
       }
+      if ((modelsChanged || justLoaded) && (window as any).EKO?.state?.pageId === 'heatmap') fadeArch(true)
     }, 3000)
     if (!useLoadingProgressStore.getState().sessionActive) {
       void resolveAllAssetPositions()
@@ -3498,11 +3555,16 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     if (prev !== undefined && prevFloors !== nextFloors) {
       try { void (window as any).EKO_HOST_ENGINE?.rebuildFloors?.() } catch { /* the next model load reads the names */ }
     }
+    const page = (window as any).EKO?.state?.pageId
     const savedStyle = next?.heatmap?.style
     const heatStyle = savedStyle === 'default' || savedStyle === 'minimal' || savedStyle === 'xray' || savedStyle === 'studio' ? savedStyle : 'studio'
-    if (prev !== undefined && prev.heatmap?.style !== savedStyle && eko?.state?.pageId === 'heatmap' && eko.state.dock) eko.state.dock.style = heatStyle
+    if (prev !== undefined && prev.heatmap?.style !== savedStyle && page === 'heatmap' && eko?.state?.dock) eko.state.dock.style = heatStyle
+    const prevHeat = JSON.stringify(prev?.heatmap ?? null)
+    const nextHeat = JSON.stringify(next?.heatmap ?? null)
+    if (prev !== undefined && prevHeat !== nextHeat && page === 'heatmap') {
+      try { (window as any).EKO_HOST_ENGINE?.fadeArch?.(true) } catch { /* the next heatmap open reads it */ }
+    }
     try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
-    const page = (window as any).EKO?.state?.pageId
     /* Save Settings while Overview is open must not keep the heatmap camera. */
     if (prev !== undefined && prev !== next && page && page !== 'heatmap') {
       try { (window as any).EKO?.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }

@@ -1237,14 +1237,14 @@ window.EKO_A = (function(){
     const sel = zones.find(z => z.nameEn === s.hmSel);
     const roomShaped = roomSel ? { ...roomSel, nameEn: roomSel.name, bimId: roomSel.guid, gid: roomSel.guid } : null;
     const selBody = roomShaped
-      ? `<div class="aprow"><dt>${esc(roomShaped.name)}</dt><dd>${esc(heatText(roomShaped, mode, [roomShaped]))}</dd></div>
-         <div class="aprow"><dt>${esc(E.t('hmRoomLevel'))}</dt><dd>${esc((toolbarFloor(roomSel.level) || {}).name || roomSel.level || E.t('hmNoLevel'))}</dd></div>
-         <div class="aprow"><dt>${esc(E.t('hmRoomSensor'))}</dt><dd>${esc(roomSel.sensor || '—')}</dd></div>`
+      ? `<div class="aprow"><dt>${esc(roomShaped.name)}</dt><dd>${esc(heatText(roomShaped, mode, zones))}</dd></div>
+         <div class="aprow"><dt>${esc(E.t('hmRoomLevel'))}</dt><dd>${esc((toolbarFloor(roomSel.level) || {}).name || roomSel.level || E.t('hmNoLevel'))}</dd></div>`
       : sel
       ? `<div class="aprow"><dt>${esc(zn(sel))}</dt><dd>${esc(heatText(sel, mode, zones))}</dd></div>`
       : `<p class="alempty">${esc(E.t(roomsOn ? 'hmRoomPick' : 'hmSelectedEmpty'))}</p>`;
     const specNow = heatSpec(mode);
-    const cap = roomsOn ? E.t('hmRoomCap') : mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : mode === 'energy' ? (specNow && specNow.window === 'hour' ? E.t('hmRankEnergyHour') : specNow && specNow.window === 'week' ? E.t('hmRankEnergyWeek') : specNow && specNow.window === 'month' ? E.t('hmRankEnergyMonth') : E.t('hmRankEnergyCap')) : E.t('hmRankTempCap');
+    const energySpan = (specNow && specNow.window) || (s.hmRange === 'week' || s.hmRange === 'month' ? s.hmRange : 'today');
+    const cap = mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : mode === 'energy' ? (energySpan === 'hour' ? E.t('hmRankEnergyHour') : energySpan === 'week' ? E.t('hmRankEnergyWeek') : energySpan === 'month' ? E.t('hmRankEnergyMonth') : E.t('hmRankEnergyCap')) : E.t('hmRankTempCap');
     const listSwitch = heatPanelMode() === 'both'
       ? `<span class="row gap2">${['sensors','rooms'].map(v => `<button class="hmseg" data-on="${(v==='rooms')===roomsOn}" data-act="hmList" data-v="${v}">${esc(E.t(v==='rooms'?'hmListRooms':'hmListSensors'))}</button>`).join('')}</span>`
       : '';
@@ -1258,7 +1258,7 @@ window.EKO_A = (function(){
     const kwhs = (d.zones || []).map(z => z.kwh).filter(v => v != null && isFinite(v));
     const siteKwh = kwhs.length ? kwhs.reduce((n, v) => n + v, 0) : ((E.data.metrics || {}).energyTodayKwh);
     const energyArgs = { t: (E.data.basis && E.data.basis.asOf) || '—', kwh: siteKwh == null ? '—' : fmt(siteKwh, 0) };
-    const energyKey = specNow && specNow.window === 'hour' ? 'hmEnergyHourFoot' : specNow && specNow.window === 'week' ? 'hmEnergyWeekFoot' : specNow && specNow.window === 'month' ? 'hmEnergyMonthFoot' : 'hmEnergyFoot';
+    const energyKey = energySpan === 'hour' ? 'hmEnergyHourFoot' : energySpan === 'week' ? 'hmEnergyWeekFoot' : energySpan === 'month' ? 'hmEnergyMonthFoot' : 'hmEnergyFoot';
     const foot = mode === 'occ'
       ? E.t('hmLegendOcc')
       : mode === 'comfort'
@@ -1295,6 +1295,7 @@ window.EKO_A = (function(){
     const boxes = document.querySelectorAll('.hmwin');
     if(!boxes.length) return;
     const d = E.data.heat || {}, s = E.state, mode = heatMode(s);
+    const zones = heatZones(d, s, mode);
     const groups = new Map(roomGroups(d.rooms || [], s).map(g => [g.key, g.rooms]));
     const rowH = 32;
     boxes.forEach(win => {
@@ -1308,15 +1309,14 @@ window.EKO_A = (function(){
       const from = Math.max(0, Math.floor(rel / rowH) - 6);
       const to = Math.min(n, Math.ceil((rel + viewH) / rowH) + 6);
       const slice = rooms.slice(from, to);
-      const sig = mode + ':' + (s.hmSel || '') + ':' + from + ':' + to + ':' + slice.map(r => heatText(r, mode, [r])).join(',');
+      const sig = mode + ':' + (s.hmSel || '') + ':' + from + ':' + to + ':' + slice.map(r => heatText(r, mode, zones)).join(',');
       if(win.dataset.sig === sig) return;
       win.dataset.sig = sig;
       win.innerHTML = slice.map((r, i) => {
         const shaped = { ...r, nameEn: r.name, bimId: r.guid, gid: r.guid };
-        const band = [shaped];
+        const band = zones.length ? zones : [shaped];
         return `<button class="hmrank hmroom" style="top:${(from + i) * rowH}px" data-on="${s.hmSel===r.guid}" data-act="hmSel" data-v="${esc(r.guid)}">
           <span class="grow taS">${esc(r.name)}</span>
-          ${r.sensor && r.sensor !== r.name ? `<span class="tMonoS cT3">${esc(r.sensor)}</span>` : ''}
           <span class="hmrbar"><span style="width:${heatBar(shaped, mode, band).toFixed(0)}%;background:${heatCell(mode, heatValue(shaped, mode, band), mode==='occ'?occOf(shaped, band).ratio:null, band)}"></span></span>
           <span class="tMonoS">${esc(heatText(shaped, mode, band))}</span></button>`;
       }).join('');
