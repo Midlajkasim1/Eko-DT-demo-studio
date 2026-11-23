@@ -14,6 +14,7 @@ from local_ai import constants as C  # noqa: E402
 from local_ai.docker_manager import DockerManager  # noqa: E402
 from local_ai.errors import PortConflict, SetupError  # noqa: E402
 from local_ai.logger import Reporter  # noqa: E402
+from fake_credentials import PASSWORD, proxy_url  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -131,11 +132,11 @@ class ContainerTests(Base):
 
     def test_the_model_machine_proxy_is_passed_on_but_never_logged(self):
         self.docker.ensure_volume()
-        self.docker.run_container(proxy_env={"HTTPS_PROXY": "http://user:pw@proxy.corp:8080", "NO_PROXY": "corp", "OTHER": "x"})
+        self.docker.run_container(proxy_env={"HTTPS_PROXY": proxy_url(), "NO_PROXY": "corp", "OTHER": "x"})
         args = self.engine.container["args"]
-        self.assertIn("HTTPS_PROXY=http://user:pw@proxy.corp:8080", args)
+        self.assertIn("HTTPS_PROXY=" + proxy_url(), args)
         self.assertNotIn("OTHER=x", args)
-        self.assertNotIn("pw", self.log_text())
+        self.assertNotIn(PASSWORD, self.log_text())
 
     def test_gpu_is_only_requested_when_asked(self):
         self.docker.ensure_volume()
