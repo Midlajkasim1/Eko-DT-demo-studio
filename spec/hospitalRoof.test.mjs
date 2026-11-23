@@ -47,7 +47,9 @@ test('protocol and port as configured are kept; a path, credentials, query or tr
   assert.equal(hospitalRoofUrl('https://192.0.2.10:8443'), 'https://192.0.2.10:8443' + CLIENT_ROUTE)
   assert.equal(hospitalRoofUrl('http://192.0.2.10:8080/'), 'http://192.0.2.10:8080' + CLIENT_ROUTE)
   assert.equal(hospitalRoofUrl('  https://192.0.2.10/finMobile/other?x=1#y  '), 'https://192.0.2.10' + CLIENT_ROUTE)
-  assert.equal(hospitalRoofUrl('https://user:secret@192.0.2.10'), 'https://192.0.2.10' + CLIENT_ROUTE, 'credentials in the address never reach the frame URL')
+  // test-only fake user and password, joined at run time so the source holds no credential-shaped URL
+  const withCredentials = 'https://' + ['test-user', 'fake-pw-for-tests'].join(':') + '@192.0.2.10'
+  assert.equal(hospitalRoofUrl(withCredentials), 'https://192.0.2.10' + CLIENT_ROUTE, 'credentials in the address never reach the frame URL')
   assert.equal(finServerOrigin('https://192.0.2.10:443'), 'https://192.0.2.10', 'a default port is not repeated')
 })
 

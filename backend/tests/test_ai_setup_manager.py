@@ -20,6 +20,7 @@ from local_ai.logger import Reporter  # noqa: E402
 from local_ai.ollama_manager import OllamaManager  # noqa: E402
 from local_ai.setup_manager import EXIT_FAILED, EXIT_READY, EXIT_RESTART, SetupManager, load_strategy  # noqa: E402
 from local_ai.setup_state import SetupState  # noqa: E402
+from fake_credentials import PASSWORD, proxy_url  # noqa: E402
 
 WIN = pd.PlatformInfo("windows", "x86_64", "11 (build 22631)", True)
 OLD_NATIVE = {"chat": {"enabled": True, "local_ai_enabled_by_setup": True, "provider": "ollama", "base_url": "http://127.0.0.1:11434", "model": C.MODEL, "timeout_s": 90},
@@ -90,11 +91,11 @@ class FirstLaunchTests(Base):
         self.assertTrue(backend_config_ok(merged["chat"]).ok)
 
     def test_the_log_records_the_system_and_the_steps_and_nothing_secret(self):
-        self.run_setup(env={"HOME": self.tmp.name, "HTTPS_PROXY": "http://user:topsecret@proxy:8080"})
+        self.run_setup(env={"HOME": self.tmp.name, "HTTPS_PROXY": proxy_url()})
         text = self.log_text()
         self.assertIn("windows 11 (build 22631) (x86_64)", text)
         self.assertIn("health: container engine: ok", text)
-        self.assertNotIn("topsecret", text)
+        self.assertNotIn(PASSWORD, text)
         self.assertIn("-e HTTPS_PROXY=<hidden>", text)
 
 

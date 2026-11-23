@@ -1,5 +1,5 @@
 import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
-import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
+import { boardKey, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 
@@ -173,12 +173,9 @@ export function boardKeyOptions(
 ): { live: string[]; history: string[]; standard: boolean; unverifiedStandard: boolean } {
   const standard = isStandardProject(projectId, finProjectName, schema)
   const unverifiedStandard = !standard && !!finProjectName && finProjectName === schema.standardProfile
-  const catalogLive = MAPPING_CATALOG.filter(e => e.block === 'live').map(e => e.key)
-  const catalogHistory = MAPPING_CATALOG.filter(e => e.block === 'history').map(e => e.key)
-  const join = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap(list => list ?? []))]
   return {
-    live: join(catalogLive, schema.finLivePoints, Object.keys(own.live ?? {})),
-    history: join(catalogHistory, schema.finEndpoints, Object.keys(own.history ?? {})),
+    live: mappingKeys('live', own.live, standard ? schema.finLivePoints ?? [] : undefined),
+    history: mappingKeys('history', own.history, standard ? schema.finEndpoints ?? [] : undefined),
     standard,
     unverifiedStandard,
   }

@@ -529,9 +529,9 @@ window.EKO_A = (function(){
     const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
     const boards = boardIds.map(id => pmus.find(u => u.id === id)).filter(Boolean);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
-    const kwhVals = pmus.map(u => Number(u.kwh)).filter(v => isFinite(v));
+    const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
     const maxKwh = kwhVals.length ? Math.max(...kwhVals) : 0;
-    const totKwh = kwhVals.reduce((s2, v) => s2 + v, 0);
+    const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
     const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.max(0, Math.round(Number(u.kwh) / maxKwh * 100)) : 0;
       return `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>

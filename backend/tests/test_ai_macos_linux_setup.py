@@ -21,6 +21,7 @@ from local_ai.logger import Reporter  # noqa: E402
 from local_ai.runner import Result  # noqa: E402
 from local_ai.setup_manager import Context  # noqa: E402
 from local_ai.setup_state import SetupState  # noqa: E402
+from fake_credentials import proxy_url  # noqa: E402
 
 GIB = 1024 ** 3
 ARM = pd.PlatformInfo("macos", "arm64", "14.5", True)
@@ -270,9 +271,9 @@ class LinuxTests(Base):
             self.assertNotIn(bad, joined.replace("unix:///var/run/docker.sock", ""))
 
     def test_a_proxy_is_passed_through_the_environment(self):
-        self.env["HTTPS_PROXY"] = "http://user:pw@proxy:8080"
+        self.env["HTTPS_PROXY"] = proxy_url()
         self.prepare()
-        self.assertEqual(self.linux.stdins[0][0], ["sudo", "env", "HTTPS_PROXY=http://user:pw@proxy:8080", "sh", "-s"])
+        self.assertEqual(self.linux.stdins[0][0], ["sudo", "env", "HTTPS_PROXY=" + proxy_url(), "sh", "-s"])
 
     def test_as_root_no_sudo_is_used(self):
         prefix = self.prepare(root=True)
