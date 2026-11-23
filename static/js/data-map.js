@@ -434,7 +434,8 @@
     var hist = (p && p.power_history) || {};
     return BOARDS.filter(function (b) { return (p && b.live in p) || b.his in hist; });
   }
-  var lastBoardKwh = {};
+  var liveBoardKwh = {};
+  var liveMeters = {};
 
   function summaryRow(site, key) {
     return (site.summary || []).find(function (r) { return r && r.key === key; });
@@ -1520,23 +1521,14 @@
           changed = true;
         }
       }
-      // a board's meter: the project's configured link, else Marsa Al Arab's own (PMU09 = MCC 1, ...)
+      // Anomalies tiles and measurements use live readings only; board history stays in the charts.
       if (boardMeterLinks) {
-        list.forEach(function (b, i) {
+        liveBoardKwh = {};
+        list.forEach(function (b) {
           if (!b.pmu) return;
-          var kwh = asNum(p[b.live]);
-          if (kwh == null && site.power.boards && site.power.boards[i]) kwh = asNum(site.power.boards[i][1]);
-          if (kwh != null) lastBoardKwh[meterKey(b.pmu)] = kwh;
+          liveBoardKwh[meterKey(b.pmu)] = asNum(p[b.live]);
         });
-      }
-      if (Array.isArray(site.power.pmus)) {
-        site.power.pmus.forEach(function (row) {
-          var link = row && (row.boardMeter || row.id);
-          if (row && lastBoardKwh[link] != null) {
-            var next = trunc1(lastBoardKwh[link]);
-            if (row.kwh !== next) { row.kwh = next; changed = true; }
-          }
-        });
+        applyMeters(liveMeters);
       }
     }
     if (m.energyTodayKwh == null && site.power && Array.isArray(site.power.zoneHourly) && site.power.zoneHourly.length) {
@@ -1640,7 +1632,9 @@
 
   function applyMeters(meters) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
-    if (!site || !meters || !site.power) return;
+    if (!site || !site.power) return;
+    liveMeters = meters || {};
+    meters = liveMeters;
     // FIN reports no meter: demo figures and sample data keep the sample's meters until it does
     if (!Object.keys(meters).length && !configuredMeters() && (!realMode || sampleFill)) return;
     /* /pmu-live lists the meters the project's own meter profile matched (its prefixes, FIN's meter
@@ -1670,7 +1664,7 @@
         kw: r ? asNum(r.active_power) : null,
         a: r ? asNum(r.current) : null,
         hz: r ? asNum(r.frequency) : null,
-        kwh: link && lastBoardKwh[link] != null ? lastBoardKwh[link] : (r ? asNum(r.total_energy) : null),
+        kwh: link && liveBoardKwh[link] != null ? liveBoardKwh[link] : (r ? asNum(r.total_energy) : null),
         v: r ? asNum(r.voltage) : null,
         pf: null,
         fin: !!live,
@@ -1690,8 +1684,6 @@
       site.power.pmus = chosen.map(function (m) {
         var row = rowOf(m.name, m.equip, byKey[meterKey(m.equip)] || byName[(m.equip || m.name).toUpperCase()]);
         row.main = m.main;
-        var flat = m.his && site.power.pmuFlats && site.power.pmuFlats[m.name];
-        if (row.kwh == null && flat && flat.length) row.kwh = trunc1(flat[flat.length - 1].val);
         return row;
       });
     } else {
