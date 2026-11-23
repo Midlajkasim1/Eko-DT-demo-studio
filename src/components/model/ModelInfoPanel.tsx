@@ -4,6 +4,7 @@ import { useModelStore } from '@/store/useModelStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { formatBytes, formatDuration } from '@/lib/downloadUtils'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
+import { computeFramingBox } from '@/lib/framingBounds'
 import { useFragmentDownload } from '@/hooks/useFragmentDownload'
 import { useSpatialTree } from '@/hooks/useSpatialTree'
 import { ModelTreeViewer } from './ModelTreeViewer'
@@ -88,15 +89,15 @@ export function ModelInfoPanel({ engineRef }: ModelInfoPanelProps) {
     const model = models.find(m => m.modelId === modelId)
     
     let object3D = null
+    const fragModel = model?.type === 'glb' ? undefined : engine.fragments.models.list.get(modelId)
     if (model?.type === 'glb') {
       object3D = engine.world.scene.three.children.find((c: any) => c.userData?.modelId === modelId)
     } else {
-      const fragModel = engine.fragments.models.list.get(modelId)
       object3D = fragModel?.object
     }
 
     if (object3D && modelVisibility[modelId] !== false) {
-      const box = new Box3().setFromObject(object3D)
+      const box = fragModel ? await computeFramingBox(fragModel) : new Box3().setFromObject(object3D)
       if (!box.isEmpty()) {
         await engine.world.camera.controls.fitToBox(box, true)
       }
