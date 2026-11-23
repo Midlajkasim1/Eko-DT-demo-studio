@@ -21,6 +21,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  isStandardProject,
   metersProblem,
   powerBoardsProblem,
   severityBandsFromBackend,
@@ -878,6 +879,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
   if (!visible || !currentProject) return null
 
+  const useStandardMappingKeys = isStandardProject(currentProject.projectId, settings.finProjectName, schema)
+
   // Power boards name Data Mapping keys the backend serves this project (as edited now)
   /* The boards' problem against a mapping-schema answer (loaded: the backend answered), said so the
      user can act on it: config.json's keys count only when the backend verified this project */
@@ -947,7 +950,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const downloadMappingCsv = () => saveCsv(csvName('fin-mapping'), mappingCsv(mappings.finLivePoints.value, mappings.finEndpoints.value,
-    pointViews(finPoints), { live: schema.finLivePoints, history: schema.finEndpoints }))
+    pointViews(finPoints), useStandardMappingKeys ? { live: schema.finLivePoints ?? [], history: schema.finEndpoints ?? [] } : {}))
   const downloadPointsCsv = () => saveCsv(csvName('fin-points'), pointListCsv(pointViews(finPoints)))
   const importCsv = async (file: File) => {
     const r = importMappingCsv(await file.text(), pointViews(finPoints))
@@ -1344,13 +1347,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   >
                     {field === 'finLivePoints' || field === 'finEndpoints' ? (
                       <FinPointMapping
-                        key={`${editorKey}-${schema[field]?.length ?? 0}`}
+                        key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}`}
                         block={field === 'finLivePoints' ? 'live' : 'history'}
                         value={mappings[field].value}
                         onChange={onChange}
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
-                        suggestedKeys={schema[field]}
+                        suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
                       />
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />

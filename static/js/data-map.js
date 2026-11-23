@@ -641,47 +641,65 @@
             set(g, "wordAr", Math.abs(enDev) <= 5 ? "سليم" : "انحراف");
             set(g, "tone", Math.abs(enDev) <= 5 ? "ok" : "warn");
           }
+          if (g.key === 'loadFactor') {
+            if ((realMode && !sampleFill) || mapsKey(p, 'load_factor')) {
+              var lf = trunc1(asNum(p.load_factor));
+              if (g.val !== lf) { g.val = lf; changed = true; }
+            }
+            if ((realMode && !sampleFill) || mapsKey(p, 'kpi_load_factor')) {
+              var lfStatus = kpiStatus(p.kpi_load_factor);
+              if (g.wordEn !== lfStatus.en || g.wordAr !== lfStatus.ar || g.tone !== lfStatus.tone) {
+                g.wordEn = lfStatus.en;
+                g.wordAr = lfStatus.ar;
+                g.tone = lfStatus.tone;
+                changed = true;
+              }
+            }
+          }
         });
       }
 
       if (el.kpis) {
-        var lossIdle = asNum(p.energy_loss_idle);
-        var lossHvac = asNum(p.energy_loss_hvac);
-        var costIdle = asNum(p.cost_impact_idle);
-        var costHvac = asNum(p.cost_impact_hvac);
-        var eprVal = asNum(p.hvac_epr);
-        var eprSt = kpiStatus(p.kpi_hvac_epr);
+        var kpiSources = {
+          overnight: ['after_hours_deviation', 'kpi_after_hours_ratio', 'energy_loss_idle', 'cost_impact_idle'],
+          epr: ['hvac_epr', 'kpi_hvac_epr', 'energy_loss_hvac', 'cost_impact_hvac'],
+          pf: ['power_factor', 'kpi_power_factor', 'energy_loss_pf', 'cost_impact_pf'],
+          imbalance: ['load_imbalance', 'kpi_load_imbalance', 'energy_loss_imbalance', 'cost_impact_imbalance']
+        };
+        function replaceKpi(obj, key, value) {
+          if (obj[key] === value) return;
+          obj[key] = value;
+          changed = true;
+        }
+        function liveKpi(source, obj, key, value) {
+          // Unmapped sample fields stay in demo mode; a real project's missing reading clears.
+          if ((!realMode || sampleFill) && !mapsKey(p, source)) return;
+          replaceKpi(obj, key, value);
+        }
         el.kpis.forEach(function (k) {
-          if (k.key === "overnight") {
-            if (overnight != null) set(k, "gaugeVal", trunc1(overnight));
-            set(k, "stateEn", nightSt.en);
-            set(k, "stateAr", nightSt.ar);
-            set(k, "tone", nightSt.tone);
-            if (lossIdle != null) set(k, "wasteKwh", trunc1(lossIdle));
-            if (costIdle != null) set(k, "costAed", trunc1(costIdle));
-          }
-          if (k.key === "epr") {
-            if (eprVal != null) set(k, "gaugeVal", trunc1(eprVal));
-            set(k, "stateEn", eprSt.en);
-            set(k, "stateAr", eprSt.ar);
-            set(k, "tone", eprSt.tone);
-            if (lossHvac != null) set(k, "wasteKwh", trunc1(lossHvac));
-            if (costHvac != null) set(k, "costAed", trunc1(costHvac));
-          }
+          var src = kpiSources[k.key];
+          if (!src) return;
+          var value = asNum(p[src[0]]), status = kpiStatus(p[src[1]]);
+          liveKpi(src[0], k, 'gaugeVal', k.key === 'pf' ? value : trunc1(value));
+          liveKpi(src[1], k, 'stateEn', status.en);
+          liveKpi(src[1], k, 'stateAr', status.ar);
+          liveKpi(src[1], k, 'tone', status.tone);
+          liveKpi(src[2], k, 'wasteKwh', trunc1(asNum(p[src[2]])));
+          liveKpi(src[3], k, 'costAed', trunc1(asNum(p[src[3]])));
         });
         var wasteSum = 0, wasteN = 0, costSum = 0, costN = 0;
         el.kpis.forEach(function (k) {
           if (k.wasteKwh != null && isFinite(k.wasteKwh)) { wasteSum += k.wasteKwh; wasteN++; }
           if (k.costAed != null && isFinite(k.costAed)) { costSum += k.costAed; costN++; }
         });
-        if (wasteN) set(el, "wasteTotalKwh", trunc1(wasteSum));
-        if (costN) set(el, "wasteTotalAed", trunc1(costSum));
+        replaceKpi(el, 'wasteTotalKwh', wasteN ? trunc1(wasteSum) : null);
+        replaceKpi(el, 'wasteTotalAed', costN ? trunc1(costSum) : null);
         /* Adnocwarsan risk: KPI waste kWh / current-month kWh, bar clamped 0–100. */
         var monthKwh = asNum(p.current_month);
         el.kpis.forEach(function (k) {
-          if (monthKwh > 0 && k.wasteKwh != null && k.wasteKwh > 0) {
-            set(k, "sharePct", trunc1(k.wasteKwh / monthKwh * 100));
-          }
+          if ((!realMode || sampleFill) && !mapsKey(p, 'current_month')) return;
+          replaceKpi(k, 'sharePct', monthKwh > 0 && k.wasteKwh != null
+            ? trunc1(k.wasteKwh / monthKwh * 100) : null);
         });
       }
     }

@@ -558,7 +558,7 @@ window.EKO_C = (function(){
       const cost = k.costAed != null ? k.costAed : (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null);   /* no tariff: unknown, not 0 */
       return `<article class="optcard2" data-tone="${k.tone}">
         <div class="optheadrow"><span class="optname">${esc(ar?k.labelAr:k.labelEn)}</span>
-          <span class="optval tMonoS msA">${fmt(k.gaugeVal,1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
+          <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
         <p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>
         <div class="optcells">

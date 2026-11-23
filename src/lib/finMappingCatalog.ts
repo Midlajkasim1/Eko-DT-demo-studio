@@ -52,6 +52,8 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('carbon', ENERGY, 'Carbon', 'Energy · kg CO₂/h', ['carbonemissions', 'carbonemission', 'carbon', 'co2emissions'], ['kg', 'kgCO2', 'kgCO₂']),
   live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary · %, status', ['energyperformance'], ['%']),
   live('energy_deviation', ENERGY, 'Energy deviation', 'Energy · %', ['energydeviation'], ['%']),
+  live('load_factor', ENERGY, 'Load factor', 'Energy › Summary · %', ['loadfactor'], ['%']),
+  live('kpi_load_factor', ENERGY, 'Load factor status', 'Energy › Summary', ['kpiloadfactor', 'loadfactorstatus'], undefined, 'Str'),
   live('after_hours_deviation', ENERGY, 'Overnight load', 'Energy · %', ['afterhoursdeviation', 'overnightdeviation'], ['%']),
   live('kpi_after_hours_ratio', ENERGY, 'Overnight status', 'Energy', ['kpiafterhoursratio', 'afterhoursratio'], undefined, 'Str'),
   live('hvac_epr', ENERGY, 'HVAC performance', 'Energy', ['hvacepr', 'hvacenergyperformanceratio']),
@@ -60,6 +62,14 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('energy_loss_hvac', ENERGY, 'HVAC waste', 'Energy · kWh', ['energylosshvac', 'hvacloss'], ['kWh']),
   live('cost_impact_idle', ENERGY, 'Idle cost', 'Energy', ['costimpactidle']),
   live('cost_impact_hvac', ENERGY, 'HVAC cost', 'Energy', ['costimpacthvac']),
+  live('power_factor', ENERGY, 'Power factor', 'Energy · ratio', ['powerfactor', 'pf']),
+  live('kpi_power_factor', ENERGY, 'Power factor status', 'Energy', ['kpipowerfactor', 'kpipf', 'powerfactorstatus'], undefined, 'Str'),
+  live('energy_loss_pf', ENERGY, 'Power factor waste', 'Energy · kWh', ['energylosspf', 'energylosspowerfactor', 'pfloss'], ['kWh']),
+  live('cost_impact_pf', ENERGY, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
+  live('load_imbalance', ENERGY, 'Load imbalance', 'Energy · %', ['loadimbalance', 'loadunbalance', 'phaseimbalance', 'phaseunbalance'], ['%']),
+  live('kpi_load_imbalance', ENERGY, 'Load imbalance status', 'Energy', ['kpiloadimbalance', 'kpiloadunbalance', 'kpiimbalance', 'loadimbalancestatus'], undefined, 'Str'),
+  live('energy_loss_imbalance', ENERGY, 'Load imbalance waste', 'Energy · kWh', ['energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
+  live('cost_impact_imbalance', ENERGY, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
   live('peak_demand', POWER, 'Peak demand today', 'Power · kW or MW', ['peakdemand', 'maxdemand'], ['kW', 'MW']),
   live('total_water', UTIL, 'Water today', 'Utilities · m³', ['waterconsumption', 'totalwater', 'waterusage'], ['m³', 'm3']),
   live('total_gas', UTIL, 'Gas today', 'Utilities · m³', ['gasconsumption', 'totalgas'], ['m³', 'm3']),
@@ -95,6 +105,13 @@ export const HISTORY_GROUPS = [ENERGY, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
 export const catalogEntry = (block: MappingBlock, key: string) => MAPPING_CATALOG.find(e => e.block === block && e.key === key)
+
+/** Shared readings plus this project's saved keys. Pass schema keys only for the backend-verified
+ * standard project: Marsa's boards and meter histories must not become defaults for other sites. */
+export function mappingKeys(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[]): string[] {
+  const known = catalogFor(block).filter(e => e.group !== GROUP_MARSA || standardKeys !== undefined || Object.prototype.hasOwnProperty.call(value ?? {}, e.key))
+  return [...new Set([...known.map(e => e.key), ...(standardKeys ?? []), ...Object.keys(value ?? {})])]
+}
 
 export const foldName = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
@@ -324,8 +341,8 @@ export function mappingCsv(liveValue: JsonObject | undefined, historyValue: Json
   const byRef = new Map(views.map(v => [v.ref, v]))
   const rows: string[][] = [MAPPING_HEADER]
   for (const [block, value, extra] of [['live', liveValue, extraKeys.live], ['history', historyValue, extraKeys.history]] as const) {
-    const keys = [...catalogFor(block).map(e => e.key), ...(extra ?? []), ...Object.keys(value ?? {})]
-    for (const key of keys.filter((k, i) => keys.indexOf(k) === i)) {
+    const keys = mappingKeys(block, value, extra)
+    for (const key of keys) {
       const entry = catalogEntry(block, key)
       const raw = typeof value?.[key] === 'string' ? (value[key] as string) : ''
       const ref = raw ? pointRefOf(raw) : null

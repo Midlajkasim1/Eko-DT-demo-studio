@@ -1,0 +1,141 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+
+function dashboard({ sampleData = false } = {}) {
+  let onData, paints = 0
+  const window = {
+    DASHBOARD_OVERLAY: true,
+    INJECTED_PROJECT_CONFIG: { site: { name: 'WARSAN', finProject: 'adnocWarsan' }, sampleData },
+    addEventListener(type, fn) { if (type === 'dashboard-data') onData = fn },
+    EKO: { set() { paints++ } },
+  }
+  const context = vm.createContext({ window, Intl, console })
+  for (const file of ['static/dashboard/js/data/site.marsa.js', 'static/dashboard/js/components/widgets.js', 'static/js/data-map.js']) {
+    vm.runInContext(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), context, { filename: file })
+  }
+  const site = window.EKO_DATA.marsa
+  return {
+    site,
+    card: key => site.energyLanding.kpis.find(k => k.key === key),
+    push(data) { onData({ detail: { type: 'power', data } }) },
+    paints: () => paints,
+    render() { return window.EKO_C.energyModPanel({ data: site, lang: 'en', state: {}, t: key => key }) },
+  }
+}
+
+test('load factor gauge follows its own live percentage and FIN status, then clears missing readings', () => {
+  const d = dashboard()
+  const gauge = () => d.site.energyLanding.sumGauges.find(g => g.key === 'loadFactor')
+  d.push({ load_factor: 72.5, kpi_load_factor: 'Steady' })
+  assert.equal(gauge().val, 72.5)
+  assert.equal(gauge().wordEn, 'Steady')
+  assert.equal(gauge().tone, 'ok')
+  d.push({ load_factor: 41.2, kpi_load_factor: 'Warning' })
+  assert.equal(gauge().val, 41.2)
+  assert.equal(gauge().wordEn, 'Warning')
+  assert.equal(gauge().tone, 'warn')
+  d.push({ load_factor: 0, kpi_load_factor: null })
+  assert.equal(gauge().val, 0)
+  assert.equal(gauge().wordEn, null, 'the value alone does not invent a status')
+  d.push({ load_factor: null })
+  assert.equal(gauge().val, null)
+  assert.equal(gauge().tone, 'ok')
+  d.push({ load_factor: 55, kpi_load_factor: 'Fair' })
+  d.push({})
+  assert.equal(gauge().val, null, 'an unmapped value also clears')
+  assert.equal(gauge().wordEn, null)
+})
+
+test('sample load factor is preserved until the project maps it', () => {
+  const d = dashboard({ sampleData: true })
+  const gauge = d.site.energyLanding.sumGauges.find(g => g.key === 'loadFactor')
+  Object.assign(gauge, { val: 70, wordEn: 'Steady', wordAr: 'Steady', tone: 'ok' })
+  d.push({})
+  assert.equal(gauge.val, 70)
+  assert.equal(gauge.wordEn, 'Steady')
+  d.push({ load_factor: null, kpi_load_factor: null })
+  assert.equal(gauge.val, null)
+  assert.equal(gauge.wordEn, null)
+})
+
+test('power factor and imbalance use their own live value, status, waste and cost on each refresh', () => {
+  const d = dashboard()
+  d.push({ current_month: 1000,
+    power_factor: 0.97, kpi_power_factor: 'Healthy', energy_loss_pf: 10, cost_impact_pf: 4,
+    load_imbalance: 7.5, kpi_load_imbalance: 'Warning', energy_loss_imbalance: 20, cost_impact_imbalance: 9 })
+  assert.equal(d.card('pf').gaugeVal, 0.97)
+  assert.equal(d.card('pf').stateEn, 'Healthy')
+  assert.equal(d.card('pf').tone, 'ok')
+  assert.equal(d.card('pf').wasteKwh, 10)
+  assert.equal(d.card('pf').costAed, 4)
+  assert.equal(d.card('pf').sharePct, 1)
+  assert.equal(d.card('imbalance').gaugeVal, 7.5)
+  assert.equal(d.card('imbalance').stateEn, 'Warning')
+  assert.equal(d.card('imbalance').tone, 'warn')
+  assert.equal(d.card('imbalance').costAed, 9)
+  assert.equal(d.site.energyLanding.wasteTotalKwh, 30)
+  assert.equal(d.site.energyLanding.wasteTotalAed, 13)
+  assert.match(d.render(), /class="optval tMonoS msA">0\.97</, 'power factor keeps two decimal places')
+
+  d.push({ current_month: 1000,
+    power_factor: 0.82, kpi_power_factor: 'Poor', energy_loss_pf: 30, cost_impact_pf: 12,
+    load_imbalance: 1.2, kpi_load_imbalance: 'Normal', energy_loss_imbalance: 0, cost_impact_imbalance: 0 })
+  assert.equal(d.card('pf').gaugeVal, 0.82)
+  assert.equal(d.card('pf').stateEn, 'Poor')
+  assert.equal(d.card('pf').tone, 'warn')
+  assert.equal(d.card('pf').costAed, 12)
+  assert.equal(d.card('pf').sharePct, 3)
+  assert.equal(d.card('imbalance').gaugeVal, 1.2)
+  assert.equal(d.card('imbalance').tone, 'ok')
+  assert.equal(d.card('imbalance').sharePct, 0)
+  assert.match(d.render(), /\(Poor\)/)
+})
+
+test('missing or null live readings clear all four cards, totals and risk bars and repaint', () => {
+  const d = dashboard()
+  d.push({ current_month: 1000,
+    after_hours_deviation: 10, kpi_after_hours_ratio: 'Warning', energy_loss_idle: 7, cost_impact_idle: 3,
+    hvac_epr: 1.2, kpi_hvac_epr: 'Poor', energy_loss_hvac: 8, cost_impact_hvac: 4,
+    power_factor: 0.9, kpi_power_factor: 'Poor', energy_loss_pf: 9, cost_impact_pf: 5,
+    load_imbalance: 8, kpi_load_imbalance: 'Warning', energy_loss_imbalance: 10, cost_impact_imbalance: 6 })
+  const paints = d.paints()
+  d.push({ power_factor: null, kpi_power_factor: null, energy_loss_pf: null, cost_impact_pf: null })
+  for (const key of ['overnight', 'epr', 'pf', 'imbalance']) {
+    for (const field of ['gaugeVal', 'stateEn', 'stateAr', 'wasteKwh', 'costAed', 'sharePct']) {
+      assert.equal(d.card(key)[field], null, `${key}.${field} clears`)
+    }
+    assert.equal(d.card(key).tone, 'ok')
+  }
+  assert.equal(d.site.energyLanding.wasteTotalKwh, null)
+  assert.equal(d.site.energyLanding.wasteTotalAed, null)
+  assert.ok(d.paints() > paints)
+  const html = d.render()
+  assert.match(html, /class="optval tMonoS msA">--</)
+  assert.doesNotMatch(html, /\(Poor\)|\(Warning\)/)
+})
+
+test('numeric values do not invent KPI status, energy waste or cost', () => {
+  const d = dashboard()
+  d.push({ power_factor: 0.82, load_imbalance: 10 })
+  for (const key of ['pf', 'imbalance']) {
+    assert.equal(d.card(key).stateEn, null)
+    assert.equal(d.card(key).wasteKwh, null)
+    assert.equal(d.card(key).costAed, null)
+  }
+})
+
+test('sample mode preserves unmapped fields but clears an explicitly mapped null reading', () => {
+  const d = dashboard({ sampleData: true })
+  Object.assign(d.card('pf'), { gaugeVal: 0.98, stateEn: 'Healthy', wasteKwh: 12, costAed: 6, sharePct: 2 })
+  d.push({})
+  assert.equal(d.card('pf').gaugeVal, 0.98)
+  assert.equal(d.card('pf').wasteKwh, 12)
+  assert.equal(d.card('pf').sharePct, 2)
+  d.push({ power_factor: null, kpi_power_factor: null, energy_loss_pf: null, cost_impact_pf: null })
+  assert.equal(d.card('pf').gaugeVal, null)
+  assert.equal(d.card('pf').stateEn, null)
+  assert.equal(d.card('pf').wasteKwh, null)
+  assert.equal(d.card('pf').costAed, null)
+})
