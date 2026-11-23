@@ -24,6 +24,7 @@ from local_ai.ollama_manager import OllamaManager  # noqa: E402
 from local_ai.runner import Result  # noqa: E402
 from local_ai.setup_manager import EXIT_FAILED, EXIT_READY, EXIT_RESTART, Context, SetupManager  # noqa: E402
 from local_ai.setup_state import SetupState  # noqa: E402
+from fake_credentials import PASSWORD, PROXY_HOST, proxy_url  # noqa: E402
 
 WIN11 = pd.PlatformInfo("windows", "x86_64", "11 (build 22631)", True)
 GIB = 1024 ** 3
@@ -320,13 +321,13 @@ class DockerInstallTests(Base):
         self.fake.systemd = True
 
     def test_a_machine_proxy_reaches_the_installer_through_the_environment_not_the_script(self):
-        self.env.update(HTTPS_PROXY="http://user:pw@proxy.corp:8080")
+        self.env.update(HTTPS_PROXY=proxy_url())
         self.prepare()
         rest, script = self.fake.stdins[0]
-        self.assertEqual(rest, ["env", "HTTPS_PROXY=http://user:pw@proxy.corp:8080", "sh", "-s"])
-        self.assertNotIn("proxy.corp", script)
+        self.assertEqual(rest, ["env", "HTTPS_PROXY=" + proxy_url(), "sh", "-s"])
+        self.assertNotIn(PROXY_HOST, script)
         with open(os.path.join(self.data, "logs", "setup.log"), encoding="utf-8") as f:
-            self.assertNotIn("pw@", f.read())
+            self.assertNotIn(PASSWORD, f.read())
 
     def test_a_key_that_does_not_verify_stops_the_install_with_a_clear_message(self):
         self.fake.install_rc = 22

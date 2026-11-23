@@ -327,6 +327,12 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
     }
   }, [isReady])
 
+  // The project's camera tuning, read when it opens; a project without one gets the defaults back
+  useEffect(() => {
+    if (!isReady) return
+    engineRef.current?.setNavigation(useProjectStore.getState().currentProject?.navigation)
+  }, [isReady, currentProjectId, engineRef])
+
   // Restore the saved view every time a project is opened. The engine is created
   // once and outlives project switches, so this cannot hang off engine-ready alone.
   useEffect(() => {

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from local_ai import constants as C  # noqa: E402
 from local_ai import logger  # noqa: E402
 from local_ai.setup_state import STEP_ORDER, SetupState  # noqa: E402
+from fake_credentials import API_KEY, PASSWORD, TOKEN, proxy_url  # noqa: E402
 
 
 class StateTests(unittest.TestCase):
@@ -84,17 +85,18 @@ class LoggerTests(unittest.TestCase):
         self.assertIn("USER Preparing the AI environment...", self.text())
 
     def test_credentials_never_reach_the_log(self):
-        for secret in ("Authorization: Bearer abc123SECRET", "password=hunter2", "HF_TOKEN=tok_SECRET", "https://user:s3cret@proxy.corp:8080/", "api_key: sk-SECRET99", "HTTPS_PROXY=http://u:p@host:1"):
+        bearer, kv, hf = TOKEN + "-bearer", PASSWORD + "-kv", TOKEN + "-hf"
+        for secret in ("Authorization: Bearer " + bearer, "password=" + kv, "HF_TOKEN=" + hf, proxy_url() + "/", "api_key: " + API_KEY, "HTTPS_PROXY=" + proxy_url(1, "host.example.test")):
             self.rep.info("trying " + secret)
         text = self.text()
-        for leaked in ("abc123SECRET", "hunter2", "tok_SECRET", "s3cret", "sk-SECRET99", "u:p@"):
+        for leaked in (bearer, kv, hf, PASSWORD, API_KEY):
             self.assertNotIn(leaked, text, leaked)
         self.assertIn("<hidden>", text)
 
     def test_commands_are_described_without_environment_values(self):
-        shown = logger.describe(["docker", "run", "-e", "HTTPS_PROXY=http://user:pw@proxy:3128", "-e", "NO_PROXY=localhost", "--env", "API_KEY=zzz", "-p", "127.0.0.1:11435:11434", "img"])
-        self.assertNotIn("pw", shown)
-        self.assertNotIn("zzz", shown)
+        shown = logger.describe(["docker", "run", "-e", "HTTPS_PROXY=" + proxy_url(3128), "-e", "NO_PROXY=localhost", "--env", "API_KEY=" + API_KEY, "-p", "127.0.0.1:11435:11434", "img"])
+        self.assertNotIn(PASSWORD, shown)
+        self.assertNotIn(API_KEY, shown)
         self.assertNotIn("localhost", shown)
         self.assertIn("-p 127.0.0.1:11435:11434 img", shown)
 
