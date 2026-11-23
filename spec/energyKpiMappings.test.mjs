@@ -12,18 +12,54 @@ function dashboard({ sampleData = false } = {}) {
     EKO: { set() { paints++ } },
   }
   const context = vm.createContext({ window, Intl, console })
-  for (const file of ['static/dashboard/js/data/site.marsa.js', 'static/dashboard/js/components/widgets.js', 'static/js/data-map.js']) {
+  for (const file of ['static/dashboard/js/data/site.marsa.js', 'static/dashboard/js/components/widgets.js', 'static/dashboard/js/components/analytics.js', 'static/js/data-map.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), context, { filename: file })
   }
   const site = window.EKO_DATA.marsa
   return {
     site,
     card: key => site.energyLanding.kpis.find(k => k.key === key),
+    electricalCard: label => site.systems.groups.find(g => g.id === 'electrical').cards.find(c => c.labelEn === label),
     push(data) { onData({ detail: { type: 'power', data } }) },
     paints: () => paints,
     render() { return window.EKO_C.energyModPanel({ data: site, lang: 'en', state: {}, t: key => key }) },
+    renderElectrical() { return window.EKO_A.systemsSummary({ data: site, lang: 'en', state: { sub: 'electrical' }, t: key => key, alarmInGroup: () => false }) },
   }
 }
+
+test('Electrical cards follow the same live mappings as Energy and Peak Demand has no fixed caption', () => {
+  const d = dashboard()
+  d.push({ load_factor: 72.5, kpi_load_factor: 'Steady', load_imbalance: 7.5, kpi_load_imbalance: 'Warning', peak_demand: 75 })
+  assert.equal(d.electricalCard('LOAD FACTOR').v, 72.5)
+  assert.equal(d.electricalCard('LOAD FACTOR').capEn, 'Steady')
+  assert.equal(d.electricalCard('LOAD IMBALANCE INDEX').v, 7.5)
+  assert.equal(d.electricalCard('LOAD IMBALANCE INDEX').capEn, 'Warning')
+  assert.equal(d.electricalCard('LOAD IMBALANCE INDEX').tone, 'warn')
+  assert.equal(d.electricalCard('PEAK DEMAND').v, 75)
+  assert.equal(d.electricalCard('PEAK DEMAND').capEn, null)
+  assert.equal(d.electricalCard('PEAK DEMAND').capAr, null)
+  const html = d.renderElectrical()
+  assert.match(html, /LOAD FACTOR[\s\S]*?>72\.5</)
+  assert.match(html, /LOAD IMBALANCE INDEX[\s\S]*?>7\.5</)
+  assert.match(html, /PEAK DEMAND[\s\S]*?>75\.0</)
+  assert.doesNotMatch(html, /Recorded|مسجل/)
+  d.push({ load_factor: 0, load_imbalance: 0, peak_demand: 0 })
+  for (const label of ['LOAD FACTOR', 'LOAD IMBALANCE INDEX', 'PEAK DEMAND']) assert.equal(d.electricalCard(label).v, 0)
+  d.push({ load_factor: null, load_imbalance: null, peak_demand: null })
+  for (const label of ['LOAD FACTOR', 'LOAD IMBALANCE INDEX', 'PEAK DEMAND']) {
+    assert.equal(d.electricalCard(label).v, null)
+    assert.equal(d.electricalCard(label).capEn, null)
+  }
+})
+
+test('Electrical Peak Demand converts live MW to kW without using history', () => {
+  const d = dashboard()
+  d.push({ peak_demand: 0.075, units: { peak_demand: 'MW' } })
+  assert.equal(d.electricalCard('PEAK DEMAND').v, 75)
+  assert.equal(d.electricalCard('PEAK DEMAND').u, 'kW')
+  d.push({ power_history: {} })
+  assert.equal(d.electricalCard('PEAK DEMAND').v, null)
+})
 
 test('load factor gauge follows its own live percentage and FIN status, then clears missing readings', () => {
   const d = dashboard()

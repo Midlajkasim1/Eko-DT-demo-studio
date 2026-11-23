@@ -749,10 +749,17 @@
       var elecGrp = site.systems.groups.find(function(g) { return g.id === "electrical"; });
       if (elecGrp && elecGrp.cards) {
         var rawEnDev = asNum(p.energy_deviation);
-        var rawPeak  = asNum(p.peak_demand);
         // Plausible ranges
         var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
-        var peakD = (rawPeak  != null && rawPeak >= 0) ? rawPeak : null;
+        var electricalSources = {
+          'LOAD FACTOR': ['load_factor', 'kpi_load_factor'],
+          'LOAD IMBALANCE INDEX': ['load_imbalance', 'kpi_load_imbalance']
+        };
+        function setElectrical(card, key, value) {
+          if (card[key] === value) return;
+          card[key] = value;
+          changed = true;
+        }
 
         elecGrp.cards.forEach(function(c) {
           if (c.labelEn === "ENERGY DEVIATION" && enDev != null) {
@@ -761,11 +768,26 @@
             set(c, "capAr", Math.abs(enDev) <= 5 ? "سليم" : "انحراف");
             set(c, "tone", Math.abs(enDev) <= 5 ? "ok" : "warn");
           }
-          if (c.labelEn === "PEAK DEMAND" && peakD != null) {
-            set(c, "v", trunc1(peakD));
-            set(c, "capEn", "Recorded");
-            set(c, "capAr", "مسجل");
-            set(c, "tone", "ok");
+          var src = electricalSources[c.labelEn];
+          if (src) {
+            if ((realMode && !sampleFill) || mapsKey(p, src[0])) {
+              setElectrical(c, 'v', trunc1(asNum(p[src[0]])));
+            }
+            if ((realMode && !sampleFill) || mapsKey(p, src[1])) {
+              var status = kpiStatus(p[src[1]]);
+              setElectrical(c, 'capEn', status.en);
+              setElectrical(c, 'capAr', status.ar);
+              setElectrical(c, 'tone', status.tone);
+            }
+          }
+          if (c.labelEn === 'PEAK DEMAND') {
+            if ((realMode && !sampleFill) || mapsKey(p, 'peak_demand')) {
+              setElectrical(c, 'v', m.peakTodayKw);
+              setElectrical(c, 'u', 'kW');
+              setElectrical(c, 'tone', 'ok');
+            }
+            setElectrical(c, 'capEn', null);
+            setElectrical(c, 'capAr', null);
           }
         });
       }
