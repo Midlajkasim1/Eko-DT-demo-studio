@@ -359,7 +359,7 @@
     var s = String(v).replace(/^s:/, '').replace(/^"|"$/g, '').trim();
     if (!s) return { en: null, ar: null, tone: 'ok' };
     var low = s.toLowerCase();
-    var tone = /poor|crit|bad|alarm|fail|deviat/.test(low) ? 'warn' : /warn|fair|caution/.test(low) ? 'warn' : 'ok';
+    var tone = /unhealthy|unacceptable|poor|crit|bad|alarm|fail|deviat/.test(low) ? 'warn' : /warn|fair|caution/.test(low) ? 'warn' : 'ok';
     return { en: s, ar: s, tone: tone };
   }
 
@@ -531,6 +531,17 @@
       obj[key] = val;
       changed = true;
     }
+    function replaceReading(obj, key, val) {
+      if (!obj || obj[key] === val) return;
+      obj[key] = val;
+      changed = true;
+    }
+    function liveStatus(key, fallback) {
+      if (!mapsKey(p, key)) return fallback;
+      var status = kpiStatus(p[key]);
+      return status.en ? { key: 'fin', en: status.en, ar: status.ar, tone: status.tone,
+        dot: status.tone === 'ok' ? 'ok' : 'warn' } : null;
+    }
     if (mapsKey(p, 'current_month')) {
       if (site.power) { site.power.energyFromFin = true; site.power.prevMonthKwh = null; }
       if (el) el.mtdKwh = null;
@@ -562,6 +573,7 @@
     Object.keys(livePeak).forEach(function (key) {
       if (m[key] !== livePeak[key]) { m[key] = livePeak[key]; changed = true; }
     });
+    replaceReading(site.power, 'peakStatus', livePeakKw == null ? null : liveStatus('kpi_peak_demand', null));
     set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
     var carbonKgH = asNum(p.carbon);
     if (carbonKgH != null) set(el, "carbonKgH", trunc1(carbonKgH));
@@ -606,11 +618,13 @@
     } else if (el) {
       el.performancePct = null;
     }
-    /* The card's status word comes from the latest FIN reading alone (EKO_ENERGY_PERF.status); no reading, no status */
-    var perfStatus = el && window.EKO_ENERGY_PERF ? window.EKO_ENERGY_PERF.status(el.performancePct) : null;
+    /* A mapped FIN KPI status takes priority; an unavailable mapped status stays empty. */
+    var perfStatus = el && el.performancePct != null ? liveStatus('kpi_energy_performance',
+      window.EKO_ENERGY_PERF ? window.EKO_ENERGY_PERF.status(el.performancePct) : null) : null;
     if (el) {
       var perfState = !mapsKey(p, 'energy_performance') ? 'unmapped' : el.performancePct == null ? 'unavailable' : 'ok';
-      if (el.perfState !== perfState || el.perfWordEn !== (perfStatus ? perfStatus.en : null)) changed = true;
+      if (el.perfState !== perfState || el.perfWordEn !== (perfStatus ? perfStatus.en : null)
+        || (el.perfStatus && el.perfStatus.tone) !== (perfStatus && perfStatus.tone)) changed = true;
       el.perfState = perfState;
       el.perfWordEn = perfStatus ? perfStatus.en : null;
       el.perfWordAr = perfStatus ? perfStatus.ar : null;
@@ -628,17 +642,21 @@
 
       if (overnight != null) set(el, "overnightDeviationPct", trunc1(overnight));
       else el.overnightDeviationPct = null;
-      set(el, "overnightWordEn", nightSt.en);
-      set(el, "overnightWordAr", nightSt.ar);
-      set(el, "overnightTone", nightSt.tone);
+      replaceReading(el, 'overnightWordEn', nightSt.en);
+      replaceReading(el, 'overnightWordAr', nightSt.ar);
+      replaceReading(el, 'overnightTone', nightSt.tone);
 
       if (el.sumGauges) {
         el.sumGauges.forEach(function(g) {
-          if (g.key === "enDev" && enDev != null) {
-            set(g, "val", trunc1(enDev));
-            set(g, "wordEn", Math.abs(enDev) <= 5 ? "Healthy" : "Deviation");
-            set(g, "wordAr", Math.abs(enDev) <= 5 ? "سليم" : "انحراف");
-            set(g, "tone", Math.abs(enDev) <= 5 ? "ok" : "warn");
+          if (g.key === 'enDev') {
+            if ((!realMode || sampleFill) && !mapsKey(p, 'energy_deviation') && !mapsKey(p, 'kpi_energy_deviation')) return;
+            var devStatus = enDev == null ? null : liveStatus('kpi_energy_deviation',
+              { en: Math.abs(enDev) <= 5 ? 'Healthy' : 'Deviation', ar: Math.abs(enDev) <= 5 ? 'سليم' : 'انحراف',
+                tone: Math.abs(enDev) <= 5 ? 'ok' : 'warn' });
+            replaceReading(g, 'val', trunc1(enDev));
+            replaceReading(g, 'wordEn', devStatus ? devStatus.en : null);
+            replaceReading(g, 'wordAr', devStatus ? devStatus.ar : null);
+            replaceReading(g, 'tone', devStatus ? devStatus.tone : 'ok');
           }
           if (g.key === 'loadFactor') {
             if ((realMode && !sampleFill) || mapsKey(p, 'load_factor')) {
@@ -709,36 +727,39 @@
       var hvacGrp = site.systems.groups.find(function(g) { return g.id === "mechanical" || g.id === "hvac"; });
       if (hvacGrp && hvacGrp.cards) {
         var rawTempDev  = asNum(p.temp_deviation);
-        var rawEnPerf   = asNum(p.energy_performance);
         var rawComfIdx  = asNum(p.comfort_compliance);
         // Plausible ranges — anything outside is treated as null (raw FIN KPI calc artifact)
         var tempDev  = (rawTempDev  != null && rawTempDev  >= 0 && rawTempDev  <= 50)  ? rawTempDev  : null;
-        var enPerf   = (rawEnPerf   != null && rawEnPerf   >= 0 && rawEnPerf   <= 5)   ? rawEnPerf   : null;
+        // Energy Performance is the same percentage KPI shown in Energy Summary, not HVAC/EPR.
+        var enPerf = el ? el.performancePct : null;
         var comfIdx  = (rawComfIdx  != null && rawComfIdx  >= 0 && rawComfIdx  <= 100) ? rawComfIdx  : null;
         hvacGrp.cards.forEach(function(c) {
           if (c.labelEn === "TEMPERATURE DEVIATION INDEX") {
-            if (tempDev != null) {
-              set(c, "v", trunc1(tempDev));
-              set(c, "capEn", tempDev > 2 ? "Warning" : "Normal");
-              set(c, "capAr", tempDev > 2 ? "تحذير" : "طبيعي");
-              set(c, "tone", tempDev > 2 ? "warn" : "ok");
-            }
+            if ((!realMode || sampleFill) && !mapsKey(p, 'temp_deviation') && !mapsKey(p, 'kpi_temp_deviation')) return;
+            var tempStatus = tempDev == null ? null : liveStatus('kpi_temp_deviation',
+              { en: tempDev > 2 ? 'Warning' : 'Normal', ar: tempDev > 2 ? 'تحذير' : 'طبيعي', tone: tempDev > 2 ? 'warn' : 'ok' });
+            replaceReading(c, 'v', trunc1(tempDev));
+            replaceReading(c, 'capEn', tempStatus ? tempStatus.en : null);
+            replaceReading(c, 'capAr', tempStatus ? tempStatus.ar : null);
+            replaceReading(c, 'tone', tempStatus ? tempStatus.tone : 'ok');
           }
           if (c.labelEn === "ENERGY PERFORMANCE") {
-            if (enPerf != null) {
-              set(c, "v", trunc1(enPerf));
-              set(c, "capEn", enPerf < 1.2 ? "Healthy" : "Above target");
-              set(c, "capAr", enPerf < 1.2 ? "سليم" : "فوق الهدف");
-              set(c, "tone", enPerf < 1.2 ? "ok" : "warn");
-            }
+            if ((!realMode || sampleFill) && !mapsKey(p, 'energy_performance')) return;
+            var performanceCard = { v: enPerf, u: '%', capEn: perfStatus ? perfStatus.en : null,
+              capAr: perfStatus ? perfStatus.ar : null, tone: perfStatus ? perfStatus.tone : 'ok' };
+            Object.keys(performanceCard).forEach(function (key) {
+              if (c[key] !== performanceCard[key]) { c[key] = performanceCard[key]; changed = true; }
+            });
           }
           if (c.labelEn === "COMFORT ENERGY INDEX") {
-            if (comfIdx != null) {
-              set(c, "v", trunc1(comfIdx));
-              set(c, "capEn", comfIdx >= 60 ? "Good" : comfIdx >= 40 ? "Fair" : "Poor");
-              set(c, "capAr", comfIdx >= 60 ? "جيد" : comfIdx >= 40 ? "مقبول" : "ضعيف");
-              set(c, "tone", comfIdx >= 60 ? "ok" : "warn");
-            }
+            if ((!realMode || sampleFill) && !mapsKey(p, 'comfort_compliance') && !mapsKey(p, 'kpi_comfort_compliance')) return;
+            var comfortStatus = comfIdx == null ? null : liveStatus('kpi_comfort_compliance',
+              { en: comfIdx >= 60 ? 'Good' : comfIdx >= 40 ? 'Fair' : 'Poor', ar: comfIdx >= 60 ? 'جيد' : comfIdx >= 40 ? 'مقبول' : 'ضعيف',
+                tone: comfIdx >= 60 ? 'ok' : 'warn' });
+            replaceReading(c, 'v', trunc1(comfIdx));
+            replaceReading(c, 'capEn', comfortStatus ? comfortStatus.en : null);
+            replaceReading(c, 'capAr', comfortStatus ? comfortStatus.ar : null);
+            replaceReading(c, 'tone', comfortStatus ? comfortStatus.tone : 'ok');
           }
         });
       }
@@ -762,11 +783,14 @@
         }
 
         elecGrp.cards.forEach(function(c) {
-          if (c.labelEn === "ENERGY DEVIATION" && enDev != null) {
-            set(c, "v", trunc1(enDev));
-            set(c, "capEn", Math.abs(enDev) <= 5 ? "Healthy" : "Deviation");
-            set(c, "capAr", Math.abs(enDev) <= 5 ? "سليم" : "انحراف");
-            set(c, "tone", Math.abs(enDev) <= 5 ? "ok" : "warn");
+          if (c.labelEn === 'ENERGY DEVIATION') {
+            if ((!realMode || sampleFill) && !mapsKey(p, 'energy_deviation') && !mapsKey(p, 'kpi_energy_deviation')) return;
+            var electricalDevStatus = enDev == null ? null : liveStatus('kpi_energy_deviation',
+              { en: Math.abs(enDev) <= 5 ? 'Healthy' : 'Deviation', ar: Math.abs(enDev) <= 5 ? 'سليم' : 'انحراف', tone: Math.abs(enDev) <= 5 ? 'ok' : 'warn' });
+            setElectrical(c, 'v', trunc1(enDev));
+            setElectrical(c, 'capEn', electricalDevStatus ? electricalDevStatus.en : null);
+            setElectrical(c, 'capAr', electricalDevStatus ? electricalDevStatus.ar : null);
+            setElectrical(c, 'tone', electricalDevStatus ? electricalDevStatus.tone : 'ok');
           }
           var src = electricalSources[c.labelEn];
           if (src) {
@@ -786,8 +810,10 @@
               setElectrical(c, 'u', 'kW');
               setElectrical(c, 'tone', 'ok');
             }
-            setElectrical(c, 'capEn', null);
-            setElectrical(c, 'capAr', null);
+            var peakStatus = m.peakTodayKw == null ? null : liveStatus('kpi_peak_demand', null);
+            setElectrical(c, 'capEn', peakStatus ? peakStatus.en : null);
+            setElectrical(c, 'capAr', peakStatus ? peakStatus.ar : null);
+            if (peakStatus) setElectrical(c, 'tone', peakStatus.tone);
           }
         });
       }

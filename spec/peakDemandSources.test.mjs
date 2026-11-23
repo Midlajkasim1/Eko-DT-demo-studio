@@ -25,10 +25,20 @@ function dashboard() {
     site,
     push(data) { onData({ detail: { type: 'power', data } }) },
     card(range = 'today') { return render(range).match(/<span class="ovklbl">pwPeak<\/span>[\s\S]*?<span class="ovknum">([^<]*)<\/span>/)?.[1] },
+    page: render,
     trend(range = 'today') { return render(range).split('pwPeakTrend')[1].split('</article>')[0] },
   }
 }
 const history = hours => ({ 2026: { November: { 23: hours } } })
+
+test('the Power peak card shows the mapped FIN status and clears it when unavailable', () => {
+  const d = dashboard()
+  d.push({ peak_demand: 75, kpi_peak_demand: 'Excellent', power_history: {} })
+  assert.match(d.page('today'), /data-tone="pos">Excellent</)
+  d.push({ peak_demand: 75, kpi_peak_demand: null, power_history: {} })
+  assert.equal(d.card(), '75.0')
+  assert.doesNotMatch(d.page('today'), />Excellent</)
+})
 
 test('daily live peak of 75 kW appears in the card without creating historical graph values', () => {
   const d = dashboard()
