@@ -39,3 +39,12 @@ test('Energy offers value, status, waste and cost mappings for power factor and 
   const csv = mappingCsv(mapping, {}, candidates)
   assert.deepEqual(importMappingCsv(csv, candidates).live, mapping)
 })
+
+test('peak demand mappings prioritize the daily peak over board peaks and contracted demand', () => {
+  const candidates = pointViews(['PEAK_DEMAND_BK', 'PEAK_DEMAND_CONTRACTED', 'PEAK_DEMAND_DAILY', 'PEAK_DEMAND_RETAIL'].map((navName, i) => ({
+    ref: `p:{project}:r:peak${i}`, equip: 'WARSAN KPI', navName, unit: 'kW', kind: 'Number', his: true,
+  })))
+  for (const [block, key] of [['live', 'peak_demand'], ['history', 'Peak_Demand_his']]) {
+    assert.equal(rankPoints(catalogEntry(block, key), candidates, 1)[0].point, 'PEAK_DEMAND_DAILY')
+  }
+})

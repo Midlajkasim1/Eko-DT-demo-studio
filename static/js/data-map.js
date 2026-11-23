@@ -95,6 +95,7 @@
       pw.heroCharts = { current: null, peak: null, month: null };
       pw.boards = []; pw.zones = []; pw.zonesAr = []; pw.zoneHues = [];
       pw.zoneHourly = []; pw.pmus = []; pw.peakSeries = [];
+      pw.peakLast24 = []; pw.peakWeekly = []; pw.peakMonthly = [];
     }
     if (site.anom) { site.anom.items = []; site.anom.flaggedKwhToday = null; }
     if (site.fcst) { site.fcst.monthEndMwh = null; site.fcst.peakMwh = null; site.fcst.peakPct = null; }
@@ -555,15 +556,13 @@
       if (fac) { fac.d = 1; fac.u = loadMw ? 'MW' : 'kW'; fac.metric = loadMw ? 'loadNowMw' : 'loadNowKw'; }
     }
     var peak = asNum(p.peak_demand);
-    if (peak != null && peak > 0) {
-      var peakMw = pointUnit(p, 'peak_demand') === 'mw';
-      set(m, 'peakTodayKw', trunc1(peakMw ? peak * 1000 : peak));
-      set(m, 'peakTodayMw', trunc1(peakMw ? peak : peak / 1000));
-      set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
-    } else {
-      m.peakTodayKw = null;
-      m.peakTodayMw = null;
-    }
+    var peakMw = pointUnit(p, 'peak_demand') === 'mw';
+    var livePeakKw = peak != null && peak >= 0 ? (peakMw ? peak * 1000 : peak) : null;
+    var livePeak = { peakTodayKw: trunc1(livePeakKw), peakTodayMw: livePeakKw == null ? null : livePeakKw / 1000 };
+    Object.keys(livePeak).forEach(function (key) {
+      if (m[key] !== livePeak[key]) { m[key] = livePeak[key]; changed = true; }
+    });
+    set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
     var carbonKgH = asNum(p.carbon);
     if (carbonKgH != null) set(el, "carbonKgH", trunc1(carbonKgH));
     var iaq = asNum(p.iaq_index);
@@ -1127,7 +1126,7 @@
         });
         return keys.map(function (dk) {
           var row = map[dk.k];
-          if (!row) return 0;
+          if (!row) return mode === 'max' ? null : 0;
           var v = mode === "max" ? row.max : row.sum;
           return Math.trunc(v * 100) / 100;
         });
@@ -1188,12 +1187,6 @@
         });
       }
 
-      function align(arr, len) {
-        var a = arr.slice();
-        while (a.length < len) a.push(0);
-        return a.slice(0, len);
-      }
-
       /* per board: an hour no meter reported is null (a gap), never 0 kWh */
       function todayHourlyGaps(flat) {
         var now = nowParts();
@@ -1242,7 +1235,10 @@
           if (!meterFlat.length && m.point) meterFlat = savedPointSeries(m.point, flattenHist) || [];
           if (meterFlat.length) site.power.pmuFlats[m.name] = hourlyUse(meterFlat);
         });
-        var peakFlat = flattenHist(p.power_history.Peak_Demand_his);
+        var peakHistoryMw = pointUnit(p, 'Peak_Demand_his') === 'mw';
+        var peakFlat = flattenHist(p.power_history.Peak_Demand_his).map(function (pt) {
+          return Object.assign({}, pt, { val: pt.val * (peakHistoryMw ? 1000 : 1) });
+        });
         var allFlats = flats.concat([peakFlat]);
         site.power.zones = boardList.map(function (b) { return b.name; });
         site.power.zonesAr = site.power.zones.slice();
@@ -1253,7 +1249,7 @@
         changed = true;
         var hourKeys = lastNHours(allFlats, 1);
         site.power.zoneLast24 = flats.map(function (f) { return byHourGaps(f, hourKeys); });
-        site.power.peakLast24 = byHour(peakFlat, hourKeys);
+        site.power.peakLast24 = byHourGaps(peakFlat, hourKeys);
         /* The viewer timeline: the site's load per clock hour over the last
            25 hours, oldest first, as the hourly average in kW. The zone meters
            report the energy used in each hour, and a kWh used over one hour is
@@ -1339,14 +1335,12 @@
         });
         changed = true;
         var peakToday = todayHourly(peakFlat);
-        site.power.peakSeries = align(peakToday, todayLen);
+        site.power.peakSeries = peakToday;
         if (peakFlat.length || mapsKey(p, 'peak_demand')) site.power.peakFromFin = true;
         var peakReported = peakToday.filter(function (v) { return v != null; });
-        if (peakReported.length) {
-          var pkSum = 0;
-          peakReported.forEach(function (v) { pkSum += v; });
-          site.power.peakAvgKw = Math.trunc((pkSum / peakReported.length) * 10) / 10;
-        }
+        var pkSum = 0;
+        peakReported.forEach(function (v) { pkSum += v; });
+        site.power.peakAvgKw = peakReported.length ? Math.trunc((pkSum / peakReported.length) * 10) / 10 : null;
         var nH = todayLen;
         var hourLab = hourKeys.length
           ? String(hourKeys[hourKeys.length - 1].h).padStart(2, "0") + ":00"

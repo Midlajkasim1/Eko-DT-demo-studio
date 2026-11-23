@@ -684,6 +684,7 @@ window.EKO_C = (function(){
     const mtdUnit = el.mtdUnit === 'MWh' ? 'MWh' : 'kWh';
     const mtdShown = mtdUnit === 'MWh' ? el.mtdMwh : el.mtdKwh;
     const peakUnit = el.peakUnit === 'MW' ? 'MW' : 'kW';
+    const peakDp = peakUnit === 'MW' && peakMw != null && Math.abs(peakMw) < 1 ? 3 : 1;
     const carbonLive = el.carbonKgH != null;
     const monthChart = p.heroCharts && p.heroCharts.month && Array.isArray(p.heroCharts.month.spark) && p.heroCharts.month.spark.length ? p.heroCharts.month : null;
     const simPeakChart = (simPower && p.heroCharts && p.heroCharts.peak && limMw && peakMw != null)
@@ -695,13 +696,13 @@ window.EKO_C = (function(){
       ${hero(E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : '')}
       ${hero(E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap'))}
       ${hero(E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : ''))}
-      ${hero(E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, 1), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '')}
+      ${hero(E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '')}
     </div>` : `<div class="pwhero">
       ${hero(E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : '')}
       ${hero(E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr))}
       ${hero(E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr))}
       ${hero(E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', '')}
-      ${hero(E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, 1), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '')}
+      ${hero(E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '')}
     </div>`;
     const zhAll = { hourly: p.zoneLast24, today: p.zoneHourly, weekly: p.zoneWeekly, monthly: p.zoneMonthly };
     /* a board with no reading is missing (--), never 0 kWh */
@@ -870,13 +871,14 @@ window.EKO_C = (function(){
               <stop offset="0%" stop-color="#4EA3E8" stop-opacity="0.25"/><stop offset="100%" stop-color="#4EA3E8" stop-opacity="0"/></linearGradient></defs>
             ${grid39}
             ${contract != null ? `<rect x="0" y="0" width="100" height="${Math.max(0,yC).toFixed(2)}" fill="rgba(214,69,69,0.12)"/>` : ''}
-            ${n3 ? `<line x1="0" x2="100" y1="${yA.toFixed(2)}" y2="${yA.toFixed(2)}" stroke="var(--chTx)" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}
+            ${peakVals.length ? `<line x1="0" x2="100" y1="${yA.toFixed(2)}" y2="${yA.toFixed(2)}" stroke="var(--chTx)" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}
             ${pkSegs.map(seg => { const pts = seg.split(' '); const x0 = pts[0].split(',')[0]; const x1 = pts[pts.length-1].split(',')[0]; return `<polygon points="${x0},100 ${seg} ${x1},100" fill="url(#pwpkG)"/><polyline points="${seg}" fill="none" stroke="#4EA3E8" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join('')}
-            ${n3===1 ? `<circle cx="${xAt(0).toFixed(2)}" cy="${pty(ps[0]).toFixed(2)}" r="1.8" fill="#4EA3E8"/>` : ''}
+            ${ps.map((v, i2) => v != null && isFinite(Number(v)) && (i2 === 0 || ps[i2 - 1] == null) && (i2 === n3 - 1 || ps[i2 + 1] == null)
+              ? `<circle cx="${xAt(i2).toFixed(2)}" cy="${pty(Number(v)).toFixed(2)}" r="1.8" fill="#4EA3E8"/>` : '').join('')}
             </svg>
           ${n3 ? `<div class="chhits39">${pkHits}</div>` : ''}
           ${contract != null ? `<span class="pkband39">${esc(simPeakMw ? E.t('pwContractedMwCap',{v:fmt(contract,limDp)}) : E.t('pwContractedLine',{v:fmt(contract,1)}))}</span>` : ''}
-          ${n3 ? `<span class="pkavg39" style="top:${yA.toFixed(1)}%">${esc(simPeakMw ? E.t('pwAvgLineMw',{v:fmt(peakAvg,2)}) : E.t('pwAvgLine',{v:fmt(peakAvg,1)}))}</span>` : ''}
+          ${peakVals.length ? `<span class="pkavg39" style="top:${yA.toFixed(1)}%">${esc(simPeakMw ? E.t('pwAvgLineMw',{v:fmt(peakAvg,2)}) : E.t('pwAvgLine',{v:fmt(peakAvg,1)}))}</span>` : ''}
         </div>
         ${xAxis(Math.max(n3, hours))}</div></div>
       <span class="ovkcap">${esc(E.t('pwPenalty'))}</span></article>`;
