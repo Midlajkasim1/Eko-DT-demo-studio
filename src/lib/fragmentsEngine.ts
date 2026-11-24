@@ -1995,18 +1995,32 @@ export async function initFragmentsEngine(
   const NEAR_MIN = 0.1
   let orbitSpeed = 1
   let distanceNear = false
+  let tileNear = false
   const nearBox = new THREE.Box3()
+  let nearClear = Infinity
+  let nearModelGap = 0
+  /** Gap from the eye to one rendered tile's own box (the box Fragments culls it by); a tile without one counts as its whole model */
+  const tileGap = (o: THREE.Object3D) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const box = mesh.geometry?.boundingBox
+    if (!box || (mesh as THREE.InstancedMesh).isInstancedMesh) { nearClear = Math.min(nearClear, nearModelGap); return }
+    if (box.isEmpty()) return
+    nearClear = Math.min(nearClear, nearBox.copy(box).applyMatrix4(mesh.matrixWorld).distanceToPoint(world.camera.three.position))
+  }
   /**
    * With distanceNearPlane, the near plane is 1/200 of the view distance (depth precision at site range),
-   * but never more than half the gap between the eye and the loaded models' full boxes, so no geometry
-   * near the eye can be cut. Inside a model's box it is NEAR_MIN, as before. Run before every frame, so a
-   * model moved in the Model Position panel or loaded with a saved placement is measured where it now is.
+   * but never more than half the gap between the eye and the nearest rendered tile's box, so no geometry
+   * near the eye can be cut. With tileNearPlane, tiles rather than whole models: Khazna's Architecture box is the
+   * whole campus, so with model boxes the near plane stays at NEAR_MIN anywhere on the site below the roofs
+   * (no clipping in 120 GPU-checked poses, but no measurable flicker gain either, so it is opt-in). Run before every frame,
+   * so a model moved in the Model Position panel or loaded with a saved placement is measured where it now is.
    */
   const fitNearPlane = () => {
     const cam = world.camera.three
     if (!(cam instanceof THREE.PerspectiveCamera)) return
     let near = NEAR_MIN
-    if (distanceNear) {
+    if (distanceNear && !tileNear) {
       nearBox.makeEmpty()
       for (const model of fragments.models.list.values()) {
         try {
@@ -2021,6 +2035,22 @@ export async function initFragmentsEngine(
       }
       const clear = nearBox.isEmpty() ? 0 : nearBox.distanceToPoint(cam.position)
       near = Math.max(NEAR_MIN, Math.min(world.camera.controls.distance / 200, clear / 2))
+    } else if (distanceNear) {
+      nearClear = Infinity
+      for (const model of fragments.models.list.values()) {
+        try {
+          // A placement set since the last draw is not in matrixWorld yet
+          model.object.updateWorldMatrix(true, true)
+          nearModelGap = model.box.distanceToPoint(cam.position)
+          if (nearModelGap < nearClear) model.object.traverse(tileGap)
+        } catch { /* disposed meanwhile */ }
+      }
+      for (const child of world.scene.three.children) {
+        const id = child.userData?.modelId
+        if (id && !fragments.models.list.has(id)) nearClear = Math.min(nearClear, nearBox.setFromObject(child).distanceToPoint(cam.position))
+      }
+      const clear = Number.isFinite(nearClear) ? nearClear : 0
+      near = Math.max(NEAR_MIN, Math.min(world.camera.controls.distance / 200, clear / 2))
     }
     if (Math.abs(cam.near - near) > near * 0.01) {
       cam.near = near
@@ -2034,18 +2064,21 @@ export async function initFragmentsEngine(
     orbitSpeed = speedFactor(nav?.orbit)
     controls.azimuthRotateSpeed = Math.sign(controls.azimuthRotateSpeed || 1) * orbitSpeed
     controls.polarRotateSpeed = orbitSpeed
-    controls.truckSpeed = 2 * speedFactor(nav?.pan)
+    navSpeed = speedFactor(nav?.speed)
+    panSpeed = 2 * speedFactor(nav?.pan) * navSpeed
+    controls.truckSpeed = panSpeed
     zoomSpeed = 2 * speedFactor(nav?.zoom)
-    controls.dollySpeed = zoomSpeed
-    adaptiveZoom = nav?.adaptiveZoom === true
+    controls.dollySpeed = zoomSpeed * navSpeed
+    adaptive = nav?.adaptive !== false
     distanceNear = nav?.distanceNearPlane === true
+    tileNear = nav?.tileNearPlane === true
     fitNearPlane()
     requestFrame()
   }
   beforeFrame = fitNearPlane
 
   /*
-   * Adaptive wheel zoom (navigation.adaptiveZoom). camera-controls moves the camera, per notch, by a share of
+   * Adaptive wheel zoom (on unless navigation.adaptive is false). camera-controls moves the camera, per notch, by a share of
    * its distance to the orbit target, which can be far behind what is under the cursor: a notch towards a chair
    * with the target at the building's centre goes straight through it. Here each notch is sized on the nearer
    * of the two, the target or the model surface under the cursor, and that share eases from the project's own
@@ -2057,8 +2090,11 @@ export async function initFragmentsEngine(
   const ZOOM_FULL_AT = 200  // metres: at or over this, the project's own share
   const ZOOM_FLOOR = 1.5    // metres: the distance never counts as less, so a few notches still pass through a wall
   const NOTCH = 100 / 30    // camera-controls' delta for one 100 px wheel notch
-  let adaptiveZoom = false
+  let adaptive = true
   let zoomSpeed = 2
+  /** Dashboard Settings → Navigation speed, applied to the final zoom and pan step */
+  let navSpeed = 1
+  let panSpeed = 2
   const surface = { point: new THREE.Vector3(), hit: false, busy: false }
   const probeSurface = (x: number, y: number) => {
     if (surface.busy) return
@@ -2113,7 +2149,7 @@ export async function initFragmentsEngine(
     if (now - zoomLastAt < 1000) d = Math.min(d, zoomLastD * 1.5)
     zoomLastD = d
     zoomLastAt = now
-    const keep = 1 - Math.min(zoomShare(d) * d / r, 0.9)
+    const keep = 1 - Math.min(zoomShare(d) * navSpeed * d / r, 0.9)
     return Math.log(keep) / (NOTCH * Math.log(0.95))
   }
 
@@ -2127,25 +2163,39 @@ export async function initFragmentsEngine(
     }
     const doc = viewCanvas.ownerDocument
     // The dashboard wall binds the controls to its own layer, so the press is caught on the document
-    const onPointerDown = (e: PointerEvent) => {
-      const el = controls._domElement || viewCanvas
-      if (e.button !== 0 || !(e.target instanceof Node) || !el.contains(e.target)) return
-      controls.azimuthRotateSpeed = azimuthDragSign(controls.polarAngle) * orbitSpeed
+    const onControls = (e: Event) => e.target instanceof Node && (controls._domElement || viewCanvas).contains(e.target)
+    const buttonAction = (button: number) => {
+      const buttons = (world.camera.controls as unknown as { mouseButtons: Record<string, number> }).mouseButtons
+      return buttons[['left', 'middle', 'right'][button]]
     }
+    const onPointerDown = (e: PointerEvent) => {
+      if (!onControls(e)) return
+      if (e.button === 0) controls.azimuthRotateSpeed = azimuthDragSign(controls.polarAngle) * orbitSpeed
+      // Adaptive pan: sized once per drag, so the surface under the cursor moves with it (rather than the orbit
+      // target, which can be far behind it); no surface there keeps camera-controls' step
+      if (adaptive && buttonAction(e.button) === (world.camera.controls.constructor as unknown as { ACTION: { TRUCK: number } }).ACTION.TRUCK) {
+        const cc = world.camera.controls
+        cc.getPosition(zoomEye, true)
+        const r = zoomEye.distanceTo(cc.getTarget(zoomTarget, true))
+        const d = surfaceUnder(e.clientX, e.clientY) ? zoomEye.distanceTo(surface.point) : r
+        cc.truckSpeed = panSpeed * THREE.MathUtils.clamp(d / r, NEAR_MIN / r, 1)
+      }
+    }
+    const onPointerUp = () => { world.camera.controls.truckSpeed = panSpeed }
     doc.addEventListener('pointerdown', onPointerDown, { capture: true })
+    doc.addEventListener('pointerup', onPointerUp, { capture: true })
     // Adaptive zoom: the notch's speed is set before camera-controls reads it (capture) and put back after (bubble),
     // so a middle-button dolly keeps the project's speed
-    const onControls = (e: Event) => e.target instanceof Node && (controls._domElement || viewCanvas).contains(e.target)
     const onWheelBefore = (e: WheelEvent) => {
       // ctrl + wheel is a trackpad pinch, which camera-controls turns into a lens zoom, not a dolly
-      if (!adaptiveZoom || e.ctrlKey || !onControls(e)) return
+      if (!adaptive || e.ctrlKey || !onControls(e)) return
       world.camera.controls.dollySpeed = adaptiveDollySpeed(e.clientX, e.clientY)
       probeSurface(e.clientX, e.clientY)
     }
-    const onWheelAfter = () => { if (adaptiveZoom) world.camera.controls.dollySpeed = zoomSpeed }
+    const onWheelAfter = () => { if (adaptive) world.camera.controls.dollySpeed = zoomSpeed * navSpeed }
     let probeTimer: ReturnType<typeof setTimeout> | undefined
     const onPointerMove = (e: PointerEvent) => {
-      if (!adaptiveZoom || e.buttons || !onControls(e)) return
+      if (!adaptive || e.buttons || !onControls(e)) return
       clearTimeout(probeTimer)
       probeTimer = setTimeout(() => probeSurface(e.clientX, e.clientY), 50)
     }
@@ -2155,6 +2205,7 @@ export async function initFragmentsEngine(
     const restorePoles = enableOrbitOverPoles(world.camera.controls, world.camera.three)
     removeOrbitFollow = () => {
       doc.removeEventListener('pointerdown', onPointerDown, { capture: true })
+      doc.removeEventListener('pointerup', onPointerUp, { capture: true })
       doc.removeEventListener('wheel', onWheelBefore, { capture: true })
       doc.removeEventListener('wheel', onWheelAfter)
       doc.removeEventListener('pointermove', onPointerMove)

@@ -94,8 +94,9 @@ interface ProjectState {
   addTextureAsset: (asset: import('@/types').TextureAsset) => Promise<void>
   /** Dashboard Settings → Save Settings. Writes project.json (and api-config.json for a FIN
    *  project) into this project's folder, then makes it the open project's configuration.
-   *  Throws when anything is not written, so the caller never reports a save that did not happen. */
-  saveApiSettings: (apiSettings: import('@/types').ProjectApiSettings) => Promise<ProjectMeta>
+   *  Throws when anything is not written, so the caller never reports a save that did not happen.
+   *  navigation (Dashboard Settings → Navigation) goes into the same project.json write: undefined leaves it as it is, null removes it. */
+  saveApiSettings: (apiSettings: import('@/types').ProjectApiSettings, navigation?: import('@/types').ProjectNavigation | null) => Promise<ProjectMeta>
   /** Equipment & Spaces → Save. Writes project.json, then makes the links the open project's; throws when not written */
   saveAssetLinks: (assetLinks: import('@/types').AssetLink[]) => Promise<void>
   setMaterialOverride: (modelId: string, override: import('@/types').MaterialOverride) => Promise<void>
@@ -533,11 +534,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ currentProject: updated, recentProjects: refreshCard(get().recentProjects, updated) })
   },
 
-  saveApiSettings: async (apiSettings) => {
+  saveApiSettings: async (apiSettings, navigation) => {
     const { currentProject, folderHandle } = get()
     if (!currentProject || !folderHandle) throw new Error('No project is open.')
     const projectId = currentProject.projectId
     const updated: ProjectMeta = { ...currentProject, apiSettings, updatedAt: Date.now() }
+    if (navigation === null) delete updated.navigation
+    else if (navigation) updated.navigation = navigation
 
     // project.json is the source of truth: nothing changes in the app unless it was written
     await writeJson(folderHandle, 'project.json', updated)
@@ -545,7 +548,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // meanwhile, that one stays on screen: this project's settings must not replace it.
     const stillOpen = () => get().currentProject?.projectId === projectId && get().folderHandle === folderHandle
     if (stillOpen()) {
-      set({ currentProject: { ...get().currentProject!, apiSettings, updatedAt: updated.updatedAt } })
+      set({ currentProject: { ...get().currentProject!, apiSettings, navigation: updated.navigation, updatedAt: updated.updatedAt } })
     }
     try { await cacheHandle(projectId, folderHandle, updated, updated.thumbnail) } catch { /* recent-list card only */ }
     set({ recentProjects: refreshCard(get().recentProjects, updated) })

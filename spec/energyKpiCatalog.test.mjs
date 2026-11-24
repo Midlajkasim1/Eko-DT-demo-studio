@@ -48,3 +48,25 @@ test('peak demand mappings prioritize the daily peak over board peaks and contra
     assert.equal(rankPoints(catalogEntry(block, key), candidates, 1)[0].point, 'PEAK_DEMAND_DAILY')
   }
 })
+
+test('all displayed KPI status mappings accept the ADNOC FIN point names', () => {
+  const statusPoints = [
+    ['kpi_energy_performance', 'KPI_ENERGY_PERFORMANCE_OVERALL'],
+    ['kpi_energy_deviation', 'KPI_POWER_DEVIATION'],
+    ['kpi_temp_deviation', 'KPI_TEMPERATURE_STABILITY_INDEX'],
+    ['kpi_comfort_compliance', 'KPI_COMFORT_ENERGY_INDEX'],
+    ['kpi_peak_demand', 'KPI_PEAK_DEMAND'],
+    ['kpi_after_hours_ratio', 'KPI_OVERNIGHT_LOAD_DEVIATION'],
+    ['kpi_hvac_epr', 'KPI_HVAC_EPR'],
+    ['kpi_load_factor', 'KPI_LOAD_FACTOR'],
+    ['kpi_load_imbalance', 'KPI_LOAD_IMBALANCE_INDEX'],
+    ['kpi_power_factor', 'KPI_POWER_FACTOR_DEVIATION'],
+  ]
+  const views = pointViews(statusPoints.map(([, navName], i) => ({ ref: `p:{project}:r:status${i}`, equip: 'WARSAN KPI', navName, kind: 'Str', his: false })))
+  for (const [key, point] of statusPoints) {
+    const entry = catalogEntry('live', key)
+    assert.ok(entry?.used)
+    assert.equal(entry.kind, 'Str')
+    assert.equal(rankPoints(entry, views, 1)[0]?.point, point)
+  }
+})

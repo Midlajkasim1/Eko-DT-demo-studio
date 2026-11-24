@@ -6,13 +6,14 @@ import vm from 'node:vm'
 function dashboard({ sampleData = false } = {}) {
   let onData, paints = 0
   const window = {
+    document: {},
     DASHBOARD_OVERLAY: true,
     INJECTED_PROJECT_CONFIG: { site: { name: 'WARSAN', finProject: 'adnocWarsan' }, sampleData },
     addEventListener(type, fn) { if (type === 'dashboard-data') onData = fn },
     EKO: { set() { paints++ } },
   }
   const context = vm.createContext({ window, Intl, console })
-  for (const file of ['static/dashboard/js/data/site.marsa.js', 'static/dashboard/js/components/widgets.js', 'static/dashboard/js/components/analytics.js', 'static/js/data-map.js']) {
+  for (const file of ['static/dashboard/js/data/site.marsa.js', 'static/dashboard/js/energy-performance.js', 'static/dashboard/js/components/widgets.js', 'static/dashboard/js/components/analytics.js', 'static/js/data-map.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), context, { filename: file })
   }
   const site = window.EKO_DATA.marsa
@@ -20,12 +21,93 @@ function dashboard({ sampleData = false } = {}) {
     site,
     card: key => site.energyLanding.kpis.find(k => k.key === key),
     electricalCard: label => site.systems.groups.find(g => g.id === 'electrical').cards.find(c => c.labelEn === label),
+    hvacCard: label => site.systems.groups.find(g => g.id === 'hvac').cards.find(c => c.labelEn === label),
     push(data) { onData({ detail: { type: 'power', data } }) },
     paints: () => paints,
     render() { return window.EKO_C.energyModPanel({ data: site, lang: 'en', state: {}, t: key => key }) },
     renderElectrical() { return window.EKO_A.systemsSummary({ data: site, lang: 'en', state: { sub: 'electrical' }, t: key => key, alarmInGroup: () => false }) },
+    renderHvac() { return window.EKO_A.systemsSummary({ data: site, lang: 'en', state: { sub: 'hvac' }, t: key => key, alarmInGroup: () => false }) },
+    renderSummary() { return window.EKO_C.energySummary({ data: site, lang: 'en', state: {}, t: key => key }) },
   }
 }
+
+test('HVAC Energy Performance displays the mapped 100 percent and shares Energy Summary status', () => {
+  const d = dashboard()
+  for (const value of [100, 85, 75, 0, 125]) {
+    d.push({ energy_performance: value, units: { energy_performance: '%' } })
+    const card = d.hvacCard('ENERGY PERFORMANCE')
+    assert.equal(card.v, value)
+    assert.equal(card.u, '%')
+    assert.equal(card.v, d.site.energyLanding.performancePct)
+    assert.equal(card.capEn, d.site.energyLanding.perfWordEn)
+    assert.equal(card.capAr, d.site.energyLanding.perfWordAr)
+    assert.equal(card.tone, d.site.energyLanding.perfStatus.tone)
+  }
+  d.push({ energy_performance: 100 })
+  assert.match(d.renderHvac(), /ENERGY PERFORMANCE[\s\S]*?>100\.0<span class="ovkunit">%<\/span>/)
+})
+
+test('HVAC Energy Performance clears missing or invalid readings instead of keeping old percentages', () => {
+  const d = dashboard()
+  for (const data of [{ energy_performance: null }, {}, { energy_performance: -1 }, { energy_performance: 501 }, { energy_performance: 'invalid' }]) {
+    d.push({ energy_performance: 100 })
+    d.push(data)
+    const card = d.hvacCard('ENERGY PERFORMANCE')
+    assert.equal(card.v, null)
+    assert.equal(card.capEn, null)
+    assert.equal(card.capAr, null)
+    assert.equal(card.tone, 'ok')
+  }
+})
+
+test('FIN Energy Performance status overrides derived bands in HVAC and Energy Summary and clears on null', () => {
+  const d = dashboard()
+  d.push({ energy_performance: 100, kpi_energy_performance: 'Excellent' })
+  assert.equal(d.site.energyLanding.perfWordEn, 'Excellent')
+  assert.equal(d.site.energyLanding.perfStatus.dot, 'ok')
+  assert.equal(d.hvacCard('ENERGY PERFORMANCE').capEn, 'Excellent')
+  assert.match(d.renderHvac(), />Excellent</)
+  assert.match(d.renderSummary(), />Excellent</)
+  assert.doesNotMatch(d.renderSummary(), /Unhealthy/)
+  d.push({ energy_performance: 100, kpi_energy_performance: 'Unhealthy' })
+  assert.equal(d.hvacCard('ENERGY PERFORMANCE').tone, 'warn')
+  d.push({ energy_performance: 100, kpi_energy_performance: null })
+  assert.equal(d.hvacCard('ENERGY PERFORMANCE').v, 100)
+  assert.equal(d.hvacCard('ENERGY PERFORMANCE').capEn, null)
+  assert.equal(d.site.energyLanding.perfStatus, null, 'unavailable mapped status cannot fall back to derived bands')
+  d.push({ energy_performance: null, kpi_energy_performance: 'Excellent' })
+  assert.equal(d.site.energyLanding.perfStatus, null)
+})
+
+test('temperature, comfort, energy deviation and peak cards use their mapped FIN statuses', () => {
+  const d = dashboard()
+  const values = { temp_deviation: 10, comfort_compliance: 90, energy_deviation: 100, peak_demand: 75 }
+  const statuses = { kpi_temp_deviation: 'Excellent', kpi_comfort_compliance: 'Acceptable', kpi_energy_deviation: 'Normal', kpi_peak_demand: 'Warning' }
+  d.push({ ...values, ...statuses })
+  assert.equal(d.hvacCard('TEMPERATURE DEVIATION INDEX').capEn, 'Excellent')
+  assert.equal(d.hvacCard('COMFORT ENERGY INDEX').capEn, 'Acceptable')
+  assert.equal(d.electricalCard('ENERGY DEVIATION').capEn, 'Normal')
+  assert.equal(d.site.energyLanding.sumGauges.find(g => g.key === 'enDev').wordEn, 'Normal')
+  assert.equal(d.electricalCard('PEAK DEMAND').capEn, 'Warning')
+  assert.equal(d.electricalCard('PEAK DEMAND').tone, 'warn')
+  assert.equal(d.site.power.peakStatus.en, 'Warning')
+  d.push({ ...values, ...Object.fromEntries(Object.keys(statuses).map(key => [key, null])) })
+  for (const label of ['TEMPERATURE DEVIATION INDEX', 'COMFORT ENERGY INDEX']) assert.equal(d.hvacCard(label).capEn, null)
+  for (const label of ['ENERGY DEVIATION', 'PEAK DEMAND']) assert.equal(d.electricalCard(label).capEn, null)
+  assert.equal(d.electricalCard('PEAK DEMAND').tone, 'ok')
+  assert.equal(d.site.power.peakStatus, null)
+  assert.equal(d.site.energyLanding.sumGauges.find(g => g.key === 'enDev').wordEn, null)
+})
+
+test('Overnight Summary and its optimization card clear an unavailable FIN status together', () => {
+  const d = dashboard()
+  d.push({ after_hours_deviation: 10, kpi_after_hours_ratio: 'Warning' })
+  assert.equal(d.site.energyLanding.overnightWordEn, 'Warning')
+  assert.equal(d.card('overnight').stateEn, 'Warning')
+  d.push({ after_hours_deviation: 10, kpi_after_hours_ratio: null })
+  assert.equal(d.site.energyLanding.overnightWordEn, null)
+  assert.equal(d.card('overnight').stateEn, null)
+})
 
 test('Electrical cards follow the same live mappings as Energy and Peak Demand has no fixed caption', () => {
   const d = dashboard()
