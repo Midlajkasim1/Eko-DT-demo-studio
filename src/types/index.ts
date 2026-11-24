@@ -206,14 +206,18 @@ export type ProjectRenderSettings =
   Partial<RenderSettings> & Pick<RenderSettings, 'realisticMode'>
 
 export interface ProjectNavigation {
-  /** Multipliers on the default orbit, pan and zoom speeds: 1 is unchanged, 0.75 is 25% slower */
+  /** Dashboard Settings → Navigation speed: a multiplier on every zoom and pan step (0.25 very slow, 0.5 slow, 1 normal, 1.5 fast). Orbit is not affected. */
+  speed?: number
+  /** Dashboard Settings → Adaptive navigation. On unless false: wheel zoom and pan are sized on the surface under the cursor. */
+  adaptive?: boolean
+  /** Optional overrides for exceptional projects, on top of speed: multipliers on the default orbit, pan and zoom speeds */
   orbit?: number
   pan?: number
   zoom?: number
   /** The near plane follows the view distance, for sites seen from hundreds of metres. Off: a fixed 0.1 m. */
   distanceNearPlane?: boolean
-  /** Wheel zoom sized on the surface under the cursor, finer up close. Off: camera-controls' own step. */
-  adaptiveZoom?: boolean
+  /** With distanceNearPlane: measured to the nearest rendered tile rather than whole models. Off until enabled per project. */
+  tileNearPlane?: boolean
 }
 
 export interface ProjectMeta {

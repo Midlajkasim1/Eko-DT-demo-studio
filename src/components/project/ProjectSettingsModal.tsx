@@ -37,7 +37,7 @@ import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
-import type { HeatmapSetup, ProjectApiSettings } from '@/types'
+import type { HeatmapSetup, ProjectApiSettings, ProjectNavigation } from '@/types'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
 interface ProjectSettingsModalProps {
@@ -311,6 +311,59 @@ function disciplineModels(
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
 }
 
+const SPEED_LEVELS = [
+  { label: 'Very Slow', value: 0.25 },
+  { label: 'Slow', value: 0.5 },
+  { label: 'Normal', value: 1 },
+  { label: 'Fast', value: 1.5 },
+]
+
+/** Navigation tab: adaptive zoom and pan on or off, and a speed that scales every zoom and pan step. Defaults are not written. */
+function NavigationPane({ nav, onChange }: { nav: ProjectNavigation | undefined; onChange: (next: ProjectNavigation) => void }) {
+  const current = nav ?? {}
+  const speed = current.speed ?? 1
+  // A hand-edited speed between the levels shows on the nearest one, with its own percentage
+  const normal = SPEED_LEVELS.findIndex(l => l.value === 1)
+  const level = SPEED_LEVELS.reduce((best, l, i) => (Math.abs(l.value - speed) < Math.abs(SPEED_LEVELS[best].value - speed) ? i : best), normal)
+  const patch = (part: ProjectNavigation) => {
+    const next = { ...current, ...part }
+    if (next.adaptive !== false) delete next.adaptive
+    if (next.speed === 1) delete next.speed
+    onChange(next)
+  }
+  return (
+    <div className="ds-pane">
+      <h3 className="ds-section-title">Navigation</h3>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
+        <input type="checkbox" checked={current.adaptive !== false} onChange={e => patch({ adaptive: e.target.checked })} />
+        Adaptive navigation
+      </label>
+      <p className="ds-hint">
+        Zoom and pan follow the model surface under the cursor: wide steps across a site, fine ones near walls, furniture and equipment.
+        Off: each step is a fixed share of the distance to the orbit point.
+      </p>
+
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Navigation speed</h3>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
+        {SPEED_LEVELS[0].label}
+        <input
+          type="range"
+          min={0}
+          max={SPEED_LEVELS.length - 1}
+          step={1}
+          value={level}
+          aria-label="Navigation speed"
+          aria-valuetext={`${SPEED_LEVELS[level].label}, ${Math.round(speed * 100)}%`}
+          onChange={e => patch({ speed: SPEED_LEVELS[Number(e.target.value)].value })}
+        />
+        {SPEED_LEVELS[SPEED_LEVELS.length - 1].label}
+        <span style={{ marginLeft: 8 }}>{SPEED_LEVELS[level].label} ({Math.round(speed * 100)}%)</span>
+      </label>
+      <p className="ds-hint">Scales every zoom and pan step, on top of the adaptive sizing. Orbit is not affected. Save Settings to keep it for this project.</p>
+    </div>
+  )
+}
+
 function DisciplinePane({
   projectModels,
   loaded,
@@ -450,7 +503,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'>('fin')
+  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('fin')
+  const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
   
@@ -582,6 +636,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     // Start from this project's own settings. Carrying the previous project's state
     // over (the modal stays mounted) would leak its mappings into this one on save.
     setSettings({ ...CONNECTION_DEFAULTS, ...mergedSettings })
+    setNavDraft(currentProject.navigation)
     // Re-read on open or project switch only; other changes to the project (a new thumbnail)
     // must not wipe edits in progress
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -734,7 +789,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSaving(true)
     const projectId = currentProject.projectId
     try {
-      await useProjectStore.getState().saveApiSettings(validSettings)
+      await useProjectStore.getState().saveApiSettings(validSettings, navDraft && Object.keys(navDraft).length ? navDraft : null)
     } catch (e) {
       // Shown only while this project is open; the modal stays open so nothing typed is lost.
       // project.json may already hold the save (only the api-config.json copy failed): then the
@@ -813,6 +868,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'side' ? 'active' : ''}`} onClick={() => setActiveTab('side')}>Side Panel Dashboards</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
+          <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
         </div>
 
         <div className="dashboard-settings-body">
@@ -1254,6 +1310,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               onChange={next => update('heatmap', next)}
             />
           )}
+
+          {activeTab === 'navigation' && <NavigationPane nav={navDraft} onChange={setNavDraft} />}
 
           {activeTab === 'models' && (
             <DisciplinePane
