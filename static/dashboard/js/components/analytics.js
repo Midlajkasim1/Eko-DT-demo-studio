@@ -885,13 +885,14 @@ window.EKO_A = (function(){
   /* ---------------------- SPACES / ASSETS summaries ------------------------ */
   function spacesSummary(E){
     const d = E.data.spaces, ar = E.lang === 'ar';
+    const showIaq = window.INJECTED_PROJECT_CONFIG?.profile !== 'adnoc';
     const row = (lbl,v,u,cap) => `<div class="ovk"><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span></div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${v === '--' ? '' : esc(u)}</span></div>
       <div class="ovkcap">${esc(cap)}</div></div>`;
     return C().summaryShell(E, E.t('spacesOverview'), '<div class="ovklist">'
       + row(E.t('spComfort'), fmt(d.comfortPct,1), '%', E.t('spComfortCap'))
       + row(E.t('spOccupied'), fmt(d.occupiedPct, 1), '%', ar?d.occPeakAr:d.occPeakEn)
-      + row(E.t('spIeq'), fmt(d.ieq, 1), '', ar?d.ieqCapAr:d.ieqCapEn)
+      + (showIaq ? row(E.t('spIeq'), fmt(d.ieq, 1), '', ar?d.ieqCapAr:d.ieqCapEn) : '')
       + '</div>');
   }
   function assetsSummary(E){
