@@ -529,9 +529,9 @@ window.EKO_A = (function(){
     const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
     const boards = boardIds.map(id => pmus.find(u => u.id === id)).filter(Boolean);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
-    const kwhVals = pmus.map(u => Number(u.kwh)).filter(v => isFinite(v));
+    const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
     const maxKwh = kwhVals.length ? Math.max(...kwhVals) : 0;
-    const totKwh = kwhVals.reduce((s2, v) => s2 + v, 0);
+    const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
     const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.max(0, Math.round(Number(u.kwh) / maxKwh * 100)) : 0;
       return `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
@@ -920,13 +920,43 @@ window.EKO_A = (function(){
   }
 
   const TEMP_SP = 21, RH_SP = 60, CO2_SP = 800;
+  const HEAT_BTN = { temp: 'hmTemp', comfort: 'hmComfort', hum: 'hmOcc', occ: 'hmPeople', energy: 'hmEnergy' };
 
+  function heatSpec(id){
+    return window.EKO_HEAT_SPEC ? EKO_HEAT_SPEC.measure(id) : null;
+  }
   function heatMode(s){
-    if(window.EKO_ADNOC) return 'energy';
+    if(window.EKO_HEAT_SPEC) return EKO_HEAT_SPEC.mode(s && s.hmMode);
     if(s.hmMode === 'comfort') return 'comfort';
     if(s.hmMode === 'hum') return 'hum';
     if(s.hmMode === 'occ') return 'occ';
+    if(s.hmMode === 'energy') return 'energy';
     return 'temp';
+  }
+  /* The usual two colours and ends. A saved scale or extra colour leaves this. */
+  function stockVisual(spec){
+    const b = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.builtin && EKO_HEAT_SPEC.builtin[spec.id];
+    if(!b || spec.method !== b.method) return false;
+    if(spec.method !== 'rank' && (spec.low !== b.low || spec.high !== b.high)) return false;
+    if(!spec.colors || spec.colors.length !== b.colors.length) return false;
+    return spec.colors.every((c, i) => String(c).toLowerCase() === String(b.colors[i]).toLowerCase());
+  }
+  function scaleT(spec, v){
+    const span = (spec.high - spec.low) || 1;
+    return Math.max(0, Math.min(1, (v - spec.low) / span));
+  }
+  function mixStops(stops, t){
+    const x = Math.max(0, Math.min(1, t));
+    if(!stops || stops.length < 2) return (stops && stops[0]) || 'var(--s3)';
+    const scaled = x * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(scaled));
+    const f = scaled - i;
+    return 'color-mix(in srgb, ' + stops[i + 1] + ' ' + (f * 100).toFixed(0) + '%, ' + stops[i] + ')';
+  }
+  function stepColor(stops, t){
+    const x = Math.max(0, Math.min(1, t));
+    const i = Math.round(x * (stops.length - 1));
+    return stops[Math.max(0, Math.min(stops.length - 1, i))];
   }
   function occWeight(id){
     let h = 2166136261;
@@ -1035,6 +1065,14 @@ window.EKO_A = (function(){
     if(mode === 'occ') return occOf(z, zones || [z]).ratio * 100;
     const v = heatValue(z, mode, zones);
     if(v == null || !isFinite(v)) return 0;
+    const spec = heatSpec(mode);
+    if(spec && !stockVisual(spec)){
+      const vals = (zones || []).map(x => heatValue(x, mode, zones));
+      const t = spec.method === 'rank'
+        ? (spec.colors.length >= 3 ? EKO_HEAT_SPEC.orderRank(v, vals) : EKO_HEAT_SPEC.spanRank(v, vals))
+        : scaleT(spec, v);
+      return Math.max(0, Math.min(100, t * 100));
+    }
     if(mode === 'energy'){ const span = heatSpan(zones); return span && span.mx > 0 ? Math.max(0, Math.min(100, v / span.mx * 100)) : 0; }
     if(mode === 'comfort') return Math.max(0, Math.min(100, (v - 400) / 12));
     if(mode === 'hum') return Math.max(0, Math.min(100, v));
@@ -1049,13 +1087,25 @@ window.EKO_A = (function(){
     return ['#5B8DEF', '#D61F1F'];
   }
   function heatCell(mode, v, ratio, zones){
+    const spec = heatSpec(mode);
     if(mode === 'occ'){
       const t = Math.max(0, Math.min(1, ratio == null ? 0 : ratio));
-      const stops = heatStops('occ');
+      const stops = spec && spec.colors && spec.colors.length >= 3 ? spec.colors : heatStops('occ');
+      if(spec && spec.method === 'rank'){
+        const vals = (zones || []).map(z => heatValue(z, mode, zones));
+        return stepColor(stops, EKO_HEAT_SPEC.orderRank(v, vals));
+      }
+      if(stops.length < 3) return mixStops(stops, t);
       if(t < 0.5) return 'color-mix(in srgb, ' + stops[1] + ' ' + (t * 200).toFixed(0) + '%, ' + stops[0] + ')';
       return 'color-mix(in srgb, ' + stops[2] + ' ' + ((t - 0.5) * 200).toFixed(0) + '%, ' + stops[1] + ')';
     }
     if(v == null || !isFinite(v)) return 'var(--s3)';
+    if(spec && spec.method === 'rank'){
+      const vals = (zones || []).map(z => heatValue(z, mode, zones));
+      const t = spec.colors.length >= 3 ? EKO_HEAT_SPEC.orderRank(v, vals) : EKO_HEAT_SPEC.spanRank(v, vals);
+      return spec.colors.length >= 3 ? stepColor(spec.colors, t) : mixStops(spec.colors, t);
+    }
+    if(spec && !stockVisual(spec)) return mixStops(spec.colors, scaleT(spec, v));
     if(mode === 'energy'){
       const span = heatSpan(zones);
       const x = !span || span.mx === span.mn ? 1 : (v - span.mn) / (span.mx - span.mn);
@@ -1069,16 +1119,35 @@ window.EKO_A = (function(){
   }
   function heatOver(z, mode){
     if(mode === 'occ') return occOf(z, [z]).ratio > 0.75;
+    const spec = heatSpec(mode);
+    const v = heatValue(z, mode);
+    if(spec && spec.method === 'rank' && !stockVisual(spec)){
+      const vals = ((window.EKO && EKO.data && EKO.data.heat && EKO.data.heat.zones) || []).map(x => heatValue(x, mode, []));
+      return v != null && isFinite(v) && (spec.colors.length >= 3 ? EKO_HEAT_SPEC.orderRank(v, vals) : EKO_HEAT_SPEC.spanRank(v, vals)) > 0.5;
+    }
     if(mode === 'energy'){
       const span = heatSpan((window.EKO && EKO.data && EKO.data.heat && EKO.data.heat.zones) || []);
-      const v = z.kwh;
       return !!(span && v != null && isFinite(v) && v > (span.mn + span.mx) / 2);
     }
-    const v = heatValue(z, mode);
     if(v == null || !isFinite(v)) return false;
+    if(spec && !stockVisual(spec) && spec.method !== 'rank') return v > (spec.low + spec.high) / 2;
     if(mode === 'comfort') return v > CO2_SP;
     if(mode === 'hum') return v > RH_SP;
     return v > TEMP_SP;
+  }
+  function heatGrad(spec){
+    if(!spec || !spec.colors || stockVisual(spec) && spec.colors.length < 3) return '';
+    const c = spec.colors;
+    if(spec.method === 'rank' && c.length > 2){
+      const parts = [];
+      c.forEach((color, i) => {
+        const a = (i / c.length * 100).toFixed(1);
+        const b = ((i + 1) / c.length * 100).toFixed(1);
+        parts.push(color + ' ' + a + '%', color + ' ' + b + '%');
+      });
+      return ' style="background:linear-gradient(90deg,' + parts.join(',') + ')"';
+    }
+    return ' style="background:linear-gradient(90deg,' + c.join(',') + ')"';
   }
   /* Absent heatmap.panel stays the sensor ranking. rooms, or both with the panel switch on Rooms. */
   function heatPanelMode(){
@@ -1168,13 +1237,14 @@ window.EKO_A = (function(){
     const sel = zones.find(z => z.nameEn === s.hmSel);
     const roomShaped = roomSel ? { ...roomSel, nameEn: roomSel.name, bimId: roomSel.guid, gid: roomSel.guid } : null;
     const selBody = roomShaped
-      ? `<div class="aprow"><dt>${esc(roomShaped.name)}</dt><dd>${esc(heatText(roomShaped, mode, [roomShaped]))}</dd></div>
-         <div class="aprow"><dt>${esc(E.t('hmRoomLevel'))}</dt><dd>${esc((toolbarFloor(roomSel.level) || {}).name || roomSel.level || E.t('hmNoLevel'))}</dd></div>
-         <div class="aprow"><dt>${esc(E.t('hmRoomSensor'))}</dt><dd>${esc(roomSel.sensor || '—')}</dd></div>`
+      ? `<div class="aprow"><dt>${esc(roomShaped.name)}</dt><dd>${esc(heatText(roomShaped, mode, zones))}</dd></div>
+         <div class="aprow"><dt>${esc(E.t('hmRoomLevel'))}</dt><dd>${esc((toolbarFloor(roomSel.level) || {}).name || roomSel.level || E.t('hmNoLevel'))}</dd></div>`
       : sel
       ? `<div class="aprow"><dt>${esc(zn(sel))}</dt><dd>${esc(heatText(sel, mode, zones))}</dd></div>`
       : `<p class="alempty">${esc(E.t(roomsOn ? 'hmRoomPick' : 'hmSelectedEmpty'))}</p>`;
-    const cap = roomsOn ? E.t('hmRoomCap') : mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : mode === 'energy' ? E.t('hmRankEnergyCap') : E.t('hmRankTempCap');
+    const specNow = heatSpec(mode);
+    const energySpan = (specNow && specNow.window) || (s.hmRange === 'week' || s.hmRange === 'month' ? s.hmRange : 'today');
+    const cap = mode === 'occ' ? E.t('hmRankPeopleCap') : mode === 'comfort' ? E.t('hmRankComfortCap') : mode === 'hum' ? E.t('hmRankOccCap') : mode === 'energy' ? (energySpan === 'hour' ? E.t('hmRankEnergyHour') : energySpan === 'week' ? E.t('hmRankEnergyWeek') : energySpan === 'month' ? E.t('hmRankEnergyMonth') : E.t('hmRankEnergyCap')) : E.t('hmRankTempCap');
     const listSwitch = heatPanelMode() === 'both'
       ? `<span class="row gap2">${['sensors','rooms'].map(v => `<button class="hmseg" data-on="${(v==='rooms')===roomsOn}" data-act="hmList" data-v="${v}">${esc(E.t(v==='rooms'?'hmListRooms':'hmListSensors'))}</button>`).join('')}</span>`
       : '';
@@ -1187,16 +1257,19 @@ window.EKO_A = (function(){
       : '';
     const kwhs = (d.zones || []).map(z => z.kwh).filter(v => v != null && isFinite(v));
     const siteKwh = kwhs.length ? kwhs.reduce((n, v) => n + v, 0) : ((E.data.metrics || {}).energyTodayKwh);
+    const energyArgs = { t: (E.data.basis && E.data.basis.asOf) || '—', kwh: siteKwh == null ? '—' : fmt(siteKwh, 0) };
+    const energyKey = energySpan === 'hour' ? 'hmEnergyHourFoot' : energySpan === 'week' ? 'hmEnergyWeekFoot' : energySpan === 'month' ? 'hmEnergyMonthFoot' : 'hmEnergyFoot';
     const foot = mode === 'occ'
       ? E.t('hmLegendOcc')
       : mode === 'comfort'
       ? E.t('hmCo2Foot', { m: co2Mean == null ? '—' : Math.round(co2Mean) })
       : mode === 'hum' ? E.t('hmOccFoot')
       : mode === 'energy'
-      ? E.t('hmEnergyFoot', { t: (E.data.basis && E.data.basis.asOf) || '—', kwh: siteKwh == null ? '—' : fmt(siteKwh, 0) })
+      ? E.t(energyKey, energyArgs)
       : E.t('hmTempFoot', { m: siteMean == null ? '—' : fmt(siteMean, 1) });
-    const modeBar = window.EKO_ADNOC
-      ? mseg(E.t('hmEnergy'), true, 'energy')
+    const enabled = window.EKO_HEAT_SPEC ? EKO_HEAT_SPEC.measures().filter(m => m.on !== false) : null;
+    const modeBar = enabled && enabled.length
+      ? enabled.map(m => mseg(E.t(HEAT_BTN[m.id] || m.id), mode === m.id, m.id)).join('')
       : `${mseg(E.t('hmTemp'), mode==='temp', 'temp')}${mseg(E.t('hmComfort'), mode==='comfort', 'comfort')}${mseg(E.t('hmOcc'), mode==='hum', 'hum')}${mseg(E.t('hmPeople'), mode==='occ', 'occ')}`;
     return C().modShell(E, E.t('subHeat'), '', '',
       `<div class="hmwrap"><div class="row gap8">
@@ -1222,6 +1295,7 @@ window.EKO_A = (function(){
     const boxes = document.querySelectorAll('.hmwin');
     if(!boxes.length) return;
     const d = E.data.heat || {}, s = E.state, mode = heatMode(s);
+    const zones = heatZones(d, s, mode);
     const groups = new Map(roomGroups(d.rooms || [], s).map(g => [g.key, g.rooms]));
     const rowH = 32;
     boxes.forEach(win => {
@@ -1235,15 +1309,14 @@ window.EKO_A = (function(){
       const from = Math.max(0, Math.floor(rel / rowH) - 6);
       const to = Math.min(n, Math.ceil((rel + viewH) / rowH) + 6);
       const slice = rooms.slice(from, to);
-      const sig = mode + ':' + (s.hmSel || '') + ':' + from + ':' + to + ':' + slice.map(r => heatText(r, mode, [r])).join(',');
+      const sig = mode + ':' + (s.hmSel || '') + ':' + from + ':' + to + ':' + slice.map(r => heatText(r, mode, zones)).join(',');
       if(win.dataset.sig === sig) return;
       win.dataset.sig = sig;
       win.innerHTML = slice.map((r, i) => {
         const shaped = { ...r, nameEn: r.name, bimId: r.guid, gid: r.guid };
-        const band = [shaped];
+        const band = zones.length ? zones : [shaped];
         return `<button class="hmrank hmroom" style="top:${(from + i) * rowH}px" data-on="${s.hmSel===r.guid}" data-act="hmSel" data-v="${esc(r.guid)}">
           <span class="grow taS">${esc(r.name)}</span>
-          ${r.sensor && r.sensor !== r.name ? `<span class="tMonoS cT3">${esc(r.sensor)}</span>` : ''}
           <span class="hmrbar"><span style="width:${heatBar(shaped, mode, band).toFixed(0)}%;background:${heatCell(mode, heatValue(shaped, mode, band), mode==='occ'?occOf(shaped, band).ratio:null, band)}"></span></span>
           <span class="tMonoS">${esc(heatText(shaped, mode, band))}</span></button>`;
       }).join('');
@@ -1277,11 +1350,18 @@ window.EKO_A = (function(){
         ${showValue?`<span class="hmzv">${esc(label)}</span>`:''}</button>`;
       });
     }).join('');
-    const legend = mode === 'occ' ? E.t('hmLegendOcc') : mode === 'comfort' ? E.t('hmLegend') : mode === 'hum' ? E.t('hmLegendHum') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmLegendTemp');
+    const legendSpec = heatSpec(mode);
+    const legend = mode === 'occ' ? E.t('hmLegendOcc')
+      : legendSpec && legendSpec.method === 'rank' ? (mode === 'comfort' ? E.t('hmUnitDt') : mode === 'hum' ? E.t('hmUnitPpl') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmUnitTemp'))
+      : legendSpec && !stockVisual(legendSpec) ? (legendSpec.low + ' – ' + legendSpec.high + ' ' + (mode === 'comfort' ? E.t('hmUnitDt') : mode === 'hum' ? E.t('hmUnitPpl') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmUnitTemp')))
+      : mode === 'comfort' ? E.t('hmLegend') : mode === 'hum' ? E.t('hmLegendHum') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmLegendTemp');
     const stillOn = ((window.INJECTED_PROJECT_CONFIG || {}).heatmap || {}).stillRooms !== false;
+    const locked = legendSpec && (legendSpec.window === 'hour' || legendSpec.window === 'today' || legendSpec.window === 'week' || legendSpec.window === 'month');
     const range = s.hmRange === 'week' || s.hmRange === 'month' ? s.hmRange : 'today';
     const seg = (lbl, v) => `<button class="seg" data-on="${range===v}" data-act="hmRange" data-v="${v}">${esc(lbl)}</button>`;
-    const rangeLabel = range === 'week' ? E.t('rangeWeekly') : range === 'month' ? E.t('rangeMonthly') : E.t('tlLive');
+    const rangeLabel = locked
+      ? (legendSpec.window === 'hour' ? E.t('hmWinHour') : legendSpec.window === 'week' ? E.t('rangeWeekly') : legendSpec.window === 'month' ? E.t('rangeMonthly') : E.t('rangeToday'))
+      : range === 'week' ? E.t('rangeWeekly') : range === 'month' ? E.t('rangeMonthly') : E.t('tlLive');
     /* A cached projection already placed these cards. Stamp data-proj now so
        a dashboard refresh does not hide them for a frame (that blink reads
        as flicker). The blur is left off: sampling the 3D canvas shimmers. */
@@ -1292,12 +1372,14 @@ window.EKO_A = (function(){
           ? `<span class="hmocc">${[['hmOccLow', '#3b82f6'], ['hmOccNormal', '#22c55e'], ['hmOccHigh', '#eab308'], ['hmOccCritical', '#ef4444']]
               .map(([k, c]) => `<span><i style="background:${c}"></i>${esc(E.t(k))}</span>`).join('')}</span>`
           : `<span class="tMonoS cT3">${esc(legend)}</span>
-        <span class="hmgrad" data-mode="${mode}"></span>
+        <span class="hmgrad" data-mode="${mode}"${heatGrad(legendSpec)}></span>
         <span class="tCap">${esc(E.t('hmLegendCap'))}</span>`}
-        <span class="segbox row msA">${seg(E.t('rangeToday'),'today')}${seg(E.t('rangeWeekly'),'week')}${seg(E.t('rangeMonthly'),'month')}</span>
+        ${locked
+          ? `<span class="tMonoS msA">${esc(rangeLabel)}</span>`
+          : `<span class="segbox row msA">${seg(E.t('rangeToday'),'today')}${seg(E.t('rangeWeekly'),'week')}${seg(E.t('rangeMonthly'),'month')}</span>`}
         ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}
-        <button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>
-        <span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>
+        ${locked ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
+        ${locked ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
       </div>`;
   }
 

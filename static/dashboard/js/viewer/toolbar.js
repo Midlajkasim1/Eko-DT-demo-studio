@@ -31,10 +31,19 @@ window.EKO_VT = (function(){
   const chosenLayers = d => Array.isArray(d.layer) ? d.layer : (d.layer && d.layer !== 'all' ? [d.layer] : []);
   const STY = { default:'styDefault', photo:'styPhoto', minimal:'styMinimal', studio:'styStudio', xray:'styXray' };
   const levelName = (E, l) => /^L\d+$/.test(l) ? E.t('lvlName', { n: l.slice(1) }) : l;
+  const levelLabel = (E, l) => {
+    const HE = window.EKO_HOST_ENGINE;
+    const list = HE && HE.listLevels ? HE.listLevels() : null;
+    if(list){
+      const hit = list.find(x => x.id === l);
+      if(hit && hit.name) return hit.name;
+    }
+    return levelName(E, l);
+  };
   const styleName = (E, d) => E.t(STY[d.style] || 'styDefault');
   function viewState(E){
     const d = E.state.dock, items = [];
-    if(d.level !== 'ALL') items.push({ k:'level', text: levelName(E, d.level) });
+    if(d.level !== 'ALL') items.push({ k:'level', text: levelLabel(E, d.level) });
     if(d.style !== T().defaultStyle) items.push({ k:'style', text: styleName(E, d) });
     const layersOn = chosenLayers(d);
     if(layersOn.length) items.push({ k:'layer', text: layersOn.map(id => E.t(LBL[id] || id)).join(', ') });
@@ -69,7 +78,7 @@ window.EKO_VT = (function(){
   function tip(E, def, s){
     const t = E.t.bind(E), name = t(def.label);
     if(s.dis) return name + ' · ' + t('capNeedsLive');                 /* no shortcut on a tool that cannot run */
-    if(def.id === 'levels' && E.state.dock.level !== 'ALL') return t('tipShortcut', { t: t('lvlIsolatedTip', { lvl: levelName(E, E.state.dock.level) }), k: def.key });
+    if(def.id === 'levels' && E.state.dock.level !== 'ALL') return t('tipShortcut', { t: t('lvlIsolatedTip', { lvl: levelLabel(E, E.state.dock.level) }), k: def.key });
     if(def.id === 'reset'){ const l = resetList(E); return t('tipShortcut', { t: l.length ? t('resetListTip', { list: l.join(', ') }) : name, k: def.key }); }
     if(def.id === 'measure') return t('tipShortcut', { t: t('measureHow'), k: def.key });
     if(def.id === 'tree') return t('tipShortcut', { t: t('dockTreeTip'), k: def.key });
@@ -170,7 +179,7 @@ window.EKO_VT = (function(){
       lv.forEach(l => { const g = grpOf(l); let G = groups.find(x => x.k === g); if(!G){ G = { k:g, items:[] }; groups.push(G); } G.items.push(l); });
       const i = lv.indexOf(d.level);
       const rows = groups.map(G => `<span class="mzflyT vpgrp">${C().esc(t(G.k))}</span>` +
-        G.items.map(l => `<button class="mzopt mzfan vprow" data-act="setLevel" data-v="${C().esc(l)}" data-on="${d.level === l}" data-q="${C().esc(levelName(E, l).toLowerCase())}">${C().esc(levelName(E, l))}</button>`).join('')).join('');
+        G.items.map(l => `<button class="mzopt mzfan vprow" data-act="setLevel" data-v="${C().esc(l)}" data-on="${d.level === l}" data-q="${C().esc(levelLabel(E, l).toLowerCase())}">${C().esc(levelLabel(E, l))}</button>`).join('')).join('');
       /* All and Isolate floor sit outside the scrolling list, under the search field, so they stay in view
          while the floors scroll. The row keeps .vprow so the search and Enter/ArrowDown treat it as before. */
       const allRow = opt('setLevel', 'ALL', t('lvlAll'), d.level === 'ALL').replace('class="mzopt', 'class="vprow mzopt').replace('data-on', 'data-q="all ' + C().esc(t('lvlAll').toLowerCase()) + '" data-on');

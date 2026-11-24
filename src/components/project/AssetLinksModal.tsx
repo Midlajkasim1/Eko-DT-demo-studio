@@ -95,7 +95,7 @@ function newLink(eq: LinkEquipment, guid: string, nameWords: boolean, el?: Model
 const HINTS: Record<Mode, string> = {
   equip: 'Link each FIN equipment to its element in the model, or add one by name and GlobalId. A link keeps the IFC GlobalId, so it carries over to a revised model.',
   cctv: 'Link each FIN camera to its element in the model, or add a camera by name and GlobalId, then set the room it is in. Frame the model as that camera should see the building, then Save this view. Locate in 3D opens that picture. FIN’s bimId is suggested first. Rooms come from the Spaces tab.',
-  space: 'Rooms for the heatmap, grouped by level. Choose a FIN sensor, a piece of equipment, or a KPI point for energy, or type a name such as IS-01. Rooms with no sensor of their own share the sample sensors.',
+  space: 'Rooms for the heatmap, grouped by level. The name is what the heat map shows; the model name stays under it. Choose a FIN sensor, a piece of equipment, or a KPI point for energy, or type a name such as IS-01. Rooms with no sensor of their own share the sample sensors.',
 }
 
 export function AssetLinksModal({ visible, onClose, engineRef }: AssetLinksModalProps) {
@@ -758,6 +758,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setManualGuid('')
   }
 
+  const setSpaceName = (guid: string, name: string) => {
+    setLinks(prev => prev.map(l => (l.kind === 'space' && l.guid === guid) ? { ...l, element: name } : l))
+  }
+
   const setHeatName = (guid: string, name: string, fromFin?: { finId?: string } | null) => {
     setLinks(prev => prev.map(l => {
       if (!(l.kind === 'space' && l.guid === guid)) return l
@@ -1234,12 +1238,25 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const renderSpaceRow = (row: SpaceRow) => {
     const st = spaceStatuses.get(row)!
     const picking = finFor === row.guid
+    const modelName = row.el ? spaceLabel(row.el) : ''
+    const named = (row.link?.element || '').trim()
     return (
       <Fragment key={row.guid}>
         <tr className={picking ? 'al-row-picking' : undefined}>
           <td>
-            <div className="al-name">{row.label}</div>
+            {row.link ? (
+              <input
+                className="al-search"
+                aria-label={`Name of ${modelName || row.label}`}
+                value={row.link.element ?? row.label}
+                placeholder={modelName || 'Name on the heat map'}
+                onChange={e => setSpaceName(row.guid, e.target.value)}
+              />
+            ) : (
+              <div className="al-name">{row.label}</div>
+            )}
             <code className="al-guid">{row.guid}</code>
+            {modelName && named && named !== modelName && <div className="al-sub">Model: {modelName}</div>}
             {row.el?.modelName && <div className="al-sub">{row.el.modelName}</div>}
           </td>
           <td>
@@ -1577,7 +1594,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 <table className="al-table">
                   <thead>
                     <tr>
-                      <th>Room</th>
+                      <th>Name</th>
                       <th>FIN sensor or equipment</th>
                       <th>Status</th>
                       <th></th>

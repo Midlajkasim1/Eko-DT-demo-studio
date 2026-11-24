@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -21,6 +21,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  isStandardProject,
   metersProblem,
   powerBoardsProblem,
   severityBandsFromBackend,
@@ -37,7 +38,9 @@ import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
-import type { HeatmapSetup, ProjectApiSettings, ProjectNavigation } from '@/types'
+import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings, ProjectNavigation } from '@/types'
+import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
+import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 
 interface ProjectSettingsModalProps {
@@ -45,15 +48,247 @@ interface ProjectSettingsModalProps {
   onClose: () => void
 }
 
+function HeatColour({
+  heat,
+  sample,
+  onChange,
+}: {
+  heat: HeatmapSetup | undefined
+  sample?: string | null
+  onChange: (next: HeatmapSetup) => void
+}) {
+  const current = heat ?? {}
+  const saved = Array.isArray(current.measures) && current.measures.length > 0
+  const rows = heatMeasures(current.measures, sample)
+  const write = (next: HeatMeasure[]) => onChange({ ...current, measures: next })
+  const edit = (id: HeatMeasureId, part: Partial<HeatMeasure>) => {
+    write(rows.map(m => m.id === id ? { ...m, ...part } : m))
+  }
+  const field: CSSProperties = {
+    width: 72, padding: '4px 8px', borderRadius: 6,
+    background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)',
+  }
+  return (
+    <>
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Colour</h3>
+      <p className="ds-hint">
+        Turn on the readings this project colours by. Scale runs from the low number to the high number.
+        Rank compares the rooms, and the highest takes the last colour.
+        The room's point is chosen in Equipment & Spaces.
+      </p>
+      {rows.map(m => {
+        const unit = HEAT_UNIT[m.id]
+        const occ = m.id === 'occ'
+        const colors = m.colors && m.colors.length >= 2 ? m.colors : (HEAT_BUILTIN[m.id].colors || [])
+        return (
+          <div key={m.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px', marginBottom: 10 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={m.on !== false}
+                onChange={e => {
+                  if (!e.target.checked && rows.filter(r => r.on !== false && r.id !== m.id).length === 0) return
+                  edit(m.id, { on: e.target.checked })
+                }}
+              />
+              {HEAT_LABEL[m.id]}
+            </label>
+            <div className="al-filters" style={{ margin: '8px 0' }}>
+              <button type="button" className={`ds-toggle-btn ${m.method !== 'rank' ? 'active' : ''}`} onClick={() => edit(m.id, { method: 'scale' })}>Scale</button>
+              <button type="button" className={`ds-toggle-btn ${m.method === 'rank' ? 'active' : ''}`} onClick={() => edit(m.id, { method: 'rank' })}>Rank</button>
+            </div>
+            {!occ && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 13, marginBottom: 8 }}>
+                <label>From
+                  <input
+                    type="number"
+                    value={m.low ?? ''}
+                    disabled={m.method === 'rank'}
+                    onChange={e => edit(m.id, { low: Number(e.target.value) })}
+                    style={{ ...field, marginLeft: 6 }}
+                  />
+                </label>
+                <label>to
+                  <input
+                    type="number"
+                    value={m.high ?? ''}
+                    disabled={m.method === 'rank'}
+                    onChange={e => edit(m.id, { high: Number(e.target.value) })}
+                    style={{ ...field, marginLeft: 6 }}
+                  />
+                  {unit ? ` ${unit}` : ''}
+                </label>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+              {colors.map((c, i) => (
+                <input
+                  key={i}
+                  type="color"
+                  aria-label={`${HEAT_LABEL[m.id]} colour ${i + 1}`}
+                  value={c}
+                  onChange={e => {
+                    const next = colors.slice()
+                    next[i] = e.target.value
+                    edit(m.id, { colors: next })
+                  }}
+                  style={{ width: 28, height: 22, padding: 0, border: '1px solid var(--border)', background: 'transparent' }}
+                />
+              ))}
+              {colors.length < 6 && (
+                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => edit(m.id, { colors: [...colors, colors[colors.length - 1] || '#888888'] })}>Add colour</button>
+              )}
+              {colors.length > 2 && (
+                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => edit(m.id, { colors: colors.slice(0, -1) })}>Remove last</button>
+              )}
+              <button
+                type="button"
+                className="ds-btn ds-btn-secondary al-small"
+                onClick={() => edit(m.id, { colors: (m.id === 'energy' && sample === 'adnoc' ? HEAT_ADNOC_ENERGY.colors : HEAT_BUILTIN[m.id].colors)?.slice() })}
+              >Reset colours</button>
+            </div>
+            {!occ && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+                <label>Window
+                  <select
+                    value={m.window || ''}
+                    onChange={e => {
+                      const win = e.target.value as HeatMeasure['window'] | ''
+                      if (!win) {
+                        const next = { ...m }
+                        delete next.window
+                        write(rows.map(row => row.id === m.id ? next : row))
+                      } else edit(m.id, { window: win })
+                    }}
+                    style={{ ...field, width: 140, marginLeft: 6 }}
+                  >
+                    <option value="">Heat bar</option>
+                    <option value="hour">This hour</option>
+                    <option value="today">Today</option>
+                    <option value="week">Last 7 days</option>
+                    <option value="month">This month</option>
+                  </select>
+                </label>
+                <span className="al-filters">
+                  <button type="button" className={`ds-toggle-btn ${m.reduce !== 'sum' ? 'active' : ''}`} onClick={() => edit(m.id, { reduce: 'avg' })}>Average</button>
+                  <button type="button" className={`ds-toggle-btn ${m.reduce === 'sum' ? 'active' : ''}`} onClick={() => edit(m.id, { reduce: 'sum' })}>Sum</button>
+                </span>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="ds-btn ds-btn-secondary al-small"
+        onClick={() => {
+          const next = { ...current }
+          delete next.measures
+          onChange(next)
+        }}
+      >Usual colours</button>
+      <p className="ds-hint">
+        {saved
+          ? 'Save Settings to keep this. Usual colours puts the project back.'
+          : sample === 'adnoc'
+            ? 'Nothing saved yet, so this project uses Energy, ranked, for this hour, added up.'
+            : 'Nothing saved yet, so this project uses temperature, comfort, humidity, and occupancy.'}
+      </p>
+    </>
+  )
+}
+
+function StoreyNames({
+  heat,
+  storeys,
+  onChange,
+}: {
+  heat: HeatmapSetup
+  storeys: string[]
+  onChange: (next: HeatmapSetup) => void
+}) {
+  const custom = Array.isArray(heat.storeyFloors)
+  const rows: StoreyFloorRow[] = custom ? heat.storeyFloors : [{ name: 'FPL', floor: 'ground' }]
+  const write = (next: StoreyFloorRow[]) => onChange({ ...heat, storeyFloors: next })
+  const taken = (name: string) => rows.some(row => row.name.trim().toUpperCase() === name.trim().toUpperCase())
+  const spare = storeys.filter(name => name.trim() && !isProperStorey(name) && !taken(name))
+  const choicesFor = (floor: string) => (
+    STOREY_FLOOR_OPTIONS.some(opt => opt.floor === floor)
+      ? STOREY_FLOOR_OPTIONS
+      : [...STOREY_FLOOR_OPTIONS, { floor, label: floor }]
+  )
+  return (
+    <>
+      <h3 className="ds-section-title" style={{ marginTop: 8 }}>Storey names</h3>
+      <p className="ds-hint">When a storey is not called Ground or Level 1, say which floor it is. The level list keeps the floor name, such as Ground floor. Nothing saved keeps FPL as the ground floor. A saved list replaces that.</p>
+      {rows.map((row, i) => (
+        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>
+          <input
+            type="text"
+            value={row.name}
+            placeholder="FPL"
+            aria-label="Storey name"
+            onChange={e => {
+              const next = rows.map((item, at) => at === i ? { ...item, name: e.target.value } : item)
+              write(next)
+            }}
+            style={{ width: 120, padding: '4px 8px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
+          />
+          <select
+            value={row.floor}
+            aria-label="Floor for this storey"
+            onChange={e => {
+              const next = rows.map((item, at) => at === i ? { ...item, floor: e.target.value } : item)
+              write(next)
+            }}
+            style={{ padding: '6px 10px', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
+          >
+            {choicesFor(row.floor).map(opt => <option key={opt.floor} value={opt.floor}>{opt.label}</option>)}
+          </select>
+          <button
+            type="button"
+            className="ds-btn ds-btn-secondary al-small"
+            onClick={() => write(rows.filter((_, at) => at !== i))}
+          >Remove</button>
+        </div>
+      ))}
+      <div className="al-filters" style={{ margin: '8px 0' }}>
+        <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => write([...rows, { name: '', floor: 'ground' }])}>Add storey</button>
+        {custom && (
+          <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
+            const next = { ...heat }
+            delete next.storeyFloors
+            onChange(next)
+          }}>Usual names</button>
+        )}
+      </div>
+      {spare.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <p className="ds-hint">In this model, not mapped yet:</p>
+          <div className="al-filters">
+            {spare.map(name => (
+              <button key={name} type="button" className="ds-toggle-btn" onClick={() => write([...rows, { name, floor: 'ground' }])}>{name}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 function HeatmapPane({
   heat,
   floors,
   models,
+  storeys,
+  sample,
   onChange,
 }: {
   heat: HeatmapSetup | undefined
   floors: { id: string; name: string }[]
   models: string[]
+  storeys: string[]
+  sample?: string | null
   onChange: (next: HeatmapSetup) => void
 }) {
   const current = heat ?? {}
@@ -69,6 +304,31 @@ function HeatmapPane({
     <div className="ds-pane">
       <h3 className="ds-section-title">Heatmap</h3>
       <p className="ds-hint">Rooms are coloured from FIN readings.</p>
+      <HeatColour heat={current} sample={sample} onChange={onChange} />
+
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Style</h3>
+      <div className="al-filters" style={{ marginBottom: 8 }}>
+        {([
+          ['studio', 'Studio'],
+          ['default', 'Basic'],
+          ['minimal', 'B/W'],
+          ['xray', 'X-ray'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`ds-toggle-btn ${(current.style || 'studio') === id ? 'active' : ''}`}
+            onClick={() => {
+              if (id === 'studio') {
+                const next = { ...current }
+                delete next.style
+                onChange(next)
+              } else patch({ style: id })
+            }}
+          >{label}</button>
+        ))}
+      </div>
+      <p className="ds-hint">The look the heat map uses. Studio is the usual one. Save Settings to keep it.</p>
 
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>Right panel</h3>
       <div className="al-filters" style={{ marginBottom: 8 }}>
@@ -203,7 +463,7 @@ function HeatmapPane({
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>View</h3>
       <div className="al-filters" style={{ marginBottom: 12 }}>
         <button type="button" className={`ds-toggle-btn ${current.camera !== 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'top' })}>Top view</button>
-        <button type="button" className={`ds-toggle-btn ${current.camera === 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'inside', insideWalls: true })}>Inside the floor</button>
+        <button type="button" className={`ds-toggle-btn ${current.camera === 'inside' ? 'active' : ''}`} onClick={() => patch({ camera: 'inside' })}>Inside the floor</button>
       </div>
       <div className="al-filters" style={{ marginBottom: 8 }}>
         <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
@@ -219,16 +479,38 @@ function HeatmapPane({
           }}>Use the automatic top view</button>
         )}
       </div>
-      <p className="ds-hint">The heatmap opens on the saved top view.</p>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0 16px', fontSize: 13 }}>
+      <p className="ds-hint">The heatmap opens on the saved top view. The colour is already inside the rooms.</p>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
         <input
           type="checkbox"
-          checked={!!current.insideWalls || current.camera === 'inside'}
-          disabled={current.camera === 'inside'}
-          onChange={e => patch({ insideWalls: e.target.checked })}
+          checked={current.seeThrough === true}
+          onChange={e => {
+            if (e.target.checked) patch({ seeThrough: true })
+            else {
+              const next = { ...current }
+              delete next.seeThrough
+              onChange(next)
+            }
+          }}
         />
-        Colour inside the room, under the ceiling
+        See through the walls
       </label>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0 4px', fontSize: 13 }}>
+        <input
+          type="checkbox"
+          checked={current.cutCeiling === true}
+          onChange={e => {
+            if (e.target.checked) patch({ cutCeiling: true })
+            else {
+              const next = { ...current }
+              delete next.cutCeiling
+              onChange(next)
+            }
+          }}
+        />
+        Cut the ceiling
+      </label>
+      <p className="ds-hint">See through draws the room colour through the walls. The other models stay as they are. Cut the ceiling takes the roof off. Save Settings while the heatmap is open.</p>
 
       <h3 className="ds-section-title">Floor</h3>
       <select
@@ -243,6 +525,7 @@ function HeatmapPane({
         ))}
       </select>
       {!floors.length && <p className="ds-hint">Open the model to list its floors.</p>}
+      <StoreyNames heat={current} storeys={storeys} onChange={onChange} />
 
       <h3 className="ds-section-title" style={{ marginTop: 8 }}>Fade</h3>
       <p className="ds-hint">Ticked models stay light so the colour shows through.</p>
@@ -507,6 +790,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
+  const [heatStoreys, setHeatStoreys] = useState<string[]>([])
   
   const [settings, setSettings] = useState<ProjectApiSettings>({
     ...CONNECTION_DEFAULTS,
@@ -578,10 +862,16 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   useEffect(() => {
     if (!visible || activeTab !== 'heat') return
     const read = () => {
-      const list = (window as { EKO_HOST_ENGINE?: { listLevels?: () => { id: string; name: string }[] } }).EKO_HOST_ENGINE?.listLevels?.()
+      const host = (window as { EKO_HOST_ENGINE?: { listLevels?: () => { id: string; name: string }[]; listStoreys?: () => string[] } }).EKO_HOST_ENGINE
+      const list = host?.listLevels?.()
       const next = Array.isArray(list) ? list : []
       setHeatFloors(prev => (
         prev.length === next.length && prev.every((f, i) => f.id === next[i]?.id && f.name === next[i]?.name) ? prev : next
+      ))
+      const names = host?.listStoreys?.()
+      const storeys = Array.isArray(names) ? names : []
+      setHeatStoreys(prev => (
+        prev.length === storeys.length && prev.every((n, i) => n === storeys[i]) ? prev : storeys
       ))
     }
     read()
@@ -643,6 +933,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   }, [visible, currentProject?.projectId])
 
   if (!visible || !currentProject) return null
+
+  const useStandardMappingKeys = isStandardProject(currentProject.projectId, settings.finProjectName, schema)
 
   // Power boards name Data Mapping keys the backend serves this project (as edited now)
   /* The boards' problem against a mapping-schema answer (loaded: the backend answered), said so the
@@ -713,7 +1005,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const downloadMappingCsv = () => saveCsv(csvName('fin-mapping'), mappingCsv(mappings.finLivePoints.value, mappings.finEndpoints.value,
-    pointViews(finPoints), { live: schema.finLivePoints, history: schema.finEndpoints }))
+    pointViews(finPoints), useStandardMappingKeys ? { live: schema.finLivePoints ?? [], history: schema.finEndpoints ?? [] } : {}))
   const downloadPointsCsv = () => saveCsv(csvName('fin-points'), pointListCsv(pointViews(finPoints)))
   const importCsv = async (file: File) => {
     const r = importMappingCsv(await file.text(), pointViews(finPoints))
@@ -1111,13 +1403,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   >
                     {field === 'finLivePoints' || field === 'finEndpoints' ? (
                       <FinPointMapping
-                        key={`${editorKey}-${schema[field]?.length ?? 0}`}
+                        key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}`}
                         block={field === 'finLivePoints' ? 'live' : 'history'}
                         value={mappings[field].value}
                         onChange={onChange}
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
-                        suggestedKeys={schema[field]}
+                        suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
                       />
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
@@ -1307,6 +1599,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               heat={settings.heatmap}
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
+              storeys={heatStoreys}
+              sample={settings.dashboardSampleData}
               onChange={next => update('heatmap', next)}
             />
           )}

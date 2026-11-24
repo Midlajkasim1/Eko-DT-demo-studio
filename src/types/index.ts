@@ -311,6 +311,30 @@ export interface FinSeverityBands {
   warning?: number
 }
 
+/** One reading the heat map can colour by. */
+export type HeatMeasureId = 'temp' | 'comfort' | 'hum' | 'occ' | 'energy'
+
+/**
+ * How one reading becomes a colour. Absent fields keep that reading's usual scale.
+ * The room's point is chosen in Equipment & Spaces, not here.
+ */
+export interface HeatMeasure {
+  id: HeatMeasureId
+  /** false hides the button. Absent is on. */
+  on?: boolean
+  /** scale paints low to high. rank compares the rooms. Absent is scale, except energy, which ranks. */
+  method?: 'scale' | 'rank'
+  /** Scale ends. Absent keeps that reading's usual ends. */
+  low?: number
+  high?: number
+  /** Colours from low to high, #rrggbb. Rank with three or more uses one colour per step. */
+  colors?: string[]
+  /** A locked window. Absent follows the heat bar's Today, Week, and Month. */
+  window?: 'hour' | 'today' | 'week' | 'month'
+  /** sum adds the samples in the window. Absent averages them. Energy adds them up. */
+  reduce?: 'avg' | 'sum'
+}
+
 /**
  * How this project's heatmap is drawn. Absent fields keep the Marsa behaviour:
  * top view, ground floor, nothing faded, colour filling the whole room height.
@@ -322,6 +346,17 @@ export interface HeatmapSetup {
   view?: ProjectCamera
   /** A storey id from the model, or ALL. Absent isolates Ground floor. */
   floor?: string
+  /**
+   * Storey names that are not Ground, Level 1, or Roof. `name` is the name in the model.
+   * `floor` is ground, basement, roof, or a level number (1 is the first floor).
+   * Absent keeps FPL as the ground floor. A saved list replaces that.
+   * The level list keeps the floor's own name, such as Ground floor.
+   */
+  storeyFloors?: { name: string; floor: string }[]
+  /** Draw the room colour through the walls. The other models stay as they are. Absent is off. */
+  seeThrough?: boolean
+  /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */
+  cutCeiling?: boolean
   /** File names to fade while the heatmap is open. Absent, or an empty list, fades nothing. */
   fadeModels?: string[]
   /** How solid a faded model stays, from 0.15 to 0.8. Absent is 0.35. */
@@ -357,6 +392,16 @@ export interface HeatmapSetup {
    * both puts a Sensors / Rooms switch on that panel.
    */
   panel?: 'sensors' | 'rooms' | 'both'
+  /**
+   * The viewer look the heat map opens on. Absent is Studio.
+   * The same ids as the Style toolbar: Basic, B/W, Studio, X-ray.
+   */
+  style?: 'default' | 'minimal' | 'studio' | 'xray'
+  /**
+   * Which readings colour the rooms, and how. Absent keeps Marsa's four.
+   * ADNOC with nothing saved here keeps Energy, ranked, for the current hour.
+   */
+  measures?: HeatMeasure[]
 }
 
 /** One O&M or warranty PDF. `ref` is the FIN record, "@p:project:r:id". */
