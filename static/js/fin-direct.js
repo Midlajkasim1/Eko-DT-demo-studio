@@ -1240,10 +1240,24 @@
 
   function finalize(raw) {
     raw = raw || {};
+    var project = raw.project || '';
+    var livePoints = filled(raw.livePoints) ? raw.livePoints : {};
+    var powerEndpoints = filled(raw.powerEndpoints) ? raw.powerEndpoints : {};
+    var leakRef = livePoints.water_leak_status;
+    if (!powerEndpoints.Water_Leakage_his && typeof leakRef === 'string') {
+      var prefix = 'p:' + project + ':r:';
+      if (project && leakRef.startsWith(prefix)) leakRef = 'p:{project}:r:' + leakRef.slice(prefix.length);
+      if (/^p:\{project\}:r:[\w.-]+$/.test(leakRef)) {
+        var start = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10);
+        powerEndpoints = Object.assign({}, powerEndpoints, {
+          Water_Leakage_his: '/api/{project}/eval?expr=hisRead(@' + leakRef + ',' + start + '..today()%2C%7B-limit%7D)'
+        });
+      }
+    }
     return {
-      project: raw.project || '',
-      livePoints: filled(raw.livePoints) ? raw.livePoints : {},
-      powerEndpoints: filled(raw.powerEndpoints) ? raw.powerEndpoints : {},
+      project: project,
+      livePoints: livePoints,
+      powerEndpoints: powerEndpoints,
       workorderExpr: raw.workorderExpr || DEFAULT_WO,
       meterProfile: filled(raw.meterProfile) ? raw.meterProfile : DEFAULT_METER,
       meterNames: Array.isArray(raw.meterNames) ? raw.meterNames : [],

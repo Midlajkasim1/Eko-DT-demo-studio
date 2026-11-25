@@ -731,15 +731,16 @@ window.EKO_A = (function(){
       ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
       ${hero(E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
       ${hero(E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
-      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyFin'))}</div>`;
+      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
     const leakActive = d.leak?.active;
+    const leakEvents = d.leak?.events30Days;
     const leakStatus = leakActive == null ? '--' : E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear');
     const details = `<div class="pwhero">
       ${hero(E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
       ${hero(E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
       ${hero(E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
       ${hero(E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
-      ${hero(E.t('wtLeakEvents'), nd(d.leak?.events30Days, 0), '')}</div>`;
+      ${hero(E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
     /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
