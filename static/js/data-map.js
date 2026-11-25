@@ -1700,10 +1700,13 @@
     /* /pmu-live lists the meters the project's own meter profile matched (its prefixes, FIN's meter
        tags and the meters named in Settings), so every one is shown. Marsa Al Arab's are keyed by
        PMU number, which its board names and history follow; another site's meter keeps its own name. */
-    var byKey = {};
+    var byKey = Object.create(null);
+    var byName = Object.create(null);
     Object.keys(meters).forEach(function (name) {
       var k = meterKey(name);
-      byKey[k] = { name: name, row: meters[name] || {} };
+      var reading = { name: name, row: meters[name] || {} };
+      byKey[k] = reading;
+      byName[name.toUpperCase()] = reading;
     });
     if (fixtureSite) {
       (site.assets || []).forEach(function (a) {
@@ -1717,7 +1720,7 @@
       var board = boards.find(function (b) { return sameMeter(id, b.pmu) || (equip && sameMeter(equip, b.pmu)); });
       var link = board ? meterKey(board.pmu) : null;
       var db = board ? board.name : null;
-      if (!db && live && live.name) db = live.name.replace(/^PMU\d+[_\- ]*/i, "").replace(/_/g, " ").trim();
+      if (!db && live && live.name) db = (equip || live.name).replace(/^PMU\d+[_\- ]*/i, "").replace(/_/g, " ").trim();
       return {
         id: id,
         db: db || id,
@@ -1739,10 +1742,8 @@
     if (!ids.length) ids = boards.map(function (b) { return meterKey(b.pmu); });
     var chosen = configuredMeters();
     if (chosen) {
-      var byName = {};
-      Object.keys(byKey).forEach(function (k) { byName[byKey[k].name.toUpperCase()] = byKey[k]; });
       site.power.pmus = chosen.map(function (m) {
-        var row = rowOf(m.name, m.equip, byKey[meterKey(m.equip)] || byName[(m.equip || m.name).toUpperCase()]);
+        var row = rowOf(m.name, m.equip, byName[m.name.toUpperCase()] || byName[m.equip.toUpperCase()] || byKey[meterKey(m.equip)]);
         row.main = m.main;
         return row;
       });

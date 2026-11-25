@@ -9,6 +9,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import re
@@ -244,6 +245,8 @@ def merge_project_settings(base: dict, settings: Optional[dict], isolated: bool 
         merged["live_point_ids"] = {**(merged.get("live_point_ids") or {}), **live}
     if history:
         merged["power_endpoints"] = {**(merged.get("power_endpoints") or {}), **history}
+    meters = settings.get("finMeters") if isinstance(settings, dict) else None
+    merged["meter_links"] = copy.deepcopy(meters) if isinstance(meters, list) else []
     return merged
 
 
@@ -568,10 +571,13 @@ async def realtime_loop():
                     continue
             _note_realtime_poll(kinds)
             if realtime:
+                cached_meter_data = _extract_meters(
+                    realtime, CONFIG.get("meter_profile") or {}, CONFIG.get("meter_links") or [],
+                    client.last_point_rows,
+                )
                 await refresh_workorders()
                 _compute_sensor_averages(realtime)
                 cached_fdd_summary = _build_fdd_summary(realtime)
-                cached_meter_data = _extract_meters(realtime, CONFIG.get("meter_profile", {}))
                 cached_facility = _compute_facility_services(realtime)
                 cached_power_history, hist_units = await client.fetch_power_histories(pw_endpoints)
                 cached_power_history_at = datetime.now().isoformat()
@@ -704,18 +710,114 @@ def _meter_prefixes(profile: dict) -> list:
     return [p.strip().upper() for p in re.split(r"[,;]", str(profile.get("prefix") or "")) if p.strip()]
 
 
-def _is_meter(eq: dict, prefixes: list) -> bool:
-    """Its name starts with a profile prefix ("PMU, EM"), or FIN tags it an electricity meter."""
-    name = str(eq.get("name", "")).upper()
-    tags = eq.get("tags") or []
-    return any(name.startswith(p) for p in prefixes) or "elecMeter" in tags or ("meter" in tags and "elec" in tags)
+_PMU_ALIASES = {
+    "active_power": ["total active power", "active power", "power", "kw"],
+    "current": ["average current", "current", "amps", "amp", "i avg"],
+    "frequency": ["frequency", "hz", "freq"],
+    "total_energy": ["total energy", "active energy", "energy", "kwh"],
+    "voltage": ["average voltage", "voltage", "volts", "volt", "v avg", "vll", "vln"],
+}
+_PMU_UNITS = {
+    "active_power": {"kw": 1, "w": 0.001, "watts": 0.001, "mw": 1000, "milliwatt": 0.000001},
+    "current": {"a": 1, "amp": 1, "amps": 1, "amperes": 1, "ma": 0.001, "ka": 1000},
+    "frequency": {"hz": 1, "hertz": 1, "khz": 1000},
+    "total_energy": {"kwh": 1, "wh": 0.001, "mwh": 1000, "milliwatthour": 0.000001},
+    "voltage": {"v": 1, "volt": 1, "volts": 1, "mv": 0.001, "kv": 1000},
+}
+_PMU_NUMBER = re.compile(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+)?")
+_PMU_AVG = re.compile(r"\b(?:avg|average|mean)\b")
 
 
-def _extract_meters(realtime: dict, profile: dict) -> dict:
-    prefixes = _meter_prefixes(profile)
-    point_map = profile.get("point_map", {})
-    if not point_map:
-        return {}
+def _meter_words(text) -> str:
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(text or ""))
+    return re.sub(r"[^a-z0-9]+", " ", spaced.lower()).strip()
+
+
+def _meter_reading(pt: dict):
+    if (pt.get("pointKind") or pt.get("kind")) in ("Bool", "Str"):
+        return None
+    raw = pt.get("curVal", pt.get("currentValue"))
+    match = _PMU_NUMBER.fullmatch(str(raw).strip())
+    if not match:
+        return None
+    value = float(match[1])
+    if not math.isfinite(value):
+        return None
+    ref = pt.get("id")
+    ref = str(safe_get(ref, "val") or ref or "").lstrip("@")
+    ref = re.sub(r"^p:[^:]+:r:", "p:{project}:r:", ref)
+    nav = pt.get("navName") or safe_get(pt.get("id"), "dis") or pt.get("dis")
+    unit = (match[2] or str(pt.get("unit") or "")).strip()
+    unit = {"mW": "milliwatt", "mWh": "milliwatthour"}.get(unit, unit.lower())
+    return _meter_words(nav), ref, value, unit
+
+
+def _meter_phase(name: str, metric: str):
+    """Return a phase or line pair so averages never mix line-to-line and phase voltages."""
+    if metric == "voltage":
+        pair = re.search(r"\bl([123])\s*(?:to\s+)?l([123])\b", name)
+        if pair:
+            return "line", "".join(sorted(pair.groups()))
+    phase = re.search(r"\b(?:l([123])n?|phase ([123abc])|(?:[iv]|current|voltage)\s*l?([123])n?)\b", name)
+    if phase:
+        return "phase", next(group for group in phase.groups() if group).translate(str.maketrans("abc", "123"))
+    return None
+
+
+def _meter_metric(readings: list, metric: str, aliases: list, source) -> Optional[float]:
+    units = _PMU_UNITS.get(metric)
+    words = [_meter_words(alias) for alias in aliases]
+    selecting = isinstance(source, str) and _BOARD_POINT.fullmatch(source)
+    ranked = []
+    for name, ref, value, unit in readings:
+        if units and unit and unit not in units:
+            continue
+        value *= units.get(unit, 1) if units else 1
+        if not math.isfinite(value):
+            continue
+        if selecting:
+            if ref == source:
+                return value
+            continue
+        if metric == "active_power" and re.search(r"\b(?:reactive|apparent|power factor)\b", name):
+            continue
+        score = max((len(word) for word in words if word and f" {word} " in f" {name} "), default=0)
+        if score or (units and unit in units):
+            ranked.append((-score, name, ref, value))
+    ranked.sort()
+    if not ranked:
+        return None
+    if metric in ("current", "voltage"):
+        phases: dict = {}
+        for _, name, _, value in ranked:
+            if _PMU_AVG.search(name):
+                if source != "average":
+                    return value
+                continue
+            phase = _meter_phase(name, metric)
+            if phase:
+                group, label = phase
+                phases.setdefault(group, {}).setdefault(label, value)
+        values = phases.get("phase") or phases.get("line")
+        if values:
+            return sum(values.values()) / len(values)
+        if source == "average":
+            return None
+    return ranked[0][3]
+
+
+def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) -> dict:
+    prefixes = tuple(filter(None, map(_meter_words, _meter_prefixes(profile or {"prefix": "PMU"}))))
+    point_map = {**_PMU_ALIASES, **(profile.get("point_map") or {})}
+    by_equipment: dict = {}
+    for pt in point_rows or []:
+        equip_id = str(safe_get(pt.get("equipRef"), "val") or "").lstrip("@")
+        if equip_id:
+            by_equipment.setdefault(equip_id, []).append(pt)
+    by_name: dict = {}
+    for link in links:
+        if isinstance(link, dict) and all(isinstance(link.get(key), str) and link[key].strip() for key in ("name", "equip")):
+            by_name.setdefault(_meter_words(link["equip"]), []).append(link)
 
     meters: dict = {}
     for floor_data in realtime.values():
@@ -725,22 +827,22 @@ def _extract_meters(realtime: dict, profile: dict) -> dict:
                 continue
             for eq in items:
                 name = str(eq.get("name", ""))
-                if not _is_meter(eq, prefixes):
+                points = by_equipment.get(eq.get("finId")) or eq.get("points") or []
+                names = dict.fromkeys([_meter_words(name), *(
+                    _meter_words(safe_get(pt.get("equipRef"), "dis")) for pt in points
+                )])
+                selected = [link for alias in names if alias for link in by_name.get(alias, [])]
+                tags = eq.get("tags") or []
+                is_meter = "elecMeter" in tags or ("meter" in tags and "elec" in tags)
+                if not (selected or is_meter or any(alias.startswith(prefixes) for alias in names)):
                     continue
-                metrics: dict = {key: None for key in point_map}
-                for pt in eq.get("points", []):
-                    nav = str(pt.get("navName", "")).lower().replace("-", " ").replace("_", " ")
-                    best_key, best_len = None, -1
-                    for key, aliases in point_map.items():
-                        for alias in aliases:
-                            if alias in nav and len(alias) > best_len:
-                                best_key, best_len = key, len(alias)
-                    if not best_key:
-                        continue
-                    match = re.search(r"-?\d+(?:\.\d+)?", str(pt.get("currentValue", "")))
-                    if match:
-                        metrics[best_key] = float(match.group())
-                meters[name] = metrics
+                readings = [reading for pt in points if (reading := _meter_reading(pt)) is not None]
+                for link in selected or [{"name": name}]:
+                    sources = link.get("measurements")
+                    meters[link["name"]] = {
+                        key: _meter_metric(readings, key, aliases, safe_get(sources, key))
+                        for key, aliases in point_map.items() if isinstance(aliases, list)
+                    }
     return meters
 
 

@@ -73,6 +73,7 @@
     "prefix": "PMU",
     "point_map": {
       "active_power": [
+        "total active power",
         "active power",
         "active_power",
         "power",
