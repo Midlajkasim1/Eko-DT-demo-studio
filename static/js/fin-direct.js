@@ -20,7 +20,7 @@
   var DEFAULT_METER = {
     prefix: 'PMU',
     point_map: {
-      active_power: ['active power', 'active_power', 'power', 'kw'],
+      active_power: ['total active power', 'active power', 'power', 'kw'],
       current: ['current', 'amps', 'amp', 'i avg', 'average current'],
       frequency: ['frequency', 'hz', 'freq'],
       total_energy: ['total energy', 'total_energy', 'energy', 'kwh', 'active energy'],
@@ -635,6 +635,7 @@
       var row = {
         name: navName,
         bimId: equip.bimId || equipId || navName,
+        finId: String(equipId || '').replace(/^@/, ''),
         equipId: cmmsId(equip.equipId),
         alarms: equipAlarms,
         points: formatted,
@@ -771,21 +772,106 @@
     return summary;
   }
 
-  /* A meter: its name starts with a profile prefix ("PMU, EM"), Settings names it, or FIN tags it an electricity meter */
-  function isMeter(eq, prefixes, named) {
-    var upper = String(eq.name || '').toUpperCase();
-    var tags = eq.tags || [];
-    return prefixes.some(function (p) { return upper.indexOf(p) === 0; }) || named.indexOf(upper) >= 0
-      || tags.indexOf('elecMeter') >= 0 || (tags.indexOf('meter') >= 0 && tags.indexOf('elec') >= 0);
+  var PMU_UNITS = {
+    active_power: { kw: 1, w: 0.001, watts: 0.001, mw: 1000, milliwatt: 0.000001 },
+    current: { a: 1, amp: 1, amps: 1, amperes: 1, ma: 0.001, ka: 1000 },
+    frequency: { hz: 1, hertz: 1, khz: 1000 },
+    total_energy: { kwh: 1, wh: 0.001, mwh: 1000, milliwatthour: 0.000001 },
+    voltage: { v: 1, volt: 1, volts: 1, mv: 0.001, kv: 1000 }
+  };
+
+  function meterWords(text) {
+    return String(text || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
-  function extractMeters(floors, profile, names) {
-    profile = profile || {};
-    var prefixes = String(profile.prefix || '').split(/[,;]/).map(function (p) { return p.trim().toUpperCase(); }).filter(Boolean);
-    var pointMap = profile.point_map || {};
-    var named = (names || []).map(function (n) { return String(n).toUpperCase(); });
-    if (!Object.keys(pointMap).length) return {};
-    var meters = {};
+  function meterReading(pt) {
+    var kind = pt.pointKind || pt.kind;
+    if (kind === 'Bool' || kind === 'Str') return null;
+    var raw = 'curVal' in pt ? pt.curVal : pt.currentValue;
+    var match = String(raw).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+)?$/);
+    if (!match || !Number.isFinite(Number(match[1]))) return null;
+    var nav = pt.navName || safeGet(pt.id, 'dis') || pt.dis;
+    var ref = String(safeGet(pt.id, 'val') || pt.id || '').replace(/^@/, '').replace(/^p:[^:]+:r:/, 'p:{project}:r:');
+    var unit = String(match[2] || pt.unit || '').trim();
+    unit = ({ mW: 'milliwatt', mWh: 'milliwatthour' })[unit] || unit.toLowerCase();
+    return { name: meterWords(nav), ref: ref, value: Number(match[1]), unit: unit };
+  }
+
+  function meterPhase(name, metric) {
+    var pair = metric === 'voltage' && name.match(/\bl([123])\s*(?:to\s+)?l([123])\b/);
+    if (pair) return ['line', [pair[1], pair[2]].sort().join('')];
+    var phase = name.match(/\b(?:l([123])n?|phase ([123abc])|(?:[iv]|current|voltage)\s*l?([123])n?)\b/);
+    if (!phase) return null;
+    var label = phase[1] || phase[2] || phase[3];
+    return ['phase', ({ a: '1', b: '2', c: '3' })[label] || label];
+  }
+
+  function meterMetric(readings, metric, aliases, source) {
+    var units = PMU_UNITS[metric];
+    var words = aliases.map(meterWords);
+    var selecting = typeof source === 'string' && /^p:\{project\}:r:[\w.-]+$/.test(source);
+    var ranked = [];
+    for (var i = 0; i < readings.length; i++) {
+      var rd = readings[i];
+      var scale = units && units[rd.unit];
+      if (units && rd.unit && typeof scale !== 'number') continue;
+      var value = rd.value * (scale || 1);
+      if (!Number.isFinite(value)) continue;
+      if (selecting) {
+        if (rd.ref === source) return value;
+        continue;
+      }
+      if (metric === 'active_power' && /\b(?:reactive|apparent|power factor)\b/.test(rd.name)) continue;
+      var name = ' ' + rd.name + ' ';
+      var score = words.reduce(function (best, word) {
+        return word && name.indexOf(' ' + word + ' ') >= 0 ? Math.max(best, word.length) : best;
+      }, 0);
+      if (score || typeof scale === 'number') ranked.push({ score: score, name: rd.name, ref: rd.ref, value: value });
+    }
+    ranked.sort(function (a, b) {
+      return b.score - a.score || (a.name > b.name ? 1 : a.name < b.name ? -1 : 0) || (a.ref > b.ref ? 1 : a.ref < b.ref ? -1 : 0);
+    });
+    if (!ranked.length) return null;
+    if (metric === 'current' || metric === 'voltage') {
+      var phases = { phase: new Map(), line: new Map() };
+      for (var j = 0; j < ranked.length; j++) {
+        var candidate = ranked[j];
+        if (/\b(?:avg|average|mean)\b/.test(candidate.name)) {
+          if (source !== 'average') return candidate.value;
+          continue;
+        }
+        var phase = meterPhase(candidate.name, metric);
+        if (phase && !phases[phase[0]].has(phase[1])) phases[phase[0]].set(phase[1], candidate.value);
+      }
+      var values = Array.from((phases.phase.size ? phases.phase : phases.line).values());
+      if (values.length) return values.reduce(function (sum, value) { return sum + value; }, 0) / values.length;
+      if (source === 'average') return null;
+    }
+    return ranked[0].value;
+  }
+
+  function extractMeters(floors, profile, names, pointRows, links) {
+    profile = filled(profile) ? profile : DEFAULT_METER;
+    var prefixes = String(profile.prefix || '').split(/[,;]/).map(meterWords).filter(Boolean);
+    var pointMap = Object.assign({}, DEFAULT_METER.point_map, profile.point_map);
+    var named = (names || []).map(meterWords);
+    var byName = new Map();
+    (links || []).forEach(function (link) {
+      if (!link || !link.name || !link.equip) return;
+      var key = meterWords(link.equip);
+      var matches = byName.get(key) || [];
+      matches.push(link);
+      byName.set(key, matches);
+    });
+    var byEquipment = new Map();
+    (pointRows || []).forEach(function (pt) {
+      var id = String(safeGet(pt.equipRef, 'val') || '').replace(/^@/, '');
+      if (!id) return;
+      var points = byEquipment.get(id) || [];
+      points.push(pt);
+      byEquipment.set(id, points);
+    });
+    var meters = new Map();
     Object.keys(floors || {}).forEach(function (floor) {
       var data = floors[floor];
       Object.keys(data || {}).forEach(function (bucket) {
@@ -793,27 +879,29 @@
         if (!Array.isArray(items)) return;
         items.forEach(function (eq) {
           var name = String(eq.name || '');
-          if (!isMeter(eq, prefixes, named)) return;
-          var metrics = {};
-          Object.keys(pointMap).forEach(function (key) { metrics[key] = null; });
-          (eq.points || []).forEach(function (pt) {
-            var nav = String(pt.navName || '').toLowerCase().replace(/[-_]/g, ' ');
-            var best = null;
-            var bestLen = -1;
-            Object.keys(pointMap).forEach(function (key) {
-              (pointMap[key] || []).forEach(function (alias) {
-                if (nav.indexOf(alias) >= 0 && alias.length > bestLen) { best = key; bestLen = alias.length; }
-              });
-            });
-            if (!best) return;
-            var match = String(pt.currentValue || '').match(/-?\d+(?:\.\d+)?/);
-            if (match) metrics[best] = parseFloat(match[0]);
+          var points = byEquipment.get(eq.finId) || eq.points || [];
+          var aliases = Array.from(new Set([meterWords(name)].concat(points.map(function (pt) {
+            return meterWords(safeGet(pt.equipRef, 'dis'));
+          })))).filter(Boolean);
+          var selected = aliases.flatMap(function (alias) { return byName.get(alias) || []; });
+          var tags = eq.tags || [];
+          var tagged = tags.indexOf('elecMeter') >= 0 || (tags.indexOf('meter') >= 0 && tags.indexOf('elec') >= 0);
+          var discovered = aliases.some(function (alias) {
+            return named.indexOf(alias) >= 0 || prefixes.some(function (prefix) { return alias.startsWith(prefix); });
           });
-          meters[name] = metrics;
+          if (!(selected.length || tagged || discovered)) return;
+          var readings = points.map(meterReading).filter(Boolean);
+          (selected.length ? selected : [{ name: name }]).forEach(function (link) {
+            var metrics = {};
+            Object.keys(pointMap).forEach(function (key) {
+              if (Array.isArray(pointMap[key])) metrics[key] = meterMetric(readings, key, pointMap[key], safeGet(link.measurements, key));
+            });
+            meters.set(link.name, metrics);
+          });
         });
       });
     });
-    return meters;
+    return Object.fromEntries(meters);
   }
 
   function facilityServices(floors, classes) {
@@ -1120,6 +1208,7 @@
       workorderExpr: raw.workorderExpr || DEFAULT_WO,
       meterProfile: filled(raw.meterProfile) ? raw.meterProfile : DEFAULT_METER,
       meterNames: Array.isArray(raw.meterNames) ? raw.meterNames : [],
+      meterLinks: Array.isArray(raw.meterLinks) ? raw.meterLinks : [],
       severityBands: filled(raw.severityBands) ? raw.severityBands : DEFAULT_BANDS,
       equipmentClasses: filled(raw.equipmentClasses) ? raw.equipmentClasses : DEFAULT_CLASSES,
       realtimeEndpoints: filled(raw.realtimeEndpoints) ? raw.realtimeEndpoints : DEFAULT_RT,
@@ -1181,7 +1270,6 @@
     return {
       equipment: equipment,
       alarms: flattenAlarms(built.alarms, cfg.severityBands),
-      meters: extractMeters(built.floors, cfg.meterProfile, cfg.meterNames),
       workorders: this.workorderPayload
     };
   };
@@ -1213,7 +1301,12 @@
   }
   Session.prototype.equipment = function () { return this.bundle().then(payloadOf('equipment')); };
   Session.prototype.alarms = function () { return this.bundle().then(payloadOf('alarms')); };
-  Session.prototype.meters = function () { return this.bundle().then(payloadOf('meters')); };
+  Session.prototype.meters = async function (links) {
+    var payload = await this.bundle();
+    if (!payload || payload.unauthorized || !this.built) return payloadOf('meters')(payload);
+    var cfg = this.cfg;
+    return extractMeters(this.built.floors, cfg.meterProfile, cfg.meterNames, this.built.points, links || cfg.meterLinks);
+  };
   Session.prototype.workorders = function () { return this.bundle().then(payloadOf('workorders')); };
 
   Session.prototype.live = async function () {

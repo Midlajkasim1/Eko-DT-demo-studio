@@ -3,7 +3,7 @@ import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { baselineSuggestions, boardSuggestions, historyExpression, meterSuggestions, pointRefOf, pointTitle, pointViews, type PointView } from '@/lib/finMappingCatalog'
 import { Chips, PointPicker } from '@/components/project/FinPointMapping'
-import type { MeterLink } from '@/types'
+import type { MeterLink, PmuMeasurement } from '@/types'
 
 interface MetersEditorProps {
   value: MeterLink[] | undefined
@@ -13,7 +13,17 @@ interface MetersEditorProps {
   onChange: (meters: MeterLink[] | undefined) => void
 }
 
-interface Row { id: number; name: string; equip: string; point: string; history: string; baseline: string; main: boolean }
+interface Row {
+  id: number; name: string; equip: string; point: string; history: string; baseline: string; main: boolean
+  measurements?: MeterLink['measurements']
+}
+
+const MEASUREMENTS: { key: PmuMeasurement; label: string; units: RegExp; name: RegExp; phases?: boolean }[] = [
+  { key: 'current', label: 'Current', units: /^(?:[km]?a|amps?|amperes?)$/i, name: /current|\bamps?\b/i, phases: true },
+  { key: 'voltage', label: 'Voltage', units: /^(?:[km]?v|volts?)$/i, name: /voltage|\bvolts?\b|\bv(?:ln|ll)\b/i, phases: true },
+  { key: 'frequency', label: 'Frequency', units: /^(?:k?hz|hertz)$/i, name: /freq/i },
+  { key: 'active_power', label: 'Active power', units: /^(?:[km]?w|watts?)$/i, name: /^(?!.*\b(?:reactive|apparent|power factor)\b).*\bpower\b/i },
+]
 
 const blank = (): Row => ({ id: newRowId(), name: '', equip: '', point: '', history: '', baseline: '', main: false })
 
@@ -24,7 +34,15 @@ function metersFromRows(rows: Row[]): MeterLink[] | undefined {
   for (const r of rows) {
     const equip = r.equip.trim(), point = r.point.trim(), name = r.name.trim() || equip
     if (!name && !point) continue
-    out.push({ name, equip, ...(point ? { point } : {}), ...(point && r.history ? { history: r.history } : {}), ...(r.baseline.trim() ? { baseline: r.baseline.trim() } : {}), ...(r.main ? { main: true } : {}) })
+    const measurements = Object.fromEntries(Object.entries(r.measurements ?? {}).filter(([, source]) => source))
+    out.push({
+      name, equip,
+      ...(point ? { point } : {}),
+      ...(point && r.history ? { history: r.history } : {}),
+      ...(r.baseline.trim() ? { baseline: r.baseline.trim() } : {}),
+      ...(r.main ? { main: true } : {}),
+      ...(Object.keys(measurements).length ? { measurements } : {}),
+    })
   }
   return out.length ? out : undefined
 }
@@ -32,12 +50,26 @@ function metersFromRows(rows: Row[]): MeterLink[] | undefined {
 /** Remount (change `key`) to load a new value. */
 export function MetersEditor({ value, points, prefix, onChange }: MetersEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => (value ?? []).map(m => ({
-    id: newRowId(), name: m.name ?? '', equip: m.equip ?? '', point: m.point ?? '', history: m.history ?? '', baseline: m.baseline ?? '', main: m.main === true,
+    id: newRowId(), name: m.name ?? '', equip: m.equip ?? '', point: m.point ?? '', history: m.history ?? '', baseline: m.baseline ?? '', main: m.main === true, measurements: m.measurements,
   })))
   const [open, setOpen] = useState<number | null>(null)
   const [openBase, setOpenBase] = useState<number | null>(null)
   const views = useMemo(() => pointViews(points), [points])
   const byRef = useMemo(() => new Map(views.map(v => [v.ref, v])), [views])
+  const meterPoints = useMemo(() => {
+    const byEquipment = new Map<string, PointView[]>()
+    const fullNames = new Map((points ?? []).map(p => [p.ref, p.equip || '']))
+    for (const v of views) {
+      if (v.kind === 'Bool' || v.kind === 'Str' || !v.equip) continue
+      const keys = new Set([fold(v.equip), fold(fullNames.get(v.ref) || v.equip)])
+      for (const key of keys) {
+        const list = byEquipment.get(key) ?? []
+        list.push(v)
+        byEquipment.set(key, list)
+      }
+    }
+    return byEquipment
+  }, [views, points])
   const equipNames = useMemo(() => [...new Set(views.map(v => v.equip).filter(Boolean))].sort(), [views])
   const found = useMemo(() => meterSuggestions(views, prefix), [views, prefix])
   const baselines = useMemo(() => baselineSuggestions(views), [views])
@@ -71,6 +103,7 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
     const baseRef = pointRefOf(r.baseline)
     const baseView = baseRef ? byRef.get(baseRef) : undefined
     const baseOffer = baselines.filter(b => fold(b.name) === fold(r.name || r.equip) && b.view.ref !== baseRef)
+    const livePoints = meterPoints.get(fold(r.equip)) ?? []
     return (
       <div key={r.id} className="fpm-item" data-open={isOpen}>
         <div className="fpm-row">
@@ -124,6 +157,33 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
             </button>
           </div>
         </div>
+        <details className="fmt-measurements">
+          <summary>Live PMU measurements</summary>
+          <div className="fmt-sources">
+            {MEASUREMENTS.map(metric => {
+              const source = r.measurements?.[metric.key] || ''
+              const candidates = livePoints.filter(v => {
+                const unit = v.unit.trim()
+                const name = v.point.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ')
+                return unit ? metric.units.test(unit) : metric.name.test(name)
+              })
+              return (
+                <label key={metric.key}>
+                  {metric.label}
+                  <select className="fpm-keyin" aria-label={`Meter ${i + 1} ${metric.label.toLowerCase()} source`} value={source}
+                    onChange={e => edit(r.id, { measurements: { ...r.measurements, [metric.key]: e.target.value } })}>
+                    <option value="">Automatic</option>
+                    {metric.phases && <option value="average">Average available phases</option>}
+                    {source && source !== 'average' && !candidates.some(v => v.ref === source) && (
+                      <option value={source}>{byRef.get(source)?.point || source}</option>
+                    )}
+                    {candidates.map(v => <option key={v.ref} value={v.ref}>{v.point}{v.unit ? ` (${v.unit})` : ''}</option>)}
+                  </select>
+                </label>
+              )
+            })}
+          </div>
+        </details>
         {isOpen && (
           <PointPicker
             block="history"

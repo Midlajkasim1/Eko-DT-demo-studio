@@ -189,7 +189,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       alert(`Access to the folder "${handle.name}" was not granted. Click the project again and choose Allow to re-authorize it.`)
       return null
     }
-    const read = await loadProjectDetailed(handle)
+    const read = await loadProjectDetailed(handle, { thumbnail: false })
     if (!('meta' in read)) {
       // the error kind only: never the file's content or settings
       console.warn('[project] could not open a recent project:', read.problem, read.errorName)
@@ -213,14 +213,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
     const meta = read.meta
 
-    await cacheHandle(meta.projectId, handle, meta, meta.thumbnail)
-
     const recent = get().recentProjects.filter(r => r.card.projectId !== meta.projectId)
+    const thumbnail = meta.thumbnail ?? get().recentProjects.find(r => r.card.projectId === meta.projectId)?.card.thumbnail
     set({
       currentProject: meta,
       folderHandle: handle,
       isDirty: false,
-      recentProjects: [{ card: cardFromMeta(meta), handle }, ...recent],
+      recentProjects: [{ card: cardFromMeta(meta, thumbnail), handle }, ...recent],
+    })
+    // This cache only maintains the recent-project card. A stalled IndexedDB write must not
+    // prevent a readable project folder from opening and streaming its models.
+    void cacheHandle(meta.projectId, handle, meta, thumbnail).catch(err => {
+      console.warn('[project] recent-project cache could not be refreshed:', (err as { name?: string })?.name)
     })
     return meta
   },
