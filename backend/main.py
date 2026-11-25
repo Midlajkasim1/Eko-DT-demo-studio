@@ -714,6 +714,7 @@ _PMU_ALIASES = {
     "active_power": ["total active power", "active power", "power", "kw"],
     "current": ["average current", "current", "amps", "amp", "i avg"],
     "frequency": ["frequency", "hz", "freq"],
+    "power_factor": ["total power factor", "power factor", "powerfactor", "pf"],
     "total_energy": ["total energy", "active energy", "energy", "kwh"],
     "voltage": ["average voltage", "voltage", "volts", "volt", "v avg", "vll", "vln"],
 }
@@ -721,10 +722,11 @@ _PMU_UNITS = {
     "active_power": {"kw": 1, "w": 0.001, "watts": 0.001, "mw": 1000, "milliwatt": 0.000001},
     "current": {"a": 1, "amp": 1, "amps": 1, "amperes": 1, "ma": 0.001, "ka": 1000},
     "frequency": {"hz": 1, "hertz": 1, "khz": 1000},
+    "power_factor": {"%": 0.01, "percent": 0.01, "pct": 0.01, "1": 1, "ratio": 1, "unitless": 1},
     "total_energy": {"kwh": 1, "wh": 0.001, "mwh": 1000, "milliwatthour": 0.000001},
     "voltage": {"v": 1, "volt": 1, "volts": 1, "mv": 0.001, "kv": 1000},
 }
-_PMU_NUMBER = re.compile(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+)?")
+_PMU_NUMBER = re.compile(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+|%)?")
 _PMU_AVG = re.compile(r"\b(?:avg|average|mean)\b")
 
 
@@ -773,7 +775,7 @@ def _meter_metric(readings: list, metric: str, aliases: list, source) -> Optiona
         if units and unit and unit not in units:
             continue
         value *= units.get(unit, 1) if units else 1
-        if not math.isfinite(value):
+        if not math.isfinite(value) or (metric == "power_factor" and abs(value) > 1):
             continue
         if selecting:
             if ref == source:
@@ -782,7 +784,7 @@ def _meter_metric(readings: list, metric: str, aliases: list, source) -> Optiona
         if metric == "active_power" and re.search(r"\b(?:reactive|apparent|power factor)\b", name):
             continue
         score = max((len(word) for word in words if word and f" {word} " in f" {name} "), default=0)
-        if score or (units and unit in units):
+        if score or (metric != "power_factor" and units and unit in units):
             ranked.append((-score, name, ref, value))
     ranked.sort()
     if not ranked:
@@ -828,9 +830,14 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
             for eq in items:
                 name = str(eq.get("name", ""))
                 points = by_equipment.get(eq.get("finId")) or eq.get("points") or []
-                names = dict.fromkeys([_meter_words(name), *(
-                    _meter_words(safe_get(pt.get("equipRef"), "dis")) for pt in points
-                )])
+                names = dict.fromkeys([_meter_words(name)])
+                for pt in points:
+                    display = _meter_words(safe_get(pt.get("equipRef"), "dis"))
+                    names[display] = None
+                    # The settings picker can omit the first word of the FIN site name.
+                    site = _meter_words(safe_get(pt.get("siteRef"), "dis")).partition(" ")[0]
+                    if site and display.startswith(site + " "):
+                        names[display[len(site) + 1:]] = None
                 selected = [link for alias in names if alias for link in by_name.get(alias, [])]
                 tags = eq.get("tags") or []
                 is_meter = "elecMeter" in tags or ("meter" in tags and "elec" in tags)

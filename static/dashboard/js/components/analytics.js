@@ -536,7 +536,7 @@ window.EKO_A = (function(){
       const bar = maxKwh && u.kwh != null ? Math.max(0, Math.round(Number(u.kwh) / maxKwh * 100)) : 0;
       return `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
-        <span class="ovkcap">${esc(u.db || '')} \u00b7 ${nd(u.v,1)} V \u00b7 ${nd(u.pf,1)} PF</span>
+        <span class="ovkcap">${esc(u.db || '')} \u00b7 ${nd(u.v,1)} V \u00b7 ${nd(u.pf,2)} PF</span>
         <div class="pmubar39"><svg><rect x="0%" y="8" width="100%" height="8" fill="var(--chTrack)"/>
           <rect x="0%" y="10" width="${bar}%" height="4" rx="2" fill="var(--chFill)"/></svg></div></div>`;
     });
@@ -704,21 +704,17 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t(footKey))}</span></article>`;
   }
   function waterPage(E){
-    const d = E.data.water || {}, ar = E.lang === 'ar';
+    const d = E.data.water || {};
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const dash = esc(E.t('emptyDash'));
-    const hasFin = Array.isArray(d.todayH) || Array.isArray(d.hourly) || Array.isArray(d.weekly) || Array.isArray(d.monthly);
-    const sumHrs = arr => {
-      if (!Array.isArray(arr) || !arr.some(v => Number(v))) return null;
-      return arr.reduce((s, v) => s + (Number(v) || 0), 0);
-    };
-    const todayVal = hasFin ? sumHrs(d.todayH) : null;
-    const avgVal = hasFin && d.avgDrawM3Day != null && Number(d.avgDrawM3Day) ? d.avgDrawM3Day : null;
+    const todayVal = d.todayM3, avgVal = d.avgDrawM3Day;
+    const tankFill = d.tankFillPct;
+    const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal > 0 ? d.tankVolumeM3 / avgVal : null);
     const hero = (lbl, val, u, cap, chart) =>
       `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(u)}</span></div>
         <span class="ovkcap">${esc(cap)}</span>${chart||''}</div>`;
-    const sp = hasFin && Array.isArray(d.sparkToday) ? d.sparkToday : [];
+    const sp = Array.isArray(d.sparkToday) ? d.sparkToday : [];
     const spark = sp.length > 1 ? (() => {
       const mxs = Math.max.apply(null, sp.map(v => Number(v)||0))*1.15 || 1;
       const spts = sp.map((v,i)=>`${(i/(sp.length-1)*100).toFixed(1)},${(32-(Number(v)||0)/mxs*30).toFixed(1)}`).join(' ');
@@ -728,25 +724,23 @@ window.EKO_A = (function(){
     const heroes = `<div class="pwhero cols4">
       ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', E.t('capMainMeters',{time:E.data.basis.asOf}), spark)}
       ${hero(E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
-      ${hero(E.t('wtTank'), '--', '', E.t('wtTankCap',{cur:'--',cap:'--'}), '')}
-      ${hero(E.t('wtAutonomy'), '--', '', E.t('wtAutonomyCap'))}</div>`;
-    /* daily bars: fixed 0-22 axis; the reset day renders as a hatched slot
-       with the \u25f7 glyph (a cumulative meter going backwards is a reset). */
+      ${hero(E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
+      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyFin'))}</div>`;
+    /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
     const dv = Array.isArray(liveS) ? liveS : [];
     const n = dv.length;
     const YMX = n ? Math.max(1, Math.ceil(Math.max.apply(null, dv.filter(v => v != null).concat([0])) * 1.15)) : 1;
     const step = n ? 100/n : 100, bw = Math.min(6, step * 0.6);
-    const gi = -1;
     let dbars = '', whits = '';
     const xLive = (d.trendX && d.trendX[tr]) || [];
     dv.forEach((v,i)=>{
       const x = (i*step + (step-bw)/2).toFixed(1);
       const bh = Math.max(0, Number(v)||0)/YMX*96;
-      dbars += `<rect x="${x}" y="${(96-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="1" fill="url(#wtBarG)"/>`;
+      if (v != null) dbars += `<rect x="${x}" y="${(96-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="1" fill="url(#wtBarG)"/>`;
       const lab = xLive[i] || String(i+1);
-      const tipV = v == null || Number(v)===0 ? '--' : fmt(v, 1);
+      const tipV = nd(v);
       whits += `<span class="chhit39" data-chtip="${encodeURIComponent(JSON.stringify({ t: lab, u: 'm³', rows: [{ c:'#38BDF8', n: E.t('wtDaily'), v: tipV }] }))}"></span>`;
     });
     const avgY = (tr==='today' && avgVal != null) ? (96 - avgVal/YMX*96).toFixed(1) : null;
@@ -773,17 +767,21 @@ window.EKO_A = (function(){
         </div>
         <div class="chx39" style="grid-template-columns:repeat(${Math.max(n,1)},minmax(0,1fr))">${(n?xLive:['']).map(t2=>`<span>${esc(t2||'')}</span>`).join('')}</div>
         </div></div>
-      <span class="ovkcap">${esc(E.t('wtDailyFoot',{m:d.meter && d.meter.id ? d.meter.id : '--'}))}</span></article>`;
+      <span class="ovkcap">${esc(d.historyHourly ? E.t('wtDailyFootHourly') : E.t('wtDailyFoot',{m:d.meter && d.meter.id ? d.meter.id : '--'}))}</span></article>`;
     const dl = (k,v,extra) => `<div class="aprow"><dt>${esc(k)}</dt><dd>${v}${extra||''}</dd></div>`;
+    const reading = (value, unit) => value == null ? dash : esc([nd(value), unit].filter(Boolean).join(' '));
     const tank = widget(E, E.t('wtTankSupply'), '',
-      dl(E.t('wtCap'), dash)
-      + dl(E.t('wtVol'), dash)
+      dl(E.t('wtCap'), reading(d.tankCapacityM3, 'm³'))
+      + dl(E.t('wtVol'), reading(d.tankVolumeM3, 'm³'))
       + dl(E.t('wtThresh'), dash)
       + dl(E.t('wtLastRefill'), dash)
       + dl(E.t('wtRefills'), dash)
+      + (d.refillFrequency != null ? dl(E.t('wtRefillFrequency'), reading(d.refillFrequency, d.refillFrequencyUnit)) : '')
       + dl(E.t('wtSupply'), dash));
+    const leakActive = d.leak?.active;
     const leak = widget(E, E.t('wtLeak'), '',
-      dl(E.t('wtLeakEvents'), dash)
+      dl(E.t('wtLeakStatus'), leakActive == null ? dash : esc(E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear')))
+      + dl(E.t('wtLeakEvents'), dash)
       + dl(E.t('wtMnf'), dash),
       E.t('wtLeakFoot'));
     const meter = widget(E, E.t('wtMeter'), dash,

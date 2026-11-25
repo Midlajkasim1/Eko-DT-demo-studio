@@ -23,6 +23,7 @@
       active_power: ['total active power', 'active power', 'power', 'kw'],
       current: ['current', 'amps', 'amp', 'i avg', 'average current'],
       frequency: ['frequency', 'hz', 'freq'],
+      power_factor: ['total power factor', 'power factor', 'powerfactor', 'pf'],
       total_energy: ['total energy', 'total_energy', 'energy', 'kwh', 'active energy'],
       voltage: ['voltage', 'volts', 'volt', 'v avg', 'vll', 'vln', 'average voltage']
     }
@@ -776,6 +777,7 @@
     active_power: { kw: 1, w: 0.001, watts: 0.001, mw: 1000, milliwatt: 0.000001 },
     current: { a: 1, amp: 1, amps: 1, amperes: 1, ma: 0.001, ka: 1000 },
     frequency: { hz: 1, hertz: 1, khz: 1000 },
+    power_factor: { '%': 0.01, percent: 0.01, pct: 0.01, '1': 1, ratio: 1, unitless: 1 },
     total_energy: { kwh: 1, wh: 0.001, mwh: 1000, milliwatthour: 0.000001 },
     voltage: { v: 1, volt: 1, volts: 1, mv: 0.001, kv: 1000 }
   };
@@ -788,7 +790,7 @@
     var kind = pt.pointKind || pt.kind;
     if (kind === 'Bool' || kind === 'Str') return null;
     var raw = 'curVal' in pt ? pt.curVal : pt.currentValue;
-    var match = String(raw).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+)?$/);
+    var match = String(raw).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+|%)?$/);
     if (!match || !Number.isFinite(Number(match[1]))) return null;
     var nav = pt.navName || safeGet(pt.id, 'dis') || pt.dis;
     var ref = String(safeGet(pt.id, 'val') || pt.id || '').replace(/^@/, '').replace(/^p:[^:]+:r:/, 'p:{project}:r:');
@@ -816,7 +818,7 @@
       var scale = units && units[rd.unit];
       if (units && rd.unit && typeof scale !== 'number') continue;
       var value = rd.value * (scale || 1);
-      if (!Number.isFinite(value)) continue;
+      if (!Number.isFinite(value) || (metric === 'power_factor' && Math.abs(value) > 1)) continue;
       if (selecting) {
         if (rd.ref === source) return value;
         continue;
@@ -826,7 +828,7 @@
       var score = words.reduce(function (best, word) {
         return word && name.indexOf(' ' + word + ' ') >= 0 ? Math.max(best, word.length) : best;
       }, 0);
-      if (score || typeof scale === 'number') ranked.push({ score: score, name: rd.name, ref: rd.ref, value: value });
+      if (score || (metric !== 'power_factor' && typeof scale === 'number')) ranked.push({ score: score, name: rd.name, ref: rd.ref, value: value });
     }
     ranked.sort(function (a, b) {
       return b.score - a.score || (a.name > b.name ? 1 : a.name < b.name ? -1 : 0) || (a.ref > b.ref ? 1 : a.ref < b.ref ? -1 : 0);
@@ -880,9 +882,15 @@
         items.forEach(function (eq) {
           var name = String(eq.name || '');
           var points = byEquipment.get(eq.finId) || eq.points || [];
-          var aliases = Array.from(new Set([meterWords(name)].concat(points.map(function (pt) {
-            return meterWords(safeGet(pt.equipRef, 'dis'));
-          })))).filter(Boolean);
+          var equipmentNames = new Set([meterWords(name)]);
+          points.forEach(function (pt) {
+            var display = meterWords(safeGet(pt.equipRef, 'dis'));
+            equipmentNames.add(display);
+            // The settings picker can omit the first word of the FIN site name.
+            var site = meterWords(safeGet(pt.siteRef, 'dis')).split(' ', 1)[0];
+            if (site && display.startsWith(site + ' ')) equipmentNames.add(display.slice(site.length + 1));
+          });
+          var aliases = Array.from(equipmentNames).filter(Boolean);
           var selected = aliases.flatMap(function (alias) { return byName.get(alias) || []; });
           var tags = eq.tags || [];
           var tagged = tags.indexOf('elecMeter') >= 0 || (tags.indexOf('meter') >= 0 && tags.indexOf('elec') >= 0);
@@ -1113,7 +1121,7 @@
     return out;
   }
 
-  function aggregateHistory(rows) {
+  function aggregateHistory(rows, sumSamples) {
     if (!rows || !rows.length) return {};
     var ordered = rows.slice().sort(function (a, b) { return a.date - b.date; });
     var agg = {};
@@ -1137,7 +1145,8 @@
         AM_PM.forEach(function (label) { hours[label] = null; });
         nested[year][month][day] = hours;
       }
-      nested[year][month][day][AM_PM[item.h]] = String(Math.round((item.sum / item.count) * 100) / 100);
+      var value = sumSamples ? item.sum : item.sum / item.count;
+      nested[year][month][day][AM_PM[item.h]] = String(Math.round(value * 100) / 100);
     });
     return nested;
   }
@@ -1349,7 +1358,9 @@
     var units = {};
     keys.forEach(function (key, i) {
       var parsed = parseHistory(typeof texts[i] === 'string' ? texts[i] : '');
-      history[key] = aggregateHistory(parsed.rows);
+      var hourlyWater = key === 'Hourly_Water_Consumption_his';
+      var rows = hourlyWater ? parsed.rows.filter(function (row) { return row.value >= 0; }) : parsed.rows;
+      history[key] = aggregateHistory(rows, hourlyWater);
       if (parsed.unit) units[key] = parsed.unit;
     });
     if (Object.keys(units).length) history._units = units;

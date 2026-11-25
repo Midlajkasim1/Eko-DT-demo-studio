@@ -23,6 +23,7 @@ const MEASUREMENTS: { key: PmuMeasurement; label: string; units: RegExp; name: R
   { key: 'voltage', label: 'Voltage', units: /^(?:[km]?v|volts?)$/i, name: /voltage|\bvolts?\b|\bv(?:ln|ll)\b/i, phases: true },
   { key: 'frequency', label: 'Frequency', units: /^(?:k?hz|hertz)$/i, name: /freq/i },
   { key: 'active_power', label: 'Active power', units: /^(?:[km]?w|watts?)$/i, name: /^(?!.*\b(?:reactive|apparent|power factor)\b).*\bpower\b/i },
+  { key: 'power_factor', label: 'Power factor', units: /^(?:%|percent|pct|1|ratio|unitless)$/i, name: /\b(?:power\s*factor|pf)\b/i },
 ]
 
 const blank = (): Row => ({ id: newRowId(), name: '', equip: '', point: '', history: '', baseline: '', main: false })
@@ -165,8 +166,14 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
               const candidates = livePoints.filter(v => {
                 const unit = v.unit.trim()
                 const name = v.point.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ')
-                return unit ? metric.units.test(unit) : metric.name.test(name)
+                const matchesName = metric.name.test(name)
+                if (!unit) return matchesName
+                if (metric.key === 'power_factor') return matchesName && metric.units.test(unit)
+                if (metric.units.test(unit)) return true
+                // Keep explicitly named active-power points visible when the FIN unit needs correction.
+                return metric.key === 'active_power' && matchesName && /\bactive\s+power\b/i.test(name)
               })
+              if (metric.key === 'power_factor' && !source && !candidates.length) return null
               return (
                 <label key={metric.key}>
                   {metric.label}

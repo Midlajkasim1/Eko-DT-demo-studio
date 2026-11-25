@@ -548,7 +548,7 @@ export interface PowerBoard {
   baselineKey?: string
 }
 
-export type PmuMeasurement = 'current' | 'voltage' | 'frequency' | 'active_power'
+export type PmuMeasurement = 'current' | 'voltage' | 'frequency' | 'active_power' | 'power_factor'
 
 export interface MeterLink {
   name: string
