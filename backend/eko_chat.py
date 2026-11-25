@@ -1037,7 +1037,8 @@ def search_documents(args: dict, view: DataView) -> dict:
         item = next((e for e in _equipment_list(view) if isinstance(e, dict) and _fold(e.get("name")) == _fold(name)), None)
         shown = str(item.get("name")) if item else name
         base["equipment"] = shown
-        picked = [f for f in families if docs_mod.family_matches(shown, (item or {}).get("type"), (item or {}).get("tags"), f)]
+        picked = ([f for f in families if docs_mod.family_matches(shown, (item or {}).get("type"), (item or {}).get("tags"), f)]
+                  or [f for f in families if docs_mod.family_alias_matches(shown, (item or {}).get("type"), (item or {}).get("tags"), f)])
         if not picked:
             return {**base, "found": False, "documents_searched": 0, "document_names": [], "passages": [],
                     "message": f"No O&M or warranty document is linked to {shown} in this project's document list."}
