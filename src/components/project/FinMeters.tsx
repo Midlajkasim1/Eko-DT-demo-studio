@@ -18,13 +18,32 @@ interface Row {
   measurements?: MeterLink['measurements']
 }
 
-const MEASUREMENTS: { key: PmuMeasurement; label: string; units: RegExp; name: RegExp; phases?: boolean }[] = [
+interface Measurement {
+  key: PmuMeasurement; label: string; units: RegExp; name: RegExp; phases?: boolean
+}
+
+const POWER_FACTOR: Measurement = {
+  key: 'power_factor', label: 'Power factor', units: /^(?:%|percent|pct|1|ratio|unitless)$/i, name: /\b(?:power\s*factor|pf)\b/i,
+}
+
+const MEASUREMENTS: Measurement[] = [
   { key: 'current', label: 'Current', units: /^(?:[km]?a|amps?|amperes?)$/i, name: /current|\bamps?\b/i, phases: true },
   { key: 'voltage', label: 'Voltage', units: /^(?:[km]?v|volts?)$/i, name: /voltage|\bvolts?\b|\bv(?:ln|ll)\b/i, phases: true },
   { key: 'frequency', label: 'Frequency', units: /^(?:k?hz|hertz)$/i, name: /freq/i },
   { key: 'active_power', label: 'Active power', units: /^(?:[km]?w|watts?)$/i, name: /^(?!.*\b(?:reactive|apparent|power factor)\b).*\bpower\b/i },
-  { key: 'power_factor', label: 'Power factor', units: /^(?:%|percent|pct|1|ratio|unitless)$/i, name: /\b(?:power\s*factor|pf)\b/i },
+  POWER_FACTOR,
 ]
+
+function matchesMeasurement(v: PointView, metric: Measurement): boolean {
+  const unit = v.unit.trim()
+  const name = v.point.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ')
+  const matchesName = metric.name.test(name)
+  if (!unit) return matchesName
+  if (metric.key === 'power_factor') return matchesName && metric.units.test(unit)
+  if (metric.units.test(unit)) return true
+  // Keep explicitly named active-power points visible when the FIN unit needs correction.
+  return metric.key === 'active_power' && matchesName && /\bactive\s+power\b/i.test(name)
+}
 
 const blank = (): Row => ({ id: newRowId(), name: '', equip: '', point: '', history: '', baseline: '', main: false })
 
@@ -57,6 +76,9 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
   const [openBase, setOpenBase] = useState<number | null>(null)
   const views = useMemo(() => pointViews(points), [points])
   const byRef = useMemo(() => new Map(views.map(v => [v.ref, v])), [views])
+  const powerFactorPoints = useMemo(() => views.filter(v =>
+    v.equip && v.kind !== 'Bool' && v.kind !== 'Str' && matchesMeasurement(v, POWER_FACTOR),
+  ), [views])
   const meterPoints = useMemo(() => {
     const byEquipment = new Map<string, PointView[]>()
     const fullNames = new Map((points ?? []).map(p => [p.ref, p.equip || '']))
@@ -163,28 +185,30 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
           <div className="fmt-sources">
             {MEASUREMENTS.map(metric => {
               const source = r.measurements?.[metric.key] || ''
-              const candidates = livePoints.filter(v => {
-                const unit = v.unit.trim()
-                const name = v.point.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ')
-                const matchesName = metric.name.test(name)
-                if (!unit) return matchesName
-                if (metric.key === 'power_factor') return matchesName && metric.units.test(unit)
-                if (metric.units.test(unit)) return true
-                // Keep explicitly named active-power points visible when the FIN unit needs correction.
-                return metric.key === 'active_power' && matchesName && /\bactive\s+power\b/i.test(name)
-              })
-              if (metric.key === 'power_factor' && !source && !candidates.length) return null
+              const candidates = livePoints.filter(v => matchesMeasurement(v, metric))
+              const isPowerFactor = metric.key === 'power_factor'
+              const otherPoints = isPowerFactor && !candidates.length ? powerFactorPoints : []
+              const savedPoint = byRef.get(source)
+              const available = candidates.some(v => v.ref === source) || otherPoints.some(v => v.ref === source)
+              const automaticLabel = isPowerFactor && points && !candidates.length
+                ? 'Automatic (no matching point)'
+                : 'Automatic'
               return (
                 <label key={metric.key}>
                   {metric.label}
                   <select className="fpm-keyin" aria-label={`Meter ${i + 1} ${metric.label.toLowerCase()} source`} value={source}
                     onChange={e => edit(r.id, { measurements: { ...r.measurements, [metric.key]: e.target.value } })}>
-                    <option value="">Automatic</option>
+                    <option value="">{automaticLabel}</option>
                     {metric.phases && <option value="average">Average available phases</option>}
-                    {source && source !== 'average' && !candidates.some(v => v.ref === source) && (
-                      <option value={source}>{byRef.get(source)?.point || source}</option>
+                    {source && source !== 'average' && !available && (
+                      <option value={source}>{savedPoint ? (isPowerFactor ? pointTitle(savedPoint) : savedPoint.point) : source}</option>
                     )}
                     {candidates.map(v => <option key={v.ref} value={v.ref}>{v.point}{v.unit ? ` (${v.unit})` : ''}</option>)}
+                    {otherPoints.length > 0 && (
+                      <optgroup label="Other equipment">
+                        {otherPoints.map(v => <option key={v.ref} value={v.ref}>{pointTitle(v)}{v.unit ? ` (${v.unit})` : ''}</option>)}
+                      </optgroup>
+                    )}
                   </select>
                 </label>
               )

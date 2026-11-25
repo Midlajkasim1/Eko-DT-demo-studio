@@ -744,6 +744,12 @@ def _meter_words(text) -> str:
     return re.sub(r"[^a-z0-9]+", " ", spaced.lower()).strip()
 
 
+def _meter_ref(pt: dict) -> str:
+    ref = pt.get("id")
+    ref = str(safe_get(ref, "val") or ref or "").lstrip("@")
+    return re.sub(r"^p:[^:]+:r:", "p:{project}:r:", ref)
+
+
 def _meter_reading(pt: dict):
     if (pt.get("pointKind") or pt.get("kind")) in ("Bool", "Str"):
         return None
@@ -754,13 +760,10 @@ def _meter_reading(pt: dict):
     value = float(match[1])
     if not math.isfinite(value):
         return None
-    ref = pt.get("id")
-    ref = str(safe_get(ref, "val") or ref or "").lstrip("@")
-    ref = re.sub(r"^p:[^:]+:r:", "p:{project}:r:", ref)
     nav = pt.get("navName") or safe_get(pt.get("id"), "dis") or pt.get("dis")
     unit = (match[2] or str(pt.get("unit") or "")).strip()
     unit = {"mW": "milliwatt", "mWh": "milliwatthour"}.get(unit, unit.lower())
-    return _meter_words(nav), ref, value, unit
+    return _meter_words(nav), _meter_ref(pt), value, unit
 
 
 def _meter_phase(name: str, metric: str):
@@ -820,15 +823,26 @@ def _meter_metric(readings: list, metric: str, aliases: list, source) -> Optiona
 def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) -> dict:
     prefixes = tuple(filter(None, map(_meter_words, _meter_prefixes(profile or {"prefix": "PMU"}))))
     point_map = {**_PMU_ALIASES, **(profile.get("point_map") or {})}
+    by_name: dict = {}
+    power_factor_sources = set()
+    for link in links:
+        if isinstance(link, dict) and all(isinstance(link.get(key), str) and link[key].strip() for key in ("name", "equip")):
+            by_name.setdefault(_meter_words(link["equip"]), []).append(link)
+            source = safe_get(link.get("measurements"), "power_factor")
+            if isinstance(source, str) and _BOARD_POINT.fullmatch(source):
+                power_factor_sources.add(source)
+
     by_equipment: dict = {}
+    mapped_power_factor: dict = {}
     for pt in point_rows or []:
         equip_id = str(safe_get(pt.get("equipRef"), "val") or "").lstrip("@")
         if equip_id:
             by_equipment.setdefault(equip_id, []).append(pt)
-    by_name: dict = {}
-    for link in links:
-        if isinstance(link, dict) and all(isinstance(link.get(key), str) and link[key].strip() for key in ("name", "equip")):
-            by_name.setdefault(_meter_words(link["equip"]), []).append(link)
+        # Explicit PF mappings may point to other equipment in the project.
+        if power_factor_sources and _meter_ref(pt) in power_factor_sources:
+            reading = _meter_reading(pt)
+            if reading is not None:
+                mapped_power_factor[reading[1]] = [reading]
 
     meters: dict = {}
     for floor_data in realtime.values():
@@ -855,8 +869,10 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
                 readings = [reading for pt in points if (reading := _meter_reading(pt)) is not None]
                 for link in selected or [{"name": name}]:
                     sources = link.get("measurements")
+                    pf_source = safe_get(sources, "power_factor")
+                    pf_readings = mapped_power_factor.get(pf_source, readings) if isinstance(pf_source, str) else readings
                     meters[link["name"]] = {
-                        key: _meter_metric(readings, key, aliases, safe_get(sources, key))
+                        key: _meter_metric(pf_readings if key == "power_factor" else readings, key, aliases, safe_get(sources, key))
                         for key, aliases in point_map.items() if isinstance(aliases, list)
                     }
     return meters
