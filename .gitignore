@@ -82,3 +82,11 @@ graphify-out/
 
 # Python bytecode
 __pycache__/
+
+# Generated test output and caches (the shared tests in spec/ and backend/tests/ stay tracked; /tests above is local-only scripts)
+.pytest_cache/
+.coverage
+coverage/
+htmlcov/
+playwright-report/
+test-results/

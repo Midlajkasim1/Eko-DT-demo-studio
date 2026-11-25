@@ -21,6 +21,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  isStandardProject,
   metersProblem,
   powerBoardsProblem,
   severityBandsFromBackend,
@@ -37,7 +38,8 @@ import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
-import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings } from '@/types'
+import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings, ProjectNavigation } from '@/types'
+import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed, type NavigationOp } from '@/lib/navigationSpeeds'
 import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
@@ -593,6 +595,68 @@ function disciplineModels(
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
 }
 
+const SPEED_CONTROLS: { op: NavigationOp; title: string; hint: string }[] = [
+  { op: 'zoom', title: 'Zoom speed', hint: 'Zooming in and out with the wheel or trackpad.' },
+  { op: 'pan', title: 'Pan speed', hint: 'Moving the view sideways and up or down.' },
+  { op: 'orbit', title: 'Orbit speed', hint: 'Turning the view around its orbit point.' },
+]
+// Pan and Orbit speed are hidden for now, not removed: their saved values are still read, kept on save and applied by the engine
+const SHOWN_SPEEDS: NavigationOp[] = ['zoom']
+
+/** Navigation tab: adaptive navigation on or off, and one speed each for zoom, pan and orbit. Defaults are not written. */
+function NavigationPane({ nav, onChange }: { nav: ProjectNavigation | undefined; onChange: (next: ProjectNavigation) => void }) {
+  const current = nav ?? {}
+  // Older projects show the speed they had (lib/navigationSpeeds.ts); a hand-edited value in between shows on the nearest level, with its own percentage
+  const speeds = navigationSpeeds(current)
+  const tidy = (next: ProjectNavigation) => {
+    if (next.adaptive !== false) delete next.adaptive
+    onChange(next)
+  }
+  return (
+    <div className="ds-pane">
+      <h3 className="ds-section-title">Navigation</h3>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
+        <input type="checkbox" checked={current.adaptive !== false} onChange={e => tidy({ ...current, adaptive: e.target.checked })} />
+        Adaptive navigation
+      </label>
+      <p className="ds-hint">
+        Zoom, pan and orbit follow the model surface under the cursor: wide steps across a site, fine ones near walls, furniture and equipment.
+        Off: each step is a fixed share of the distance to the orbit point.
+      </p>
+
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Navigation speed</h3>
+      {SPEED_CONTROLS.filter(c => SHOWN_SPEEDS.includes(c.op)).map(({ op, title, hint }) => {
+        const value = speeds[op]
+        const level = speedLevel(value)
+        const shown = `${SPEED_LEVELS[level].label} (${Math.round(value * 100)}%)`
+        return (
+          <div key={op} data-speed={op} style={{ margin: '10px 0 14px' }}>
+            <label style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 13 }}>
+              <span style={{ minWidth: 96, fontWeight: 600 }}>{title}</span>
+              <span>{SPEED_LEVELS[0].label}</span>
+              <input
+                type="range"
+                min={0}
+                max={SPEED_LEVELS.length - 1}
+                step={1}
+                value={level}
+                style={{ flex: '1 1 120px', minWidth: 100 }}
+                aria-label={title}
+                aria-valuetext={`${SPEED_LEVELS[level].label}, ${Math.round(value * 100)}%`}
+                onChange={e => tidy(withNavigationSpeed(current, op, SPEED_LEVELS[Number(e.target.value)].value))}
+              />
+              <span>{SPEED_LEVELS[SPEED_LEVELS.length - 1].label}</span>
+              <span data-speed-value style={{ minWidth: 112, fontWeight: 600 }}>{shown}</span>
+            </label>
+            <p className="ds-hint" style={{ margin: '2px 0 0' }}>{hint}</p>
+          </div>
+        )
+      })}
+      <p className="ds-hint">The same speed with adaptive navigation on or off; adaptive only measures each step from the surface under the cursor. Save Settings to keep it for this project.</p>
+    </div>
+  )
+}
+
 function DisciplinePane({
   projectModels,
   loaded,
@@ -683,7 +747,7 @@ const mappingStatesFrom = (s: ProjectApiSettings): MappingStates =>
 // mapping is only what the user enters for it.
 const MAPPING_SECTIONS: { field: MappingField; hint: string }[] = [
   { field: 'finLivePoints', hint: 'One FIN point each. Empty shows --.' },
-  { field: 'finEndpoints', hint: 'One history point each.' },
+  { field: 'finEndpoints', hint: 'One history point each. For water, use the hourly usage or cumulative meter mapping. Hourly usage takes priority when both are mapped.' },
   { field: 'finEquipmentClasses', hint: 'Equipment tags for systems and meters.' },
   { field: 'finMeterProfile', hint: 'Meter name prefixes, comma-separated, and point aliases. FIN equipment tagged elecMeter is a meter whatever its name.' },
   { field: 'finSeverityBands', hint: 'Alarm priority: critical, warning, info.' },
@@ -732,7 +796,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'>('fin')
+  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('fin')
+  const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
   const [heatStoreys, setHeatStoreys] = useState<string[]>([])
@@ -871,12 +936,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     // Start from this project's own settings. Carrying the previous project's state
     // over (the modal stays mounted) would leak its mappings into this one on save.
     setSettings({ ...CONNECTION_DEFAULTS, ...mergedSettings })
+    setNavDraft(currentProject.navigation)
     // Re-read on open or project switch only; other changes to the project (a new thumbnail)
     // must not wipe edits in progress
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, currentProject?.projectId])
 
   if (!visible || !currentProject) return null
+
+  const useStandardMappingKeys = isStandardProject(currentProject.projectId, settings.finProjectName, schema)
 
   // Power boards name Data Mapping keys the backend serves this project (as edited now)
   /* The boards' problem against a mapping-schema answer (loaded: the backend answered), said so the
@@ -947,7 +1015,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const downloadMappingCsv = () => saveCsv(csvName('fin-mapping'), mappingCsv(mappings.finLivePoints.value, mappings.finEndpoints.value,
-    pointViews(finPoints), { live: schema.finLivePoints, history: schema.finEndpoints }))
+    pointViews(finPoints), useStandardMappingKeys ? { live: schema.finLivePoints ?? [], history: schema.finEndpoints ?? [] } : {}))
   const downloadPointsCsv = () => saveCsv(csvName('fin-points'), pointListCsv(pointViews(finPoints)))
   const importCsv = async (file: File) => {
     const r = importMappingCsv(await file.text(), pointViews(finPoints))
@@ -1023,7 +1091,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSaving(true)
     const projectId = currentProject.projectId
     try {
-      await useProjectStore.getState().saveApiSettings(validSettings)
+      await useProjectStore.getState().saveApiSettings(validSettings, navDraft && Object.keys(navDraft).length ? navDraft : null)
     } catch (e) {
       // Shown only while this project is open; the modal stays open so nothing typed is lost.
       // project.json may already hold the save (only the api-config.json copy failed): then the
@@ -1102,6 +1170,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'side' ? 'active' : ''}`} onClick={() => setActiveTab('side')}>Side Panel Dashboards</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
+          <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
         </div>
 
         <div className="dashboard-settings-body">
@@ -1344,13 +1413,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   >
                     {field === 'finLivePoints' || field === 'finEndpoints' ? (
                       <FinPointMapping
-                        key={`${editorKey}-${schema[field]?.length ?? 0}`}
+                        key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}`}
                         block={field === 'finLivePoints' ? 'live' : 'history'}
                         value={mappings[field].value}
                         onChange={onChange}
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
-                        suggestedKeys={schema[field]}
+                        suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
                       />
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
@@ -1545,6 +1614,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               onChange={next => update('heatmap', next)}
             />
           )}
+
+          {activeTab === 'navigation' && <NavigationPane nav={navDraft} onChange={setNavDraft} />}
 
           {activeTab === 'models' && (
             <DisciplinePane

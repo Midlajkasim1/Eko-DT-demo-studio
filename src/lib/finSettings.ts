@@ -1,5 +1,5 @@
 import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
-import { MAPPING_CATALOG, boardKey, historyExpression, isStandardHistory, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
+import { boardKey, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 
@@ -173,12 +173,9 @@ export function boardKeyOptions(
 ): { live: string[]; history: string[]; standard: boolean; unverifiedStandard: boolean } {
   const standard = isStandardProject(projectId, finProjectName, schema)
   const unverifiedStandard = !standard && !!finProjectName && finProjectName === schema.standardProfile
-  const catalogLive = MAPPING_CATALOG.filter(e => e.block === 'live').map(e => e.key)
-  const catalogHistory = MAPPING_CATALOG.filter(e => e.block === 'history').map(e => e.key)
-  const join = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap(list => list ?? []))]
   return {
-    live: join(catalogLive, schema.finLivePoints, Object.keys(own.live ?? {})),
-    history: join(catalogHistory, schema.finEndpoints, Object.keys(own.history ?? {})),
+    live: mappingKeys('live', own.live, standard ? schema.finLivePoints ?? [] : undefined),
+    history: mappingKeys('history', own.history, standard ? schema.finEndpoints ?? [] : undefined),
     standard,
     unverifiedStandard,
   }
@@ -220,12 +217,16 @@ export function powerBoardsProblem(
   return null
 }
 
-/** The first problem with a meter's expected point, or null when the meters can be saved */
+/** The first problem with a meter's live point IDs, or null when the meters can be saved */
 export function metersProblem(meters: MeterLink[] | undefined): string | null {
   for (const [i, m] of (meters ?? []).entries()) {
+    const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
     if (m.baseline && !normalizeRef(m.baseline)) {
-      const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
       return `${at}: the expected point is not a FIN point ID.`
+    }
+    for (const [key, source] of Object.entries(m.measurements ?? {})) {
+      if (source === 'average' && (key === 'current' || key === 'voltage')) continue
+      if (!normalizeRef(source)) return `${at}: the ${key.replace('_', ' ')} source is not a FIN point ID.`
     }
   }
   return null
@@ -271,10 +272,19 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
     /* the project's own meters; null = every meter FIN reports */
     meters: Array.isArray(s.finMeters) && s.finMeters.length
-      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', baselineKey: m.baseline ? meterBaselineKey(m.name) : '', main: m.main === true }))
+      ? s.finMeters.map(m => ({
+        name: m.name,
+        equip: m.equip,
+        his: (m.history || m.point) ? meterHistoryKey(m.name) : null,
+        point: m.point || '',
+        baselineKey: m.baseline ? meterBaselineKey(m.name) : '',
+        main: m.main === true,
+        measurements: m.measurements,
+      }))
       : null,
     anomalyAllMeters: s.anomalyAllMeters === true,
     energyFromHourly: s.energyFromHourly === true,
+    waterFromHourly: !!s.finEndpoints?.Hourly_Water_Consumption_his,
     equipPoints: {
       ahuTemp: s.ahuTemp || '',
       ahuSetpoint: s.ahuSetpoint || '',

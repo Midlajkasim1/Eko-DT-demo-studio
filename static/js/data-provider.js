@@ -29,6 +29,7 @@
       workorderExpr: fin.workorderExpr || raw.workorder_expr || '',
       meterProfile: fin.meterProfile || raw.meter_profile || null,
       meterNames: Array.isArray(fin.meterNames) ? fin.meterNames : [],
+      meterLinks: Array.isArray(raw.meters) ? raw.meters : [],
       severityBands: fin.severityBands || raw.severity_bands || null,
       equipmentClasses: fin.equipmentClasses || raw.equipment_classes || null,
       realtimeEndpoints: fin.realtimeEndpoints || raw.realtime_endpoints || null,
@@ -150,7 +151,11 @@
     getAlarms() { return this.fin ? this.fin.alarms() : this._miss(); }
     getDocuments() { return this.fin ? this.fin.documents() : this._miss(); }
     getWorkOrders() { return this.fin ? this.fin.workorders() : this._miss(); }
-    getMeters() { return this.fin ? this.fin.meters() : this._miss(); }
+    getMeters() {
+      const project = window.INJECTED_PROJECT_CONFIG;
+      const links = project && 'meters' in project ? (project.meters || []) : undefined;
+      return this.fin ? this.fin.meters(links) : this._miss();
+    }
     getHisPoints() { return this.fin ? this.fin.hisPoints() : this._miss(); }
     getPointHistory(id, days) { return this.fin ? this.fin.pointHistory(id, days) : this._miss(); }
     getAlarmHistory(days) { return this.fin ? this.fin.alarmHistory(days) : this._miss(); }

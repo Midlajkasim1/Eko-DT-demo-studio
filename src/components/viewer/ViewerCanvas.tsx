@@ -286,6 +286,7 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
   }, [dashboardVisible, isReady, engineRef, step])
   // Subscribed (not getState) so project switches actually re-run the effects below
   const currentProjectId = useProjectStore(s => s.currentProject?.projectId)
+  const navigation = useProjectStore(s => s.currentProject?.navigation)
 
   useEffect(() => {
     if (!isReady) return
@@ -326,6 +327,12 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
       setSliceTool(null)
     }
   }, [isReady])
+
+  // The project's camera tuning, read when it opens and again when Dashboard Settings saves it; a project without one gets the defaults back
+  useEffect(() => {
+    if (!isReady) return
+    engineRef.current?.setNavigation(navigation)
+  }, [isReady, currentProjectId, navigation, engineRef])
 
   // Restore the saved view every time a project is opened. The engine is created
   // once and outlives project switches, so this cannot hang off engine-ready alone.

@@ -439,7 +439,7 @@ window.EKO_DATA.marsa = {
           { "kind": "stat", "labelEn": "OVERALL HEALTH", "labelAr": "\u0627\u0644\u062d\u0627\u0644\u0629 \u0627\u0644\u0639\u0627\u0645\u0629", "v": null, "u": "%", "capEn": null, "capAr": null, "tone": "ok" },
           { "kind": "stat", "labelEn": "HVAC EQUIPMENT", "labelAr": "معدات التكييف", "v": null, "u": "", "capEn": null, "capAr": null, "chipEn": null, "chipAr": null, "tone": "ok" },
           { "kind": "stat", "subOnly": true, "labelEn": "TEMPERATURE DEVIATION INDEX", "labelAr": "مؤشر انحراف الحرارة", "v": null, "u": "°C", "capEn": null, "capAr": null, "tone": "ok" },
-          { "kind": "stat", "subOnly": true, "labelEn": "ENERGY PERFORMANCE", "labelAr": "نسبة أداء الطاقة", "v": null, "u": "", "capEn": null, "capAr": null, "tone": "ok" },
+          { "kind": "stat", "subOnly": true, "labelEn": "ENERGY PERFORMANCE", "labelAr": "نسبة أداء الطاقة", "v": null, "u": "%", "capEn": null, "capAr": null, "tone": "ok" },
           { "kind": "stat", "subOnly": true, "labelEn": "COMFORT ENERGY INDEX", "labelAr": "مؤشر طاقة الراحة", "v": null, "u": "", "capEn": null, "capAr": null, "tone": "ok" }
           ] },
       { "id": "electrical", "hue": "#C2955A", "sysKey": ["Electrical"], "labelEn": "Electrical", "labelAr": "الكهرباء",
@@ -516,13 +516,14 @@ window.EKO_DATA.marsa = {
     "daysAr": ["الأربعاء","الخميس","الجمعة","السبت","الأحد","الاثنين","الثلاثاء"]
   },
 
-  /* Water page. Live consumption from FIN; tank/leak/meter stay empty. */
+  /* Water page. Consumption, tank and leak readings populate from FIN. */
   "water": {
-    "todayM3": null, "avgDrawM3Day": null,
-    "tankCapacityM3": null, "tankVolumeM3": null, "refillThresholdPct": null,
+    "todayM3": null, "avgDrawM3Day": null, "latestReadingHour": null,
+    "tankFillPct": null, "tankCapacityM3": null, "tankVolumeM3": null, "refillThresholdPct": null,
+    "autonomyDays": null, "refillFrequency": null, "refillFrequencyUnit": "",
     "sparkToday": [],
     "lastRefillEn": null, "refillsMonth": null, "supplyEn": null, "supplyAr": null,
-    "leak": { "nightsCollected": null, "nightsNeeded": null },
+    "leak": { "active": null, "nightsCollected": null, "nightsNeeded": null },
     "meter": { "id": null, "uptimePct": null, "targetPct": null, "intervalsGot": null, "intervalsTotal": null,
                "resetsMonth": null, "resetDateEn": null, "lastReadingEn": null, "signalEn": null, "signalAr": null },
     "alarms": []

@@ -205,6 +205,28 @@ export interface MapAsset {
 export type ProjectRenderSettings =
   Partial<RenderSettings> & Pick<RenderSettings, 'realisticMode'>
 
+export interface ProjectNavigation {
+  /** Dashboard Settings → Navigation → Zoom speed: a multiplier on every zoom step (0.25 very slow, 0.5 slow, 1 normal, 1.5 fast). Absent: normal. */
+  zoomSpeed?: number
+  /** Dashboard Settings → Navigation → Pan speed: a multiplier on every pan step. Absent: normal. */
+  panSpeed?: number
+  /** Dashboard Settings → Navigation → Orbit speed: a multiplier on every orbit step. Absent: normal. */
+  orbitSpeed?: number
+  /** Dashboard Settings → Adaptive navigation. On unless false: zoom, pan and orbit are sized on the surface under the cursor. */
+  adaptive?: boolean
+  /** Before the three speeds: one speed for zoom, pan and orbit alike. Still read for projects saved then
+   *  (lib/navigationSpeeds.ts); the Navigation tab replaces it with the three speeds when it next saves. */
+  speed?: number
+  /** Before the three speeds: hand-edited multipliers on top of `speed`. Read as above, never written. */
+  orbit?: number
+  pan?: number
+  zoom?: number
+  /** The near plane follows the view distance, for sites seen from hundreds of metres. Off: a fixed 0.1 m. */
+  distanceNearPlane?: boolean
+  /** With distanceNearPlane: measured to the nearest rendered tile rather than whole models. Off until enabled per project. */
+  tileNearPlane?: boolean
+}
+
 export interface ProjectMeta {
   version: number
   /** 2 once textures live in textures/ instead of inline data URLs. Emitted first
@@ -224,6 +246,8 @@ export interface ProjectMeta {
     rotation: number
   } | null
   camera?: ProjectCamera
+  /** Camera tuning for this project. Absent: the viewer defaults. */
+  navigation?: ProjectNavigation
   renderSettings?: ProjectRenderSettings
   isFinProject?: boolean
   apiSettings?: ProjectApiSettings
@@ -524,6 +548,8 @@ export interface PowerBoard {
   baselineKey?: string
 }
 
+export type PmuMeasurement = 'current' | 'voltage' | 'frequency' | 'active_power' | 'power_factor'
+
 export interface MeterLink {
   name: string
   equip: string
@@ -533,6 +559,8 @@ export interface MeterLink {
   /** Expected kWh, such as BaselineHVAC. The current reading is the baseline. */
   baseline?: string
   main?: boolean
+  /** Live FIN point IDs. Current and voltage may also use 'average'. */
+  measurements?: Partial<Record<PmuMeasurement, string>>
 }
 
 export interface ProjectModel extends ProjectModelEntry {

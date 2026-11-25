@@ -10,6 +10,7 @@ import {
   LIVE_GROUPS,
   catalogEntry,
   catalogFor,
+  mappingKeys,
   historyExpression,
   isStandardHistory,
   normalizeRef,
@@ -38,13 +39,13 @@ interface FinPointMappingProps {
   points?: FinResource[]
   /** Validate Mapping's result per key */
   results?: Record<string, ItemResult>
-  /** the backend's keys for this block; remount when they arrive */
+  /** The verified standard project's keys only; remount when they arrive. Other projects use their saved keys. */
   suggestedKeys?: string[]
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
 function fitProblem(entry: CatalogEntry, v: PointView): string | null {
-  if (entry.kind !== 'Str' && (v.kind === 'Bool' || v.kind === 'Str')) return `This point is ${v.kind === 'Bool' ? 'an on/off flag' : 'text'}; this reading needs a number.`
+  if (!entry.kind && (v.kind === 'Bool' || v.kind === 'Str')) return `This point is ${v.kind === 'Bool' ? 'an on/off flag' : 'text'}; this reading needs a number.`
   if (entry.units?.length && v.unit && !entry.units.includes(v.unit)) return `This point is in ${v.unit}; this reading is in ${entry.units.join(' or ')}.`
   return null
 }
@@ -79,10 +80,9 @@ function keyLabel(key: string): string | null {
   return words.join(' ')
 }
 
-function rowsFrom(block: MappingBlock, value: JsonObject | undefined, extraKeys: string[] = []): Row[] {
+function rowsFrom(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[]): Row[] {
   const known = catalogFor(block).map(e => e.key)
-  const own = [...extraKeys, ...Object.keys(value ?? {})].filter((k, i, all) => !known.includes(k) && all.indexOf(k) === i)
-  return [...known, ...own].map(key => ({ id: newRowId(), key, text: value && key in value ? textOf(value[key]) : '', own: !known.includes(key) }))
+  return mappingKeys(block, value, standardKeys).map(key => ({ id: newRowId(), key, text: value && key in value ? textOf(value[key]) : '', own: !known.includes(key) }))
 }
 
 function emitFrom(rows: Row[]): EditorState {
