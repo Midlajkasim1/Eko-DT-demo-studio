@@ -34,12 +34,13 @@ window.EKO_RV = (function(){
     return `<div class="rpfig" data-flag="${f.flagged ? 1 : 0}" data-missing="${miss ? 1 : 0}" data-prov="${(f.basis.tariff && f.basis.tariff.provisional) || (f.basis.emission && f.basis.emission.provisional) ? 1 : 0}">
       <span class="rpflbl">${esc(c.t(f.labelKey))}</span>
       <span class="rpfval"><b class="tMono">${esc(v)}</b>${miss || !f.unit ? '' : `<span class="rpfunit">${esc(f.unit)}</span>`}</span>
+      ${miss && f.missingKey ? `<span class="rpwhy">${esc(c.t(f.missingKey, f.missingParams || {}))}</span>` : ''}
       ${basisHtml(E, c, f.basis, f.flagged)}</div>`; };
 
   function chartLine(E, c, w){
     const vs = (w.values || []).filter(Number.isFinite);
-    if(!vs.length) return `<p class="rpmiss">${esc(c.t('rpMiss.noData', { what: w.series }))}</p>`;
-    const tr = ekoTrend(w.values, 480, 60);
+    if(!vs.length) return `<p class="rpmiss">${esc(c.t('rpMiss.noData', { what: c.t(w.labelKey) }))}</p>`;
+    const tr = ekoTrend(vs, 480, 60);   /* an hour FIN has not reported is left out, never drawn as a dip to 0 */
     const mx = Math.max(...vs), mn = Math.min(...vs);
     return `<figure class="rpchart"><figcaption class="rpflbl">${esc(c.t(w.labelKey))}</figcaption>
       <svg viewBox="0 0 480 60" preserveAspectRatio="none" aria-label="${esc(c.t(w.labelKey))}"><path d="${tr.line}" fill="none" stroke="var(--acc)" stroke-width="1.6"/></svg>

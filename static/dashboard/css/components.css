@@ -10566,6 +10566,13 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   color:var(--t2)
 }
 
+.dashboard-native-container .rpwhy {
+  display:block;
+  font-size:var(--txCapSz);
+  color:var(--t2);
+  line-height:1.4
+}
+
 .dashboard-native-container .rpbasis {
   display:block;
   font-size:var(--txCapSz);

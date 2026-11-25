@@ -104,7 +104,7 @@ window.EKO_RX = (function(){
     /* Figures */
     const figRows = [[t('rpCol.figure'), t('rpXl.value'), t('rpXl.unit'), t('rpXl.window'), t('rpCol.source'), t('rpXl.tariff'), t('rpXl.emission'), t('rpXl.formula'), t('rpXl.flag'), t('rpBasisLbl')]];
     Object.values(doc.figures).forEach(f => { const b = f.basis;
-      figRows.push([t(f.labelKey), R().num(f.value) ?? R().MISSING, f.unit, t(b.windowKey, b.windowParams || {}), (b.sources || []).map(s => R().sourceLabel(E, s, doc.lang)).join(' + '),
+      figRows.push([t(f.labelKey), R().num(f.value) ?? (f.missingKey ? t(f.missingKey, f.missingParams || {}) : R().MISSING), f.unit, t(b.windowKey, b.windowParams || {}), (b.sources || []).map(s => R().sourceLabel(E, s, doc.lang)).join(' + '),
         b.tariff ? b.tariff.id + ' ' + (b.tariff.version || '') + ' · ' + b.tariff.rate + ' ' + b.tariff.unit + (b.tariff.provisional ? ' ' + t('rpB.prov') : '') : '',
         b.emission ? b.emission.id + ' · ' + b.emission.factor + ' ' + b.emission.unit + (b.emission.provisional ? ' ' + t('rpB.prov') : '') : '',
         b.formulaKey ? t(b.formulaKey) : '', f.flagged ? t('rpB.flagged') : '', R().basisText(E, b, f.flagged, doc.lang)]); });
