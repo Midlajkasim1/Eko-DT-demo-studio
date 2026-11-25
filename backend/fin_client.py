@@ -425,6 +425,43 @@ def parse_custom_response(text: str) -> dict:
     return {"rows": rows, "curVal": cur_val, "unit": unit}
 
 
+def parse_leak_history(text: Optional[str]) -> dict:
+    """Summarize FIN leak states before hourly aggregation can hide a transition."""
+    samples: dict[int, bool] = {}
+    labels = {
+        "1": True, "true": True, "leak": True, "leakage": True, "leak detected": True,
+        "0": False, "false": False, "normal": False, "no leak": False, "no leakage": False,
+    }
+    now_ms = int(time.time() * 1000)
+    for line in (text or "").splitlines():
+        stamp, comma, raw = line.strip().partition(",")
+        if not comma or not re.match(r"^\d{4}-\d{2}-\d{2}T", stamp):
+            continue
+        value = raw.strip().strip('"').lower()
+        state = bool_state(raw)
+        if state is None:
+            state = labels.get(value)
+        if state is None:
+            continue
+        try:
+            parsed_at = datetime.fromisoformat(stamp.split()[0].replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if parsed_at.tzinfo is None:
+            continue
+        at = int(parsed_at.timestamp() * 1000)
+        if at <= now_ms:
+            samples[at] = state
+
+    previous = None
+    starts = []
+    for at, state in sorted(samples.items()):
+        if previous is False and state:
+            starts.append(at)
+        previous = state
+    return {"lastSampleAt": max(samples, default=None), "eventStarts": starts}
+
+
 # ─── FIN project list ────────────────────────────────────────────────────────
 
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
@@ -1075,6 +1112,8 @@ class FinScramClient:
                 text = await self.fetch_api(
                     self._resolve_endpoint(endpoint_template), is_text=True
                 )
+            if key == "Water_Leakage_his":
+                return await asyncio.to_thread(parse_leak_history, text), ""
             parsed = await asyncio.to_thread(parse_custom_response, text)
             hourly_water = key == "Hourly_Water_Consumption_his"
             rows = parsed["rows"]

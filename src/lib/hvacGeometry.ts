@@ -147,8 +147,9 @@ export interface CasingFrame {
   hz: number
 }
 
-export function casingCloud(root: THREE.Object3D): THREE.Vector3[] {
-  const pts: THREE.Vector3[] = []
+/** The sampled points of each casing mesh, in the root's space. */
+function meshClouds(root: THREE.Object3D): THREE.Vector3[][] {
+  const clouds: THREE.Vector3[][] = []
   const v = new THREE.Vector3()
   root.updateMatrixWorld(true)
   const toLocal = new THREE.Matrix4().copy(root.matrixWorld).invert()
@@ -157,12 +158,56 @@ export function casingCloud(root: THREE.Object3D): THREE.Vector3[] {
     if (!mesh.isMesh || !mesh.userData?.ekoGhostDepth) return
     const attr = mesh.geometry?.getAttribute('position') as THREE.BufferAttribute | undefined
     if (!attr) return
+    const pts: THREE.Vector3[] = []
     const step = Math.max(1, Math.ceil(attr.count / 2500))
     for (let i = 0; i < attr.count; i += step) {
       pts.push(v.fromBufferAttribute(attr, i).applyMatrix4(mesh.matrixWorld).applyMatrix4(toLocal).clone())
     }
+    clouds.push(pts)
   })
-  return pts
+  return clouds
+}
+
+export function casingCloud(root: THREE.Object3D): THREE.Vector3[] {
+  return meshClouds(root).flat()
+}
+
+/** Share of the unit's footprint a mesh must cover to count as casing, not a fitting. */
+const BODY_FOOTPRINT = 0.25
+
+/**
+ * Valves and pipe stubs standing on top of the casing are not the casing. ADNOC's ducted FCUs carry four valve risers
+ * as tall again as the unit: kept, they doubled its height and put the coil and fan on its roof. Drop every point above
+ * the top of the meshes that cover a real share of the footprint. A unit with nothing on top keeps every point.
+ */
+export function withoutRisers(clouds: THREE.Vector3[][], upAxis: number): THREE.Vector3[] {
+  const all = clouds.flat()
+  const a = (upAxis + 1) % 3
+  const b = (upAxis + 2) % 3
+  const extent = (pts: THREE.Vector3[]) => {
+    const lo = [Infinity, Infinity, Infinity]
+    const hi = [-Infinity, -Infinity, -Infinity]
+    for (const p of pts) {
+      for (let k = 0; k < 3; k++) {
+        const c = axisCoord(p, k)
+        if (c < lo[k]) lo[k] = c
+        if (c > hi[k]) hi[k] = c
+      }
+    }
+    return { lo, hi, area: (hi[a] - lo[a]) * (hi[b] - lo[b]) }
+  }
+  const whole = extent(all)
+  if (!(whole.area > 1e-8)) return all
+  let top = -Infinity
+  for (const cloud of clouds) {
+    if (!cloud.length) continue
+    const e = extent(cloud)
+    if (e.area >= whole.area * BODY_FOOTPRINT && e.hi[upAxis] > top) top = e.hi[upAxis]
+  }
+  if (!Number.isFinite(top)) return all
+  const limit = top + (whole.hi[upAxis] - whole.lo[upAxis]) * 0.02
+  const kept = all.filter(p => axisCoord(p, upAxis) <= limit)
+  return kept.length >= 8 ? kept : all
 }
 
 export function eigenAxes(
@@ -486,10 +531,13 @@ export function resolveFrame(
   if (casing && meshTransform) {
     // We have the exact physical points AND the mesh rotation.
     // Calculate the perfect Oriented Bounding Box (OBB) without PCA.
-    const pts = casingCloud(casing)
-    if (pts.length > 0) {
+    const clouds = meshClouds(casing)
+    if (clouds.some(c => c.length)) {
       const toLocal = new THREE.Matrix4().copy(transformToUse).invert()
-      const localPts = pts.map(p => p.clone().applyMatrix4(toLocal))
+      const localClouds = clouds.map(c => c.map(p => p.applyMatrix4(toLocal)))
+      const ax = [Math.abs(localUp.x), Math.abs(localUp.y), Math.abs(localUp.z)]
+      const upAxis = ax[0] >= ax[1] && ax[0] >= ax[2] ? 0 : ax[1] >= ax[2] ? 1 : 2
+      const localPts = withoutRisers(localClouds, upAxis)
       const bodyPts = withoutThinExtensions(dropShortColumns(localPts, localUp))
       const box = new THREE.Box3()
       for (const p of bodyPts) box.expandByPoint(p)

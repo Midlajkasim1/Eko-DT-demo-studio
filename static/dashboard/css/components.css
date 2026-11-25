@@ -4979,6 +4979,13 @@
   gap:10px
 }
 
+@media (min-width:1025px) {
+  .dashboard-native-container .pg39[data-peak-trend="hidden"] > .pw-energy-trend {
+    grid-column:2;
+    grid-row:1 / span 2
+  }
+}
+
 .dashboard-native-container .pwarea .pwwidget {
   border-radius:12px
 }
@@ -5795,6 +5802,11 @@
   grid-template-columns:1.63fr 1fr;
   gap:10px;
   align-items:stretch
+}
+
+.dashboard-native-container .pwtile.wtstatus .ovknum {
+  font-size:var(--txLgSz);
+  white-space:normal
 }
 
 .dashboard-native-container .wt3grid {
@@ -10564,6 +10576,13 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .rpfunit {
   font-size:var(--txCapSz);
   color:var(--t2)
+}
+
+.dashboard-native-container .rpwhy {
+  display:block;
+  font-size:var(--txCapSz);
+  color:var(--t2);
+  line-height:1.4
 }
 
 .dashboard-native-container .rpbasis {
