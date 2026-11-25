@@ -30,7 +30,8 @@ export type FcuReading = {
 }
 
 export type FcuAnchor = {
-  key:      'zoneTemp' | 'valvePos' | 'valveCmd' | 'valve' | 'fanSpeed' | 'fanRun' | 'zoneHum' | 'filter'
+  /** `fin:<point name>`: ADNOC's labels, one per FIN point (finPointLabels) */
+  key:      'zoneTemp' | 'valvePos' | 'valveCmd' | 'valve' | 'fanSpeed' | 'fanRun' | 'zoneHum' | 'filter' | `fin:${string}`
   /** The FIN point the label is for */
   title:    string
   position: THREE.Vector3
@@ -112,6 +113,30 @@ export function readFcuPoints(points: FcuPoint[], options: HvacSchematicOptions 
   }
 }
 
+type FinPoint = FcuPoint & { unit?: string; text?: string; alarmPoint?: boolean }
+
+/**
+ * Every FIN point of the unit by FIN's own name, in FIN's order, with its own value: the side panel's rule (widgets.js
+ * analogPointRows), so fault rules (FDD…, rule…), alarm points and warranty dates are left out, the value is FIN's text, and
+ * FIN's unit is added only when that text has none. A point FIN sends with no value keeps its label and reads "—".
+ * Names are never translated or matched to a meaning: COOLING stays COOLING.
+ */
+export function finPointLabels(points: FcuPoint[]): { key: `fin:${string}`; title: string; text: string }[] {
+  const out: { key: `fin:${string}`; title: string; text: string }[] = []
+  for (const p of (points || []) as FinPoint[]) {
+    const title = String(p?.navName || '').trim()
+    const k = keyOf(title)
+    if (!title || p.alarmPoint === true || k.startsWith('fdd') || k.startsWith('rule') || k.includes('warrant')) continue
+    if (out.some(l => l.title === title)) continue
+    const raw = clean(p.text || p.currentValue)
+    const unit = String(p.unit || '').trim()
+    const text = raw == null ? '—'
+      : unit && !/[a-zA-Z°%]/.test(raw) && numberOf(raw) != null && !raw.includes(unit) ? `${raw} ${unit}` : raw
+    out.push({ key: `fin:${title}`, title, text })
+  }
+  return out
+}
+
 export function createFcuSchematic(
   localBox:    THREE.Box3,
   modelMatrix: THREE.Matrix4,
@@ -172,7 +197,8 @@ export function createFcuSchematic(
   const fanR    = buildCentrifugalFan(ctx, { group, hy, hz, fanX })
   const { rotor, bladeMat, fanR: fanRadius } = fanR
 
-  const anchors: FcuAnchor[] = [
+  const finNames = options.finPointLabels === true && !hospital
+  const anchors: FcuAnchor[] = finNames ? [] : [
     { key: 'zoneTemp', title: 'ZONE_TEMP',          position: new THREE.Vector3(probeX, hy * 0.92,          0),     side: 'above' },
     // Hospital: the valve below the coil is labelled COOLING_VALVE (its FIN point), not the command; the position label shows only for a distinct point
     { key: 'valvePos', title: 'COOLING_VALVE_POS',  position: new THREE.Vector3(coilX,  hy * 0.92,          0),     side: 'above', optional: hospital },
@@ -199,7 +225,17 @@ export function createFcuSchematic(
     }
     if (humPart) humPart.visible = reading.zoneHum !== '—'
     rate = reading.fanRate
-    return reading
+    if (!finNames) return reading
+    // ADNOC: one label per FIN point, spread along the unit, alternately above and below it so neighbours do not cover each other
+    const labels = finPointLabels(points || [])
+    const cols = Math.ceil(labels.length / 2)
+    anchors.splice(0, anchors.length, ...labels.map((l, i): FcuAnchor => {
+      const col = Math.floor(i / 2)
+      const x = cols > 1 ? -hx * 0.8 + (col * 1.6 * hx) / (cols - 1) : 0
+      const above = i % 2 === 0
+      return { key: l.key, title: l.title, position: new THREE.Vector3(x, above ? hy * 0.92 : -hy * 0.92, 0), side: above ? 'above' : 'below' }
+    }))
+    return { ...reading, ...Object.fromEntries(labels.map(l => [l.key, l.text])) }
   }
   apply([])
 
