@@ -13,8 +13,8 @@ export interface CatalogEntry {
   shows: string
   /** Units a fitting FIN point has; a point with another unit ranks lower */
   units?: string[]
-  /** Str for a FIN status word; otherwise a Number point fits */
-  kind?: 'Str'
+  /** Str for a status word, status for a flag or status word, absent for a reading. */
+  kind?: 'Str' | 'status'
   /** FIN point names that fit, folded (lower case, letters and digits only) */
   words: string[]
   /** false: in the backend's key list, but no dashboard page reads it */
@@ -24,7 +24,7 @@ export interface CatalogEntry {
 export const GROUP_UNUSED = 'Not shown on the dashboard yet'
 export const GROUP_MARSA = 'Marsa Al Arab boards'
 
-const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: 'Str'): CatalogEntry =>
+const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: CatalogEntry['kind']): CatalogEntry =>
   ({ key, block: 'live', group, label, shows, words, units, kind, used: group !== GROUP_UNUSED })
 const hist = (key: string, group: string, label: string, shows: string, words: string[], units?: string[]): CatalogEntry =>
   ({ key, block: 'history', group, label, shows, words, units, used: group !== GROUP_UNUSED })
@@ -44,18 +44,22 @@ const BOARDS: [string, string, string][] = [
 
 export const MAPPING_CATALOG: CatalogEntry[] = [
   live('comfort_compliance', OVERVIEW, 'Comfort', 'Overview, Spaces · %', ['thermalcomfortcompliance', 'comfortcompliance', 'comfortindex', 'comfort'], ['%']),
+  live('kpi_comfort_compliance', SYSTEMS, 'Comfort energy status', 'Systems › HVAC', ['kpicomfortenergyindex', 'kpicomfortcompliance', 'comfortenergystatus'], undefined, 'Str'),
   live('iaq_index', OVERVIEW, 'IAQ', 'Overview, Spaces', ['iaqindex', 'iaq', 'indoorairquality']),
   live('temp_deviation', SYSTEMS, 'Temperature deviation', 'Systems', ['tempdeviation', 'temperaturedeviation'], ['°C', 'K', '%']),
+  live('kpi_temp_deviation', SYSTEMS, 'Temperature deviation status', 'Systems › HVAC', ['kpitemperaturestabilityindex', 'kpitempdeviation', 'kpitemperaturedeviation'], undefined, 'Str'),
   live('hourly_energy', ENERGY, 'Current consumption', 'Energy › Consumption, Overview · energy this hour, kWh',
     ['hourlyenergyconsumption', 'hourlyenergy', 'activepower', 'totalpower'], ['kWh', 'kW', 'MW']),
   live('current_month', ENERGY, 'Energy this month', 'Energy · month to date, kWh or MWh', ['currentmonth', 'monthtodate', 'monthlyenergy', 'mtdenergy'], ['kWh', 'MWh']),
   live('carbon', ENERGY, 'Carbon', 'Energy · kg CO₂/h', ['carbonemissions', 'carbonemission', 'carbon', 'co2emissions'], ['kg', 'kgCO2', 'kgCO₂']),
-  live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary · %, status', ['energyperformance'], ['%']),
+  live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary, Systems › HVAC · %, status', ['energyperformanceoverall', 'energyperformance'], ['%']),
+  live('kpi_energy_performance', ENERGY, 'Energy performance status', 'Energy › Summary, Systems › HVAC', ['kpienergyperformanceoverall', 'kpienergyperformance', 'energyperformancestatus'], undefined, 'Str'),
   live('energy_deviation', ENERGY, 'Energy deviation', 'Energy · %', ['energydeviation'], ['%']),
+  live('kpi_energy_deviation', ENERGY, 'Energy deviation status', 'Energy › Summary, Systems › Electrical', ['kpipowerdeviation', 'kpienergydeviation', 'energydeviationstatus'], undefined, 'Str'),
   live('load_factor', ENERGY, 'Load factor', 'Energy, Systems › Electrical · %', ['loadfactor'], ['%']),
   live('kpi_load_factor', ENERGY, 'Load factor status', 'Energy, Systems › Electrical', ['kpiloadfactor', 'loadfactorstatus'], undefined, 'Str'),
   live('after_hours_deviation', ENERGY, 'Overnight load', 'Energy · %', ['afterhoursdeviation', 'overnightdeviation'], ['%']),
-  live('kpi_after_hours_ratio', ENERGY, 'Overnight status', 'Energy', ['kpiafterhoursratio', 'afterhoursratio'], undefined, 'Str'),
+  live('kpi_after_hours_ratio', ENERGY, 'Overnight status', 'Energy', ['kpiovernightloaddeviation', 'kpiafterhoursratio', 'afterhoursratio'], undefined, 'Str'),
   live('hvac_epr', ENERGY, 'HVAC performance', 'Energy', ['hvacepr', 'hvacenergyperformanceratio']),
   live('kpi_hvac_epr', ENERGY, 'HVAC status', 'Energy', ['kpihvacepr'], undefined, 'Str'),
   live('energy_loss_idle', ENERGY, 'Idle waste', 'Energy · kWh', ['energylossidle', 'idleloss'], ['kWh']),
@@ -63,15 +67,21 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('cost_impact_idle', ENERGY, 'Idle cost', 'Energy', ['costimpactidle']),
   live('cost_impact_hvac', ENERGY, 'HVAC cost', 'Energy', ['costimpacthvac']),
   live('power_factor', ENERGY, 'Power factor', 'Energy · ratio', ['powerfactor', 'pf']),
-  live('kpi_power_factor', ENERGY, 'Power factor status', 'Energy', ['kpipowerfactor', 'kpipf', 'powerfactorstatus'], undefined, 'Str'),
+  live('kpi_power_factor', ENERGY, 'Power factor status', 'Energy', ['kpipowerfactordeviation', 'kpipowerfactor', 'kpipf', 'powerfactorstatus'], undefined, 'Str'),
   live('energy_loss_pf', ENERGY, 'Power factor waste', 'Energy · kWh', ['energylosspf', 'energylosspowerfactor', 'pfloss'], ['kWh']),
   live('cost_impact_pf', ENERGY, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
   live('load_imbalance', ENERGY, 'Load imbalance', 'Energy, Systems › Electrical · %', ['loadimbalanceindex', 'loadimbalance', 'loadunbalance', 'phaseimbalance', 'phaseunbalance'], ['%']),
-  live('kpi_load_imbalance', ENERGY, 'Load imbalance status', 'Energy, Systems › Electrical', ['kpiloadimbalance', 'kpiloadunbalance', 'kpiimbalance', 'loadimbalancestatus'], undefined, 'Str'),
+  live('kpi_load_imbalance', ENERGY, 'Load imbalance status', 'Energy, Systems › Electrical', ['kpiloadimbalanceindex', 'kpiloadimbalance', 'kpiloadunbalance', 'kpiimbalance', 'loadimbalancestatus'], undefined, 'Str'),
   live('energy_loss_imbalance', ENERGY, 'Load imbalance waste', 'Energy · kWh', ['energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
   live('cost_impact_imbalance', ENERGY, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
   live('peak_demand', POWER, 'Peak demand today', 'Power, Systems › Electrical · live daily peak, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand', 'maxdemand'], ['kW', 'MW']),
-  live('total_water', UTIL, 'Water today', 'Utilities · m³', ['waterconsumption', 'totalwater', 'waterusage'], ['m³', 'm3']),
+  live('kpi_peak_demand', POWER, 'Peak demand status', 'Power, Systems › Electrical', ['kpipeakdemand', 'peakdemandstatus'], undefined, 'Str'),
+  live('total_water', WATER, 'Water today', 'Overview and Utilities summary · m³ when hourly water history is unmapped', ['waterconsumptiontoday', 'dailywaterconsumption', 'totalwater', 'waterusage', 'waterconsumption'], ['m³', 'm3']),
+  live('water_tank_fill', WATER, 'Tank fill level', 'Water · % full', ['tankfilllevel', 'watertanklevel', 'tanklevel'], ['%']),
+  live('water_tank_capacity', WATER, 'Tank capacity', 'Water · m³', ['tankcapacity', 'watertankcapacity'], ['m³', 'm3']),
+  live('water_autonomy_days', WATER, 'Days of autonomy', 'Water · days', ['daysofautonomy', 'waterautonomy'], ['d', 'day', 'days']),
+  live('water_leak_status', WATER, 'Current leak status', 'Water · on/off or status', ['waterleakage', 'waterleakstatus', 'waterleakageevents'], undefined, 'status'),
+  live('water_refill_frequency', WATER, 'Refill frequency', 'Water · FIN reading and unit', ['refillfrequency', 'tankrefillfrequency']),
   live('total_gas', UTIL, 'Gas today', 'Utilities · m³', ['gasconsumption', 'totalgas'], ['m³', 'm3']),
   ...BOARDS.map(([k, , name]) => live(k, GROUP_MARSA, name, 'Power · kW', [k], ['kW', 'kWh'])),
   live('energy_intensity', GROUP_UNUSED, 'Energy use intensity', '', ['energyuseintensity', 'eui', 'hvaceui'], ['kWh/m²']),
@@ -90,7 +100,9 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
   hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
   hist('Peak_Demand_his', POWER, 'Peak demand', 'Power · historical trend, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand'], ['kW', 'MW']),
-  hist('Total_Water_Consumption_his', WATER, 'Water meter', 'Water · m³', ['waterconsumption', 'totalwaterconsumption'], ['m³', 'm3']),
+  hist('Hourly_Water_Consumption_his', WATER, 'Water use per hour', 'Water · consumption for each hour, summed across periods',
+    ['waterconsumptionhourly', 'hourlywaterconsumption', 'hourlywaterusage'], ['m³', 'm3', 'm³/h', 'm3/h']),
+  hist('Total_Water_Consumption_his', WATER, 'Cumulative water meter', 'Water · total meter readings, differenced to get usage', ['totalwaterconsumption', 'waterconsumption'], ['m³', 'm3']),
   hist('Total_Gas_Consumption_his', GAS, 'Gas meter', 'Gas · m³', ['gasconsumption', 'totalgasconsumption'], ['m³', 'm3']),
   ...BOARDS.map(([k, h, name]) => hist(h, GROUP_MARSA, name, 'Power · kWh', [k], ['kWh'])),
   hist('Energy_Deviation_his', GROUP_UNUSED, 'Energy deviation history', '', ['energydeviation'], ['%']),
@@ -100,7 +112,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]
 
-export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, POWER, UTIL, GROUP_UNUSED]
+export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, POWER, WATER, UTIL, GROUP_UNUSED]
 export const HISTORY_GROUPS = [ENERGY, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
@@ -171,10 +183,11 @@ export function pointScore(entry: CatalogEntry, v: PointView): number {
   })
   if (!score) return 0
   if (entry.units?.length && v.unit) score += entry.units.includes(v.unit) ? 4 : -5
-  const wantStr = entry.kind === 'Str'
-  if (v.kind === 'Bool') score -= 10
-  else if (v.kind === 'Str' && !wantStr) score -= 10
-  else if (v.kind === 'Number' && wantStr) score -= 4
+  if (entry.kind !== 'status') {
+    const wantStr = entry.kind === 'Str'
+    if (v.kind === 'Bool' || (v.kind === 'Str' && !wantStr)) score -= 10
+    else if (v.kind === 'Number' && wantStr) score -= 4
+  }
   if (/fd&d|fault|alarm/i.test(v.point)) score -= 6
   return score
 }

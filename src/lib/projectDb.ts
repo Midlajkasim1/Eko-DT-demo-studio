@@ -245,9 +245,12 @@ export async function loadProjectFromHandle(handle: FileSystemDirectoryHandle): 
 }
 
 /** As loadProjectFromHandle, saying why project.json could not be read (missing, invalid, unreadable). Never writes. */
-export async function loadProjectDetailed(handle: FileSystemDirectoryHandle): Promise<ProjectFileRead<ProjectMeta>> {
+export async function loadProjectDetailed(handle: FileSystemDirectoryHandle, options: { thumbnail?: boolean } = {}): Promise<ProjectFileRead<ProjectMeta>> {
   const read = await readProjectJson<ProjectMeta>(handle)
   if (!('meta' in read)) return read
+  // Opening a recent project already has a cached preview. A slow/offline thumbnail must not
+  // hold up the project itself: only its project.json is needed before the viewer can open.
+  if (options.thumbnail === false) return read
   const meta = read.meta
 
   // Read thumbnail.webp from disk and attach as data URL

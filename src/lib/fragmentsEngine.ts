@@ -2138,7 +2138,7 @@ export async function initFragmentsEngine(
    * camera: the live one, or the pose a drag is easing to; mustRun: wait for a probe under way instead of skipping;
    * measured: called once the surface at (x, y) is known (not after a fly-to, reset view or project switch)
    */
-  const probeSurface = (x: number, y: number, camera: THREE.Camera = world.camera.three, mustRun = false, measured?: () => void) => {
+  const probeSurface = (x: number, y: number, camera = world.camera.three, mustRun = false, measured?: () => void) => {
     if (surface.busy) {
       const gen = surface.gen
       if (mustRun) surface.next = () => { if (gen === surface.gen) probeSurface(x, y, camera, true, measured) }

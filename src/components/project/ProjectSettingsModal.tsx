@@ -747,7 +747,7 @@ const mappingStatesFrom = (s: ProjectApiSettings): MappingStates =>
 // mapping is only what the user enters for it.
 const MAPPING_SECTIONS: { field: MappingField; hint: string }[] = [
   { field: 'finLivePoints', hint: 'One FIN point each. Empty shows --.' },
-  { field: 'finEndpoints', hint: 'One history point each.' },
+  { field: 'finEndpoints', hint: 'One history point each. For water, use the hourly usage or cumulative meter mapping. Hourly usage takes priority when both are mapped.' },
   { field: 'finEquipmentClasses', hint: 'Equipment tags for systems and meters.' },
   { field: 'finMeterProfile', hint: 'Meter name prefixes, comma-separated, and point aliases. FIN equipment tagged elecMeter is a meter whatever its name.' },
   { field: 'finSeverityBands', hint: 'Alarm priority: critical, warning, info.' },

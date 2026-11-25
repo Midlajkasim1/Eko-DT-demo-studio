@@ -13,7 +13,6 @@
     "test:export-distribution": "node --test spec/lightDistribution.test.mjs spec/exportLimits.test.mjs",
     "test:hospital-hvac":"node --test spec/hospitalHvac.test.mjs spec/hvacGraphics.test.mjs spec/hospitalRoof.test.mjs spec/hospitalTwin.test.mjs spec/hospitalTwinMap.test.mjs spec/hospitalTwinGraph.test.mjs spec/hospitalTwinBim.test.mjs spec/hospitalTwinFlow.test.mjs",
     "test:sidebar-nav": "node --test spec/sidebarNav.browser.test.mjs",
-    "test:navigation": "node --test spec/wheelZoom.test.mjs spec/navigationSpeeds.test.mjs",
     "test:hospital-hvac:browser": "node --test spec/hospitalPanel.browser.test.mjs spec/hospitalOverlay.browser.test.mjs spec/hospitalRoof.browser.test.mjs spec/hospitalTwin.browser.test.mjs",
     "build:renders": "node scripts/buildBuiltinRenders.mjs",
     "build:city": "node scripts/buildCityMap.mjs"

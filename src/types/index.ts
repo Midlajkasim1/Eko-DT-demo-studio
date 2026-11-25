@@ -548,6 +548,8 @@ export interface PowerBoard {
   baselineKey?: string
 }
 
+export type PmuMeasurement = 'current' | 'voltage' | 'frequency' | 'active_power' | 'power_factor'
+
 export interface MeterLink {
   name: string
   equip: string
@@ -557,6 +559,8 @@ export interface MeterLink {
   /** Expected kWh, such as BaselineHVAC. The current reading is the baseline. */
   baseline?: string
   main?: boolean
+  /** Live FIN point IDs. Current and voltage may also use 'average'. */
+  measurements?: Partial<Record<PmuMeasurement, string>>
 }
 
 export interface ProjectModel extends ProjectModelEntry {
