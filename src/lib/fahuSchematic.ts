@@ -371,7 +371,7 @@ function buildBagFilter(
   return mediaMat
 }
 
-function buildHeatWheel(
+export function buildHeatWheel(
   ctx: HvacCtx,
   parent: THREE.Object3D,
   x: number,
