@@ -30,6 +30,7 @@ import { projectVavSchematic } from '@/lib/ekoVavSchematic'
 import { fahuSchematicFor } from '@/lib/ekoFahuSchematic'
 import { createMauSchematic } from '@/lib/mauSchematic'
 import { createEcoSchematic } from '@/lib/ecoSchematic'
+import { createEruSchematic } from '@/lib/eruSchematic'
 import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
 import { hospitalHvacEnabled, isLiveSchematic } from '@/lib/hospitalHvac'
@@ -60,6 +61,8 @@ const SCHEMATICS: Record<string, (localBox: THREE.Box3, modelMatrix: THREE.Matri
   FAHU: (box, matrix, casing, hospitalHvac) => fahuSchematicFor(hospitalHvac)(box, matrix, casing),
   // No VAV schematic exists for any other project: its Locate in 3D shows the highlight alone, as before
   VAV:  (box, matrix, casing, hospitalHvac) => projectVavSchematic(hospitalHvac, box, matrix, casing),
+  // Only ADNOC links an ERU today: every other project has no ERU asset and is untouched
+  ERU:  (box, matrix, casing) => createEruSchematic(box, matrix, casing),
 }
 
 /* Types whose internals are driven by live FIN points (fan, coil, damper, filter, UV state) are listed in isLiveSchematic.
