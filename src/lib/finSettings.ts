@@ -284,6 +284,7 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
       : null,
     anomalyAllMeters: s.anomalyAllMeters === true,
     energyFromHourly: s.energyFromHourly === true,
+    waterFromHourly: !!s.finEndpoints?.Hourly_Water_Consumption_his,
     equipPoints: {
       ahuTemp: s.ahuTemp || '',
       ahuSetpoint: s.ahuSetpoint || '',

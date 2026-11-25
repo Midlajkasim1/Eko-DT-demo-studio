@@ -454,7 +454,7 @@
   var CUMULATIVE_WATER_HISTORY = 'Total_Water_Consumption_his';
 
   function waterHistoryKey(p) {
-    if (historyHas(p, HOURLY_WATER_HISTORY)) return HOURLY_WATER_HISTORY;
+    if ((injected && injected.waterFromHourly) || historyHas(p, HOURLY_WATER_HISTORY)) return HOURLY_WATER_HISTORY;
     return historyHas(p, CUMULATIVE_WATER_HISTORY) ? CUMULATIVE_WATER_HISTORY : null;
   }
 
@@ -512,7 +512,7 @@
       'zoneMTD', 'zoneYesterday', 'zonePrevWeek', 'zonePrevMonth', 'pmuFlats', 'weekRange', 'trendX'], boardsLive || hourlyChart || metersLive);
     hold(site, ['timeline24'], boardsLive);
     hold(pw, ['peakLast24', 'peakWeekly', 'peakMonthly', 'peakSeries', 'peakAvgKw'], historyHas(p, 'Peak_Demand_his'));
-    hold(site.water, ['todayM3', 'avgDrawM3Day', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange', 'historyHourly'], waterLive);
+    hold(site.water, ['todayM3', 'avgDrawM3Day', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange', 'historyHourly', 'latestReadingHour'], waterLive);
     hold(summaryRow(site, 'water'), ['spark', 'deltaEn', 'deltaAr'], waterLive);
     hold(summaryRow(site, 'gas'), ['spark', 'deltaEn', 'deltaAr'], historyHas(p, 'Total_Gas_Consumption_his'));
     return function restore() {
@@ -617,13 +617,11 @@
       return value != null && value >= 0 ? value : null;
     }
     var waterHistory = waterHistoryKey(p);
-    var water = waterReading('total_water');
-    if (realMode || mapsKey(p, 'total_water') || waterHistory) replaceReading(m, 'waterTodayM3', trunc1(water));
-    if (water != null) {
-      if (site.landing && site.landing.water) {
-        set(site.landing.water, "headEn", trunc1(water) + " m³ today");
-        set(site.landing.water, "headAr", trunc1(water) + " م³ اليوم");
-      }
+    var waterHourly = waterHistory === HOURLY_WATER_HISTORY;
+    var waterToday = waterHourly ? null : trunc1(waterReading('total_water'));
+    if (waterHourly && !p.power_history) {
+      replaceReading(site.water, 'historyHourly', true);
+      replaceReading(site.water, 'todayM3', null);
     }
     var tankFill = waterReading('water_tank_fill');
     if (tankFill > 100) tankFill = null;
@@ -1433,9 +1431,10 @@
         if (sampleBoards) Object.assign(site.power, sampleBoards);
         if (site.water) {
           var w = site.water;
-          w.historyHourly = waterHistory === HOURLY_WATER_HISTORY;
+          w.historyHourly = waterHourly;
           w.todayM3 = null;
           w.avgDrawM3Day = null;
+          w.latestReadingHour = null;
           w.sparkToday = [];
           w.hourly = [];
           w.todayH = [];
@@ -1452,6 +1451,8 @@
           });
           var last7 = [];
           if (wFlat.length) {
+            var lastWaterReading = wFlat[wFlat.length - 1];
+            w.latestReadingHour = Date.UTC(lastWaterReading.y, lastWaterReading.m, lastWaterReading.d, lastWaterReading.h);
             var wToday = hoursThrough(wFlat, now.y, now.m, now.d, now.h);
             var wHourK = lastNHours([wFlat], 1);
             var wWeekK = lastNWeeks([wFlat], 6);
@@ -1469,8 +1470,8 @@
             w.weekRange = weekSpanLabel(wWeekK);
             var wtSum = sumKnown(wToday);
             if (wtSum != null) {
-              replaceReading(w, 'todayM3', wtSum);
-              replaceReading(m, 'waterTodayM3', trunc1(wtSum));
+              w.todayM3 = wtSum;
+              waterToday = wtSum;
             }
             var dayKey = function (pt) { return pt.y + "-" + (pt.m + 1) + "-" + pt.d; };
             var waterDays = [];
@@ -1661,6 +1662,12 @@
         changed = true;
       }
       if (el && el.currentKw != null) sv.loadNowKw = el.currentKw;
+    }
+    if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
+      replaceReading(m, 'waterTodayM3', waterToday);
+      var waterLanding = site.landing && site.landing.water;
+      replaceReading(waterLanding, 'headEn', waterToday == null ? '--' : waterToday.toFixed(1) + ' m³ today');
+      replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
     }
     if (restoreSample) restoreSample();
     function clearMock(row) {

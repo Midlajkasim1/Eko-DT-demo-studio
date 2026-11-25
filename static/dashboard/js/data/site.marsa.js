@@ -518,7 +518,7 @@ window.EKO_DATA.marsa = {
 
   /* Water page. Consumption, tank and leak readings populate from FIN. */
   "water": {
-    "todayM3": null, "avgDrawM3Day": null,
+    "todayM3": null, "avgDrawM3Day": null, "latestReadingHour": null,
     "tankFillPct": null, "tankCapacityM3": null, "tankVolumeM3": null, "refillThresholdPct": null,
     "autonomyDays": null, "refillFrequency": null, "refillFrequencyUnit": "",
     "sparkToday": [],

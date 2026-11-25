@@ -76,7 +76,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('cost_impact_imbalance', ENERGY, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
   live('peak_demand', POWER, 'Peak demand today', 'Power, Systems › Electrical · live daily peak, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand', 'maxdemand'], ['kW', 'MW']),
   live('kpi_peak_demand', POWER, 'Peak demand status', 'Power, Systems › Electrical', ['kpipeakdemand', 'peakdemandstatus'], undefined, 'Str'),
-  live('total_water', WATER, 'Water today', 'Overview and Utilities summary · m³', ['waterconsumptiontoday', 'dailywaterconsumption', 'totalwater', 'waterusage', 'waterconsumption'], ['m³', 'm3']),
+  live('total_water', WATER, 'Water today', 'Overview and Utilities summary · m³ when hourly water history is unmapped', ['waterconsumptiontoday', 'dailywaterconsumption', 'totalwater', 'waterusage', 'waterconsumption'], ['m³', 'm3']),
   live('water_tank_fill', WATER, 'Tank fill level', 'Water · % full', ['tankfilllevel', 'watertanklevel', 'tanklevel'], ['%']),
   live('water_tank_capacity', WATER, 'Tank capacity', 'Water · m³', ['tankcapacity', 'watertankcapacity'], ['m³', 'm3']),
   live('water_autonomy_days', WATER, 'Days of autonomy', 'Water · days', ['daysofautonomy', 'waterautonomy'], ['d', 'day', 'days']),

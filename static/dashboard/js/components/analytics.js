@@ -708,6 +708,13 @@ window.EKO_A = (function(){
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const dash = esc(E.t('emptyDash'));
     const todayVal = d.todayM3, avgVal = d.avgDrawM3Day;
+    // History is bucketed in the FIN point's local time. UTC formatting preserves the bucket's clock hour.
+    const lastReading = d.latestReadingHour == null ? null : new Intl.DateTimeFormat(E.lang === 'ar' ? 'ar-AE' : 'en-GB', {
+      timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(d.latestReadingHour);
+    const todayCap = d.historyHourly
+      ? (todayVal == null ? E.t('wtNoHourlyToday') : E.t('wtHourlyTodayCap',{time:lastReading || E.data.basis.asOf}))
+      : E.t('capMainMeters',{time:E.data.basis.asOf});
     const tankFill = d.tankFillPct;
     const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal > 0 ? d.tankVolumeM3 / avgVal : null);
     const hero = (lbl, val, u, cap, chart) =>
@@ -722,7 +729,7 @@ window.EKO_A = (function(){
       <polyline points="${spts}" fill="none" stroke="#38BDF8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
     })() : '';
     const heroes = `<div class="pwhero cols4">
-      ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', E.t('capMainMeters',{time:E.data.basis.asOf}), spark)}
+      ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
       ${hero(E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
       ${hero(E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
       ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyFin'))}</div>`;
@@ -788,7 +795,7 @@ window.EKO_A = (function(){
       dl(E.t('wtUptime'), dash)
       + dl(E.t('wtIntervals'), dash)
       + dl(E.t('wtResets'), dash)
-      + dl(E.t('wtLastReading'), dash)
+      + dl(E.t('wtLastReading'), lastReading == null ? dash : esc(lastReading))
       + dl(E.t('wtSignal'), dash),
       E.t('wtMeterFoot'));
     return `<div class="pwarea" data-pg="water">

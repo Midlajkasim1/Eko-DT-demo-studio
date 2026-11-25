@@ -1395,6 +1395,8 @@ window.EKO_I18N.en = {
   "fcstNext7": "NEXT 7 DAYS · kWh / DAY",
   "fcstFoot": "Next-7-days consumption band · 4-week seasonal model · band = p10–p90",
   "wtToday": "CONSUMPTION TODAY",
+  "wtNoHourlyToday": "No hourly FIN readings for today",
+  "wtHourlyTodayCap": "Hourly FIN history · through {time}",
   "wtAvg": "7-DAY AVERAGE DRAW",
   "wtAvgCap": "averaging window: 7 days",
   "wtTank": "TANK LEVEL",
