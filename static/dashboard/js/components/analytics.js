@@ -333,12 +333,11 @@ window.EKO_A = (function(){
         sum[i2] += p.val;
         n[i2] += 1;
       });
-      const u = (pmus||[]).find(x => x.id === id);
       const gi = ids.indexOf(id);
       const hourly = !(range === '7d' || range === '30d' || range === '6M' || range === '1Y');
       return {
         id,
-        n: u ? (u.db ? id+' · '+u.db : id) : id,
+        n: id,
         c: hues[(gi >= 0 ? gi : pi) % hues.length],
         vals: keys.map((_, i2) => n[i2] ? (hourly ? sum[i2]/n[i2] : sum[i2]) : null)
       };
@@ -567,12 +566,7 @@ window.EKO_A = (function(){
     if(evSeg.length > 1) evSegs.push(evSeg.join(' '));
     const evDot = evSeries.vals.length === 1 && evSeries.vals[0] != null
       ? `50,${(100 - evSeries.vals[0] / evSeries.yMax * 100).toFixed(2)}` : '';
-    const evCap = pmuSel.length
-      ? pmuSel.map(id => {
-          const u = pmus.find(x => x.id === id);
-          return u ? (u.db ? u.id + ' · ' + u.db : u.id) : id;
-        }).join('  ·  ')
-      : E.t('showingAllDP');
+    const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
     const evidence = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
         <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
