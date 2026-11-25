@@ -786,6 +786,10 @@
     return String(text || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
+  function meterRef(pt) {
+    return String(safeGet(pt.id, 'val') || pt.id || '').replace(/^@/, '').replace(/^p:[^:]+:r:/, 'p:{project}:r:');
+  }
+
   function meterReading(pt) {
     var kind = pt.pointKind || pt.kind;
     if (kind === 'Bool' || kind === 'Str') return null;
@@ -793,10 +797,9 @@
     var match = String(raw).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]+|%)?$/);
     if (!match || !Number.isFinite(Number(match[1]))) return null;
     var nav = pt.navName || safeGet(pt.id, 'dis') || pt.dis;
-    var ref = String(safeGet(pt.id, 'val') || pt.id || '').replace(/^@/, '').replace(/^p:[^:]+:r:/, 'p:{project}:r:');
     var unit = String(match[2] || pt.unit || '').trim();
     unit = ({ mW: 'milliwatt', mWh: 'milliwatthour' })[unit] || unit.toLowerCase();
-    return { name: meterWords(nav), ref: ref, value: Number(match[1]), unit: unit };
+    return { name: meterWords(nav), ref: meterRef(pt), value: Number(match[1]), unit: unit };
   }
 
   function meterPhase(name, metric) {
@@ -858,20 +861,30 @@
     var pointMap = Object.assign({}, DEFAULT_METER.point_map, profile.point_map);
     var named = (names || []).map(meterWords);
     var byName = new Map();
+    var powerFactorSources = new Set();
     (links || []).forEach(function (link) {
       if (!link || !link.name || !link.equip) return;
       var key = meterWords(link.equip);
       var matches = byName.get(key) || [];
       matches.push(link);
       byName.set(key, matches);
+      var source = safeGet(link.measurements, 'power_factor');
+      if (typeof source === 'string' && /^p:\{project\}:r:[\w.-]+$/.test(source)) powerFactorSources.add(source);
     });
     var byEquipment = new Map();
+    var mappedPowerFactor = new Map();
     (pointRows || []).forEach(function (pt) {
       var id = String(safeGet(pt.equipRef, 'val') || '').replace(/^@/, '');
-      if (!id) return;
-      var points = byEquipment.get(id) || [];
-      points.push(pt);
-      byEquipment.set(id, points);
+      if (id) {
+        var points = byEquipment.get(id) || [];
+        points.push(pt);
+        byEquipment.set(id, points);
+      }
+      // Explicit PF mappings may point to other equipment in the project.
+      if (powerFactorSources.size && powerFactorSources.has(meterRef(pt))) {
+        var reading = meterReading(pt);
+        if (reading) mappedPowerFactor.set(reading.ref, [reading]);
+      }
     });
     var meters = new Map();
     Object.keys(floors || {}).forEach(function (floor) {
@@ -901,8 +914,11 @@
           var readings = points.map(meterReading).filter(Boolean);
           (selected.length ? selected : [{ name: name }]).forEach(function (link) {
             var metrics = {};
+            var pfReadings = mappedPowerFactor.get(safeGet(link.measurements, 'power_factor')) || readings;
             Object.keys(pointMap).forEach(function (key) {
-              if (Array.isArray(pointMap[key])) metrics[key] = meterMetric(readings, key, pointMap[key], safeGet(link.measurements, key));
+              if (Array.isArray(pointMap[key])) {
+                metrics[key] = meterMetric(key === 'power_factor' ? pfReadings : readings, key, pointMap[key], safeGet(link.measurements, key));
+              }
             });
             meters.set(link.name, metrics);
           });
