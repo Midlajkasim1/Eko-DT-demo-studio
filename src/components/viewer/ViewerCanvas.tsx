@@ -246,6 +246,7 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
 
   const { loadModel, isLoading } = useModelLoader(engineRef)
   const progressSessionActive = useLoadingProgressStore(s => s.sessionActive)
+  const [loadingHeatmapModel, setLoadingHeatmapModel] = useState(false)
   
   // Initialize material overrides
   useMaterialOverrides(engineRef)
@@ -394,6 +395,8 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
           }
           loadedIdsRef.current.add(next.modelId)
           const hasCamera = !!useProjectStore.getState().currentProject?.camera
+          // Keep the status compact if the operator leaves Heatmap while the model is still loading.
+          setLoadingHeatmapModel(deferHidden && dashboardVisible && (window as any).EKO?.state?.pageId === 'heatmap')
           await loadModel(next.fragBytes, next.modelId, next.type, {
             position: next.position,
             rotation: next.rotation,
@@ -931,7 +934,13 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
 
       {/* Loading progress — Studio keeps the model card; the packaged viewer is the EKO splash */}
       <ModelLoadingProgress branded={!adminMode} />
-      {isLoading && !progressSessionActive && (
+      {isLoading && !progressSessionActive && loadingHeatmapModel && (
+        <div className="heatmap-loading-status" role="status">
+          <span className="viewer-spinner" aria-hidden="true" />
+          {(window as any).EKO?.lang === 'ar' ? 'جارٍ تحميل الخريطة الحرارية…' : 'Loading heatmap…'}
+        </div>
+      )}
+      {isLoading && !progressSessionActive && !loadingHeatmapModel && (
         adminMode ? (
           <div className="viewer-overlay">
             <div className="viewer-overlay-inner">

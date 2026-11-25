@@ -31,6 +31,7 @@ window.EKO_RI = (function(){
     let m;
     if(/last month|previous month|الشهر الماضي|الشهر السابق/i.test(t)) return { kind:'prevMonth' };
     if(/this month|month to date|\bmtd\b|هذا الشهر|منذ بداية الشهر/i.test(t)) return { kind:'month' };
+    if(/this week|week to date|\bweekly\b|\bwtd\b|هذا الأسبوع|أسبوعي/i.test(t)) return { kind:'week' };
     if((m = t.match(/last (\d{1,2}) ?h(?:ours?)?\b|آخر (\d{1,2}) ساع/i))) return { kind:'last', h:+(m[1] || m[2]) };
     if((m = t.match(/last (\d{1,2}) ?days?\b|آخر (\d{1,2}) أيام|آخر (\d{1,2}) يوم/i))) return { kind:'days', n:+(m[1] || m[2] || m[3]) };
     if(/\bshift\b|وردية|مناوبة/i.test(t)) return { kind:'last', h:12 };

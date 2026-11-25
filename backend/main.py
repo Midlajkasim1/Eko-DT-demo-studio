@@ -243,6 +243,15 @@ def merge_project_settings(base: dict, settings: Optional[dict], isolated: bool 
     live = {**live, **meter_baselines(settings)}
     if live:
         merged["live_point_ids"] = {**(merged.get("live_point_ids") or {}), **live}
+    leak_ref = (merged.get("live_point_ids") or {}).get("water_leak_status")
+    if isinstance(leak_ref, str) and not (merged.get("power_endpoints") or {}).get("Water_Leakage_his"):
+        project = merged.get("project_name")
+        if project and leak_ref.startswith(f"p:{project}:r:"):
+            leak_ref = leak_ref.replace(f"p:{project}:r:", "p:{project}:r:", 1)
+        if _BOARD_POINT.fullmatch(leak_ref):
+            # An extra day provides the state before the 30-day window starts.
+            start = (datetime.now(timezone.utc).date() - timedelta(days=31)).isoformat()
+            history["Water_Leakage_his"] = f"/api/{{project}}/eval?expr=hisRead(@{leak_ref},{start}..today()%2C%7B-limit%7D)"
     if history:
         merged["power_endpoints"] = {**(merged.get("power_endpoints") or {}), **history}
     meters = settings.get("finMeters") if isinstance(settings, dict) else None
