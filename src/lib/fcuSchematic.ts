@@ -115,9 +115,14 @@ export function readFcuPoints(points: FcuPoint[], options: HvacSchematicOptions 
 
 type FinPoint = FcuPoint & { unit?: string; text?: string; alarmPoint?: boolean }
 
+/** A point named only for a maintenance interval (ADNOC's FCUs carry Monthly, Quarterly, Quarterly_1, Semi-Annual_1 with values
+ *  like "FCU-01 : Normal"): a schedule's status, not a reading of the unit. The whole name must be the interval, so Monthly_kWh stays. */
+const MAINTENANCE_INTERVAL = /^(daily|weekly|biweekly|fortnightly|monthly|bimonthly|quarterly|semiannual(ly)?|halfyearly|annual(ly)?|yearly)\d*$/
+
 /**
  * Every FIN point of the unit by FIN's own name, in FIN's order, with its own value: the side panel's rule (widgets.js
- * analogPointRows), so fault rules (FDD…, rule…), alarm points and warranty dates are left out, the value is FIN's text, and
+ * analogPointRows), so fault rules (FDD…, rule…), alarm points and warranty dates are left out, and maintenance-interval
+ * points (MAINTENANCE_INTERVAL) too, which the side panel still lists; the value is FIN's text, and
  * FIN's unit is added only when that text has none. A point FIN sends with no value keeps its label and reads "—".
  * Names are never translated or matched to a meaning: COOLING stays COOLING.
  */
@@ -126,7 +131,7 @@ export function finPointLabels(points: FcuPoint[]): { key: `fin:${string}`; titl
   for (const p of (points || []) as FinPoint[]) {
     const title = String(p?.navName || '').trim()
     const k = keyOf(title)
-    if (!title || p.alarmPoint === true || k.startsWith('fdd') || k.startsWith('rule') || k.includes('warrant')) continue
+    if (!title || p.alarmPoint === true || k.startsWith('fdd') || k.startsWith('rule') || k.includes('warrant') || MAINTENANCE_INTERVAL.test(k)) continue
     if (out.some(l => l.title === title)) continue
     const raw = clean(p.text || p.currentValue)
     const unit = String(p.unit || '').trim()
