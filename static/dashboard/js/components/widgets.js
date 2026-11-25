@@ -810,12 +810,7 @@ window.EKO_C = (function(){
       : tr==='monthly' ? E.t('pwEnSubMonthly',{from:xLabels[0]||'',to:xLabels[xLabels.length-1]||''})
       : E.t('pwEnSub',{t:todayTo});
     const enCap = boardIdx >= 0 && zhNames[0] ? zhNames[0] + ' · ' + enCap0 : enCap0;
-    const pkCap = (simPower && tr === 'today') ? E.t('pwPeakSub15')
-      : tr==='hourly' ? E.t('pwPeakSubHourly')
-      : tr==='weekly' ? E.t('pwPeakSubWeekly',{range:weekRange})
-      : tr==='monthly' ? E.t('pwPeakSubMonthly',{from:xLabels[0]||'',to:xLabels[xLabels.length-1]||''})
-      : E.t('pwPeakSub',{t:todayTo});
-    const entrend = `<article class="pwwidget">
+    const entrend = `<article class="pwwidget pw-energy-trend">
       <div class="pwwh"><span class="alcardt">${esc(E.t('pwEnTrend'))}</span>
         <span class="alcardm">${esc(enCap)}</span>
         <span class="row segbox msA">${seg('rangeHourly','hourly')}${seg('rangeToday','today')}${seg('rangeWeekly','weekly')}${seg('rangeMonthly','monthly')}</span>${window.EKO_A.chrome(E)}</div>
@@ -825,6 +820,24 @@ window.EKO_C = (function(){
             ${hours ? `<div class="chhits39">${hits}</div>` : ''}</div>
           ${xAxis(hours)}</div></div>
       <div class="pwlegend">${zhNames.map((z,i2)=>`<span><i class="zdot" style="background:${zhHues[i2]}"></i>${esc(z)}</span>`).join('')}</div></article>`;
+    const renderPower = peak => `<div class="pwarea" data-pg="power">
+      <div class="pwheadrow">
+        <div><span class="alcardt pgtitle">${esc(E.t('pwTitle'))}</span>
+          <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div>
+        <span class="msA row gap6">
+          <button class="btnG btnSm" data-act="goPage" data-page="power-model" data-sub="power">${esc(E.t('modelView'))}</button></span>
+      </div>
+      ${heroRow}
+      <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}">${boards.length ? share : noBoards('pwDbShare')}${entrend}${boards.length ? db : noBoards('pwDb')}${peak}</div>
+      ${mvRow(E)}
+    </div>`;
+    if (window.EKO_ADNOC) return renderPower('');
+
+    const pkCap = (simPower && tr === 'today') ? E.t('pwPeakSub15')
+      : tr==='hourly' ? E.t('pwPeakSubHourly')
+      : tr==='weekly' ? E.t('pwPeakSubWeekly',{range:weekRange})
+      : tr==='monthly' ? E.t('pwPeakSubMonthly',{from:xLabels[0]||'',to:xLabels[xLabels.length-1]||''})
+      : E.t('pwPeakSub',{t:todayTo});
     const psAll = { hourly: p.peakLast24, today: p.peakSeries, weekly: p.peakWeekly, monthly: p.peakMonthly };
     const simPeakMw = simPower && tr === 'today' && !p.peakFromFin && Array.isArray(p.peakSeriesMw) && p.peakSeriesMw.length;
     const ps = simPeakMw ? p.peakSeriesMw : ((psAll[tr] && psAll[tr].length) ? psAll[tr] : []);
@@ -883,17 +896,7 @@ window.EKO_C = (function(){
         </div>
         ${xAxis(Math.max(n3, hours))}</div></div>
       <span class="ovkcap">${esc(E.t('pwPenalty'))}</span></article>`;
-    return `<div class="pwarea" data-pg="power">
-      <div class="pwheadrow">
-        <div><span class="alcardt pgtitle">${esc(E.t('pwTitle'))}</span>
-          <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div>
-        <span class="msA row gap6">
-          <button class="btnG btnSm" data-act="goPage" data-page="power-model" data-sub="power">${esc(E.t('modelView'))}</button></span>
-      </div>
-      ${heroRow}
-      <div class="pwgrid pg39">${boards.length ? share : noBoards('pwDbShare')}${entrend}${boards.length ? db : noBoards('pwDb')}${peak}</div>
-      ${mvRow(E)}
-    </div>`;
+    return renderPower(peak);
   }
   /* D96: the M&V row declared by the layout document (powerMv widget) */
   function mvRow(E){

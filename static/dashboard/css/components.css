@@ -4979,6 +4979,13 @@
   gap:10px
 }
 
+@media (min-width:1025px) {
+  .dashboard-native-container .pg39[data-peak-trend="hidden"] > .pw-energy-trend {
+    grid-column:2;
+    grid-row:1 / span 2
+  }
+}
+
 .dashboard-native-container .pwarea .pwwidget {
   border-radius:12px
 }
