@@ -206,11 +206,18 @@ export type ProjectRenderSettings =
   Partial<RenderSettings> & Pick<RenderSettings, 'realisticMode'>
 
 export interface ProjectNavigation {
-  /** Dashboard Settings → Navigation speed: a multiplier on every zoom and pan step (0.25 very slow, 0.5 slow, 1 normal, 1.5 fast). Orbit is not affected. */
-  speed?: number
-  /** Dashboard Settings → Adaptive navigation. On unless false: wheel zoom and pan are sized on the surface under the cursor. */
+  /** Dashboard Settings → Navigation → Zoom speed: a multiplier on every zoom step (0.25 very slow, 0.5 slow, 1 normal, 1.5 fast). Absent: normal. */
+  zoomSpeed?: number
+  /** Dashboard Settings → Navigation → Pan speed: a multiplier on every pan step. Absent: normal. */
+  panSpeed?: number
+  /** Dashboard Settings → Navigation → Orbit speed: a multiplier on every orbit step. Absent: normal. */
+  orbitSpeed?: number
+  /** Dashboard Settings → Adaptive navigation. On unless false: zoom, pan and orbit are sized on the surface under the cursor. */
   adaptive?: boolean
-  /** Optional overrides for exceptional projects, on top of speed: multipliers on the default orbit, pan and zoom speeds */
+  /** Before the three speeds: one speed for zoom, pan and orbit alike. Still read for projects saved then
+   *  (lib/navigationSpeeds.ts); the Navigation tab replaces it with the three speeds when it next saves. */
+  speed?: number
+  /** Before the three speeds: hand-edited multipliers on top of `speed`. Read as above, never written. */
   orbit?: number
   pan?: number
   zoom?: number
