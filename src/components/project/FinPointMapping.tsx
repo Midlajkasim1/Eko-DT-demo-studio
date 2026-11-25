@@ -45,7 +45,7 @@ interface FinPointMappingProps {
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
 function fitProblem(entry: CatalogEntry, v: PointView): string | null {
-  if (entry.kind !== 'Str' && (v.kind === 'Bool' || v.kind === 'Str')) return `This point is ${v.kind === 'Bool' ? 'an on/off flag' : 'text'}; this reading needs a number.`
+  if (!entry.kind && (v.kind === 'Bool' || v.kind === 'Str')) return `This point is ${v.kind === 'Bool' ? 'an on/off flag' : 'text'}; this reading needs a number.`
   if (entry.units?.length && v.unit && !entry.units.includes(v.unit)) return `This point is in ${v.unit}; this reading is in ${entry.units.join(' or ')}.`
   return null
 }

@@ -500,7 +500,7 @@ MONTHS_ORDER = [
 HOURS_ORDER = [AM_PM_LOOKUP[h] for h in range(24)]
 
 
-def aggregate_and_restructure(data: list[dict]) -> dict:
+def aggregate_and_restructure(data: list[dict], sum_samples: bool = False) -> dict:
     """Aggregate time-series rows into nested year→month→day→hour structure."""
     if not data:
         return {}
@@ -523,7 +523,7 @@ def aggregate_and_restructure(data: list[dict]) -> dict:
         month_name = MONTHS_ORDER[m - 1]
         day_key = f"{month_name} {d}"
         hour_ampm = AM_PM_LOOKUP[h]
-        avg = round(agg["sum"] / agg["count"], 2)
+        value = agg["sum"] if sum_samples else agg["sum"] / agg["count"]
 
         if year_str not in nested:
             nested[year_str] = {}
@@ -531,7 +531,7 @@ def aggregate_and_restructure(data: list[dict]) -> dict:
             nested[year_str][month_name] = {}
         if day_key not in nested[year_str][month_name]:
             nested[year_str][month_name][day_key] = {hr: None for hr in HOURS_ORDER}
-        nested[year_str][month_name][day_key][hour_ampm] = str(avg)
+        nested[year_str][month_name][day_key][hour_ampm] = str(round(value, 2))
 
     return nested
 
@@ -1070,13 +1070,17 @@ class FinScramClient:
         """Fetch all power history endpoints and aggregate."""
         in_flight = asyncio.Semaphore(8)
 
-        async def fetch_one(endpoint_template: str) -> tuple[dict, str]:
+        async def fetch_one(key: str, endpoint_template: str) -> tuple[dict, str]:
             async with in_flight:
                 text = await self.fetch_api(
                     self._resolve_endpoint(endpoint_template), is_text=True
                 )
             parsed = await asyncio.to_thread(parse_custom_response, text)
-            nested = await asyncio.to_thread(aggregate_and_restructure, parsed["rows"])
+            hourly_water = key == "Hourly_Water_Consumption_his"
+            rows = parsed["rows"]
+            if hourly_water:
+                rows = [row for row in rows if row["value"] >= 0]
+            nested = await asyncio.to_thread(aggregate_and_restructure, rows, sum_samples=hourly_water)
             return nested, parsed.get("unit") or ""
 
         usable = {
@@ -1084,7 +1088,7 @@ class FinScramClient:
             for k, v in endpoints.items()
             if not str(k).startswith("_") and isinstance(v, str) and v.startswith("/")
         }
-        pairs = await asyncio.gather(*(fetch_one(t) for t in usable.values()))
+        pairs = await asyncio.gather(*(fetch_one(key, endpoint) for key, endpoint in usable.items()))
         histories: dict = {}
         units: dict[str, str] = {}
         for key, (nested, unit) in zip(usable, pairs):

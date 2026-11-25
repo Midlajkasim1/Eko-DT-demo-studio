@@ -13,8 +13,8 @@ export interface CatalogEntry {
   shows: string
   /** Units a fitting FIN point has; a point with another unit ranks lower */
   units?: string[]
-  /** Str for a FIN status word; otherwise a Number point fits */
-  kind?: 'Str'
+  /** Str for a status word, status for a flag or status word, absent for a reading. */
+  kind?: 'Str' | 'status'
   /** FIN point names that fit, folded (lower case, letters and digits only) */
   words: string[]
   /** false: in the backend's key list, but no dashboard page reads it */
@@ -24,7 +24,7 @@ export interface CatalogEntry {
 export const GROUP_UNUSED = 'Not shown on the dashboard yet'
 export const GROUP_MARSA = 'Marsa Al Arab boards'
 
-const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: 'Str'): CatalogEntry =>
+const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: CatalogEntry['kind']): CatalogEntry =>
   ({ key, block: 'live', group, label, shows, words, units, kind, used: group !== GROUP_UNUSED })
 const hist = (key: string, group: string, label: string, shows: string, words: string[], units?: string[]): CatalogEntry =>
   ({ key, block: 'history', group, label, shows, words, units, used: group !== GROUP_UNUSED })
@@ -76,7 +76,12 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('cost_impact_imbalance', ENERGY, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
   live('peak_demand', POWER, 'Peak demand today', 'Power, Systems › Electrical · live daily peak, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand', 'maxdemand'], ['kW', 'MW']),
   live('kpi_peak_demand', POWER, 'Peak demand status', 'Power, Systems › Electrical', ['kpipeakdemand', 'peakdemandstatus'], undefined, 'Str'),
-  live('total_water', UTIL, 'Water today', 'Utilities · m³', ['waterconsumption', 'totalwater', 'waterusage'], ['m³', 'm3']),
+  live('total_water', WATER, 'Water today', 'Overview and Utilities summary · m³ when hourly water history is unmapped', ['waterconsumptiontoday', 'dailywaterconsumption', 'totalwater', 'waterusage', 'waterconsumption'], ['m³', 'm3']),
+  live('water_tank_fill', WATER, 'Tank fill level', 'Water · % full', ['tankfilllevel', 'watertanklevel', 'tanklevel'], ['%']),
+  live('water_tank_capacity', WATER, 'Tank capacity', 'Water · m³', ['tankcapacity', 'watertankcapacity'], ['m³', 'm3']),
+  live('water_autonomy_days', WATER, 'Days of autonomy', 'Water · days', ['daysofautonomy', 'waterautonomy'], ['d', 'day', 'days']),
+  live('water_leak_status', WATER, 'Current leak status', 'Water · on/off or status', ['waterleakage', 'waterleakstatus', 'waterleakageevents'], undefined, 'status'),
+  live('water_refill_frequency', WATER, 'Refill frequency', 'Water · FIN reading and unit', ['refillfrequency', 'tankrefillfrequency']),
   live('total_gas', UTIL, 'Gas today', 'Utilities · m³', ['gasconsumption', 'totalgas'], ['m³', 'm3']),
   ...BOARDS.map(([k, , name]) => live(k, GROUP_MARSA, name, 'Power · kW', [k], ['kW', 'kWh'])),
   live('energy_intensity', GROUP_UNUSED, 'Energy use intensity', '', ['energyuseintensity', 'eui', 'hvaceui'], ['kWh/m²']),
@@ -95,7 +100,9 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
   hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
   hist('Peak_Demand_his', POWER, 'Peak demand', 'Power · historical trend, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand'], ['kW', 'MW']),
-  hist('Total_Water_Consumption_his', WATER, 'Water meter', 'Water · m³', ['waterconsumption', 'totalwaterconsumption'], ['m³', 'm3']),
+  hist('Hourly_Water_Consumption_his', WATER, 'Water use per hour', 'Water · consumption for each hour, summed across periods',
+    ['waterconsumptionhourly', 'hourlywaterconsumption', 'hourlywaterusage'], ['m³', 'm3', 'm³/h', 'm3/h']),
+  hist('Total_Water_Consumption_his', WATER, 'Cumulative water meter', 'Water · total meter readings, differenced to get usage', ['totalwaterconsumption', 'waterconsumption'], ['m³', 'm3']),
   hist('Total_Gas_Consumption_his', GAS, 'Gas meter', 'Gas · m³', ['gasconsumption', 'totalgasconsumption'], ['m³', 'm3']),
   ...BOARDS.map(([k, h, name]) => hist(h, GROUP_MARSA, name, 'Power · kWh', [k], ['kWh'])),
   hist('Energy_Deviation_his', GROUP_UNUSED, 'Energy deviation history', '', ['energydeviation'], ['%']),
@@ -105,7 +112,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]
 
-export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, POWER, UTIL, GROUP_UNUSED]
+export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, POWER, WATER, UTIL, GROUP_UNUSED]
 export const HISTORY_GROUPS = [ENERGY, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
@@ -176,10 +183,11 @@ export function pointScore(entry: CatalogEntry, v: PointView): number {
   })
   if (!score) return 0
   if (entry.units?.length && v.unit) score += entry.units.includes(v.unit) ? 4 : -5
-  const wantStr = entry.kind === 'Str'
-  if (v.kind === 'Bool') score -= 10
-  else if (v.kind === 'Str' && !wantStr) score -= 10
-  else if (v.kind === 'Number' && wantStr) score -= 4
+  if (entry.kind !== 'status') {
+    const wantStr = entry.kind === 'Str'
+    if (v.kind === 'Bool' || (v.kind === 'Str' && !wantStr)) score -= 10
+    else if (v.kind === 'Number' && wantStr) score -= 4
+  }
   if (/fd&d|fault|alarm/i.test(v.point)) score -= 6
   return score
 }

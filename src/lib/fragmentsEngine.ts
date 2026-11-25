@@ -35,6 +35,8 @@ import { RENDER_DEFAULTS, studioAdjustOf, type RenderSettings, type ToneMappingI
 import { applyStudioAdjust, DASHBOARD_DARK_SKY, getTemplateScene, type TemplateScene } from '../constants/viewTemplates'
 import { paintStudioModel } from '../constants/studioPalette'
 import { azimuthDragSign } from './cameraUtils'
+import { controlsWheelDelta, dollySpeedFor, notchShare, rayTravel, unwindTrail, wheelNotches, type ZoomStep } from './wheelZoom'
+import { navigationSpeeds } from './navigationSpeeds'
 import type { ProjectNavigation } from '@/types'
 import { enableOrbitOverPoles } from './orbitOverPoles'
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
@@ -1993,7 +1995,12 @@ export async function initFragmentsEngine(
 
   // Per-project camera tuning (ProjectMeta.navigation). The defaults are the speeds set where the camera is created.
   const NEAR_MIN = 0.1
-  let orbitSpeed = 1
+  // camera-controls' speeds at Normal; Dashboard Settings → Navigation multiplies each once (navigationSpeeds.ts)
+  const BASE_ROTATE = 1
+  const BASE_TRUCK = 2
+  const BASE_DOLLY = 2
+  /** Orbit speed: the rotate speed, BASE_ROTATE × the Orbit multiplier (the adaptive ease applies on top, per drag) */
+  let orbitSpeed = BASE_ROTATE
   let distanceNear = false
   let tileNear = false
   const nearBox = new THREE.Box3()
@@ -2057,18 +2064,20 @@ export async function initFragmentsEngine(
       cam.updateProjectionMatrix()
     }
   }
-  /** A missing, zero, negative or absurd multiplier from a hand-edited project.json keeps the default */
-  const speedFactor = (v: unknown) => (typeof v === 'number' && v > 0 && v <= 4 ? v : 1)
   const setNavigation = (nav?: ProjectNavigation) => {
     const controls = world.camera.controls
-    orbitSpeed = speedFactor(nav?.orbit)
+    restorePivot()
+    // a surface measured in the last project says nothing about this one
+    forgetSurface()
+    // One multiplier per operation, each applied once; older projects keep their shared speed (navigationSpeeds.ts)
+    const speeds = navigationSpeeds(nav)
+    orbitSpeed = BASE_ROTATE * speeds.orbit
+    panSpeed = BASE_TRUCK * speeds.pan
+    zoomSpeed = BASE_DOLLY * speeds.zoom
     controls.azimuthRotateSpeed = Math.sign(controls.azimuthRotateSpeed || 1) * orbitSpeed
     controls.polarRotateSpeed = orbitSpeed
-    navSpeed = speedFactor(nav?.speed)
-    panSpeed = 2 * speedFactor(nav?.pan) * navSpeed
     controls.truckSpeed = panSpeed
-    zoomSpeed = 2 * speedFactor(nav?.zoom)
-    controls.dollySpeed = zoomSpeed * navSpeed
+    controls.dollySpeed = zoomSpeed
     adaptive = nav?.adaptive !== false
     distanceNear = nav?.distanceNearPlane === true
     tileNear = nav?.tileNearPlane === true
@@ -2081,76 +2090,248 @@ export async function initFragmentsEngine(
    * Adaptive wheel zoom (on unless navigation.adaptive is false). camera-controls moves the camera, per notch, by a share of
    * its distance to the orbit target, which can be far behind what is under the cursor: a notch towards a chair
    * with the target at the building's centre goes straight through it. Here each notch is sized on the nearer
-   * of the two, the target or the model surface under the cursor, and that share eases from the project's own
-   * rate far away to a fine one up close. The surface is measured by the Fragments worker, so it is the one from
-   * the last pause of the pointer or the last notch; an unmeasured spot falls back to the target distance.
+   * of the two, the target or the model surface under the cursor; the share itself is plain zoom's at the selected
+   * Zoom speed, so both modes run at that speed (no fine share up close: it made Normal feel like Very Slow). The surface is measured by the Fragments worker, so it is the one from
+   * the last pause of the pointer or the last notch. A spot not measured yet counts as no farther than the nearest
+   * model's box (no surface can be nearer than that); a spot measured empty (sky) as the target distance.
+   * The steps of the scroll in progress are kept (zoomTrail), so scrolling back undoes them exactly (wheelZoom.ts).
    */
-  const ZOOM_FINE = 0.08    // share of the distance a notch moves up close
-  const ZOOM_FINE_AT = 2    // metres: at or under this, the fine share
-  const ZOOM_FULL_AT = 200  // metres: at or over this, the project's own share
+  const ZOOM_FINE_AT = 2    // metres: pan and orbit ease from their fine rate at or under this...
+  const ZOOM_FULL_AT = 200  // metres: ...to full at or over this
   const ZOOM_FLOOR = 1.5    // metres: the distance never counts as less, so a few notches still pass through a wall
-  const NOTCH = 100 / 30    // camera-controls' delta for one 100 px wheel notch
+  const IS_MAC = /Mac/.test(globalThis.navigator?.platform ?? '')   // as camera-controls reads its wheel delta
   let adaptive = true
-  let zoomSpeed = 2
-  /** Dashboard Settings → Navigation speed, applied to the final zoom and pan step */
-  let navSpeed = 1
-  let panSpeed = 2
-  const surface = { point: new THREE.Vector3(), hit: false, busy: false }
-  const probeSurface = (x: number, y: number) => {
-    if (surface.busy) return
+  /** Zoom speed: the dolly speed, BASE_DOLLY × the Zoom multiplier, the one place the multiplier is applied (both modes) */
+  let zoomSpeed = BASE_DOLLY
+  /** Pan speed: the plain truck speed, BASE_TRUCK × the Pan multiplier (the adaptive sizing applies on top, per drag) */
+  let panSpeed = BASE_TRUCK
+  /**
+   * hit: the last probe found a surface; seen: point holds the last surface any probe found. gen: bumped by a fly-to,
+   * reset view, saved view or project switch, so a probe still under way then is dropped. next: a probe that must run
+   * (the one after a drag) waiting for the one under way.
+   */
+  const surface = { point: new THREE.Vector3(), hit: false, busy: false, seen: false, gen: 0, next: null as null | (() => void),
+    /** where a probe found nothing (sky), while nothing but the wheel has moved the camera (epoch) */
+    empty: null as null | { x: number, y: number, epoch: number },
+    /** straight up from where the last probe was taken (ceilingFrom): the distance to a roof or ceiling, Infinity under open sky */
+    ceiling: Infinity, ceilingFrom: new THREE.Vector3() }
+  /** Bumped by anything but the wheel moving the camera: a drag, a fly-to, a reset or saved view, a project switch */
+  let zoomEpoch = 0
+  /** The steps of the scroll in progress, made with the cursor at trailAt */
+  const zoomTrail: ZoomStep[] = []
+  const trailAt = { x: 0, y: 0 }
+  /** The camera moved by something other than the wheel: what was measured there, and the scroll's steps, no longer hold */
+  const cameraMovedElsewhere = () => {
+    zoomEpoch++
+    surface.empty = null
+    zoomTrail.length = 0
+  }
+  /** The camera somewhere new: no earlier measurement or drag reference holds there */
+  const forgetSurface = () => {
+    surface.hit = false
+    surface.seen = false
+    surface.gen++
+    dragRef.until = 0
+    cameraMovedElsewhere()
+  }
+  /**
+   * camera: the live one, or the pose a drag is easing to; mustRun: wait for a probe under way instead of skipping;
+   * measured: called once the surface at (x, y) is known (not after a fly-to, reset view or project switch)
+   */
+  const probeSurface = (x: number, y: number, camera = world.camera.three, mustRun = false, measured?: () => void) => {
+    if (surface.busy) {
+      const gen = surface.gen
+      if (mustRun) surface.next = () => { if (gen === surface.gen) probeSurface(x, y, camera, true, measured) }
+      return
+    }
     surface.busy = true
-    const camera = world.camera.three
+    const gen = surface.gen
+    const epoch = zoomEpoch
     const mouse = new THREE.Vector2(x, y)
     const models = [...fragments.models.list.values()].filter(m => m.object.visible)
+    // and straight up from the same spot: a roof or ceiling overhead means the camera is indoors (see the orbit pivot)
+    const from = camera.position.clone()
+    const overhead = camera.clone()
+    if (overhead instanceof THREE.PerspectiveCamera) { overhead.near = 0.01; overhead.updateProjectionMatrix() }
+    overhead.up.set(0, 0, 1)
+    overhead.lookAt(from.x, from.y + 1, from.z)
+    overhead.updateMatrixWorld()
+    const rect = viewCanvas.getBoundingClientRect()
+    const centre = new THREE.Vector2(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    // One raycast per model at a time: a Fragments model fills its requests from shared state and posts them after an
+    // await, so a second raycast on the same model in between would send the first with the second's frustum
     void Promise.all(models.map(m => m.raycast({ camera, mouse, dom: viewCanvas }).catch(() => null)))
-      .then(hits => {
+      .then(async hits => {
+        if (gen !== surface.gen) return
         let best: THREE.Vector3 | null = null
         for (const h of hits) {
           if (h?.point && (!best || h.point.distanceToSquared(camera.position) < best.distanceToSquared(camera.position))) best = h.point
         }
         surface.hit = !!best
-        if (best) surface.point.copy(best)
+        if (best) { surface.point.copy(best); surface.seen = true }
+        surface.empty = !best && epoch === zoomEpoch ? { x, y, epoch } : null
+        measured?.()
+        const ups = await Promise.all(models.map(m => m.raycast({ camera: overhead, mouse: centre, dom: viewCanvas }).catch(() => null)))
+        if (gen !== surface.gen) return
+        let ceiling = Infinity
+        for (const h of ups) if (h?.point) ceiling = Math.min(ceiling, h.point.distanceTo(from))
+        surface.ceiling = ceiling
+        surface.ceilingFrom.copy(from)
       })
-      .finally(() => { surface.busy = false })
+      .finally(() => {
+        surface.busy = false
+        const next = surface.next
+        surface.next = null
+        next?.()
+      })
   }
-  /** Share of the distance one notch moves: the fine share up close, rising with log distance to the project's own rate */
-  const zoomShare = (d: number) => {
-    const own = 1 - Math.pow(0.95, NOTCH * zoomSpeed)
-    const t = THREE.MathUtils.clamp(Math.log(d / ZOOM_FINE_AT) / Math.log(ZOOM_FULL_AT / ZOOM_FINE_AT), 0, 1)
-    return ZOOM_FINE + (own - ZOOM_FINE) * t
+  /** The camera as it will be once the move under way has eased out (the live one when at rest) */
+  const endTarget = new THREE.Vector3()
+  const endCamera = () => {
+    const camera = world.camera.three.clone()
+    world.camera.controls.getPosition(camera.position, true)
+    camera.lookAt(world.camera.controls.getTarget(endTarget, true))
+    camera.updateMatrixWorld()
+    return camera
   }
+  /** The nearby distance the last drag was sized on; a drag starting before `until` keeps it (see onPointerDown) */
+  const dragRef = { d: 0, until: 0 }
+  // Pan and orbit rates ease on a log scale, from this share at 2 m up to full at 200 m. Kept near 1 (Normal): pan
+  // already holds the surface under the cursor and the orbit pivot keeps the camera in the room, so a deeper ease
+  // (it was 0.35 / 0.4) only made the same drag about twice as slow in a room as across the site.
+  const PAN_FINE = 0.8
+  const ORBIT_FINE = 0.8
+  const navEase = (d: number, fine: number) =>
+    fine + (1 - fine) * THREE.MathUtils.clamp(Math.log(Math.max(d, ZOOM_FINE_AT) / ZOOM_FINE_AT) / Math.log(ZOOM_FULL_AT / ZOOM_FINE_AT), 0, 1)
   const zoomEye = new THREE.Vector3()
   const zoomTarget = new THREE.Vector3()
   const zoomScreen = new THREE.Vector3()
   let zoomLastD = 0
   let zoomLastAt = -Infinity
-  /** The last measured surface still lies under the cursor (within 12 px): not after a fly-to, an orbit or a reset view */
-  const surfaceUnder = (clientX: number, clientY: number) => {
-    if (!surface.hit) return false
+  const underCursor = (camera: THREE.Camera, clientX: number, clientY: number) => {
     const rect = viewCanvas.getBoundingClientRect()
-    zoomScreen.copy(surface.point).project(world.camera.three)
+    zoomScreen.copy(surface.point).project(camera)
     if (zoomScreen.z > 1) return false
     const x = rect.left + (zoomScreen.x + 1) / 2 * rect.width
     const y = rect.top + (1 - zoomScreen.y) / 2 * rect.height
     return Math.hypot(clientX - x, clientY - y) < 12
   }
   /**
-   * The dolly speed for the coming notch. camera-controls turns the radius r it is heading for into
-   * r * 0.95^(delta * speed), so r and the surface distance are read at the end of the damped move, not mid-way.
+   * The last measured surface still lies under the cursor (within 12 px), seen from the camera now or from where it is
+   * easing to (a drag's release is measured there): not after an orbit elsewhere; never after a fly-to or reset view
    */
-  const adaptiveDollySpeed = (clientX: number, clientY: number) => {
+  const surfaceUnder = (clientX: number, clientY: number) =>
+    surface.hit && (underCursor(world.camera.three, clientX, clientY) || underCursor(endCamera(), clientX, clientY))
+  /** Cosine of the angle between the cursor's ray and the view axis: the target distance changes by that share of a move along the ray */
+  const cursorCos = (clientX: number, clientY: number) => {
+    const cam = world.camera.three as THREE.PerspectiveCamera
+    if (!cam.isPerspectiveCamera) return 1
+    const rect = viewCanvas.getBoundingClientRect()
+    const x = (clientX - rect.left) / rect.width * 2 - 1
+    const y = (clientY - rect.top) / rect.height * 2 - 1
+    const tv = Math.tan(THREE.MathUtils.degToRad(cam.getEffectiveFOV()) / 2)
+    return 1 / Math.hypot(1, x * tv * cam.aspect, y * tv)
+  }
+  /** No surface of a model can be nearer than its box */
+  const modelClearance = (eye: THREE.Vector3) => {
+    let d = Infinity
+    for (const model of fragments.models.list.values()) {
+      if (model.object.visible) d = Math.min(d, model.box.distanceToPoint(eye))
+    }
+    return d
+  }
+  /**
+   * The dolly speed for the coming wheel event. camera-controls turns the radius r it is heading for into
+   * r * 0.95^(delta * speed), so r and the surface distance are read at the end of the damped move, not mid-way.
+   * Scrolling against the steps just taken undoes them (unwindTrail); a step beyond them moves the camera along the
+   * cursor's ray by a share of the distance d to what is ahead, out being the exact inverse of in.
+   */
+  const adaptiveDollySpeed = (e: WheelEvent) => {
     const controls = world.camera.controls
+    const delta = controlsWheelDelta(e, IS_MAC)
+    if (!delta) return controls.dollySpeed
+    const dir: 1 | -1 = delta > 0 ? 1 : -1
+    const notches = wheelNotches(e, IS_MAC)
+    // The cursor moved on: the steps taken at the old spot no longer retrace anything
+    if (zoomTrail.length && Math.hypot(e.clientX - trailAt.x, e.clientY - trailAt.y) > 12) zoomTrail.length = 0
+    if (!zoomTrail.length) { trailAt.x = e.clientX; trailAt.y = e.clientY }
     controls.getPosition(zoomEye, true)
     const r = zoomEye.distanceTo(controls.getTarget(zoomTarget, true))
-    let d = Math.max(ZOOM_FLOOR, Math.min(r, surfaceUnder(clientX, clientY) ? zoomEye.distanceTo(surface.point) : r))
+    const cos = cursorCos(e.clientX, e.clientY)
+    const alongRay = r / cos   // where the cursor's ray meets the target's plane
+    const empty = surface.empty
+    let d = surfaceUnder(e.clientX, e.clientY) ? Math.min(alongRay, zoomEye.distanceTo(surface.point))
+      : empty && empty.epoch === zoomEpoch && Math.hypot(e.clientX - empty.x, e.clientY - empty.y) < 12 ? alongRay
+      : Math.min(alongRay, modelClearance(zoomEye))
+    d = Math.max(ZOOM_FLOOR, d)
     // Within one scroll, the distance may grow by half per notch at most (a surface lost while backing through a
     // wall would otherwise be one big jump); it may always shrink, which only slows the notch
     const now = performance.now()
-    if (now - zoomLastAt < 1000) d = Math.min(d, zoomLastD * 1.5)
+    if (now - zoomLastAt < 1000) d = Math.min(d, zoomLastD * Math.pow(1.5, Math.max(notches, 0.01)))
     zoomLastD = d
     zoomLastAt = now
-    const keep = 1 - Math.min(zoomShare(d) * navSpeed * d / r, 0.9)
-    return Math.log(keep) / (NOTCH * Math.log(0.95))
+    const unwound = unwindTrail(zoomTrail, notches, dir)
+    let dr = unwound.dr
+    if (unwound.left > 0) {
+      // never past 90% of the way to the target in one event, and the trail keeps what was really asked for
+      const step = Math.max(-dir * rayTravel(d, Math.min(notchShare(zoomSpeed), 0.75), unwound.left, dir) * cos, -0.9 * (r + dr))
+      zoomTrail.push({ notches: unwound.left, dr: step })
+      dr += step
+    }
+    return dollySpeedFor(r, dr, delta)
+  }
+
+  /*
+   * Orbit pivot. camera-controls turns the camera round its target, so a drag of angle a moves the camera r × a: in a
+   * room whose orbit target is far behind it (the building's centre, or a target left there by wheel zoom), that is tens
+   * of metres, out through the walls. For such a drag the target moves onto the camera's own view axis, halfway to the
+   * nearby surface but not under the controls' minimum distance (the view does not change), so the camera stays within
+   * that surface's distance of where it was.
+   * Once the camera stops, or the next press or wheel comes first, the target goes back to its old distance along the
+   * new view axis, so zoom and pan afterwards see the same target distance as before.
+   */
+  const PIVOT_WITHIN = 30 // metres: only near surfaces (rooms, equipment); site and building orbits keep their target
+  // ...or any surface while a roof or ceiling is overhead: a data hall is deeper than a room, and its target as far outside.
+  // Under open sky (site, building and street views) there is none, so those orbits are as before.
+  const INDOOR_CEILING = 60 // metres: a roof this close overhead means indoors (an atrium at most)
+  /** Indoors by the last probe's look straight up, if it was taken where the camera is now (within half that height) */
+  const indoors = (eye: THREE.Vector3) => surface.ceiling < INDOOR_CEILING && eye.distanceTo(surface.ceilingFrom) < Math.max(1, surface.ceiling / 2)
+  const pivot = { on: false, at: new THREE.Vector3(), r: 0 }
+  const pivotEye = new THREE.Vector3()
+  const pivotDir = new THREE.Vector3()
+  /**
+   * Puts the target at distance r along the current view axis; the camera stays where it is now. moveTo + dollyTo rather
+   * than setLookAt, which stands a camera that has orbited over a pole upright. Turning still under way carries on.
+   */
+  const retarget = (r: number) => {
+    const cc = world.camera.controls
+    cc.getPosition(pivotEye, false)
+    cc.getTarget(pivotDir, false).sub(pivotEye).normalize().multiplyScalar(r).add(pivotEye)
+    void cc.moveTo(pivotDir.x, pivotDir.y, pivotDir.z, false)
+    void cc.dollyTo(r, false)
+    // dollyToCursor (on in ThatOpen) takes radius - _lastDistance as the coming notch: without this, a wheel notch
+    // straight after the target is put back slides the camera sideways by the whole change, towards the cursor
+    ;(cc as unknown as { _lastDistance: number })._lastDistance = r
+    return pivotDir
+  }
+  /** Not while the target itself is moving (a fly-to under way): that one carries on round its own target */
+  const setPivot = (p: number, r: number) => {
+    const cc = world.camera.controls
+    if (cc.getTarget(pivotEye, false).distanceTo(cc.getTarget(pivotDir, true)) > 1e-3) return
+    pivot.r = r
+    pivot.at.copy(retarget(p))
+    pivot.on = true
+  }
+  const restorePivot = () => {
+    if (!pivot.on) return
+    pivot.on = false
+    const cc = world.camera.controls
+    // A fly-to, reset view, saved view or project switch since then has set its own target: keep that one
+    if (cc.getTarget(pivotDir, true).distanceTo(pivot.at) > 1e-3) return
+    // The rest of the turn round the pivot (a fraction of the last drag) finishes at once, so it cannot carry on round
+    // the far target
+    cc.stop()
+    retarget(pivot.r)
   }
 
   // A sideways drag turns a plan view clockwise, wherever it is grabbed. Read when the drag starts and kept until release.
@@ -2168,34 +2349,101 @@ export async function initFragmentsEngine(
       const buttons = (world.camera.controls as unknown as { mouseButtons: Record<string, number> }).mouseButtons
       return buttons[['left', 'middle', 'right'][button]]
     }
-    const onPointerDown = (e: PointerEvent) => {
-      if (!onControls(e)) return
-      if (e.button === 0) controls.azimuthRotateSpeed = azimuthDragSign(controls.polarAngle) * orbitSpeed
-      // Adaptive pan: sized once per drag, so the surface under the cursor moves with it (rather than the orbit
-      // target, which can be far behind it); no surface there keeps camera-controls' step
-      if (adaptive && buttonAction(e.button) === (world.camera.controls.constructor as unknown as { ACTION: { TRUCK: number } }).ACTION.TRUCK) {
-        const cc = world.camera.controls
-        cc.getPosition(zoomEye, true)
-        const r = zoomEye.distanceTo(cc.getTarget(zoomTarget, true))
-        const d = surfaceUnder(e.clientX, e.clientY) ? zoomEye.distanceTo(surface.point) : r
-        cc.truckSpeed = panSpeed * THREE.MathUtils.clamp(d / r, NEAR_MIN / r, 1)
+    const ACTION = (world.camera.controls.constructor as unknown as { ACTION: { ROTATE: number, TRUCK: number } }).ACTION
+    let dragging = false
+    /** Bumped by each primary press, so a measurement finishing late resizes only the drag it was taken for */
+    let dragId = 0
+    /** One drag's orbit and pan rates from the nearby distance d (target distance r); sign: the azimuth direction read at the press */
+    const sizeDrag = (button: number, d: number, r: number, sign: number) => {
+      const cc = world.camera.controls
+      if (button === 0) {
+        // the rate eases down a little with the nearby distance: natural at site range, steadier next to equipment
+        const orbit = adaptive ? navEase(d, ORBIT_FINE) : 1
+        controls.azimuthRotateSpeed = sign * orbitSpeed * orbit
+        cc.polarRotateSpeed = orbitSpeed * orbit
+      }
+      // Pan moves the surface under the cursor with it (rather than the orbit target), a little finer in rooms
+      if (adaptive && buttonAction(button) === ACTION.TRUCK) {
+        cc.truckSpeed = panSpeed * THREE.MathUtils.clamp(d / r, NEAR_MIN / r, 1) * navEase(d, PAN_FINE)
       }
     }
-    const onPointerUp = () => { world.camera.controls.truckSpeed = panSpeed }
+    const onPointerDown = (e: PointerEvent) => {
+      if (!onControls(e)) return
+      const cc = world.camera.controls
+      cameraMovedElsewhere()
+      if (e.isPrimary) { restorePivot(); dragging = true; dragId++ }
+      // Both speeds are sized from the nearer of the orbit target and the model surface: the one under the cursor, else
+      // the last one measured (pressed before the pointer rested; corrected below once measured), else the target
+      let d = 0, r = 1
+      let sticky = false
+      if (adaptive) {
+        cc.getPosition(zoomEye, true)
+        r = Math.max(zoomEye.distanceTo(cc.getTarget(zoomTarget, true)), NEAR_MIN)
+        d = surface.seen ? Math.min(r, zoomEye.distanceTo(surface.point)) : r
+        // Drags in quick succession (the last released under 3 s ago, nothing else moving the camera since) keep its
+        // distance, so dragging back returns to the same spot and the rate does not change between them; a surface
+        // under half as far and at room range still takes over, so nothing moves faster next to walls and equipment
+        if (e.isPrimary) {
+          sticky = performance.now() < dragRef.until && (d >= dragRef.d / 2 || d >= PIVOT_WITHIN)
+          if (sticky) d = Math.min(dragRef.d, r)
+          dragRef.d = d
+          dragRef.until = Infinity
+        }
+      }
+      if (e.button === 0) {
+        const p = Math.max(cc.minDistance, d / 2)
+        if (adaptive && e.isPrimary && buttonAction(e.button) === ACTION.ROTATE && (d < PIVOT_WITHIN || indoors(zoomEye)) && p * 2 < r) setPivot(p, r)
+      }
+      const sign = e.button === 0 ? azimuthDragSign(controls.polarAngle) : Math.sign(controls.azimuthRotateSpeed || 1)
+      sizeDrag(e.button, d, r, sign)
+      // A surface measured elsewhere (a rack 1.5 m off while the cursor is on the far end of an 80 m hall) sizes the drag
+      // tens of times too slow, or too fast the other way round: measure the spot pressed and resize this drag once known.
+      // The pivot already set stays (moving it mid-drag would jump the view; a nearer pivot only keeps the camera closer).
+      if (adaptive && e.isPrimary && !sticky && !surfaceUnder(e.clientX, e.clientY)) {
+        const id = dragId, button = e.button, at = world.camera.three.clone()
+        probeSurface(e.clientX, e.clientY, at, true, () => {
+          if (id !== dragId || !dragging || !surface.hit) return
+          dragRef.d = Math.min(r, at.position.distanceTo(surface.point))
+          sizeDrag(button, dragRef.d, r, sign)
+        })
+      }
+    }
+    const onPointerUp = (e: PointerEvent) => {
+      const cc = world.camera.controls
+      cc.truckSpeed = panSpeed
+      cc.polarRotateSpeed = orbitSpeed
+      controls.azimuthRotateSpeed = Math.sign(controls.azimuthRotateSpeed || 1) * orbitSpeed
+      if (!e.isPrimary || !dragging) return
+      dragging = false
+      dragRef.until = performance.now() + 3000
+      // The surface under the pointer, seen from where the camera is easing to: a wheel notch straight after the drag,
+      // the pointer not moved, is then sized on it rather than on the far target
+      if (adaptive) probeSurface(e.clientX, e.clientY, endCamera(), true)
+      // Held still before release: no 'sleep' is coming, so the target goes back now
+      if (cc.getPosition(zoomEye, false).distanceToSquared(cc.getPosition(zoomTarget, true)) < 1e-8) restorePivot()
+    }
+    const onSleep = () => { if (!dragging) restorePivot() }
+    world.camera.controls.addEventListener('sleep', onSleep)
     doc.addEventListener('pointerdown', onPointerDown, { capture: true })
     doc.addEventListener('pointerup', onPointerUp, { capture: true })
+    doc.addEventListener('pointercancel', onPointerUp, { capture: true })
     // Adaptive zoom: the notch's speed is set before camera-controls reads it (capture) and put back after (bubble),
     // so a middle-button dolly keeps the project's speed
     const onWheelBefore = (e: WheelEvent) => {
+      if (!onControls(e)) return
+      restorePivot()
+      dragRef.until = 0
       // ctrl + wheel is a trackpad pinch, which camera-controls turns into a lens zoom, not a dolly
-      if (!adaptive || e.ctrlKey || !onControls(e)) return
-      world.camera.controls.dollySpeed = adaptiveDollySpeed(e.clientX, e.clientY)
+      if (!adaptive || e.ctrlKey) return
+      world.camera.controls.dollySpeed = adaptiveDollySpeed(e)
       probeSurface(e.clientX, e.clientY)
     }
-    const onWheelAfter = () => { if (adaptive) world.camera.controls.dollySpeed = zoomSpeed * navSpeed }
+    const onWheelAfter = () => { if (adaptive) world.camera.controls.dollySpeed = zoomSpeed }
     let probeTimer: ReturnType<typeof setTimeout> | undefined
     const onPointerMove = (e: PointerEvent) => {
       if (!adaptive || e.buttons || !onControls(e)) return
+      // a scroll at another spot would retrace nothing of this one
+      if (zoomTrail.length && Math.hypot(e.clientX - trailAt.x, e.clientY - trailAt.y) > 12) zoomTrail.length = 0
       clearTimeout(probeTimer)
       probeTimer = setTimeout(() => probeSurface(e.clientX, e.clientY), 50)
     }
@@ -2203,9 +2451,17 @@ export async function initFragmentsEngine(
     doc.addEventListener('wheel', onWheelAfter, { passive: true })
     doc.addEventListener('pointermove', onPointerMove, { passive: true })
     const restorePoles = enableOrbitOverPoles(world.camera.controls, world.camera.three)
+    // A fly-to, reset view or saved view puts the camera somewhere new: forget what was measured before
+    const moves = ['setLookAt', 'fitToBox', 'fitToSphere'] as const
+    const cc = world.camera.controls as unknown as Record<(typeof moves)[number], (...args: unknown[]) => unknown>
+    const unwrapped = moves.map(m => cc[m])
+    moves.forEach((m, i) => { cc[m] = function (this: unknown, ...args: unknown[]) { forgetSurface(); return unwrapped[i].apply(this, args) } })
     removeOrbitFollow = () => {
+      moves.forEach((m, i) => { cc[m] = unwrapped[i] })
       doc.removeEventListener('pointerdown', onPointerDown, { capture: true })
       doc.removeEventListener('pointerup', onPointerUp, { capture: true })
+      doc.removeEventListener('pointercancel', onPointerUp, { capture: true })
+      world.camera.controls.removeEventListener('sleep', onSleep)
       doc.removeEventListener('wheel', onWheelBefore, { capture: true })
       doc.removeEventListener('wheel', onWheelAfter)
       doc.removeEventListener('pointermove', onPointerMove)

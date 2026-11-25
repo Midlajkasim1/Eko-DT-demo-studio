@@ -217,12 +217,16 @@ export function powerBoardsProblem(
   return null
 }
 
-/** The first problem with a meter's expected point, or null when the meters can be saved */
+/** The first problem with a meter's live point IDs, or null when the meters can be saved */
 export function metersProblem(meters: MeterLink[] | undefined): string | null {
   for (const [i, m] of (meters ?? []).entries()) {
+    const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
     if (m.baseline && !normalizeRef(m.baseline)) {
-      const at = `Meter ${i + 1}${m.name ? ` (${m.name})` : ''}`
       return `${at}: the expected point is not a FIN point ID.`
+    }
+    for (const [key, source] of Object.entries(m.measurements ?? {})) {
+      if (source === 'average' && (key === 'current' || key === 'voltage')) continue
+      if (!normalizeRef(source)) return `${at}: the ${key.replace('_', ' ')} source is not a FIN point ID.`
     }
   }
   return null
@@ -268,10 +272,19 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
     /* the project's own meters; null = every meter FIN reports */
     meters: Array.isArray(s.finMeters) && s.finMeters.length
-      ? s.finMeters.map(m => ({ name: m.name, equip: m.equip, his: (m.history || m.point) ? meterHistoryKey(m.name) : null, point: m.point || '', baselineKey: m.baseline ? meterBaselineKey(m.name) : '', main: m.main === true }))
+      ? s.finMeters.map(m => ({
+        name: m.name,
+        equip: m.equip,
+        his: (m.history || m.point) ? meterHistoryKey(m.name) : null,
+        point: m.point || '',
+        baselineKey: m.baseline ? meterBaselineKey(m.name) : '',
+        main: m.main === true,
+        measurements: m.measurements,
+      }))
       : null,
     anomalyAllMeters: s.anomalyAllMeters === true,
     energyFromHourly: s.energyFromHourly === true,
+    waterFromHourly: !!s.finEndpoints?.Hourly_Water_Consumption_his,
     equipPoints: {
       ahuTemp: s.ahuTemp || '',
       ahuSetpoint: s.ahuSetpoint || '',

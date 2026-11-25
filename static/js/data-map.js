@@ -450,6 +450,23 @@
     return mapsKey(p.power_history, key);
   }
 
+  var HOURLY_WATER_HISTORY = 'Hourly_Water_Consumption_his';
+  var CUMULATIVE_WATER_HISTORY = 'Total_Water_Consumption_his';
+
+  function waterHistoryKey(p) {
+    if ((injected && injected.waterFromHourly) || historyHas(p, HOURLY_WATER_HISTORY)) return HOURLY_WATER_HISTORY;
+    return historyHas(p, CUMULATIVE_WATER_HISTORY) ? CUMULATIVE_WATER_HISTORY : null;
+  }
+
+  function waterLeakStatus(value) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    var zincFlag = /^([tf])(?:\s+"[^"]*")?$/.exec(text);
+    if (zincFlag) return zincFlag[1] === 't';
+    if (/^(1|true|leak|leakage|leak detected)$/.test(text)) return true;
+    if (/^(0|false|normal|no leak|no leakage)$/.test(text)) return false;
+    return null;
+  }
+
   /* sampleFill: a reading the project does not map keeps its sample value; a mapped one shows FIN's, or "--" when empty.
      Returns the step that puts this back after applyPower has written. */
   function holdSample(site, p) {
@@ -457,7 +474,7 @@
     var boardsLive = mappedBoards(p).length > 0;
     var hourlyChart = !!((historyHas(p, 'Hourly_Energy_Consumption_his') || mapsKey(p, 'current_month')) && (!injected || injected.energyFromHourly !== false));
     var todayLive = boardsLive || historyHas(p, 'Hourly_Energy_Consumption_his');
-    var waterLive = historyHas(p, 'Total_Water_Consumption_his');
+    var waterLive = !!waterHistoryKey(p);
     var metersLive = (configuredMeters() || []).some(function (m) { return m.his && historyHas(p, m.his); });
     var held = [], blank = [];
     function hold(obj, keys, live) {
@@ -481,7 +498,7 @@
     own(['iaq_index'], site.spaces, ['ieq']);
     own(['comfort_compliance'], site.metrics, ['comfortIndex']);
     own(['comfort_compliance'], site.spaces, ['comfortPct']);
-    own(['total_water'], site.metrics, ['waterTodayM3']);
+    if (!waterLive) own(['total_water'], site.metrics, ['waterTodayM3']);
     own(['total_gas'], site.metrics, ['gasTodayM3']);
     own(['current_month'], el, ['mtdKwh']);
     own(['energy_performance'], el, ['performancePct']);
@@ -495,7 +512,7 @@
       'zoneMTD', 'zoneYesterday', 'zonePrevWeek', 'zonePrevMonth', 'pmuFlats', 'weekRange', 'trendX'], boardsLive || hourlyChart || metersLive);
     hold(site, ['timeline24'], boardsLive);
     hold(pw, ['peakLast24', 'peakWeekly', 'peakMonthly', 'peakSeries', 'peakAvgKw'], historyHas(p, 'Peak_Demand_his'));
-    hold(site.water, ['todayM3', 'avgDrawM3Day', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly'], waterLive);
+    hold(site.water, ['todayM3', 'avgDrawM3Day', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange', 'historyHourly', 'latestReadingHour'], waterLive);
     hold(summaryRow(site, 'water'), ['spark', 'deltaEn', 'deltaAr'], waterLive);
     hold(summaryRow(site, 'gas'), ['spark', 'deltaEn', 'deltaAr'], historyHas(p, 'Total_Gas_Consumption_his'));
     return function restore() {
@@ -595,14 +612,28 @@
         set(site.spaces, "spComfortCap", "within target band");
       }
     }
-    var water = asNum(p.total_water);
-    if (water != null) {
-      set(m, "waterTodayM3", trunc1(water));
-      if (site.landing && site.landing.water) {
-        set(site.landing.water, "headEn", trunc1(water) + " m³ today");
-        set(site.landing.water, "headAr", trunc1(water) + " م³ اليوم");
-      }
+    function waterReading(key) {
+      var value = asNum(p[key]);
+      return value != null && value >= 0 ? value : null;
     }
+    var waterHistory = waterHistoryKey(p);
+    var waterHourly = waterHistory === HOURLY_WATER_HISTORY;
+    var waterToday = waterHourly ? null : trunc1(waterReading('total_water'));
+    if (waterHourly && !p.power_history) {
+      replaceReading(site.water, 'historyHourly', true);
+      replaceReading(site.water, 'todayM3', null);
+    }
+    var tankFill = waterReading('water_tank_fill');
+    if (tankFill > 100) tankFill = null;
+    var tankCapacity = waterReading('water_tank_capacity');
+    var refillFrequency = waterReading('water_refill_frequency');
+    replaceReading(site.water, 'tankFillPct', tankFill);
+    replaceReading(site.water, 'tankCapacityM3', tankCapacity);
+    replaceReading(site.water, 'tankVolumeM3', tankFill != null && tankCapacity != null ? tankCapacity * tankFill / 100 : null);
+    replaceReading(site.water, 'autonomyDays', waterReading('water_autonomy_days'));
+    replaceReading(site.water, 'refillFrequency', refillFrequency);
+    replaceReading(site.water, 'refillFrequencyUnit', refillFrequency != null && p.units ? String(p.units.water_refill_frequency || '') : '');
+    replaceReading(site.water && site.water.leak, 'active', waterLeakStatus(p.water_leak_status));
     var gas = asNum(p.total_gas);
     if (gas != null) {
       set(m, "gasTodayM3", trunc1(gas));
@@ -860,8 +891,6 @@
         }
       }
 
-      var wtSpark = extractDaily("Total_Water_Consumption_his");
-      if (site.summary) { applySparkAndDelta(summaryRow(site, "water"), wtSpark); changed = true; }
       var gsSpark = extractDaily("Total_Gas_Consumption_his");
       if (site.summary) { applySparkAndDelta(summaryRow(site, "gas"), gsSpark); changed = true; }
 
@@ -1164,7 +1193,7 @@
         return keys;
       }
 
-      function bucket(flat, keyFn, keys, mode) {
+      function bucket(flat, keyFn, keys, mode, gaps) {
         var map = {};
         (flat || []).forEach(function (p) {
           var k = keyFn(p);
@@ -1174,7 +1203,7 @@
         });
         return keys.map(function (dk) {
           var row = map[dk.k];
-          if (!row) return mode === 'max' ? null : 0;
+          if (!row) return gaps || mode === 'max' ? null : 0;
           var v = mode === "max" ? row.max : row.sum;
           return Math.trunc(v * 100) / 100;
         });
@@ -1401,61 +1430,61 @@
         };
         if (sampleBoards) Object.assign(site.power, sampleBoards);
         if (site.water) {
-          site.water.todayM3 = null;
-          site.water.avgDrawM3Day = null;
-          site.water.sparkToday = [];
-          site.water.hourly = [];
-          site.water.todayH = [];
-          site.water.weekly = [];
-          site.water.monthly = [];
-          var wRaw = flattenHist(p.power_history.Total_Water_Consumption_his);
+          var w = site.water;
+          w.historyHourly = waterHourly;
+          w.todayM3 = null;
+          w.avgDrawM3Day = null;
+          w.latestReadingHour = null;
+          w.sparkToday = [];
+          w.hourly = [];
+          w.todayH = [];
+          w.weekly = [];
+          w.monthly = [];
+          w.trendX = null;
+          w.weekRange = '';
+          var wRaw = waterHistory ? flattenHist(p.power_history[waterHistory]) : [];
           var wFlat = [];
-          var wi;
-          for (wi = 1; wi < wRaw.length; wi++) {
-            var dlt = wRaw[wi].val - wRaw[wi - 1].val;
-            if (!isFinite(dlt) || dlt < 0) dlt = 0;
-            wFlat.push({ y: wRaw[wi].y, m: wRaw[wi].m, d: wRaw[wi].d, h: wRaw[wi].h, val: dlt });
-          }
+          wRaw.forEach(function (pt, i) {
+            if ((!w.historyHourly && !i) || cmpPoint(pt, now) > 0) return;
+            var volume = w.historyHourly ? pt.val : pt.val - wRaw[i - 1].val;
+            if (isFinite(volume) && volume >= 0) wFlat.push(Object.assign({}, pt, { val: volume }));
+          });
+          var last7 = [];
           if (wFlat.length) {
-            var wToday = todayHourly(wFlat);
+            var lastWaterReading = wFlat[wFlat.length - 1];
+            w.latestReadingHour = Date.UTC(lastWaterReading.y, lastWaterReading.m, lastWaterReading.d, lastWaterReading.h);
+            var wToday = hoursThrough(wFlat, now.y, now.m, now.d, now.h);
             var wHourK = lastNHours([wFlat], 1);
             var wWeekK = lastNWeeks([wFlat], 6);
             var wMonthK = lastNMonths([wFlat], 6);
-            site.water.hourly = byHour(wFlat, wHourK);
-            site.water.todayH = wToday;
-            site.water.weekly = bucket(wFlat, pointWeekKey, wWeekK, "sum");
-            site.water.monthly = bucket(wFlat, pointMonthKey, wMonthK, "sum");
-            site.water.trendX = {
+            w.hourly = byHourGaps(wFlat, wHourK);
+            w.todayH = wToday;
+            w.weekly = bucket(wFlat, pointWeekKey, wWeekK, "sum", true);
+            w.monthly = bucket(wFlat, pointMonthKey, wMonthK, "sum", true);
+            w.trendX = {
               hourly: wHourK.length ? [String(wHourK[wHourK.length - 1].h).padStart(2, "0") + ":00"] : [],
               today: hourLabels(wToday.length),
               weekly: weekBarLabels(wWeekK),
               monthly: monthLabels(wMonthK)
             };
-            site.water.weekRange = weekSpanLabel(wWeekK);
-            var wtSum = 0, wtN = 0;
-            for (wi = 0; wi < wToday.length; wi++) {
-              if (wToday[wi]) { wtSum += wToday[wi]; wtN++; }
+            w.weekRange = weekSpanLabel(wWeekK);
+            var wtSum = sumKnown(wToday);
+            if (wtSum != null) {
+              w.todayM3 = wtSum;
+              waterToday = wtSum;
             }
-            if (wtN) {
-              site.water.todayM3 = trunc1(wtSum);
-              set(m, "waterTodayM3", site.water.todayM3);
+            var dayKey = function (pt) { return pt.y + "-" + (pt.m + 1) + "-" + pt.d; };
+            var waterDays = [];
+            for (var di = 6; di >= 0; di--) {
+              waterDays.push({ k: dayKey(shiftDay(now.y, now.m, now.d, -di)) });
             }
-            var dayKeys7 = [], di, ddt;
-            for (di = 6; di >= 0; di--) {
-              ddt = new Date(now.y, now.m, now.d - di);
-              dayKeys7.push({
-                k: ddt.getFullYear() + "-" + (ddt.getMonth() + 1) + "-" + ddt.getDate(),
-                y: ddt.getFullYear(), m: ddt.getMonth(), d: ddt.getDate()
-              });
-            }
-            var last7 = bucket(wFlat, function (pt) { return pt.y + "-" + (pt.m + 1) + "-" + pt.d; }, dayKeys7, "sum");
-            var a7 = 0, n7 = 0;
-            last7.forEach(function (v) { if (v) { a7 += v; n7++; } });
-            if (n7) site.water.avgDrawM3Day = trunc1(a7 / n7);
-            if (wToday.length > 1) site.water.sparkToday = wToday;
-            else if (n7) site.water.sparkToday = last7;
-            changed = true;
+            last7 = bucket(wFlat, dayKey, waterDays, "sum", true).filter(function (v) { return v != null; });
+            if (last7.length) w.avgDrawM3Day = sumKnown(last7) / last7.length;
+            var reportedToday = wToday.filter(function (v) { return v != null; });
+            w.sparkToday = reportedToday.length > 1 ? reportedToday : last7;
           }
+          applySparkAndDelta(summaryRow(site, 'water'), last7);
+          changed = true;
         }
       }
 
@@ -1634,6 +1663,12 @@
       }
       if (el && el.currentKw != null) sv.loadNowKw = el.currentKw;
     }
+    if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
+      replaceReading(m, 'waterTodayM3', waterToday);
+      var waterLanding = site.landing && site.landing.water;
+      replaceReading(waterLanding, 'headEn', waterToday == null ? '--' : waterToday.toFixed(1) + ' m³ today');
+      replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
+    }
     if (restoreSample) restoreSample();
     function clearMock(row) {
       if (!row) return;
@@ -1642,7 +1677,7 @@
       row.capAr = null;
     }
     if (mapsKey(p, 'hourly_energy')) clearMock(summaryRow(site, 'facility'));
-    if (mapsKey(p, 'total_water') || historyHas(p, 'Total_Water_Consumption_his')) clearMock(summaryRow(site, 'water'));
+    if (mapsKey(p, 'total_water') || waterHistory) clearMock(summaryRow(site, 'water'));
     if (mapsKey(p, 'total_gas') || historyHas(p, 'Total_Gas_Consumption_his')) clearMock(summaryRow(site, 'gas'));
     countUtilityAndEmsMeters(site, site.assets);
     if (changed) paint();
@@ -1700,10 +1735,13 @@
     /* /pmu-live lists the meters the project's own meter profile matched (its prefixes, FIN's meter
        tags and the meters named in Settings), so every one is shown. Marsa Al Arab's are keyed by
        PMU number, which its board names and history follow; another site's meter keeps its own name. */
-    var byKey = {};
+    var byKey = Object.create(null);
+    var byName = Object.create(null);
     Object.keys(meters).forEach(function (name) {
       var k = meterKey(name);
-      byKey[k] = { name: name, row: meters[name] || {} };
+      var reading = { name: name, row: meters[name] || {} };
+      byKey[k] = reading;
+      byName[name.toUpperCase()] = reading;
     });
     if (fixtureSite) {
       (site.assets || []).forEach(function (a) {
@@ -1717,7 +1755,7 @@
       var board = boards.find(function (b) { return sameMeter(id, b.pmu) || (equip && sameMeter(equip, b.pmu)); });
       var link = board ? meterKey(board.pmu) : null;
       var db = board ? board.name : null;
-      if (!db && live && live.name) db = live.name.replace(/^PMU\d+[_\- ]*/i, "").replace(/_/g, " ").trim();
+      if (!db && live && live.name) db = (equip || live.name).replace(/^PMU\d+[_\- ]*/i, "").replace(/_/g, " ").trim();
       return {
         id: id,
         db: db || id,
@@ -1726,7 +1764,7 @@
         hz: r ? asNum(r.frequency) : null,
         kwh: link && liveBoardKwh[link] != null ? liveBoardKwh[link] : (r ? asNum(r.total_energy) : null),
         v: r ? asNum(r.voltage) : null,
-        pf: null,
+        pf: r ? asNum(r.power_factor) : null,
         fin: !!live,
         boardMeter: link
       };
@@ -1739,10 +1777,8 @@
     if (!ids.length) ids = boards.map(function (b) { return meterKey(b.pmu); });
     var chosen = configuredMeters();
     if (chosen) {
-      var byName = {};
-      Object.keys(byKey).forEach(function (k) { byName[byKey[k].name.toUpperCase()] = byKey[k]; });
       site.power.pmus = chosen.map(function (m) {
-        var row = rowOf(m.name, m.equip, byKey[meterKey(m.equip)] || byName[(m.equip || m.name).toUpperCase()]);
+        var row = rowOf(m.name, m.equip, byName[m.name.toUpperCase()] || byName[m.equip.toUpperCase()] || byKey[meterKey(m.equip)]);
         row.main = m.main;
         return row;
       });

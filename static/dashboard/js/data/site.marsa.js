@@ -516,13 +516,14 @@ window.EKO_DATA.marsa = {
     "daysAr": ["الأربعاء","الخميس","الجمعة","السبت","الأحد","الاثنين","الثلاثاء"]
   },
 
-  /* Water page. Live consumption from FIN; tank/leak/meter stay empty. */
+  /* Water page. Consumption, tank and leak readings populate from FIN. */
   "water": {
-    "todayM3": null, "avgDrawM3Day": null,
-    "tankCapacityM3": null, "tankVolumeM3": null, "refillThresholdPct": null,
+    "todayM3": null, "avgDrawM3Day": null, "latestReadingHour": null,
+    "tankFillPct": null, "tankCapacityM3": null, "tankVolumeM3": null, "refillThresholdPct": null,
+    "autonomyDays": null, "refillFrequency": null, "refillFrequencyUnit": "",
     "sparkToday": [],
     "lastRefillEn": null, "refillsMonth": null, "supplyEn": null, "supplyAr": null,
-    "leak": { "nightsCollected": null, "nightsNeeded": null },
+    "leak": { "active": null, "nightsCollected": null, "nightsNeeded": null },
     "meter": { "id": null, "uptimePct": null, "targetPct": null, "intervalsGot": null, "intervalsTotal": null,
                "resetsMonth": null, "resetDateEn": null, "lastReadingEn": null, "signalEn": null, "signalAr": null },
     "alarms": []
