@@ -26,8 +26,8 @@ export const GROUP_MARSA = 'Marsa Al Arab boards'
 
 const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: CatalogEntry['kind']): CatalogEntry =>
   ({ key, block: 'live', group, label, shows, words, units, kind, used: group !== GROUP_UNUSED })
-const hist = (key: string, group: string, label: string, shows: string, words: string[], units?: string[]): CatalogEntry =>
-  ({ key, block: 'history', group, label, shows, words, units, used: group !== GROUP_UNUSED })
+const hist = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: CatalogEntry['kind']): CatalogEntry =>
+  ({ key, block: 'history', group, label, shows, words, units, kind, used: group !== GROUP_UNUSED })
 
 const OVERVIEW = 'Overview'
 const SYSTEMS = 'Systems'
@@ -103,6 +103,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('Hourly_Water_Consumption_his', WATER, 'Water use per hour', 'Water · consumption for each hour, summed across periods',
     ['waterconsumptionhourly', 'hourlywaterconsumption', 'hourlywaterusage'], ['m³', 'm3', 'm³/h', 'm3/h']),
   hist('Total_Water_Consumption_his', WATER, 'Cumulative water meter', 'Water · total meter readings, differenced to get usage', ['totalwaterconsumption', 'waterconsumption'], ['m³', 'm3']),
+  hist('Water_Leakage_his', WATER, 'Leakage events (30 days)', 'Water · count transitions into leak status', ['waterleakage', 'waterleakstatus', 'waterleakageevents'], undefined, 'status'),
   hist('Total_Gas_Consumption_his', GAS, 'Gas meter', 'Gas · m³', ['gasconsumption', 'totalgasconsumption'], ['m³', 'm3']),
   ...BOARDS.map(([k, h, name]) => hist(h, GROUP_MARSA, name, 'Power · kWh', [k], ['kWh'])),
   hist('Energy_Deviation_his', GROUP_UNUSED, 'Energy deviation history', '', ['energydeviation'], ['%']),

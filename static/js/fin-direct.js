@@ -1121,6 +1121,36 @@
     return out;
   }
 
+  function parseLeakHistory(text) {
+    var samples = new Map();
+    var now = Date.now();
+    String(text || '').split('\n').forEach(function (line) {
+      var comma = line.indexOf(',');
+      if (comma < 0) return;
+      var stamp = line.slice(0, comma).trim().split(/\s+/)[0];
+      if (!/^\d{4}-\d{2}-\d{2}T/.test(stamp) || !/(?:Z|[+-]\d{2}:?\d{2})$/.test(stamp)) return;
+      var at = Date.parse(stamp);
+      if (!Number.isFinite(at) || at > now) return;
+      var raw = line.slice(comma + 1).trim();
+      var state = boolState(raw);
+      if (state == null) {
+        var value = raw.replace(/^"|"$/g, '').toLowerCase();
+        if (/^(1|true|leak|leakage|leak detected)$/.test(value)) state = true;
+        else if (/^(0|false|normal|no leak|no leakage)$/.test(value)) state = false;
+      }
+      if (state != null) samples.set(at, state);
+    });
+    var previous = null;
+    var times = Array.from(samples.keys()).sort(function (a, b) { return a - b; });
+    var starts = times.filter(function (at) {
+      var state = samples.get(at);
+      var started = previous === false && state;
+      previous = state;
+      return started;
+    });
+    return { lastSampleAt: times.length ? times[times.length - 1] : null, eventStarts: starts };
+  }
+
   function aggregateHistory(rows, sumSamples) {
     if (!rows || !rows.length) return {};
     var ordered = rows.slice().sort(function (a, b) { return a.date - b.date; });
@@ -1357,7 +1387,12 @@
     var history = {};
     var units = {};
     keys.forEach(function (key, i) {
-      var parsed = parseHistory(typeof texts[i] === 'string' ? texts[i] : '');
+      var text = typeof texts[i] === 'string' ? texts[i] : '';
+      if (key === 'Water_Leakage_his') {
+        history[key] = parseLeakHistory(text);
+        return;
+      }
+      var parsed = parseHistory(text);
       var hourlyWater = key === 'Hourly_Water_Consumption_his';
       var rows = hourlyWater ? parsed.rows.filter(function (row) { return row.value >= 0; }) : parsed.rows;
       history[key] = aggregateHistory(rows, hourlyWater);

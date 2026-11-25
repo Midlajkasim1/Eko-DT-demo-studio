@@ -467,6 +467,14 @@
     return null;
   }
 
+  function waterLeakEventCount(history) {
+    if (!history || !Number.isFinite(history.lastSampleAt) || !Array.isArray(history.eventStarts)) return null;
+    var now = Date.now();
+    var start = now - 30 * 864e5;
+    if (history.lastSampleAt < start || history.lastSampleAt > now) return null;
+    return history.eventStarts.filter(function (at) { return at >= start && at <= now; }).length;
+  }
+
   /* sampleFill: a reading the project does not map keeps its sample value; a mapped one shows FIN's, or "--" when empty.
      Returns the step that puts this back after applyPower has written. */
   function holdSample(site, p) {
@@ -634,6 +642,7 @@
     replaceReading(site.water, 'refillFrequency', refillFrequency);
     replaceReading(site.water, 'refillFrequencyUnit', refillFrequency != null && p.units ? String(p.units.water_refill_frequency || '') : '');
     replaceReading(site.water && site.water.leak, 'active', waterLeakStatus(p.water_leak_status));
+    replaceReading(site.water && site.water.leak, 'events30Days', waterLeakEventCount(p.power_history && p.power_history.Water_Leakage_his));
     var gas = asNum(p.total_gas);
     if (gas != null) {
       set(m, "gasTodayM3", trunc1(gas));

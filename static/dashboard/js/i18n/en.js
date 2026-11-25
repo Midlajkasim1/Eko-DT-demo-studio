@@ -1431,7 +1431,7 @@ window.EKO_I18N.en = {
   "wtLeakStatus": "Current leak status",
   "wtLeakDetected": "Leak detected",
   "wtLeakClear": "No leak detected",
-  "wtLeakEvents": "Leakage events (30 days):",
+  "wtLeakEvents": "Leakage events (30 days)",
   "wtLeakPending": "leak detection pending meter commissioning; intermittent flow data cannot support minimum-night-flow analysis",
   "wtMnf": "Minimum night flow:",
   "wtMnfPending": "requires {need} continuous nights of clean data; {got} of {need} collected",

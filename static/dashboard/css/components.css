@@ -5797,6 +5797,11 @@
   align-items:stretch
 }
 
+.dashboard-native-container .pwtile.wtstatus .ovknum {
+  font-size:var(--txLgSz);
+  white-space:normal
+}
+
 .dashboard-native-container .wt3grid {
   display:grid;
   grid-template-columns:repeat(3,1fr);
