@@ -49,7 +49,7 @@ test('HVAC Energy Performance displays the mapped 100 percent and shares Energy 
 
 test('HVAC Energy Performance clears missing or invalid readings instead of keeping old percentages', () => {
   const d = dashboard()
-  for (const data of [{ energy_performance: null }, {}, { energy_performance: -1 }, { energy_performance: 501 }, { energy_performance: 'invalid' }]) {
+  for (const data of [{ energy_performance: null }, {}, { energy_performance: 501 }, { energy_performance: 'invalid' }]) {
     d.push({ energy_performance: 100 })
     d.push(data)
     const card = d.hvacCard('ENERGY PERFORMANCE')
@@ -58,6 +58,18 @@ test('HVAC Energy Performance clears missing or invalid readings instead of keep
     assert.equal(card.capAr, null)
     assert.equal(card.tone, 'ok')
   }
+})
+
+test('HVAC Energy Performance keeps a signed negative reading instead of clearing it', () => {
+  const d = dashboard()
+  d.push({ energy_performance: 100 })
+  d.push({ energy_performance: -1, units: { energy_performance: '%' } })
+  const card = d.hvacCard('ENERGY PERFORMANCE')
+  assert.equal(card.v, -1)
+  assert.equal(card.v, d.site.energyLanding.performancePct)
+  assert.equal(card.capEn, d.site.energyLanding.perfWordEn)
+  assert.equal(card.tone, d.site.energyLanding.perfStatus.tone)
+  assert.match(d.renderHvac(), /ENERGY PERFORMANCE[\s\S]*?>-1\.0<span class="ovkunit">%<\/span>/)
 })
 
 test('FIN Energy Performance status overrides derived bands in HVAC and Energy Summary and clears on null', () => {
@@ -194,7 +206,8 @@ test('power factor and imbalance use their own live value, status, waste and cos
   assert.equal(d.card('imbalance').tone, 'warn')
   assert.equal(d.card('imbalance').costAed, 9)
   assert.equal(d.site.energyLanding.wasteTotalKwh, 30)
-  assert.equal(d.site.energyLanding.wasteTotalAed, 13)
+  assert.equal(d.site.energyLanding.wasteTotalAed, null, 'the total cost comes only from total_waste_cost, never a sum')
+  assert.match(d.render(), /ewrTotalCost<\/i><b class="tMonoS">13\.00</, 'without that point the widget sums the card costs 4 + 9')
   assert.match(d.render(), /class="optval tMonoS msA">0\.97</, 'power factor keeps two decimal places')
 
   d.push({ current_month: 1000,
@@ -209,6 +222,12 @@ test('power factor and imbalance use their own live value, status, waste and cos
   assert.equal(d.card('imbalance').tone, 'ok')
   assert.equal(d.card('imbalance').sharePct, 0)
   assert.match(d.render(), /\(Poor\)/)
+
+  d.push({ current_month: 1000, total_waste_cost: 20,
+    power_factor: 0.82, kpi_power_factor: 'Poor', energy_loss_pf: 30, cost_impact_pf: 12,
+    load_imbalance: 1.2, kpi_load_imbalance: 'Normal', energy_loss_imbalance: 0, cost_impact_imbalance: 0 })
+  assert.equal(d.site.energyLanding.wasteTotalAed, 20)
+  assert.match(d.render(), /ewrTotalCost<\/i><b class="tMonoS">20\.00</, 'the mapped total_waste_cost wins over the card sum (12)')
 })
 
 test('missing or null live readings clear all four cards, totals and risk bars and repaint', () => {

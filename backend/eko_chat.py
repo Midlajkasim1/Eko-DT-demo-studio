@@ -641,11 +641,11 @@ def _hourly(series: Any) -> dict:
 
 
 def _day_total(points: dict, day: datetime, last_hour: int, include_open_hour: bool, hours=range(24), detail: bool = False) -> dict:
-    """One day's energy: the sum of the hourly samples of `hours` (default the whole day, 0..last_hour). A missing hour or a negative sample (a counter
-    reset reads as one) is never counted and is named; `last_hour` is the last COMPLETE hour, and the hour after it is added when it has a sample.
+    """One day's energy: the sum of the signed hourly samples of `hours` (default 0..last_hour).
+    Missing hours are listed. `last_hour` is the last complete hour, and the hour after it is included when it has a sample.
     detail=True also lists every hour read, for an hour-by-hour answer."""
     expected = sum(1 for h in hours if h <= last_hour)
-    got, missing, invalid, hourly = [], [], [], []
+    got, missing, hourly = [], [], []
     for h in hours:
         if h > last_hour + (1 if include_open_hour else 0):
             break
@@ -655,15 +655,12 @@ def _day_total(points: dict, day: datetime, last_hour: int, include_open_hour: b
             if h <= last_hour:
                 missing.append(label)
                 hourly.append({"hour": label, "value": None, "status": "missing"})
-        elif v < 0:
-            invalid.append(label)
-            hourly.append({"hour": label, "value": None, "status": "negative"})
         else:
             got.append((h, v))
             hourly.append({"hour": label, "value": v, "status": "ok" if h <= last_hour else "open"})
     out = {"value": round(sum(v for _, v in got), 1) if got else None, "hours_expected": expected,
            "hours_reported": sum(1 for h, _ in got if h <= last_hour),   # complete hours only; the open hour is flagged below
-           "missing_hours": missing, "invalid_hours": invalid, "complete": not missing and not invalid,
+           "missing_hours": missing, "invalid_hours": [], "complete": not missing,
            "latest_hour": f"{max(h for h, _ in got):02d}:00" if got else None,
            "includes_open_hour": any(h > last_hour for h, _ in got)}
     if detail:
@@ -780,7 +777,7 @@ def get_energy(args: dict, view: DataView) -> dict:
     last, open_hour = (now.hour - 1, True) if day == today else (23, False)
     base = {"available": True, "project": _project(view), "by": by, "period": period, "date": day.strftime("%Y-%m-%d"), "unit": ENERGY_UNIT,
             "as_of": view.power_history_at, "site_time": now.strftime("%Y-%m-%d %H:%M"),
-            "method": "sum of the hourly samples from 00:00 (site time); a missing hour or a negative sample is not counted"}
+            "method": "sum of the available signed hourly samples from 00:00 (site time)"}
     if by == "building":
         key, points = _series(view, ENERGY_SERIES)
         if key is None:
@@ -840,8 +837,8 @@ def get_energy(args: dict, view: DataView) -> dict:
 
 # ─── Historical queries: a date, a range, a peak, two periods compared ───────
 # The hourly series are FIN's own history (see fin_client.aggregate_and_restructure: each hour is the MEAN of the samples FIN holds for it). A period is an
-# hour-aligned interval on the site's clock (eko_chat_periods); only COMPLETE hours are read, a missing or negative hour is counted as missing and never
-# filled in. What a period's value is depends on the metric (HISTORY_METRICS): energy is a SUM of hourly kWh, peak demand is the MAXIMUM of the hourly
+# hour-aligned interval on the site's clock (eko_chat_periods); only complete hours are read and missing hours stay missing.
+# What a period's value is depends on the metric (HISTORY_METRICS): energy is a sum of hourly kWh, peak demand is the maximum of the hourly
 # power values of the mapped peak-demand series, never a sum of energy. Energy and power are never mixed: each has its own series and unit.
 
 PEAK_SERIES = "Peak_Demand_his"
@@ -873,7 +870,7 @@ def _period_stats(points: dict, metric: str, p: "periods.Period") -> dict:
     while h < p.end:
         expected += 1
         v = points.get((h.year, h.month, h.day, h.hour))
-        if v is not None and v >= 0:       # a negative sample is a counter reset, not a reading
+        if v is not None:
             read.append((h, v))
         h += timedelta(hours=1)
     out = {"expected": expected, "readings": len(read), "complete": len(read) == expected, "value": None}
@@ -984,7 +981,7 @@ def compare_periods(args: dict, view: DataView) -> dict:
         stats.append(s)
     (sa, sb), spec = stats, HISTORY_METRICS[metric]
     diff = round(sa["value"] - sb["value"], 1)
-    pct = round(diff / sb["value"] * 100, 1) if sb["value"] else None
+    pct = round(diff / abs(sb["value"]) * 100, 1) if sb["value"] else None
     if a.hours != b.hours:
         notes.append("The two periods have different lengths, so compare the averages, not the totals." if metric == "energy" else "The two periods have different lengths.")
     if not (sa["complete"] and sb["complete"]):

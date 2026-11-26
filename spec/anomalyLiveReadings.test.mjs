@@ -10,6 +10,11 @@ const historyKey = 'PMU_BK_his'
 const history = { 2026: { November: { 23: { 7: 1000, 8: 1020, 9: 1054.7 } } } }
 const emptyLive = { total_energy: null, active_power: null, current: null, voltage: null, frequency: null }
 
+// The charts' real scale helper, so the stubbed EKO_C below never drifts from widgets.js.
+const widgets = { window: {} }
+vm.runInContext(read('static/dashboard/js/components/widgets.js'), vm.createContext(widgets))
+const { chartScale } = widgets.window.EKO_C
+
 function dashboard({ board = false, configured = true } = {}) {
   const listeners = new Map()
   class TestDate extends Date {
@@ -28,6 +33,7 @@ function dashboard({ board = false, configured = true } = {}) {
       esc: v => String(v ?? ''),
       fmt: (v, digits = 1) => Number(v).toFixed(digits),
       ctl: () => '',
+      chartScale,
     },
   }
   const context = vm.createContext({ window, Date: TestDate, Intl, console })
@@ -52,7 +58,7 @@ test('history populates evidence and time-of-day while live tiles and measuremen
   assert.equal(d.site.power.pmuFlats[meter].length, 2)
   const html = d.render()
   assert.match(html, /class="ovknum">--</)
-  assert.match(html, /class="pmurow39">\s*<span[^>]*>WARSAN PMU_BK<\/span>\s*(<span>--<\/span>\s*){5}/)
+  assert.match(html, /<th scope="row">WARSAN PMU_<wbr>BK<\/th>\s*(<td>--<\/td>\s*){5}/)
   assert.match(html, /<polyline points=/, 'evidence uses the historical readings')
   assert.match(html, /class="todvals">[\s\S]*?>34\.7<\/span>/, 'time-of-day uses hourly consumption')
   assert.match(html, /anomPmuFoot\{&?"mw":"--"\}/, 'unavailable energy is not totaled as zero')

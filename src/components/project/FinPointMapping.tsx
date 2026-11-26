@@ -10,6 +10,7 @@ import {
   LIVE_GROUPS,
   catalogEntry,
   catalogFor,
+  foldName,
   mappingKeys,
   historyExpression,
   isStandardHistory,
@@ -207,8 +208,11 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
     if (!terms.length) return true
     const e = catalogEntry(block, r.key)
     const v = byRef.get(pointRefOf(r.text) ?? '')
-    const hay = `${r.key} ${e?.label ?? ''} ${e?.shows ?? ''} ${v ? pointTitle(v) : ''} ${r.text}`.toLowerCase()
-    return terms.every(t => hay.includes(t))
+    const hay = `${r.key} ${e?.label ?? ''} ${e?.group ?? ''} ${e?.shows ?? ''} ${v ? pointTitle(v) : ''} ${r.text}`.toLowerCase()
+    return terms.every(t => {
+      const name = foldName(t)
+      return hay.includes(t) || (name !== '' && !!e?.words.some(alias => alias.includes(name)))
+    })
   }
   const usedRows = rows.filter(r => { const e = catalogEntry(block, r.key); return !!e?.used && e.group !== GROUP_MARSA })
   const mapped = usedRows.filter(r => r.text.trim()).length

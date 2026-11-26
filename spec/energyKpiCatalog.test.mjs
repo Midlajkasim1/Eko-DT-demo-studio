@@ -10,27 +10,29 @@ const compiled = await build({
 const { catalogFor, catalogEntry, pointViews, rankPoints, mappingCsv, importMappingCsv } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'))
 
+const WASTE_RISK = 'Energy Waste & Risk'
+
 test('Energy offers value, status, waste and cost mappings for power factor and load imbalance', () => {
   const fields = [
     ['load_factor', 'Load_Factor', '%', 'Number'],
     ['kpi_load_factor', 'KPI_LOAD_FACTOR', '', 'Str'],
     ['power_factor', 'Power_Factor', '', 'Number'],
     ['kpi_power_factor', 'KPI_PF', '', 'Str'],
-    ['energy_loss_pf', 'ENERGY_LOSS_PF', 'kWh', 'Number'],
-    ['cost_impact_pf', 'COST_IMP_PF', '', 'Number'],
+    ['energy_loss_pf', 'ENERGY_LOSS_PF', 'kWh', 'Number', WASTE_RISK],
+    ['cost_impact_pf', 'COST_IMP_PF', '', 'Number', WASTE_RISK],
     ['load_imbalance', 'Load_Imbalance', '%', 'Number'],
     ['kpi_load_imbalance', 'KPI_LOAD_IMBALANCE', '', 'Str'],
-    ['energy_loss_imbalance', 'ENERGY_LOSS_IMBALANCE', 'kWh', 'Number'],
-    ['cost_impact_imbalance', 'COST_IMP_LOAD_IMBALANCE', '', 'Number'],
+    ['energy_loss_imbalance', 'ENERGY_LOSS_IMBALANCE', 'kWh', 'Number', WASTE_RISK],
+    ['cost_impact_imbalance', 'COST_IMP_LOAD_IMBALANCE', '', 'Number', WASTE_RISK],
   ]
   const candidates = pointViews(fields.map(([, name, unit, kind], i) => ({
     ref: `p:{project}:r:pf${i}`, equip: 'WARSAN KPI', navName: name, unit, kind, his: false,
   })))
   const mapping = {}
-  for (const [key, name] of fields) {
+  for (const [key, name, , , group = 'Energy'] of fields) {
     const entry = catalogEntry('live', key)
     assert.ok(catalogFor('live').includes(entry), `${key} is selectable`)
-    assert.equal(entry.group, 'Energy')
+    assert.equal(entry.group, group, `${key} group`)
     assert.equal(entry.used, true)
     const point = rankPoints(entry, candidates, 1)[0]
     assert.equal(point?.point, name)
