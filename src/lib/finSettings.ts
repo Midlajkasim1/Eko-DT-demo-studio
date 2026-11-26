@@ -410,6 +410,10 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
       const ref = pointRefOf(out.finLivePoints?.[liveKey] || '')
       if (ref && !pointRefOf(out.finEndpoints?.[hisKey] || '')) out.finEndpoints = { ...(out.finEndpoints || {}), [hisKey]: historyExpression(ref) }
     }
+    // The Cumulative water meter (a totalizer) read again with each hour's LAST reading (fin_client.py "_last_his"), for the
+    // Utilities: Water report's hourly table; the mapped key keeps its hourly means for the dashboard as before
+    const totalizer = out.finEndpoints?.Total_Water_Consumption_his
+    if (totalizer) out.finEndpoints = { ...out.finEndpoints, Total_Water_Consumption_last_his: totalizer }
   }
   // Boards and meters name their own FIN points. The backend only polls history that is in these maps.
   const polled = pointsWithBoards({ ...s, finLivePoints: out.finLivePoints, finEndpoints: out.finEndpoints })

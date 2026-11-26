@@ -159,7 +159,7 @@ window.EKO_R = (function(){
       : per.kind === 'week' ? { from:d(y, m, day - dow), to:sd.today }
       : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:sd.today }
       : sv.range('day', sd.today);
-    return sv.total(sd, r);
+    return Object.assign(sv.total(sd, r), { range:r });
   }
   const SAVING_LBL = { today:'rpF.energyCostToday', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
   const savingCostFig = (E, per, labelKey) => ({ win:'fixed', value:savingFor(E, per).cost, unit:cur(E), d:1, labelKey:labelKey || SAVING_LBL[per.kind] || 'rpF.energyCostToday',
@@ -334,6 +334,44 @@ window.EKO_R = (function(){
   /* ---- the shared alarms section (appended when the ask says "with alarms") */
   const ALARMS_SECTION = { id:'alarms', titleKey:'rpS.alarms', widgets:[{ type:'table.alarms' }] };
 
+  /* TEMPORARY (ADNOC report debugging; remove once the live values are confirmed): every input of Energy Cost, Power
+     Factor, Water and the tank figures, as the browser received it from FIN and as the report printed it. Key names and
+     values only: no point ids, addresses or credentials. Open the browser console and generate the report. */
+  function debugAdnoc(E, tpl, per, figures){
+    const pw = (window.DashboardData || {}).power || {}, his = pw.power_history || {}, el = E.data.energyLanding || {}, w = E.data.water || {};
+    const raw = k => k in pw ? { value:pw[k], type:pw[k] === null ? 'null' : typeof pw[k] } : 'not in the FIN response (not mapped, or not polled yet)';
+    const shown = id => figures[id] ? figures[id].value : 'not in this report';
+    const sd = el.savingDays, s = savingFor(E, per);
+    const inRange = d => s.range && d >= s.range.from && d <= s.range.to;
+    const days = {};
+    if(sd) Object.keys(sd.days).filter(inRange).sort().forEach(d => { days[d] = { total:sd.days[d].kwh, points:sd.days[d].n + '/' + sd.points,
+      readings:Object.keys(sd.byPoint || {}).reduce((o, k) => { o[k.replace(/_his$/, '')] = (sd.byPoint[k] || {})[d] || 'no reading'; return o; }, {}) }; });
+    console.info('[EKO report] ' + tpl.id + ' · window ' + per.kind, {
+      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_loss_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
+        dailySaving:days, periodSavingKwh:s.kwh, rate:(window.EKO_SAVING || {}).RATE, cost:s.cost,
+        printed:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + ' = ' + figures[k].value) },
+      powerFactor:{ fin:raw('power_factor'), kpiGauge:((el.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal, metricsPfNow:E.data.metrics.pfNow, printed:shown('metrics.pfNow') },
+      water:{ total_water:raw('total_water'), historyKeys:Object.keys(his).filter(k => /water/i.test(k)), waterFromHourly:!!(window.INJECTED_PROJECT_CONFIG || {}).waterFromHourly,
+        historyToday:w.todayM3, liveToday:E.data.metrics.waterTodayM3, printed:shown('water.todayM3'),
+        totalizer:w.totalizerHours ? { unit:w.totalizerHours.unit, siteHour:w.totalizerHours.now, today:Object.keys(w.totalizerHours.hours).filter(k => k.startsWith(w.totalizerHours.now.slice(0, 10))).reduce((o, k) => { o[k.slice(11) + 'h'] = w.totalizerHours.hours[k]; return o; }, {}) }
+          : 'no Total_Water_Consumption_last_his (map the Cumulative water meter history, then save and reconnect)' },
+      tank:{ water_tank_fill:raw('water_tank_fill'), water_tank_capacity:raw('water_tank_capacity'), water_autonomy_days:raw('water_autonomy_days'),
+        volumePrinted:shown('water.tankVolumeM3'), autonomyPrinted:shown('derived.waterAutonomyDays') }
+    });
+  }
+
+  /* The report window as site-clock hours 'YYYY-MM-DD HH', oldest first, ending at the hour of `nowKey` (the hourly water
+     table). today = 00:00 to now; last N h; days N from midnight; week from Monday; month from the 1st; prevMonth whole. */
+  function windowHours(nowKey, per){
+    const y = +nowKey.slice(0, 4), m = +nowKey.slice(5, 7) - 1, d = +nowKey.slice(8, 10), h = +nowKey.slice(11, 13);
+    const now = Date.UTC(y, m, d, h), dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+    const start = per.kind === 'last' ? now - ((per.h || 1) - 1) * 36e5 : per.kind === 'days' ? Date.UTC(y, m, d - (per.n || 1) + 1)
+      : per.kind === 'week' ? Date.UTC(y, m, d - dow) : per.kind === 'month' ? Date.UTC(y, m, 1) : per.kind === 'prevMonth' ? Date.UTC(y, m - 1, 1) : Date.UTC(y, m, d);
+    const end = per.kind === 'prevMonth' ? Date.UTC(y, m, 1) - 36e5 : now, out = [];
+    for(let t = start; t <= end; t += 36e5) out.push(new Date(t).toISOString().slice(0, 13).replace('T', ' '));
+    return out;
+  }
+
   /* ---- build ------------------------------------------------------------- */
   function build(E, spec){
     const tpl = T()[spec.templateId];
@@ -402,6 +440,17 @@ window.EKO_R = (function(){
           const rows = []; E.data.assets.forEach(a => (a.activity || []).forEach(x => { if(!w.scope || (w.scope === 'asset' && asset && a.id === asset.id) || (w.scope === 'today' && x[2] === 'today') || (w.scope === 'alarmAssets' && a.st === 'alarm')) rows.push([x[0], a.id, x[1], x[2], E.t('rpWost.' +x[3])]); }));
           return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.wo'), E.t('colAssetId'), E.t('rpCol.what'), E.t('rpCol.when'), E.t('rpCol.state')], rows, emptyKey:'rpEmpty.wo', basis:basisFor(E, Object.assign({ sources:['cmms'] }, at(E))) };
         }
+        /* ADNOC: water per hour from the totalizer (data-map.js water.totalizerHours); an hour with no reading, after a gap or a
+           reset is a dash; the total only when every hour of the window has a value */
+        if(w.type === 'table.waterHourly'){
+          const th = E.data.water && E.data.water.totalizerHours, keys = th ? windowHours(th.now, per) : [];
+          const unit = (th && th.unit) || MISSING, vals = keys.map(k => typeof th.hours[k] === 'number' ? th.hours[k] : null);
+          const days = new Set(keys.map(k => k.slice(0, 10))).size > 1, hh = n => pad(n % 24) + ':00';
+          const rows = keys.map((k, i) => [(days ? k.slice(0, 10) + ' ' : '') + hh(+k.slice(11)) + '–' + hh(+k.slice(11) + 1), vals[i] == null ? MISSING : vals[i], unit]);
+          if(rows.length) rows.push([E.t('rpRow.total'), vals.every(v => v != null) ? Math.round(vals.reduce((s, v) => s + v, 0) * 1000) / 1000 : MISSING, unit]);
+          return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.hour'), E.t('rpCol.waterCons'), E.t('rpXl.unit')], rows, dp:2, emptyKey:'rpEmpty.waterHourly',
+            basis:basisFor(E, { sources:['meter.W-01'], windowKey:per.labelKey, windowParams:per.params || {} }) };
+        }
         if(w.type === 'table.utilAlarms'){
           const src = w.kind === 'gas' ? E.data.gas : E.data.water;
           return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.sev'), E.t('rpCol.what'), E.t('rpCol.where'), E.t('rpCol.age'), E.t('rpCol.note')],
@@ -444,12 +493,7 @@ window.EKO_R = (function(){
     const shown = new Set();
     sections.forEach(s => s.widgets.forEach(w => (w.figures || []).forEach(f => shown.add(f.id))));
     Object.keys(figures).forEach(id => { if(!shown.has(id)) delete figures[id]; });
-    /* TEMPORARY (ADNOC report debugging): which mapped inputs reached the report and the values it printed. Key names
-       and numbers only: no point ids, addresses or credentials. */
-    if(window.EKO_ADNOC && window.console){ const pw = (window.DashboardData || {}).power || {}, his = Object.keys(pw.power_history || {}), sd = (E.data.energyLanding || {}).savingDays;
-      console.info('[EKO report]', tpl.id, per.kind, { powerFactorMapped:'power_factor' in pw, powerFactorLive:pw.power_factor, powerFactorShown:figures['metrics.pfNow'] ? figures['metrics.pfNow'].value : 'not in report',
-        savingHistory:his.filter(k => /^energy_loss_.*_his$/.test(k)), savingDays:sd ? Object.keys(sd.days).length : 0, savingToday:sd ? sd.today : null,
-        energyCostShown:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + '=' + figures[k].value).join(', ') || 'not in report' }); }
+    if(window.EKO_ADNOC && typeof console !== 'undefined') debugAdnoc(E, tpl, per, figures);
     const now = new Date();
     const b = E.data.basis;
     const provisional = [];

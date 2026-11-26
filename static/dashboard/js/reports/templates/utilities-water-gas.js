@@ -23,6 +23,8 @@ window.EKO_REPORTS.templates['utilities-water-gas'] = {
     "sections": [
       { "id": "water", "titleKey": "rpS.water", "requires": ["water"],
         "widgets": [ { "type": "figures", "items": ["water.todayM3", "water.tankVolumeM3", "derived.waterAutonomyDays", "water.meterUptimePct"] } ] },
+      { "id": "waterHourly", "titleKey": "rpS.waterHourly", "requires": ["water"],
+        "widgets": [ { "type": "table.waterHourly", "labelKey": "rpW.waterHourly" } ] },
       { "id": "leak", "titleKey": "rpS.leak", "requires": ["water.leak"],
         "widgets": [ { "type": "status.leak" } ] },
       { "id": "waterAlarms", "titleKey": "rpS.waterAlarms", "requires": ["water.alarms"],

@@ -76,7 +76,7 @@ window.EKO_RV = (function(){
       case 'table.boards': case 'table.waste': case 'table.anom': case 'table.bench': case 'table': {
         const tab = tableOf(E, doc, w);
         if(!tab.rows.length) return `<div class="rpflbl">${esc(c.t(w.labelKey))}</div><p class="rpmiss rpok">${esc(c.t(w.emptyKey || 'rpEmpty.rows'))}</p>`;
-        return tableHtml(c, tab.head.map(esc), tab.rows.map(r => r.map(x => typeof x === 'number' ? mono(R().fmt(x, Number.isInteger(x) ? 0 : 1)) : (/^[A-Z]{2,5}-[A-Z0-9-]+$/.test(String(x)) ? mono(x) : x))), c.t(w.labelKey))
+        return tableHtml(c, tab.head.map(esc), tab.rows.map(r => r.map(x => typeof x === 'number' ? mono(R().fmt(x, w.dp != null ? w.dp : (Number.isInteger(x) ? 0 : 1))) : (/^[A-Z]{2,5}-[A-Z0-9-]+$/.test(String(x)) ? mono(x) : x))), c.t(w.labelKey))
           + (tab.basis && !c.plain ? `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(tab.basis)}</span>` : ''); }
       case 'kv': {
         return `<div class="rpflbl">${esc(c.t(w.labelKey))}</div><dl class="rpkv">${w.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(or(r[1]))}</dd>`).join('')}</dl>${w.basis ? basisHtml(E, c, w.basis) : ''}`; }

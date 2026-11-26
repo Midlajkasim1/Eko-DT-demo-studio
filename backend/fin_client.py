@@ -537,8 +537,9 @@ MONTHS_ORDER = [
 HOURS_ORDER = [AM_PM_LOOKUP[h] for h in range(24)]
 
 
-def aggregate_and_restructure(data: list[dict], sum_samples: bool = False) -> dict:
-    """Aggregate time-series rows into nested year→month→day→hour structure."""
+def aggregate_and_restructure(data: list[dict], sum_samples: bool = False, last_sample: bool = False) -> dict:
+    """Aggregate time-series rows into nested year→month→day→hour structure: each hour's mean, its sum
+    (sum_samples) or its last reading (last_sample)."""
     if not data:
         return {}
     data.sort(key=lambda x: x['date'])
@@ -549,9 +550,10 @@ def aggregate_and_restructure(data: list[dict], sum_samples: bool = False) -> di
         val = item['value']
         key = (dt.year, dt.month, dt.day, dt.hour)
         if key not in agg_map:
-            agg_map[key] = {"sum": 0, "count": 0}
+            agg_map[key] = {"sum": 0, "count": 0, "last": val}
         agg_map[key]["sum"] += val
         agg_map[key]["count"] += 1
+        agg_map[key]["last"] = val   # rows are sorted by time
 
     nested: dict = {}
     for key, agg in agg_map.items():
@@ -560,7 +562,7 @@ def aggregate_and_restructure(data: list[dict], sum_samples: bool = False) -> di
         month_name = MONTHS_ORDER[m - 1]
         day_key = f"{month_name} {d}"
         hour_ampm = AM_PM_LOOKUP[h]
-        value = agg["sum"] if sum_samples else agg["sum"] / agg["count"]
+        value = agg["last"] if last_sample else agg["sum"] if sum_samples else agg["sum"] / agg["count"]
 
         if year_str not in nested:
             nested[year_str] = {}
@@ -1119,7 +1121,9 @@ class FinScramClient:
             rows = parsed["rows"]
             if hourly_water:
                 rows = [row for row in rows if row["value"] >= 0]
-            nested = await asyncio.to_thread(aggregate_and_restructure, rows, sum_samples=hourly_water)
+            # a "_last_his" key is a meter totalizer: each hour keeps its last reading, so hour-to-hour differences are exact hours
+            nested = await asyncio.to_thread(aggregate_and_restructure, rows, sum_samples=hourly_water,
+                                             last_sample=str(key).endswith("_last_his"))
             return nested, parsed.get("unit") or ""
 
         usable = {

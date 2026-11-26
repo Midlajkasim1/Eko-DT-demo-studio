@@ -1094,10 +1094,10 @@
       if (el) {
         var savingDays = null;
         if (savingHis.length) {
-          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {} };
+          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {} };   /* byPoint: the report's [EKO report] check */
           savingHis.forEach(function (k) {
-            var last = {};
-            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; });   /* sorted by time: the day's last reading wins */
+            var last = {}, at = savingDays.byPoint[k] = {};
+            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
             Object.keys(last).forEach(function (d) {
               var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0 });
               day.kwh += last[d]; day.n++;
@@ -1105,6 +1105,24 @@
           });
         }
         el.savingDays = savingDays;
+      }
+      /* Hourly water from the totalizer (report "Hourly water consumption"; ADNOC asks for Total_Water_Consumption_last_his,
+         each hour's LAST reading, finSettings.ts). An hour's consumption = its last reading − the previous hour's last reading,
+         on the site clock. Never a sum of readings. With no reading in the previous hour the change spans more than one hour,
+         so the hour is unknown ('gap'); a fall (a meter reset) is unknown ('reset'), never negative. 'YYYY-MM-DD HH' keys. */
+      if (site.water) {
+        var totKey = 'Total_Water_Consumption_last_his', totHours = null;
+        if (historyHas(p, totKey)) {
+          totHours = {};
+          var prevT = null, prevV = null;
+          flattenHist(p.power_history[totKey]).forEach(function (pt) {
+            var t = Date.UTC(pt.y, pt.m, pt.d, pt.h), dv = pt.val - prevV;
+            totHours[ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0')] = prevT !== t - 36e5 ? 'gap' : dv < 0 ? 'reset' : Math.round(dv * 1000) / 1000;
+            prevT = t; prevV = pt.val;
+          });
+        }
+        var totUnit = String((p.units || {})[totKey] || '').trim();
+        site.water.totalizerHours = totHours ? { unit: /^m(3|³)$/i.test(totUnit) ? 'm³' : totUnit, now: ymdOf(nowP) + ' ' + String(nowP.h).padStart(2, '0'), hours: totHours } : null;
       }
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
