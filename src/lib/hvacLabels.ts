@@ -98,8 +98,9 @@ export function createHvacLabels(getHost: () => HTMLElement | null, noValue = 'â
     show(next, reading) {
       api.clear()
       const host = getHost()
-      if (!host || !next.anchors?.length) return
+      if (!host) return
       schematic = next
+      if (!next.anchors?.length) return
       for (const anchor of next.anchors) {
         const el = doc.createElement('div')
         el.className = 'eko-hvac-label'
@@ -120,6 +121,12 @@ export function createHvacLabels(getHost: () => HTMLElement | null, noValue = 'â
       host.toggleAttribute('data-off', !visible)
     },
     setReading(reading) {
+      // A schematic labelled by the unit's own FIN points (ADNOC's FCU) changes its anchors with the point list: rebuild then.
+      // Every other schematic's anchors are fixed, so this never fires for it.
+      if (schematic && schematic.anchors.map(a => a.key).join('\n') !== items.map(it => it.anchor.key).join('\n')) {
+        api.show(schematic, reading)
+        return
+      }
       for (const it of items) apply(it, textOf(reading, it.anchor.key))
     },
     setVisible(on) {

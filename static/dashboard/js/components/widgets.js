@@ -1065,7 +1065,8 @@ window.EKO_C = (function(){
      A loaded list with no family hides fixture manuals. */
   function docToken(id, code) {
     const c = String(code || '').toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return !!c && new RegExp('(?:^|[^A-Z0-9])' + c + '(?:[^A-Z0-9]|$)').test(id);
+    /* A number may follow the code (FCU1-01, CU2); a letter may not (CUB, ERUPT). Before it, nothing alphanumeric (SCU, FCU for CU). */
+    return !!c && new RegExp('(?:^|[^A-Z0-9])' + c + '(?:[^A-Z]|$)').test(id);
   }
   function docMatch(asset, fam) {
     const id = String(asset.id || '').toUpperCase();
@@ -1094,10 +1095,20 @@ window.EKO_C = (function(){
     if (!d || !(d.name || d.nameAr)) return null;
     return { tEn: d.name || d.nameAr, tAr: d.nameAr || d.name, meta: 'PDF', url: docFileUrl(d) };
   }
+  /* Client rule: AC documents also cover FCU and CU units, ERV documents cover ERU units. Tried only when no
+     family matches directly, so a project's own FCU or ERU family still wins. */
+  const DOC_ALIAS = { AC: ['FCU', 'CU'], ERV: ['ERU'] };
+  function docAliasMatch(asset, fam) {
+    const id = String(asset.id || '').toUpperCase();
+    const type = String(asset.typeEn || '').toLowerCase();
+    const tags = (asset.tags || []).map(t => String(t).toLowerCase());
+    const own = [...(fam.codes || []), ...(fam.tags || [])].map(w => String(w).toUpperCase());
+    return own.some(w => (DOC_ALIAS[w] || []).some(a => type === a.toLowerCase() || tags.indexOf(a.toLowerCase()) !== -1 || docToken(id, a)));
+  }
   function docsFor(E, asset) {
     const families = E.data && E.data.documents;
     if (!Array.isArray(families)) return null;
-    const fam = families.find(f => docMatch(asset, f)) || null;
+    const fam = families.find(f => docMatch(asset, f)) || families.find(f => docAliasMatch(asset, f)) || null;
     if (!fam) return { om: null, warranty: null };
     return { om: docRowData(fam.om), warranty: docRowData(fam.warranty) };
   }
@@ -1933,5 +1944,5 @@ window.EKO_C = (function(){
 
   return { esc, fmt, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye,
            execSummary, energySummary, alarmModPanel, energyModPanel,
-           powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell };
+           powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();
