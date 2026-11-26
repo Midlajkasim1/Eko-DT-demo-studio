@@ -15,5 +15,18 @@ window.EKO_REPORTS.templates['utilities-water-gas'] = {
       "widgets": [ { "type": "figures", "items": ["gas.todayM3", "gas.avg7M3", "gas.mtdM3", "derived.gasCostMtdAed"] } ] },
     { "id": "gasAlarms", "titleKey": "rpS.gasAlarms", "requires": ["gas.alarms"],
       "widgets": [ { "type": "table.utilAlarms", "kind": "gas", "labelKey": "rpW.gasAlarms" } ] }
-  ]
+  ],
+  /* ADNOC (window.EKO_ADNOC): water only, laid over this template by report-api.js T() */
+  "adnoc": {
+    "titleKey": "rpT.utilitiesWater", "descKey": "rpD.utilitiesWater",
+    "sources": ["meter.W-01", "bms", "meter.MW-03"],
+    "sections": [
+      { "id": "water", "titleKey": "rpS.water", "requires": ["water"],
+        "widgets": [ { "type": "figures", "items": ["water.todayM3", "water.tankVolumeM3", "derived.waterAutonomyDays", "water.meterUptimePct"] } ] },
+      { "id": "leak", "titleKey": "rpS.leak", "requires": ["water.leak"],
+        "widgets": [ { "type": "status.leak" } ] },
+      { "id": "waterAlarms", "titleKey": "rpS.waterAlarms", "requires": ["water.alarms"],
+        "widgets": [ { "type": "table.utilAlarms", "kind": "water", "labelKey": "rpW.waterAlarms" } ] }
+    ]
+  }
 };

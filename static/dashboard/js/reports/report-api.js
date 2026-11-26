@@ -40,7 +40,10 @@
    ============================================================================ */
 window.EKO_R = (function(){
   'use strict';
-  const T = () => (window.EKO_REPORTS && window.EKO_REPORTS.templates) || {};
+  /* ADNOC lays each template's "adnoc" block over it (no gas, no IAQ, water-only utilities); every other project gets the template as written */
+  const T = () => { const all = (window.EKO_REPORTS && window.EKO_REPORTS.templates) || {};
+    if(!window.EKO_ADNOC) return all;
+    const o = {}; Object.keys(all).forEach(k => { o[k] = all[k].adnoc ? Object.assign({}, all[k], all[k].adnoc) : all[k]; }); return o; };
   const pad = n => String(n).padStart(2, '0');
   const truncDec = (n, d) => {
     const x = Number(n); if (!isFinite(x)) return NaN;
@@ -155,6 +158,11 @@ window.EKO_R = (function(){
     'energy.currentKw':       E => ({ win:'fixed', value:E.data.energyLanding.currentKw, unit:'kW', d:1, labelKey:'pwCurrentCons', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'energy.baselineKw':      E => ({ win:'fixed', value:E.data.energyLanding.baselineKw, unit:'kW', d:1, labelKey:'rpF.baseline', sources:['model.opt'], basis:basisFor(E, { sources:['model.opt'], windowKey:'rpWin.baseline', windowParams:{} }) }),
     'energy.mtdKwh':          E => ({ win:'fixed', value:E.data.energyLanding.mtdKwh, unit:'kWh', d:1, labelKey:'pwMtd', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, mtd(E))) }),
+    /* the Energy page's own month cards (sum of the boards' zoneMTD / zonePrevMonth, as widgets.js powerPage), whatever the report window */
+    'energy.monthToDateKwh':  E => { const en = energyFor(E, { kind:'month' });
+      return { win:'fixed', value:en.kwh, unit:'kWh', d:1, labelKey:'pwHeroNow.monthly', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, en.basis)) }; },
+    'energy.prevMonthTotalKwh': E => { const en = energyFor(E, { kind:'prevMonth' });
+      return { win:'fixed', value:en.kwh, unit:'kWh', d:1, labelKey:'pwHeroPrev.monthly', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, en.basis)) }; },
     'power.prevMonthKwh':     E => ({ win:'fixed', value:E.data.power.prevMonthKwh, unit:'kWh', d:1, labelKey:'pwPrevMonth', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} }) }),
     'energy.performancePct':  E => ({ win:'fixed', value:E.data.energyLanding.performancePct, unit:'%', d:1, labelKey:'rpF.performance', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'] }, mtd(E))) }),
     'power.contractedKw':     E => ({ win:'fixed', value:E.data.metrics.contractedKw, unit:'kW', d:0, labelKey:'rpF.contracted', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:'rpWin.contract', windowParams:{} }) }),
@@ -220,7 +228,7 @@ window.EKO_R = (function(){
   const EN = ['Hourly_E*', 'current_month'], HR = ['Hourly_E*'], WA = ['total_water', 'Total_Water_Consumption_his'], GA = ['total_gas', 'Total_Gas_Consumption_his'];
   const RATE = { tariff: E => E.data.basis.aedPerKwh, factor: E => E.data.basis.co2KgPerKwh, gasTariff: E => (E.data.gas || {}).tariffAedM3 };
   const WHY = {
-    'metrics.energyTodayMwh': { fin:HR }, 'energy.mtdKwh': { fin:EN }, 'power.prevMonthKwh': { fin:EN },
+    'metrics.energyTodayMwh': { fin:HR }, 'energy.mtdKwh': { fin:EN }, 'energy.monthToDateKwh': { fin:EN }, 'energy.prevMonthTotalKwh': { fin:EN }, 'power.prevMonthKwh': { fin:EN },
     'derived.energyCostTodayAed': { fin:HR, rate:'tariff' }, 'derived.energyCostMtdAed': { fin:EN, rate:'tariff' }, 'derived.energyCostPrevMonthAed': { fin:EN, rate:'tariff' },
     'derived.co2TodayT': { fin:HR, rate:'factor' }, 'derived.co2MtdT': { fin:EN, rate:'factor' }, 'derived.co2PrevMonthT': { fin:EN, rate:'factor' },
     'metrics.comfortIndex': { fin:['comfort_compliance'] }, 'spaces.comfortPct': { fin:['comfort_compliance'] }, 'metrics.iaq': { fin:['iaq_index'] },
@@ -422,7 +430,8 @@ window.EKO_R = (function(){
       period: per, generatedAt: now.toISOString(), generatedAtLabel: now.toLocaleString(E.lang === 'ar' ? 'ar-AE' : 'en-GB', siteTimeOpts()),
       generatedBy: (E.data.user && (E.lang === 'ar' ? E.data.user.nameAr : E.data.user.name)) || '',
       basisVersions: { tariff: [b.tariffId, b.tariffVersion].filter(x => x != null && x !== '').join(' ') || null, emission: b.co2FactorId != null && b.co2FactorId !== '' ? b.co2FactorId : null, tariffProvisional: b.tariffStatus === 'provisional', emissionProvisional: b.co2FactorStatus === 'provisional' },
-      provisional, ekoVersion: window.EKO_VERSION || '', sources: tpl.sources, sections, dataQuality: dq, figures, narration: null
+      provisional, ekoVersion: window.EKO_VERSION || '', sources: tpl.sources, sections, dataQuality: dq, figures, narration: null,
+      plain: !!window.EKO_ADNOC   /* ADNOC: value or an em dash, no basis lines or missing-data explanations (render.js, export.js) */
     };
   }
 
