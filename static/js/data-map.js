@@ -1106,23 +1106,37 @@
         }
         el.savingDays = savingDays;
       }
-      /* Hourly water from the totalizer (report "Hourly water consumption"; ADNOC asks for Total_Water_Consumption_last_his,
-         each hour's LAST reading, finSettings.ts). An hour's consumption = its last reading − the previous hour's last reading,
-         on the site clock. Never a sum of readings. With no reading in the previous hour the change spans more than one hour,
-         so the hour is unknown ('gap'); a fall (a meter reset) is unknown ('reset'), never negative. 'YYYY-MM-DD HH' keys. */
+      /* Hourly water for the Utilities: Water report's table and ADNOC's Water Today, by what the mapping says the history is:
+         - "Cumulative water meter" (a totalizer; ADNOC also asks for Total_Water_Consumption_last_his, each hour's LAST reading,
+           finSettings.ts): an hour's consumption = its last reading − the previous hour's last reading, on the site clock; never a
+           sum of readings. No reading in the previous hour: the change spans more hours ('gap'); a fall is a meter reset ('reset'),
+           never negative. The day = today's last reading − yesterday's 23:00 reading (null after a reset or without that reading).
+         - "Water use per hour" (the history already holds each hour's volume): those values as they are.
+         'YYYY-MM-DD HH' keys. `readings`: today's raw values, for the report's [EKO report] check. */
       if (site.water) {
-        var totKey = 'Total_Water_Consumption_last_his', totHours = null;
+        var totKey = 'Total_Water_Consumption_last_his', totHours = null, totSrc = null, srcKey = null, dayTotal = null, todayRaw = {};
+        var todayYmd = ymdOf(nowP), yest23 = ymdOf(Object.assign(shiftDay(nowP.y, nowP.m, nowP.d, -1), { h: 23 })) + ' 23';
         if (historyHas(p, totKey)) {
-          totHours = {};
-          var prevT = null, prevV = null;
+          totHours = {}; totSrc = 'totalizer'; srcKey = totKey;
+          var prevT = null, prevV = null, endYest = null, lastToday = null, resetToday = false;
           flattenHist(p.power_history[totKey]).forEach(function (pt) {
-            var t = Date.UTC(pt.y, pt.m, pt.d, pt.h), dv = pt.val - prevV;
-            totHours[ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0')] = prevT !== t - 36e5 ? 'gap' : dv < 0 ? 'reset' : Math.round(dv * 1000) / 1000;
+            var t = Date.UTC(pt.y, pt.m, pt.d, pt.h), dv = pt.val - prevV, k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = prevT !== t - 36e5 ? 'gap' : dv < 0 ? 'reset' : Math.round(dv * 1000) / 1000;
+            if (k === yest23) endYest = pt.val;
+            if (k.slice(0, 10) === todayYmd && pt.h <= nowP.h) { lastToday = pt.val; todayRaw[k.slice(11)] = pt.val; if (totHours[k] === 'reset') resetToday = true; }
             prevT = t; prevV = pt.val;
           });
+          dayTotal = endYest != null && lastToday != null && !resetToday && lastToday >= endYest ? Math.round((lastToday - endYest) * 1000) / 1000 : null;   /* a fall is never negative water */
+        } else if (waterHistoryKey(p) === HOURLY_WATER_HISTORY && historyHas(p, HOURLY_WATER_HISTORY)) {
+          totHours = {}; totSrc = 'hourly'; srcKey = HOURLY_WATER_HISTORY;
+          flattenHist(p.power_history[HOURLY_WATER_HISTORY]).forEach(function (pt) {
+            var k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = pt.val >= 0 ? pt.val : 'reset';
+            if (k.slice(0, 10) === todayYmd) todayRaw[k.slice(11)] = pt.val;
+          });
         }
-        var totUnit = String((p.units || {})[totKey] || '').trim();
-        site.water.totalizerHours = totHours ? { unit: /^m(3|³)$/i.test(totUnit) ? 'm³' : totUnit, now: ymdOf(nowP) + ' ' + String(nowP.h).padStart(2, '0'), hours: totHours } : null;
+        var totUnit = String((p.units || {})[srcKey] || '').trim();
+        site.water.totalizerHours = totHours ? { source: totSrc, unit: /^m(3|³)$/i.test(totUnit) ? 'm³' : totUnit, now: todayYmd + ' ' + String(nowP.h).padStart(2, '0'), hours: totHours, dayTotal: dayTotal, readings: todayRaw } : null;
       }
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
@@ -1751,6 +1765,9 @@
       }
       if (el && el.currentKw != null) sv.loadNowKw = el.currentKw;
     }
+    /* ADNOC's totalizer: Water Today is the same series the report's hourly table reads (see totalizerHours), not the hourly means */
+    var wth = site.water && site.water.totalizerHours;
+    if (wth && wth.source === 'totalizer') { waterToday = wth.dayTotal == null ? null : trunc1(wth.dayTotal); site.water.todayM3 = waterToday; }
     if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
       replaceReading(m, 'waterTodayM3', waterToday);
       var waterLanding = site.landing && site.landing.water;

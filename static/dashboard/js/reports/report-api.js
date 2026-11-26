@@ -353,8 +353,11 @@ window.EKO_R = (function(){
       powerFactor:{ fin:raw('power_factor'), kpiGauge:((el.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal, metricsPfNow:E.data.metrics.pfNow, printed:shown('metrics.pfNow') },
       water:{ total_water:raw('total_water'), historyKeys:Object.keys(his).filter(k => /water/i.test(k)), waterFromHourly:!!(window.INJECTED_PROJECT_CONFIG || {}).waterFromHourly,
         historyToday:w.todayM3, liveToday:E.data.metrics.waterTodayM3, printed:shown('water.todayM3'),
-        totalizer:w.totalizerHours ? { unit:w.totalizerHours.unit, siteHour:w.totalizerHours.now, today:Object.keys(w.totalizerHours.hours).filter(k => k.startsWith(w.totalizerHours.now.slice(0, 10))).reduce((o, k) => { o[k.slice(11) + 'h'] = w.totalizerHours.hours[k]; return o; }, {}) }
-          : 'no Total_Water_Consumption_last_his (map the Cumulative water meter history, then save and reconnect)' },
+        hourly:(th => th ? { mappedAs:th.source === 'totalizer' ? 'Cumulative water meter (differenced)' : 'Water use per hour (values used as they are)', unit:th.unit || 'none from FIN', siteHour:th.now,
+          todayReadings:th.readings, todayHours:Object.keys(th.hours).filter(k => k.startsWith(th.now.slice(0, 10))).reduce((o, k) => { o[k.slice(11) + 'h'] = th.hours[k]; return o; }, {}), dayTotal:th.dayTotal,
+          hint:(r => { const v = Object.keys(r).sort().map(k => r[k]); const rises = v.length > 2 && v.every((x, i) => !i || x >= v[i - 1]);
+            return th.source === 'totalizer' && v.length > 2 && !rises ? 'readings go up and down: this looks like hourly volumes, map it under "Water use per hour"'
+              : th.source === 'hourly' && rises && v[0] > 10 * Math.max(0.001, v[v.length - 1] - v[0]) ? 'readings only rise and are large: this looks like a meter total, map it under "Cumulative water meter"' : 'consistent with the mapping'; })(th.readings) } : 'no hourly water history: map WATER_CONSUMPTION_HOURLY under History, then save and reconnect')(w.totalizerHours) },
       tank:{ water_tank_fill:raw('water_tank_fill'), water_tank_capacity:raw('water_tank_capacity'), water_autonomy_days:raw('water_autonomy_days'),
         volumePrinted:shown('water.tankVolumeM3'), autonomyPrinted:shown('derived.waterAutonomyDays') }
     });

@@ -120,3 +120,43 @@ test('only ADNOC asks the backend for the totalizer with each hour\'s last readi
   assert.equal(adnoc.Total_Water_Consumption_last_his, q); assert.equal(adnoc.Total_Water_Consumption_his, q)   // the dashboard's key is kept as it was
   assert.equal(mod.exports.toBackendSettings({ finEndpoints: { Total_Water_Consumption_his: q } }).finEndpoints.Total_Water_Consumption_last_his, undefined)
 })
+
+test('ADNOC Water Today = the same totalizer series: today\'s last reading − yesterday\'s 23:00, on dashboard and report alike', () => {
+  const s = studio({ adnoc: true }); s.push(tot(full))
+  assert.equal(s.site.metrics.waterTodayM3, 6.2)                                   // the Overview/Utilities card (trunc to 0.1): 106.25 − 100
+  assert.equal(s.site.water.todayM3, 6.2)
+  const q = console.info; console.info = () => {}
+  try { assert.equal(s.figs('utilities-water-gas')['water.todayM3'].value, 6.2) } finally { console.info = q }
+  const h = Object.assign({}, full); h['05:00'] = 2                                 // a reset today: the day is unknown, never a guess
+  const r = studio({ adnoc: true }); r.push(tot(h))
+  assert.equal(r.site.metrics.waterTodayM3, null)
+})
+
+test('mapped as "Water use per hour": the stored hourly values are used as they are, and Water Today is their sum', () => {
+  const hourly = { '00:00': 0.5, '01:00': 0.25, '02:00': 0.75, '03:00': 0.5, '04:00': 0.5, '05:00': 0.25, '06:00': 1, '07:00': 1, '08:00': 1.5, '09:00': 0.5, '10:00': 0.25 }
+  const s = studio({ adnoc: true })
+  s.push(payload({ units: { Hourly_Water_Consumption_his: 'm³' }, power_history: Object.assign(payload().power_history, {
+    Hourly_Water_Consumption_his: { 2026: { November: { 25: hourly } } } }) }))
+  const q = console.info; console.info = () => {}
+  try {
+    const sec = s.figs('utilities-water-gas').doc.sections.find(x => x.id === 'waterHourly')
+    const r = sec.widgets[0].rows.map(x => x.join(' | '))
+    assert.equal(r[1], '01:00–02:00 | 0.25 | m³')                                 // not differenced
+    assert.equal(r[11], 'rpRow.total | 7 | m³')
+    assert.equal(s.site.metrics.waterTodayM3, 7)                                   // the dashboard sums the same hours
+  } finally { console.info = q }
+})
+
+test('the [EKO report] log says which way the history was read and whether the readings fit it', () => {
+  const s = studio({ adnoc: true }); s.push(tot({ '00:00': 0.5, '01:00': 0.25, '02:00': 0.75, '03:00': 0.5 }))   // hourly volumes mapped as a meter total
+  let logged; const q = console.info; console.info = (...a) => { logged = a[1] }
+  try { s.figs('utilities-water-gas') } finally { console.info = q }
+  assert.match(logged.water.hourly.mappedAs, /Cumulative water meter/)
+  assert.match(logged.water.hourly.hint, /Water use per hour/)
+})
+
+test('mapped as a meter total but falling overnight (not a meter): Water Today is a dash, never negative', () => {
+  const s = studio({ adnoc: true }); s.push(payload({ units: { Total_Water_Consumption_last_his: 'm3' }, power_history: Object.assign(payload().power_history, {
+    Total_Water_Consumption_last_his: { 2026: { November: { 24: { '23:00': 2 }, 25: { '10:00': 0.5 } } } } }) }))
+  assert.equal(s.site.metrics.waterTodayM3, null)
+})
