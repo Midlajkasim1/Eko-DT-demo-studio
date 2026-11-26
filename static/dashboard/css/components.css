@@ -4740,7 +4740,7 @@
 
 .dashboard-native-container .optcells {
   display:grid;
-  grid-template-columns:1fr 1fr;
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:6px;
   margin-block-start:auto
 }
@@ -4752,7 +4752,8 @@
   background:var(--s3);
   border:1px solid var(--bd1);
   border-radius:6px;
-  padding:5px 7px
+  padding:5px 6px;
+  overflow-wrap:anywhere
 }
 
 .dashboard-native-container .optcell .optlbl {
@@ -4768,12 +4769,8 @@
   font-size:var(--txCapSz)
 }
 
-.dashboard-native-container .ewrtot {
-  background:var(--s3);
-  border:1px solid var(--bd1);
-  border-radius:6px;
-  padding:3px 8px;
-  font-weight:600
+.dashboard-native-container .ewrbasis {
+  margin-block:7px 2px
 }
 
 .dashboard-native-container .ewrrow {
@@ -4794,6 +4791,7 @@
 }
 
 .dashboard-native-container .ewrbar {
+  position:relative;
   flex-basis:100%;
   height:9px;
   border-radius:3px;
@@ -4802,9 +4800,28 @@
 }
 
 .dashboard-native-container .ewrbar span {
-  display:block;
+  position:absolute;
+  inset-inline-start:0;
   height:100%;
+  min-inline-size:2px;
   border-radius:3px
+}
+
+.dashboard-native-container .ewrbar[data-signed="true"]::after {
+  position:absolute;
+  inset-block:0;
+  inset-inline-start:50%;
+  border-inline-start:1px solid var(--bd2);
+  content:""
+}
+
+.dashboard-native-container .ewrbar[data-signed="true"] span {
+  inset-inline-start:50%
+}
+
+.dashboard-native-container .ewrbar[data-signed="true"] span[data-negative="true"] {
+  inset-inline-start:auto;
+  inset-inline-end:50%
 }
 
 .dashboard-native-container .ovkDark {

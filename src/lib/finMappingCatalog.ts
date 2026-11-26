@@ -32,6 +32,7 @@ const hist = (key: string, group: string, label: string, shows: string, words: s
 const OVERVIEW = 'Overview'
 const SYSTEMS = 'Systems'
 const ENERGY = 'Energy'
+const WASTE_RISK = 'Energy Waste & Risk'
 const POWER = 'Power'
 const UTIL = 'Utilities'
 const WATER = 'Water'
@@ -50,7 +51,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('kpi_temp_deviation', SYSTEMS, 'Temperature deviation status', 'Systems › HVAC', ['kpitemperaturestabilityindex', 'kpitempdeviation', 'kpitemperaturedeviation'], undefined, 'Str'),
   live('hourly_energy', ENERGY, 'Current consumption', 'Energy › Consumption, Overview · energy this hour, kWh',
     ['hourlyenergyconsumption', 'hourlyenergy', 'activepower', 'totalpower'], ['kWh', 'kW', 'MW']),
-  live('current_month', ENERGY, 'Energy this month', 'Energy · month to date, kWh or MWh', ['currentmonth', 'monthtodate', 'monthlyenergy', 'mtdenergy'], ['kWh', 'MWh']),
+  live('current_month', ENERGY, 'Energy this month', 'Energy · month to date, kWh or MWh', ['currentmonthenergyconsumption', 'currentmonth', 'monthtodate', 'monthlyenergy', 'mtdenergy'], ['kWh', 'MWh']),
   live('carbon', ENERGY, 'Carbon', 'Energy · kg CO₂/h', ['carbonemissions', 'carbonemission', 'carbon', 'co2emissions'], ['kg', 'kgCO2', 'kgCO₂']),
   live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary, Systems › HVAC · %, status', ['energyperformanceoverall', 'energyperformance'], ['%']),
   live('kpi_energy_performance', ENERGY, 'Energy performance status', 'Energy › Summary, Systems › HVAC', ['kpienergyperformanceoverall', 'kpienergyperformance', 'energyperformancestatus'], undefined, 'Str'),
@@ -62,18 +63,21 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('kpi_after_hours_ratio', ENERGY, 'Overnight status', 'Energy', ['kpiovernightloaddeviation', 'kpiafterhoursratio', 'afterhoursratio'], undefined, 'Str'),
   live('hvac_epr', ENERGY, 'HVAC performance', 'Energy', ['hvacepr', 'hvacenergyperformanceratio']),
   live('kpi_hvac_epr', ENERGY, 'HVAC status', 'Energy', ['kpihvacepr'], undefined, 'Str'),
-  live('energy_loss_idle', ENERGY, 'Idle waste', 'Energy · kWh', ['energylossidle', 'idleloss'], ['kWh']),
-  live('energy_loss_hvac', ENERGY, 'HVAC waste', 'Energy · kWh', ['energylosshvac', 'hvacloss'], ['kWh']),
-  live('cost_impact_idle', ENERGY, 'Idle cost', 'Energy', ['costimpactidle']),
-  live('cost_impact_hvac', ENERGY, 'HVAC cost', 'Energy', ['costimpacthvac']),
   live('power_factor', ENERGY, 'Power factor', 'Energy · ratio', ['powerfactor', 'pf']),
   live('kpi_power_factor', ENERGY, 'Power factor status', 'Energy', ['kpipowerfactordeviation', 'kpipowerfactor', 'kpipf', 'powerfactorstatus'], undefined, 'Str'),
-  live('energy_loss_pf', ENERGY, 'Power factor waste', 'Energy · kWh', ['energylosspf', 'energylosspowerfactor', 'pfloss'], ['kWh']),
-  live('cost_impact_pf', ENERGY, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
   live('load_imbalance', ENERGY, 'Load imbalance', 'Energy, Systems › Electrical · %', ['loadimbalanceindex', 'loadimbalance', 'loadunbalance', 'phaseimbalance', 'phaseunbalance'], ['%']),
   live('kpi_load_imbalance', ENERGY, 'Load imbalance status', 'Energy, Systems › Electrical', ['kpiloadimbalanceindex', 'kpiloadimbalance', 'kpiloadunbalance', 'kpiimbalance', 'loadimbalancestatus'], undefined, 'Str'),
-  live('energy_loss_imbalance', ENERGY, 'Load imbalance waste', 'Energy · kWh', ['energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
-  live('cost_impact_imbalance', ENERGY, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
+  live('energy_loss_idle', WASTE_RISK, 'Idle waste', 'Energy · kWh', ['savingidleloadkpi', 'energylossidle', 'idleloss'], ['kWh']),
+  live('cost_impact_idle', WASTE_RISK, 'Idle cost', 'Energy', ['costimpactidle']),
+  live('energy_loss_hvac', WASTE_RISK, 'HVAC waste', 'Energy · kWh', ['savinghvaceprkpi', 'energylosshvac', 'hvacloss'], ['kWh']),
+  live('cost_impact_hvac', WASTE_RISK, 'HVAC cost', 'Energy', ['costimpacthvac']),
+  live('energy_loss_pf', WASTE_RISK, 'Power factor waste', 'Energy · kWh', ['savingpfkpi', 'energylosspf', 'energylosspowerfactor', 'pfloss'], ['kWh']),
+  live('cost_impact_pf', WASTE_RISK, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
+  live('energy_loss_imbalance', WASTE_RISK, 'Load imbalance waste', 'Energy · kWh', ['savingloadimbkpi', 'energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
+  live('cost_impact_imbalance', WASTE_RISK, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
+  live('total_waste_energy', WASTE_RISK, 'Total waste energy', 'Energy · kWh', ['totalwasteenergy', 'totalenergywaste'], ['kWh']),
+  live('total_waste_cost', WASTE_RISK, 'Total waste cost', 'Energy', ['totalwastecost', 'totalcostimpact']),
+  live('waste_risk_month_energy', WASTE_RISK, 'Monthly energy for risk bars', 'Energy · month-to-date kWh or MWh', ['currentmonthenergyconsumption', 'monthtodate', 'monthlyenergy'], ['kWh', 'MWh']),
   live('peak_demand', POWER, 'Peak demand today', 'Power, Systems › Electrical · live daily peak, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand', 'maxdemand'], ['kW', 'MW']),
   live('kpi_peak_demand', POWER, 'Peak demand status', 'Power, Systems › Electrical', ['kpipeakdemand', 'peakdemandstatus'], undefined, 'Str'),
   live('total_water', WATER, 'Water today', 'Overview and Utilities summary · m³ when hourly water history is unmapped', ['waterconsumptiontoday', 'dailywaterconsumption', 'totalwater', 'waterusage', 'waterconsumption'], ['m³', 'm3']),
@@ -113,7 +117,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]
 
-export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, POWER, WATER, UTIL, GROUP_UNUSED]
+export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, WASTE_RISK, POWER, WATER, UTIL, GROUP_UNUSED]
 export const HISTORY_GROUPS = [ENERGY, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)

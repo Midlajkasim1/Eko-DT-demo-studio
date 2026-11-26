@@ -562,35 +562,41 @@ window.EKO_C = (function(){
        by its tone, with Energy Waste / Cost Impact as paired sub-cells —
        followed by the Energy Waste & Risk section (totals + share bars).
        Top opportunities and Modules do NOT live on this panel. */
-    const cur = b.currency || 'AED';   /* the project's currency; no unit after a missing cost */
-    const money = !window.EKO_PERSONA || window.EKO_PERSONA.money(E);   /* E16: AED only for a money role (the executive, the managers, the facility manager) */
-    const cards = d.kpis.map(k => {
+    const cur = b.currency || 'AED';
+    const costs = d.kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
+    const knownCosts = costs.filter(Number.isFinite);
+    const totalCost = d.wasteTotalAed ?? (knownCosts.length ? knownCosts.reduce((sum, cost) => sum + cost, 0) : null);
+    const amount = (label, value, unit, digits) => `<span class="optcell">
+      <i class="optlbl">${esc(E.t(label))}</i><b class="tMonoS">${fmt(value,digits)}<span> ${esc(unit)}</span></b></span>`;
+    const cards = d.kpis.map((k, i) => {
       const st = ar ? k.stateAr : k.stateEn;
-      const cost = k.costAed != null ? k.costAed : (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null);   /* no tariff: unknown, not 0 */
       return `<article class="optcard2" data-tone="${k.tone}">
         <div class="optheadrow"><span class="optname">${esc(ar?k.labelAr:k.labelEn)}</span>
           <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
         <p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>
         <div class="optcells">
-          <span class="optcell"><i class="optlbl">${esc(E.t('wasteLbl'))}</i><b class="tMonoS">${fmt(k.wasteKwh,1)} kWh</b></span>
-          ${money ? `<span class="optcell"><i class="optlbl">${esc(E.t('costLbl'))}</i><b class="tMonoS">${fmt(cost,1)}${cost == null ? '' : ' ' + esc(cur)}</b></span>` : ''}
+          ${amount('wasteLbl', k.wasteKwh, 'kWh', 1)}
+          ${amount('costLbl', costs[i], cur, 2)}
         </div></article>`;
     }).join('');
     const RAMP2 = ['#C2504B','#D07A3C','#D8A83C','#D8C63C'];
     const ranked = [...d.kpis].filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y)=>y.wasteKwh-x.wasteKwh);
     const rank = ranked.length ? ranked : d.kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
-    const totAed = d.wasteTotalAed != null ? d.wasteTotalAed : (d.wasteTotalKwh != null && b.aedPerKwh != null ? d.wasteTotalKwh * b.aedPerKwh : null);
+    const signedRisk = d.kpis.some(k => k.sharePct < 0);
     const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('ewrT'))}</span></div>
-      <div class="row gap8"><span class="ewrtot tMonoS">${fmt(d.wasteTotalKwh,1)} kWh</span>
-        ${money ? `<span class="ewrtot tMonoS">${fmt(totAed,1)}${totAed == null ? '' : ' ' + esc(cur)}</span>` : ''}</div>
+      <div class="optcells">
+        ${amount('ewrTotalWaste', d.wasteTotalKwh, 'kWh', 1)}
+        ${amount('ewrTotalCost', totalCost, cur, 2)}</div>
+      <div class="ovkcap ewrbasis">${esc(E.t('ewrBasis'))}</div>
       ${d.kpis.map(k => {
-        const risk = k.sharePct != null && isFinite(k.sharePct) ? Math.min(100, Math.max(0, k.sharePct)) : 0;
+        const share = Number.isFinite(k.sharePct) ? k.sharePct : null;
+        const width = Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
         return `<div class="ewrrow">
         <span class="ewrchip" style="background:${rampOf(k)}">${esc(ar?k.labelAr:k.labelEn)}</span>
-        <span class="tMonoS msA">${fmt(k.sharePct,1)}%</span>
-        <span class="ewrbar"><span style="width:${risk.toFixed(0)}%;background:${rampOf(k)}"></span></span></div>`;
+        <span class="tMonoS msA">${share == null ? '--' : fmt(share,2) + '%'}</span>
+        <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
       `<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>

@@ -368,6 +368,16 @@
     return String(u || '').replace(/\s+/g, '').toLowerCase();
   }
 
+  function readingKwh(p, key) {
+    var value = asNum(p[key]);
+    if (value == null) return null;
+    var unit = pointUnit(p, key);
+    if (unit === 'mwh') return value * 1000;
+    if (unit === 'wh') return value / 1000;
+    if (unit === 'milliwatthour') return value / 1000000;
+    return value;
+  }
+
   /* Distribution boards: Eko-DT's board keys, as listed in Data Mapping (a live key and an hourly
      history endpoint each). A board is shown only when the project maps one of its keys, so a
      project that maps none has no boards, never Marsa's. `pmu` is the meter that feeds the board
@@ -548,6 +558,7 @@
     showConfiguredMeters();
     var m = site.metrics;
     var el = site.energyLanding;
+    var riskMonthKwh = readingKwh(p, 'waste_risk_month_energy') ?? readingKwh(p, 'current_month');
     var changed = false;
     var restoreSample = sampleFill ? holdSample(site, p) : null;
     function set(obj, key, val) {
@@ -736,23 +747,15 @@
           liveKpi(src[1], k, 'stateEn', status.en);
           liveKpi(src[1], k, 'stateAr', status.ar);
           liveKpi(src[1], k, 'tone', status.tone);
-          liveKpi(src[2], k, 'wasteKwh', trunc1(asNum(p[src[2]])));
-          liveKpi(src[3], k, 'costAed', trunc1(asNum(p[src[3]])));
+          liveKpi(src[2], k, 'wasteKwh', readingKwh(p, src[2]));
+          liveKpi(src[3], k, 'costAed', asNum(p[src[3]]));
         });
-        var wasteSum = 0, wasteN = 0, costSum = 0, costN = 0;
+        var wasteSum = 0, wasteN = 0;
         el.kpis.forEach(function (k) {
           if (k.wasteKwh != null && isFinite(k.wasteKwh)) { wasteSum += k.wasteKwh; wasteN++; }
-          if (k.costAed != null && isFinite(k.costAed)) { costSum += k.costAed; costN++; }
         });
-        replaceKpi(el, 'wasteTotalKwh', wasteN ? trunc1(wasteSum) : null);
-        replaceKpi(el, 'wasteTotalAed', costN ? trunc1(costSum) : null);
-        /* Adnocwarsan risk: KPI waste kWh / current-month kWh, bar clamped 0–100. */
-        var monthKwh = asNum(p.current_month);
-        el.kpis.forEach(function (k) {
-          if ((!realMode || sampleFill) && !mapsKey(p, 'current_month')) return;
-          replaceKpi(k, 'sharePct', monthKwh != null && monthKwh !== 0 && k.wasteKwh != null
-            ? trunc1(k.wasteKwh / Math.abs(monthKwh) * 100) : null);
-        });
+        replaceKpi(el, 'wasteTotalKwh', readingKwh(p, 'total_waste_energy') ?? (wasteN ? wasteSum : null));
+        liveKpi('total_waste_cost', el, 'wasteTotalAed', asNum(p.total_waste_cost));
       }
     }
 
@@ -1094,8 +1097,9 @@
           var facRow = summaryRow(site, 'facility');
           if (facRow) { facRow.d = 1; facRow.u = 'kW'; facRow.metric = 'loadNowKw'; facRow.capEn = null; facRow.capAr = null; facRow.notConfigured = false; }
         }
+        var monthSum = sumMonth(nowP.y, nowP.m);
+        if (riskMonthKwh == null) riskMonthKwh = monthSum;
         if (!mapsKey(p, 'current_month') || !injected || injected.energyMonthOwn !== true) {
-          var monthSum = sumMonth(nowP.y, nowP.m);
           if (monthSum != null) {
             set(el, 'mtdKwh', trunc1(monthSum));
             set(el, 'mtdMwh', trunc1(monthSum / 1000));
@@ -1669,6 +1673,12 @@
       var waterLanding = site.landing && site.landing.water;
       replaceReading(waterLanding, 'headEn', waterToday == null ? '--' : waterToday.toFixed(1) + ' m³ today');
       replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
+    }
+    if (el && el.kpis && ((realMode && !sampleFill) || riskMonthKwh != null)) {
+      el.kpis.forEach(function (k) {
+        var share = riskMonthKwh && k.wasteKwh != null ? k.wasteKwh / Math.abs(riskMonthKwh) * 100 : null;
+        replaceReading(k, 'sharePct', share);
+      });
     }
     if (restoreSample) restoreSample();
     function clearMock(row) {
