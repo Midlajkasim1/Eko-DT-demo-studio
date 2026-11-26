@@ -631,6 +631,10 @@
     set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
     var carbonKgH = asNum(p.carbon);
     if (carbonKgH != null) set(el, "carbonKgH", trunc1(carbonKgH));
+    /* Data Mapping "Energy today" (daily_energy): FIN's own running kWh for today, in kWh whatever FIN's unit (MWh × 1000).
+       ADNOC's reports fall back to it when no hourly energy or board history covers today (report-api.js energyFor). */
+    var dailyE = mapsKey(p, 'daily_energy') ? asNum(p.daily_energy) : null;
+    replaceReading(site.metrics, 'dailyEnergyKwh', dailyE == null || dailyE < 0 ? null : trunc1(pointUnit(p, 'daily_energy') === 'mwh' ? dailyE * 1000 : dailyE));
     var iaq = asNum(p.iaq_index);
     if (iaq != null) {
       set(m, "iaq", trunc1(iaq));

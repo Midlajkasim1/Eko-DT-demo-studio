@@ -136,7 +136,9 @@ window.EKO_R = (function(){
     if(per.kind === 'week') return { win:'fixed', kwh:sumOf(pw.zoneWTD), lbl:'wtd', basis:{ from:null, to:asOf, windowKey:'rpWin.wtd', windowParams:{ to:asOf } } };
     if(per.kind === 'month') return { win:'fixed', kwh:pick(sumOf(pw.zoneMTD), num(el.mtdKwh)), lbl:'mtd', basis:mtd(E) };
     if(per.kind === 'prevMonth') return { win:'fixed', kwh:pick(sumOf(pw.zonePrevMonth), num(pw.prevMonthKwh)), lbl:'prev', basis:{ from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} } };
-    return { win:'today', kwh:pick(num(m.energyTodayKwh), num(m.energyTodayMwh) == null ? null : num(m.energyTodayMwh) * 1000), lbl:'today', basis:{} };
+    const today = pick(num(m.energyTodayKwh), num(m.energyTodayMwh) == null ? null : num(m.energyTodayMwh) * 1000);
+    /* ADNOC: no hourly energy or board history covers today on its FIN, so FIN's own daily kWh point (Data Mapping "Energy today") */
+    return { win:'today', kwh:window.EKO_ADNOC ? pick(today, num(m.dailyEnergyKwh)) : today, lbl:'today', basis:{} };
   }
   const ENERGY_LBL = { today:['kEnergyToday', 'rpF.energyCostToday', 'rpF.co2Today'], wtd:['rpF.energyWtd', 'rpF.energyCostWtd', 'rpF.co2Wtd'],
     mtd:['pwMtd', 'rpF.energyCostMtd', 'pwCarbon'], prev:['pwPrevMonth', 'rpF.energyCostPrev', 'rpF.co2Prev'] };
@@ -207,6 +209,9 @@ window.EKO_R = (function(){
         return { win:'today', value:kg != null && kg >= 1000 ? kg / 1000 : kg, unit:kg != null && kg >= 1000 ? 't CO₂' : 'kg CO₂', d:1, labelKey:'rpF.co2Today', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'] }) }; }
       const en = energyFor(E, per), c = co2Of(E, en.kwh);
       return { win:en.win, value:c.value, unit:c.unit, d:1, labelKey:ENERGY_LBL[en.lbl][2], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, en.basis)) }; },
+    /* ADNOC's Energy performance "Carbon emission" card: the CO₂ Today figure itself (the Carbon point's kg/h history summed
+       over the window, data-map.js co2TodayKg), under the card's own label; never a second carbon calculation */
+    'derived.co2WindowKg':        (E, per) => Object.assign({}, FIG['derived.co2TodayT'](E, per), { labelKey:'pwCarbon' }),
     'derived.co2MtdT':            E => { const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.co2KgPerKwh, 0.001);
       return { win:'fixed', value:v, unit:'t CO₂', d:1, labelKey:'pwCarbon', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, mtd(E))) }; },
     'derived.co2PrevMonthT':      E => { const v = mul(E.data.power.prevMonthKwh, E.data.basis.co2KgPerKwh, 0.001);
@@ -350,6 +355,8 @@ window.EKO_R = (function(){
       energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_loss_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
         dailySaving:days, periodSavingKwh:s.kwh, rate:(window.EKO_SAVING || {}).RATE, cost:s.cost,
         printed:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + ' = ' + figures[k].value) },
+      energyToday:{ hourlyEnergyHistory:'Hourly_Energy_Consumption_his' in his, fromHistory:E.data.metrics.energyTodayKwh, daily_energy:raw('daily_energy'), dailyEnergyKwh:E.data.metrics.dailyEnergyKwh,
+        printed:shown('metrics.energyTodayMwh'), carbonTodayKg:E.data.metrics.co2TodayKg, carbonPrinted:shown('derived.co2WindowKg') },
       powerFactor:{ fin:raw('power_factor'), kpiGauge:((el.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal, metricsPfNow:E.data.metrics.pfNow, printed:shown('metrics.pfNow') },
       water:{ total_water:raw('total_water'), historyKeys:Object.keys(his).filter(k => /water/i.test(k)), waterFromHourly:!!(window.INJECTED_PROJECT_CONFIG || {}).waterFromHourly,
         historyToday:w.todayM3, liveToday:E.data.metrics.waterTodayM3, printed:shown('water.todayM3'),

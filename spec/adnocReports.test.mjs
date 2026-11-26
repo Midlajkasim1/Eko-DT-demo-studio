@@ -144,3 +144,50 @@ test('power factor: the latest Power factor reading, two decimals; tank autonomy
   const none = studio({ adnoc: true }); none.push(payload({ power_factor: 'n/a' }))
   assert.equal(none.figs()['metrics.pfNow'].value, null)
 })
+
+/* Energy performance (ADNOC): Energy Today from FIN's daily kWh point when no history covers today; "Carbon emission" = CO₂ Today */
+const ep = (s, period = null) => { const q = console.info; console.info = () => {}; try { return s.figs('energy-performance', period) } finally { console.info = q } }
+const noHistory = extra => payload(Object.assign({ power_history: {} }, extra))
+
+test('ADNOC Energy Today: the "Energy today" FIN point (kWh; MWh × 1000) when no history covers today; never current kW', () => {
+  const s = studio({ adnoc: true }); s.push(noHistory({ daily_energy: 512.3 }))
+  const f = ep(s)
+  assert.deepEqual([f['metrics.energyTodayMwh'].value, f['metrics.energyTodayMwh'].unit], [512.3, 'kWh'])
+  assert.notEqual(f['metrics.energyTodayMwh'].value, s.site.energyLanding.currentKw)
+  const mwh = studio({ adnoc: true }); mwh.push(noHistory({ daily_energy: 0.5, units: { daily_energy: 'MWh' } }))
+  assert.equal(ep(mwh)['metrics.energyTodayMwh'].value, 500)
+  const hist = studio({ adnoc: true }); hist.push(payload({ daily_energy: 999 }))            // today's hourly history exists: it stays the source
+  assert.equal(ep(hist)['metrics.energyTodayMwh'].value, 120)
+})
+
+test('ADNOC "Carbon emission" card is the CO₂ Today figure (kg CO₂), and the month cards are the Energy page\'s', () => {
+  const s = studio({ adnoc: true }); s.push(withCarbon('kg/h', hrs(2)))
+  const f = ep(s)
+  assert.deepEqual([f['derived.co2WindowKg'].value, f['derived.co2WindowKg'].unit, f['derived.co2WindowKg'].labelKey], [20, 'kg CO₂', 'pwCarbon'])
+  assert.equal(f['derived.co2WindowKg'].value, f['derived.co2TodayT'].value)
+  assert.equal(f['derived.co2MtdT'], undefined)
+  assert.equal(f['energy.monthToDateKwh'].value, 300); assert.equal(f['energy.prevMonthTotalKwh'].value, 15)
+})
+
+test('ADNOC Energy performance: missing data is a dash', () => {
+  const s = studio({ adnoc: true }); s.push(noHistory({}))
+  const f = ep(s)
+  assert.equal(f['metrics.energyTodayMwh'].fmt, '—'); assert.equal(f['derived.co2WindowKg'].fmt, '—')
+})
+
+test('ADNOC Energy performance preview, PDF and XLSX carry the same Energy Today and Carbon emission', () => {
+  const s = studio({ adnoc: true }); s.push(withCarbon('kg/h', hrs(2))); s.push(Object.assign(withCarbon('kg/h', hrs(2)), { daily_energy: 512.3, power_history: Object.assign(withCarbon('kg/h', hrs(2)).power_history, { Hourly_Energy_Consumption_his: {} }) }))
+  vm.runInContext(fs.readFileSync(new URL('../static/dashboard/js/reports/export.js', import.meta.url), 'utf8'), vm.createContext(Object.assign(s.window, { window: s.window, TextEncoder })))
+  const doc = ep(s).doc, html = s.html(doc)
+  assert.match(html, /kEnergyToday<\/span>\s*<span class="rpfval"><b class="tMono">512\.3<\/b>/)
+  assert.match(html, /pwCarbon<\/span>\s*<span class="rpfval"><b class="tMono">20\.0<\/b><span class="rpfunit">kg CO₂/)
+  const rows = s.window.EKO_RX.workbookSheets({ data: s.site, lang: 'en', state: {}, t: k => k }, doc)[0].rows.map(r => r.slice(0, 3).join(' | '))
+  assert.ok(rows.includes('kEnergyToday | 512.3 | kWh'), rows.join('\n')); assert.ok(rows.includes('pwCarbon | 20 | kg CO₂'))
+})
+
+test('other projects: Energy performance keeps carbon month to date and ignores the daily energy point', () => {
+  const s = studio(); s.push(noHistory({ daily_energy: 512.3 }))
+  const f = ep(s)
+  assert.equal(f['derived.co2WindowKg'], undefined); assert.ok('derived.co2MtdT' in f)
+  assert.equal(f['metrics.energyTodayMwh'].value, null)
+})
