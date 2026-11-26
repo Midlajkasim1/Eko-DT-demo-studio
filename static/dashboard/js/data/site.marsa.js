@@ -523,7 +523,7 @@ window.EKO_DATA.marsa = {
     "autonomyDays": null, "refillFrequency": null, "refillFrequencyUnit": "",
     "sparkToday": [],
     "lastRefillEn": null, "refillsMonth": null, "supplyEn": null, "supplyAr": null,
-    "leak": { "active": null, "nightsCollected": null, "nightsNeeded": null },
+    "leak": { "active": null, "events30Days": null, "nightsCollected": null, "nightsNeeded": null },
     "meter": { "id": null, "uptimePct": null, "targetPct": null, "intervalsGot": null, "intervalsTotal": null,
                "resetsMonth": null, "resetDateEn": null, "lastReadingEn": null, "signalEn": null, "signalAr": null },
     "alarms": []

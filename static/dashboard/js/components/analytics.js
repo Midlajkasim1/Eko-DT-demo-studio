@@ -333,12 +333,11 @@ window.EKO_A = (function(){
         sum[i2] += p.val;
         n[i2] += 1;
       });
-      const u = (pmus||[]).find(x => x.id === id);
       const gi = ids.indexOf(id);
       const hourly = !(range === '7d' || range === '30d' || range === '6M' || range === '1Y');
       return {
         id,
-        n: u ? (u.db ? id+' · '+u.db : id) : id,
+        n: id,
         c: hues[(gi >= 0 ? gi : pi) % hues.length],
         vals: keys.map((_, i2) => n[i2] ? (hourly ? sum[i2]/n[i2] : sum[i2]) : null)
       };
@@ -567,12 +566,7 @@ window.EKO_A = (function(){
     if(evSeg.length > 1) evSegs.push(evSeg.join(' '));
     const evDot = evSeries.vals.length === 1 && evSeries.vals[0] != null
       ? `50,${(100 - evSeries.vals[0] / evSeries.yMax * 100).toFixed(2)}` : '';
-    const evCap = pmuSel.length
-      ? pmuSel.map(id => {
-          const u = pmus.find(x => x.id === id);
-          return u ? (u.db ? u.id + ' · ' + u.db : u.id) : id;
-        }).join('  ·  ')
-      : E.t('showingAllDP');
+    const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
     const evidence = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
         <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
@@ -706,7 +700,6 @@ window.EKO_A = (function(){
   function waterPage(E){
     const d = E.data.water || {};
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
-    const dash = esc(E.t('emptyDash'));
     const todayVal = d.todayM3, avgVal = d.avgDrawM3Day;
     // History is bucketed in the FIN point's local time. UTC formatting preserves the bucket's clock hour.
     const lastReading = d.latestReadingHour == null ? null : new Intl.DateTimeFormat(E.lang === 'ar' ? 'ar-AE' : 'en-GB', {
@@ -717,10 +710,10 @@ window.EKO_A = (function(){
       : E.t('capMainMeters',{time:E.data.basis.asOf});
     const tankFill = d.tankFillPct;
     const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal > 0 ? d.tankVolumeM3 / avgVal : null);
-    const hero = (lbl, val, u, cap, chart) =>
-      `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
+    const hero = (lbl, val, u, cap, chart, statusTone) =>
+      `<div class="pwtile${statusTone ? ' wtstatus' : ''}"${statusTone ? ` data-tone="${statusTone}"` : ''}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(u)}</span></div>
-        <span class="ovkcap">${esc(cap)}</span>${chart||''}</div>`;
+        ${cap ? `<span class="ovkcap">${esc(cap)}</span>` : ''}${chart||''}</div>`;
     const sp = Array.isArray(d.sparkToday) ? d.sparkToday : [];
     const spark = sp.length > 1 ? (() => {
       const mxs = Math.max.apply(null, sp.map(v => Number(v)||0))*1.15 || 1;
@@ -732,7 +725,16 @@ window.EKO_A = (function(){
       ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
       ${hero(E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
       ${hero(E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
-      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyFin'))}</div>`;
+      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
+    const leakActive = d.leak?.active;
+    const leakEvents = d.leak?.events30Days;
+    const leakStatus = leakActive == null ? '--' : E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear');
+    const details = `<div class="pwhero">
+      ${hero(E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
+      ${hero(E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
+      ${hero(E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
+      ${hero(E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
+      ${hero(E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
     /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
@@ -775,35 +777,12 @@ window.EKO_A = (function(){
         <div class="chx39" style="grid-template-columns:repeat(${Math.max(n,1)},minmax(0,1fr))">${(n?xLive:['']).map(t2=>`<span>${esc(t2||'')}</span>`).join('')}</div>
         </div></div>
       <span class="ovkcap">${esc(d.historyHourly ? E.t('wtDailyFootHourly') : E.t('wtDailyFoot',{m:d.meter && d.meter.id ? d.meter.id : '--'}))}</span></article>`;
-    const dl = (k,v,extra) => `<div class="aprow"><dt>${esc(k)}</dt><dd>${v}${extra||''}</dd></div>`;
-    const reading = (value, unit) => value == null ? dash : esc([nd(value), unit].filter(Boolean).join(' '));
-    const tank = widget(E, E.t('wtTankSupply'), '',
-      dl(E.t('wtCap'), reading(d.tankCapacityM3, 'm³'))
-      + dl(E.t('wtVol'), reading(d.tankVolumeM3, 'm³'))
-      + dl(E.t('wtThresh'), dash)
-      + dl(E.t('wtLastRefill'), dash)
-      + dl(E.t('wtRefills'), dash)
-      + (d.refillFrequency != null ? dl(E.t('wtRefillFrequency'), reading(d.refillFrequency, d.refillFrequencyUnit)) : '')
-      + dl(E.t('wtSupply'), dash));
-    const leakActive = d.leak?.active;
-    const leak = widget(E, E.t('wtLeak'), '',
-      dl(E.t('wtLeakStatus'), leakActive == null ? dash : esc(E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear')))
-      + dl(E.t('wtLeakEvents'), dash)
-      + dl(E.t('wtMnf'), dash),
-      E.t('wtLeakFoot'));
-    const meter = widget(E, E.t('wtMeter'), dash,
-      dl(E.t('wtUptime'), dash)
-      + dl(E.t('wtIntervals'), dash)
-      + dl(E.t('wtResets'), dash)
-      + dl(E.t('wtLastReading'), lastReading == null ? dash : esc(lastReading))
-      + dl(E.t('wtSignal'), dash),
-      E.t('wtMeterFoot'));
     return `<div class="pwarea" data-pg="water">
       <div class="pwheadrow"><div><span class="alcardt pgtitle">${esc(E.t('wtHdrT'))}</span>
         <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div></div>
-      ${heroes}
+      ${heroes}${details}
       <div class="wtgrid">
-        <div class="col gap10">${daily}<div class="wt3grid">${tank}${leak}${meter}</div></div>
+        <div class="col gap10">${daily}</div>
         ${utilAlarmCard(E,'waterAlarmsT',[],'waterAlarmsFoot')}
       </div></div>`;
   }
