@@ -144,6 +144,27 @@ window.EKO_R = (function(){
   const co2Of = (E, kwh) => { const kg = mul(kwh, E.data.basis.co2KgPerKwh);
     return kg != null && Math.abs(kg) < 1000 ? { value:kg, unit:'kg CO₂' } : { value:kg == null ? null : kg / 1000, unit:'t CO₂' }; };
 
+  /* ADNOC: Energy Cost = the four waste points' daily Saving (data-map.js energyLanding.savingDays) over the REPORT's window
+     × EKO_SAVING.RATE, the client's rule; never the live COST_IMP points, never the dashboard's selected period.
+     today / last hours = today; days N = the last N days; week = Monday to today; month = the 1st to today; prevMonth = that
+     calendar month. No Saving history: kwh and cost are null (a dash). */
+  function savingFor(E, per){
+    const sd = E.data.energyLanding && E.data.energyLanding.savingDays, sv = window.EKO_SAVING;
+    if(!sd || !sv) return { kwh:null, cost:null };
+    const d = (y, m, day) => new Date(Date.UTC(y, m, day)).toISOString().slice(0, 10);
+    const y = +sd.today.slice(0, 4), m = +sd.today.slice(5, 7) - 1, day = +sd.today.slice(8, 10);
+    const dow = (new Date(Date.UTC(y, m, day)).getUTCDay() + 6) % 7;   /* Monday = 0 */
+    const r = per.kind === 'month' ? sv.range('month1', sd.today)
+      : per.kind === 'prevMonth' ? { from:d(y, m - 1, 1), to:d(y, m, 0) }
+      : per.kind === 'week' ? { from:d(y, m, day - dow), to:sd.today }
+      : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:sd.today }
+      : sv.range('day', sd.today);
+    return sv.total(sd, r);
+  }
+  const SAVING_LBL = { today:'rpF.energyCostToday', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
+  const savingCostFig = (E, per, labelKey) => ({ win:'fixed', value:savingFor(E, per).cost, unit:cur(E), d:1, labelKey:labelKey || SAVING_LBL[per.kind] || 'rpF.energyCostToday',
+    sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:per.labelKey, windowParams:per.params || {} }) });
+
   const FIG = {
     'metrics.energyTodayMwh': (E, per) => { const en = energyFor(E, per);
       return { win:en.win, value:en.kwh, unit:'kWh', d:1, labelKey:ENERGY_LBL[en.lbl][0], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, en.basis)) }; },
@@ -169,15 +190,15 @@ window.EKO_R = (function(){
     'power.contractedKw':     E => ({ win:'fixed', value:E.data.metrics.contractedKw, unit:'kW', d:0, labelKey:'rpF.contracted', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:'rpWin.contract', windowParams:{} }) }),
     /* derived: tariff */
     /* from the kWh, not energyTodayMwh: that one is truncated to 0.1 MWh and would drop up to 99 kWh from the cost */
-    'derived.energyCostTodayAed': (E, per) => { const en = energyFor(E, per), v = mul(en.kwh, E.data.basis.aedPerKwh);
+    'derived.energyCostTodayAed': (E, per) => { if(window.EKO_ADNOC) return savingCostFig(E, per); const en = energyFor(E, per), v = mul(en.kwh, E.data.basis.aedPerKwh);
       return { win:en.win, value:v, unit:cur(E), d:1, labelKey:ENERGY_LBL[en.lbl][1], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, en.basis)) }; },
-    'derived.energyCostMtdAed':   E => { const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.aedPerKwh);
+    'derived.energyCostMtdAed':   E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'month' }), 'rpF.energyCostMtd'); const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.energyCostMtd', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
-    'derived.energyCostPrevMonthAed': E => { const v = mul(E.data.power.prevMonthKwh, E.data.basis.aedPerKwh);
+    'derived.energyCostPrevMonthAed': E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'prevMonth' }), 'rpF.energyCostPrev'); const v = mul(E.data.power.prevMonthKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.energyCostPrev', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff', from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} }) }; },
     'derived.avoidableAedMo':     E => { const v = mul(E.data.metrics.avoidableKwhMo, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.avoidableMo', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
-    'derived.wasteAedMtd':        E => { const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
+    'derived.wasteAedMtd':        E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'month' }), 'rpF.wasteMtd'); const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.wasteMtd', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
     /* derived: emission */
     'derived.co2TodayT':          (E, per) => {
@@ -423,6 +444,12 @@ window.EKO_R = (function(){
     const shown = new Set();
     sections.forEach(s => s.widgets.forEach(w => (w.figures || []).forEach(f => shown.add(f.id))));
     Object.keys(figures).forEach(id => { if(!shown.has(id)) delete figures[id]; });
+    /* TEMPORARY (ADNOC report debugging): which mapped inputs reached the report and the values it printed. Key names
+       and numbers only: no point ids, addresses or credentials. */
+    if(window.EKO_ADNOC && window.console){ const pw = (window.DashboardData || {}).power || {}, his = Object.keys(pw.power_history || {}), sd = (E.data.energyLanding || {}).savingDays;
+      console.info('[EKO report]', tpl.id, per.kind, { powerFactorMapped:'power_factor' in pw, powerFactorLive:pw.power_factor, powerFactorShown:figures['metrics.pfNow'] ? figures['metrics.pfNow'].value : 'not in report',
+        savingHistory:his.filter(k => /^energy_loss_.*_his$/.test(k)), savingDays:sd ? Object.keys(sd.days).length : 0, savingToday:sd ? sd.today : null,
+        energyCostShown:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + '=' + figures[k].value).join(', ') || 'not in report' }); }
     const now = new Date();
     const b = E.data.basis;
     const provisional = [];
