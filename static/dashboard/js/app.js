@@ -183,6 +183,7 @@
       modelFs:false,   /* D94: the full-screen model mode of the stacked shell */
       bvaRange:'today',   /* D96: baseline-versus-actual window */
       pwTrendRange:'today',
+      ewPeriod:'day', ewFrom:'', ewTo:'',   /* Energy Waste & Cost period (widgets.js energyModPanel) */
       pwBoard:null,
       wtTrendRange:'today', gsTrendRange:'today',
       anomRange:'24h',
@@ -1525,6 +1526,8 @@
     nfPage(){ E.go('notifications', 'overview', null); },
     bvaRange(el){ E.set({ bvaRange: el.dataset.v }); },
     pwTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ pwTrendRange: el.dataset.v }); },
+    ewPeriod(el){ E.set({ ewPeriod: el.dataset.v }); },
+    ewDate(el){ E.set(el.dataset.f === 'from' ? { ewFrom: el.value } : { ewTo: el.value }); },
     wtTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ wtTrendRange: el.dataset.v }); },
     gsTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ gsTrendRange: el.dataset.v }); },
     pwBoard(el){

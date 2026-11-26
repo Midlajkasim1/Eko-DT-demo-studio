@@ -571,9 +571,25 @@ window.EKO_C = (function(){
     const rank = ranked.length ? ranked : d.kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
     const totAed = d.wasteTotalAed != null ? d.wasteTotalAed : (d.wasteTotalKwh != null && b.aedPerKwh != null ? d.wasteTotalKwh * b.aedPerKwh : null);
+    /* ADNOC (data-map.js savingDays): Energy Waste and Energy Cost for a chosen period, from the waste points' daily Saving
+       history; cost = Saving kWh × EKO_SAVING.RATE, never the live cost points. Without that history the totals stay live. */
+    const sd = d.savingDays, sv = window.EKO_SAVING;
+    let totals = `<div class="row gap8"><span class="ewrtot tMonoS">${fmt(d.wasteTotalKwh,1)} kWh</span>
+        ${money ? `<span class="ewrtot tMonoS">${fmt(totAed,1)}${totAed == null ? '' : ' ' + esc(cur)}</span>` : ''}</div>`;
+    if (sd && sv) {
+      const per = E.state.ewPeriod || 'day', from = E.state.ewFrom || '', to = E.state.ewTo || '';
+      const r = sv.range(per, sd.today, from, to), t = r ? sv.total(sd, r) : null;
+      const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
+      const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}" max="${esc(sd.today)}"></label>`;
+      const block = (lbl, val, unit) => `<div class="col"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${fmt(val,1)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
+      totals = `<span class="row segbox">${seg('ewPer.day','day')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
+        ${per === 'custom' ? `<div class="row gap8">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
+        ${per === 'custom' && from && to && !r ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}
+        <div class="row gap8">${block('ewWaste', t && t.kwh, 'kWh')}${money ? block('ewCost', t && t.cost, cur) : ''}</div>
+        ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
+    }
     const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('ewrT'))}</span></div>
-      <div class="row gap8"><span class="ewrtot tMonoS">${fmt(d.wasteTotalKwh,1)} kWh</span>
-        ${money ? `<span class="ewrtot tMonoS">${fmt(totAed,1)}${totAed == null ? '' : ' ' + esc(cur)}</span>` : ''}</div>
+      ${totals}
       ${d.kpis.map(k => {
         const risk = k.sharePct != null && isFinite(k.sharePct) ? Math.min(100, Math.max(0, k.sharePct)) : 0;
         return `<div class="ewrrow">

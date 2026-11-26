@@ -8,6 +8,35 @@
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
   function current() { return instance === window.__ekoDataMapInstance; }
 
+  /* Energy Waste and Energy Cost by period (ADNOC; widgets.js energyModPanel). `days` is energyLanding.savingDays:
+     'YYYY-MM-DD' (site calendar) → { kwh: the waste points' daily Saving summed, n: how many points reported that day }.
+     Day = today; 1 Month = the 1st of this month to today; 6 Months = the 1st of the month five months back to today
+     (six calendar months, the reach of the backend's history query); Custom = both dates, inclusive. */
+  window.EKO_SAVING = {
+    RATE: 0.3,   /* client-confirmed: Energy Cost = Saving kWh × 0.3 */
+    range: function (period, today, from, to) {
+      var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1;
+      var first = function (back) { return new Date(Date.UTC(y, m - back, 1)).toISOString().slice(0, 10); };
+      if (period === 'month1') return { from: first(0), to: today };
+      if (period === 'month6') return { from: first(5), to: today };
+      if (period === 'custom') return /^\d{4}-\d{2}-\d{2}$/.test(from || '') && /^\d{4}-\d{2}-\d{2}$/.test(to || '') && from <= to ? { from: from, to: to } : null;
+      return { from: today, to: today };
+    },
+    /* kwh/cost are null when no day in the range has a reading (never 0); `complete` counts days every point reported */
+    total: function (sd, r) {
+      var to = r.to > sd.today ? sd.today : r.to;   /* days after today have no reading yet */
+      var days = to < r.from ? 0 : Math.round((Date.parse(to) - Date.parse(r.from)) / 864e5) + 1;
+      var kwh = 0, withData = 0, complete = 0;
+      Object.keys(sd.days).forEach(function (d) {
+        if (d < r.from || d > to) return;
+        kwh += sd.days[d].kwh; withData++;
+        if (sd.days[d].n === sd.points) complete++;
+      });
+      kwh = withData ? Math.round(kwh * 10) / 10 : null;
+      return { kwh: kwh, cost: kwh == null ? null : Math.round(kwh * this.RATE * 10) / 10, days: days, withData: withData, complete: complete };
+    }
+  };
+
   /* The open project's site (DashboardOverlay.tsx injects it from the saved settings) */
   function siteInfo() {
     return (window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.site) || null;
@@ -1056,6 +1085,27 @@
       var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
       m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
         ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
+      /* Saving for Energy Waste and Energy Cost by period: the four waste points' daily (24 h) history (<key>_his; ADNOC asks
+         for it, finSettings.ts toBackendSettings). Each point counts once a day, its last reading of that day (a daily value
+         FIN collected more than once is not added twice); the points are then summed per day. No history: no savingDays. */
+      var savingHis = ['energy_loss_idle', 'energy_loss_hvac', 'energy_loss_pf', 'energy_loss_imbalance']
+        .map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
+      var ymdOf = function (pt) { return pt.y + '-' + String(pt.m + 1).padStart(2, '0') + '-' + String(pt.d).padStart(2, '0'); };
+      if (el) {
+        var savingDays = null;
+        if (savingHis.length) {
+          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {} };
+          savingHis.forEach(function (k) {
+            var last = {};
+            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; });   /* sorted by time: the day's last reading wins */
+            Object.keys(last).forEach(function (d) {
+              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0 });
+              day.kwh += last[d]; day.n++;
+            });
+          });
+        }
+        el.savingDays = savingDays;
+      }
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
       var energyRow = summaryRow(site, "energy");

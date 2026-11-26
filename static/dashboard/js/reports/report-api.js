@@ -154,7 +154,8 @@ window.EKO_R = (function(){
     /* in kW, as the Dashboard shows it: a 42 kW site in MW at one decimal would print 0.0 (the id keeps stored documents valid) */
     'metrics.loadNowMw':      E => ({ win:'fixed', value:pick(num(E.data.metrics.loadNowKw), num(E.data.metrics.loadNowMw) == null ? null : num(E.data.metrics.loadNowMw) * 1000), unit:'kW', d:1, labelKey:'kLoadNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'metrics.peakTodayMw':    E => ({ win:'today', value:E.data.metrics.peakTodayKw != null ? E.data.metrics.peakTodayKw : (E.data.metrics.peakTodayMw != null ? E.data.metrics.peakTodayMw * 1000 : null), unit:'kW', d:1, labelKey:'pwPeak', sources:['pmu'], basis:basisFor(E, { sources:['pmu'], averagingKey:E.data.basis.averagingKey }) }),
-    'metrics.pfNow':          E => ({ win:'fixed', value:E.data.metrics.pfNow, unit:'', d:1, labelKey:'kPfNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
+    /* the latest reading of the Power factor mapping (data-map.js puts it on the Energy page's pf KPI), as FIN gives it; two decimals as that page shows */
+    'metrics.pfNow':          E => ({ win:'fixed', value:pick(num(E.data.metrics.pfNow), num(((E.data.energyLanding.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal)), unit:'', d:2, labelKey:'kPfNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'energy.currentKw':       E => ({ win:'fixed', value:E.data.energyLanding.currentKw, unit:'kW', d:1, labelKey:'pwCurrentCons', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'energy.baselineKw':      E => ({ win:'fixed', value:E.data.energyLanding.baselineKw, unit:'kW', d:1, labelKey:'rpF.baseline', sources:['model.opt'], basis:basisFor(E, { sources:['model.opt'], windowKey:'rpWin.baseline', windowParams:{} }) }),
     'energy.mtdKwh':          E => ({ win:'fixed', value:E.data.energyLanding.mtdKwh, unit:'kWh', d:1, labelKey:'pwMtd', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, mtd(E))) }),
@@ -193,7 +194,8 @@ window.EKO_R = (function(){
     /* the history total; else the live total_water reading the Site summary shows (metrics.waterTodayM3) */
     'water.todayM3':      E => ({ win:'today', value:pick(num(E.data.water.todayM3), num(E.data.metrics.waterTodayM3)), unit:'m³', d:1, labelKey:'kWaterToday', sources:['meter.W-01'], basis:basisFor(E, { sources:['meter.W-01'] }) }),
     'water.tankVolumeM3': E => ({ win:'fixed', value:E.data.water.tankVolumeM3, unit:'m³', d:1, labelKey:'rpF.tankVolume', sources:['bms'], basis:basisFor(E, Object.assign({ sources:['bms'] }, at(E))) }),
-    'derived.waterAutonomyDays': E => { const w = E.data.water; const v = div(w.tankVolumeM3, w.avgDrawM3Day);   /* the data layer fills avgDrawM3Day (static/js/data-map.js) */
+    /* the Days of autonomy point when it is mapped (water_autonomy_days); else tank volume over the average daily draw */
+    'derived.waterAutonomyDays': E => { const w = E.data.water; const v = pick(num(w.autonomyDays), div(w.tankVolumeM3, w.avgDrawM3Day));   /* the data layer fills avgDrawM3Day (static/js/data-map.js) */
       return { win:'fixed', value:v, unit:'d', d:1, labelKey:'rpF.autonomy', sources:['bms','meter.W-01'], basis:basisFor(E, Object.assign({ sources:['bms','meter.W-01'], formulaKey:'rpFx.volumeOverDraw' }, at(E))) }; },
     'water.meterUptimePct': E => ({ win:'fixed', value:E.data.water.meter.uptimePct, unit:'%', d:1, labelKey:'rpF.meterUptime', sources:['meter.W-01'], basis:basisFor(E, { sources:['meter.W-01'], from:null, windowKey:'rpWin.lastD', windowParams:{ n:30 } }) }),
     'gas.todayM3':        E => ({ win:'today', value:E.data.gas.todayM3, unit:'m³', d:1, labelKey:'kGasToday', sources:['meter.G-01'], basis:basisFor(E, { sources:['meter.G-01'] }) }),
@@ -238,7 +240,7 @@ window.EKO_R = (function(){
     'metrics.comfortIndex': { fin:['comfort_compliance'] }, 'spaces.comfortPct': { fin:['comfort_compliance'] }, 'metrics.iaq': { fin:['iaq_index'] },
     'metrics.loadNowMw': { fin:['hourly_energy', 'current_month'] }, 'energy.currentKw': { fin:['hourly_energy', 'current_month'] },
     'metrics.peakTodayMw': { fin:['peak_demand', 'Peak_Demand_his'] }, 'energy.performancePct': { fin:['energy_performance'] },
-    'metrics.pfNow': { fin:[] }, 'water.tankVolumeM3': { fin:[] }, 'derived.waterAutonomyDays': { fin:[] }, 'water.meterUptimePct': { fin:[] },
+    'metrics.pfNow': { fin:['power_factor'] }, 'water.tankVolumeM3': { fin:['water_tank_fill', 'water_tank_capacity'] }, 'derived.waterAutonomyDays': { fin:['water_autonomy_days'] }, 'water.meterUptimePct': { fin:[] },
     'water.todayM3': { fin:WA }, 'metrics.waterTodayM3': { fin:WA },
     'gas.todayM3': { fin:GA }, 'gas.mtdM3': { fin:GA }, 'gas.avg7M3': { fin:GA }, 'metrics.gasTodayM3': { fin:GA }, 'derived.gasCostMtdAed': { fin:GA, rate:'gasTariff' }
   };

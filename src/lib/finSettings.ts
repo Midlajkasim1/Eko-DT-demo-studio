@@ -381,6 +381,9 @@ export function finExportMappings(cfg: JsonObject, settings: ProjectApiSettings 
   }
 }
 
+/** The Energy Waste points (Data Mapping › Energy: idle, HVAC, power factor, load imbalance waste); ADNOC's daily Saving history */
+const SAVING_KEYS = ['energy_loss_idle', 'energy_loss_hvac', 'energy_loss_pf', 'energy_loss_imbalance']
+
 /** The part of apiSettings the backend uses to pick a project's FIN configuration.
  *  An allow-list on purpose: the weather key and dashboard layout stay in the browser. */
 export function toBackendSettings(settings: ProjectApiSettings | undefined): ProjectApiSettings {
@@ -399,10 +402,14 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (energyRef && !historyRef) {
     out.finEndpoints = { ...(out.finEndpoints || {}), Hourly_Energy_Consumption_his: historyExpression(energyRef) }
   }
-  // ADNOC's reports total CO₂ today from the Carbon point's history (data-map.js co2TodayKg); the mapping itself is unchanged
-  const carbonRef = pointRefOf(out.finLivePoints?.carbon || '')
-  if (s.dashboardSampleData === 'adnoc' && carbonRef && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) {
-    out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbonRef) }
+  // ADNOC reads the history of points it maps as live (the mapping itself is unchanged): Carbon for the reports' CO₂ today
+  // (data-map.js co2TodayKg), and the four waste points' daily Saving for Energy Waste and Energy Cost by period (savingDays)
+  if (s.dashboardSampleData === 'adnoc') {
+    const wanted: [string, string][] = [['carbon', 'Carbon_Emissions_his'], ...SAVING_KEYS.map(k => [k, `${k}_his`] as [string, string])]
+    for (const [liveKey, hisKey] of wanted) {
+      const ref = pointRefOf(out.finLivePoints?.[liveKey] || '')
+      if (ref && !pointRefOf(out.finEndpoints?.[hisKey] || '')) out.finEndpoints = { ...(out.finEndpoints || {}), [hisKey]: historyExpression(ref) }
+    }
   }
   // Boards and meters name their own FIN points. The backend only polls history that is in these maps.
   const polled = pointsWithBoards({ ...s, finLivePoints: out.finLivePoints, finEndpoints: out.finEndpoints })
