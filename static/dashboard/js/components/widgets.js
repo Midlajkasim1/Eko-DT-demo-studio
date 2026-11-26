@@ -24,6 +24,17 @@ window.EKO_C = (function(){
     if(!isFinite(t)) return '--';
     return t.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   };
+  function chartScale(min, max, height = 100) {
+    const low = Math.min(0, min);
+    const high = Math.max(0, max) || (low === 0 ? 1 : 0);
+    const span = high - low;
+    const y = value => (high - value) / span * height;
+    const ticks = count => Array.from({ length: count }, (_, i) => {
+      const value = high - i / (count - 1) * span;
+      return Math.abs(value) >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+    });
+    return { y, zero: y(0), ticks };
+  }
 
   /* ------------------------------- icon set ------------------------------- */
   const IC = {
@@ -720,15 +731,17 @@ window.EKO_C = (function(){
     /* Today's sample page reads the board snapshot in kW. Other ranges stay on the metered kWh series. */
     const simKw = simPower && tr === 'today' && Array.isArray(p.boards) && p.boards.length && p.boards.every(x => Array.isArray(x));
     if (simKw) boards = p.boards.map(x => [x[0], x[1] == null ? null : Number(x[1])]);
-    const totKwh = boards.reduce((a,x)=>a+Math.max(0, Number(x[1])||0),0);
-    const dbEmpty = boards.every(x => x[1] == null || Number(x[1]) === 0);
+    const totKwh = boards.reduce((a,x)=>a+(Number(x[1])||0),0);
+    const magnitude = boards.reduce((a,x)=>a+Math.abs(Number(x[1])||0),0);
+    const hasNegative = boards.some(x => Number(x[1]) < 0);
+    const dbEmpty = boards.every(x => x[1] == null);
     const hues = p.zoneHues && p.zoneHues.length ? p.zoneHues : ['#4EA3E8','#F0A93B','#45C79A','#E48FC4','#A78BFA','#E06C75'];
     const dbWhen = E.t('pwDbWhen.'+tr);
     const dbTot = dbEmpty ? '--' : fmt(totKwh, 1);
     const C2 = 2*Math.PI*58;
     let cum = 0;
     const dsegs = boards.map((x,i2)=>{
-      const f = totKwh > 0 ? Math.max(0, Number(x[1])||0)/totKwh : 0;
+      const f = magnitude ? Math.abs(Number(x[1])||0)/magnitude : 0;
       const s2 = { c: hues[i2] || '#94A3B8',
         dash: `${(f*C2).toFixed(2)} ${(C2-f*C2).toFixed(2)}`, off: (-cum*C2).toFixed(2) };
       const aMid = (cum + f/2)*2*Math.PI - Math.PI/2;
@@ -738,23 +751,24 @@ window.EKO_C = (function(){
       cum += f;
       return s2;
     });
-    const shareCap = simKw ? E.t('pwDbShareMw', { mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbShareCap', { when: dbWhen, v: dbTot });
+    const shareCap = hasNegative ? E.t('pwDbShareMagnitude', { when: dbWhen, v: fmt(magnitude, 1), u: simKw ? 'kW' : 'kWh' })
+      : simKw ? E.t('pwDbShareMw', { mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbShareCap', { when: dbWhen, v: dbTot });
     const dbSub = simKw ? E.t('pwDbSubMw', { n: boards.length, mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbSub', { n: boards.length, v: dbTot, when: dbWhen });
     const share = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('pwDbShare'))}</span>
         <span class="alcardm">${esc(shareCap)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dnwrap"><svg viewBox="0 0 160 160" aria-hidden="true">
         ${dsegs.map(s2=>`<circle cx="80" cy="80" r="58" fill="none" stroke="${s2.c}" stroke-width="30" stroke-dasharray="${s2.dash}" stroke-dashoffset="${s2.off}" transform="rotate(-90 80 80)"/>`).join('')}</svg>
-        ${dbEmpty ? '' : dsegs.map(s2=>`<span class="dnlbl" style="left:${s2.lx}%;top:${s2.ly}%">${s2.pct}%</span>`).join('')}</div>
+        ${magnitude ? dsegs.filter(s2 => s2.pct).map(s2=>`<span class="dnlbl" style="left:${s2.lx}%;top:${s2.ly}%">${s2.pct}%</span>`).join('') : ''}</div>
       <div class="dnleg">${boards.map((x,i2)=>`<span class="dnlegit"><i style="background:${hues[i2]}"></i>${esc(x[0])}</span>`).join('')}</div></article>`;
-    const totalMax = Math.max(0, ...boards.map(x=>Math.max(0, Number(x[1])||0)));
+    const totalMax = Math.max(0, ...boards.map(x=>Math.abs(Number(x[1])||0)));
     const db = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('pwDb'))}</span>
         <span class="alcardm">${esc(dbSub)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dblist grow">${boards.map((x,i2) =>
         `<button class="dbrow" data-act="pwBoard" data-i="${i2}" data-on="${String(E.state.pwBoard)===String(i2)}"><span class="dbid">${esc(x[0])}</span>
-          <span class="dbbar"><span style="width:${totalMax?((Math.max(0, Number(x[1])||0)/totalMax*100).toFixed(1)):0}%;background:${hues[i2]}"></span></span>
-          <span class="dbkw">${x[1]==null||(dbEmpty&&Number(x[1])===0)?'--':(fmt(Number(x[1]), simKw ? 0 : 1)+(simKw ? ' kW' : ' kWh'))}</span>${icon('chevR',12)}</button>`).join('')}</div></article>`;
+          <span class="dbbar"><span style="width:${totalMax?((Math.abs(Number(x[1])||0)/totalMax*100).toFixed(1)):0}%;background:${hues[i2]}"></span></span>
+          <span class="dbkw">${x[1]==null?'--':(fmt(Number(x[1]), simKw ? 0 : 1)+(simKw ? ' kW' : ' kWh'))}</span>${icon('chevR',12)}</button>`).join('')}</div></article>`;
     /* no board mapped for this project: say so, never an empty donut or 0 kWh rows */
     const noBoards = titleKey => `<article class="pwwidget"><div class="pwwh"><span class="alcardt">${esc(E.t(titleKey))}</span></div><p class="alempty" data-testid="pw-boards-unset">${esc(E.t('pwDbNotConfigured'))}</p></article>`;
     let zh = (zhAll[tr] && zhAll[tr][0]) ? zhAll[tr] : [[]];
@@ -766,12 +780,18 @@ window.EKO_C = (function(){
       zhNames = [boardNames[boardIdx]];
     }
     const hours = (zh[0] && zh[0].length) || 0;
-    let stackMax = 0;
+    let stackMin = 0, stackMax = 0;
     for(let h2=0;h2<hours;h2++){
-      let s = 0; zh.forEach(z => { s += Number(z[h2]) || 0; });
-      if(s > stackMax) stackMax = s;
+      let above = 0, below = 0;
+      zh.forEach(z => {
+        const value = Number(z[h2]) || 0;
+        above += Math.max(0, value);
+        below += Math.min(0, value);
+      });
+      stackMax = Math.max(stackMax, above);
+      stackMin = Math.min(stackMin, below);
     }
-    const YMAX = Math.max(stackMax, 1);
+    const trendScale = chartScale(stackMin, stackMax);
     const step = hours ? 100/hours : 100, bw = step*0.6;
     const xLabels = (p.trendX && p.trendX[tr] && p.trendX[tr].length)
       ? p.trendX[tr]
@@ -785,18 +805,25 @@ window.EKO_C = (function(){
       `<span class="chhit39" data-chtip="${chtipAttr({ t: label, u: unit, rows })}"></span>`;
     let bars = '', hits = '';
     for(let h2=0;h2<hours;h2++){
-      let y0 = 100;
+      let above = 0, below = 0;
       const rows = [];
       zh.forEach((z,zi) => {
-        const val = Number(z[h2])||0;
-        const bh = val/YMAX*100; y0 -= bh;
-        bars += `<rect x="${(h2*step+step*0.2).toFixed(2)}" y="${y0.toFixed(2)}" width="${bw.toFixed(2)}" height="${Math.max(0,bh).toFixed(2)}" fill="${zhHues[zi]}"${zi===zh.length-1?' rx="0.6"':''}/>`;
+        const val = z[h2] == null ? null : Number(z[h2]);
+        if (val != null && Number.isFinite(val)) {
+          const start = val < 0 ? below : above;
+          const end = start + val;
+          if (val < 0) below = end;
+          else above = end;
+          const y = trendScale.y(Math.max(start, end));
+          const height = Math.abs(trendScale.y(end) - trendScale.y(start));
+          bars += `<rect x="${(h2*step+step*0.2).toFixed(2)}" y="${y.toFixed(2)}" width="${bw.toFixed(2)}" height="${height.toFixed(2)}" fill="${zhHues[zi]}"${zi===zh.length-1?' rx="0.6"':''}/>`;
+        }
         rows.push({ c: zhHues[zi], n: zoneName(zi), v: nv(val) });
       });
       hits += hitCell(xLabels[h2] || '', 'kWh', rows);
     }
     const grid39 = [0,25,50,75,100].map(y=>`<line x1="0" x2="100" y1="${y}" y2="${y}" stroke="var(--bd1)" stroke-width="1"${y===100?'':' stroke-dasharray="2 3"'} vector-effect="non-scaling-stroke"/>`).join('');
-    const yTicks = [YMAX, YMAX*0.75, YMAX*0.5, YMAX*0.25, 0].map(v => v >= 10 ? Math.round(v) : (Math.round(v*10)/10));
+    const yTicks = trendScale.ticks(5);
     const seg = (k,v) => `<button class="seg" data-on="${tr===v}" data-act="pwTrendRange" data-v="${v}">${esc(E.t(k))}</button>`;
     const xAxis = n => {
       const cols = Math.max(n, xLabels.length, 1);
@@ -816,7 +843,7 @@ window.EKO_C = (function(){
         <span class="row segbox msA">${seg('rangeHourly','hourly')}${seg('rangeToday','today')}${seg('rangeWeekly','weekly')}${seg('rangeMonthly','monthly')}</span>${window.EKO_A.chrome(E)}</div>
       <div class="ch39"><div class="chy39">${yTicks.map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
-          <div class="chplot39"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${grid39}${bars}</svg>
+          <div class="chplot39"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${grid39}${bars}<line x1="0" x2="100" y1="${trendScale.zero}" y2="${trendScale.zero}" stroke="var(--bd2)" vector-effect="non-scaling-stroke"/></svg>
             ${hours ? `<div class="chhits39">${hits}</div>` : ''}</div>
           ${xAxis(hours)}</div></div>
       <div class="pwlegend">${zhNames.map((z,i2)=>`<span><i class="zdot" style="background:${zhHues[i2]}"></i>${esc(z)}</span>`).join('')}</div></article>`;
@@ -854,8 +881,10 @@ window.EKO_C = (function(){
       const nice = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
       return nice * mag;
     };
-    const PMAX = niceMax(Math.max(contract || 0, livePeak) * 1.15);
-    const pty = v => (100 - v/PMAX*100);
+    const peakMin = Math.min(0, contract ?? 0, ...peakVals);
+    const peakMax = Math.max(0, contract ?? 0, livePeak);
+    const peakScale = chartScale(peakMin < 0 ? -niceMax(-peakMin * 1.15) : 0, peakMax > 0 ? niceMax(peakMax * 1.15) : 0);
+    const pty = peakScale.y;
     const xAt = i2 => n3 ? ((i2 + 0.5) / n3 * 100) : 0;
     const pkSegs = [];
     let pkSeg = [];
@@ -873,7 +902,7 @@ window.EKO_C = (function(){
       const val = ps[i2] == null || !isFinite(Number(ps[i2])) ? '--' : nv(Number(ps[i2]));
       pkHits += hitCell(label, pkUnit, [{ c: '#4EA3E8', n: E.t('pwPeak'), v: val }]);
     }
-    const pTicks = [PMAX, PMAX*0.75, PMAX*0.5, PMAX*0.25, 0].map(v => v >= 10 ? Math.round(v) : (Math.round(v*10)/10));
+    const pTicks = peakScale.ticks(5);
     const peak = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('pwPeakTrend'))}</span>
         <span class="alcardm">${esc(pkCap)}</span>${window.EKO_A.chrome(E)}</div>
@@ -886,7 +915,8 @@ window.EKO_C = (function(){
             ${grid39}
             ${contract != null ? `<rect x="0" y="0" width="100" height="${Math.max(0,yC).toFixed(2)}" fill="rgba(214,69,69,0.12)"/>` : ''}
             ${peakVals.length ? `<line x1="0" x2="100" y1="${yA.toFixed(2)}" y2="${yA.toFixed(2)}" stroke="var(--chTx)" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}
-            ${pkSegs.map(seg => { const pts = seg.split(' '); const x0 = pts[0].split(',')[0]; const x1 = pts[pts.length-1].split(',')[0]; return `<polygon points="${x0},100 ${seg} ${x1},100" fill="url(#pwpkG)"/><polyline points="${seg}" fill="none" stroke="#4EA3E8" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join('')}
+            <line x1="0" x2="100" y1="${peakScale.zero}" y2="${peakScale.zero}" stroke="var(--bd2)" vector-effect="non-scaling-stroke"/>
+            ${pkSegs.map(seg => { const pts = seg.split(' '); const x0 = pts[0].split(',')[0]; const x1 = pts[pts.length-1].split(',')[0]; return `<polygon points="${x0},${peakScale.zero} ${seg} ${x1},${peakScale.zero}" fill="url(#pwpkG)"/><polyline points="${seg}" fill="none" stroke="#4EA3E8" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join('')}
             ${ps.map((v, i2) => v != null && isFinite(Number(v)) && (i2 === 0 || ps[i2 - 1] == null) && (i2 === n3 - 1 || ps[i2 + 1] == null)
               ? `<circle cx="${xAt(i2).toFixed(2)}" cy="${pty(Number(v)).toFixed(2)}" r="1.8" fill="#4EA3E8"/>` : '').join('')}
             </svg>
@@ -1942,7 +1972,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye,
+  return { esc, fmt, chartScale, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

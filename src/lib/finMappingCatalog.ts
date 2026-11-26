@@ -46,7 +46,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('comfort_compliance', OVERVIEW, 'Comfort', 'Overview, Spaces · %', ['thermalcomfortcompliance', 'comfortcompliance', 'comfortindex', 'comfort'], ['%']),
   live('kpi_comfort_compliance', SYSTEMS, 'Comfort energy status', 'Systems › HVAC', ['kpicomfortenergyindex', 'kpicomfortcompliance', 'comfortenergystatus'], undefined, 'Str'),
   live('iaq_index', OVERVIEW, 'IAQ', 'Overview, Spaces', ['iaqindex', 'iaq', 'indoorairquality']),
-  live('temp_deviation', SYSTEMS, 'Temperature deviation', 'Systems', ['tempdeviation', 'temperaturedeviation'], ['°C', 'K', '%']),
+  live('temp_deviation', SYSTEMS, 'Temperature deviation', 'Systems › HVAC', ['tempdeviation', 'temperaturedeviation', 'temperaturestabilityindex'], ['°C', 'K', '%']),
   live('kpi_temp_deviation', SYSTEMS, 'Temperature deviation status', 'Systems › HVAC', ['kpitemperaturestabilityindex', 'kpitempdeviation', 'kpitemperaturedeviation'], undefined, 'Str'),
   live('hourly_energy', ENERGY, 'Current consumption', 'Energy › Consumption, Overview · energy this hour, kWh',
     ['hourlyenergyconsumption', 'hourlyenergy', 'activepower', 'totalpower'], ['kWh', 'kW', 'MW']),

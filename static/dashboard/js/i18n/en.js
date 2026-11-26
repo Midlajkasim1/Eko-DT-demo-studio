@@ -1067,6 +1067,7 @@ window.EKO_I18N.en = {
   "pwContractedMwCap": "{v} MW contracted",
   "pwDbShare": "DISTRIBUTION BOARD SHARE",
   "pwDbShareCap": "{when} · share of {v} kWh",
+  "pwDbShareMagnitude": "{when} · share by magnitude ({v} {u})",
   "pwDbWhen.hourly": "latest hour",
   "pwDbWhen.today": "today",
   "pwDbWhen.weekly": "this week to date",

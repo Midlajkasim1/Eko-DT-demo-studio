@@ -41,7 +41,7 @@ window.EKO_BVA = (function(){
     const kwh = r.unit === 'kWh' ? diff : diff * 1000;
     const rate = E.data.basis.aedPerKwh;
     const aed = kwh * rate;
-    const pct = sb > 0 ? (sa - sb) / sb * 100 : null;      /* zero denominator → null → dash */
+    const pct = sb !== 0 ? (sa - sb) / Math.abs(sb) * 100 : null;
     return { key, r, b, unit:'kWh', sa, sb, n, diff, kwh, avoided: diff >= 0, aed, rate, pct, gaps, cum, prov: E.data.basis.tariffStatus === 'provisional' };
   }
   const label = (E, r, i) => r.labelKeys ? E.t(r.labels[i]) : r.labels[i];
@@ -81,9 +81,11 @@ window.EKO_BVA = (function(){
     const card = host.closest('.bvacard'); if(card) card.dataset.single = single ? '1' : '0';
     const H = single ? 232 : 312, L = 56, R = single ? 12 : 66, T = 26, B = 30;   /* T leaves headroom for the axis titles */
     const pw = W - L - R, ph = H - T - B, n = r.actual.length;
-    const maxV = Math.max(...r.actual.filter(v => v != null), ...r.baseline.filter(v => v != null), 1);
-    const yMax = nice(maxV * 1.08);
-    const y = v => T + ph - (v / yMax) * ph;
+    const readings = r.actual.concat(r.baseline).filter(v => v != null);
+    const minV = Math.min(0, ...readings), maxV = Math.max(0, ...readings);
+    const scale = C().chartScale(minV < 0 ? -nice(-minV * 1.08) : 0, maxV > 0 ? nice(maxV * 1.08) : 0, ph);
+    const y = v => T + scale.y(v);
+    const zero = y(0);
     const step = pw / n, bw = Math.max(4, step * 0.56);
     const cx = i => L + step * i + step / 2;
     const cumVals = s.cum.filter(v => v != null);
@@ -93,8 +95,12 @@ window.EKO_BVA = (function(){
     const ticks = [0, .25, .5, .75, 1];
     let g = `<defs><pattern id="bvahatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--bd2)" stroke-width="1.5"/></pattern></defs>`;
     /* grid + left axis */
-    g += ticks.map(f => `<line x1="${L}" x2="${W - R}" y1="${(T + ph - f * ph).toFixed(1)}" y2="${(T + ph - f * ph).toFixed(1)}" stroke="var(--bd1)" stroke-width="1"${f ? ' stroke-dasharray="2 3"' : ''}/>
-      <text x="${L - 8}" y="${(T + ph - f * ph + 4).toFixed(1)}" text-anchor="end" class="bvatx">${esc(fmt(yMax * f, 1))}</text>`).join('');
+    g += scale.ticks(5).map((v, i) => {
+      const tickY = T + i / 4 * ph;
+      return `<line x1="${L}" x2="${W - R}" y1="${tickY.toFixed(1)}" y2="${tickY.toFixed(1)}" stroke="var(--bd1)" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="${L - 8}" y="${(tickY + 4).toFixed(1)}" text-anchor="end" class="bvatx">${esc(fmt(v, 1))}</text>`;
+    }).join('');
+    g += `<line x1="${L}" x2="${W - R}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}" stroke="var(--bd2)" stroke-width="1"/>`;
     g += `<text x="${L - 8}" y="${T - 10}" text-anchor="end" class="bvatx bvaax">${esc(s.unit)}</text>`;
     /* right axis (cumulative) */
     if(!single){
@@ -106,7 +112,11 @@ window.EKO_BVA = (function(){
     s.gaps.forEach(i => { g += `<rect x="${(L + step * i).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${ph}" fill="url(#bvahatch)" opacity=".7"/>
       <text x="${cx(i).toFixed(1)}" y="${T + 14}" text-anchor="middle" class="bvatx bvagap">◷</text>`; });
     /* actual bars */
-    r.actual.forEach((a, i) => { if(a == null) return; g += `<rect x="${(cx(i) - bw / 2).toFixed(1)}" y="${y(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(T + ph - y(a)).toFixed(1)}" rx="2" fill="var(--domEnergy)" opacity=".85"/>`; });
+    r.actual.forEach((a, i) => {
+      if(a == null) return;
+      const ay = y(a);
+      g += `<rect x="${(cx(i) - bw / 2).toFixed(1)}" y="${Math.min(ay, zero).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(ay - zero).toFixed(1)}" rx="2" fill="var(--domEnergy)" opacity=".85"/>`;
+    });
     /* baseline: dashed, broken at gaps */
     let seg = []; const segs = [];
     r.baseline.forEach((b, i) => { if(b == null || r.actual[i] == null){ if(seg.length) segs.push(seg); seg = []; return; } seg.push(`${cx(i).toFixed(1)},${y(b).toFixed(1)}`); });

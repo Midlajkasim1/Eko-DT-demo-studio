@@ -347,11 +347,7 @@ window.EKO_A = (function(){
       per.forEach(row => { if(row.vals[i2] != null){ s += row.vals[i2]; c += 1; } });
       return c ? s : null;
     });
-    const any = per.some(row => row.vals.some(v => v != null));
-    const reported = vals.filter(v => v != null);
-    const rawMax = reported.length ? Math.max.apply(null, reported) : 0;
-    const yMax = rawMax > 0 ? Math.max(1, Math.ceil(rawMax * 1.15)) : 1;
-    return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), keys, per, yMax, any };
+    return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), keys, per };
   }
   let lastEvidence = null;
   let lastTod = null;
@@ -374,17 +370,40 @@ window.EKO_A = (function(){
     const keys = (series.keys || []).slice(from, to + 1);
     const vals = series.vals.slice(from, to + 1);
     const reported = vals.filter(v => v != null);
-    const rawMax = reported.length ? Math.max.apply(null, reported) : 0;
     return {
       vals,
       labels: windowLabels(keys, series.labels.slice(from, to + 1)),
       titles: series.titles.slice(from, to + 1),
       keys,
       per: series.per.map(row => Object.assign({}, row, { vals: row.vals.slice(from, to + 1) })),
-      yMax: rawMax > 0 ? Math.max(1, Math.ceil(rawMax * 1.15)) : 1,
+      scale: C().chartScale(Math.floor(Math.min(0, ...reported) * 1.15), Math.ceil(Math.max(0, ...reported) * 1.15)),
       any: reported.length > 0
     };
   }
+
+  function evidenceMarks({ vals, scale }) {
+    const marks = [];
+    let segment = [];
+    const flush = () => {
+      if(segment.length === 1) {
+        const [x, y] = segment[0].split(',');
+        marks.push(`<circle cx="${x}" cy="${y}" r="1.6" fill="#F0A93B"/>`);
+      } else if(segment.length > 1) {
+        marks.push(`<polyline points="${segment.join(' ')}" fill="none" stroke="#F0A93B" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+      }
+      segment = [];
+    };
+    vals.forEach((v, i) => {
+      if(v == null) { flush(); return; }
+      const x = vals.length < 2 ? 50 : i / (vals.length - 1) * 100;
+      const y = Math.max(2, Math.min(98, scale.y(v)));
+      segment.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+    });
+    flush();
+    return `<line x1="0" x2="100" y1="${scale.zero}" y2="${scale.zero}" stroke="var(--bd2)" vector-effect="non-scaling-stroke"/>${marks.join('')}`;
+  }
+
+  const evidenceTicks = view => view.any ? view.scale.ticks(3) : ['--', '--', 0];
 
   /* ------------------------------ ANOMALIES -------------------------------- */
   /* for a site with no time-of-day block of its own */
@@ -510,13 +529,13 @@ window.EKO_A = (function(){
         const prev = prevSlots[i2];
         const slotPrev = inBand && prev ? slotAvg(prev, b.from, b.to) : null;
         const slotExp = baseline != null && isFinite(+baseline) && +baseline !== 0 ? +baseline : null;
-        const slotPct = (slotNow != null && slotExp != null) ? (slotNow - slotExp) / slotExp * 100 : null;
+        const slotPct = (slotNow != null && slotExp != null) ? (slotNow - slotExp) / Math.abs(slotExp) * 100 : null;
         return { lab: slot.lab, avg: slotNow, pct: slotPct, prevAvg: slotPrev };
       });
       const nowAvg = visibleKeys ? mean(slots.map(s => s.avg)) : avg(b.from, b.to, cur0, cur1);
       const prevAvg = visibleKeys ? mean(slots.map(s => s.prevAvg)) : avg(b.from, b.to, prev0, prev1);
       const bandBase = baseline != null && isFinite(+baseline) && +baseline !== 0 ? +baseline : prevAvg;
-      const pct = (nowAvg != null && bandBase) ? (nowAvg - bandBase) / bandBase * 100 : null;
+      const pct = (nowAvg != null && bandBase) ? (nowAvg - bandBase) / Math.abs(bandBase) * 100 : null;
       return { en: b.en, ar: b.ar, range: b.range, pct, slots };
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
@@ -529,10 +548,10 @@ window.EKO_A = (function(){
     const boards = boardIds.map(id => pmus.find(u => u.id === id)).filter(Boolean);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
-    const maxKwh = kwhVals.length ? Math.max(...kwhVals) : 0;
+    const maxKwh = Math.max(0, ...kwhVals.map(Math.abs));
     const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
     const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
-      const bar = maxKwh && u.kwh != null ? Math.max(0, Math.round(Number(u.kwh) / maxKwh * 100)) : 0;
+      const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
       return `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
         <span class="ovkcap">${esc(u.db || '')} \u00b7 ${nd(u.v,1)} V \u00b7 ${nd(u.pf,2)} PF</span>
@@ -555,17 +574,6 @@ window.EKO_A = (function(){
     lastEvidence = evFull;
     const evWin = evidenceWindow(evFull, E);
     const evSeries = evidenceSlice(evFull, evWin.from, evWin.to);
-    const evX = i2 => evSeries.vals.length < 2 ? 50 : i2 / (evSeries.vals.length - 1) * 100;
-    const evSegs = [];
-    let evSeg = [];
-    evSeries.vals.forEach((v, i2) => {
-      if(v == null){ if(evSeg.length > 1) evSegs.push(evSeg.join(' ')); evSeg = []; return; }
-      const y = Math.max(2, Math.min(98, 100 - v / evSeries.yMax * 100));
-      evSeg.push(`${evX(i2).toFixed(2)},${y.toFixed(2)}`);
-    });
-    if(evSeg.length > 1) evSegs.push(evSeg.join(' '));
-    const evDot = evSeries.vals.length === 1 && evSeries.vals[0] != null
-      ? `50,${(100 - evSeries.vals[0] / evSeries.yMax * 100).toFixed(2)}` : '';
     const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
     const evidence = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
@@ -573,12 +581,10 @@ window.EKO_A = (function(){
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
       <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
       <div class="fcap">${esc(evCap)}</div>
-      <div class="ch39 anch39"><div class="chy39"><span>${evSeries.any?evSeries.yMax:'--'}</span><span>${evSeries.any?Math.round(evSeries.yMax/2):'--'}</span><span>0</span></div>
+      <div class="ch39 anch39"><div class="chy39">${evidenceTicks(evSeries).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chplot39">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <line x1="0" x2="100" y1="50" y2="50" stroke="var(--bd1)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
-            ${evSegs.map(seg => `<polyline points="${seg}" fill="none" stroke="#F0A93B" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}
-            ${evDot ? `<circle cx="50" cy="${evDot.split(',')[1]}" r="1.6" fill="#F0A93B"/>` : ''}
+            ${evidenceMarks(evSeries)}
           </svg>
           ${evSeries.vals.length ? `<div class="chhits39">${evSeries.vals.map((_,i2) => {
             const rows = evSeries.per.map(row => ({
@@ -633,11 +639,23 @@ window.EKO_A = (function(){
     const rail = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('anomPmuT'))}</span>
         <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>
-      <div class="pmuhdr39"><span>${esc(E.t('pmuCol0'))}</span><span>${esc(E.t('pmuCol1'))}<small>A</small></span><span>${esc(E.t('pmuCol2'))}<small>V</small></span><span>${esc(E.t('pmuCol3'))}<small>Hz</small></span><span>${esc(E.t('pmuCol4'))}<small>kW</small></span><span>${esc(E.t('pmuCol5'))}<small>kWh</small></span></div>
-      <div class="col grow pmurows">${pmus.map(u => `<div class="pmurow39">
-        <span class="pmuid39">${esc(u.id)}</span>
-        <span>${nd(u.a,1)}</span><span>${nd(u.v,1)}</span><span>${nd(u.hz,2)}</span>
-        <span>${nd(u.kw)}</span><span>${nd(u.kwh)}</span></div>`).join('')}</div>
+      <div class="pmurows">
+        <table class="pmutable39" aria-label="${esc(E.t('anomPmuT'))}">
+          <thead><tr>
+            <th scope="col">${esc(E.t('pmuCol0'))}</th>
+            <th scope="col">${esc(E.t('pmuCol1'))}<small>A</small></th>
+            <th scope="col">${esc(E.t('pmuCol2'))}<small>V</small></th>
+            <th scope="col">${esc(E.t('pmuCol3'))}<small>Hz</small></th>
+            <th scope="col">${esc(E.t('pmuCol4'))}<small>kW</small></th>
+            <th scope="col">${esc(E.t('pmuCol5'))}<small>kWh</small></th>
+          </tr></thead>
+          <tbody>${pmus.map(u => `<tr>
+            <th scope="row">${esc(u.id).replace(/_/g, '_<wbr>')}</th>
+            <td>${nd(u.a,1)}</td><td>${nd(u.v,1)}</td><td>${nd(u.hz,2)}</td>
+            <td>${nd(u.kw)}</td><td>${nd(u.kwh)}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
       <span class="ovkcap">${esc(E.t('anomPmuFoot',{mw:nd(totKwh,1)}))}</span></article>`;
     return `<div class="pwarea" data-pg="anom">
       <div class="pwhero cols6">${heroes.join('')}</div>
@@ -709,15 +727,15 @@ window.EKO_A = (function(){
       ? (todayVal == null ? E.t('wtNoHourlyToday') : E.t('wtHourlyTodayCap',{time:lastReading || E.data.basis.asOf}))
       : E.t('capMainMeters',{time:E.data.basis.asOf});
     const tankFill = d.tankFillPct;
-    const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal > 0 ? d.tankVolumeM3 / avgVal : null);
+    const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal != null && avgVal !== 0 ? d.tankVolumeM3 / avgVal : null);
     const hero = (lbl, val, u, cap, chart, statusTone) =>
       `<div class="pwtile${statusTone ? ' wtstatus' : ''}"${statusTone ? ` data-tone="${statusTone}"` : ''}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(u)}</span></div>
         ${cap ? `<span class="ovkcap">${esc(cap)}</span>` : ''}${chart||''}</div>`;
     const sp = Array.isArray(d.sparkToday) ? d.sparkToday : [];
     const spark = sp.length > 1 ? (() => {
-      const mxs = Math.max.apply(null, sp.map(v => Number(v)||0))*1.15 || 1;
-      const spts = sp.map((v,i)=>`${(i/(sp.length-1)*100).toFixed(1)},${(32-(Number(v)||0)/mxs*30).toFixed(1)}`).join(' ');
+      const scale = C().chartScale(Math.min(0, ...sp) * 1.15, Math.max(0, ...sp) * 1.15, 30);
+      const spts = sp.map((v,i)=>`${(i/(sp.length-1)*100).toFixed(1)},${(1 + scale.y(v)).toFixed(1)}`).join(' ');
       return `<div class="pwmini2"><svg viewBox="0 0 100 32" preserveAspectRatio="none" class="wtsp40">
       <polyline points="${spts}" fill="none" stroke="#38BDF8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
     })() : '';
@@ -740,19 +758,21 @@ window.EKO_A = (function(){
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
     const dv = Array.isArray(liveS) ? liveS : [];
     const n = dv.length;
-    const YMX = n ? Math.max(1, Math.ceil(Math.max.apply(null, dv.filter(v => v != null).concat([0])) * 1.15)) : 1;
+    const values = dv.filter(v => v != null);
+    if (tr === 'today' && avgVal != null) values.push(avgVal);
+    const scale = C().chartScale(Math.floor(Math.min(0, ...values) * 1.15), Math.ceil(Math.max(0, ...values) * 1.15));
     const step = n ? 100/n : 100, bw = Math.min(6, step * 0.6);
     let dbars = '', whits = '';
     const xLive = (d.trendX && d.trendX[tr]) || [];
     dv.forEach((v,i)=>{
       const x = (i*step + (step-bw)/2).toFixed(1);
-      const bh = Math.max(0, Number(v)||0)/YMX*96;
-      if (v != null) dbars += `<rect x="${x}" y="${(96-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="1" fill="url(#wtBarG)"/>`;
+      const y = scale.y(v);
+      if (v != null) dbars += `<rect x="${x}" y="${Math.min(y, scale.zero).toFixed(1)}" width="${bw}" height="${Math.abs(y - scale.zero).toFixed(1)}" rx="1" fill="url(#wtBarG)"/>`;
       const lab = xLive[i] || String(i+1);
       const tipV = nd(v);
       whits += `<span class="chhit39" data-chtip="${encodeURIComponent(JSON.stringify({ t: lab, u: 'm³', rows: [{ c:'#38BDF8', n: E.t('wtDaily'), v: tipV }] }))}"></span>`;
     });
-    const avgY = (tr==='today' && avgVal != null) ? (96 - avgVal/YMX*96).toFixed(1) : null;
+    const avgY = (tr==='today' && avgVal != null) ? scale.y(avgVal).toFixed(1) : null;
     const todayTo = (tr==='today' && n) ? String(Math.max(0, n-1)).padStart(2,'0')+':00' : (E.data.basis.asOf || '');
     const wtCap = tr==='hourly' ? E.t('wtDailyCapHourly')
       : tr==='weekly' ? E.t('wtDailyCapWeekly',{range:d.weekRange||''})
@@ -763,12 +783,12 @@ window.EKO_A = (function(){
     const daily = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('wtDaily'))}</span>
         <span class="alcardm">${esc(wtCap)}</span>${segs}${chrome(E, E.t('wtDaily'), wtCap)}</div>
-      <div class="ch39 mh150"><div class="chy39"><span>${YMX}</span><span>${Math.round(YMX/2)}</span><span>0</span></div>
+      <div class="ch39 mh150"><div class="chy39">${scale.ticks(3).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
         <div class="chplot39">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
             <defs><linearGradient id="wtBarG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.9"/><stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.45"/></linearGradient></defs>
-            <line x1="0" x2="100" y1="96" y2="96" stroke="var(--bd1)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+            <line x1="0" x2="100" y1="${scale.zero}" y2="${scale.zero}" stroke="var(--bd2)" stroke-width="1" vector-effect="non-scaling-stroke"/>
             ${avgY!=null?`<line x1="0" x2="100" y1="${avgY}" y2="${avgY}" stroke="var(--chTx)" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`:''}
             ${dbars}</svg>
           ${n ? `<div class="chhits39">${whits}</div>` : ''}
@@ -801,7 +821,7 @@ window.EKO_A = (function(){
     // --- Live-data chart (toggle-aware) ---
     const tr = E.state.gsTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
-    const useLive = Array.isArray(liveS) && liveS.some(function(v){ return v > 0; });
+    const useLive = Array.isArray(liveS) && liveS.some(v => v != null && Number.isFinite(Number(v)));
     const xLive = (d.trendX && d.trendX[tr]) || [];
 
     // Fall back to mock daily14 only when live hasn't arrived yet
@@ -809,7 +829,8 @@ window.EKO_A = (function(){
     const xrow_labels = useLive ? xLive : (tr === 'today' ? d.daily14.map(function(_,i){ return d.daily14StartDay + i; }) : []);
 
     const n    = dv.length;
-    const YMX  = n ? Math.max(1, Math.ceil(Math.max.apply(null, dv.filter(function(v){ return v != null; }).concat([0])) * 1.15)) : 250;
+    const values = dv.filter(v => v != null);
+    const scale = C().chartScale(Math.floor(Math.min(0, ...values) * 1.15), n ? Math.ceil(Math.max(0, ...values) * 1.15) : 250);
     const step = n ? 100 / n : 100;
     const bw   = Math.min(6, step * 0.6);
 
@@ -821,10 +842,10 @@ window.EKO_A = (function(){
     let gbars = '', ghits = '';
     dv.forEach(function(v, i){
       const x  = (i * step + (step - bw) / 2).toFixed(1);
-      const bh = Math.max(0, Number(v) || 0) / YMX * 96;
-      gbars += `<rect x="${x}" y="${(96 - bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="1" fill="url(#gsBarG)"/>`;
+      const y = scale.y(v);
+      if (v != null) gbars += `<rect x="${x}" y="${Math.min(y, scale.zero).toFixed(1)}" width="${bw}" height="${Math.abs(y - scale.zero).toFixed(1)}" rx="1" fill="url(#gsBarG)"/>`;
       const lab   = xrow_labels[i] != null ? String(xrow_labels[i]) : String(i + 1);
-      const tipV  = v == null || Number(v) === 0 ? '--' : fmt(v, 1);
+      const tipV  = v == null ? '--' : fmt(v, 1);
       ghits += `<span class="chhit39" data-chtip="${encodeURIComponent(JSON.stringify({ t: lab, u: 'm³', rows: [{ c:'#A16207', n: E.t('gasDailyT'), v: tipV }] }))}"></span>`;
     });
 
@@ -837,12 +858,12 @@ window.EKO_A = (function(){
     const daily = `<article class="pwwidget">
       <div class="pwwh"><span class="alcardt">${esc(E.t('gasDailyT'))}</span>
         <span class="alcardm">${esc(gsCap)}</span>${segs}${chrome(E, E.t('gasDailyT'), gsCap)}</div>
-      <div class="ch39 mh250"><div class="chy39"><span>${YMX}</span><span>${Math.round(YMX * 0.75)}</span><span>${Math.round(YMX / 2)}</span><span>${Math.round(YMX * 0.25)}</span><span>0</span></div>
+      <div class="ch39 mh250"><div class="chy39">${scale.ticks(5).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
         <div class="chplot39">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
             <defs><linearGradient id="gsBarG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#A16207" stop-opacity="0.9"/><stop offset="100%" stop-color="#78350F" stop-opacity="0.5"/></linearGradient></defs>
-            <line x1="0" x2="100" y1="96" y2="96" stroke="var(--bd1)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+            <line x1="0" x2="100" y1="${scale.zero}" y2="${scale.zero}" stroke="var(--bd2)" stroke-width="1" vector-effect="non-scaling-stroke"/>
             ${grid}${gbars}</svg>
           ${n ? `<div class="chhits39">${ghits}</div>` : ''}
         </div>
@@ -1058,7 +1079,11 @@ window.EKO_A = (function(){
         : scaleT(spec, v);
       return Math.max(0, Math.min(100, t * 100));
     }
-    if(mode === 'energy'){ const span = heatSpan(zones); return span && span.mx > 0 ? Math.max(0, Math.min(100, v / span.mx * 100)) : 0; }
+    if(mode === 'energy'){
+      const span = heatSpan(zones);
+      const maxMagnitude = span ? Math.max(Math.abs(span.mn), Math.abs(span.mx)) : 0;
+      return maxMagnitude ? Math.min(100, Math.abs(v) / maxMagnitude * 100) : 0;
+    }
     if(mode === 'comfort') return Math.max(0, Math.min(100, (v - 400) / 12));
     if(mode === 'hum') return Math.max(0, Math.min(100, v));
     return Math.max(0, Math.min(100, (v - 18) / 10 * 100));
@@ -1377,28 +1402,8 @@ window.EKO_A = (function(){
     E.state.anomTo = win.to;
     E.state.anomWinRange = E.state.anomRange || '24h';
     const view = evidenceSlice(lastEvidence, win.from, win.to);
-    const x = i2 => view.vals.length < 2 ? 50 : i2 / (view.vals.length - 1) * 100;
-    const segs = [];
-    let seg = [];
-    view.vals.forEach((v, i2) => {
-      if(v == null){ if(seg.length > 1) segs.push(seg.join(' ')); seg = []; return; }
-      const y = Math.max(2, Math.min(98, 100 - v / view.yMax * 100));
-      seg.push(`${x(i2).toFixed(2)},${y.toFixed(2)}`);
-    });
-    if(seg.length > 1) segs.push(seg.join(' '));
     const svg = box.querySelector('svg');
-    if(svg){
-      svg.querySelectorAll('polyline, circle').forEach(n => n.remove());
-      segs.forEach(points => {
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-        line.setAttribute('points', points);
-        line.setAttribute('fill', 'none');
-        line.setAttribute('stroke', '#F0A93B');
-        line.setAttribute('stroke-width', '2');
-        line.setAttribute('vector-effect', 'non-scaling-stroke');
-        svg.appendChild(line);
-      });
-    }
+    if(svg) svg.innerHTML = evidenceMarks(view);
     const axis = box.parentElement.querySelector('.chx39');
     if(axis){
       const labs = view.labels;
@@ -1411,10 +1416,7 @@ window.EKO_A = (function(){
       }
     }
     const yLabs = box.querySelectorAll('.chy39 span');
-    if(yLabs.length >= 3 && view.any){
-      yLabs[0].textContent = String(view.yMax);
-      yLabs[1].textContent = String(Math.round(view.yMax / 2));
-    }
+    evidenceTicks(view).forEach((v, i) => { if(yLabs[i]) yLabs[i].textContent = String(v); });
     const fill = document.querySelector('.pwarea[data-pg="anom"] .anomfill');
     if(fill && win.n > 1){
       fill.style.left = (win.from / (win.n - 1) * 100).toFixed(2) + '%';

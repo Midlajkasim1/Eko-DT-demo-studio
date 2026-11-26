@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import re
 import secrets
 import threading
@@ -380,6 +381,9 @@ def zinc_unit(text: Optional[str]) -> str:
     return match.group(1).replace(" Dubai", "").strip() if match else ""
 
 
+_HISTORY_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
 def parse_custom_response(text: str) -> dict:
     """Parse a FIN hisRead Zinc response into rows + curVal + unit."""
     if not text:
@@ -413,10 +417,14 @@ def parse_custom_response(text: str) -> dict:
                 continue
             parts = line.split(',', 1)
             ts_part = parts[0].replace(' Dubai', '').strip()
-            val_str = parts[1].strip()
+            val_str = parts[1].strip().strip('"').replace('\u2212', '-')
+            value = _HISTORY_NUMBER.match(val_str)
+            if not value:
+                continue
             try:
-                clean_val_str = re.sub(r'[^0-9.-]', '', val_str)
-                val = float(clean_val_str)
+                val = float(value[0])
+                if not math.isfinite(val):
+                    continue
                 dt = datetime.fromisoformat(ts_part.split('.')[0])
                 rows.append({"date": dt, "value": val})
             except (ValueError, TypeError):
@@ -1116,10 +1124,7 @@ class FinScramClient:
                 return await asyncio.to_thread(parse_leak_history, text), ""
             parsed = await asyncio.to_thread(parse_custom_response, text)
             hourly_water = key == "Hourly_Water_Consumption_his"
-            rows = parsed["rows"]
-            if hourly_water:
-                rows = [row for row in rows if row["value"] >= 0]
-            nested = await asyncio.to_thread(aggregate_and_restructure, rows, sum_samples=hourly_water)
+            nested = await asyncio.to_thread(aggregate_and_restructure, parsed["rows"], sum_samples=hourly_water)
             return nested, parsed.get("unit") or ""
 
         usable = {

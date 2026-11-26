@@ -1105,11 +1105,9 @@ def _phase2_text(intent: str, r: dict, params: dict) -> str:
 def _gaps(r: dict) -> str:
     """The data-quality warning of an hourly-energy result, in one or two sentences ("" when every hour expected was read)."""
     out = []
-    if r.get("complete") is False or r.get("missing_hours") or r.get("invalid_hours"):
+    if r.get("complete") is False or r.get("missing_hours"):
         miss = r.get("missing_hours") or []
         out.append("Data is incomplete. Some hourly readings are missing" + (f" ({', '.join(miss)})" if 0 < len(miss) <= 6 else "") + ".")
-    if r.get("invalid_hours"):
-        out.append(f"A negative sample was not counted ({', '.join(r['invalid_hours'][:6])}).")
     if r.get("days_without_data"):
         out.append(f"{r['days_without_data']} of {r['days']} days have no data.")
     if r.get("history_from"):
@@ -1147,7 +1145,7 @@ def _energy_text(r: dict) -> str:
         head = f"{'This week' if period == 'week' else 'This month'}'s energy consumption ({r['from']} to {r['to']}) is {_g(r['value'])} {r['unit']}, by {by}:"
         return head + "\n" + "\n".join(rows) + (f"\n\n{gaps}" if gaps else "")
     if r.get("hourly") is not None:
-        rows = [f"- {h['hour']}: " + (f"{_g(h['value'])} {r['unit']}" if h["value"] is not None else "no reading" if h["status"] == "missing" else "negative sample, not counted")
+        rows = [f"- {h['hour']}: " + (f"{_g(h['value'])} {r['unit']}" if h["value"] is not None else "no reading")
                 for h in r["hourly"]]
         return f"Hourly energy consumption {when} totals {_g(r['value'])} {r['unit']}:\n" + "\n".join(rows) + (f"\n\n{gaps}" if gaps else "")
     if r.get("from_hour"):

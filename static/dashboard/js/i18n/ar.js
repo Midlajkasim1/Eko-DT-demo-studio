@@ -1120,6 +1120,7 @@ window.EKO_I18N.ar = {
   "pwContractedMwCap": "{v} م.و تعاقدي",
   "pwDbShare": "حصة لوحات التوزيع",
   "pwDbShareCap": "{when} · حصة من {v} ك.و.س",
+  "pwDbShareMagnitude": "{when} · الحصة حسب القيمة المطلقة ({v} {u})",
   "pwDbWhen.hourly": "آخر ساعة",
   "pwDbWhen.today": "اليوم",
   "pwDbWhen.weekly": "هذا الأسبوع حتى الآن",

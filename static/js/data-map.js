@@ -337,7 +337,7 @@
   function asNum(v) {
     if (typeof v === 'number' && isFinite(v)) return v;
     if (typeof v === 'string' && v.trim() !== '') {
-      var n = Number(v);
+      var n = Number(v.replace(/\u2212/g, '-'));
       if (isFinite(n)) return n;
     }
     return null;
@@ -593,7 +593,7 @@
     }
     var peak = asNum(p.peak_demand);
     var peakMw = pointUnit(p, 'peak_demand') === 'mw';
-    var livePeakKw = peak != null && peak >= 0 ? (peakMw ? peak * 1000 : peak) : null;
+    var livePeakKw = peak != null ? (peakMw ? peak * 1000 : peak) : null;
     var livePeak = { peakTodayKw: trunc1(livePeakKw), peakTodayMw: livePeakKw == null ? null : livePeakKw / 1000 };
     Object.keys(livePeak).forEach(function (key) {
       if (m[key] !== livePeak[key]) { m[key] = livePeak[key]; changed = true; }
@@ -620,25 +620,21 @@
         set(site.spaces, "spComfortCap", "within target band");
       }
     }
-    function waterReading(key) {
-      var value = asNum(p[key]);
-      return value != null && value >= 0 ? value : null;
-    }
     var waterHistory = waterHistoryKey(p);
     var waterHourly = waterHistory === HOURLY_WATER_HISTORY;
-    var waterToday = waterHourly ? null : trunc1(waterReading('total_water'));
+    var waterToday = waterHourly ? null : trunc1(asNum(p.total_water));
     if (waterHourly && !p.power_history) {
       replaceReading(site.water, 'historyHourly', true);
       replaceReading(site.water, 'todayM3', null);
     }
-    var tankFill = waterReading('water_tank_fill');
+    var tankFill = asNum(p.water_tank_fill);
     if (tankFill > 100) tankFill = null;
-    var tankCapacity = waterReading('water_tank_capacity');
-    var refillFrequency = waterReading('water_refill_frequency');
+    var tankCapacity = asNum(p.water_tank_capacity);
+    var refillFrequency = asNum(p.water_refill_frequency);
     replaceReading(site.water, 'tankFillPct', tankFill);
     replaceReading(site.water, 'tankCapacityM3', tankCapacity);
     replaceReading(site.water, 'tankVolumeM3', tankFill != null && tankCapacity != null ? tankCapacity * tankFill / 100 : null);
-    replaceReading(site.water, 'autonomyDays', waterReading('water_autonomy_days'));
+    replaceReading(site.water, 'autonomyDays', asNum(p.water_autonomy_days));
     replaceReading(site.water, 'refillFrequency', refillFrequency);
     replaceReading(site.water, 'refillFrequencyUnit', refillFrequency != null && p.units ? String(p.units.water_refill_frequency || '') : '');
     replaceReading(site.water && site.water.leak, 'active', waterLeakStatus(p.water_leak_status));
@@ -653,7 +649,7 @@
     }
     if (mapsKey(p, 'current_month') && site.power) site.power.energyFromFin = true;
     var perf = asNum(p.energy_performance);
-    if (perf != null && perf >= 0 && perf <= 500) {
+    if (perf != null && perf <= 500) {
       set(el, "performancePct", trunc1(perf));
     } else if (el) {
       el.performancePct = null;
@@ -675,9 +671,8 @@
     if (el) {
       // only its own point: Energy Performance is a different KPI and must not stand in for it
       var rawOvernight = asNum(p.after_hours_deviation);
-      var rawEnDev = asNum(p.energy_deviation);
       var overnight = rawOvernight;
-      var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
+      var enDev = asNum(p.energy_deviation);
       var nightSt = kpiStatus(p.kpi_after_hours_ratio);
 
       if (overnight != null) set(el, "overnightDeviationPct", trunc1(overnight));
@@ -755,29 +750,27 @@
         var monthKwh = asNum(p.current_month);
         el.kpis.forEach(function (k) {
           if ((!realMode || sampleFill) && !mapsKey(p, 'current_month')) return;
-          replaceKpi(k, 'sharePct', monthKwh > 0 && k.wasteKwh != null
-            ? trunc1(k.wasteKwh / monthKwh * 100) : null);
+          replaceKpi(k, 'sharePct', monthKwh != null && monthKwh !== 0 && k.wasteKwh != null
+            ? trunc1(k.wasteKwh / Math.abs(monthKwh) * 100) : null);
         });
       }
     }
 
     // Wire live endpoints to the Systems HVAC & Mechanical stat cards
-    // Sanity-checked: reject any value outside a physically plausible range → stays null → shows '--'
     if (site.systems && site.systems.groups) {
       var hvacGrp = site.systems.groups.find(function(g) { return g.id === "mechanical" || g.id === "hvac"; });
       if (hvacGrp && hvacGrp.cards) {
-        var rawTempDev  = asNum(p.temp_deviation);
+        var tempDev = asNum(p.temp_deviation);
         var rawComfIdx  = asNum(p.comfort_compliance);
-        // Plausible ranges — anything outside is treated as null (raw FIN KPI calc artifact)
-        var tempDev  = (rawTempDev  != null && rawTempDev  >= 0 && rawTempDev  <= 50)  ? rawTempDev  : null;
         // Energy Performance is the same percentage KPI shown in Energy Summary, not HVAC/EPR.
         var enPerf = el ? el.performancePct : null;
-        var comfIdx  = (rawComfIdx  != null && rawComfIdx  >= 0 && rawComfIdx  <= 100) ? rawComfIdx  : null;
+        var comfIdx  = (rawComfIdx != null && rawComfIdx <= 100) ? rawComfIdx : null;
         hvacGrp.cards.forEach(function(c) {
           if (c.labelEn === "TEMPERATURE DEVIATION INDEX") {
             if ((!realMode || sampleFill) && !mapsKey(p, 'temp_deviation') && !mapsKey(p, 'kpi_temp_deviation')) return;
-            var tempStatus = tempDev == null ? null : liveStatus('kpi_temp_deviation',
-              { en: tempDev > 2 ? 'Warning' : 'Normal', ar: tempDev > 2 ? 'تحذير' : 'طبيعي', tone: tempDev > 2 ? 'warn' : 'ok' });
+            var tempWarn = Math.abs(tempDev) > 2;
+            var tempStatus = liveStatus('kpi_temp_deviation', tempDev == null ? null :
+              { en: tempWarn ? 'Warning' : 'Normal', ar: tempWarn ? 'تحذير' : 'طبيعي', tone: tempWarn ? 'warn' : 'ok' });
             replaceReading(c, 'v', trunc1(tempDev));
             replaceReading(c, 'capEn', tempStatus ? tempStatus.en : null);
             replaceReading(c, 'capAr', tempStatus ? tempStatus.ar : null);
@@ -809,9 +802,7 @@
     if (site.systems && site.systems.groups) {
       var elecGrp = site.systems.groups.find(function(g) { return g.id === "electrical"; });
       if (elecGrp && elecGrp.cards) {
-        var rawEnDev = asNum(p.energy_deviation);
-        // Plausible ranges
-        var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
+        var enDev = asNum(p.energy_deviation);
         var electricalSources = {
           'LOAD FACTOR': ['load_factor', 'kpi_load_factor'],
           'LOAD IMBALANCE INDEX': ['load_imbalance', 'kpi_load_imbalance']
@@ -887,8 +878,8 @@
           var prevSum = 0;
           for (var i = 0; i < sparkArr.length - 1; i++) prevSum += sparkArr[i];
           var typical = prevSum / (sparkArr.length - 1);
-          if (typical > 0) {
-            var pct = Math.round(((last - typical) / typical) * 100);
+          if (typical !== 0) {
+            var pct = Math.round(((last - typical) / Math.abs(typical)) * 100);
             var sign = pct > 0 ? "+" : "";
             summaryObj.deltaEn = sign + pct + "% vs typical";
             summaryObj.deltaAr = sign + pct + "% مقارنة بالمعتاد";
@@ -1038,7 +1029,7 @@
       var todayKwh = sumKnown(todayHours);
       var yestKwh = sumKnown(yestHours);
       var energyMwh = pointUnit(p, 'Hourly_Energy_Consumption_his') === 'mwh';
-      if (todayKwh != null && todayKwh > 0) {
+      if (todayKwh != null) {
         set(m, "energyTodayKwh", trunc1(energyMwh ? todayKwh * 1000 : todayKwh));
         set(m, "energyTodayMwh", trunc1(energyMwh ? todayKwh : todayKwh / 1000));
       } else {
@@ -1056,8 +1047,8 @@
       if (energyRow) {
         energyRow.spark = todayHours;
         energyRow.sparkCompare = yestHours;
-        if (todayKwh != null && yestKwh != null && yestKwh > 0) {
-          var yPct = Math.round(((todayKwh - yestKwh) / yestKwh) * 100);
+        if (todayKwh != null && yestKwh != null && yestKwh !== 0) {
+          var yPct = Math.round(((todayKwh - yestKwh) / Math.abs(yestKwh)) * 100);
           var ySign = yPct > 0 ? "+" : "";
           energyRow.deltaEn = ySign + yPct + "% vs yesterday";
           energyRow.deltaAr = ySign + yPct + "% مقارنة بالأمس";
@@ -1074,7 +1065,7 @@
         site.power.bva.ranges.today = {
           unit: "kWh",
           labels: bvaLabs,
-          actual: todayHours.map(function (v) { return v == null ? 0 : v; }),
+          actual: todayHours,
           baseline: yestHours.map(function (v) { return v == null ? null : v; })
         };
         changed = true;
@@ -1456,7 +1447,7 @@
           wRaw.forEach(function (pt, i) {
             if ((!w.historyHourly && !i) || cmpPoint(pt, now) > 0) return;
             var volume = w.historyHourly ? pt.val : pt.val - wRaw[i - 1].val;
-            if (isFinite(volume) && volume >= 0) wFlat.push(Object.assign({}, pt, { val: volume }));
+            if (isFinite(volume) && (w.historyHourly || volume >= 0)) wFlat.push(Object.assign({}, pt, { val: volume }));
           });
           var last7 = [];
           if (wFlat.length) {
@@ -1640,21 +1631,21 @@
           if (zv != null && isFinite(zv)) { hourSum += zv; hourAny = true; }
         }
         zhHours.push(hourAny ? hourSum : null);
-        if (hourAny && hourSum > 0) { zhSum += hourSum; zhN++; }
+        if (hourAny) { zhSum += hourSum; zhN++; }
       }
-      if (zhN && zhSum > 0) {
+      if (zhN) {
         set(m, "energyTodayKwh", trunc1(zhSum));
         set(m, "energyTodayMwh", zhSum / 1000);
         if (site.power.bva && site.power.bva.ranges) {
           var zhLabs = [], zhi;
           for (zhi = 0; zhi < zhHours.length; zhi++) zhLabs.push(String(zhi).padStart(2, "0"));
           var cur = site.power.bva.ranges.today;
-          var hasAct = cur && Array.isArray(cur.actual) && cur.actual.some(function (v) { return v; });
+          var hasAct = cur && Array.isArray(cur.actual) && cur.actual.some(function (v) { return v != null; });
           if (!hasAct) {
             site.power.bva.ranges.today = {
               unit: "kWh",
               labels: zhLabs,
-              actual: zhHours.map(function (v) { return v == null ? 0 : v; }),
+              actual: zhHours,
               baseline: (cur && cur.baseline) || zhHours.map(function () { return null; })
             };
           }
@@ -1674,6 +1665,7 @@
     }
     if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
       replaceReading(m, 'waterTodayM3', waterToday);
+      replaceReading(site.water, 'todayM3', waterToday);
       var waterLanding = site.landing && site.landing.water;
       replaceReading(waterLanding, 'headEn', waterToday == null ? '--' : waterToday.toFixed(1) + ' m³ today');
       replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
@@ -1827,7 +1819,8 @@
     var pts = (flat || []).slice().sort(function (a, b) {
       return Date.UTC(a.y, a.m, a.d, a.h) - Date.UTC(b.y, b.m, b.d, b.h);
     });
-    if (pts.length < 3) return pts;
+    // Signed interval readings must reach the chart with their original sign.
+    if (pts.length < 3 || pts.some(function (pt) { return pt.val < 0; })) return pts;
     var drops = 0;
     for (var i = 1; i < pts.length; i++) if (pts[i].val < pts[i - 1].val) drops++;
     // a rare drop is the meter resetting, not an hourly reading
