@@ -179,7 +179,11 @@ window.EKO_R = (function(){
     'derived.wasteAedMtd':        E => { const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.wasteMtd', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
     /* derived: emission */
-    'derived.co2TodayT':          (E, per) => { const en = energyFor(E, per), c = co2Of(E, en.kwh);
+    'derived.co2TodayT':          (E, per) => {
+      /* ADNOC, today: the Carbon point's own kg/h readings summed hour by hour (data-map.js co2TodayKg), not kWh × factor */
+      if(window.EKO_ADNOC && per.kind === 'today'){ const kg = num(E.data.metrics.co2TodayKg);
+        return { win:'today', value:kg != null && kg >= 1000 ? kg / 1000 : kg, unit:kg != null && kg >= 1000 ? 't CO₂' : 'kg CO₂', d:1, labelKey:'rpF.co2Today', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'] }) }; }
+      const en = energyFor(E, per), c = co2Of(E, en.kwh);
       return { win:en.win, value:c.value, unit:c.unit, d:1, labelKey:ENERGY_LBL[en.lbl][2], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, en.basis)) }; },
     'derived.co2MtdT':            E => { const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.co2KgPerKwh, 0.001);
       return { win:'fixed', value:v, unit:'t CO₂', d:1, labelKey:'pwCarbon', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, mtd(E))) }; },

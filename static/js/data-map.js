@@ -989,6 +989,7 @@
             month: "numeric",
             day: "numeric",
             hour: "numeric",
+            minute: "numeric",
             hourCycle: "h23"
           }).formatToParts(new Date());
           var get = function (t) {
@@ -997,10 +998,10 @@
           };
           var h = get("hour");
           if (h === 24) h = 0;
-          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h };
+          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h, mi: get("minute") };
         } catch (e) {
           var n = new Date();
-          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours() };
+          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours(), mi: n.getMinutes() };
         }
       }
 
@@ -1045,6 +1046,16 @@
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
       }
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+         The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
+         for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
+         integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
+      var co2Hours = hoursThrough(flattenHist(p.power_history.Carbon_Emissions_his), nowP.y, nowP.m, nowP.d, nowP.h);
+      var co2Rate = /^kg(co2|co₂)?\/h(r)?$/.test(pointUnit(p, 'Carbon_Emissions_his'));
+      var co2Frac = (nowP.mi || 0) / 60;   /* the site clock's minutes: a half-hour browser offset must not shift them */
+      var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
+      m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
+        ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
       var energyRow = summaryRow(site, "energy");

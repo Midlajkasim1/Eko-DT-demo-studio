@@ -399,6 +399,11 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (energyRef && !historyRef) {
     out.finEndpoints = { ...(out.finEndpoints || {}), Hourly_Energy_Consumption_his: historyExpression(energyRef) }
   }
+  // ADNOC's reports total CO₂ today from the Carbon point's history (data-map.js co2TodayKg); the mapping itself is unchanged
+  const carbonRef = pointRefOf(out.finLivePoints?.carbon || '')
+  if (s.dashboardSampleData === 'adnoc' && carbonRef && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) {
+    out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbonRef) }
+  }
   // Boards and meters name their own FIN points. The backend only polls history that is in these maps.
   const polled = pointsWithBoards({ ...s, finLivePoints: out.finLivePoints, finEndpoints: out.finEndpoints })
   if (polled.live) out.finLivePoints = polled.live
