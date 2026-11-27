@@ -4,7 +4,7 @@ import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from 
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
-import { exportedSiteConfig, finExportMappings } from '@/lib/finSettings'
+import { exportedSiteConfig, finExportMappings, toBackendSettings } from '@/lib/finSettings'
 import { BACKEND_CONFIG_FILE } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
@@ -545,7 +545,9 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // Force finDirectMode off — this bundle ships the FastAPI backend, so the viewer
   // must proxy through it instead of calling FIN straight from the browser.
   const backendMeta = { ...exportedMeta, apiSettings: { ...(exportedMeta.apiSettings || {}), finDirectMode: false } }
-  zip.file('backend/project.json', JSON.stringify(backendMeta, null, 2))
+  // The installed backend polls exactly what the Studio sends it at sign-in (toBackendSettings: the hourly energy history, ADNOC's Carbon,
+  // water and Cost histories). The exported viewer never re-sends settings, so without this it served the raw apiSettings and lacked those.
+  zip.file('backend/project.json', JSON.stringify({ ...backendMeta, backendSettings: toBackendSettings(backendMeta.apiSettings) }, null, 2))
 
   // Thumbnail
   try {
