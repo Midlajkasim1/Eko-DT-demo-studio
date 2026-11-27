@@ -532,6 +532,7 @@ window.EKO_I18N.en = {
   "ewrTotalWaste": "Total Waste",
   "ewrTotalCost": "Total Cost",
   "ewrBasis": "Waste as % of month-to-date energy",
+  "esBasis": "Share of Total Energy Saving",
   "ewPer.week": "Week",
   "esT": "Energy Savings",
   "esSaving": "Energy Saving",

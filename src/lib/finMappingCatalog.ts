@@ -127,6 +127,8 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]
 
+/** Settings shows the Energy Saving history rows inside the live Energy Waste & Risk section, as one (FinPointMapping.tsx) */
+export { SAVING as SAVING_GROUP, WASTE_RISK as WASTE_RISK_GROUP }
 export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, WASTE_RISK, POWER, WATER, UTIL, GROUP_UNUSED]
 export const HISTORY_GROUPS = [ENERGY, SAVING, POWER, WATER, GAS, GROUP_UNUSED]
 

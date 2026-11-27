@@ -1420,6 +1420,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
                         suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
+                        // Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its value
+                        // stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
+                        linked={field === 'finLivePoints' ? {
+                          value: mappings.finEndpoints.value,
+                          onChange: value => loadMapping('finEndpoints', value),
+                          results: validation?.blocks.finEndpoints?.items,
+                          locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
+                        } : undefined}
+                        savingShownInLive={field === 'finEndpoints'}
                       />
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />

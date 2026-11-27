@@ -586,29 +586,35 @@ window.EKO_C = (function(){
           ${cell('esSaving', num(pt && pt.kwh, 1), 'kWh')}${cell('costLbl', num(pt && pt.cost, 2), cur)}
         </div></article>`;
     }).join('');
+    /* Bars (client): each category's share of Total Energy Saving for the picked period = its Saving kWh / the total × 100, from the
+       same unrounded EKO_SAVING.total(); never an Energy Waste reading. No total (or 0), or no Saving for the category: a dash. */
+    const shareOf = new Map(d.kpis.map(k => {
+      const v = SAVE[k.key] && t && t.kwh ? t.byPoint[SAVE[k.key][0]] : null;
+      return [k, v && v.kwh != null ? v.kwh / t.kwh * 100 : null];
+    }));
     const RAMP2 = ['#C2504B','#D07A3C','#D8A83C','#D8C63C'];
-    const ranked = [...d.kpis].filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y)=>y.wasteKwh-x.wasteKwh);
+    const ranked = d.kpis.filter(k => shareOf.get(k) != null).sort((x,y) => shareOf.get(y) - shareOf.get(x));
     const rank = ranked.length ? ranked : d.kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
-    const signedRisk = d.kpis.some(k => k.sharePct < 0);
+    const signedRisk = d.kpis.some(k => shareOf.get(k) < 0);
     const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
     const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}"${sd ? ` max="${esc(sd.today)}"` : ''}></label>`;
-    const block = (lbl, val, unit, dg) => `<div class="col"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
+    const block = (lbl, val, unit, dg) => `<div class="col ewbox"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
     const badRange = per === 'custom' && from && to && !!sv && !sv.range('custom', '', from, to);   /* Custom needs no today */
     const picker = `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
         ${badRange ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
-    const totals = `<div class="row gap8">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
+    const totals = `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
     const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('esT'))}</span></div>
       ${totals}
-      <div class="ovkcap ewrbasis">${esc(E.t('ewrBasis'))}</div>
+      <div class="ovkcap ewrbasis">${esc(E.t('esBasis'))}</div>
       ${d.kpis.map(k => {
-        const share = Number.isFinite(k.sharePct) ? k.sharePct : null;
-        const width = Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
+        const share = shareOf.get(k);
+        const width = share == null ? 0 : Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
         return `<div class="ewrrow">
         <span class="ewrchip" style="background:${rampOf(k)}">${esc(ar?k.labelAr:k.labelEn)}</span>
-        <span class="tMonoS msA">${share == null ? '--' : fmt(share,2) + '%'}</span>
+        <span class="tMonoS msA">${share == null ? '--' : num(share,2) + '%'}</span>
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
