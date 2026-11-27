@@ -4729,7 +4729,8 @@
 
 .dashboard-native-container .optcard2 .optval {
   font-size:var(--txValueSz);
-  font-weight:600
+  font-weight:600;
+  white-space:nowrap
 }
 
 .dashboard-native-container .optcard2 .opttip {
@@ -4767,6 +4768,17 @@
 .dashboard-native-container .optcell b {
   font-weight:600;
   font-size:var(--txCapSz)
+}
+
+/* Energy Saving period picker: five periods in the narrow Energy panel share the row, and wrap rather than clip */
+.dashboard-native-container .segbox.ewseg {
+  flex-wrap:wrap
+}
+
+.dashboard-native-container .segbox.ewseg .seg {
+  flex:1 1 auto;
+  justify-content:center;
+  padding-inline:6px
 }
 
 .dashboard-native-container .ewrbasis {

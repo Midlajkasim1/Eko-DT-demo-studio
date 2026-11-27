@@ -566,18 +566,29 @@ window.EKO_C = (function(){
     const costs = d.kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
     const knownCosts = costs.filter(Number.isFinite);
     const totalCost = d.wasteTotalAed ?? (knownCosts.length ? knownCosts.reduce((sum, cost) => sum + cost, 0) : null);
-    const amount = (label, value, unit, digits) => `<span class="optcell">
-      <i class="optlbl">${esc(E.t(label))}</i><b class="tMonoS">${fmt(value,digits)}<span> ${esc(unit)}</span></b></span>`;
+    const cell = (label, text, unit) => `<span class="optcell">
+      <i class="optlbl">${esc(E.t(label))}</i><b class="tMonoS">${text}<span> ${esc(unit)}</span></b></span>`;
+    const amount = (label, value, unit, digits) => cell(label, fmt(value,digits), unit);
+    /* Energy Saving (data-map.js savingDays: the Energy Saving history, Data Mapping › Historical): the period picked here drives the
+       cards' Saving / Cost Impact and the totals, all from one EKO_SAVING.total() over one range; never the live readings.
+       Without that history the panel is the live Energy Waste panel as before. */
+    const sd = d.savingDays, sv = window.EKO_SAVING, saving = !!(sd && sv);
+    const per = E.state.ewPeriod || 'day', from = E.state.ewFrom || '', to = E.state.ewTo || '';
+    const r = saving ? sv.range(per, sd.today, from, to) : null, t = r ? sv.total(sd, r) : null;
+    /* the totals are kept unrounded, so these round (fmt truncates): kWh to 1 place, AED to 2; no reading is a dash */
+    const num = (n, dg) => n == null || !isFinite(n) ? '--' : Number(n).toLocaleString('en-US', { minimumFractionDigits:dg, maximumFractionDigits:dg });
+    const SAVE = { epr:['energy_saving_hvac','esHvac'], overnight:['energy_saving_idle','esIdle'], imbalance:['energy_saving_imbalance','esImb'], pf:['energy_saving_pf','esPf'] };
     const cards = d.kpis.map((k, i) => {
-      const st = ar ? k.stateAr : k.stateEn;
+      const st = ar ? k.stateAr : k.stateEn, sp = saving && SAVE[k.key];
+      const pt = sp && t ? t.byPoint[sp[0]] : null;
       return `<article class="optcard2" data-tone="${k.tone}">
-        <div class="optheadrow"><span class="optname">${esc(ar?k.labelAr:k.labelEn)}</span>
+        <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
           <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
         <p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>
         <div class="optcells">
-          ${amount('wasteLbl', k.wasteKwh, 'kWh', 1)}
-          ${amount('costLbl', costs[i], cur, 2)}
+          ${sp ? cell('esSaving', num(pt && pt.kwh, 1), 'kWh') + cell('costLbl', num(pt && pt.cost, 2), cur)
+               : amount('wasteLbl', k.wasteKwh, 'kWh', 1) + amount('costLbl', costs[i], cur, 2)}
         </div></article>`;
     }).join('');
     const RAMP2 = ['#C2504B','#D07A3C','#D8A83C','#D8C63C'];
@@ -585,25 +596,20 @@ window.EKO_C = (function(){
     const rank = ranked.length ? ranked : d.kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
     const signedRisk = d.kpis.some(k => k.sharePct < 0);
-    /* ADNOC (data-map.js savingDays): Energy Waste and Energy Cost for a chosen period, from the waste points' daily Saving
-       history; cost = Saving kWh × EKO_SAVING.RATE, never the live cost points. Without that history the totals stay live. */
-    const sd = d.savingDays, sv = window.EKO_SAVING;
     let totals = `<div class="optcells">
         ${amount('ewrTotalWaste', d.wasteTotalKwh, 'kWh', 1)}
-        ${amount('ewrTotalCost', totalCost, cur, 2)}</div>`;
-    if (sd && sv) {
-      const per = E.state.ewPeriod || 'day', from = E.state.ewFrom || '', to = E.state.ewTo || '';
-      const r = sv.range(per, sd.today, from, to), t = r ? sv.total(sd, r) : null;
+        ${amount('ewrTotalCost', totalCost, cur, 2)}</div>`, picker = '';
+    if (saving) {
       const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
       const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}" max="${esc(sd.today)}"></label>`;
-      const block = (lbl, val, unit) => `<div class="col"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${fmt(val,1)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
-      totals = `<span class="row segbox">${seg('ewPer.day','day')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
+      const block = (lbl, val, unit, dg) => `<div class="col"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
+      picker = `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
-        ${per === 'custom' && from && to && !r ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}
-        <div class="row gap8">${block('ewWaste', t && t.kwh, 'kWh')}${block('ewCost', t && t.cost, cur)}</div>
+        ${per === 'custom' && from && to && !r ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
+      totals = `<div class="row gap8">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
     }
-    const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('ewrT'))}</span></div>
+    const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
       ${totals}
       <div class="ovkcap ewrbasis">${esc(E.t('ewrBasis'))}</div>
       ${d.kpis.map(k => {
@@ -617,7 +623,7 @@ window.EKO_C = (function(){
     return modShell(E, E.t('modEnergy'), '', '',
       `<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
         <span class="alcardm">${esc(E.t('optNote'))}</span></div>
-      <div class="optgrid">${cards}</div>${wr}`);
+      ${picker}<div class="optgrid">${cards}</div>${wr}`);
   }
 
   /* ------------------------------ POWER page ------------------------------- */

@@ -146,7 +146,7 @@ window.EKO_R = (function(){
   const co2Of = (E, kwh) => { const kg = mul(kwh, E.data.basis.co2KgPerKwh);
     return kg != null && Math.abs(kg) < 1000 ? { value:kg, unit:'kg CO₂' } : { value:kg == null ? null : kg / 1000, unit:'t CO₂' }; };
 
-  /* ADNOC: Energy Cost = the four waste points' daily Saving (data-map.js energyLanding.savingDays) over the REPORT's window
+  /* ADNOC: Energy Cost = the four Energy Saving points' daily Saving (data-map.js energyLanding.savingDays) over the REPORT's window
      × EKO_SAVING.RATE, the client's rule; never the live COST_IMP points, never the dashboard's selected period.
      today / last hours = today; days N = the last N days; week = Monday to today; month = the 1st to today; prevMonth = that
      calendar month. No Saving history: kwh and cost are null (a dash). */
@@ -155,10 +155,9 @@ window.EKO_R = (function(){
     if(!sd || !sv) return { kwh:null, cost:null };
     const d = (y, m, day) => new Date(Date.UTC(y, m, day)).toISOString().slice(0, 10);
     const y = +sd.today.slice(0, 4), m = +sd.today.slice(5, 7) - 1, day = +sd.today.slice(8, 10);
-    const dow = (new Date(Date.UTC(y, m, day)).getUTCDay() + 6) % 7;   /* Monday = 0 */
     const r = per.kind === 'month' ? sv.range('month1', sd.today)
       : per.kind === 'prevMonth' ? { from:d(y, m - 1, 1), to:d(y, m, 0) }
-      : per.kind === 'week' ? { from:d(y, m, day - dow), to:sd.today }
+      : per.kind === 'week' ? sv.range('week', sd.today)
       : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:sd.today }
       : sv.range('day', sd.today);
     return Object.assign(sv.total(sd, r), { range:r });
@@ -352,7 +351,7 @@ window.EKO_R = (function(){
     if(sd) Object.keys(sd.days).filter(inRange).sort().forEach(d => { days[d] = { total:sd.days[d].kwh, points:sd.days[d].n + '/' + sd.points,
       readings:Object.keys(sd.byPoint || {}).reduce((o, k) => { o[k.replace(/_his$/, '')] = (sd.byPoint[k] || {})[d] || 'no reading'; return o; }, {}) }; });
     console.info('[EKO report] ' + tpl.id + ' · window ' + per.kind, {
-      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_loss_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
+      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_saving_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
         dailySaving:days, periodSavingKwh:s.kwh, rate:(window.EKO_SAVING || {}).RATE, cost:s.cost,
         printed:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + ' = ' + figures[k].value) },
       energyToday:{ hourlyEnergyHistory:'Hourly_Energy_Consumption_his' in his, fromHistory:E.data.metrics.energyTodayKwh, daily_energy:raw('daily_energy'), dailyEnergyKwh:E.data.metrics.dailyEnergyKwh,

@@ -8,32 +8,46 @@
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
   function current() { return instance === window.__ekoDataMapInstance; }
 
-  /* Energy Waste and Energy Cost by period (ADNOC; widgets.js energyModPanel). `days` is energyLanding.savingDays:
-     'YYYY-MM-DD' (site calendar) → { kwh: the waste points' daily Saving summed, n: how many points reported that day }.
-     Day = today; 1 Month = the 1st of this month to today; 6 Months = the 1st of the month five months back to today
-     (six calendar months, the reach of the backend's history query); Custom = both dates, inclusive. */
+  /* Energy Saving by period (widgets.js energyModPanel). `days` is energyLanding.savingDays:
+     'YYYY-MM-DD' (site calendar) → { kwh: the Energy Saving points' daily Saving summed, n: how many points reported that day,
+     pts: each point's own Saving that day }; `metrics` lists the points with history.
+     Day = today; Week = Monday to today (report-api.js uses this too); 1 Month = the 1st of this month to today; 6 Months =
+     the 1st of the month five months back to today (six calendar months, the reach of the backend's history query);
+     Custom = both dates, inclusive. */
   window.EKO_SAVING = {
     RATE: 0.3,   /* client-confirmed: Energy Cost = Saving kWh × 0.3 */
     range: function (period, today, from, to) {
       var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1;
       var first = function (back) { return new Date(Date.UTC(y, m - back, 1)).toISOString().slice(0, 10); };
+      if (period === 'week') {
+        var d = +today.slice(8, 10), dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;   /* Monday = 0 */
+        return { from: new Date(Date.UTC(y, m, d - dow)).toISOString().slice(0, 10), to: today };
+      }
       if (period === 'month1') return { from: first(0), to: today };
       if (period === 'month6') return { from: first(5), to: today };
       if (period === 'custom') return /^\d{4}-\d{2}-\d{2}$/.test(from || '') && /^\d{4}-\d{2}-\d{2}$/.test(to || '') && from <= to ? { from: from, to: to } : null;
       return { from: today, to: today };
     },
-    /* kwh/cost are null when no day in the range has a reading (never 0); `complete` counts days every point reported */
+    /* kwh/cost are null when no day in the range has a reading (never 0); `complete` counts days every point reported.
+       `byPoint`: the same range for each point in sd.metrics, by the same rules (null when that point has no reading).
+       Full precision: only the display rounds (widgets.js). The 1e6 step drops float noise (7.05 × 0.3 = 2.1149999…), nothing more. */
     total: function (sd, r) {
       var to = r.to > sd.today ? sd.today : r.to;   /* days after today have no reading yet */
       var days = to < r.from ? 0 : Math.round((Date.parse(to) - Date.parse(r.from)) / 864e5) + 1;
-      var kwh = 0, withData = 0, complete = 0;
+      var kwh = 0, withData = 0, complete = 0, pt = {}, rate = this.RATE;
+      var exact = function (x) { return Math.round(x * 1e6) / 1e6; };
+      var close = function (sum, n) { return n ? { kwh: exact(sum), cost: exact(sum * rate), withData: n } : { kwh: null, cost: null, withData: 0 }; };
+      (sd.metrics || []).forEach(function (k) { pt[k] = { sum: 0, n: 0 }; });
       Object.keys(sd.days).forEach(function (d) {
         if (d < r.from || d > to) return;
         kwh += sd.days[d].kwh; withData++;
         if (sd.days[d].n === sd.points) complete++;
+        Object.keys(sd.days[d].pts || {}).forEach(function (k) { if (pt[k]) { pt[k].sum += sd.days[d].pts[k]; pt[k].n++; } });
       });
-      kwh = withData ? Math.round(kwh * 10) / 10 : null;
-      return { kwh: kwh, cost: kwh == null ? null : Math.round(kwh * this.RATE * 10) / 10, days: days, withData: withData, complete: complete };
+      var byPoint = {};
+      Object.keys(pt).forEach(function (k) { byPoint[k] = close(pt[k].sum, pt[k].n); });
+      var all = close(kwh, withData);
+      return { kwh: all.kwh, cost: all.cost, days: days, withData: withData, complete: complete, byPoint: byPoint };
     }
   };
 
@@ -1083,22 +1097,24 @@
       var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
       m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
         ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
-      /* Saving for Energy Waste and Energy Cost by period: the four waste points' daily (24 h) history (<key>_his; ADNOC asks
-         for it, finSettings.ts toBackendSettings). Each point counts once a day, its last reading of that day (a daily value
-         FIN collected more than once is not added twice); the points are then summed per day. No history: no savingDays. */
-      var savingHis = ['energy_loss_idle', 'energy_loss_hvac', 'energy_loss_pf', 'energy_loss_imbalance']
+      /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping
+         › Historical › Energy Saving; never the Energy Waste points). Each point counts once a day, its last reading of that day (a
+         daily value FIN collected more than once is not added twice); the points are then summed per day. None mapped: no savingDays. */
+      var savingHis = ['energy_saving_idle', 'energy_saving_hvac', 'energy_saving_pf', 'energy_saving_imbalance']
         .map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
       var ymdOf = function (pt) { return pt.y + '-' + String(pt.m + 1).padStart(2, '0') + '-' + String(pt.d).padStart(2, '0'); };
       if (el) {
         var savingDays = null;
         if (savingHis.length) {
-          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {} };   /* byPoint: the report's [EKO report] check */
+          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {},   /* byPoint: the report's [EKO report] check */
+            metrics: savingHis.map(function (k) { return k.replace(/_his$/, ''); }) };
           savingHis.forEach(function (k) {
-            var last = {}, at = savingDays.byPoint[k] = {};
+            var last = {}, at = savingDays.byPoint[k] = {}, metric = k.replace(/_his$/, '');
+            /* the day FIN stamped the reading on (no shift to the day before: client-confirmed) */
             flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
             Object.keys(last).forEach(function (d) {
-              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0 });
-              day.kwh += last[d]; day.n++;
+              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0, pts: {} });
+              day.kwh += last[d]; day.n++; day.pts[metric] = last[d];
             });
           });
         }

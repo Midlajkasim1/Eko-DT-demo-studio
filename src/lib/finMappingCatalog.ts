@@ -33,6 +33,7 @@ const OVERVIEW = 'Overview'
 const SYSTEMS = 'Systems'
 const ENERGY = 'Energy'
 const WASTE_RISK = 'Energy Waste & Risk'
+const SAVING = 'Energy Saving'
 const POWER = 'Power'
 const UTIL = 'Utilities'
 const WATER = 'Water'
@@ -103,6 +104,15 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   hist('Hourly_Energy_Consumption_his', ENERGY, 'Energy by hour', 'Energy · kWh or MWh',
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
   hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
+  // Energy Saving: four dedicated FIN points' daily history, summed for the period picked on Energy (data-map.js savingDays).
+  // Client-confirmed: never the Energy Waste points (no ENERGY_LOSS words, no fallback to them) and never the month-to-date
+  // SAVING_*_KPI points (no words that match them: summed per day, they would count each day many times). Unmapped is a dash.
+  hist('energy_saving_hvac_his', SAVING, 'HVAC energy saving', 'Energy › Energy Saving · daily kWh, summed for the period', ['energysavinghvac'], ['kWh']),
+  hist('energy_saving_idle_his', SAVING, 'Idle load energy saving', 'Energy › Energy Saving · daily kWh, summed for the period', ['energysavingidle'], ['kWh']),
+  hist('energy_saving_imbalance_his', SAVING, 'Load imbalance energy saving', 'Energy › Energy Saving · daily kWh, summed for the period',
+    ['energysavingloadimb', 'energysavingimbalance', 'energysavingunbalance'], ['kWh']),
+  hist('energy_saving_pf_his', SAVING, 'Power factor energy saving', 'Energy › Energy Saving · daily kWh, summed for the period',
+    ['energysavingpf', 'energysavingpowerfactor'], ['kWh']),
   hist('Peak_Demand_his', POWER, 'Peak demand', 'Power · historical trend, kW or MW', ['peakdemanddaily', 'dailypeakdemand', 'peakdemand'], ['kW', 'MW']),
   hist('Hourly_Water_Consumption_his', WATER, 'Water use per hour', 'Water · consumption for each hour, summed across periods',
     ['waterconsumptionhourly', 'hourlywaterconsumption', 'hourlywaterusage'], ['m³', 'm3', 'm³/h', 'm3/h']),
@@ -118,7 +128,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
 ]
 
 export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, WASTE_RISK, POWER, WATER, UTIL, GROUP_UNUSED]
-export const HISTORY_GROUPS = [ENERGY, POWER, WATER, GAS, GROUP_UNUSED]
+export const HISTORY_GROUPS = [ENERGY, SAVING, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
 export const catalogEntry = (block: MappingBlock, key: string) => MAPPING_CATALOG.find(e => e.block === block && e.key === key)

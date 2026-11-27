@@ -381,9 +381,6 @@ export function finExportMappings(cfg: JsonObject, settings: ProjectApiSettings 
   }
 }
 
-/** The Energy Waste points (Data Mapping › Energy: idle, HVAC, power factor, load imbalance waste); ADNOC's daily Saving history */
-const SAVING_KEYS = ['energy_loss_idle', 'energy_loss_hvac', 'energy_loss_pf', 'energy_loss_imbalance']
-
 /** The part of apiSettings the backend uses to pick a project's FIN configuration.
  *  An allow-list on purpose: the weather key and dashboard layout stay in the browser. */
 export function toBackendSettings(settings: ProjectApiSettings | undefined): ProjectApiSettings {
@@ -402,14 +399,11 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (energyRef && !historyRef) {
     out.finEndpoints = { ...(out.finEndpoints || {}), Hourly_Energy_Consumption_his: historyExpression(energyRef) }
   }
-  // ADNOC reads the history of points it maps as live (the mapping itself is unchanged): Carbon for the reports' CO₂ today
-  // (data-map.js co2TodayKg), and the four waste points' daily Saving for Energy Waste and Energy Cost by period (savingDays)
+  // ADNOC reads the history of the Carbon point it maps as live (the mapping itself is unchanged), for the reports' CO₂ today
+  // (data-map.js co2TodayKg). Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
   if (s.dashboardSampleData === 'adnoc') {
-    const wanted: [string, string][] = [['carbon', 'Carbon_Emissions_his'], ...SAVING_KEYS.map(k => [k, `${k}_his`] as [string, string])]
-    for (const [liveKey, hisKey] of wanted) {
-      const ref = pointRefOf(out.finLivePoints?.[liveKey] || '')
-      if (ref && !pointRefOf(out.finEndpoints?.[hisKey] || '')) out.finEndpoints = { ...(out.finEndpoints || {}), [hisKey]: historyExpression(ref) }
-    }
+    const carbon = pointRefOf(out.finLivePoints?.carbon || '')
+    if (carbon && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbon) }
     // The Cumulative water meter (a totalizer) read again with each hour's LAST reading (fin_client.py "_last_his"), for the
     // Utilities: Water report's hourly table; the mapped key keeps its hourly means for the dashboard as before
     const totalizer = out.finEndpoints?.Total_Water_Consumption_his
