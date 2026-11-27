@@ -33,7 +33,7 @@ import { createEcoSchematic } from '@/lib/ecoSchematic'
 import { createEruSchematic } from '@/lib/eruSchematic'
 import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
-import { hospitalHvacEnabled, isLiveSchematic } from '@/lib/hospitalHvac'
+import { finPointLabelsEnabled, hospitalHvacEnabled, isLiveSchematic } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
 import type { ProjectApiSettings } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
@@ -51,8 +51,9 @@ interface DashboardOverlayProps {
 }
 
 /* Equipment type (from the project's asset links) -> the internals drawn inside its casing on selection */
-const SCHEMATICS: Record<string, (localBox: THREE.Box3, modelMatrix: THREE.Matrix4, casing: THREE.Object3D, hospitalHvac: boolean) => HvacSchematic | null> = {
-  FCU:  (box, matrix, casing, hospitalHvac) => createFcuSchematic(box, matrix, casing, { hospitalHvac }),
+const SCHEMATICS: Record<string, (localBox: THREE.Box3, modelMatrix: THREE.Matrix4, casing: THREE.Object3D, hospitalHvac: boolean, finPointLabels: boolean) => HvacSchematic | null> = {
+  // ADNOC Warsan (finPointLabelsEnabled): labelled with each unit's own FIN points; every other project keeps the fixed labels
+  FCU:  (box, matrix, casing, hospitalHvac, finPointLabels) => createFcuSchematic(box, matrix, casing, { hospitalHvac, finPointLabels }),
   // The Eko Hospital's AHU has its own design; every other project keeps the original createAhuSchematic, with its original (flag-off) behaviour
   AHU:  (box, matrix, casing, hospitalHvac) => projectAhuSchematic(hospitalHvac, box, matrix, casing),
   MAHU: (box, matrix, casing) => createMauSchematic(box, matrix, casing),
@@ -769,7 +770,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     }
     const mountInternals = (group: THREE.Group, entry: Located, internals: Internals, bimId: string) => {
       const hospital = hospitalHvac()
-      const schematic = SCHEMATICS[internals.type](entry.localBox, entry.model.object.matrixWorld, group, hospital)
+      const schematic = SCHEMATICS[internals.type](entry.localBox, entry.model.object.matrixWorld, group, hospital,
+        finPointLabelsEnabled(useProjectStore.getState().currentProject))
       if (!schematic) return
       group.add(schematic.group)
       group.traverse((o) => {

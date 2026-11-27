@@ -8,6 +8,49 @@
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
   function current() { return instance === window.__ekoDataMapInstance; }
 
+  /* Energy Saving by period (widgets.js energyModPanel). `days` is energyLanding.savingDays:
+     'YYYY-MM-DD' (site calendar) → { kwh: the Energy Saving points' daily Saving summed, n: how many points reported that day,
+     pts: each point's own Saving that day }; `metrics` lists the points with history.
+     Day = today; Week = Monday to today (report-api.js uses this too); 1 Month = the 1st of this month to today; 6 Months =
+     the 1st of the month five months back to today (six calendar months, the reach of the backend's history query);
+     Custom = both dates, inclusive. */
+  window.EKO_SAVING = {
+    RATE: 0.3,   /* client-confirmed: Energy Cost = Saving kWh × 0.3 */
+    range: function (period, today, from, to) {
+      var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1;
+      var first = function (back) { return new Date(Date.UTC(y, m - back, 1)).toISOString().slice(0, 10); };
+      if (period === 'week') {
+        var d = +today.slice(8, 10), dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;   /* Monday = 0 */
+        return { from: new Date(Date.UTC(y, m, d - dow)).toISOString().slice(0, 10), to: today };
+      }
+      if (period === 'month1') return { from: first(0), to: today };
+      if (period === 'month6') return { from: first(5), to: today };
+      if (period === 'custom') return /^\d{4}-\d{2}-\d{2}$/.test(from || '') && /^\d{4}-\d{2}-\d{2}$/.test(to || '') && from <= to ? { from: from, to: to } : null;
+      return { from: today, to: today };
+    },
+    /* kwh/cost are null when no day in the range has a reading (never 0); `complete` counts days every point reported.
+       `byPoint`: the same range for each point in sd.metrics, by the same rules (null when that point has no reading).
+       Full precision: only the display rounds (widgets.js). The 1e6 step drops float noise (7.05 × 0.3 = 2.1149999…), nothing more. */
+    total: function (sd, r) {
+      var to = r.to > sd.today ? sd.today : r.to;   /* days after today have no reading yet */
+      var days = to < r.from ? 0 : Math.round((Date.parse(to) - Date.parse(r.from)) / 864e5) + 1;
+      var kwh = 0, withData = 0, complete = 0, pt = {}, rate = this.RATE;
+      var exact = function (x) { return Math.round(x * 1e6) / 1e6; };
+      var close = function (sum, n) { return n ? { kwh: exact(sum), cost: exact(sum * rate), withData: n } : { kwh: null, cost: null, withData: 0 }; };
+      (sd.metrics || []).forEach(function (k) { pt[k] = { sum: 0, n: 0 }; });
+      Object.keys(sd.days).forEach(function (d) {
+        if (d < r.from || d > to) return;
+        kwh += sd.days[d].kwh; withData++;
+        if (sd.days[d].n === sd.points) complete++;
+        Object.keys(sd.days[d].pts || {}).forEach(function (k) { if (pt[k]) { pt[k].sum += sd.days[d].pts[k]; pt[k].n++; } });
+      });
+      var byPoint = {};
+      Object.keys(pt).forEach(function (k) { byPoint[k] = close(pt[k].sum, pt[k].n); });
+      var all = close(kwh, withData);
+      return { kwh: all.kwh, cost: all.cost, days: days, withData: withData, complete: complete, byPoint: byPoint };
+    }
+  };
+
   /* The open project's site (DashboardOverlay.tsx injects it from the saved settings) */
   function siteInfo() {
     return (window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.site) || null;
@@ -337,7 +380,7 @@
   function asNum(v) {
     if (typeof v === 'number' && isFinite(v)) return v;
     if (typeof v === 'string' && v.trim() !== '') {
-      var n = Number(v);
+      var n = Number(v.replace(/\u2212/g, '-'));
       if (isFinite(n)) return n;
     }
     return null;
@@ -366,6 +409,16 @@
   function pointUnit(p, key) {
     var u = p && p.units && p.units[key];
     return String(u || '').replace(/\s+/g, '').toLowerCase();
+  }
+
+  function readingKwh(p, key) {
+    var value = asNum(p[key]);
+    if (value == null) return null;
+    var unit = pointUnit(p, key);
+    if (unit === 'mwh') return value * 1000;
+    if (unit === 'wh') return value / 1000;
+    if (unit === 'milliwatthour') return value / 1000000;
+    return value;
   }
 
   /* Distribution boards: Eko-DT's board keys, as listed in Data Mapping (a live key and an hourly
@@ -548,6 +601,7 @@
     showConfiguredMeters();
     var m = site.metrics;
     var el = site.energyLanding;
+    var riskMonthKwh = readingKwh(p, 'waste_risk_month_energy') ?? readingKwh(p, 'current_month');
     var changed = false;
     var restoreSample = sampleFill ? holdSample(site, p) : null;
     function set(obj, key, val) {
@@ -593,7 +647,7 @@
     }
     var peak = asNum(p.peak_demand);
     var peakMw = pointUnit(p, 'peak_demand') === 'mw';
-    var livePeakKw = peak != null && peak >= 0 ? (peakMw ? peak * 1000 : peak) : null;
+    var livePeakKw = peak != null ? (peakMw ? peak * 1000 : peak) : null;
     var livePeak = { peakTodayKw: trunc1(livePeakKw), peakTodayMw: livePeakKw == null ? null : livePeakKw / 1000 };
     Object.keys(livePeak).forEach(function (key) {
       if (m[key] !== livePeak[key]) { m[key] = livePeak[key]; changed = true; }
@@ -602,6 +656,10 @@
     set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
     var carbonKgH = asNum(p.carbon);
     if (carbonKgH != null) set(el, "carbonKgH", trunc1(carbonKgH));
+    /* Data Mapping "Energy today" (daily_energy): FIN's own running kWh for today, in kWh whatever FIN's unit (MWh × 1000).
+       ADNOC's reports fall back to it when no hourly energy or board history covers today (report-api.js energyFor). */
+    var dailyE = mapsKey(p, 'daily_energy') ? asNum(p.daily_energy) : null;
+    replaceReading(site.metrics, 'dailyEnergyKwh', dailyE == null || dailyE < 0 ? null : trunc1(pointUnit(p, 'daily_energy') === 'mwh' ? dailyE * 1000 : dailyE));
     var iaq = asNum(p.iaq_index);
     if (iaq != null) {
       set(m, "iaq", trunc1(iaq));
@@ -620,25 +678,21 @@
         set(site.spaces, "spComfortCap", "within target band");
       }
     }
-    function waterReading(key) {
-      var value = asNum(p[key]);
-      return value != null && value >= 0 ? value : null;
-    }
     var waterHistory = waterHistoryKey(p);
     var waterHourly = waterHistory === HOURLY_WATER_HISTORY;
-    var waterToday = waterHourly ? null : trunc1(waterReading('total_water'));
+    var waterToday = waterHourly ? null : trunc1(asNum(p.total_water));
     if (waterHourly && !p.power_history) {
       replaceReading(site.water, 'historyHourly', true);
       replaceReading(site.water, 'todayM3', null);
     }
-    var tankFill = waterReading('water_tank_fill');
+    var tankFill = asNum(p.water_tank_fill);
     if (tankFill > 100) tankFill = null;
-    var tankCapacity = waterReading('water_tank_capacity');
-    var refillFrequency = waterReading('water_refill_frequency');
+    var tankCapacity = asNum(p.water_tank_capacity);
+    var refillFrequency = asNum(p.water_refill_frequency);
     replaceReading(site.water, 'tankFillPct', tankFill);
     replaceReading(site.water, 'tankCapacityM3', tankCapacity);
     replaceReading(site.water, 'tankVolumeM3', tankFill != null && tankCapacity != null ? tankCapacity * tankFill / 100 : null);
-    replaceReading(site.water, 'autonomyDays', waterReading('water_autonomy_days'));
+    replaceReading(site.water, 'autonomyDays', asNum(p.water_autonomy_days));
     replaceReading(site.water, 'refillFrequency', refillFrequency);
     replaceReading(site.water, 'refillFrequencyUnit', refillFrequency != null && p.units ? String(p.units.water_refill_frequency || '') : '');
     replaceReading(site.water && site.water.leak, 'active', waterLeakStatus(p.water_leak_status));
@@ -653,7 +707,7 @@
     }
     if (mapsKey(p, 'current_month') && site.power) site.power.energyFromFin = true;
     var perf = asNum(p.energy_performance);
-    if (perf != null && perf >= 0 && perf <= 500) {
+    if (perf != null && perf <= 500) {
       set(el, "performancePct", trunc1(perf));
     } else if (el) {
       el.performancePct = null;
@@ -675,9 +729,8 @@
     if (el) {
       // only its own point: Energy Performance is a different KPI and must not stand in for it
       var rawOvernight = asNum(p.after_hours_deviation);
-      var rawEnDev = asNum(p.energy_deviation);
       var overnight = rawOvernight;
-      var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
+      var enDev = asNum(p.energy_deviation);
       var nightSt = kpiStatus(p.kpi_after_hours_ratio);
 
       if (overnight != null) set(el, "overnightDeviationPct", trunc1(overnight));
@@ -741,43 +794,33 @@
           liveKpi(src[1], k, 'stateEn', status.en);
           liveKpi(src[1], k, 'stateAr', status.ar);
           liveKpi(src[1], k, 'tone', status.tone);
-          liveKpi(src[2], k, 'wasteKwh', trunc1(asNum(p[src[2]])));
-          liveKpi(src[3], k, 'costAed', trunc1(asNum(p[src[3]])));
+          liveKpi(src[2], k, 'wasteKwh', readingKwh(p, src[2]));
+          liveKpi(src[3], k, 'costAed', asNum(p[src[3]]));
         });
-        var wasteSum = 0, wasteN = 0, costSum = 0, costN = 0;
+        var wasteSum = 0, wasteN = 0;
         el.kpis.forEach(function (k) {
           if (k.wasteKwh != null && isFinite(k.wasteKwh)) { wasteSum += k.wasteKwh; wasteN++; }
-          if (k.costAed != null && isFinite(k.costAed)) { costSum += k.costAed; costN++; }
         });
-        replaceKpi(el, 'wasteTotalKwh', wasteN ? trunc1(wasteSum) : null);
-        replaceKpi(el, 'wasteTotalAed', costN ? trunc1(costSum) : null);
-        /* Adnocwarsan risk: KPI waste kWh / current-month kWh, bar clamped 0–100. */
-        var monthKwh = asNum(p.current_month);
-        el.kpis.forEach(function (k) {
-          if ((!realMode || sampleFill) && !mapsKey(p, 'current_month')) return;
-          replaceKpi(k, 'sharePct', monthKwh > 0 && k.wasteKwh != null
-            ? trunc1(k.wasteKwh / monthKwh * 100) : null);
-        });
+        replaceKpi(el, 'wasteTotalKwh', readingKwh(p, 'total_waste_energy') ?? (wasteN ? wasteSum : null));
+        liveKpi('total_waste_cost', el, 'wasteTotalAed', asNum(p.total_waste_cost));
       }
     }
 
     // Wire live endpoints to the Systems HVAC & Mechanical stat cards
-    // Sanity-checked: reject any value outside a physically plausible range → stays null → shows '--'
     if (site.systems && site.systems.groups) {
       var hvacGrp = site.systems.groups.find(function(g) { return g.id === "mechanical" || g.id === "hvac"; });
       if (hvacGrp && hvacGrp.cards) {
-        var rawTempDev  = asNum(p.temp_deviation);
+        var tempDev = asNum(p.temp_deviation);
         var rawComfIdx  = asNum(p.comfort_compliance);
-        // Plausible ranges — anything outside is treated as null (raw FIN KPI calc artifact)
-        var tempDev  = (rawTempDev  != null && rawTempDev  >= 0 && rawTempDev  <= 50)  ? rawTempDev  : null;
         // Energy Performance is the same percentage KPI shown in Energy Summary, not HVAC/EPR.
         var enPerf = el ? el.performancePct : null;
-        var comfIdx  = (rawComfIdx  != null && rawComfIdx  >= 0 && rawComfIdx  <= 100) ? rawComfIdx  : null;
+        var comfIdx  = (rawComfIdx != null && rawComfIdx <= 100) ? rawComfIdx : null;
         hvacGrp.cards.forEach(function(c) {
           if (c.labelEn === "TEMPERATURE DEVIATION INDEX") {
             if ((!realMode || sampleFill) && !mapsKey(p, 'temp_deviation') && !mapsKey(p, 'kpi_temp_deviation')) return;
-            var tempStatus = tempDev == null ? null : liveStatus('kpi_temp_deviation',
-              { en: tempDev > 2 ? 'Warning' : 'Normal', ar: tempDev > 2 ? 'تحذير' : 'طبيعي', tone: tempDev > 2 ? 'warn' : 'ok' });
+            var tempWarn = Math.abs(tempDev) > 2;
+            var tempStatus = liveStatus('kpi_temp_deviation', tempDev == null ? null :
+              { en: tempWarn ? 'Warning' : 'Normal', ar: tempWarn ? 'تحذير' : 'طبيعي', tone: tempWarn ? 'warn' : 'ok' });
             replaceReading(c, 'v', trunc1(tempDev));
             replaceReading(c, 'capEn', tempStatus ? tempStatus.en : null);
             replaceReading(c, 'capAr', tempStatus ? tempStatus.ar : null);
@@ -809,9 +852,7 @@
     if (site.systems && site.systems.groups) {
       var elecGrp = site.systems.groups.find(function(g) { return g.id === "electrical"; });
       if (elecGrp && elecGrp.cards) {
-        var rawEnDev = asNum(p.energy_deviation);
-        // Plausible ranges
-        var enDev = (rawEnDev != null && rawEnDev >= -100 && rawEnDev <= 100) ? rawEnDev : null;
+        var enDev = asNum(p.energy_deviation);
         var electricalSources = {
           'LOAD FACTOR': ['load_factor', 'kpi_load_factor'],
           'LOAD IMBALANCE INDEX': ['load_imbalance', 'kpi_load_imbalance']
@@ -887,8 +928,8 @@
           var prevSum = 0;
           for (var i = 0; i < sparkArr.length - 1; i++) prevSum += sparkArr[i];
           var typical = prevSum / (sparkArr.length - 1);
-          if (typical > 0) {
-            var pct = Math.round(((last - typical) / typical) * 100);
+          if (typical !== 0) {
+            var pct = Math.round(((last - typical) / Math.abs(typical)) * 100);
             var sign = pct > 0 ? "+" : "";
             summaryObj.deltaEn = sign + pct + "% vs typical";
             summaryObj.deltaAr = sign + pct + "% مقارنة بالمعتاد";
@@ -989,6 +1030,7 @@
             month: "numeric",
             day: "numeric",
             hour: "numeric",
+            minute: "numeric",
             hourCycle: "h23"
           }).formatToParts(new Date());
           var get = function (t) {
@@ -997,10 +1039,10 @@
           };
           var h = get("hour");
           if (h === 24) h = 0;
-          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h };
+          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h, mi: get("minute") };
         } catch (e) {
           var n = new Date();
-          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours() };
+          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours(), mi: n.getMinutes() };
         }
       }
 
@@ -1038,12 +1080,77 @@
       var todayKwh = sumKnown(todayHours);
       var yestKwh = sumKnown(yestHours);
       var energyMwh = pointUnit(p, 'Hourly_Energy_Consumption_his') === 'mwh';
-      if (todayKwh != null && todayKwh > 0) {
+      if (todayKwh != null) {
         set(m, "energyTodayKwh", trunc1(energyMwh ? todayKwh * 1000 : todayKwh));
         set(m, "energyTodayMwh", trunc1(energyMwh ? todayKwh : todayKwh / 1000));
       } else {
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
+      }
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+         The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
+         for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
+         integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
+      var co2Hours = hoursThrough(flattenHist(p.power_history.Carbon_Emissions_his), nowP.y, nowP.m, nowP.d, nowP.h);
+      var co2Rate = /^kg(co2|co₂)?\/h(r)?$/.test(pointUnit(p, 'Carbon_Emissions_his'));
+      var co2Frac = (nowP.mi || 0) / 60;   /* the site clock's minutes: a half-hour browser offset must not shift them */
+      var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
+      m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
+        ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
+      /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping
+         › Historical › Energy Saving; never the Energy Waste points). Each point counts once a day, its last reading of that day (a
+         daily value FIN collected more than once is not added twice); the points are then summed per day. None mapped: no savingDays. */
+      var savingHis = ['energy_saving_idle', 'energy_saving_hvac', 'energy_saving_pf', 'energy_saving_imbalance']
+        .map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
+      var ymdOf = function (pt) { return pt.y + '-' + String(pt.m + 1).padStart(2, '0') + '-' + String(pt.d).padStart(2, '0'); };
+      if (el) {
+        var savingDays = null;
+        if (savingHis.length) {
+          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {},   /* byPoint: the report's [EKO report] check */
+            metrics: savingHis.map(function (k) { return k.replace(/_his$/, ''); }) };
+          savingHis.forEach(function (k) {
+            var last = {}, at = savingDays.byPoint[k] = {}, metric = k.replace(/_his$/, '');
+            /* the day FIN stamped the reading on (no shift to the day before: client-confirmed) */
+            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
+            Object.keys(last).forEach(function (d) {
+              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0, pts: {} });
+              day.kwh += last[d]; day.n++; day.pts[metric] = last[d];
+            });
+          });
+        }
+        el.savingDays = savingDays;
+      }
+      /* Hourly water for the Utilities: Water report's table and ADNOC's Water Today, by what the mapping says the history is:
+         - "Cumulative water meter" (a totalizer; ADNOC also asks for Total_Water_Consumption_last_his, each hour's LAST reading,
+           finSettings.ts): an hour's consumption = its last reading − the previous hour's last reading, on the site clock; never a
+           sum of readings. No reading in the previous hour: the change spans more hours ('gap'); a fall is a meter reset ('reset'),
+           never negative. The day = today's last reading − yesterday's 23:00 reading (null after a reset or without that reading).
+         - "Water use per hour" (the history already holds each hour's volume): those values as they are.
+         'YYYY-MM-DD HH' keys. `readings`: today's raw values, for the report's [EKO report] check. */
+      if (site.water) {
+        var totKey = 'Total_Water_Consumption_last_his', totHours = null, totSrc = null, srcKey = null, dayTotal = null, todayRaw = {};
+        var todayYmd = ymdOf(nowP), yest23 = ymdOf(Object.assign(shiftDay(nowP.y, nowP.m, nowP.d, -1), { h: 23 })) + ' 23';
+        if (historyHas(p, totKey)) {
+          totHours = {}; totSrc = 'totalizer'; srcKey = totKey;
+          var prevT = null, prevV = null, endYest = null, lastToday = null, resetToday = false;
+          flattenHist(p.power_history[totKey]).forEach(function (pt) {
+            var t = Date.UTC(pt.y, pt.m, pt.d, pt.h), dv = pt.val - prevV, k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = prevT !== t - 36e5 ? 'gap' : dv < 0 ? 'reset' : Math.round(dv * 1000) / 1000;
+            if (k === yest23) endYest = pt.val;
+            if (k.slice(0, 10) === todayYmd && pt.h <= nowP.h) { lastToday = pt.val; todayRaw[k.slice(11)] = pt.val; if (totHours[k] === 'reset') resetToday = true; }
+            prevT = t; prevV = pt.val;
+          });
+          dayTotal = endYest != null && lastToday != null && !resetToday && lastToday >= endYest ? Math.round((lastToday - endYest) * 1000) / 1000 : null;   /* a fall is never negative water */
+        } else if (waterHistoryKey(p) === HOURLY_WATER_HISTORY && historyHas(p, HOURLY_WATER_HISTORY)) {
+          totHours = {}; totSrc = 'hourly'; srcKey = HOURLY_WATER_HISTORY;
+          flattenHist(p.power_history[HOURLY_WATER_HISTORY]).forEach(function (pt) {
+            var k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = pt.val >= 0 ? pt.val : 'reset';
+            if (k.slice(0, 10) === todayYmd) todayRaw[k.slice(11)] = pt.val;
+          });
+        }
+        var totUnit = String((p.units || {})[srcKey] || '').trim();
+        site.water.totalizerHours = totHours ? { source: totSrc, unit: /^m(3|³)$/i.test(totUnit) ? 'm³' : totUnit, now: todayYmd + ' ' + String(nowP.h).padStart(2, '0'), hours: totHours, dayTotal: dayTotal, readings: todayRaw } : null;
       }
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
@@ -1056,8 +1163,8 @@
       if (energyRow) {
         energyRow.spark = todayHours;
         energyRow.sparkCompare = yestHours;
-        if (todayKwh != null && yestKwh != null && yestKwh > 0) {
-          var yPct = Math.round(((todayKwh - yestKwh) / yestKwh) * 100);
+        if (todayKwh != null && yestKwh != null && yestKwh !== 0) {
+          var yPct = Math.round(((todayKwh - yestKwh) / Math.abs(yestKwh)) * 100);
           var ySign = yPct > 0 ? "+" : "";
           energyRow.deltaEn = ySign + yPct + "% vs yesterday";
           energyRow.deltaAr = ySign + yPct + "% مقارنة بالأمس";
@@ -1074,7 +1181,7 @@
         site.power.bva.ranges.today = {
           unit: "kWh",
           labels: bvaLabs,
-          actual: todayHours.map(function (v) { return v == null ? 0 : v; }),
+          actual: todayHours,
           baseline: yestHours.map(function (v) { return v == null ? null : v; })
         };
         changed = true;
@@ -1103,8 +1210,9 @@
           var facRow = summaryRow(site, 'facility');
           if (facRow) { facRow.d = 1; facRow.u = 'kW'; facRow.metric = 'loadNowKw'; facRow.capEn = null; facRow.capAr = null; facRow.notConfigured = false; }
         }
+        var monthSum = sumMonth(nowP.y, nowP.m);
+        if (riskMonthKwh == null) riskMonthKwh = monthSum;
         if (!mapsKey(p, 'current_month') || !injected || injected.energyMonthOwn !== true) {
-          var monthSum = sumMonth(nowP.y, nowP.m);
           if (monthSum != null) {
             set(el, 'mtdKwh', trunc1(monthSum));
             set(el, 'mtdMwh', trunc1(monthSum / 1000));
@@ -1456,7 +1564,7 @@
           wRaw.forEach(function (pt, i) {
             if ((!w.historyHourly && !i) || cmpPoint(pt, now) > 0) return;
             var volume = w.historyHourly ? pt.val : pt.val - wRaw[i - 1].val;
-            if (isFinite(volume) && volume >= 0) wFlat.push(Object.assign({}, pt, { val: volume }));
+            if (isFinite(volume) && (w.historyHourly || volume >= 0)) wFlat.push(Object.assign({}, pt, { val: volume }));
           });
           var last7 = [];
           if (wFlat.length) {
@@ -1640,21 +1748,21 @@
           if (zv != null && isFinite(zv)) { hourSum += zv; hourAny = true; }
         }
         zhHours.push(hourAny ? hourSum : null);
-        if (hourAny && hourSum > 0) { zhSum += hourSum; zhN++; }
+        if (hourAny) { zhSum += hourSum; zhN++; }
       }
-      if (zhN && zhSum > 0) {
+      if (zhN) {
         set(m, "energyTodayKwh", trunc1(zhSum));
         set(m, "energyTodayMwh", zhSum / 1000);
         if (site.power.bva && site.power.bva.ranges) {
           var zhLabs = [], zhi;
           for (zhi = 0; zhi < zhHours.length; zhi++) zhLabs.push(String(zhi).padStart(2, "0"));
           var cur = site.power.bva.ranges.today;
-          var hasAct = cur && Array.isArray(cur.actual) && cur.actual.some(function (v) { return v; });
+          var hasAct = cur && Array.isArray(cur.actual) && cur.actual.some(function (v) { return v != null; });
           if (!hasAct) {
             site.power.bva.ranges.today = {
               unit: "kWh",
               labels: zhLabs,
-              actual: zhHours.map(function (v) { return v == null ? 0 : v; }),
+              actual: zhHours,
               baseline: (cur && cur.baseline) || zhHours.map(function () { return null; })
             };
           }
@@ -1672,11 +1780,21 @@
       }
       if (el && el.currentKw != null) sv.loadNowKw = el.currentKw;
     }
+    /* ADNOC's totalizer: Water Today is the same series the report's hourly table reads (see totalizerHours), not the hourly means */
+    var wth = site.water && site.water.totalizerHours;
+    if (wth && wth.source === 'totalizer') { waterToday = wth.dayTotal == null ? null : trunc1(wth.dayTotal); site.water.todayM3 = waterToday; }
     if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
       replaceReading(m, 'waterTodayM3', waterToday);
+      replaceReading(site.water, 'todayM3', waterToday);
       var waterLanding = site.landing && site.landing.water;
       replaceReading(waterLanding, 'headEn', waterToday == null ? '--' : waterToday.toFixed(1) + ' m³ today');
       replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
+    }
+    if (el && el.kpis && ((realMode && !sampleFill) || riskMonthKwh != null)) {
+      el.kpis.forEach(function (k) {
+        var share = riskMonthKwh && k.wasteKwh != null ? k.wasteKwh / Math.abs(riskMonthKwh) * 100 : null;
+        replaceReading(k, 'sharePct', share);
+      });
     }
     if (restoreSample) restoreSample();
     function clearMock(row) {
@@ -1827,7 +1945,8 @@
     var pts = (flat || []).slice().sort(function (a, b) {
       return Date.UTC(a.y, a.m, a.d, a.h) - Date.UTC(b.y, b.m, b.d, b.h);
     });
-    if (pts.length < 3) return pts;
+    // Signed interval readings must reach the chart with their original sign.
+    if (pts.length < 3 || pts.some(function (pt) { return pt.val < 0; })) return pts;
     var drops = 0;
     for (var i = 1; i < pts.length; i++) if (pts[i].val < pts[i - 1].val) drops++;
     // a rare drop is the meter resetting, not an hourly reading

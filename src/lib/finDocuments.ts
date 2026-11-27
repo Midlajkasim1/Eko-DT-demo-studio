@@ -154,6 +154,12 @@ const KIND_WORDS: Record<string, string[]> = {
   boosterpump: ['booster', 'booster pump'],
 }
 
+/** `names` is a substring rule, so a short equipment code (AC, ERV, FCU) there would also match SCU-01 or BACK-01.
+ *  `codes` already matches it as a whole word; only a longer label word is worth a substring match. */
+function nameWord(code: string): string {
+  return code.length > 4 ? code : ''
+}
+
 /** Groups suggested from FIN file names such as "O&M Manual-AHU" and "Warranty-AHU". */
 export function suggestDocuments(files: { ref: string; name: string }[]): DocumentDraft[] {
   const groups = new Map<string, { label: string; om?: { ref: string; name: string }; w?: { ref: string; name: string } }>()
@@ -178,7 +184,7 @@ export function suggestDocuments(files: { ref: string; name: string }[]): Docume
       tags: words[0] || '',
       codes: code,
       types: words.join(', '),
-      names: code,
+      names: nameWord(code),
       omName: group.om?.name || '',
       omNameAr: '',
       omRef: group.om?.ref || '',
@@ -260,7 +266,7 @@ function fillDraft(row: DocumentDraft): DocumentDraft {
     next.tags = guessed?.tags || name.toLowerCase().replace(/[^a-z0-9]+/g, '')
     next.codes = guessed?.codes || code
     next.types = guessed?.types || name.toLowerCase()
-    next.names = guessed?.names || code
+    next.names = guessed ? guessed.names : nameWord(code)
   }
   return next
 }

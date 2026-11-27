@@ -8,8 +8,11 @@ import {
   GROUP_UNUSED,
   HISTORY_GROUPS,
   LIVE_GROUPS,
+  SAVING_GROUP,
+  WASTE_RISK_GROUP,
   catalogEntry,
   catalogFor,
+  foldName,
   mappingKeys,
   historyExpression,
   isStandardHistory,
@@ -29,7 +32,21 @@ interface Row {
   text: string
   /** a key the catalog does not describe, named by the user */
   own: boolean
+  /** an Energy Saving history row shown in the live editor; its value lives in the history block (LinkedHistory) */
+  linked?: boolean
 }
+
+/** The Energy Saving history mappings, shown in the live editor's Energy Waste & Risk section. The history block keeps
+ *  owning (and saving) them; the live editor only shows them and hands each edit back as the history block's new value. */
+export interface LinkedHistory {
+  value: JsonObject | undefined
+  onChange: (value: JsonObject | undefined) => void
+  results?: Record<string, ItemResult>
+  /** why they cannot be edited now (the history block has an error, so its value is not known), or null */
+  locked: string | null
+}
+
+const COMBINED_TITLE = 'Energy Saving & Energy Waste & Risk'
 
 interface FinPointMappingProps {
   block: MappingBlock
@@ -41,6 +58,11 @@ interface FinPointMappingProps {
   results?: Record<string, ItemResult>
   /** The verified standard project's keys only; remount when they arrive. Other projects use their saved keys. */
   suggestedKeys?: string[]
+  /** live block: the Energy Saving history rows to show in the Energy Waste & Risk section */
+  linked?: LinkedHistory
+  /** history block: no Energy Saving group here (ADNOC shows it in the live editor; other projects do not use it).
+   *  Its rows stay, so they are still saved. */
+  hideSaving?: boolean
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
@@ -185,7 +207,7 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys }: FinPointMappingProps) {
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving }: FinPointMappingProps) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(block, value, suggestedKeys))
   const [open, setOpen] = useState<number | null>(null)
   const [filter, setFilter] = useState('')
@@ -199,28 +221,53 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
     setRows(next)
     onChange(emitFrom(next))
   }
-  const setText = (id: number, text: string) => commit(rows.map(r => (r.id === id ? { ...r, text } : r)))
+  // the Energy Saving history rows, read from the history block's value (negative ids: never a newRowId)
+  const linkedRows: Row[] = linked
+    ? catalogFor('history').filter(e => e.group === SAVING_GROUP).map((e, i) => ({
+      id: -(i + 1), key: e.key, text: linked.value && e.key in linked.value ? textOf(linked.value[e.key]) : '', own: false, linked: true }))
+    : []
+  const blockOf = (r: Row): MappingBlock => (r.linked ? 'history' : block)
+  const setLinked = (key: string, text: string) => {
+    if (!linked || linked.locked) return
+    const next: JsonObject = { ...(linked.value ?? {}) }
+    if (text.trim()) next[key] = text.trim()
+    else delete next[key]
+    linked.onChange(Object.keys(next).length ? next : undefined)
+  }
+  const setText = (id: number, text: string) => {
+    const lr = linkedRows.find(r => r.id === id)
+    if (lr) setLinked(lr.key, text)
+    else commit(rows.map(r => (r.id === id ? { ...r, text } : r)))
+  }
 
-  const groups = block === 'live' ? LIVE_GROUPS : HISTORY_GROUPS
+  const groups = (block === 'live' ? LIVE_GROUPS : HISTORY_GROUPS).filter(g => !(hideSaving && g === SAVING_GROUP))
   const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const visible = (r: Row) => {
     if (!terms.length) return true
-    const e = catalogEntry(block, r.key)
+    const e = catalogEntry(blockOf(r), r.key)
     const v = byRef.get(pointRefOf(r.text) ?? '')
-    const hay = `${r.key} ${e?.label ?? ''} ${e?.shows ?? ''} ${v ? pointTitle(v) : ''} ${r.text}`.toLowerCase()
-    return terms.every(t => hay.includes(t))
+    const hay = `${r.key} ${e?.label ?? ''} ${e?.group ?? ''} ${e?.shows ?? ''} ${v ? pointTitle(v) : ''} ${r.text}`.toLowerCase()
+    return terms.every(t => {
+      const name = foldName(t)
+      return hay.includes(t) || (name !== '' && !!e?.words.some(alias => alias.includes(name)))
+    })
   }
-  const usedRows = rows.filter(r => { const e = catalogEntry(block, r.key); return !!e?.used && e.group !== GROUP_MARSA })
+  const usedRows = [...rows, ...linkedRows].filter(r => {
+    const e = catalogEntry(blockOf(r), r.key)
+    return !!e?.used && e.group !== GROUP_MARSA && groups.concat(linked ? [SAVING_GROUP] : []).includes(e.group)
+  })
   const mapped = usedRows.filter(r => r.text.trim()).length
 
   const row = (r: Row) => {
+    const block = blockOf(r)   // a linked row is a history row in every way: picker, query, check, value
     const entry = catalogEntry(block, r.key)
     const ref = pointRefOf(r.text)
     const view = ref ? byRef.get(ref) : undefined
     const best = !r.text.trim() && entry?.used ? rankPoints(entry, views, 1)[0] : undefined
-    const result = results?.[r.key.trim()]
+    const result = (r.linked ? linked?.results : results)?.[r.key.trim()]
     const misfit = view && entry ? fitProblem(entry, view) : null
     const isOpen = open === r.id
+    const locked = r.linked && !!linked?.locked
     return (
       <div key={r.id} className="fpm-item" data-open={isOpen}>
         <div className="fpm-row">
@@ -245,7 +292,7 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
             {!r.own && <code className="fpm-key">{r.key}</code>}
           </div>
           <div className="fpm-val">
-            <button type="button" className="fpm-pick" data-empty={!r.text.trim()} onClick={() => setOpen(isOpen ? null : r.id)}>
+            <button type="button" className="fpm-pick" data-empty={!r.text.trim()} disabled={locked} onClick={() => setOpen(isOpen ? null : r.id)}>
               {view ? (
                 <><span className="fpm-pname">{pointTitle(view)}</span><Chips v={view} /></>
               ) : r.text.trim() ? (
@@ -267,7 +314,7 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
             )}
             {misfit && <div className="fpm-warn fpm-misfit">{misfit}</div>}
             {result && <div className="fpm-status"><StatusBadge status={result.status} detail={result.detail} /></div>}
-            {best && (
+            {best && !locked && (
               <div className="fpm-suggest">
                 Best match: <b>{pointTitle(best)}</b>{best.unit ? ` (${best.unit})` : ''}
                 <button type="button" className="fpm-use" onClick={() => setText(r.id, block === 'history' ? historyExpression(best.ref) : best.ref)}>Use</button>
@@ -275,7 +322,7 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
             )}
           </div>
           <div className="fpm-side">
-            {(r.text.trim() || r.own) && (
+            {(r.text.trim() || r.own) && !locked && (
               <button
                 type="button"
                 className="fpm-x"
@@ -333,13 +380,15 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
         <input className="fpm-filter" placeholder="Find a reading or point" value={filter} onChange={e => setFilter(e.target.value)} />
       </div>
       {groups.map(g => {
-        const list = rows.filter(r => !r.own && catalogEntry(block, r.key)?.group === g && visible(r))
+        const combined = !!linked && g === WASTE_RISK_GROUP   // Energy Saving first, then Energy Waste & Risk, one section
+        const list = [...(combined ? linkedRows : []), ...rows.filter(r => !r.own && catalogEntry(block, r.key)?.group === g)].filter(visible)
         if (!list.length) return null
         const folded = g === GROUP_UNUSED || g === GROUP_MARSA
         const body = list.map(row)
         if (!folded) return (
-          <section key={g} className="fpm-group">
-            <h4 className="fpm-gh">{g}</h4>
+          <section key={g} className="fpm-group" data-testid={combined ? 'fpm-energy-saving-waste' : undefined}>
+            <h4 className="fpm-gh">{combined ? COMBINED_TITLE : g}</h4>
+            {combined && linked?.locked && <p className="fpm-note fpm-warn">{linked.locked}</p>}
             {body}
           </section>
         )

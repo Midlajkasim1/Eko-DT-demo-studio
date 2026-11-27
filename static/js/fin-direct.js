@@ -746,11 +746,11 @@
       ((floors[floor] || {}).hvac || []).forEach(function (eq) {
         (eq.points || []).forEach(function (pt) {
           var nav = String(pt.navName || '').toLowerCase();
-          var num = parseFloat(String(pt.currentValue || '').replace(/[^0-9.\-]/g, ''));
+          var num = parseFloat(String(pt.currentValue ?? '').replace(/[^0-9.\-]/g, ''));
           if (!isFinite(num)) return;
-          if (nav.indexOf('temp') >= 0 && num > 10 && num < 50) temp.push(num);
-          else if (nav.indexOf('humid') >= 0 && num > 5 && num < 100) hum.push(num);
-          else if (nav.indexOf('co2') >= 0 && num > 100 && num < 5000) co2.push(num);
+          if (nav.indexOf('temp') >= 0 && num < 50) temp.push(num);
+          else if (nav.indexOf('humid') >= 0 && num < 100) hum.push(num);
+          else if (nav.indexOf('co2') >= 0 && num < 5000) co2.push(num);
         });
       });
     });
@@ -1125,8 +1125,9 @@
       if (!line || line.indexOf(',') < 0) continue;
       var comma = line.indexOf(',');
       var ts = line.slice(0, comma).replace(' Dubai', '').trim().split('.')[0];
-      var valStr = line.slice(comma + 1).replace(/[^0-9.-]/g, '');
-      var val = parseFloat(valStr);
+      var valStr = line.slice(comma + 1).trim().replace(/^"|"$/g, '').replace(/\u2212/g, '-');
+      var sample = valStr.match(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
+      var val = sample ? Number(sample[0]) : NaN;
       var stamp = ts.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/);
       if (!stamp || !isFinite(val)) continue;
       out.rows.push({
@@ -1424,8 +1425,7 @@
       }
       var parsed = parseHistory(text);
       var hourlyWater = key === 'Hourly_Water_Consumption_his';
-      var rows = hourlyWater ? parsed.rows.filter(function (row) { return row.value >= 0; }) : parsed.rows;
-      history[key] = aggregateHistory(rows, hourlyWater);
+      history[key] = aggregateHistory(parsed.rows, hourlyWater);
       if (parsed.unit) units[key] = parsed.unit;
     });
     if (Object.keys(units).length) history._units = units;

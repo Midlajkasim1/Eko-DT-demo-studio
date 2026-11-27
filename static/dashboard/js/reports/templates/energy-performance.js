@@ -18,5 +18,23 @@ window.EKO_REPORTS.templates['energy-performance'] = {
       "widgets": [ { "type": "table.anom", "labelKey": "rpW.anom" } ] },
     { "id": "bench", "titleKey": "rpS.bench", "optional": true, "sub": "bench", "moduleLabelKey": "subBench",
       "widgets": [ { "type": "table.bench", "labelKey": "rpW.bench" } ] }
-  ]
+  ],
+  /* ADNOC (report-api.js T()): the key figures read what ADNOC's FIN has, the Energy page's month cards and the CO₂ Today
+     figure as "Carbon emission"; every other section as above */
+  "adnoc": {
+    "sections": [
+      { "id": "period", "titleKey": "rpS.periodEnergy",
+        "widgets": [ { "type": "period.energy" } ] },
+      { "id": "hero", "titleKey": "rpS.energyHero",
+        "widgets": [ { "type": "figures", "items": ["energy.currentKw", "energy.baselineKw", "energy.monthToDateKwh", "energy.prevMonthTotalKwh", "metrics.peakTodayMw", "metrics.pfNow", "derived.co2WindowKg", "energy.performancePct"] } ] },
+      { "id": "load", "titleKey": "rpS.load",
+        "widgets": [ { "type": "chart.line", "series": "load24hMw", "unit": "MW", "labelKey": "rpW.load24", "sources": ["pmu"] }, { "type": "table.boards", "labelKey": "rpW.boards" } ] },
+      { "id": "waste", "titleKey": "rpS.waste",
+        "widgets": [ { "type": "figures", "items": ["derived.wasteAedMtd", "derived.avoidableAedMo"] }, { "type": "table.waste", "labelKey": "rpW.waste" } ] },
+      { "id": "anom", "titleKey": "rpS.anomalies", "optional": true, "requires": ["anom.items"],
+        "widgets": [ { "type": "table.anom", "labelKey": "rpW.anom" } ] },
+      { "id": "bench", "titleKey": "rpS.bench", "optional": true, "sub": "bench", "moduleLabelKey": "subBench",
+        "widgets": [ { "type": "table.bench", "labelKey": "rpW.bench" } ] }
+    ]
+  }
 };

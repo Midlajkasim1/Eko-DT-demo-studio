@@ -13,6 +13,15 @@ export function hospitalHvacEnabled(meta?: { apiSettings?: ProjectApiSettings } 
   return typeof fin === 'string' && fin.trim().toLowerCase() === HOSPITAL_FIN_PROJECT
 }
 
+/** ADNOC Warsan's FIN project: its FCU graphic is labelled with each unit's own FIN point names (fcuSchematic finPointLabels). */
+export const ADNOC_FIN_PROJECT = 'adnocwarsan'
+
+/** On only for the project saved with ADNOC Warsan's FIN project, read the same way as hospitalHvacEnabled. */
+export function finPointLabelsEnabled(meta?: { apiSettings?: ProjectApiSettings } | null): boolean {
+  const fin = meta?.apiSettings?.finProjectName
+  return typeof fin === 'string' && fin.trim().toLowerCase() === ADNOC_FIN_PROJECT
+}
+
 /** Schematic types whose internals follow live FIN points whatever the project. */
 const ALWAYS_LIVE = ['MAHU', 'ECO', 'FCU', 'FAHU', 'ERU']
 
