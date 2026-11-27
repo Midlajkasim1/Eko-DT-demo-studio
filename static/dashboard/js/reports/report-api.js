@@ -146,21 +146,24 @@ window.EKO_R = (function(){
   const co2Of = (E, kwh) => { const kg = mul(kwh, E.data.basis.co2KgPerKwh);
     return kg != null && Math.abs(kg) < 1000 ? { value:kg, unit:'kg CO₂' } : { value:kg == null ? null : kg / 1000, unit:'t CO₂' }; };
 
-  /* ADNOC: Energy Cost = the four Energy Saving points' daily Saving (data-map.js energyLanding.savingDays) over the REPORT's window
-     × EKO_SAVING.RATE, the client's rule; never the live COST_IMP points, never the dashboard's selected period.
-     today / last hours = today; days N = the last N days; week = Monday to today; month = the 1st to today; prevMonth = that
-     calendar month. No Saving history: kwh and cost are null (a dash). */
+  /* ADNOC: Energy Saving over the REPORT's window (never the dashboard's selected period): kwh = the four Energy Saving points'
+     daily Saving (data-map.js energyLanding.savingDays); cost = the four Cost points' daily values (savingCostDays, the
+     cost_impact_* mappings' FIN history), summed over the same days by the same rule. Cost is FIN's own value, never Saving × a
+     rate. today / last hours = today; days N = the last N days; week = Monday to today; month = the 1st to today; prevMonth =
+     that calendar month. No reading in the window: null (a dash), for each category and for the totals. */
+  const SAVING_CATS = ['hvac', 'idle', 'imbalance', 'pf'];
   function savingFor(E, per){
-    const sd = E.data.energyLanding && E.data.energyLanding.savingDays, sv = window.EKO_SAVING;
-    if(!sd || !sv) return { kwh:null, cost:null };
+    const el = E.data.energyLanding || {}, sd = el.savingDays, cd = el.savingCostDays, sv = window.EKO_SAVING, ref = sd || cd;
+    if(!ref || !sv) return { kwh:null, cost:null, byPoint:{}, costByPoint:{} };
     const d = (y, m, day) => new Date(Date.UTC(y, m, day)).toISOString().slice(0, 10);
-    const y = +sd.today.slice(0, 4), m = +sd.today.slice(5, 7) - 1, day = +sd.today.slice(8, 10);
-    const r = per.kind === 'month' ? sv.range('month1', sd.today)
+    const y = +ref.today.slice(0, 4), m = +ref.today.slice(5, 7) - 1, day = +ref.today.slice(8, 10);
+    const r = per.kind === 'month' ? sv.range('month1', ref.today)
       : per.kind === 'prevMonth' ? { from:d(y, m - 1, 1), to:d(y, m, 0) }
-      : per.kind === 'week' ? sv.range('week', sd.today)
-      : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:sd.today }
-      : sv.range('day', sd.today);
-    return Object.assign(sv.total(sd, r), { range:r });
+      : per.kind === 'week' ? sv.range('week', ref.today)
+      : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:ref.today }
+      : sv.range('day', ref.today);
+    const s = sd ? sv.total(sd, r) : null, c = cd ? sv.total(cd, r) : null;
+    return { kwh:s ? s.kwh : null, cost:c ? c.kwh : null, byPoint:s ? s.byPoint : {}, costByPoint:c ? c.byPoint : {}, range:r };
   }
   const SAVING_LBL = { today:'rpF.energyCostToday', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
   const savingCostFig = (E, per, labelKey) => ({ win:'fixed', value:savingFor(E, per).cost, unit:cur(E), d:1, labelKey:labelKey || SAVING_LBL[per.kind] || 'rpF.energyCostToday',
@@ -199,7 +202,11 @@ window.EKO_R = (function(){
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.energyCostPrev', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff', from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} }) }; },
     'derived.avoidableAedMo':     E => { const v = mul(E.data.metrics.avoidableKwhMo, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.avoidableMo', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
-    'derived.wasteAedMtd':        E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'month' }), 'rpF.wasteMtd'); const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
+    /* ADNOC's Energy Saving section (its templates' "adnoc" block): the report window's Saving and the Cost points' total */
+    'derived.savingKwh':          (E, per) => ({ win:'fixed', value:savingFor(E, per).kwh, unit:'kWh', d:1, labelKey:'esTotal', sources:['meters.main'],
+      basis:basisFor(E, { sources:['meters.main'], windowKey:per.labelKey, windowParams:per.params || {} }) }),
+    'derived.savingCostAed':      (E, per) => savingCostFig(E, per, 'ewrTotalCost'),
+    'derived.wasteAedMtd':        E => { const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.wasteMtd', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
     /* derived: emission */
     'derived.co2TodayT':          (E, per) => {
@@ -347,13 +354,14 @@ window.EKO_R = (function(){
     const shown = id => figures[id] ? figures[id].value : 'not in this report';
     const sd = el.savingDays, s = savingFor(E, per);
     const inRange = d => s.range && d >= s.range.from && d <= s.range.to;
-    const days = {};
-    if(sd) Object.keys(sd.days).filter(inRange).sort().forEach(d => { days[d] = { total:sd.days[d].kwh, points:sd.days[d].n + '/' + sd.points,
-      readings:Object.keys(sd.byPoint || {}).reduce((o, k) => { o[k.replace(/_his$/, '')] = (sd.byPoint[k] || {})[d] || 'no reading'; return o; }, {}) }; });
+    const daysOf = x => { const days = {};
+      if(x) Object.keys(x.days).filter(inRange).sort().forEach(d => { days[d] = { total:x.days[d].kwh, points:x.days[d].n + '/' + x.points,
+        readings:Object.keys(x.byPoint || {}).reduce((o, k) => { o[k.replace(/_his$/, '')] = (x.byPoint[k] || {})[d] || 'no reading'; return o; }, {}) }; });
+      return days; };
     console.info('[EKO report] ' + tpl.id + ' · window ' + per.kind, {
-      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_saving_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
-        dailySaving:days, periodSavingKwh:s.kwh, rate:(window.EKO_SAVING || {}).RATE, cost:s.cost,
-        printed:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + ' = ' + figures[k].value) },
+      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_saving_.*_his$/.test(k)), costHistoryKeys:Object.keys(his).filter(k => /^cost_impact_.*_his$/.test(k)),
+        siteToday:sd ? sd.today : null, range:s.range || null, dailySaving:daysOf(sd), dailyCost:daysOf(el.savingCostDays), periodSavingKwh:s.kwh, periodCost:s.cost,
+        printed:Object.keys(figures).filter(k => /Cost|saving/.test(k)).map(k => k + ' = ' + figures[k].value) },
       energyToday:{ hourlyEnergyHistory:'Hourly_Energy_Consumption_his' in his, fromHistory:E.data.metrics.energyTodayKwh, daily_energy:raw('daily_energy'), dailyEnergyKwh:E.data.metrics.dailyEnergyKwh,
         printed:shown('metrics.energyTodayMwh'), carbonTodayKg:E.data.metrics.co2TodayKg, carbonPrinted:shown('derived.co2WindowKg') },
       powerFactor:{ fin:raw('power_factor'), kpiGauge:((el.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal, metricsPfNow:E.data.metrics.pfNow, printed:shown('metrics.pfNow') },
@@ -432,6 +440,15 @@ window.EKO_R = (function(){
           return Object.assign({}, w, { rows: alarmRows(hours, filter), hours }); }
         if(w.type === 'table.boards') return Object.assign({}, w, { rows: E.data.power.boards, basis: basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) });
         if(w.type === 'table.waste') return Object.assign({}, w, { rows: E.data.energyLanding.kpis, tariff: tariff(E), basis: basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) });
+        /* ADNOC: Energy Saving by category over the report window: each category's Saving (kWh) and its Cost point (currency), then
+           the totals; a category with no reading in the window is a dash, never 0 and never another point's value */
+        if(w.type === 'table.saving'){
+          const s = savingFor(E, per), v = (o, k) => o[k] ? o[k].kwh : null;
+          const rows = SAVING_CATS.map(c => [E.t('rpCat.' + c), v(s.byPoint, 'energy_saving_' + c), v(s.costByPoint, 'cost_impact_' + c)]);
+          rows.push([E.t('rpRow.total'), s.kwh, s.cost]);
+          return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.category'), 'kWh', cur(E)], rows, dp:1,
+            basis:basisFor(E, { sources:['meters.main'], windowKey:per.labelKey, windowParams:per.params || {} }) };
+        }
         if(w.type === 'table.anom') return Object.assign({}, w, { rows: (E.data.anom || {}).items || [], tariff: tariff(E), basis: basisFor(E, Object.assign({ sources:['model.anom'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) });
         if(w.type === 'table.bench') return Object.assign({}, w, { rows: benchRows(E), basis: basisFor(E, Object.assign({ sources:['bench'] }, mtd(E))) });
         if(w.type === 'status.leak'){ const l = E.data.water.leak; return Object.assign({}, w, { ready: num(l.nightsCollected) != null && num(l.nightsNeeded) != null && l.nightsCollected >= l.nightsNeeded, params:{ got:l.nightsCollected, need:l.nightsNeeded } }); }

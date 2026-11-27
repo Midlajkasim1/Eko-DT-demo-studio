@@ -22,5 +22,27 @@ window.EKO_REPORTS.templates['executive-monthly'] = {
       "widgets": [ { "type": "figures", "items": ["alarms.open", "alarms.critical", "alarms.high", "alarms.medium", "derived.ackRatePct"] }, { "type": "table.alarmsBySys", "labelKey": "rpW.alarmsBySys" } ] },
     { "id": "spaces", "titleKey": "rpS.spaces",
       "widgets": [ { "type": "figures", "items": ["spaces.comfortPct", "spaces.occupiedPct"] } ] }
-  ]
+  ],
+  /* ADNOC (report-api.js T()): Energy Saving (the Saving and Cost points over the report window) instead of Energy Waste;
+     every other section as above */
+  "adnoc": {
+    "sections": [
+      { "id": "energy", "titleKey": "rpS.energyMonth",
+        "widgets": [ { "type": "figures", "items": ["energy.mtdKwh", "derived.energyCostMtdAed", "derived.co2MtdT", "power.prevMonthKwh", "derived.energyCostPrevMonthAed", "derived.co2PrevMonthT", "energy.performancePct", "power.contractedKw"] } ] },
+      { "id": "saving", "titleKey": "esSaving",
+        "widgets": [ { "type": "figures", "items": ["derived.savingKwh", "derived.savingCostAed"] }, { "type": "table.saving", "labelKey": "rpW.saving" } ] },
+      { "id": "anom", "titleKey": "rpS.anomalies", "optional": true, "requires": ["anom.items"],
+        "widgets": [ { "type": "table.anom", "labelKey": "rpW.anom" } ] },
+      { "id": "bench", "titleKey": "rpS.bench", "sub": "bench", "moduleLabelKey": "subBench",
+        "widgets": [ { "type": "table.bench", "labelKey": "rpW.bench" } ] },
+      { "id": "fcst", "titleKey": "rpS.forecast", "sub": "fcst", "moduleLabelKey": "subFcst",
+        "widgets": [ { "type": "figures", "items": ["fcst.monthEndMwh"] } ] },
+      { "id": "utilities", "titleKey": "rpS.utilMonth",
+        "widgets": [ { "type": "figures", "items": ["gas.mtdM3", "derived.gasCostMtdAed", "water.tankVolumeM3", "derived.waterAutonomyDays"] } ] },
+      { "id": "alarms", "titleKey": "rpS.alarmCounts",
+        "widgets": [ { "type": "figures", "items": ["alarms.open", "alarms.critical", "alarms.high", "alarms.medium", "derived.ackRatePct"] }, { "type": "table.alarmsBySys", "labelKey": "rpW.alarmsBySys" } ] },
+      { "id": "spaces", "titleKey": "rpS.spaces",
+        "widgets": [ { "type": "figures", "items": ["spaces.comfortPct", "spaces.occupiedPct"] } ] }
+    ]
+  }
 };

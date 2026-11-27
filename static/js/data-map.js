@@ -1100,25 +1100,28 @@
       /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping
          › Historical › Energy Saving; never the Energy Waste points). Each point counts once a day, its last reading of that day (a
          daily value FIN collected more than once is not added twice); the points are then summed per day. None mapped: no savingDays. */
-      var savingHis = ['energy_saving_idle', 'energy_saving_hvac', 'energy_saving_pf', 'energy_saving_imbalance']
-        .map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
       var ymdOf = function (pt) { return pt.y + '-' + String(pt.m + 1).padStart(2, '0') + '-' + String(pt.d).padStart(2, '0'); };
-      if (el) {
-        var savingDays = null;
-        if (savingHis.length) {
-          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {},   /* byPoint: the report's [EKO report] check */
-            metrics: savingHis.map(function (k) { return k.replace(/_his$/, ''); }) };
-          savingHis.forEach(function (k) {
-            var last = {}, at = savingDays.byPoint[k] = {}, metric = k.replace(/_his$/, '');
-            /* the day FIN stamped the reading on (no shift to the day before: client-confirmed) */
-            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
-            Object.keys(last).forEach(function (d) {
-              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0, pts: {} });
-              day.kwh += last[d]; day.n++; day.pts[metric] = last[d];
-            });
+      var dailyOf = function (metrics) {
+        var his = metrics.map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
+        if (!his.length) return null;
+        var out = { points: his.length, today: ymdOf(nowP), days: {}, byPoint: {},   /* byPoint: the report's [EKO report] check */
+          metrics: his.map(function (k) { return k.replace(/_his$/, ''); }) };
+        his.forEach(function (k) {
+          var last = {}, at = out.byPoint[k] = {}, metric = k.replace(/_his$/, '');
+          /* the day FIN stamped the reading on (no shift to the day before: client-confirmed) */
+          flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
+          Object.keys(last).forEach(function (d) {
+            var day = out.days[d] || (out.days[d] = { kwh: 0, n: 0, pts: {} });
+            day.kwh += last[d]; day.n++; day.pts[metric] = last[d];
           });
-        }
-        el.savingDays = savingDays;
+        });
+        return out;
+      };
+      if (el) {
+        el.savingDays = dailyOf(['energy_saving_idle', 'energy_saving_hvac', 'energy_saving_pf', 'energy_saving_imbalance']);
+        /* The reports' cost (report-api.js savingFor): each category's Cost point history (cost_impact_*_his, ADNOC only,
+           finSettings.ts), by the same daily rule as Saving. Its `kwh` fields hold the Cost point's own value (AED), as FIN gives it. */
+        el.savingCostDays = dailyOf(['cost_impact_idle', 'cost_impact_hvac', 'cost_impact_pf', 'cost_impact_imbalance']);
       }
       /* Hourly water for the Utilities: Water report's table and ADNOC's Water Today, by what the mapping says the history is:
          - "Cumulative water meter" (a totalizer; ADNOC also asks for Total_Water_Consumption_last_his, each hour's LAST reading,
