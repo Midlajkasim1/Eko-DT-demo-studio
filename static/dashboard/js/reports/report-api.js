@@ -165,7 +165,7 @@ window.EKO_R = (function(){
     const s = sd ? sv.total(sd, r) : null, c = cd ? sv.total(cd, r) : null;
     return { kwh:s ? s.kwh : null, cost:c ? c.kwh : null, byPoint:s ? s.byPoint : {}, costByPoint:c ? c.byPoint : {}, range:r };
   }
-  const SAVING_LBL = { today:'rpF.energyCostToday', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
+  const SAVING_LBL = { today:'rpF.energyCostToday', days:'rpF.energyCostPeriod', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
   const savingCostFig = (E, per, labelKey) => ({ win:'fixed', value:savingFor(E, per).cost, unit:cur(E), d:1, labelKey:labelKey || SAVING_LBL[per.kind] || 'rpF.energyCostToday',
     sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:per.labelKey, windowParams:per.params || {} }) });
 

@@ -2227,6 +2227,7 @@ window.EKO_I18N.en = {
   "rpWin.wtd": "week to date (from Monday), to {to}",
   "rpF.energyWtd": "Energy this week",
   "rpF.energyCostWtd": "Energy cost this week",
+  "rpF.energyCostPeriod": "Energy cost (selected period)",
   "rpF.co2Wtd": "CO₂ this week",
   "rpWhy.connection": "Data unavailable: the FIN connection is {st}.",
   "rpWhy.rate": "Not configured: set the {what} in Dashboard Settings → FIN Config.",

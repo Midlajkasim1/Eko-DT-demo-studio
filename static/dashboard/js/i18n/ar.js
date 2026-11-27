@@ -2424,6 +2424,7 @@ window.EKO_I18N.ar = {
   "rpWin.wtd": "منذ بداية الأسبوع (الاثنين) حتى {to}",
   "rpF.energyWtd": "الطاقة هذا الأسبوع",
   "rpF.energyCostWtd": "تكلفة الطاقة هذا الأسبوع",
+  "rpF.energyCostPeriod": "تكلفة الطاقة (الفترة المحددة)",
   "rpF.co2Wtd": "CO₂ هذا الأسبوع",
   "rpWhy.connection": "البيانات غير متاحة: اتصال FIN {st}.",
   "rpWhy.rate": "غير مهيأ: اضبط {what} في إعدادات لوحة المعلومات ← FIN Config.",
