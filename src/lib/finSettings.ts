@@ -408,6 +408,12 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
     // Utilities: Water report's hourly table; the mapped key keeps its hourly means for the dashboard as before
     const totalizer = out.finEndpoints?.Total_Water_Consumption_his
     if (totalizer) out.finEndpoints = { ...out.finEndpoints, Total_Water_Consumption_last_his: totalizer }
+    // The reports' Energy Saving cost: each category's Cost point (the existing live "… cost" mappings) read through its FIN
+    // history, as the Saving history is (data-map.js savingCostDays). Never computed from Saving kWh.
+    for (const k of ['cost_impact_hvac', 'cost_impact_idle', 'cost_impact_imbalance', 'cost_impact_pf']) {
+      const ref = pointRefOf(out.finLivePoints?.[k] || '')
+      if (ref && !pointRefOf(out.finEndpoints?.[`${k}_his`] || '')) out.finEndpoints = { ...(out.finEndpoints || {}), [`${k}_his`]: historyExpression(ref) }
+    }
   }
   // Boards and meters name their own FIN points. The backend only polls history that is in these maps.
   const polled = pointsWithBoards({ ...s, finLivePoints: out.finLivePoints, finEndpoints: out.finEndpoints })
