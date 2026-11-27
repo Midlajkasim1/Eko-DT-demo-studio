@@ -26,7 +26,7 @@ async function load(contents) {
 globalThis.indexedDB = { open: () => ({}) }
 const A = await load("export { buildExportAssets, withLineEndings } from './scripts/exportAssets.ts'\nexport * from './src/lib/backendExport.ts'")
 const L = await load("export { exportProjectAsZip, exportFinProjectAsZip } from '@/lib/projectDb'\nexport { default as JSZip } from 'jszip'\nexport { sha256Plain, sha256Hex } from '@/lib/checksums'\nexport { validateExportAssets, loadExportAssets } from '@/lib/exportAssets'\n"
-  + "export { exportMessage, CHECKSUMS_FILE } from '@/lib/lightDistribution'\nexport { exportedSiteConfig } from '@/lib/finSettings'")
+  + "export { exportMessage, CHECKSUMS_FILE } from '@/lib/lightDistribution'\nexport { exportedSiteConfig, toBackendSettings } from '@/lib/finSettings'")
 
 const assets = A.buildExportAssets(root)
 
@@ -188,6 +188,9 @@ test('config.json follows the project like before and never carries the operator
   const project = JSON.parse(fs.readFileSync(path.join(ex, 'backend', 'project.json'), 'utf8'))
   assert.equal(project.apiSettings.finDirectMode, false)
   assert.equal(project.apiSettings.finBaseUrl, 'https://fin.example')
+  // the installed backend serves what the Studio sends at sign-in (main.py _bundled_project), not the raw apiSettings
+  assert.deepEqual(project.backendSettings, JSON.parse(JSON.stringify(L.toBackendSettings(project.apiSettings))))
+  assert.equal(project.backendSettings.finBaseUrl, 'https://fin.example')
 })
 
 const CHECK = `

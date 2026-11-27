@@ -1342,7 +1342,10 @@ def _bundled_project() -> tuple[Optional[dict], Optional[str]]:
         return None, None
     if not isinstance(meta, dict):
         return None, None
-    settings = meta.get("apiSettings")
+    # backendSettings: what the Studio sends the backend for this project (the export writes it); an older export has only apiSettings
+    settings = meta.get("backendSettings")
+    if not isinstance(settings, dict):
+        settings = meta.get("apiSettings")
     project_id = meta.get("projectId")
     return (settings if isinstance(settings, dict) else None,
             project_id if isinstance(project_id, str) else None)
