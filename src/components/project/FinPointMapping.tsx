@@ -60,8 +60,9 @@ interface FinPointMappingProps {
   suggestedKeys?: string[]
   /** live block: the Energy Saving history rows to show in the Energy Waste & Risk section */
   linked?: LinkedHistory
-  /** history block: Energy Saving is shown in the live editor, so not here (its rows stay, so they are still saved) */
-  savingShownInLive?: boolean
+  /** history block: no Energy Saving group here (ADNOC shows it in the live editor; other projects do not use it).
+   *  Its rows stay, so they are still saved. */
+  hideSaving?: boolean
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
@@ -206,7 +207,7 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, savingShownInLive }: FinPointMappingProps) {
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving }: FinPointMappingProps) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(block, value, suggestedKeys))
   const [open, setOpen] = useState<number | null>(null)
   const [filter, setFilter] = useState('')
@@ -239,7 +240,7 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
     else commit(rows.map(r => (r.id === id ? { ...r, text } : r)))
   }
 
-  const groups = (block === 'live' ? LIVE_GROUPS : HISTORY_GROUPS).filter(g => !(savingShownInLive && g === SAVING_GROUP))
+  const groups = (block === 'live' ? LIVE_GROUPS : HISTORY_GROUPS).filter(g => !(hideSaving && g === SAVING_GROUP))
   const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const visible = (r: Row) => {
     if (!terms.length) return true

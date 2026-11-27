@@ -4729,7 +4729,11 @@
 
 .dashboard-native-container .optcard2 .optval {
   font-size:var(--txValueSz);
-  font-weight:600;
+  font-weight:600
+}
+
+/* ADNOC Energy Saving cards (widgets.js data-saving): a dash gauge never wraps */
+.dashboard-native-container .optgrid[data-saving] .optcard2 .optval {
   white-space:nowrap
 }
 
