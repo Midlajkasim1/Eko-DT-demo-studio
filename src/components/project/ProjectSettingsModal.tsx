@@ -1420,6 +1420,16 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
                         suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
+                        // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
+                        // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
+                        // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
+                        linked={field === 'finLivePoints' && settings.dashboardSampleData === 'adnoc' ? {
+                          value: mappings.finEndpoints.value,
+                          onChange: value => loadMapping('finEndpoints', value),
+                          results: validation?.blocks.finEndpoints?.items,
+                          locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
+                        } : undefined}
+                        hideSaving={field === 'finEndpoints'}
                       />
                     ) : field === 'finMeterProfile' ? (
                       <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />

@@ -14,7 +14,7 @@ window.EKO_RV = (function(){
   const C = () => window.EKO_C;
   const R = () => window.EKO_R;
   const esc = s => C().esc(s);
-  const ctx = (E, d) => ({ lang:d.lang, t:R().tr(E, d.lang), ar: d.lang === 'ar' });
+  const ctx = (E, d) => ({ lang:d.lang, t:R().tr(E, d.lang), ar: d.lang === 'ar', plain: !!d.plain });   /* plain (ADNOC): no basis lines, no missing-data explanations */
   const or = v => v == null || v === '' ? R().MISSING : v;
   const num2 = v => { const x = R().num(v); return x == null ? null : +x.toFixed(2); };
   const HUB = () => window.EKO_LAYOUTS.reports || { families:{} };
@@ -28,18 +28,18 @@ window.EKO_RV = (function(){
   const tplName = (E, tpl) => E.t(tpl.titleKey, { asset:'' }).replace(/\s*·\s*$/, '');
 
   const prov = (c, on) => on ? `<span class="rpprov">${esc(c.t('rpB.prov'))}</span>` : '';
-  const basisHtml = (E, c, b, flagged) => `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(R().basisText(E, b, flagged, c.lang))}</span>`;
+  const basisHtml = (E, c, b, flagged) => c.plain ? '' : `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(R().basisText(E, b, flagged, c.lang))}</span>`;
   /* formatted from the stored value, so documents saved before the MISSING rule (fmt:"null") render the same way */
   const figCard = (E, c, f) => { const v = R().fmt(f.value, f.d), miss = v === R().MISSING;
     return `<div class="rpfig" data-flag="${f.flagged ? 1 : 0}" data-missing="${miss ? 1 : 0}" data-prov="${(f.basis.tariff && f.basis.tariff.provisional) || (f.basis.emission && f.basis.emission.provisional) ? 1 : 0}">
       <span class="rpflbl">${esc(c.t(f.labelKey))}</span>
       <span class="rpfval"><b class="tMono">${esc(v)}</b>${miss || !f.unit ? '' : `<span class="rpfunit">${esc(f.unit)}</span>`}</span>
-      ${miss && f.missingKey ? `<span class="rpwhy">${esc(c.t(f.missingKey, f.missingParams || {}))}</span>` : ''}
+      ${miss && f.missingKey && !c.plain ? `<span class="rpwhy">${esc(c.t(f.missingKey, f.missingParams || {}))}</span>` : ''}
       ${basisHtml(E, c, f.basis, f.flagged)}</div>`; };
 
   function chartLine(E, c, w){
     const vs = (w.values || []).filter(Number.isFinite);
-    if(!vs.length) return `<p class="rpmiss">${esc(c.t('rpMiss.noData', { what: c.t(w.labelKey) }))}</p>`;
+    if(!vs.length) return c.plain ? '' : `<p class="rpmiss">${esc(c.t('rpMiss.noData', { what: c.t(w.labelKey) }))}</p>`;
     const tr = ekoTrend(vs, 480, 60);   /* an hour FIN has not reported is left out, never drawn as a dip to 0 */
     const mx = Math.max(...vs), mn = Math.min(...vs);
     return `<figure class="rpchart"><figcaption class="rpflbl">${esc(c.t(w.labelKey))}</figcaption>
@@ -72,12 +72,12 @@ window.EKO_RV = (function(){
         if(!w.rows.length) return `<p class="rpmiss rpok">${esc(c.t('rpEmpty.alarms'))}</p>`;
         const tab = tableOf(E, doc, w);
         return tableHtml(c, [''].concat(tab.head.slice(1).map(esc)), w.rows.map((a, i) => [{ html: C().sevGlyph(a.sev, !!a.ack, 12) }, mono(tab.rows[i][1]), tab.rows[i][2], mono(tab.rows[i][3]), tab.rows[i][4]]))
-          + `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(tab.basis)}</span>`; }
+          + (c.plain ? '' : `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(tab.basis)}</span>`); }
       case 'table.boards': case 'table.waste': case 'table.anom': case 'table.bench': case 'table': {
         const tab = tableOf(E, doc, w);
         if(!tab.rows.length) return `<div class="rpflbl">${esc(c.t(w.labelKey))}</div><p class="rpmiss rpok">${esc(c.t(w.emptyKey || 'rpEmpty.rows'))}</p>`;
-        return tableHtml(c, tab.head.map(esc), tab.rows.map(r => r.map(x => typeof x === 'number' ? mono(R().fmt(x, Number.isInteger(x) ? 0 : 1)) : (/^[A-Z]{2,5}-[A-Z0-9-]+$/.test(String(x)) ? mono(x) : x))), c.t(w.labelKey))
-          + (tab.basis ? `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(tab.basis)}</span>` : ''); }
+        return tableHtml(c, tab.head.map(esc), tab.rows.map(r => r.map(x => typeof x === 'number' ? mono(R().fmt(x, w.dp != null ? w.dp : (Number.isInteger(x) ? 0 : 1))) : (/^[A-Z]{2,5}-[A-Z0-9-]+$/.test(String(x)) ? mono(x) : x))), c.t(w.labelKey))
+          + (tab.basis && !c.plain ? `<span class="rpbasis">${esc(c.t('rpBasisLbl'))}: ${esc(tab.basis)}</span>` : ''); }
       case 'kv': {
         return `<div class="rpflbl">${esc(c.t(w.labelKey))}</div><dl class="rpkv">${w.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(or(r[1]))}</dd>`).join('')}</dl>${w.basis ? basisHtml(E, c, w.basis) : ''}`; }
       case 'status.leak':  return `<p class="rpmiss ${w.ready ? 'rpok' : ''}">${esc(c.t(w.ready ? 'rpLeak.ready' : 'rpLeak.pending', w.params))}</p>`;
@@ -99,8 +99,8 @@ window.EKO_RV = (function(){
     const n = doc.narration && doc.narration.sections[s.id];
     const state = s.status !== 'ok' ? `<span class="statchip" data-sev="${s.status === 'locked' ? 'medium' : 'high'}">${esc(c.t('rpSt.' + s.status))}</span>` : '';
     const body = (s.status === 'missing' || s.status === 'locked')
-      ? `<p class="rpmiss ${s.status === 'locked' ? 'rplocked' : ''}">${esc(c.t(s.missing.reasonKey, s.missing.params))}</p>`
-      : (s.status === 'partial' && s.missing ? `<p class="rpmiss">${esc(c.t(s.missing.reasonKey, s.missing.params))}</p>` : '') + s.widgets.map(w => widget(E, c, w, doc)).join('');
+      ? `<p class="rpmiss ${s.status === 'locked' ? 'rplocked' : ''}">${esc(c.plain ? R().MISSING : c.t(s.missing.reasonKey, s.missing.params))}</p>`
+      : (s.status === 'partial' && s.missing && !c.plain ? `<p class="rpmiss">${esc(c.t(s.missing.reasonKey, s.missing.params))}</p>` : '') + s.widgets.map(w => widget(E, c, w, doc)).join('');
     return `<section class="rpsec" data-status="${s.status}"><h3 class="rph3">${esc(c.t(s.titleKey))}${state}</h3>${narrBlock(E, c, doc, n)}${body}</section>`;
   }
   function dataQuality(E, c, doc){
@@ -108,7 +108,7 @@ window.EKO_RV = (function(){
     return `<section class="rpsec rpdq"><h3 class="rph3">${esc(c.t('rpS.dataQuality'))}</h3>
       ${rows.length ? tableHtml(c, [c.t('rpCol.source'), c.t('rpCol.state'), c.t('rpCol.period'), c.t('rpCol.note')].map(esc), rows.map(d => [mono(R().sourceLabel(E, d.sourceId, c.lang)), c.t('rpDQs.' + d.state), mono((d.from || '—') + ' → ' + (d.to || '')), c.t(d.noteKey, d.params)]))
       : `<p class="rpmiss rpok">${esc(c.t('rpDQ.clean'))}</p>`}
-      <p class="rpbasis">${esc(c.t('rpDQ.rule'))}</p></section>`;
+      ${c.plain ? '' : `<p class="rpbasis">${esc(c.t('rpDQ.rule'))}</p>`}</section>`;
   }
   function footer(E, c, doc){
     const site = c.ar ? doc.site.nameAr : doc.site.nameEn;
@@ -121,7 +121,7 @@ window.EKO_RV = (function(){
   }
   function narrHead(c, doc){
     const n = doc.narration;
-    if(!n || n.status === 'off') return `<span class="rpnarr statchip">${esc(c.t('rpNarr.off'))}${n && n.reasonKey ? ' · ' + esc(c.t(n.reasonKey, n.reasonParams || {})) : ''}</span>`;
+    if(!n || n.status === 'off') return c.plain ? '' : `<span class="rpnarr statchip">${esc(c.t('rpNarr.off'))}${n && n.reasonKey ? ' · ' + esc(c.t(n.reasonKey, n.reasonParams || {})) : ''}</span>`;
     return `<span class="rpnarr statchip" data-sev="${n.status === 'partial' ? 'medium' : 'low'}">${esc(c.t(n.status === 'partial' ? 'rpNarr.partial' : 'rpNarr.on', { adapter:n.adapter }))}</span>`;
   }
   /* The document itself (preview and print share it). */

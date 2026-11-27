@@ -40,7 +40,10 @@
    ============================================================================ */
 window.EKO_R = (function(){
   'use strict';
-  const T = () => (window.EKO_REPORTS && window.EKO_REPORTS.templates) || {};
+  /* ADNOC lays each template's "adnoc" block over it (no gas, no IAQ, water-only utilities); every other project gets the template as written */
+  const T = () => { const all = (window.EKO_REPORTS && window.EKO_REPORTS.templates) || {};
+    if(!window.EKO_ADNOC) return all;
+    const o = {}; Object.keys(all).forEach(k => { o[k] = all[k].adnoc ? Object.assign({}, all[k], all[k].adnoc) : all[k]; }); return o; };
   const pad = n => String(n).padStart(2, '0');
   const truncDec = (n, d) => {
     const x = Number(n); if (!isFinite(x)) return NaN;
@@ -133,13 +136,35 @@ window.EKO_R = (function(){
     if(per.kind === 'week') return { win:'fixed', kwh:sumOf(pw.zoneWTD), lbl:'wtd', basis:{ from:null, to:asOf, windowKey:'rpWin.wtd', windowParams:{ to:asOf } } };
     if(per.kind === 'month') return { win:'fixed', kwh:pick(sumOf(pw.zoneMTD), num(el.mtdKwh)), lbl:'mtd', basis:mtd(E) };
     if(per.kind === 'prevMonth') return { win:'fixed', kwh:pick(sumOf(pw.zonePrevMonth), num(pw.prevMonthKwh)), lbl:'prev', basis:{ from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} } };
-    return { win:'today', kwh:pick(num(m.energyTodayKwh), num(m.energyTodayMwh) == null ? null : num(m.energyTodayMwh) * 1000), lbl:'today', basis:{} };
+    const today = pick(num(m.energyTodayKwh), num(m.energyTodayMwh) == null ? null : num(m.energyTodayMwh) * 1000);
+    /* ADNOC: no hourly energy or board history covers today on its FIN, so FIN's own daily kWh point (Data Mapping "Energy today") */
+    return { win:'today', kwh:window.EKO_ADNOC ? pick(today, num(m.dailyEnergyKwh)) : today, lbl:'today', basis:{} };
   }
   const ENERGY_LBL = { today:['kEnergyToday', 'rpF.energyCostToday', 'rpF.co2Today'], wtd:['rpF.energyWtd', 'rpF.energyCostWtd', 'rpF.co2Wtd'],
     mtd:['pwMtd', 'rpF.energyCostMtd', 'pwCarbon'], prev:['pwPrevMonth', 'rpF.energyCostPrev', 'rpF.co2Prev'] };
   /* a small site's daily CO2 is kilograms: in tonnes at one decimal it would print 0.0 */
   const co2Of = (E, kwh) => { const kg = mul(kwh, E.data.basis.co2KgPerKwh);
     return kg != null && Math.abs(kg) < 1000 ? { value:kg, unit:'kg CO₂' } : { value:kg == null ? null : kg / 1000, unit:'t CO₂' }; };
+
+  /* ADNOC: Energy Cost = the four Energy Saving points' daily Saving (data-map.js energyLanding.savingDays) over the REPORT's window
+     × EKO_SAVING.RATE, the client's rule; never the live COST_IMP points, never the dashboard's selected period.
+     today / last hours = today; days N = the last N days; week = Monday to today; month = the 1st to today; prevMonth = that
+     calendar month. No Saving history: kwh and cost are null (a dash). */
+  function savingFor(E, per){
+    const sd = E.data.energyLanding && E.data.energyLanding.savingDays, sv = window.EKO_SAVING;
+    if(!sd || !sv) return { kwh:null, cost:null };
+    const d = (y, m, day) => new Date(Date.UTC(y, m, day)).toISOString().slice(0, 10);
+    const y = +sd.today.slice(0, 4), m = +sd.today.slice(5, 7) - 1, day = +sd.today.slice(8, 10);
+    const r = per.kind === 'month' ? sv.range('month1', sd.today)
+      : per.kind === 'prevMonth' ? { from:d(y, m - 1, 1), to:d(y, m, 0) }
+      : per.kind === 'week' ? sv.range('week', sd.today)
+      : per.kind === 'days' ? { from:d(y, m, day - (per.n || 1) + 1), to:sd.today }
+      : sv.range('day', sd.today);
+    return Object.assign(sv.total(sd, r), { range:r });
+  }
+  const SAVING_LBL = { today:'rpF.energyCostToday', week:'rpF.energyCostWtd', month:'rpF.energyCostMtd', prevMonth:'rpF.energyCostPrev' };
+  const savingCostFig = (E, per, labelKey) => ({ win:'fixed', value:savingFor(E, per).cost, unit:cur(E), d:1, labelKey:labelKey || SAVING_LBL[per.kind] || 'rpF.energyCostToday',
+    sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:per.labelKey, windowParams:per.params || {} }) });
 
   const FIG = {
     'metrics.energyTodayMwh': (E, per) => { const en = energyFor(E, per);
@@ -151,28 +176,41 @@ window.EKO_R = (function(){
     /* in kW, as the Dashboard shows it: a 42 kW site in MW at one decimal would print 0.0 (the id keeps stored documents valid) */
     'metrics.loadNowMw':      E => ({ win:'fixed', value:pick(num(E.data.metrics.loadNowKw), num(E.data.metrics.loadNowMw) == null ? null : num(E.data.metrics.loadNowMw) * 1000), unit:'kW', d:1, labelKey:'kLoadNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'metrics.peakTodayMw':    E => ({ win:'today', value:E.data.metrics.peakTodayKw != null ? E.data.metrics.peakTodayKw : (E.data.metrics.peakTodayMw != null ? E.data.metrics.peakTodayMw * 1000 : null), unit:'kW', d:1, labelKey:'pwPeak', sources:['pmu'], basis:basisFor(E, { sources:['pmu'], averagingKey:E.data.basis.averagingKey }) }),
-    'metrics.pfNow':          E => ({ win:'fixed', value:E.data.metrics.pfNow, unit:'', d:1, labelKey:'kPfNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
+    /* the latest reading of the Power factor mapping (data-map.js puts it on the Energy page's pf KPI), as FIN gives it; two decimals as that page shows */
+    'metrics.pfNow':          E => ({ win:'fixed', value:pick(num(E.data.metrics.pfNow), num(((E.data.energyLanding.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal)), unit:'', d:2, labelKey:'kPfNow', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'energy.currentKw':       E => ({ win:'fixed', value:E.data.energyLanding.currentKw, unit:'kW', d:1, labelKey:'pwCurrentCons', sources:['pmu'], basis:basisFor(E, Object.assign({ sources:['pmu'] }, at(E))) }),
     'energy.baselineKw':      E => ({ win:'fixed', value:E.data.energyLanding.baselineKw, unit:'kW', d:1, labelKey:'rpF.baseline', sources:['model.opt'], basis:basisFor(E, { sources:['model.opt'], windowKey:'rpWin.baseline', windowParams:{} }) }),
     'energy.mtdKwh':          E => ({ win:'fixed', value:E.data.energyLanding.mtdKwh, unit:'kWh', d:1, labelKey:'pwMtd', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, mtd(E))) }),
+    /* the Energy page's own month cards (sum of the boards' zoneMTD / zonePrevMonth, as widgets.js powerPage), whatever the report window */
+    'energy.monthToDateKwh':  E => { const en = energyFor(E, { kind:'month' });
+      return { win:'fixed', value:en.kwh, unit:'kWh', d:1, labelKey:'pwHeroNow.monthly', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, en.basis)) }; },
+    'energy.prevMonthTotalKwh': E => { const en = energyFor(E, { kind:'prevMonth' });
+      return { win:'fixed', value:en.kwh, unit:'kWh', d:1, labelKey:'pwHeroPrev.monthly', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'] }, en.basis)) }; },
     'power.prevMonthKwh':     E => ({ win:'fixed', value:E.data.power.prevMonthKwh, unit:'kWh', d:1, labelKey:'pwPrevMonth', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} }) }),
     'energy.performancePct':  E => ({ win:'fixed', value:E.data.energyLanding.performancePct, unit:'%', d:1, labelKey:'rpF.performance', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'] }, mtd(E))) }),
     'power.contractedKw':     E => ({ win:'fixed', value:E.data.metrics.contractedKw, unit:'kW', d:0, labelKey:'rpF.contracted', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], windowKey:'rpWin.contract', windowParams:{} }) }),
     /* derived: tariff */
     /* from the kWh, not energyTodayMwh: that one is truncated to 0.1 MWh and would drop up to 99 kWh from the cost */
-    'derived.energyCostTodayAed': (E, per) => { const en = energyFor(E, per), v = mul(en.kwh, E.data.basis.aedPerKwh);
+    'derived.energyCostTodayAed': (E, per) => { if(window.EKO_ADNOC) return savingCostFig(E, per); const en = energyFor(E, per), v = mul(en.kwh, E.data.basis.aedPerKwh);
       return { win:en.win, value:v, unit:cur(E), d:1, labelKey:ENERGY_LBL[en.lbl][1], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, en.basis)) }; },
-    'derived.energyCostMtdAed':   E => { const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.aedPerKwh);
+    'derived.energyCostMtdAed':   E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'month' }), 'rpF.energyCostMtd'); const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.energyCostMtd', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
-    'derived.energyCostPrevMonthAed': E => { const v = mul(E.data.power.prevMonthKwh, E.data.basis.aedPerKwh);
+    'derived.energyCostPrevMonthAed': E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'prevMonth' }), 'rpF.energyCostPrev'); const v = mul(E.data.power.prevMonthKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.energyCostPrev', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff', from:null, to:null, windowKey:'rpWin.prevMonth', windowParams:{} }) }; },
     'derived.avoidableAedMo':     E => { const v = mul(E.data.metrics.avoidableKwhMo, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.avoidableMo', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
-    'derived.wasteAedMtd':        E => { const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
+    'derived.wasteAedMtd':        E => { if(window.EKO_ADNOC) return savingCostFig(E, period(E, { kind:'month' }), 'rpF.wasteMtd'); const v = mul(E.data.energyLanding.wasteTotalKwh, E.data.basis.aedPerKwh);
       return { win:'fixed', value:v, unit:cur(E), d:1, labelKey:'rpF.wasteMtd', sources:['model.opt'], basis:basisFor(E, Object.assign({ sources:['model.opt'], tariff:tariff(E), formulaKey:'rpFx.kwhTimesTariff' }, mtd(E))) }; },
     /* derived: emission */
-    'derived.co2TodayT':          (E, per) => { const en = energyFor(E, per), c = co2Of(E, en.kwh);
+    'derived.co2TodayT':          (E, per) => {
+      /* ADNOC, today: the Carbon point's own kg/h readings summed hour by hour (data-map.js co2TodayKg), not kWh × factor */
+      if(window.EKO_ADNOC && per.kind === 'today'){ const kg = num(E.data.metrics.co2TodayKg);
+        return { win:'today', value:kg != null && kg >= 1000 ? kg / 1000 : kg, unit:kg != null && kg >= 1000 ? 't CO₂' : 'kg CO₂', d:1, labelKey:'rpF.co2Today', sources:['meters.main'], basis:basisFor(E, { sources:['meters.main'] }) }; }
+      const en = energyFor(E, per), c = co2Of(E, en.kwh);
       return { win:en.win, value:c.value, unit:c.unit, d:1, labelKey:ENERGY_LBL[en.lbl][2], sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, en.basis)) }; },
+    /* ADNOC's Energy performance "Carbon emission" card: the CO₂ Today figure itself (the Carbon point's kg/h history summed
+       over the window, data-map.js co2TodayKg), under the card's own label; never a second carbon calculation */
+    'derived.co2WindowKg':        (E, per) => Object.assign({}, FIG['derived.co2TodayT'](E, per), { labelKey:'pwCarbon' }),
     'derived.co2MtdT':            E => { const v = mul(E.data.energyLanding.mtdKwh, E.data.basis.co2KgPerKwh, 0.001);
       return { win:'fixed', value:v, unit:'t CO₂', d:1, labelKey:'pwCarbon', sources:['meters.main'], basis:basisFor(E, Object.assign({ sources:['meters.main'], emission:emission(E), formulaKey:'rpFx.kwhTimesFactor' }, mtd(E))) }; },
     'derived.co2PrevMonthT':      E => { const v = mul(E.data.power.prevMonthKwh, E.data.basis.co2KgPerKwh, 0.001);
@@ -181,7 +219,8 @@ window.EKO_R = (function(){
     /* the history total; else the live total_water reading the Site summary shows (metrics.waterTodayM3) */
     'water.todayM3':      E => ({ win:'today', value:pick(num(E.data.water.todayM3), num(E.data.metrics.waterTodayM3)), unit:'m³', d:1, labelKey:'kWaterToday', sources:['meter.W-01'], basis:basisFor(E, { sources:['meter.W-01'] }) }),
     'water.tankVolumeM3': E => ({ win:'fixed', value:E.data.water.tankVolumeM3, unit:'m³', d:1, labelKey:'rpF.tankVolume', sources:['bms'], basis:basisFor(E, Object.assign({ sources:['bms'] }, at(E))) }),
-    'derived.waterAutonomyDays': E => { const w = E.data.water; const v = div(w.tankVolumeM3, w.avgDrawM3Day);   /* the data layer fills avgDrawM3Day (static/js/data-map.js) */
+    /* the Days of autonomy point when it is mapped (water_autonomy_days); else tank volume over the average daily draw */
+    'derived.waterAutonomyDays': E => { const w = E.data.water; const v = pick(num(w.autonomyDays), div(w.tankVolumeM3, w.avgDrawM3Day));   /* the data layer fills avgDrawM3Day (static/js/data-map.js) */
       return { win:'fixed', value:v, unit:'d', d:1, labelKey:'rpF.autonomy', sources:['bms','meter.W-01'], basis:basisFor(E, Object.assign({ sources:['bms','meter.W-01'], formulaKey:'rpFx.volumeOverDraw' }, at(E))) }; },
     'water.meterUptimePct': E => ({ win:'fixed', value:E.data.water.meter.uptimePct, unit:'%', d:1, labelKey:'rpF.meterUptime', sources:['meter.W-01'], basis:basisFor(E, { sources:['meter.W-01'], from:null, windowKey:'rpWin.lastD', windowParams:{ n:30 } }) }),
     'gas.todayM3':        E => ({ win:'today', value:E.data.gas.todayM3, unit:'m³', d:1, labelKey:'kGasToday', sources:['meter.G-01'], basis:basisFor(E, { sources:['meter.G-01'] }) }),
@@ -220,13 +259,13 @@ window.EKO_R = (function(){
   const EN = ['Hourly_E*', 'current_month'], HR = ['Hourly_E*'], WA = ['total_water', 'Total_Water_Consumption_his'], GA = ['total_gas', 'Total_Gas_Consumption_his'];
   const RATE = { tariff: E => E.data.basis.aedPerKwh, factor: E => E.data.basis.co2KgPerKwh, gasTariff: E => (E.data.gas || {}).tariffAedM3 };
   const WHY = {
-    'metrics.energyTodayMwh': { fin:HR }, 'energy.mtdKwh': { fin:EN }, 'power.prevMonthKwh': { fin:EN },
+    'metrics.energyTodayMwh': { fin:HR }, 'energy.mtdKwh': { fin:EN }, 'energy.monthToDateKwh': { fin:EN }, 'energy.prevMonthTotalKwh': { fin:EN }, 'power.prevMonthKwh': { fin:EN },
     'derived.energyCostTodayAed': { fin:HR, rate:'tariff' }, 'derived.energyCostMtdAed': { fin:EN, rate:'tariff' }, 'derived.energyCostPrevMonthAed': { fin:EN, rate:'tariff' },
     'derived.co2TodayT': { fin:HR, rate:'factor' }, 'derived.co2MtdT': { fin:EN, rate:'factor' }, 'derived.co2PrevMonthT': { fin:EN, rate:'factor' },
     'metrics.comfortIndex': { fin:['comfort_compliance'] }, 'spaces.comfortPct': { fin:['comfort_compliance'] }, 'metrics.iaq': { fin:['iaq_index'] },
     'metrics.loadNowMw': { fin:['hourly_energy', 'current_month'] }, 'energy.currentKw': { fin:['hourly_energy', 'current_month'] },
     'metrics.peakTodayMw': { fin:['peak_demand', 'Peak_Demand_his'] }, 'energy.performancePct': { fin:['energy_performance'] },
-    'metrics.pfNow': { fin:[] }, 'water.tankVolumeM3': { fin:[] }, 'derived.waterAutonomyDays': { fin:[] }, 'water.meterUptimePct': { fin:[] },
+    'metrics.pfNow': { fin:['power_factor'] }, 'water.tankVolumeM3': { fin:['water_tank_fill', 'water_tank_capacity'] }, 'derived.waterAutonomyDays': { fin:['water_autonomy_days'] }, 'water.meterUptimePct': { fin:[] },
     'water.todayM3': { fin:WA }, 'metrics.waterTodayM3': { fin:WA },
     'gas.todayM3': { fin:GA }, 'gas.mtdM3': { fin:GA }, 'gas.avg7M3': { fin:GA }, 'metrics.gasTodayM3': { fin:GA }, 'derived.gasCostMtdAed': { fin:GA, rate:'gasTariff' }
   };
@@ -299,6 +338,49 @@ window.EKO_R = (function(){
   /* ---- the shared alarms section (appended when the ask says "with alarms") */
   const ALARMS_SECTION = { id:'alarms', titleKey:'rpS.alarms', widgets:[{ type:'table.alarms' }] };
 
+  /* TEMPORARY (ADNOC report debugging; remove once the live values are confirmed): every input of Energy Cost, Power
+     Factor, Water and the tank figures, as the browser received it from FIN and as the report printed it. Key names and
+     values only: no point ids, addresses or credentials. Open the browser console and generate the report. */
+  function debugAdnoc(E, tpl, per, figures){
+    const pw = (window.DashboardData || {}).power || {}, his = pw.power_history || {}, el = E.data.energyLanding || {}, w = E.data.water || {};
+    const raw = k => k in pw ? { value:pw[k], type:pw[k] === null ? 'null' : typeof pw[k] } : 'not in the FIN response (not mapped, or not polled yet)';
+    const shown = id => figures[id] ? figures[id].value : 'not in this report';
+    const sd = el.savingDays, s = savingFor(E, per);
+    const inRange = d => s.range && d >= s.range.from && d <= s.range.to;
+    const days = {};
+    if(sd) Object.keys(sd.days).filter(inRange).sort().forEach(d => { days[d] = { total:sd.days[d].kwh, points:sd.days[d].n + '/' + sd.points,
+      readings:Object.keys(sd.byPoint || {}).reduce((o, k) => { o[k.replace(/_his$/, '')] = (sd.byPoint[k] || {})[d] || 'no reading'; return o; }, {}) }; });
+    console.info('[EKO report] ' + tpl.id + ' · window ' + per.kind, {
+      energyCost:{ savingHistoryKeys:Object.keys(his).filter(k => /^energy_saving_.*_his$/.test(k)), siteToday:sd ? sd.today : null, range:s.range || null,
+        dailySaving:days, periodSavingKwh:s.kwh, rate:(window.EKO_SAVING || {}).RATE, cost:s.cost,
+        printed:Object.keys(figures).filter(k => /Cost|wasteAed/.test(k)).map(k => k + ' = ' + figures[k].value) },
+      energyToday:{ hourlyEnergyHistory:'Hourly_Energy_Consumption_his' in his, fromHistory:E.data.metrics.energyTodayKwh, daily_energy:raw('daily_energy'), dailyEnergyKwh:E.data.metrics.dailyEnergyKwh,
+        printed:shown('metrics.energyTodayMwh'), carbonTodayKg:E.data.metrics.co2TodayKg, carbonPrinted:shown('derived.co2WindowKg') },
+      powerFactor:{ fin:raw('power_factor'), kpiGauge:((el.kpis || []).find(k => k.key === 'pf') || {}).gaugeVal, metricsPfNow:E.data.metrics.pfNow, printed:shown('metrics.pfNow') },
+      water:{ total_water:raw('total_water'), historyKeys:Object.keys(his).filter(k => /water/i.test(k)), waterFromHourly:!!(window.INJECTED_PROJECT_CONFIG || {}).waterFromHourly,
+        historyToday:w.todayM3, liveToday:E.data.metrics.waterTodayM3, printed:shown('water.todayM3'),
+        hourly:(th => th ? { mappedAs:th.source === 'totalizer' ? 'Cumulative water meter (differenced)' : 'Water use per hour (values used as they are)', unit:th.unit || 'none from FIN', siteHour:th.now,
+          todayReadings:th.readings, todayHours:Object.keys(th.hours).filter(k => k.startsWith(th.now.slice(0, 10))).reduce((o, k) => { o[k.slice(11) + 'h'] = th.hours[k]; return o; }, {}), dayTotal:th.dayTotal,
+          hint:(r => { const v = Object.keys(r).sort().map(k => r[k]); const rises = v.length > 2 && v.every((x, i) => !i || x >= v[i - 1]);
+            return th.source === 'totalizer' && v.length > 2 && !rises ? 'readings go up and down: this looks like hourly volumes, map it under "Water use per hour"'
+              : th.source === 'hourly' && rises && v[0] > 10 * Math.max(0.001, v[v.length - 1] - v[0]) ? 'readings only rise and are large: this looks like a meter total, map it under "Cumulative water meter"' : 'consistent with the mapping'; })(th.readings) } : 'no hourly water history: map WATER_CONSUMPTION_HOURLY under History, then save and reconnect')(w.totalizerHours) },
+      tank:{ water_tank_fill:raw('water_tank_fill'), water_tank_capacity:raw('water_tank_capacity'), water_autonomy_days:raw('water_autonomy_days'),
+        volumePrinted:shown('water.tankVolumeM3'), autonomyPrinted:shown('derived.waterAutonomyDays') }
+    });
+  }
+
+  /* The report window as site-clock hours 'YYYY-MM-DD HH', oldest first, ending at the hour of `nowKey` (the hourly water
+     table). today = 00:00 to now; last N h; days N from midnight; week from Monday; month from the 1st; prevMonth whole. */
+  function windowHours(nowKey, per){
+    const y = +nowKey.slice(0, 4), m = +nowKey.slice(5, 7) - 1, d = +nowKey.slice(8, 10), h = +nowKey.slice(11, 13);
+    const now = Date.UTC(y, m, d, h), dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+    const start = per.kind === 'last' ? now - ((per.h || 1) - 1) * 36e5 : per.kind === 'days' ? Date.UTC(y, m, d - (per.n || 1) + 1)
+      : per.kind === 'week' ? Date.UTC(y, m, d - dow) : per.kind === 'month' ? Date.UTC(y, m, 1) : per.kind === 'prevMonth' ? Date.UTC(y, m - 1, 1) : Date.UTC(y, m, d);
+    const end = per.kind === 'prevMonth' ? Date.UTC(y, m, 1) - 36e5 : now, out = [];
+    for(let t = start; t <= end; t += 36e5) out.push(new Date(t).toISOString().slice(0, 13).replace('T', ' '));
+    return out;
+  }
+
   /* ---- build ------------------------------------------------------------- */
   function build(E, spec){
     const tpl = T()[spec.templateId];
@@ -367,6 +449,17 @@ window.EKO_R = (function(){
           const rows = []; E.data.assets.forEach(a => (a.activity || []).forEach(x => { if(!w.scope || (w.scope === 'asset' && asset && a.id === asset.id) || (w.scope === 'today' && x[2] === 'today') || (w.scope === 'alarmAssets' && a.st === 'alarm')) rows.push([x[0], a.id, x[1], x[2], E.t('rpWost.' +x[3])]); }));
           return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.wo'), E.t('colAssetId'), E.t('rpCol.what'), E.t('rpCol.when'), E.t('rpCol.state')], rows, emptyKey:'rpEmpty.wo', basis:basisFor(E, Object.assign({ sources:['cmms'] }, at(E))) };
         }
+        /* ADNOC: water per hour from the totalizer (data-map.js water.totalizerHours); an hour with no reading, after a gap or a
+           reset is a dash; the total only when every hour of the window has a value */
+        if(w.type === 'table.waterHourly'){
+          const th = E.data.water && E.data.water.totalizerHours, keys = th ? windowHours(th.now, per) : [];
+          const unit = (th && th.unit) || MISSING, vals = keys.map(k => typeof th.hours[k] === 'number' ? th.hours[k] : null);
+          const days = new Set(keys.map(k => k.slice(0, 10))).size > 1, hh = n => pad(n % 24) + ':00';
+          const rows = keys.map((k, i) => [(days ? k.slice(0, 10) + ' ' : '') + hh(+k.slice(11)) + '–' + hh(+k.slice(11) + 1), vals[i] == null ? MISSING : vals[i], unit]);
+          if(rows.length) rows.push([E.t('rpRow.total'), vals.every(v => v != null) ? Math.round(vals.reduce((s, v) => s + v, 0) * 1000) / 1000 : MISSING, unit]);
+          return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.hour'), E.t('rpCol.waterCons'), E.t('rpXl.unit')], rows, dp:2, emptyKey:'rpEmpty.waterHourly',
+            basis:basisFor(E, { sources:['meter.W-01'], windowKey:per.labelKey, windowParams:per.params || {} }) };
+        }
         if(w.type === 'table.utilAlarms'){
           const src = w.kind === 'gas' ? E.data.gas : E.data.water;
           return { type:'table', labelKey:w.labelKey, head:[E.t('rpCol.sev'), E.t('rpCol.what'), E.t('rpCol.where'), E.t('rpCol.age'), E.t('rpCol.note')],
@@ -409,6 +502,7 @@ window.EKO_R = (function(){
     const shown = new Set();
     sections.forEach(s => s.widgets.forEach(w => (w.figures || []).forEach(f => shown.add(f.id))));
     Object.keys(figures).forEach(id => { if(!shown.has(id)) delete figures[id]; });
+    if(window.EKO_ADNOC && typeof console !== 'undefined') debugAdnoc(E, tpl, per, figures);
     const now = new Date();
     const b = E.data.basis;
     const provisional = [];
@@ -422,7 +516,8 @@ window.EKO_R = (function(){
       period: per, generatedAt: now.toISOString(), generatedAtLabel: now.toLocaleString(E.lang === 'ar' ? 'ar-AE' : 'en-GB', siteTimeOpts()),
       generatedBy: (E.data.user && (E.lang === 'ar' ? E.data.user.nameAr : E.data.user.name)) || '',
       basisVersions: { tariff: [b.tariffId, b.tariffVersion].filter(x => x != null && x !== '').join(' ') || null, emission: b.co2FactorId != null && b.co2FactorId !== '' ? b.co2FactorId : null, tariffProvisional: b.tariffStatus === 'provisional', emissionProvisional: b.co2FactorStatus === 'provisional' },
-      provisional, ekoVersion: window.EKO_VERSION || '', sources: tpl.sources, sections, dataQuality: dq, figures, narration: null
+      provisional, ekoVersion: window.EKO_VERSION || '', sources: tpl.sources, sections, dataQuality: dq, figures, narration: null,
+      plain: !!window.EKO_ADNOC   /* ADNOC: value or an em dash, no basis lines or missing-data explanations (render.js, export.js) */
     };
   }
 

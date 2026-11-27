@@ -30,7 +30,8 @@ export type FcuReading = {
 }
 
 export type FcuAnchor = {
-  key:      'zoneTemp' | 'valvePos' | 'valveCmd' | 'valve' | 'fanSpeed' | 'fanRun' | 'zoneHum' | 'filter'
+  /** `fin:<point name>`: ADNOC's labels, one per FIN point (finPointLabels) */
+  key:      'zoneTemp' | 'valvePos' | 'valveCmd' | 'valve' | 'fanSpeed' | 'fanRun' | 'zoneHum' | 'filter' | `fin:${string}`
   /** The FIN point the label is for */
   title:    string
   position: THREE.Vector3
@@ -112,6 +113,49 @@ export function readFcuPoints(points: FcuPoint[], options: HvacSchematicOptions 
   }
 }
 
+type FinPoint = FcuPoint & { unit?: string; text?: string; alarmPoint?: boolean }
+
+/** A point named only for a maintenance interval (ADNOC's FCUs carry Monthly, Quarterly, Quarterly_1, Semi-Annual_1 with values
+ *  like "FCU-01 : Normal"): a schedule's status, not a reading of the unit. The whole name must be the interval, so Monthly_kWh stays. */
+const MAINTENANCE_INTERVAL = /^(daily|weekly|biweekly|fortnightly|monthly|bimonthly|quarterly|semiannual(ly)?|halfyearly|annual(ly)?|yearly)\d*$/
+
+/**
+ * Every FIN point of the unit by FIN's own name, in FIN's order, with its own value: the side panel's rule (widgets.js
+ * analogPointRows), so fault rules (FDD…, rule…), alarm points and warranty dates are left out, and maintenance-interval
+ * points (MAINTENANCE_INTERVAL) too, which the side panel still lists; the value is FIN's text, and
+ * FIN's unit is added only when that text has none. A point FIN sends with no value keeps its label and reads "—".
+ * Names are never translated or matched to a meaning: COOLING stays COOLING.
+ */
+export function finPointLabels(points: FcuPoint[]): { key: `fin:${string}`; title: string; text: string }[] {
+  const out: { key: `fin:${string}`; title: string; text: string }[] = []
+  for (const p of (points || []) as FinPoint[]) {
+    const title = String(p?.navName || '').trim()
+    const k = keyOf(title)
+    if (!title || p.alarmPoint === true || k.startsWith('fdd') || k.startsWith('rule') || k.includes('warrant') || MAINTENANCE_INTERVAL.test(k)) continue
+    if (out.some(l => l.title === title)) continue
+    const raw = clean(p.text || p.currentValue)
+    const unit = String(p.unit || '').trim()
+    const text = raw == null ? '—'
+      : unit && !/[a-zA-Z°%]/.test(raw) && numberOf(raw) != null && !raw.includes(unit) ? `${raw} ${unit}` : raw
+    out.push({ key: `fin:${title}`, title, text })
+  }
+  return out
+}
+
+/** ADNOC Warsan's FCU graphic shows these FIN points only, in this order (client's choice, 2026-11-25). */
+export const ADNOC_FCU_POINTS = ['ZONE_HUMIDITY', 'COOLING', 'ZONE_TEMP', 'OCCUPIEDMODE'] as const
+
+/** Each listed point's text from the FIN point of that name, matched ignoring case only (Zone_Temp is ZONE_TEMP, Zone Temp is not);
+ *  "—" when the unit has no such point or FIN's value is Null. Every other point is ignored. */
+export function adnocFcuLabels(points: FcuPoint[]): { key: `fin:${string}`; title: string; text: string }[] {
+  const all = finPointLabels(points)
+  return ADNOC_FCU_POINTS.map(name => ({
+    key: `fin:${name}` as const,
+    title: name,
+    text: all.find(l => l.title.toLowerCase() === name.toLowerCase())?.text ?? '—',
+  }))
+}
+
 export function createFcuSchematic(
   localBox:    THREE.Box3,
   modelMatrix: THREE.Matrix4,
@@ -172,7 +216,12 @@ export function createFcuSchematic(
   const fanR    = buildCentrifugalFan(ctx, { group, hy, hz, fanX })
   const { rotor, bladeMat, fanR: fanRadius } = fanR
 
-  const anchors: FcuAnchor[] = [
+  const finNames = options.finPointLabels === true && !hospital
+  // ADNOC: the four listed points, two above and two below the unit, at each end so they never sit on one another
+  const anchors: FcuAnchor[] = finNames ? ADNOC_FCU_POINTS.map((name, i): FcuAnchor => ({
+    key: `fin:${name}`, title: name, side: i % 2 ? 'below' : 'above',
+    position: new THREE.Vector3(i < 2 ? -hx * 0.8 : hx * 0.8, i % 2 ? -hy * 0.92 : hy * 0.92, 0),
+  })) : [
     { key: 'zoneTemp', title: 'ZONE_TEMP',          position: new THREE.Vector3(probeX, hy * 0.92,          0),     side: 'above' },
     // Hospital: the valve below the coil is labelled COOLING_VALVE (its FIN point), not the command; the position label shows only for a distinct point
     { key: 'valvePos', title: 'COOLING_VALVE_POS',  position: new THREE.Vector3(coilX,  hy * 0.92,          0),     side: 'above', optional: hospital },
@@ -199,7 +248,8 @@ export function createFcuSchematic(
     }
     if (humPart) humPart.visible = reading.zoneHum !== '—'
     rate = reading.fanRate
-    return reading
+    if (!finNames) return reading
+    return { ...reading, ...Object.fromEntries(adnocFcuLabels(points || []).map(l => [l.key, l.text])) }
   }
   apply([])
 

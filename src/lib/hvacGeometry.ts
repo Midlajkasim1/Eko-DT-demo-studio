@@ -31,6 +31,8 @@ export interface HvacAnchor {
 /** What a project switches on for the schematics it draws. Absent: the schematic as it was before the Hospital graphics. */
 export interface HvacSchematicOptions {
   hospitalHvac?: boolean
+  /** ADNOC Warsan: the FCU's labels are the unit's own FIN points, by FIN's names, instead of the fixed set */
+  finPointLabels?: boolean
 }
 
 /** What the viewer needs from any equipment schematic. */

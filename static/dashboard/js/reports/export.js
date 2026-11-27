@@ -102,8 +102,10 @@ window.EKO_RX = (function(){
     const sheets = [];
     const foot = footerRows(E, doc);
     /* Figures */
-    const figRows = [[t('rpCol.figure'), t('rpXl.value'), t('rpXl.unit'), t('rpXl.window'), t('rpCol.source'), t('rpXl.tariff'), t('rpXl.emission'), t('rpXl.formula'), t('rpXl.flag'), t('rpBasisLbl')]];
+    /* plain (ADNOC): figure, value, unit, window; a missing value is an em dash, never the reason text */
+    const figRows = doc.plain ? [[t('rpCol.figure'), t('rpXl.value'), t('rpXl.unit'), t('rpXl.window')]] : [[t('rpCol.figure'), t('rpXl.value'), t('rpXl.unit'), t('rpXl.window'), t('rpCol.source'), t('rpXl.tariff'), t('rpXl.emission'), t('rpXl.formula'), t('rpXl.flag'), t('rpBasisLbl')]];
     Object.values(doc.figures).forEach(f => { const b = f.basis;
+      if(doc.plain) return figRows.push([t(f.labelKey), R().num(f.value) ?? R().MISSING, f.unit, t(b.windowKey, b.windowParams || {})]);
       figRows.push([t(f.labelKey), R().num(f.value) ?? (f.missingKey ? t(f.missingKey, f.missingParams || {}) : R().MISSING), f.unit, t(b.windowKey, b.windowParams || {}), (b.sources || []).map(s => R().sourceLabel(E, s, doc.lang)).join(' + '),
         b.tariff ? b.tariff.id + ' ' + (b.tariff.version || '') + ' · ' + b.tariff.rate + ' ' + b.tariff.unit + (b.tariff.provisional ? ' ' + t('rpB.prov') : '') : '',
         b.emission ? b.emission.id + ' · ' + b.emission.factor + ' ' + b.emission.unit + (b.emission.provisional ? ' ' + t('rpB.prov') : '') : '',
@@ -113,7 +115,7 @@ window.EKO_RX = (function(){
     doc.sections.forEach(s => s.widgets.forEach(w => {
       const tab = RV().tableOf(E, doc, w); if(!tab) return;
       const rows = [[t(s.titleKey) + (w.labelKey ? ' · ' + t(w.labelKey) : '')], tab.head].concat(tab.rows);
-      if(tab.basis) rows.push([], [t('rpBasisLbl'), tab.basis]);
+      if(tab.basis && !doc.plain) rows.push([], [t('rpBasisLbl'), tab.basis]);
       sheets.push({ name:safeName(t(s.titleKey)), rows: rows.concat(foot) });
     }));
     /* narration */

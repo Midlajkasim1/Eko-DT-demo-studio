@@ -1053,12 +1053,14 @@ def _compute_sensor_averages(realtime: dict):
                     num = float(re.sub(r'[^0-9.\-]', '', str(val_str)))
                 except (ValueError, TypeError):
                     continue
+                if not math.isfinite(num):
+                    continue
 
-                if "temp" in nav and 10 < num < 50:
+                if "temp" in nav and num < 50:
                     temp_vals.append(num)
-                elif "humid" in nav and 5 < num < 100:
+                elif "humid" in nav and num < 100:
                     hum_vals.append(num)
-                elif "co2" in nav and 100 < num < 5000:
+                elif "co2" in nav and num < 5000:
                     co2_vals.append(num)
 
     if temp_vals:

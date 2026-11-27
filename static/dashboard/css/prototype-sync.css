@@ -2291,7 +2291,6 @@
 .dashboard-native-container .pwarea .dblist{flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; justify-content:flex-start; scrollbar-width:thin}
 .dashboard-native-container .pwarea .dblist .dbrow{flex:none; height:38px; min-height:38px; max-height:38px}
 .dashboard-native-container .dbrow{border-block-end:0}
-.dashboard-native-container .pmurows{flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto}
 .dashboard-native-container .todsheet{display:flex; align-items:flex-start; gap:8px; margin-block-start:8px}
 .dashboard-native-container .todsheet-names{flex:none}
 .dashboard-native-container .todsheet-names .todrow39{min-height:42px}

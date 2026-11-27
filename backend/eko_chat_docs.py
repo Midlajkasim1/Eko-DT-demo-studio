@@ -201,7 +201,8 @@ def snippet(text: str, terms: Iterable[str], size: int = SNIPPET_CHARS) -> str:
 # ─── Which documents belong to which equipment ───────────────────────────────
 
 def _token_in(text: str, code: str) -> bool:
-    return bool(code) and re.search(r"(?:^|[^A-Z0-9])" + re.escape(code.upper()) + r"(?:[^A-Z0-9]|$)", text.upper()) is not None
+    # widgets.js docToken: a number may follow the code (FCU1-01), a letter may not (CUB); nothing alphanumeric before it (SCU).
+    return bool(code) and re.search(r"(?:^|[^A-Z0-9])" + re.escape(code.upper()) + r"(?:[^A-Z]|$)", text.upper()) is not None
 
 
 def family_matches(name: Any, etype: Any, tags: Iterable[Any], fam: dict) -> bool:
@@ -216,6 +217,18 @@ def family_matches(name: Any, etype: Any, tags: Iterable[Any], fam: dict) -> boo
     if any(p and str(p).lower() in kind for p in fam.get("types") or []):
         return True
     return any(p and str(p).upper() in ident.upper() for p in fam.get("names") or [])
+
+
+# Client rule (widgets.js DOC_ALIAS): AC documents also cover FCU and CU, ERV documents cover ERU. Used only when no family matches directly.
+DOC_ALIAS = {"AC": ("FCU", "CU"), "ERV": ("ERU",)}
+
+
+def family_alias_matches(name: Any, etype: Any, tags: Iterable[Any], fam: dict) -> bool:
+    """widgets.js docAliasMatch: a family coded AC or ERV takes the aliased units by type, tag or id token (digits may follow: FCU1-A2)."""
+    ident, kind = str(name or ""), str(etype or "").lower()
+    tagset = {str(t).lower() for t in tags or []}
+    own = [str(w).upper() for w in [*(fam.get("codes") or []), *(fam.get("tags") or [])]]
+    return any(kind == a.lower() or a.lower() in tagset or _token_in(ident, a) for w in own for a in DOC_ALIAS.get(w, ()))
 
 
 def families_in_text(text: str, families: list[dict]) -> list[dict]:

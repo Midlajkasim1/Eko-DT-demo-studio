@@ -183,6 +183,7 @@
       modelFs:false,   /* D94: the full-screen model mode of the stacked shell */
       bvaRange:'today',   /* D96: baseline-versus-actual window */
       pwTrendRange:'today',
+      ewPeriod:'day', ewFrom:'', ewTo:'',   /* Energy Waste & Cost period (widgets.js energyModPanel) */
       pwBoard:null,
       wtTrendRange:'today', gsTrendRange:'today',
       anomRange:'24h',
@@ -1083,6 +1084,22 @@
       const k = v.outerHTML, hit = (old.get(k) || []).shift();
       if(hit){ hit._ekoKey = k; v.replaceWith(hit); if(hit.hidden && hit.nextElementSibling) hit.nextElementSibling.hidden = false; } else v._ekoKey = k; });
   }
+  /* Rebuilds #mount, but a [data-keep] element holding the focus (the Energy Saving custom dates) stays the same live node:
+     replacing it would close an open date picker and drop a half-typed date. Everything around it is swapped for the new markup. */
+  function fillMount(m, html){
+    const live = m.querySelector('[data-keep]');
+    const tpl = document.createElement('div'); tpl.innerHTML = html;
+    const next = live && live.contains(document.activeElement) && tpl.querySelector('[data-keep="' + live.dataset.keep + '"]');
+    if(!next){ m.innerHTML = html; return; }
+    for(let o = live, n = next; n !== tpl; o = o.parentNode, n = n.parentNode){
+      const kids = [...n.parentNode.childNodes], at = kids.indexOf(n);
+      [...o.parentNode.childNodes].forEach(c => { if(c !== o) c.remove(); });
+      o.before(...kids.slice(0, at)); o.after(...kids.slice(at + 1));
+      const op = o.parentNode, np = n.parentNode;
+      if(np !== tpl){ [...op.attributes].forEach(a => { if(!np.hasAttribute(a.name)) op.removeAttribute(a.name); });
+        [...np.attributes].forEach(a => op.setAttribute(a.name, a.value)); }
+    }
+  }
   function keepScroll(){
     const saved = [];
     SCROLLERS.forEach(sel => {
@@ -1169,7 +1186,7 @@
       const pageHtml = NB((stacked ? pagehead() : '') + (framed ? window.EKO_FRAME.apply(E, P.renderPage(E)) : P.renderPage(E)));
       if(pageHtml !== lastMountHtml){
         lastMountHtml = pageHtml;
-        $('mount').innerHTML = pageHtml;
+        fillMount($('mount'), pageHtml);
       /* E17: on a phone or a tablet the page's active sub-tab is scrolled into view when the page changes */
       if(stacked){ const k = E.state.pageId + '/' + (E.state.sub || ''); if(render._phOn !== k){ render._phOn = k;
         const on = $('mount').querySelector('#pagehead .phsub[data-on="1"]'), strip = on && on.parentElement;
@@ -1525,6 +1542,9 @@
     nfPage(){ E.go('notifications', 'overview', null); },
     bvaRange(el){ E.set({ bvaRange: el.dataset.v }); },
     pwTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ pwTrendRange: el.dataset.v }); },
+    ewPeriod(el){ E.set({ ewPeriod: el.dataset.v }); },
+    ewDate(el){ if(el.validity && el.validity.badInput) return;   /* a half-typed date: keep the last full one until this one is complete */
+      E.set(el.dataset.f === 'from' ? { ewFrom: el.value } : { ewTo: el.value }); },
     wtTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ wtTrendRange: el.dataset.v }); },
     gsTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ gsTrendRange: el.dataset.v }); },
     pwBoard(el){
