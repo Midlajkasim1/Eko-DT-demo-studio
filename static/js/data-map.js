@@ -8,6 +8,49 @@
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
   function current() { return instance === window.__ekoDataMapInstance; }
 
+  /* Energy Saving by period (widgets.js energyModPanel). `days` is energyLanding.savingDays:
+     'YYYY-MM-DD' (site calendar) → { kwh: the Energy Saving points' daily Saving summed, n: how many points reported that day,
+     pts: each point's own Saving that day }; `metrics` lists the points with history.
+     Day = today; Week = Monday to today (report-api.js uses this too); 1 Month = the 1st of this month to today; 6 Months =
+     the 1st of the month five months back to today (six calendar months, the reach of the backend's history query);
+     Custom = both dates, inclusive. */
+  window.EKO_SAVING = {
+    RATE: 0.3,   /* client-confirmed: Energy Cost = Saving kWh × 0.3 */
+    range: function (period, today, from, to) {
+      var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1;
+      var first = function (back) { return new Date(Date.UTC(y, m - back, 1)).toISOString().slice(0, 10); };
+      if (period === 'week') {
+        var d = +today.slice(8, 10), dow = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;   /* Monday = 0 */
+        return { from: new Date(Date.UTC(y, m, d - dow)).toISOString().slice(0, 10), to: today };
+      }
+      if (period === 'month1') return { from: first(0), to: today };
+      if (period === 'month6') return { from: first(5), to: today };
+      if (period === 'custom') return /^\d{4}-\d{2}-\d{2}$/.test(from || '') && /^\d{4}-\d{2}-\d{2}$/.test(to || '') && from <= to ? { from: from, to: to } : null;
+      return { from: today, to: today };
+    },
+    /* kwh/cost are null when no day in the range has a reading (never 0); `complete` counts days every point reported.
+       `byPoint`: the same range for each point in sd.metrics, by the same rules (null when that point has no reading).
+       Full precision: only the display rounds (widgets.js). The 1e6 step drops float noise (7.05 × 0.3 = 2.1149999…), nothing more. */
+    total: function (sd, r) {
+      var to = r.to > sd.today ? sd.today : r.to;   /* days after today have no reading yet */
+      var days = to < r.from ? 0 : Math.round((Date.parse(to) - Date.parse(r.from)) / 864e5) + 1;
+      var kwh = 0, withData = 0, complete = 0, pt = {}, rate = this.RATE;
+      var exact = function (x) { return Math.round(x * 1e6) / 1e6; };
+      var close = function (sum, n) { return n ? { kwh: exact(sum), cost: exact(sum * rate), withData: n } : { kwh: null, cost: null, withData: 0 }; };
+      (sd.metrics || []).forEach(function (k) { pt[k] = { sum: 0, n: 0 }; });
+      Object.keys(sd.days).forEach(function (d) {
+        if (d < r.from || d > to) return;
+        kwh += sd.days[d].kwh; withData++;
+        if (sd.days[d].n === sd.points) complete++;
+        Object.keys(sd.days[d].pts || {}).forEach(function (k) { if (pt[k]) { pt[k].sum += sd.days[d].pts[k]; pt[k].n++; } });
+      });
+      var byPoint = {};
+      Object.keys(pt).forEach(function (k) { byPoint[k] = close(pt[k].sum, pt[k].n); });
+      var all = close(kwh, withData);
+      return { kwh: all.kwh, cost: all.cost, days: days, withData: withData, complete: complete, byPoint: byPoint };
+    }
+  };
+
   /* The open project's site (DashboardOverlay.tsx injects it from the saved settings) */
   function siteInfo() {
     return (window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.site) || null;
@@ -613,6 +656,10 @@
     set(el, 'peakUnit', peakMw ? 'MW' : 'kW');
     var carbonKgH = asNum(p.carbon);
     if (carbonKgH != null) set(el, "carbonKgH", trunc1(carbonKgH));
+    /* Data Mapping "Energy today" (daily_energy): FIN's own running kWh for today, in kWh whatever FIN's unit (MWh × 1000).
+       ADNOC's reports fall back to it when no hourly energy or board history covers today (report-api.js energyFor). */
+    var dailyE = mapsKey(p, 'daily_energy') ? asNum(p.daily_energy) : null;
+    replaceReading(site.metrics, 'dailyEnergyKwh', dailyE == null || dailyE < 0 ? null : trunc1(pointUnit(p, 'daily_energy') === 'mwh' ? dailyE * 1000 : dailyE));
     var iaq = asNum(p.iaq_index);
     if (iaq != null) {
       set(m, "iaq", trunc1(iaq));
@@ -983,6 +1030,7 @@
             month: "numeric",
             day: "numeric",
             hour: "numeric",
+            minute: "numeric",
             hourCycle: "h23"
           }).formatToParts(new Date());
           var get = function (t) {
@@ -991,10 +1039,10 @@
           };
           var h = get("hour");
           if (h === 24) h = 0;
-          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h };
+          return { y: get("year"), m: get("month") - 1, d: get("day"), h: h, mi: get("minute") };
         } catch (e) {
           var n = new Date();
-          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours() };
+          return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), h: n.getHours(), mi: n.getMinutes() };
         }
       }
 
@@ -1038,6 +1086,71 @@
       } else {
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
+      }
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+         The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
+         for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
+         integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
+      var co2Hours = hoursThrough(flattenHist(p.power_history.Carbon_Emissions_his), nowP.y, nowP.m, nowP.d, nowP.h);
+      var co2Rate = /^kg(co2|co₂)?\/h(r)?$/.test(pointUnit(p, 'Carbon_Emissions_his'));
+      var co2Frac = (nowP.mi || 0) / 60;   /* the site clock's minutes: a half-hour browser offset must not shift them */
+      var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
+      m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
+        ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
+      /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping
+         › Historical › Energy Saving; never the Energy Waste points). Each point counts once a day, its last reading of that day (a
+         daily value FIN collected more than once is not added twice); the points are then summed per day. None mapped: no savingDays. */
+      var savingHis = ['energy_saving_idle', 'energy_saving_hvac', 'energy_saving_pf', 'energy_saving_imbalance']
+        .map(function (k) { return k + '_his'; }).filter(function (k) { return historyHas(p, k); });
+      var ymdOf = function (pt) { return pt.y + '-' + String(pt.m + 1).padStart(2, '0') + '-' + String(pt.d).padStart(2, '0'); };
+      if (el) {
+        var savingDays = null;
+        if (savingHis.length) {
+          savingDays = { points: savingHis.length, today: ymdOf(nowP), days: {}, byPoint: {},   /* byPoint: the report's [EKO report] check */
+            metrics: savingHis.map(function (k) { return k.replace(/_his$/, ''); }) };
+          savingHis.forEach(function (k) {
+            var last = {}, at = savingDays.byPoint[k] = {}, metric = k.replace(/_his$/, '');
+            /* the day FIN stamped the reading on (no shift to the day before: client-confirmed) */
+            flattenHist(p.power_history[k]).forEach(function (pt) { last[ymdOf(pt)] = pt.val; at[ymdOf(pt)] = pt.val + ' @' + String(pt.h).padStart(2, '0') + 'h'; });   /* sorted by time: the day's last reading wins */
+            Object.keys(last).forEach(function (d) {
+              var day = savingDays.days[d] || (savingDays.days[d] = { kwh: 0, n: 0, pts: {} });
+              day.kwh += last[d]; day.n++; day.pts[metric] = last[d];
+            });
+          });
+        }
+        el.savingDays = savingDays;
+      }
+      /* Hourly water for the Utilities: Water report's table and ADNOC's Water Today, by what the mapping says the history is:
+         - "Cumulative water meter" (a totalizer; ADNOC also asks for Total_Water_Consumption_last_his, each hour's LAST reading,
+           finSettings.ts): an hour's consumption = its last reading − the previous hour's last reading, on the site clock; never a
+           sum of readings. No reading in the previous hour: the change spans more hours ('gap'); a fall is a meter reset ('reset'),
+           never negative. The day = today's last reading − yesterday's 23:00 reading (null after a reset or without that reading).
+         - "Water use per hour" (the history already holds each hour's volume): those values as they are.
+         'YYYY-MM-DD HH' keys. `readings`: today's raw values, for the report's [EKO report] check. */
+      if (site.water) {
+        var totKey = 'Total_Water_Consumption_last_his', totHours = null, totSrc = null, srcKey = null, dayTotal = null, todayRaw = {};
+        var todayYmd = ymdOf(nowP), yest23 = ymdOf(Object.assign(shiftDay(nowP.y, nowP.m, nowP.d, -1), { h: 23 })) + ' 23';
+        if (historyHas(p, totKey)) {
+          totHours = {}; totSrc = 'totalizer'; srcKey = totKey;
+          var prevT = null, prevV = null, endYest = null, lastToday = null, resetToday = false;
+          flattenHist(p.power_history[totKey]).forEach(function (pt) {
+            var t = Date.UTC(pt.y, pt.m, pt.d, pt.h), dv = pt.val - prevV, k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = prevT !== t - 36e5 ? 'gap' : dv < 0 ? 'reset' : Math.round(dv * 1000) / 1000;
+            if (k === yest23) endYest = pt.val;
+            if (k.slice(0, 10) === todayYmd && pt.h <= nowP.h) { lastToday = pt.val; todayRaw[k.slice(11)] = pt.val; if (totHours[k] === 'reset') resetToday = true; }
+            prevT = t; prevV = pt.val;
+          });
+          dayTotal = endYest != null && lastToday != null && !resetToday && lastToday >= endYest ? Math.round((lastToday - endYest) * 1000) / 1000 : null;   /* a fall is never negative water */
+        } else if (waterHistoryKey(p) === HOURLY_WATER_HISTORY && historyHas(p, HOURLY_WATER_HISTORY)) {
+          totHours = {}; totSrc = 'hourly'; srcKey = HOURLY_WATER_HISTORY;
+          flattenHist(p.power_history[HOURLY_WATER_HISTORY]).forEach(function (pt) {
+            var k = ymdOf(pt) + ' ' + String(pt.h).padStart(2, '0');
+            totHours[k] = pt.val >= 0 ? pt.val : 'reset';
+            if (k.slice(0, 10) === todayYmd) todayRaw[k.slice(11)] = pt.val;
+          });
+        }
+        var totUnit = String((p.units || {})[srcKey] || '').trim();
+        site.water.totalizerHours = totHours ? { source: totSrc, unit: /^m(3|³)$/i.test(totUnit) ? 'm³' : totUnit, now: todayYmd + ' ' + String(nowP.h).padStart(2, '0'), hours: totHours, dayTotal: dayTotal, readings: todayRaw } : null;
       }
       // real mode's basis.asOf is already the live site clock (a getter, applyReportingBasis)
       if (site.basis && !realMode) site.basis.asOf = String(nowP.h).padStart(2, "0") + ":00";
@@ -1667,6 +1780,9 @@
       }
       if (el && el.currentKw != null) sv.loadNowKw = el.currentKw;
     }
+    /* ADNOC's totalizer: Water Today is the same series the report's hourly table reads (see totalizerHours), not the hourly means */
+    var wth = site.water && site.water.totalizerHours;
+    if (wth && wth.source === 'totalizer') { waterToday = wth.dayTotal == null ? null : trunc1(wth.dayTotal); site.water.todayM3 = waterToday; }
     if ((realMode && !sampleFill) || mapsKey(p, 'total_water') || waterHistory) {
       replaceReading(m, 'waterTodayM3', waterToday);
       replaceReading(site.water, 'todayM3', waterToday);

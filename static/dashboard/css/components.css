@@ -4732,6 +4732,11 @@
   font-weight:600
 }
 
+/* ADNOC Energy Saving cards (widgets.js data-saving): a dash gauge never wraps */
+.dashboard-native-container .optgrid[data-saving] .optcard2 .optval {
+  white-space:nowrap
+}
+
 .dashboard-native-container .optcard2 .opttip {
   font-size:var(--txCapSz);
   color:var(--t3);
@@ -4767,6 +4772,49 @@
 .dashboard-native-container .optcell b {
   font-weight:600;
   font-size:var(--txCapSz)
+}
+
+/* Energy Saving period picker: five periods in the narrow Energy panel share the row, and wrap rather than clip */
+.dashboard-native-container .segbox.ewseg {
+  flex-wrap:wrap
+}
+
+.dashboard-native-container .segbox.ewseg .seg {
+  flex:1 1 auto;
+  justify-content:center;
+  padding-inline:6px
+}
+
+/* Energy Savings totals: two boxed KPIs in the card cells' style (.optcell), side by side; they stack when the panel is narrow */
+.dashboard-native-container .ewtots {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:8px;
+  margin-block-end:6px
+}
+
+.dashboard-native-container .ewbox {
+  gap:4px;
+  min-width:0;
+  background:var(--s3);
+  border:1px solid var(--bd1);
+  border-radius:8px;
+  padding:9px 11px
+}
+
+.dashboard-native-container .ewbox .optlbl {
+  font-style:normal;
+  font-size:var(--txCapSz);
+  letter-spacing:.5px;
+  text-transform:uppercase;
+  color:var(--t3)
+}
+
+.dashboard-native-container .ewbox .ewrtot {
+  font-size:var(--txValueSz);
+  font-weight:600;
+  color:var(--t1);
+  overflow-wrap:anywhere
 }
 
 .dashboard-native-container .ewrbasis {
