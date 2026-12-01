@@ -1,4 +1,5 @@
 import type { RenderSettings } from '@/constants/renderSettings'
+import type { DashboardSetup } from '@/lib/dashboard/setup'
 
 export type AppStep =
   | 'projects'
@@ -435,6 +436,7 @@ export interface FinDocumentFamily {
 /** Per-project FIN settings live here. A field a project does not set falls back to the
  *  backend config.json default, so projects saved before a field existed keep working. */
 export interface ProjectApiSettings {
+  dashboard?: DashboardSetup
   /** FIN_SETTINGS_VERSION at the last Save Settings; absent on projects saved before it existed */
   schemaVersion?: number
   /** IANA timezone of the site ("Asia/Dubai"): the day boundary for today's readings */

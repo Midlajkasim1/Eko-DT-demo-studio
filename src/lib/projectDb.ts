@@ -5,10 +5,12 @@ import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAsset
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings, toBackendSettings } from '@/lib/finSettings'
-import { BACKEND_CONFIG_FILE } from '@/lib/backendExport'
+import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
 import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
+import { isArchivePath, loadViewerAssets } from '@/lib/viewerAssets'
+import { defaultDashboardSetup, resolveDashboardSetup } from '@/lib/dashboard/setup'
 import { readProjectJson, type ProjectFileRead } from '@/lib/projectFile'
 import type { MapAsset, ProjectMeta, ProjectModel, RecentProjectCard, TextureAsset } from '@/types'
 
@@ -200,6 +202,7 @@ export async function createProjectInFolder(name: string, isFinProject?: boolean
       models: [],
       geolocation: null,
       isFinProject,
+      apiSettings: { dashboard: defaultDashboardSetup() },
     }
 
     await writeJson(handle, 'project.json', meta)
@@ -353,12 +356,24 @@ async function existingDir(handle: FileSystemDirectoryHandle, name: string): Pro
   try { return await handle.getDirectoryHandle(name) } catch { return NO_FILES }
 }
 
+/** Project sidecars each live immediately inside their own directory. */
+function projectAssetName(src: string, directory: string): string {
+  const relative = src.slice(directory.length + 1)
+  if (!src.startsWith(directory + '/') || relative.includes('/') || !isArchivePath(relative)) {
+    throw new Error(`Invalid ${directory} asset path: ${src}. Nothing was exported.`)
+  }
+  return relative
+}
+
 async function readBundledModels(handle: FileSystemDirectoryHandle, meta: ProjectMeta) {
   const modelsDir = await existingDir(handle, 'models')
   const bundled: { modelId: string; fileName: string; bytes: ArrayBuffer }[] = []
   for (const entry of meta.models) {
     const ext = entry.type === 'glb' ? 'glb' : 'frag'
     const fileName = `${entry.modelId}.${ext}`
+    if (!entry.modelId || fileName.includes('/') || !isArchivePath(fileName)) {
+      throw new Error(`Invalid model file name: ${fileName}. Nothing was exported.`)
+    }
     const bytes = await readBinary(modelsDir, fileName)
     if (bytes) bundled.push({ modelId: entry.modelId, fileName, bytes })
   }
@@ -410,7 +425,7 @@ async function addMapAssetsToZip(
   const missing: string[] = []
 
   for (const asset of Object.values(meta.mapAssets)) {
-    const bytes = await readBinary(dir, assetFileName(asset))
+    const bytes = await readBinary(dir, projectAssetName(asset.src, MAP_ASSETS_DIR))
     if (bytes) {
       zip.file(`${prefix}${asset.src}`, bytes, STORED)
       shipped[asset.hash] = asset
@@ -473,8 +488,9 @@ async function addTexturesToZip(
   // Textures the project already keeps as sidecars are copied straight across
   const dir = await existingDir(handle, TEXTURES_DIR)
   for (const asset of Object.values(textures)) {
+    const name = projectAssetName(asset.src, TEXTURES_DIR)
     if (zip.file(`${prefix}${asset.src}`)) continue
-    const bytes = await readBinary(dir, asset.src.slice(TEXTURES_DIR.length + 1))
+    const bytes = await readBinary(dir, name)
     if (bytes) zip.file(`${prefix}${asset.src}`, bytes, STORED)
     else console.warn(`[export] texture ${asset.src} is missing from disk`)
   }
@@ -510,16 +526,6 @@ export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta
     for (const asset of Object.values(meta.mapAssets)) await add(maps, assetFileName(asset), asset.src)
   }
   return items
-}
-
-const VIEWER_NOT_BUILT = 'The viewer is not built: viewer.html or its assets/ files are missing. Run `npm run build` in the Studio, then export again. Nothing was exported.'
-
-/** The built viewer, from viewer-assets.json. Without dist/ the dev server still answers, with only templates/, static/ and map/: a ZIP made from that has no viewer page. */
-async function loadViewerAssets(): Promise<{ path: string, content: string }[]> {
-  const res = await fetch('/viewer-assets.json?t=' + Date.now(), { cache: 'no-store' })
-  const files = res.ok ? await res.json().catch(() => null) : null
-  if (!Array.isArray(files) || !files.some(f => f.path === 'viewer.html') || !files.some(f => f.path.startsWith('assets/'))) throw new Error(VIEWER_NOT_BUILT)
-  return files
 }
 
 /** The 3D city is tens of megabytes, so only a map that offers it carries it */
@@ -573,8 +579,8 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
   // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
   const assets = await loadExportAssets()
-  for (const [name, text] of Object.entries(assets.backend)) {
-    if (name !== BACKEND_CONFIG_FILE) zip.file(`backend/${name}`, text)
+  for (const name of BACKEND_EXPORT_FILES) {
+    zip.file(`backend/${name}`, assets.backend[name])
   }
 
   const catalog = documentCatalogText(meta.apiSettings?.finDocuments)
@@ -623,7 +629,8 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
 
   const apiSettings = meta.apiSettings || {}
   // An unnamed project is not config.json's site: it never takes that site's name or maps
-  const projectName = apiSettings.finProjectName || meta.name
+  const configured = resolveDashboardSetup(apiSettings)
+  const projectName = apiSettings.finProjectName || (configured ? '' : meta.name)
   const mapped = finExportMappings(siteCfg, apiSettings)
 
   // Force finDirectMode to true for the FIN standalone viewer since there is no backend
@@ -634,8 +641,8 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
       finProjectName: projectName,
       finDirectMode: true,
       ...mapped,
-      finRealtimeEndpoints: siteCfg.realtime_endpoints,
-      finRealtimeMs: siteCfg.polling?.realtime_ms || 30000,
+      finRealtimeEndpoints: configured ? apiSettings.finRealtimeEndpoints : siteCfg.realtime_endpoints,
+      finRealtimeMs: (configured ? apiSettings.finRealtimeMs : siteCfg.polling?.realtime_ms) || 30000,
     },
   }
   zip.file('project.json', JSON.stringify(finMeta, null, 2))
@@ -653,7 +660,9 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
     display_name: apiSettings.finDisplayName,
     direct_mode: true, // Always true for FIN standalone viewer
     polling_interval: apiSettings.finInterval || 5000,
-    polling: siteCfg.polling || { live_ms: apiSettings.finInterval || 5000, realtime_ms: 30000 },
+    polling: (!configured && siteCfg.polling) || {
+      live_ms: apiSettings.finInterval || 5000, realtime_ms: apiSettings.finRealtimeMs || 30000,
+    },
     live_point_ids: mapped.finLivePoints,
     power_endpoints: mapped.finEndpoints,
     workorder_expr: mapped.finWorkorderExpr,
@@ -661,7 +670,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
     severity_bands: mapped.finSeverityBands,
     equipment_classes: mapped.finEquipmentClasses,
     ...(Array.isArray(apiSettings.finDocuments) ? { documents: apiSettings.finDocuments } : {}),
-    realtime_endpoints: siteCfg.realtime_endpoints,
+    realtime_endpoints: finMeta.apiSettings.finRealtimeEndpoints,
     // Only a key the user entered for this project; no shared key is ever written into a project
     weather: {
       lat: apiSettings.weatherLat ?? 24.469,
