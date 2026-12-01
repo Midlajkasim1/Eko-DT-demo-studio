@@ -373,3 +373,80 @@ test('A05: Arabic words on the chip; a 44 px marker on touch', async () => {
     assert.deepEqual(box, [44, 44])
   } finally { await ctx.close() }
 })
+
+// Ticket A06 (WP-CORE-06A, CORE-06B): the equipment card frame
+const O2 = { id: 'O2-LINE-1', tag: 'O2-LINE-1', nameEn: 'Oxygen line, Level 1, operating theatre supply manifold', level: 'Level 1 · OXYGEN STORE 78', typeEn: 'Medical gas line', wtyEnd: '2026-12-31', cafm: null }
+const O2AL = { id: 'fin-o2', asset: 'O2-LINE-1', sev: 'critical', ack: null, raisedAt: Date.now() - 3600000 }
+async function a06(page, width = 340) {
+  await page.addScriptTag({ url: '/static/dashboard/js/ui/alarm-ui.js' }); await page.addScriptTag({ url: '/static/dashboard/js/ui/card-ui.js' })
+  await setUi(page, true)
+  await page.evaluate(([a, al, wd]) => {
+    const c = document.querySelector('.dashboard-native-container'), d = document.createElement('div')
+    d.id = 'a06'; d.style.cssText = `position:fixed; top:0; inset-inline-end:0; width:${wd}px; z-index:99999; background:var(--s2)`
+    d.innerHTML = window.EKO_CARDUI.frame({ asset: a, alarms: [al], can: { shelve: true }, site: { sourceWord: 'FIN' } })
+    ;(c.querySelector('body') || c).appendChild(d)
+    window.__ev = []; window.addEventListener('eko-ui', e => window.__ev.push(e.detail))
+  }, [O2, O2AL, width])
+}
+const press = (page, sel) => page.$eval('#a06 ' + sel, b => b.click())
+const events = page => page.evaluate(() => window.__ev)
+
+test('A06: at 340 px the long name wraps, never cut, and the buttons stay on line 1', async () => {
+  const page = await open(LARGE)
+  try {
+    await a06(page)
+    const r = await page.evaluate(() => {
+      const n = document.querySelector('#a06 .ekCardName'), b = document.querySelector('#a06 .ekCardBtns'), cs = getComputedStyle(n)
+      return { cut: n.scrollWidth > n.clientWidth + 1, ellipsis: cs.textOverflow, lines: Math.round(n.getBoundingClientRect().height / parseFloat(cs.lineHeight)),
+        sameLine: Math.abs(b.getBoundingClientRect().top - n.getBoundingClientRect().top) < 6 }
+    })
+    assert.deepEqual(r.cut, false); assert.notEqual(r.ellipsis, 'ellipsis'); assert.ok(r.lines >= 2, 'wraps: ' + r.lines); assert.ok(r.sameLine, 'buttons on line 1')
+  } finally { await page.close() }
+})
+
+test('A06: Acknowledge in EKO is pressed twice; Shelve offers 1, 4 or 8 h; tabs and the warranty line send their actions', async () => {
+  const page = await open(LARGE)
+  try {
+    await a06(page)
+    await press(page, '.ekCardMain')
+    assert.match(await page.textContent('#a06 .ekCardMain'), /^Acknowledge Oxygen line, .* in EKO\? Press again$/)
+    assert.deepEqual(await events(page), [], 'the first press only asks')
+    await press(page, '.ekCardMain')
+    assert.deepEqual((await events(page)).map(e => [e.action, e.alarmId, e.assetId]), [['alarm.ack', 'fin-o2', 'O2-LINE-1']])
+    await press(page, '[data-ekact="shelve.menu"]')
+    assert.equal(await page.$eval('#a06 .ekCardFoot .ekMenu', m => m.hidden), false, 'the Shelve menu opens')
+    const t0 = Date.now(); await press(page, '[data-ekact="alarm.shelve"][data-v="4"]')
+    const sh = (await events(page)).at(-1)
+    assert.equal(sh.action, 'alarm.shelve'); assert.ok(Math.abs(sh.until - (t0 + 4 * 3600000)) < 60000, 'until 4 h ahead')
+    assert.equal(await page.$eval('#a06 .ekCardFoot .ekMenu', m => m.hidden), true, 'the menu closes on a choice')
+    await press(page, '[role="tab"][data-v="activity"]'); await press(page, '.ekWty')
+    assert.deepEqual((await events(page)).slice(-2).map(e => e.action + ':' + e.value), ['card.tab:activity', 'card.tab:docs'])
+    assert.equal(await page.$eval('#a06 [data-ekact="cafm.open"]', b => b.disabled), true, 'no CAFM record: disabled, never hidden')
+  } finally { await page.close() }
+})
+
+test('A06 phone: the main button is full width', async () => {
+  const page = await open({ width: 390, height: 844 })
+  try {
+    await a06(page, 390)
+    const r = await page.evaluate(() => ({ btn: document.querySelector('#a06 .ekCardMain').getBoundingClientRect().width, foot: document.querySelector('#a06 .ekCardFoot').getBoundingClientRect().width }))
+    assert.ok(r.btn > r.foot * 0.5, 'wide on the phone: ' + JSON.stringify(r))
+  } finally { await page.close() }
+})
+
+test('A06: the five tabs (with Control) fit in one row at 340 px, in English and Arabic', async () => {
+  for (const lang of ['en', 'ar']) {
+    const page = await open(LARGE, lang)
+    try {
+      await page.addScriptTag({ url: '/static/dashboard/js/ui/alarm-ui.js' }); await page.addScriptTag({ url: '/static/dashboard/js/ui/card-ui.js' })
+      await setUi(page, true)
+      const r = await page.evaluate(([a, al, lg]) => {
+        const c = document.querySelector('.dashboard-native-container'), d = document.createElement('div')
+        d.style.cssText = 'position:fixed; top:0; left:0; width:340px; z-index:99999'
+        d.innerHTML = window.EKO_CARDUI.frame({ asset: a, alarms: [al], lang: lg, can: { control: true } }); c.querySelector('body').appendChild(d)
+        const t = d.querySelector('.ekCardTabs'); return { n: t.querySelectorAll('[role="tab"]').length, over: t.scrollWidth - t.clientWidth }
+      }, [O2, O2AL, lang])
+      assert.equal(r.n, 5); assert.ok(r.over <= 0, `${lang}: the tab row overflows by ${r.over} px`)
+    } finally { await page.close() }
+  }
+})
