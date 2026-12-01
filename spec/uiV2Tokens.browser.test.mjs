@@ -193,3 +193,78 @@ test('A02: the existing severity glyphs take the new hues with the switch on', a
     await setUi(page, true, 'dark'); assert.equal(await fill(), 'rgb(239, 51, 72)', 'the standard\'s red')
   } finally { await page.close() }
 })
+
+// Ticket A03 (WP-BASE-02C): the right panel frame's widths, Wide (never saved), Wide belonging to the card, the free model area
+const settle = async page => { await page.waitForTimeout(450); await page.evaluate(() => document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish() })) }
+const panelW = page => page.evaluate(() => { const a = document.getElementById('assetpanel'), m = document.getElementById('modpanel')
+  const el = a && a.getBoundingClientRect().width > 0 ? a : m; return el ? Math.round(el.getBoundingClientRect().width) : null })
+const wideBtn = page => page.evaluate(() => { const b = document.querySelector('.spwide'); return b ? { pressed: b.getAttribute('aria-pressed'), next: b.nextElementSibling && b.nextElementSibling.className } : null })
+// the Brief opens over the panel on arrival (as it should): collapse it, as a user would, before using the panel's header
+async function onV2(page) { await setUi(page, true); const b = page.locator('[data-act="cuDismiss"]'); if (await b.count()) await b.first().click().catch(() => {}); await settle(page) }
+// a render can take the focus between presses: focus the handle before each one
+const keysOnHandle = async (page, key, n = 1) => { for (let i = 0; i < n; i++) { await page.focus('.sphandle[data-split="panel"]'); await page.keyboard.press(key); await page.waitForTimeout(60) } await settle(page) }
+
+test('A03 switch off: no Wide button, the panel keeps today\'s width', async () => {
+  const page = await open(LARGE)
+  try { await settle(page); const w0 = await panelW(page); assert.equal(await wideBtn(page), null); assert.ok(w0 > 0); }
+  finally { await page.close() }
+})
+
+test('A03 switch on: Standard 380 at 1440, Wide 65 % of the stage, Wide is never saved', async () => {
+  const page = await open(LARGE)
+  try {
+    await onV2(page)
+    assert.equal(await panelW(page), 380)
+    assert.match((await wideBtn(page)).next, /ovcollapse/, 'the Wide button sits just before the collapse control')
+    await page.click('.spwide'); await settle(page)
+    assert.equal(await panelW(page), Math.round((1440 - 240) * 0.65)); assert.equal((await wideBtn(page)).pressed, 'true')
+    await page.reload(); await page.waitForFunction(() => document.querySelector('#ekonav .nvi')); await onV2(page)
+    assert.equal(await panelW(page), 380, 'a reload opens at Standard, never Wide')
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+test('A03 switch on at the laptop size: the panel opens at 340', async () => {
+  const page = await open(LAPTOP)
+  try { await onV2(page); assert.equal(await panelW(page), 340) } finally { await page.close() }
+})
+
+test('A03: a dragged (keyboard) width is remembered, capped at the default plus 40 %', async () => {
+  const page = await open(LARGE)
+  try {
+    await onV2(page)
+    await keysOnHandle(page, 'ArrowLeft', 4); assert.equal(await panelW(page), 444)
+    await page.reload(); await page.waitForFunction(() => document.querySelector('#ekonav .nvi')); await onV2(page)
+    assert.equal(await panelW(page), 444, 'remembered')
+    await keysOnHandle(page, 'End'); assert.equal(await panelW(page), 780, 'End: the end of the range in this tab')
+    await page.reload(); await page.waitForFunction(() => document.querySelector('#ekonav .nvi')); await onV2(page)
+    assert.equal(await panelW(page), 532, 'remembered at most 380 + 40 %')
+  } finally { await page.close() }
+})
+
+test('A03: Wide belongs to the card; closing the Wide card brings the width back, a width dragged on the card stays', async () => {
+  const page = await open(LARGE)
+  try {
+    await onV2(page)
+    const id = await page.evaluate(() => (window.EKO.data.assets || [])[0].id)
+    await page.evaluate(i => window.EKO.set({ assetSel: i }), id); await settle(page)
+    assert.match((await wideBtn(page)).next || '', /iconbtn/, 'the card has its Wide button before its close button')
+    await page.click('.spwide'); await settle(page); assert.equal(await panelW(page), 780)
+    await page.evaluate(() => window.EKO.set({ assetSel: null })); await settle(page)
+    assert.equal(await panelW(page), 380, 'back to the width before the card')
+    await page.evaluate(i => window.EKO.set({ assetSel: i }), id); await settle(page)
+    await keysOnHandle(page, 'ArrowLeft', 2)
+    await page.evaluate(() => window.EKO.set({ assetSel: null })); await settle(page)
+    assert.equal(await panelW(page), 412, 'the operator\'s width stays')
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+test('A03: the free model area ends where the right panel starts', async () => {
+  const page = await open(LARGE)
+  try {
+    await onV2(page)
+    const r = await page.evaluate(() => { const f = window.EKO_SPLIT.freeArea(), p = document.getElementById('modpanel').getBoundingClientRect(); return f && { right: Math.round(f.right), panel: Math.round(p.left), w: Math.round(f.width) } })
+    assert.ok(r, 'a free area is reported'); assert.equal(r.right, r.panel); assert.ok(r.w > 300)
+  } finally { await page.close() }
+})

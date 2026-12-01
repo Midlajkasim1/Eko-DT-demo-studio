@@ -18,26 +18,57 @@
    ============================================================================ */
 window.EKO_SPLIT = (function(){
   'use strict';
-  let E = null, handles = {}, drag = null, loop = 0;
+  let E = null, handles = {}, drag = null, loop = 0, wideBtns = {};
 
   const DOC = () => (window.EKO_LAYOUTS.panels || { splits: [] });
-  const isRtl = () => (window.DASHBOARD_ROOT||document.documentElement).dir === 'rtl';
+  const ROOT = () => window.DASHBOARD_ROOT || document.documentElement;
+  const isRtl = () => ROOT().dir === 'rtl';
   const route = () => E.state.pageId || 'root';
   const site = () => (E.data && (E.data.siteId || (E.data.site && E.data.site.id))) || 'marsa';
-  const lsKey = s => 'eko-sp:' + site() + ':' + route() + ':' + s.id;
-  const stored = s => { const v = parseInt(localStorage.getItem(lsKey(s)) || '', 10); return isNaN(v) ? null : v; };
-  const store = (s, w) => { try{ localStorage.setItem(lsKey(s), String(Math.round(w))); }catch(e){} };
+
+  /* ---- EKO Ref 1.0 WP-BASE-02C (ticket A03): the right panel frame's width rules, ONLY with the new UI switch (data-ui="v2" on the
+     dashboard container); with it off every function below behaves exactly as before.
+     - one default per page type: 380, or 340 at the laptop density (the same window rule as css/tokens.css);
+     - a width the operator drags is remembered per page TYPE (one key, not per site), capped at the default plus 40 percent;
+     - Wide (65 % of the stage beside the rail) is never saved: it lasts in this tab for this page, and goes when the card that was made
+       Wide closes, so the panel returns to the width it had;
+     - a right panel's range: up to 65 % of the stage, the model keeping 35 % and at least 420 px;
+     - on release the edge snaps to Standard, Half or Wide within 40 px. */
+  const v2 = () => ROOT().getAttribute('data-ui') === 'v2';
+  const COMPACT = '(min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px)';
+  const compact = () => { try{ return matchMedia(COMPACT).matches; }catch(e){ return false; } };
+  const defOf = s => (v2() && s.defCompact && compact()) ? s.defCompact : s.def;
+  const capOf = s => Math.round(defOf(s) * 1.4);
+  const ptype = () => { const r = route(); return (E.overviewId && r === E.overviewId()) ? 'overview' : r; };
+  const WD = { en: { wide: 'Wide', wideOn: 'Make the panel wide', wideOff: 'Back to the standard width' },
+               ar: { wide: 'عريض', wideOn: 'توسيع اللوحة', wideOff: 'العودة إلى العرض القياسي' } };
+  const wd = k => (WD[(E && E.lang === 'ar') || isRtl() ? 'ar' : 'en'])[k];
+  const ses = {};   /* this tab only: { key, w, wide } per split */
+  const sesOf = s => { const o = ses[s.id]; if(o && o.key !== lsKey(s)){ delete ses[s.id]; return null; } return o || null; };
+
+  const lsKey = s => v2() ? 'eko-sp:*:' + ptype() + ':' + s.id : 'eko-sp:' + site() + ':' + route() + ':' + s.id;
+  const stored = s => { let v = NaN; try{ v = parseInt(localStorage.getItem(lsKey(s)) || '', 10); }catch(e){}
+    return isNaN(v) ? null : (v2() ? Math.min(v, capOf(s)) : v); };
+  const store = (s, w) => { try{ localStorage.setItem(lsKey(s), String(Math.round(v2() ? Math.min(w, capOf(s)) : w))); }catch(e){} };
+  /* a width the operator set (drag, keyboard): kept in this tab as set, remembered capped for the page type */
+  const opSet = (s, w) => { if(v2()){ ses[s.id] = { key: lsKey(s), w: Math.round(w) }; if(s.id === 'panel' && cw) cw.wide = false; } store(s, w); };
 
   function collapsed(s){ return !!(s.collapse && E.state[s.collapse]); }
   function setCollapsed(s, on, prevW){
     if(!s.collapse) return;
-    if(on && prevW) store(s, prevW);
+    if(on && prevW && !(v2() && sesOf(s) && sesOf(s).wide)) store(s, prevW);
     if(on) unapply(s);
     E.state[s.collapse] = on;
     try{ localStorage.setItem(s.lsKey, on ? 'min' : 'full'); }catch(e){}
     E.set({});
   }
+  const navW = () => { const n = document.getElementById('ekonav'); return n && n.offsetWidth ? n.offsetWidth : 0; };
+  /* A03: a right panel goes to 65 % of the stage beside the rail; the model keeps 35 % and at least 420 px */
+  function maxEnd(s){ const W = window.innerWidth - navW(), free = Math.max(Math.round(W * 0.35), 420);
+    return Math.max(s.min, Math.min(Math.round(W * 0.65), W - free)); }
+  const wideOf = s => Math.max(s.min, Math.min(maxFor(s, target(s)), Math.round((window.innerWidth - navW()) * 0.65)));
   function maxFor(s, el){
+    if(v2() && s.side === 'end') return maxEnd(s);
     /* the centre always absorbs the remainder; growth is capped by how much
        the WIDEST sibling (the centre) can give before hitting centerMin */
     const centerMin = s.centerMin || DOC().centerMin || 360;
@@ -52,7 +83,62 @@ window.EKO_SPLIT = (function(){
     }
     return Math.max(s.min, Math.min(s.max, room));
   }
-  function widthOf(s){ const v = stored(s); return v != null ? v : s.def; }
+  function widthOf(s){
+    if(!v2()){ const v = stored(s); return v != null ? v : s.def; }
+    const o = sesOf(s), v = o ? (o.wide ? wideOf(s) : o.w) : stored(s);
+    return Math.max(s.min, Math.min(v != null ? v : defOf(s), maxFor(s, target(s))));
+  }
+  /* A03: Standard and Wide. Wide is never saved; pressed again it goes back to the remembered width (the default when none) */
+  function toggleWide(s){
+    if(collapsed(s)){ setCollapsed(s, false); return; }
+    const o = sesOf(s), w = widthOf(s);
+    if(o && o.wide){ delete ses[s.id]; }
+    else if(Math.abs(w - wideOf(s)) <= 12){ opSet(s, defOf(s)); }
+    else { if(s.id === 'panel' && cw) cw.wide = true; ses[s.id] = { key: lsKey(s), w: wideOf(s), wide: true }; }
+    apply(s, widthOf(s)); syncAria(s); syncWide(); E.set({});
+  }
+  /* A03: Wide belongs to the card that was widened. The card (#assetpanel) shares the Overview panel's split; when a card made Wide closes
+     (its close button, Esc, another page) the Wide width goes, so the panel returns to the width it had before the card. A width dragged while
+     the card is open is the operator's and stays */
+  let cw = null;
+  const cardOpen = () => { const a = document.getElementById('assetpanel'); return !!(a && a.isConnected && a.getBoundingClientRect().width > 0); };
+  function cardWatch(s){
+    if(s.id !== 'panel') return;
+    const open = cardOpen();
+    if(open && !cw){ cw = { wide: false }; return; }
+    if(open || !cw) return;
+    const c = cw; cw = null;
+    if(c.wide){ const o = ses[s.id]; if(o && o.wide) delete ses[s.id]; }
+  }
+  /* A03: the Wide button, just before the panel's collapse or close control (wideAt in panels.js) */
+  function syncWide(){
+    DOC().splits.forEach(s => {
+      if(s.side !== 'end' || s.enabled === false || !s.wideAt) return;
+      const b0 = wideBtns[s.id], el = target(s), anchor = el && el.querySelector(s.wideAt);
+      if(!v2() || !anchor || collapsed(s) || window.innerWidth < 768 || el.getBoundingClientRect().width < 1){ if(b0 && b0.isConnected) b0.remove(); return; }
+      let b = b0;
+      if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'spwide tipU'; b.dataset.split = s.id;
+        b.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M2.5 8h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+        b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); toggleWide(s); });
+        wideBtns[s.id] = b; }
+      if(b.nextElementSibling !== anchor) anchor.parentElement.insertBefore(b, anchor);
+      const on = !!(sesOf(s) && sesOf(s).wide), lbl = wd(on ? 'wideOff' : 'wideOn');
+      b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', lbl); b.dataset.tip = lbl;
+      const sp = b.querySelector('span'); if(sp.textContent !== wd('wide')) sp.textContent = wd('wide');
+    });
+  }
+  /* A03: the free model area: the model viewport (#vpmain) less the summary column and every right panel shown, in window px. The marker
+     popup and the Show in model card are placed inside it. null when no model viewport is shown */
+  function freeArea(){
+    const v = document.getElementById('vpmain'); if(!v || !v.isConnected) return null;
+    const r = v.getBoundingClientRect(); if(r.width < 1 || r.height < 1) return null;
+    let a0 = r.left, a1 = r.right; const rtl = isRtl();
+    const shownEl = el => { if(!el || !el.isConnected) return null; const q = el.getBoundingClientRect(); const cs = getComputedStyle(el); return (q.width < 1 || cs.display === 'none' || cs.visibility === 'hidden') ? null : q; };
+    const ov = shownEl(document.getElementById('ovp')); if(ov && !(E && E.state && E.state.ovpMin)){ if(rtl) a1 = Math.min(a1, ov.left); else a0 = Math.max(a0, ov.right); }
+    ['modpanel', 'assetpanel'].forEach(id => { const q = shownEl(document.getElementById(id)); if(!q || q.right <= r.left || q.left >= r.right) return;
+      if(rtl) a0 = Math.max(a0, Math.min(q.right, r.right)); else a1 = Math.min(a1, Math.max(q.left, r.left)); });
+    return a1 - a0 > 0 ? { left: a0, right: a1, top: r.top, bottom: r.bottom, width: a1 - a0, height: r.height } : null;
+  }
   function apply(s, w){ (window.DASHBOARD_ROOT||document.documentElement).style.setProperty(s.varName, Math.round(w) + 'px'); }
   function unapply(s){ (window.DASHBOARD_ROOT||document.documentElement).style.removeProperty(s.varName); }
   function target(s){
@@ -72,7 +158,8 @@ window.EKO_SPLIT = (function(){
     h.innerHTML = '<span class="spgrip" aria-hidden="true"></span>';
     (window.DASHBOARD_ROOT || document.body).appendChild(h);
     h.addEventListener('pointerdown', ev => startDrag(s, h, ev));
-    h.addEventListener('dblclick', () => { store(s, s.def); apply(s, s.def);
+    h.addEventListener('dblclick', () => { if(v2() && s.side === 'end' && !collapsed(s)){ toggleWide(s); return; }
+      opSet(s, defOf(s)); apply(s, defOf(s));
       if(collapsed(s)) setCollapsed(s, false); else E.set({}); });
     h.addEventListener('keydown', ev => keys(s, ev));
     handles[s.id] = h;
@@ -89,12 +176,12 @@ window.EKO_SPLIT = (function(){
       const dir = ((ev.key === 'ArrowRight') !== isRtl()) === (s.side === 'start') ? 1 : -1;
       if(collapsed(s)){ if(dir > 0) setCollapsed(s, false); return; }
       w = Math.max(s.min, Math.min(mx, w + dir * step));
-      store(s, w); apply(s, w); syncAria(s); E.set({});
+      opSet(s, w); apply(s, w); syncAria(s); E.set({});
     } else if(ev.key === 'Home'){ ev.preventDefault();
       if(s.collapse) setCollapsed(s, true, widthOf(s));
     } else if(ev.key === 'End'){ ev.preventDefault();
       if(collapsed(s)) setCollapsed(s, false);
-      store(s, mx); apply(s, mx); syncAria(s); E.set({});
+      opSet(s, mx); apply(s, mx); syncAria(s); E.set({});
     } else if(ev.key === 'Enter'){ ev.preventDefault();
       if(s.collapse) setCollapsed(s, !collapsed(s), collapsed(s) ? null : widthOf(s));
     }
@@ -152,7 +239,13 @@ window.EKO_SPLIT = (function(){
     document.removeEventListener('visibilitychange', endDrag);
     h.classList.remove('spactive');
     document.body.classList.remove('spdrag');
-    if(!collapsed(s)) store(s, lastW);
+    let to = lastW;
+    if(v2() && s.side === 'end' && !collapsed(s)){   /* A03: within 40 px of Standard, Half or Wide the edge snaps there */
+      const W = window.innerWidth - navW(), mx = maxFor(s, target(s)), pts = [defOf(s), Math.round(W * 0.5), Math.min(mx, Math.round(W * 0.65))];
+      let best = 41; pts.forEach(v => { const d = Math.abs(v - lastW); if(d <= 40 && d < best){ best = d; to = v; } });
+      apply(s, to);
+    }
+    if(!collapsed(s)) opSet(s, to);
     drag = null;
     E.set({});                      /* settle: charts re-render to final size */
   }
@@ -201,6 +294,7 @@ window.EKO_SPLIT = (function(){
       return;
     }
     DOC().splits.forEach(s => {
+      if(v2() && !drag) cardWatch(s);   /* A03 */
       if(s.enabled === false){
         /* no handle → no drag width: the panel uses its CSS default, and any
            width a handle once saved is forgotten (a saved 90px nav with no
@@ -225,6 +319,7 @@ window.EKO_SPLIT = (function(){
       syncAria(s);
       position(s);
     });
+    if(!drag) syncWide();   /* A03: present only with the switch on, removed otherwise */
     const reg = document.querySelector('.regwrap');
     if(reg) reg.toggleAttribute('data-compact', reg.getBoundingClientRect().width < 560);
   }
@@ -256,5 +351,5 @@ window.EKO_SPLIT = (function(){
     E = null;
   }
 
-  return { init, stop, sync, resetAll };
+  return { init, stop, sync, resetAll, freeArea, toggleWide: id => { const s = DOC().splits.find(q => q.id === id); if(s) toggleWide(s); } };
 })();

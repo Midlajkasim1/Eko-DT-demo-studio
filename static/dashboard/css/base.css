@@ -184,3 +184,10 @@
 .dashboard-native-container[data-ui="v2"] .ekPriTx[data-sev]{ color:var(--alTx) }
 /* rule 1 (K36b D3): a box that is not an alarm (KPI and status tiles, hall tiles, chips) never takes a coloured border or bar */
 .dashboard-native-container[data-ui="v2"] .ekTile{ border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
+/* A03 (Ref 1.0 WP-BASE-02C): the panel's Wide button, beside its collapse or close control; pressed while the panel is Wide */
+.dashboard-native-container[data-ui="v2"] .spwide{ display:inline-flex; align-items:center; gap:4px; height:26px; min-width:24px; padding:0 8px; border-radius:6px; border:0; background:transparent;
+  color:var(--t2); font:500 var(--txBtnSz) var(--fB),sans-serif; cursor:pointer; flex:none }
+.dashboard-native-container[data-ui="v2"] .spwide:hover{ background:var(--elevHover); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .spwide[aria-pressed="true"]{ background:var(--accT); color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .spwide:focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .spwide{ min-height:44px; min-width:44px } }
