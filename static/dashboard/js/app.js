@@ -71,6 +71,8 @@
         if(row) row.nameEn = row.nameAr = name;
       }
       if(cfg.dashboard.mode === 'live' || cfg.dashboard.template === 'neutral') {
+        // The seeded energy model needs the Medical simulator to supply its daily data.
+        if(site.energyModel?.demo === true) delete site.energyModel;
         site.metrics = {};
         site.alarms = [];
         site.assets = [];
