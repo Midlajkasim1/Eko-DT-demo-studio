@@ -408,6 +408,9 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (s.finProjectName) out.finProjectName = s.finProjectName
   if (s.finDisplayName) out.finDisplayName = s.finDisplayName
   if (s.finInterval) out.finInterval = s.finInterval
+  if (s.dashboard?.version === 1 && s.dashboard.template === 'medical') {
+    out.dashboard = { version: 1, template: 'medical', mode: s.dashboard.mode }
+  }
   if (s.finWorkorderExpr?.trim()) out.finWorkorderExpr = s.finWorkorderExpr
   for (const field of MAPPING_FIELDS) {
     if (s[field]) Object.assign(out, { [field]: s[field] })

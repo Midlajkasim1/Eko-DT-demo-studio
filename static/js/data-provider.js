@@ -111,10 +111,12 @@
     getDocuments() { return this._json('/api/fin/documents'); }
     getWorkOrders() { return this._json('/api/fin/workorders'); }
     async writePoint(pointId, action, value) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.projectId) headers['X-Eko-Project'] = encodeURIComponent(this.projectId);
       try {
         const res = await fetch('/api/fin/point-write', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ point_id: pointId, action, value }),
         });
         const body = await res.json().catch(() => ({}));
