@@ -119,3 +119,77 @@ test('card section titles: uppercase 13 px with a line above all but the first; 
     } finally { await page.close() }
   }
 })
+
+// Ticket A02 (WP-BASE-01A, 01B): the alert standard's hues and the shared patterns
+const PATTERNS = `<div class="ekAlBox" data-sev="high" style="height:50px">box</div>
+  <div class="ekAlBox" data-sev="high" data-ack="1">acked</div>
+  <div class="ekAlRow" data-sev="critical" data-child="1">child row</div>
+  <div class="ekBanner" data-sev="medium">one priority</div>
+  <div class="ekBanner" data-sev="critical" data-mixed="1">mixed</div>
+  <span class="ekPri" data-sev="high">P2 High</span><span class="ekTrip">Tripped</span>
+  <div class="ekTile" data-sev="critical">a KPI tile</div>`
+const patterns = page => page.evaluate(html => {
+  const c = document.querySelector('.dashboard-native-container'), host = document.createElement('div')
+  host.style.cssText = 'position:fixed; top:80px; left:300px; width:340px; z-index:99999'; host.innerHTML = html; (c.querySelector('body') || c).appendChild(host)
+  const [box, acked, row, b1, bMix, pri, trip, tile] = host.children, cs = (e, p) => getComputedStyle(e, p)
+  const bar = cs(box, '::before'), r = box.getBoundingClientRect()
+  const out = { barColor: bar.backgroundColor, barW: bar.width, barH: Math.round(parseFloat(bar.height) / box.clientHeight * 100), barStart: bar.insetInlineStart,
+    boxTinted: cs(box).backgroundColor !== cs(acked).backgroundColor, rowBarStart: cs(row, '::before').insetInlineStart,
+    banner1Bg: cs(b1).backgroundColor, bannerMixBg: cs(bMix).backgroundColor, bannerMixBar: cs(bMix, '::before').backgroundColor,
+    chipBg: cs(pri).backgroundColor, chipIcon: cs(pri, '::before').backgroundImage.startsWith('url("data:image/svg+xml'),
+    tripBg: cs(trip).backgroundColor, tileBorder: cs(tile).borderTopColor, tileBar: cs(tile, '::before').content }
+  host.remove(); return out }, PATTERNS)
+
+test('A02 switch off: today\'s severity hues stay', async () => {
+  const page = await open(LARGE)
+  try { await setUi(page, false, 'dark'); assert.deepEqual(await vars(page, ['--sevCrit', '--sevHigh', '--sevMed']), { '--sevCrit': '#F4685E', '--sevHigh': '#F08A3C', '--sevMed': '#C4B03A' }) }
+  finally { await page.close() }
+})
+
+test('A02 switch on: one hue per priority in both themes, text in the Txt tokens', async () => {
+  const page = await open(LARGE)
+  try {
+    for (const [theme, txt] of [['dark', '#FFA654'], ['light', '#B9500B']]) {
+      await setUi(page, true, theme)
+      assert.deepEqual(await vars(page, ['--sevCrit', '--sevHigh', '--sevMed', '--sevTrip', '--sevHighTxt']),
+        { '--sevCrit': '#EF3348', '--sevHigh': '#F97316', '--sevMed': '#F5B800', '--sevTrip': '#E5243B', '--sevHighTxt': txt }, theme)
+    }
+  } finally { await page.close() }
+})
+
+test('A02 patterns: bar 3 px at 60 % on the start edge, tinted vs mixed banner, neutral chips and tiles, solid Tripped', async () => {
+  const page = await open(LARGE)
+  try {
+    await setUi(page, true, 'dark')
+    const p = await patterns(page)
+    assert.equal(p.barColor, 'rgb(249, 115, 22)'); assert.equal(p.barW, '3px'); assert.equal(p.barH, 60); assert.equal(p.barStart, '0px')
+    assert.ok(p.boxTinted, 'the alarm box is tinted until acknowledged')
+    assert.equal(p.rowBarStart, '14px', 'a child row indents its bar')
+    assert.equal(p.banner1Bg, 'rgba(255, 214, 51, 0.14)', 'one priority: tinted')
+    assert.equal(p.bannerMixBar, 'rgb(239, 51, 72)'); assert.notEqual(p.bannerMixBg, 'rgba(255, 77, 94, 0.16)', 'mixed: no tint')
+    assert.ok(p.chipIcon, 'the chip carries the priority icon'); assert.notEqual(p.chipBg, 'rgb(249, 115, 22)', 'the chip itself is neutral')
+    assert.equal(p.tripBg, 'rgb(229, 36, 59)')
+    assert.notEqual(p.tileBorder, 'rgb(239, 51, 72)'); assert.equal(p.tileBar, 'none', 'a KPI tile has no priority bar')
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+test('A02 Arabic: the bar sits on the start edge, which is the right', async () => {
+  const page = await open(LARGE, 'ar')
+  try {
+    await setUi(page, true, 'dark')
+    const side = await page.evaluate(() => { const c = document.querySelector('.dashboard-native-container'), b = document.createElement('div')
+      b.className = 'ekAlBox'; b.dataset.sev = 'high'; b.style.cssText = 'position:fixed; top:80px; left:300px; width:300px; height:40px'; (c.querySelector('body') || c).appendChild(b)
+      const s = getComputedStyle(b, '::before'); const out = { left: s.left, right: s.right }; b.remove(); return out })
+    assert.equal(side.right, '0px', 'the bar is on the right in Arabic')
+  } finally { await page.close() }
+})
+
+test('A02: the existing severity glyphs take the new hues with the switch on', async () => {
+  const page = await open(LARGE)
+  try {
+    const fill = () => page.evaluate(() => { const s = [...document.querySelectorAll('svg circle[fill]')].find(x => x.getAttribute('fill') === 'var(--sevCrit)'); return s ? getComputedStyle(s).fill : null })
+    await setUi(page, false, 'dark'); assert.equal(await fill(), 'rgb(244, 104, 94)', 'today\'s red')
+    await setUi(page, true, 'dark'); assert.equal(await fill(), 'rgb(239, 51, 72)', 'the standard\'s red')
+  } finally { await page.close() }
+})

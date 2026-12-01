@@ -130,3 +130,57 @@
 .dashboard-native-container[data-ui="v2"] #assetpanel .apbody > .apsec:first-child{ border-block-start:0; padding-block-start:0 }
 .dashboard-native-container[data-ui="v2"][dir="rtl"] #assetpanel .apbody .apsec{ letter-spacing:0; text-transform:none }
 
+/* ----------------------------------------------------------------------------
+   EKO Ref 1.0, WP-BASE-01A and 01B (ticket A02): the alert standard (DCX-Alert-Standard v1, 26 Nov). Behind the UI switch.
+   01A: one hue per priority in both themes, shape and word always with the colour; text in a priority colour reads the *Txt tokens.
+   The existing glyphs (widgets.js sevGlyph) read --sevCrit, --sevHigh and --sevMed, so they take these hues with the switch on.
+   ---------------------------------------------------------------------------- */
+.dashboard-native-container[data-ui="v2"]{
+  --sevCrit:#EF3348; --sevHigh:#F97316; --sevMed:#F5B800; --sevTrip:#E5243B;
+  --sevCritTxt:#FF7584; --sevHighTxt:#FFA654; --sevMedTxt:#FFD84A; --sevHighTx:#FFA654; --sevMedTx:#FFD84A;
+  --sevInkCrit:#FFFFFF; --sevInkHigh:#FFFFFF; --sevInkMed:#3D2E00;
+  --v2BnCritBg:rgba(255,77,94,.16); --v2BnCritBd:rgba(255,77,94,.38); --v2BnHighBg:rgba(255,145,40,.16); --v2BnHighBd:rgba(255,145,40,.38);
+  --v2BnMedBg:rgba(255,214,51,.14); --v2BnMedBd:rgba(255,214,51,.36);
+  --sevHighT:rgba(255,145,40,.16); --sevMedT:rgba(255,214,51,.14);
+  --v2IcCrit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Ccircle cx='9' cy='9' r='8' fill='%23EF3348'/%3E%3Crect x='8.1' y='4.3' width='1.8' height='6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='13' r='1.1' fill='%23fff'/%3E%3C/svg%3E");
+  --v2IcHigh:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 1.8 16.8 15.8H1.2z' fill='%23F97316' stroke='%23F97316' stroke-width='1.4' stroke-linejoin='round'/%3E%3Crect x='8.1' y='6.6' width='1.8' height='4.6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='13.3' r='1' fill='%23fff'/%3E%3C/svg%3E");
+  --v2IcMed:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect x='1.5' y='1.5' width='15' height='15' rx='4' fill='%23F5B800'/%3E%3Crect x='8.1' y='4.6' width='1.8' height='5.6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='12.9' r='1' fill='%23fff'/%3E%3C/svg%3E");
+}
+.dashboard-native-container[data-ui="v2"][data-theme="light"]{
+  --sevCritTxt:#C4162D; --sevHighTxt:#B9500B; --sevMedTxt:#8F6400; --sevHighTx:#B9500B; --sevMedTx:#8F6400;
+  --sevHigh:#F97316; --sevMed:#F5B800;   /* the icon hues stay as dark; text uses the Txt tokens above */
+  --v2BnCritBg:#FEE4E8; --v2BnCritBd:#F9C2CA; --v2BnHighBg:#FFEDD9; --v2BnHighBd:#FBD3AC; --v2BnMedBg:#FFF6C7; --v2BnMedBd:#F3E08A;
+  --sevHighT:#FFEDD9; --sevMedT:#FFF6C7;
+}
+/* 01B: the shared patterns. data-sev="critical|high|medium" picks the family; data-ack="1" drops the tint. The bar sits on the
+   start edge, so it moves to the right in Arabic. One colour per box (rule 2). */
+.dashboard-native-container[data-ui="v2"] [data-sev="critical"]{ --alC:var(--sevCrit); --alT:var(--v2BnCritBg); --alB:var(--v2BnCritBd); --alTx:var(--sevCritTxt); --alIc:var(--v2IcCrit) }
+.dashboard-native-container[data-ui="v2"] [data-sev="high"]{ --alC:var(--sevHigh); --alT:var(--v2BnHighBg); --alB:var(--v2BnHighBd); --alTx:var(--sevHighTxt); --alIc:var(--v2IcHigh) }
+.dashboard-native-container[data-ui="v2"] [data-sev="medium"]{ --alC:var(--sevMed); --alT:var(--v2BnMedBg); --alB:var(--v2BnMedBd); --alTx:var(--sevMedTxt); --alIc:var(--v2IcMed) }
+/* pattern 1, the alarm box: rounded 8 px, plain 1 px border, light tint until acknowledged, a 3 px bar over 60 % of the height */
+.dashboard-native-container[data-ui="v2"] .ekAlBox{ position:relative; border:1px solid var(--bd1); border-radius:8px; background:color-mix(in srgb, var(--alC) 7%, var(--s2)); padding:10px 12px; padding-inline-start:15px }
+.dashboard-native-container[data-ui="v2"] .ekAlBox[data-ack="1"]{ background:var(--s2) }
+/* pattern 2, the list row: no box, a 1 px divider, the same bar; pattern 3, the group row: shaded, same bar; child rows indent it */
+.dashboard-native-container[data-ui="v2"] .ekAlRow{ position:relative; padding:8px 10px; padding-inline-start:13px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-group="1"]{ background:var(--s3) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-child="1"]{ padding-inline-start:27px }
+.dashboard-native-container[data-ui="v2"] :is(.ekAlBox,.ekAlRow)::before{ content:""; position:absolute; inset-inline-start:0; top:20%; height:60%; width:3px; border-radius:2px; background:var(--alC) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-child="1"]::before{ inset-inline-start:14px }
+/* pattern 7, a banner with one priority: tinted fill and border of the family, a 20 px icon, no bar */
+.dashboard-native-container[data-ui="v2"] .ekBanner{ display:flex; align-items:center; gap:10px; border-radius:8px; padding:9px 12px; border:1px solid var(--alB, var(--bd1)); background:var(--alT, var(--s2)); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-sev]::before{ content:""; flex:none; width:20px; height:20px; background:var(--alIc) center/contain no-repeat }
+/* pattern 8, mixed priorities: plain surface, one 3 px bar in the highest priority's colour, no tint (a medium item never sits on red) */
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-mixed="1"]{ position:relative; background:var(--s2); border-color:var(--bd1); padding-inline-start:15px }
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-mixed="1"]::before{ position:absolute; inset-inline-start:0; top:20%; height:60%; width:3px; border-radius:2px; background:var(--alC) }
+/* pattern 11, chips: neutral with the coloured icon before the word ("P2 High"); acknowledged keeps the shape in outline (the glyph's
+   own rule); Tripped is the one solid red chip */
+.dashboard-native-container[data-ui="v2"] .ekPri{ display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; border:1px solid var(--bd2); background:var(--s3); color:var(--t1); font-size:var(--txChipSz); font-weight:var(--txChipW); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekPri[data-sev]::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
+.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"]::before{ background:none; border:2px solid var(--alC); box-sizing:border-box; border-radius:50% }
+.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"][data-sev="high"]::before{ border-radius:0; border:0; background:var(--alC); clip-path:polygon(50% 0,100% 100%,0 100%,50% 0,50% 22%,14% 86%,86% 86%,50% 22%) }
+.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"][data-sev="medium"]::before{ border-radius:3px }
+.dashboard-native-container[data-ui="v2"] .ekTrip{ display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:11px; background:var(--sevTrip); color:#FFFFFF; font-size:var(--txChipSz); font-weight:600 }
+/* priority text: a word in a priority colour reads the Txt token, so it stays readable on white */
+.dashboard-native-container[data-ui="v2"] .ekPriTx[data-sev]{ color:var(--alTx) }
+/* rule 1 (K36b D3): a box that is not an alarm (KPI and status tiles, hall tiles, chips) never takes a coloured border or bar */
+.dashboard-native-container[data-ui="v2"] .ekTile{ border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
