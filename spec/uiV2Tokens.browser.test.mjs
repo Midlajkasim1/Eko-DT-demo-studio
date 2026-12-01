@@ -268,3 +268,35 @@ test('A03: the free model area ends where the right panel starts', async () => {
     assert.ok(r, 'a free area is reported'); assert.equal(r.right, r.panel); assert.ok(r.w > 300)
   } finally { await page.close() }
 })
+
+// Ticket A04 (WP-BASE-02E): right to left in Arabic, and tags that read left to right inside it
+test('A04 Arabic: the menu on the right, the side panel on the left', async () => {
+  const page = await open(LARGE, 'ar')
+  try {
+    await setUi(page, true)
+    const r = await page.evaluate(() => {
+      const box = s => { const e = document.querySelector(s), b = e && e.getBoundingClientRect(); return b && b.width > 0 ? { l: b.left, r: b.right } : null }
+      return { w: innerWidth, dir: document.querySelector('.dashboard-native-container').dir, nav: box('#ekonav'), panel: box('#modpanel') }
+    })
+    assert.equal(r.dir, 'rtl')
+    assert.ok(r.nav && r.nav.l > r.w / 2, 'the menu sits on the right: ' + JSON.stringify(r.nav))
+    if (r.panel) assert.ok(r.panel.r < r.w / 2, 'the side panel sits on the left: ' + JSON.stringify(r.panel))
+  } finally { await page.close() }
+})
+
+test('A04 tags: "FCU L2-01" in Arabic text reads left to right, in the code font, and never breaks', async () => {
+  const page = await open(LARGE, 'ar')
+  try {
+    await setUi(page, true)
+    const t = await page.evaluate(() => {
+      const c = document.querySelector('.dashboard-native-container'), p = document.createElement('p')
+      p.style.cssText = 'width:40px; font-size:13px; line-height:16px'
+      p.innerHTML = 'الوحدة <span class="ekTag">FCU L2-01</span> تعمل'
+      ;(c.querySelector('#app') || c).appendChild(p)
+      const s = p.querySelector('.ekTag'), cs = getComputedStyle(s), rects = s.getClientRects().length
+      const out = { direction: cs.direction, bidi: cs.unicodeBidi, wrap: cs.whiteSpace, font: cs.fontFamily.split(',')[0].replace(/["']/g, ''), lines: rects }
+      p.remove(); return out
+    })
+    assert.deepEqual(t, { direction: 'ltr', bidi: 'isolate', wrap: 'nowrap', font: 'JetBrains Mono', lines: 1 })
+  } finally { await page.close() }
+})

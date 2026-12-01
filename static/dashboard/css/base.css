@@ -191,3 +191,6 @@
 .dashboard-native-container[data-ui="v2"] .spwide[aria-pressed="true"]{ background:var(--accT); color:var(--acc) }
 .dashboard-native-container[data-ui="v2"] .spwide:focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
 @media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .spwide{ min-height:44px; min-width:44px } }
+/* A04 (Ref 1.0 WP-BASE-02E): a tag (asset, room or point code, "FCU L2-01") never breaks across lines and reads left to right inside
+   Arabic text, in the code font */
+.dashboard-native-container[data-ui="v2"] .ekTag{ font-family:'JetBrains Mono',monospace; white-space:nowrap; direction:ltr; unicode-bidi:isolate }
