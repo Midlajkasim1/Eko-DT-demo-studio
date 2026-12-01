@@ -6,6 +6,7 @@ import {
   resolveFrame, makeHvacCtx,
   buildCoil, buildValve, buildCentrifugalFan, buildFanOpening,
   buildDamper, buildPanelFilter, buildBagFilter, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 import type { HvacCtx } from '@/lib/hvacGeometry'
 import { createFahuSchematic } from '@/lib/fahuSchematic'
@@ -307,7 +308,7 @@ export function createEkoFahuSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
@@ -317,7 +318,7 @@ export function createEkoFahuSchematic(
       if (hrwRate) hrw.rotation.z += hrwRate * dt
     },
     dispose: () => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }
 
 /** The FAHU schematic of a project: the Eko Hospital's own design only where its graphics are on, Marsa's (unchanged) everywhere else. */

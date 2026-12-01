@@ -6,6 +6,7 @@ import {
   resolveFrame, makeHvacCtx,
   buildCoil, buildValve, buildCentrifugalFan, buildFanOpening,
   buildDamper, buildPanelFilter, buildBagFilter, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 import { createAhuSchematic } from '@/lib/ahuSchematic'
 import { pick, sensor, statusOf, part, filterOf, damper } from '@/lib/ekoPointRules'
@@ -287,7 +288,7 @@ export function createEkoAhuSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
@@ -296,7 +297,7 @@ export function createEkoAhuSchematic(
       if (raRate) raFan.rotor.rotation.z += raRate * dt
     },
     dispose: () => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }
 
 /** The AHU schematic of a project: the Eko Hospital's own design where its graphics are on, the original AHU (as before) everywhere else. */
