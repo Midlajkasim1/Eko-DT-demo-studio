@@ -1082,3 +1082,36 @@ export function buildUvCanister(
   ctx.add(dial, gaugeMat, parent).position.set(centerX, capY + capH / 2 + neckH + r * 0.28, 0)
   return bodyMat
 }
+
+/* Ref 1.0 Graphics sizing (A10): one rule for every equipment graphic. The graphics already scale to the casing (resolveFrame,
+   bayCentres); a casing too small to read, or a drawing that would stick out of its casing (parts with a fixed minimum size on a
+   small or thin unit, a tall unit drawn as a horizontal one), shows the plain highlight instead of a wrong drawing.
+   Measured 2026-12-01 on the 52 drawn units of ADNOC, the Hospital and Marsa: smallest casing 0.78 m long and 0.20 m on its
+   other sides, worst fit 1.01 of the casing; so these limits leave every real unit drawn as before. */
+export const MIN_CASING_M = { long: 0.3, side: 0.12 }
+export const MAX_FIT = 1.1
+
+export function casingTooSmall(frame: CasingFrame): boolean {
+  return frame.hx * 2 < MIN_CASING_M.long || Math.min(frame.hy, frame.hz) * 2 < MIN_CASING_M.side
+}
+
+/** How far the drawing reaches on each casing axis (long, up, width), as a share of the casing's half size: 1 touches the casing. */
+export function fitOf(group: THREE.Object3D, frame: CasingFrame): [number, number, number] {
+  group.updateMatrixWorld(true)
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), box = new THREE.Box3(), m = new THREE.Matrix4()
+  group.traverse(o => {
+    const g = (o as THREE.Mesh).geometry
+    if (o === group || !g || !((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine)) return
+    if (!g.boundingBox) g.computeBoundingBox()
+    box.union(g.boundingBox!.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)))
+  })
+  if (box.isEmpty()) return [0, 0, 0]
+  const reach = (lo: number, hi: number) => Math.max(-lo, hi)
+  return [reach(box.min.x, box.max.x) / frame.hx, reach(box.min.y, box.max.y) / frame.hy, reach(box.min.z, box.max.z) / frame.hz]
+}
+
+/** The graphic when it fits its casing, else null (disposed) so the caller shows the plain highlight. */
+export function fitToCasing<T extends { group: THREE.Group; dispose: () => void }>(frame: CasingFrame, schematic: T): T | null {
+  if (casingTooSmall(frame) || fitOf(schematic.group, frame).some(r => r > MAX_FIT)) { schematic.dispose(); return null }
+  return schematic
+}
