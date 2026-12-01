@@ -664,3 +664,26 @@ test('A16 Layers: fits 272 px in English and Arabic; 44 px rows on the phone', a
     assert.ok(await ph.$eval('#a16 .ekLayRow', r => r.getBoundingClientRect().height) >= 44)
   } finally { await ph.close() }
 })
+
+// Ticket A17 (reference K37e): the reading against its set point inside the A06 card
+test('A17 chart: fills the card at 340 px and on the phone, in English and Arabic, with no sideways scroll', async () => {
+  const at = h => new Date(Date.now() - (6 - h) * 3600000).toISOString()
+  const cmp = { label: { en: 'Room temperature', ar: 'درجة حرارة الغرفة' }, unit: '°C', samples: [0, 1, 2, 3, 4, 5, 6].map(h => ({ at: at(h), actual: h === 3 ? null : 22 + h * 0.4, setpoint: 22 })) }
+  for (const [vp, width, lang] of [[LARGE, 340, 'en'], [LARGE, 340, 'ar'], [{ width: 390, height: 844 }, 390, 'en']]) {
+    const page = await open(vp, lang)
+    try {
+      for (const f of ['alarm-ui.js', 'card-ui.js', 'compare-ui.js']) await page.addScriptTag({ url: '/static/dashboard/js/ui/' + f })
+      await setUi(page, true)
+      const r = await page.evaluate(([a, al, c, wd, lg]) => {
+        const host = document.querySelector('.dashboard-native-container'), d = document.createElement('div')
+        d.style.cssText = `position:fixed; top:0; inset-inline-end:0; width:${wd}px; z-index:99999; background:var(--s2)`
+        d.innerHTML = window.EKO_CARDUI.frame({ asset: a, alarms: [al], lang: lg, tab: 'analytics', body: '<div style="padding:12px 14px">' + window.EKO_CMPUI.html({ comparison: c, lang: lg, alarm: al }) + '</div>' })
+        ;(host.querySelector('body') || host).appendChild(d)
+        const svg = d.querySelector('.ekCmpSvg').getBoundingClientRect(), plot = d.querySelector('.ekCmpPlot').getBoundingClientRect()
+        return { over: d.scrollWidth - d.clientWidth, w: svg.width, h: svg.height, inside: svg.left >= plot.left - 1 && svg.right <= plot.right + 1, dir: getComputedStyle(d.querySelector('.ekCmpPlot')).direction }
+      }, [O2, { ...O2AL, raisedAt: Date.now() - 2 * 3600000 }, cmp, width, lang])
+      assert.ok(r.over <= 0, `${lang} ${width}: sideways ${r.over}`); assert.ok(r.w > 200 && r.h > 80, JSON.stringify(r)); assert.ok(r.inside); assert.equal(r.dir, 'ltr', 'time runs left to right in Arabic too')
+      assert.deepEqual(page.errors, [])
+    } finally { await page.close() }
+  }
+})

@@ -353,3 +353,22 @@
 .dashboard-native-container[data-ui="v2"] .ekLayEmpty{ margin:0; padding:8px; color:var(--t3) }
 .dashboard-native-container[data-ui="v2"] .ekLayFoot{ color:var(--t3); font-size:var(--txSubSz) }
 @media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekLayRow, .dashboard-native-container[data-ui="v2"] .ekLaySet, .dashboard-native-container[data-ui="v2"] .ekLayDel{ min-height:44px } }
+/* A17 (reference K37e, css/k37e.css): the reading against its set point (js/ui/compare-ui.js). The plot reads left to right in
+   Arabic too (time runs that way); the reading solid in the accent, the set point dashed, the legend says which is which. */
+.dashboard-native-container[data-ui="v2"] .ekCmp{ display:grid; gap:4px; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCmpPlot{ position:relative; height:120px; padding-top:16px; padding-inline-start:34px }
+.dashboard-native-container[data-ui="v2"] .ekCmpIn{ position:relative; height:100% }
+.dashboard-native-container[data-ui="v2"] .ekCmpSvg{ display:block; width:100%; height:100%; overflow:visible }
+.dashboard-native-container[data-ui="v2"] .ekCmpGrid{ stroke:var(--bd1); stroke-width:1; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpSp{ fill:none; stroke:var(--t2); stroke-width:1.2; stroke-dasharray:5 4; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpAl{ stroke-width:1.2; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpLine{ fill:none; stroke:var(--acc); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpAnn{ position:absolute; top:0; left:34px; right:0; height:16px }
+.dashboard-native-container[data-ui="v2"] .ekCmpAlL{ position:absolute; top:0; font-size:11.5px; line-height:16px; color:var(--t2); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekCmpY{ position:absolute; left:0; width:30px; text-align:right; font-size:11px; line-height:1; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekCmpX{ display:flex; justify-content:space-between; padding-left:34px; font-size:11px; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLeg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:4px; font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLeg > span{ display:inline-flex; align-items:center; gap:5px }
+.dashboard-native-container[data-ui="v2"] .ekCmpLgL{ display:inline-block; width:14px; height:2px; background:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLgS{ display:inline-block; width:14px; border-top:2px dashed var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCmpNone{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
