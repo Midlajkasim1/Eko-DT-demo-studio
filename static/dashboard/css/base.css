@@ -313,3 +313,43 @@
 .dashboard-native-container[data-ui="v2"] .ekCause[data-out="1"]{ color:var(--t3) }
 .dashboard-native-container[data-ui="v2"] .ekTech{ grid-column:1 / -1; color:var(--t2); font-size:var(--txSubSz) }
 @media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekFold > summary.apsec{ min-height:44px; display:flex; align-items:center } }
+/* A16 (reference L2, css/layers.css): the Layers panel (js/ui/layers-ui.js). A row: the name, what it holds (wraps, never cut), On or
+   Off in words, the switch. Sets as chips; Save as... dashed; the naming field under them. */
+.dashboard-native-container[data-ui="v2"] .ekLay{ display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayHead{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekLayT{ font-weight:600; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekLayQ{ flex:1 1 0; min-width:0; padding:4px 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit }
+.dashboard-native-container[data-ui="v2"] .ekLayList{ display:grid; gap:1px; max-height:min(34vh, 300px); overflow-y:auto; scrollbar-width:thin }
+.dashboard-native-container[data-ui="v2"] .ekLayRow{ display:flex; align-items:center; gap:10px; min-height:38px; padding:3px 8px; border:0; border-radius:6px; background:none;
+  color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[hidden], .dashboard-native-container[data-ui="v2"] .ekLayEmpty[hidden], .dashboard-native-container[data-ui="v2"] .ekLayName[hidden],
+.dashboard-native-container[data-ui="v2"] .ekLayWhy[hidden], .dashboard-native-container[data-ui="v2"] .ekLaySave[hidden]{ display:none }
+.dashboard-native-container[data-ui="v2"] .ekLayRow:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekLayNm{ flex:1 1 0; display:flex; flex-direction:column; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayN{ line-height:1.25; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekLayD{ font-size:11.5px; color:var(--t3); line-height:1.3; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="false"] .ekLayN{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekLaySt{ font-size:var(--txSubSz); color:var(--t3); min-width:2.4em; text-align:end }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLaySt{ color:var(--t1); font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekLayKnob{ flex:none; position:relative; width:30px; height:16px; border-radius:999px; background:var(--s3); border:1.5px solid var(--bd2); box-sizing:border-box }
+.dashboard-native-container[data-ui="v2"] .ekLayKnob i{ position:absolute; top:1.5px; inset-inline-start:2px; width:10px; height:10px; border-radius:50%; background:var(--t3); transition:inset-inline-start .15s }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLayKnob{ background:var(--acc); border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLayKnob i{ inset-inline-start:15px; background:#fff }
+.dashboard-native-container[data-ui="v2"] .ekLaySets{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekLaySet{ display:inline-flex; align-items:center; min-height:26px; max-width:100%; padding:2px 10px; box-sizing:border-box; border:1px solid var(--bd2);
+  border-radius:999px; background:none; font:var(--txSubSz) var(--fB),sans-serif; color:var(--t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLaySet:hover{ color:var(--t1); border-color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekLaySet[data-on="true"]{ border-color:var(--acc); color:var(--acc); background:var(--accT) }
+.dashboard-native-container[data-ui="v2"] .ekLaySave{ border-style:dashed }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW{ display:inline-flex; align-items:center; max-width:100% }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW .ekLaySet{ border-start-end-radius:0; border-end-end-radius:0; border-inline-end:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayDel{ display:inline-flex; align-items:center; justify-content:center; min-height:26px; width:24px; border:1px solid var(--bd2); border-start-end-radius:999px;
+  border-end-end-radius:999px; background:none; color:var(--t3); cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW[data-on="true"] .ekLayDel{ border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekLayDel:hover{ color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekLayName{ display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.dashboard-native-container[data-ui="v2"] .ekLayNmIn{ flex:1 1 140px; min-width:0; padding:4px 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit }
+.dashboard-native-container[data-ui="v2"] .ekLayWhy{ flex-basis:100%; margin:0; color:var(--sevHigh); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekLayEmpty{ margin:0; padding:8px; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekLayFoot{ color:var(--t3); font-size:var(--txSubSz) }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekLayRow, .dashboard-native-container[data-ui="v2"] .ekLaySet, .dashboard-native-container[data-ui="v2"] .ekLayDel{ min-height:44px } }

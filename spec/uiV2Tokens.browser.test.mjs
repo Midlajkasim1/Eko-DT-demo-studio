@@ -600,3 +600,67 @@ test('A08 phone: Spares and Event log fold closed with 44 px titles; Documents s
     assert.match(await page.textContent('#a08'), /Show missing \(\d\)/)
   } finally { await page.close() }
 })
+
+// Ticket A16 (reference L2): the Layers panel from B's layersPanel(E) props
+const LAYP = { groups: [['arch', 'layArch', true], ['str', 'layStr', true], ['mech', 'layMech', false], ['elec', 'layElec', false], ['plumb', 'layPlumb', true], ['equip', 'layEquip', true]]
+  .map(([id, labelKey, visible]) => ({ id, labelKey, visible })), presets: [{ id: 'pipes only', name: 'Pipes only', selection: { mode: 'custom', visibleGroupIds: ['plumb'] } }], selection: { mode: 'default' }, selectedPresetId: null }
+async function a16(page, lang = 'en', width = 296) {
+  await page.addScriptTag({ url: '/static/dashboard/js/ui/layers-ui.js' })
+  await setUi(page, true)
+  await page.evaluate(([p, lg, wd]) => {
+    const c = document.querySelector('.dashboard-native-container'), d = document.createElement('div')
+    d.id = 'a16'; d.style.cssText = `position:fixed; top:40px; inset-inline-end:40px; width:${wd}px; padding:12px; z-index:99999; background:var(--s2); box-sizing:border-box`
+    d.innerHTML = window.EKO_LAYUI.html({ ...p, lang: lg, t: k => window.EKO.t(k) })
+    ;(c.querySelector('body') || c).appendChild(d)
+    window.__ev = []; window.addEventListener('eko-ui', e => window.__ev.push(e.detail))
+  }, [LAYP, lang, width])
+}
+
+test('A16 Layers: a switch sends its layer and the new state; the search narrows the rows and says when nothing matches', async () => {
+  const page = await open(LARGE)
+  try {
+    await a16(page)
+    assert.equal(await page.$eval('#a16 [data-v="arch"] .ekLayN', e => e.textContent), 'Architecture', 'the dashboard\'s own word')
+    await page.$eval('#a16 [data-v="mech"]', b => b.click()); await page.$eval('#a16 [data-v="arch"]', b => b.click())
+    assert.deepEqual(await page.evaluate(() => window.__ev), [{ action: 'layer.set', groupId: 'mech', visible: true }, { action: 'layer.set', groupId: 'arch', visible: false }])
+    await page.fill('#a16 .ekLayQ', 'duct')
+    assert.deepEqual(await page.$$eval('#a16 .ekLayRow', r => r.filter(x => !x.hidden && x.offsetHeight).map(x => x.dataset.v)), ['mech'], 'searches what a layer holds too')
+    await page.fill('#a16 .ekLayQ', 'zzz')
+    assert.equal(await page.$eval('#a16 .ekLayNoMatch', e => e.offsetHeight > 0), true)
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+test('A16 Layers: Save as opens the name field; empty is refused in words; Enter saves, Esc cancels; sets and Delete send their actions', async () => {
+  const page = await open(LARGE)
+  try {
+    await a16(page)
+    await page.$eval('#a16 .ekLaySave', b => b.click())
+    assert.equal(await page.$eval('#a16 .ekLayName', e => e.hidden), false)
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'ekLayNmIn', 'the field takes the focus')
+    await page.keyboard.press('Enter')
+    assert.equal(await page.$eval('#a16 .ekLayWhy', e => e.hidden ? '' : e.textContent), 'Type a name for the set')
+    await page.keyboard.type('  Ducts   only ')
+    await page.keyboard.press('Enter')
+    assert.equal(await page.$eval('#a16 .ekLayName', e => e.hidden), true, 'closed after saving')
+    await page.$eval('#a16 .ekLaySave', b => b.click()); await page.keyboard.type('x'); await page.keyboard.press('Escape')
+    assert.equal(await page.$eval('#a16 .ekLayName', e => e.hidden), true, 'Esc cancels')
+    await page.$eval('#a16 [data-eklay="preset.apply"]', b => b.click()); await page.$eval('#a16 .ekLayDel', b => b.click()); await page.$eval('#a16 [data-eklay="layer.reset"]', b => b.click())
+    assert.deepEqual(await page.evaluate(() => window.__ev), [{ action: 'preset.save', name: 'Ducts only' }, { action: 'preset.apply', presetId: 'pipes only' }, { action: 'preset.delete', presetId: 'pipes only' }, { action: 'layer.reset' }])
+  } finally { await page.close() }
+})
+
+test('A16 Layers: fits 272 px in English and Arabic; 44 px rows on the phone', async () => {
+  for (const lang of ['en', 'ar']) {
+    const page = await open(LARGE, lang)
+    try {
+      await a16(page, lang, 272)
+      assert.ok(await page.$eval('#a16', d => d.scrollWidth - d.clientWidth) <= 0, lang + ': no sideways scroll')
+    } finally { await page.close() }
+  }
+  const ph = await open({ width: 390, height: 844 })
+  try {
+    await a16(ph, 'en', 360)
+    assert.ok(await ph.$eval('#a16 .ekLayRow', r => r.getBoundingClientRect().height) >= 44)
+  } finally { await ph.close() }
+})

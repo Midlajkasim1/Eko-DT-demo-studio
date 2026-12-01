@@ -60,6 +60,11 @@
       case 'model.show': return d.assetId ? { type: 'focus-asset', equipmentId: d.assetId } : null;
       case 'alarm.ack': return d.alarmId ? { type: 'acknowledge-alarm', alarmId: d.alarmId } : null;
       case 'alarm.shelve': return d.alarmId ? { type: 'shelve-alarm', alarmId: d.alarmId, until: d.until } : null;
+      case 'layer.set': return d.groupId ? { type: 'set-layer', groupId: d.groupId, visible: !!d.visible } : null;
+      case 'layer.reset': return { type: 'reset-layers' };
+      case 'preset.save': return d.name ? { type: 'save-layer-preset', name: d.name } : null;
+      case 'preset.apply': return d.presetId ? { type: 'apply-layer-preset', presetId: d.presetId } : null;
+      case 'preset.delete': return d.presetId ? { type: 'delete-layer-preset', presetId: d.presetId } : null;
       default: return null;
     }
   }
