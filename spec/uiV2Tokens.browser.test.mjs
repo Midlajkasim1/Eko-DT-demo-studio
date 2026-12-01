@@ -450,3 +450,96 @@ test('A06: the five tabs (with Control) fit in one row at 340 px, in English and
     } finally { await page.close() }
   }
 })
+
+// Ticket A07 (WP-CORE-02A, 02B, 05): the marker popup controller and the Overview panel rows
+async function a07(page) {
+  for (const f of ['alarm-ui.js', 'popup-ui.js', 'overview-ui.js']) await page.addScriptTag({ url: '/static/dashboard/js/ui/' + f })
+  await onV2(page)   // the Brief opens on arrival over the model: collapse it, as a user would
+  await page.evaluate(() => { window.__ev = []; window.addEventListener('eko-ui', e => window.__ev.push(e.detail)) })
+}
+const popOpen = (page, id, x, y, area) => page.evaluate(([id, x, y, area]) => {
+  const a = { id, tag: id, nameEn: 'Unit ' + id }, al = { id: 'al-' + id, asset: id, sev: 'high', raisedAt: Date.now() - 3600000 }
+  return !!window.EKO_POPUI.open({ assetId: id, anchor: { x, y }, area, html: window.EKO_POPUI.html({ asset: a, alarm: al }) })
+}, [id, x, y, area])
+const popState = page => page.evaluate(() => {
+  const p = document.querySelector('.ekPop'), l = document.querySelector('.ekLead')
+  if (!p) return null
+  const r = p.getBoundingClientRect(), d = l.querySelector('path').getAttribute('d') || ''
+  return { n: document.querySelectorAll('.ekPop').length, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), bottom: Math.round(innerHeight - r.bottom),
+    line: getComputedStyle(l).display !== 'none' && !!d, from: d.split(' Q')[0], focus: document.activeElement && document.activeElement.hasAttribute('data-ekpop-close') }
+})
+const AREA = { left: 300, top: 60, right: 1100, bottom: 860 }
+
+test('A07 popup: one at a time beside its marker with a line; the same marker, Esc or the close button close it', async () => {
+  const page = await open(LARGE)
+  try {
+    await a07(page)
+    await popOpen(page, 'A', 500, 400, AREA)
+    let s = await popState(page)
+    assert.equal(s.n, 1); assert.ok(s.x > 500, 'to the end side of the marker'); assert.ok(s.line && s.from === 'M500 400', 'the line starts at the marker'); assert.ok(s.focus, 'focus on close')
+    await popOpen(page, 'B', 600, 500, AREA)
+    s = await popState(page); assert.equal(s.n, 1, 'another marker: still one popup'); assert.equal(s.from, 'M600 500')
+    assert.equal(await popOpen(page, 'B', 600, 500, AREA), false); assert.equal(await popState(page), null, 'the same marker closes it')
+    await popOpen(page, 'C', 500, 400, AREA); await page.keyboard.press('Escape'); assert.equal(await popState(page), null, 'Esc closes')
+    await popOpen(page, 'D', 500, 400, AREA); await page.$eval('.ekPop [data-ekpop-close]', b => b.click()); assert.equal(await popState(page), null, 'the close button closes')
+  } finally { await page.close() }
+})
+
+test('A07 popup: drag by the top row (the line follows); the camera moving hides the line, which returns after it stops; out of view closes', async () => {
+  const page = await open(LARGE)
+  try {
+    await a07(page)
+    await popOpen(page, 'A', 400, 700, AREA)   // below the collapsed Brief, which stays above the model's popup
+    const s0 = await popState(page)
+    const top = await page.$eval('.ekPop .ekPopTop', e => { const r = e.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 } })
+    await page.mouse.move(top.x, top.y); await page.mouse.down(); await page.mouse.move(top.x + 200, top.y + 60, { steps: 6 }); await page.mouse.up()
+    const s1 = await popState(page)
+    assert.deepEqual([s1.x - s0.x, s1.y - s0.y], [200, 60], 'dragged 200 px across and 60 down'); assert.ok(s1.line && s1.from === 'M400 700', 'the line still from the marker')
+    await page.evaluate(() => window.EKO_POPUI.cameraMoving(true))
+    assert.equal((await popState(page)).line, false, 'hidden while the camera moves')
+    await page.evaluate(() => { window.EKO_POPUI.moveAnchor({ x: 350, y: 680 }); window.EKO_POPUI.cameraMoving(false) })
+    await page.waitForTimeout(400)
+    const s2 = await popState(page)
+    assert.ok(s2.line && s2.from === 'M350 680', 'redrawn from the new place'); assert.deepEqual([s2.x - s1.x, s2.y - s1.y], [-50, -20], 'the dragged offset kept')
+    await page.evaluate(() => window.EKO_POPUI.moveAnchor(null))
+    assert.equal(await popState(page), null, 'the marker left the view: closed')
+    assert.ok((await page.evaluate(() => window.__ev.map(e => e.action))).includes('popup.close'))
+  } finally { await page.close() }
+})
+
+test('A07 popup: Details sends card.open; Arabic opens on the left; the phone gets a bottom sheet with no line', async () => {
+  const page = await open(LARGE, 'ar')
+  try {
+    await a07(page)
+    await popOpen(page, 'A', 700, 400, AREA)
+    const s = await popState(page); assert.ok(s.x + s.w < 700, 'Arabic: the end side is the left')
+    await page.$eval('.ekPop [data-ekact="card.open"]', b => b.click())
+    assert.deepEqual((await page.evaluate(() => window.__ev)).map(e => e.action + ':' + e.assetId), ['card.open:A'])
+  } finally { await page.close() }
+  const ph = await open({ width: 390, height: 844 })
+  try {
+    await a07(ph)
+    await popOpen(ph, 'A', 200, 300, { left: 0, top: 0, right: 390, bottom: 844 })
+    const s = await popState(ph); assert.deepEqual([s.x, s.bottom, s.w, s.line], [0, 0, 390, false])
+  } finally { await ph.close() }
+})
+
+test('A07 Overview: rows open the card; the panel eye is the same state as the dropdown chip', async () => {
+  const page = await open(LARGE)
+  try {
+    await a07(page)
+    try { await page.evaluate(() => localStorage.removeItem('eko-markers')) } catch (e) {}
+    await page.evaluate(() => {
+      const c = document.querySelector('.dashboard-native-container'), d = document.createElement('div'), now = Date.now()
+      d.id = 'a07'; d.style.cssText = 'position:fixed; top:0; right:0; width:340px; z-index:99999; background:var(--s2)'
+      d.innerHTML = '<div>' + window.EKO_OVUI.headerTools('en') + window.EKO_ALUI.markersChip('en') + '</div>' +
+        window.EKO_OVUI.notNormal({ alarms: [{ id: '1', asset: 'FCU L2-01', sev: 'high', raisedAt: now - 3600000 }], assets: { 'FCU L2-01': { id: 'FCU L2-01', tag: 'FCU L2-01' } } })
+      c.querySelector('body').appendChild(d)
+    })
+    await page.$eval('#a07 .ekNNRow', b => b.click())
+    await page.$eval('#a07 .ekMkBtn', b => b.click())
+    const r = await page.evaluate(() => ({ ev: window.__ev.map(e => e.action + ':' + (e.assetId == null ? e.on : e.assetId)), chip: document.querySelector('#a07 .ekMkChip').getAttribute('aria-pressed') }))
+    assert.deepEqual(r.ev, ['card.open:FCU L2-01', 'markers.toggle:false']); assert.equal(r.chip, 'false', 'the panel eye switched the chip too')
+    await page.evaluate(() => localStorage.removeItem('eko-markers'))
+  } finally { await page.close() }
+})
