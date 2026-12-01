@@ -24,6 +24,14 @@
     if(!p) return '';
     return p.charAt(0) === '/' ? p : '/static/dashboard/' + String(p).replace(/^\.\//, '');
   }
+  function configuredDashboard(){
+    return (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
+  }
+  function unavailableModule(nav, module, pageId){
+    const setup = configuredDashboard();
+    return !!setup && nav.modules.some(item => !setup.modules.includes(item.id) &&
+      (item.id === module || item.pageId === pageId || (item.subs || []).some(sub => sub.pageId === pageId)));
+  }
   /* The mock floor drawing. The Studio viewer stays the host; only the picture the
      mock pages crop (fire, access, cameras, evacuation) is replaced. */
   function useMockPlan(site, images){
@@ -53,6 +61,24 @@
       { const nm = (cfg.site || {}).displayName || (cfg.site || {}).name; if(nm){ site.nameEn = nm; site.nameAr = nm; } }   // the Studio project's name, before the first render (data-map.js applies the same name later)
       if(row){ row.nameEn = site.nameEn; row.nameAr = site.nameAr; }   // the top bar names the site from this row
       D.marsa = site;
+    }
+    if(cfg.dashboard && D.marsa) {
+      const site = D.marsa;
+      const name = (cfg.site || {}).displayName || (cfg.site || {}).name;
+      const row = (D.portfolio || []).find(p => p.key === 'marsa');
+      if(name) {
+        site.nameEn = site.nameAr = name;
+        if(row) row.nameEn = row.nameAr = name;
+      }
+      if(cfg.dashboard.mode === 'live' || cfg.dashboard.template === 'neutral') {
+        site.metrics = {};
+        site.alarms = [];
+        site.assets = [];
+        site.summary = (site.summary || []).map(item => ({
+          ...item, spark: null, sparkCompare: null, deltaEn: '', deltaAr: '',
+        }));
+      }
+      site.demo = Object.assign({}, site.demo, { modules: cfg.dashboard.mode === 'demo' ? 'all' : [] });
     }
     const states = extended
       ? { esg: 'active', maintenance: 'active', security: 'active', 'systems.life': 'hidden', 'systems.security': 'hidden' }
@@ -263,6 +289,12 @@
     wording(){ return this.roleCfg().wording || 'plain'; },
     disclose(k){ const o = this.state.disclose || {}; return (k in o) ? !!o[k] : !!((this.roleCfg().disclose || {})[k]); },
     landing(){
+      const setup = configuredDashboard();
+      if(setup) {
+        const entry = this.nav.modules.find(m => m.id === setup.startModule);
+        if(entry && entry.id !== 'overview' && navVisible(entry)) return { pageId: entry.pageId, module: entry.id };
+        return { pageId: this.overviewId(), module: 'overview' };
+      }
       const P = window.EKO_PERSONA;
       if(P && P.landing){ const pl = P.landing(this); if(pl && window.EKO_LAYOUTS && window.EKO_LAYOUTS[pl.pageId]) return pl; }
       const c = this.roleCfg(); const l = c.landing === 'auto' ? ((this.data.sites || []).length > 1 ? 'portfolio' : 'site') : (c.landing || 'site');
@@ -354,6 +386,10 @@
     stacked(){ return window.matchMedia && matchMedia('(max-width:1023px)').matches; },
 
     go(pageId, module, sub){
+      if(unavailableModule(this.nav, module ?? this.state.module, pageId)) {
+        this.go(this.overviewId(), 'overview', null);
+        return;
+      }
       if(pageId !== this.state.pageId && this.engine && this.engine.setLabels && !(window.EKO_SCN && window.EKO_SCN.on(this))) this.engine.setLabels(null);   /* E15 port (D182): labels on the model belong to the page that set them */
       if(pageId !== 'sec-evac' && window.EKO_EVACP) window.EKO_EVACP.stopReplay(false);   /* E15 port (E6): the evacuation replay belongs to the Evacuation page */
       const gate = window.EKO_ADDONS && window.EKO_ADDONS.lockFor(this, module ?? this.state.module, sub);   /* D125: a gated route opens its add-on, never a half page */
@@ -424,7 +460,10 @@
 
   /* 3D engine: ONE config line in the site data picks the adapter; the shell
      only ever talks to the viewer-api surface. */
-  if(window.EKO_SIM && window.EKO_SIM.boot) window.EKO_SIM.boot(E);   /* E15: the sample data's simulation engine writes its figures first */
+  const setupAtStart = configuredDashboard();
+  if((!setupAtStart || (setupAtStart.mode === 'demo' && setupAtStart.template === 'medical')) && window.EKO_SIM && window.EKO_SIM.boot) {
+    window.EKO_SIM.boot(E);
+  }
   if(E.data.entitlements && E.data.entitlements.modules) Object.assign(E.data.entitlements.modules, MODULE_STATES);   /* the module set wins over the engine */
   /* Extended module set, Demo off: ESG and Security & life safety still show the medical mocks.
      The plan and the life-safety fixture are ready for the first paint. ESG figures are filled
@@ -653,7 +692,9 @@
     <span class="tbdiv deskonly" aria-hidden="true"></span>
     <div class="tbgrp tbstatus" role="group" aria-label="${esc(E.t('alarms'))}">
       ${E.state.pageId === 'portfolio' || E.state.pageId === 'pfsite' ? '' : C.ribbon(E)}
-      ${(() => { const mode = E.state.offline ? 'offline' : E.state.degraded ? 'degraded' : 'online';   /* D121: one truth surface per context — the estate ribbon on estate routes; the pill states the connection */
+      ${(() => { const setup = configuredDashboard();
+        if(setup && setup.mode === 'demo') return '';
+        const mode = E.state.offline || (setup && (!setup.hasLiveSource || !window.DashboardData?.connected)) ? 'offline' : E.state.degraded ? 'degraded' : 'online';   /* D121: one truth surface per context — the estate ribbon on estate routes; the pill states the connection */
         /* D124: ONE connection indicator — the sources' state lives in the LIVE pill's tooltip (a source down is the DEGRADED state) */
         const ints = E.data.integrations || [], live = ints.filter(i => /^live$/i.test(i.st || '')).length;
         const srcs = ints.map(i => [i.name, i.proto, E.ph(i.st), E.ph(i.hb)].filter(Boolean).join(' · ')).join('\n');
@@ -1123,6 +1164,10 @@
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
+    if(unavailableModule(E.nav, E.state.module, E.state.pageId)) {
+      E.go(E.overviewId(), 'overview', null);
+      return;
+    }
     if(E.state.wall && window.EKO_WALL){   /* D106: a display context — no rail, no ask bar, no overlays, no pointer */
       (document.querySelector('.dashboard-native-container') || window.DASHBOARD_ROOT || document.documentElement).setAttribute('data-wall', '1');
       const liveW = document.getElementById('enginehost'); if(liveW && liveW.dataset.live === '1') keptHost = liveW;

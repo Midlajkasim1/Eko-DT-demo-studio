@@ -2,6 +2,7 @@ import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
 import { boardKey, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
+import { resolveDashboardSetup } from '@/lib/dashboard/setup'
 
 /** The apiSettings fields edited as JSON in Dashboard Settings → Data Mapping */
 export type MappingField =
@@ -120,10 +121,21 @@ export function powerBoardRows(boards: PowerBoard[] | undefined): PowerBoardRow[
 /** Read as meters even when their name lacks the meter profile's prefix */
 export const meterEquipNames = (s: ProjectApiSettings): string[] => (s.finMeters ?? []).map(m => m.equip.trim()).filter(Boolean)
 
+function mappedEnergyInputs(settings: ProjectApiSettings) {
+  let live = settings.finLivePoints
+  let history = settings.finEndpoints
+  const setup = resolveDashboardSetup(settings)
+  if (setup?.modules.includes('energy')) {
+    const { energyTotal, energyHistory } = setup.bindings
+    if (energyTotal) live = { ...live, current_month: live[energyTotal] }
+    if (energyHistory) history = { ...history, Hourly_Energy_Consumption_his: history[energyHistory] }
+  }
+  return { live, history }
+}
+
 /** Live points and history queries with each board's own point added, for whatever polls FIN with them */
 export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string, string>; history?: Record<string, string> } {
-  let live = s.finLivePoints
-  let history = s.finEndpoints
+  let { live, history } = mappedEnergyInputs(s)
   for (const b of s.finPowerBoards ?? []) {
     if (!b.point || !b.liveKey) continue
     live = { ...(live ?? {}), [b.liveKey]: b.point }
@@ -257,15 +269,18 @@ export function basisProblem(s: ProjectApiSettings): string | null {
  *  the prototype's fixture figures on screen. */
 export function dashboardProjectInfo(meta: { projectId: string; name: string; apiSettings?: ProjectApiSettings }) {
   const s = meta.apiSettings ?? {}
+  const dashboard = resolveDashboardSetup(s)
+  const { live, history } = mappedEnergyInputs(s)
   return {
     projectId: meta.projectId,
-    demo: s.dashboardDemo === true,
+    dashboard,
+    demo: dashboard ? dashboard.mode === 'demo' : s.dashboardDemo === true,
     /* the sample data set: the layout, and with demo off the figures the project maps no FIN data for; null = Marsa Al Arab */
-    sampleData: s.dashboardSampleData === 'medical' ? 'medical' : null,
+    sampleData: (dashboard?.template ?? s.dashboardSampleData) === 'medical' ? 'medical' : null,
     /* ADNOC uses the Marsa dashboard and hides gas and IAQ; sampleData stays null so readings follow Marsa */
-    profile: s.dashboardSampleData === 'adnoc' ? 'adnoc' : null,
+    profile: !dashboard && s.dashboardSampleData === 'adnoc' ? 'adnoc' : null,
     /* the module set: 'extended' or 'standard' */
-    modules: s.dashboardModules === 'extended' ? 'extended' : 'standard',
+    modules: (dashboard ? dashboard.template === 'medical' : s.dashboardModules === 'extended') ? 'extended' : 'standard',
     /* Hospital HVAC graphics: the project whose FIN project is Eko Hospital's (hospitalHvac.ts); the dashboard's equipment mapping reads this too */
     hospitalHvac: hospitalHvacEnabled(meta),
     /* the project's own boards; null = the built-in board keys, where the project maps them */
@@ -292,9 +307,9 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
       fcuSetpoint: s.fcuSetpoint || '',
     },
     pointControl: s.pointControl && typeof s.pointControl === 'object' ? s.pointControl : null,
-    energyMonthOwn: pointRefOf(s.finLivePoints?.current_month || '') != null
-      && pointRefOf(s.finEndpoints?.Hourly_Energy_Consumption_his || '') != null
-      && pointRefOf(s.finLivePoints?.current_month || '') !== pointRefOf(s.finEndpoints?.Hourly_Energy_Consumption_his || ''),
+    energyMonthOwn: pointRefOf(live?.current_month || '') != null
+      && pointRefOf(history?.Hourly_Energy_Consumption_his || '') != null
+      && pointRefOf(live?.current_month || '') !== pointRefOf(history?.Hourly_Energy_Consumption_his || ''),
     site: {
       name: meta.name,
       displayName: s.finDisplayName || '',
@@ -317,7 +332,7 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
 export function apiConfigFor(settings: ProjectApiSettings | undefined, fallbackName: string) {
   const s = settings ?? {}
   return {
-    project_name: s.finProjectName || fallbackName,
+    project_name: s.finProjectName || (resolveDashboardSetup(s) ? '' : fallbackName),
     fin_server_url: s.finBaseUrl || 'https://localhost',
     display_name: s.finDisplayName,
     direct_mode: true, // Always true for FIN standalone viewer
@@ -350,11 +365,13 @@ const SITE_MAPPING_KEYS = ['live_point_ids', 'power_endpoints', 'equipment_class
 export function exportedSiteConfig(cfg: JsonObject, settings: ProjectApiSettings | undefined): JsonObject {
   const out: JsonObject = { ...cfg }
   const s = settings ?? {}
-  if (s.finProjectName && s.finProjectName !== cfg.project_name) {
+  const dashboard = resolveDashboardSetup(s)
+  if (dashboard || (s.finProjectName && s.finProjectName !== cfg.project_name)) {
     for (const key of SITE_MAPPING_KEYS) out[key] = {}
     out.workorder_expr = ''   // the site's work-order query reads its own table (workOrderMarsa)
   }
-  if (s.finProjectName) out.project_name = s.finProjectName
+  if (dashboard || s.finProjectName) out.project_name = s.finProjectName || ''
+  if (dashboard) out.realtime_endpoints = s.finRealtimeEndpoints || {}
   if (s.finBaseUrl) out.fin_server_url = s.finBaseUrl
   if (s.finInterval) out.polling = { ...(isObject(cfg.polling) ? cfg.polling : {}), live_ms: s.finInterval }
   // The export's launchers (Windows, macOS, Ubuntu) may set up Eko-DT's own local AI assistant (Ollama in a container) on the machine they run on; chat.local_ai = "auto" is what allows that.
@@ -368,12 +385,13 @@ export function exportedSiteConfig(cfg: JsonObject, settings: ProjectApiSettings
  *  (named, same FIN project); another or an unnamed project ships its own saved blocks. */
 export function finExportMappings(cfg: JsonObject, settings: ProjectApiSettings | undefined) {
   const s = settings ?? {}
-  const site = !!s.finProjectName && s.finProjectName === cfg.project_name
+  const site = !resolveDashboardSetup(s) && !!s.finProjectName && s.finProjectName === cfg.project_name
+  const { live, history } = mappedEnergyInputs(s)
   const pick = <T>(value: unknown, own: T): T =>
     site && isObject(value) && Object.keys(value).length ? (value as T) : own
   return {
-    finLivePoints: pick(cfg.live_point_ids, s.finLivePoints || {}),
-    finEndpoints: pick(cfg.power_endpoints, s.finEndpoints || {}),
+    finLivePoints: pick(cfg.live_point_ids, live || {}),
+    finEndpoints: pick(cfg.power_endpoints, history || {}),
     finMeterProfile: pick(cfg.meter_profile, s.finMeterProfile),
     finSeverityBands: pick(cfg.severity_bands, s.finSeverityBands),
     finEquipmentClasses: pick(cfg.equipment_classes, s.finEquipmentClasses),
@@ -394,6 +412,9 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   for (const field of MAPPING_FIELDS) {
     if (s[field]) Object.assign(out, { [field]: s[field] })
   }
+  const energyInputs = mappedEnergyInputs(s)
+  if (energyInputs.live) out.finLivePoints = energyInputs.live
+  if (energyInputs.history) out.finEndpoints = energyInputs.history
   const energyRef = pointRefOf(out.finLivePoints?.current_month || '')
   const historyRef = pointRefOf(out.finEndpoints?.Hourly_Energy_Consumption_his || '')
   if (energyRef && !historyRef) {
@@ -401,7 +422,7 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   }
   // ADNOC reads the history of the Carbon point it maps as live (the mapping itself is unchanged), for the reports' CO₂ today
   // (data-map.js co2TodayKg). Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
-  if (s.dashboardSampleData === 'adnoc') {
+  if (!resolveDashboardSetup(s) && s.dashboardSampleData === 'adnoc') {
     const carbon = pointRefOf(out.finLivePoints?.carbon || '')
     if (carbon && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbon) }
     // The Cumulative water meter (a totalizer) read again with each hour's LAST reading (fin_client.py "_last_his"), for the

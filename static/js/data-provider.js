@@ -405,6 +405,8 @@
 
   async function start() {
     stop();
+    const dashboard = (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
+    if (dashboard && (dashboard.mode !== 'live' || !dashboard.hasLiveSource)) return;
     const generation = state.generation;
     state.config = await resolveConfig();
     if (generation !== state.generation) return;

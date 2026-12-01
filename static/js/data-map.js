@@ -65,9 +65,12 @@
      project turns Demo figures on: it shows only FIN readings and the project's own settings.
      Without an injected project (the standalone prototype) everything stays as it was. */
   var injected = window.INJECTED_PROJECT_CONFIG || null;
-  var realMode = !!(injected && injected.site) && injected.demo !== true;
+  var dashboard = injected && injected.dashboard;
+  var realMode = !!(injected && injected.site) && (dashboard
+    ? dashboard.mode === 'live' || dashboard.template === 'neutral'
+    : injected.demo !== true);
   // a sample data set with demo figures off: FIN where it reports, the sample everywhere else
-  var sampleFill = realMode && !!injected.sampleData;
+  var sampleFill = realMode && !dashboard && !!injected.sampleData;
   /* Set only by a project's own saved setting (DashboardOverlay injects it); absent is off */
   var hospitalHvac = !!(injected && injected.hospitalHvac === true);
   var fixtureSite = (function () {
@@ -1967,7 +1970,7 @@
   }
 
 
-  var historyCache = {};
+  var historyCache = new Map();
   var HIST_DAYS = 31;
   var HIST_RETRY_MS = 60000;   // a failed history read is tried again after this long
   /* A board or meter whose history is not in the power poll. Keyed by the FIN point id. */
@@ -2063,9 +2066,15 @@
     }
     return null;
   }
+  function compatibleUnits(a, b) {
+    var actual = String(a || "").toLowerCase().replace(/[°\s]/g, "");
+    var setpoint = String(b || "").toLowerCase().replace(/[°\s]/g, "");
+    return !actual || !setpoint || actual === setpoint;
+  }
   function makePair(points, key, actTest, spTest) {
     var a = findPt(points, actTest);
     var s = findPt(points, spTest);
+    if (a && s && !compatibleUnits(a.unit, s.unit)) s = null;
     var av = ptNumVal(a);
     var sv = ptNumVal(s);
     if (av == null && sv == null && !(a && a.his && a.id) && !(s && s.his && s.id)) return null;
@@ -2168,11 +2177,8 @@
     for (var h = 0; h < 24; h++) hours.push(null);
     return hours;
   }
-  function hourNum(v) {
-    return v != null && v !== "" && isFinite(v) ? +v : null;
-  }
-  // An hour that logged only one side keeps the other's last sample, so both bars stay on the chart.
-  function alignCompare(actAll, spAll, liveA, liveB) {
+  // Keep each reading in its logged bucket. The comparison chart renders missing values as gaps.
+  function alignCompare(actAll, spAll) {
     var byT = {};
     function row(t) {
       if (!byT[t]) byT[t] = { t: +t, a: blankHours(), b: blankHours(), aAvg: null, bAvg: null, label: "" };
@@ -2195,31 +2201,7 @@
       r.bAvg = d.avg;
       if (!r.label) r.label = d.label;
     });
-    var days = Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
-    var now = new Date();
-    var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    var anyB = false;
-    var anyA = false;
-    days.forEach(function (d) {
-      for (var h = 0; h < 24; h++) {
-        if (hourNum(d.a[h]) != null) anyA = true;
-        if (hourNum(d.b[h]) != null) anyB = true;
-      }
-    });
-    var lastA = null, lastB = null;
-    days.forEach(function (d) {
-      for (var h = 0; h < 24; h++) {
-        var rawA = hourNum(d.a[h]);
-        var rawB = hourNum(d.b[h]);
-        if (rawA != null) lastA = rawA;
-        if (rawB != null) lastB = rawB;
-        var fillA = lastA != null ? lastA : (!anyA && d.t === today ? hourNum(liveA) : null);
-        var fillB = lastB != null ? lastB : (!anyB && d.t === today ? hourNum(liveB) : null);
-        if (rawA != null && rawB == null && fillB != null) d.b[h] = fillB;
-        if (rawB != null && rawA == null && fillA != null) d.a[h] = fillA;
-      }
-    });
-    return days;
+    return Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
   }
   function applyEquipment(payload) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
@@ -2332,8 +2314,16 @@
       };
 
       var pairs = comparePairs(eq);
-      var cached = historyCache[eq.name];
       var primary = pairs.filter(function (p) { return p.actHis || p.spHis; })[0] || pairs[0];
+      var historyKey = assetData.equipId || assetData.finId || eq.name;
+      var signature = primary && JSON.stringify([
+        primary.actId, primary.spId, primary.actName, primary.spName, primary.unit, primary.actHis, primary.spHis,
+      ]);
+      var cached = historyCache.get(historyKey);
+      if (cached && cached.signature !== signature) {
+        historyCache.delete(historyKey);
+        cached = null;
+      }
       assetData.compare = {
         pairs: pairs,
         histState: histStateOf(primary, cached),
@@ -2350,33 +2340,37 @@
 
       var retry = !!(cached && cached.failedAt && Date.now() - cached.failedAt >= HIST_RETRY_MS);
       var ready = !!(cached && cached.compareV === 3 && cached.compare);
-      var otherPoint = !!(ready && primary && (cached.compare.actName !== (primary.actName || "") || cached.compare.spName !== (primary.spName || "")));
       var wantHist = !!(primary && (primary.actHis || primary.spHis) && (primary.actId || primary.spId));
       var holdOff = !!(cached && cached.failedAt && !retry);
-      if (wantHist && window.DashboardData && window.DashboardData.getPointHistory && !(cached && cached.fetching) && !holdOff && (!ready || retry || otherPoint)) {
-        historyCache[eq.name] = { fetching: true };
-        var actP = primary.actId
+      if (wantHist && window.DashboardData && window.DashboardData.getPointHistory && !(cached && cached.fetching) && !holdOff && (!ready || retry)) {
+        var pending = { fetching: true, signature: signature };
+        historyCache.set(historyKey, pending);
+        var actP = primary.actHis
           ? window.DashboardData.getPointHistory(primary.actId, HIST_DAYS)
           : Promise.resolve(null);
-        var spP = primary.spId
+        var spP = primary.spHis
           ? window.DashboardData.getPointHistory(primary.spId, HIST_DAYS)
           : Promise.resolve(null);
+        var isPending = function () { return current() && historyCache.get(historyKey) === pending; };
+        var sameAsset = function (a) { return a.id === eq.name && (a.equipId || a.finId || a.id) === historyKey; };
         var failed = function () {
-          historyCache[eq.name] = { failedAt: Date.now() };
+          if (!isPending()) return;
+          historyCache.set(historyKey, { failedAt: Date.now(), signature: signature });
           var live = window.EKO_DATA && window.EKO_DATA.marsa;
           if (live && Array.isArray(live.assets)) {
-            live.assets.forEach(function (a) { if (a.id === eq.name && a.compare) a.compare.histState = "failed"; });
+            live.assets.forEach(function (a) { if (sameAsset(a) && a.compare) a.compare.histState = "failed"; });
           }
           paint();
         };
         Promise.all([actP, spP]).then(function (both) {
-          if (!current()) return;
+          if (!isPending()) return;
           var actOk = histUsable(both[0]);
           var spOk = histUsable(both[1]);
           if (!actOk && !spOk) return failed();
           var actAll = actOk ? histDaily(both[0].history) : [];
           var spAll = spOk ? histDaily(both[1].history) : [];
-          var aligned = alignCompare(actAll, spAll, primary.actual, primary.sp);
+          if (actAll.length && spAll.length && !compatibleUnits(both[0].unit, both[1].unit)) spAll = [];
+          var aligned = alignCompare(actAll, spAll);
           var tail = aligned.slice(-7);
           var days = tail.map(function (d) {
             return { label: d.label, actual: d.aAvg, sp: d.bAvg != null ? d.bAvg : undefined };
@@ -2386,27 +2380,29 @@
           });
           var vals = tail.map(function (d) { return d.aAvg != null ? d.aAvg : d.bAvg; }).filter(function (v) { return v != null && isFinite(v); });
           var spark7 = assetData.spark7;
+          var unit = (actAll.length && both[0].unit) || (spAll.length && both[1].unit) || primary.unit || "";
           if (vals.length) {
             var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), range = mx - mn || 1;
             spark7 = vals.map(function (v) { return (v - mn) / range; });
           }
           var packed = {
+            signature: signature,
             compareV: 3,
             compare: {
               days: days,
               hist: hist,
-              unit: (actOk && both[0].unit) || (spOk && both[1].unit) || primary.unit || "",
+              unit: unit,
               actName: primary.actName || "",
               spName: primary.spName || ""
             },
-            trend7: vals.length ? { point: primary.actName, unit: (both[0] && both[0].unit) || primary.unit || "", vals: vals } : null,
+            trend7: vals.length ? { point: primary.actName, unit: unit, vals: vals } : null,
             spark7: spark7
           };
-          historyCache[eq.name] = packed;
+          historyCache.set(historyKey, packed);
           var live = window.EKO_DATA && window.EKO_DATA.marsa;
           if (live && Array.isArray(live.assets)) {
             live.assets.forEach(function (a) {
-              if (a.id !== eq.name) return;
+              if (!sameAsset(a)) return;
               a.compare = {
                 pairs: (a.compare && a.compare.pairs) || pairs,
                 days: packed.compare.days,

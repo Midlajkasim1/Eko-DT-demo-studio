@@ -28,7 +28,8 @@ window.EKO_VT = (function(){
   /* ------------------------------ view state ------------------------------ */
   /* Every non-default view setting, named for people (D71). */
   const LBL = { all:'layAll', arch:'layArch', elec:'layElec', int:'layInt', mech:'layMech', str:'layStr', plumb:'layPlumb', firefight:'layFireFight', firesafe:'layFireSafe', firealarm:'layFireAlarm', equip:'layEquip', site:'laySite', land:'layLand', other:'layOther' };
-  const chosenLayers = d => Array.isArray(d.layer) ? d.layer : (d.layer && d.layer !== 'all' ? [d.layer] : []);
+  const chosenLayers = d => d.layer?.mode === 'custom' ? d.layer.visibleGroupIds
+    : Array.isArray(d.layer) ? d.layer : (d.layer && d.layer !== 'all' ? [d.layer] : []);
   const STY = { default:'styDefault', photo:'styPhoto', minimal:'styMinimal', studio:'styStudio', xray:'styXray' };
   const levelName = (E, l) => /^L\d+$/.test(l) ? E.t('lvlName', { n: l.slice(1) }) : l;
   const levelLabel = (E, l) => {
@@ -65,7 +66,7 @@ window.EKO_VT = (function(){
       case 'slice': on = !!d.slice; break;
       case 'tree':  on = !!E.state.treeOpen; break;
       case 'levels':  on = d.bloom === 'levels' || d.level !== 'ALL'; tag = d.level !== 'ALL' ? d.level : null; break;
-      case 'layers': on = chosenLayers(d).length > 0; break;   /* the button keeps its name; the pressed state says a layer is chosen */
+      case 'layers': on = d.layer?.mode === 'custom' || chosenLayers(d).length > 0; break;
       case 'minimap': on = !!d.minimap; break;
       case 'style':   on = d.style !== T().defaultStyle; tag = on ? E.t(STY[d.style] || 'styDefault') : null; break;
       case 'more':    on = BLOOMS_MORE.includes(d.bloom); dot = viewState(E).length > 0; break;
@@ -387,5 +388,60 @@ window.EKO_VT = (function(){
     return (E.data.viewer && E.data.viewer.layers) || [];
   }
 
-  return { toolbar, extras, body, radial, sheet, chip, readout, syncReset, viewState, wireCanvas, state, tip, byId, phone, avail, list, hidden, levelsOf, layersOf };
+  /* The Layers panel reads these props and calls these actions from the existing toolbar. */
+  function layersPanel(E){
+    const host = window.EKO_HOST_ENGINE;
+    const store = host?.layerPresets?.();
+    const dock = E.state.dock;
+    const listGroups = () => (host?.listLayers?.() || []).filter(group => group.id !== 'all')
+      .map(group => ({ id: group.id, labelKey: LBL[group.id] || group.name, visible: group.visible }));
+    const presets = store?.list() || [];
+    const getSelection = () => dock.layer?.mode === 'custom' ? dock.layer : { mode: 'default' };
+    const selection = getSelection();
+    const selected = presets.find(preset => preset.id === dock.layerPresetId &&
+      JSON.stringify(preset.selection) === JSON.stringify(selection));
+    function apply(next, presetId = null){
+      const heatmap = E.state.pageId === 'heatmap';
+      const sub = E.state.module === 'systems' ? E.state.sub : null;
+      const pageLayer = heatmap ? ['arch', 'elec', 'int', 'mech']
+        : sub === 'electrical' ? 'elec' : sub === 'hvac' || sub === 'mechanical' ? 'mech' : 'all';
+      dock.layer = next.mode === 'default' ? pageLayer : next;
+      dock.layerContext = heatmap;
+      dock.layerPresetId = presetId;
+      E.engine?.setLayerVisibility?.(dock.layer, true);
+      E.set({});
+    }
+    return {
+      groups: listGroups(), presets, selection, selectedPresetId: selected?.id || null,
+      setLayer(id, visible){
+        const groups = listGroups();
+        if(!groups.some(group => group.id === id)) return;
+        const current = getSelection();
+        const visibleGroupIds = new Set(current.mode === 'custom' ? current.visibleGroupIds
+          : groups.filter(group => group.visible).map(group => group.id));
+        if(visible) visibleGroupIds.add(id);
+        else visibleGroupIds.delete(id);
+        apply({ mode: 'custom', visibleGroupIds: [...visibleGroupIds] });
+      },
+      reset(){ apply({ mode: 'default' }); },
+      savePreset(name){
+        if(!store) throw new Error('Layer presets are unavailable for this project.');
+        const preset = store.save(name, getSelection());
+        dock.layerPresetId = preset.id;
+        E.set({});
+      },
+      applyPreset(id){
+        const preset = store?.list().find(item => item.id === id);
+        if(preset) apply(preset.selection, id);
+      },
+      deletePreset(id){
+        if(!store) throw new Error('Layer presets are unavailable for this project.');
+        store.remove(id);
+        if(dock.layerPresetId === id) dock.layerPresetId = null;
+        E.set({});
+      },
+    };
+  }
+
+  return { toolbar, extras, body, radial, sheet, chip, readout, syncReset, viewState, wireCanvas, state, tip, byId, phone, avail, list, hidden, levelsOf, layersOf, layersPanel };
 })();

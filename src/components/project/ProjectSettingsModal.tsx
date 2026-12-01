@@ -43,6 +43,8 @@ import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed, type N
 import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
+import { DashboardSetupPane } from './dashboard/DashboardSetupPane'
+import { dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -796,7 +798,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('fin')
+  const [activeTab, setActiveTab] = useState<'setup'|'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('fin')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
@@ -944,6 +946,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
   if (!visible || !currentProject) return null
 
+  const dashboardSetup = resolveDashboardSetup(settings)
   const useStandardMappingKeys = isStandardProject(currentProject.projectId, settings.finProjectName, schema)
 
   // Power boards name Data Mapping keys the backend serves this project (as edited now)
@@ -1079,6 +1082,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       { ...settings, schemaVersion: FIN_SETTINGS_VERSION },
       Object.fromEntries(MAPPING_FIELDS.map(f => [f, mappings[f].value]))
     )
+    const setupError = validSettings.dashboard === currentProject.apiSettings?.dashboard &&
+      validSettings.dashboard?.version !== 1 ? null : dashboardSetupProblem(validSettings)
+    if (setupError) {
+      setActiveTab('setup')
+      setSaveError(setupError)
+      return
+    }
     if (!isFin) {
       // Opening and saving must not stamp a normal project with the defaults the modal starts from
       const saved = (currentProject.apiSettings || {}) as Record<string, unknown>
@@ -1088,6 +1098,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       }
     }
     setSaveError(null)
+    const open = useProjectStore.getState()
+    if (open.currentProject?.projectId !== currentProject.projectId || open.folderHandle !== folderHandle) return
     setSaving(true)
     const projectId = currentProject.projectId
     try {
@@ -1109,7 +1121,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     // asks it for data. Not mounting FinLoginPanel must not leave the previous mapping running.
     if (openProjectId.current === projectId) await useFinStore.getState().syncProjectSettings()
     setSaving(false)
-    onClose()
+    if (openProjectId.current === projectId) onClose()
   }
 
   const update = (field: keyof ProjectApiSettings, value: any) => {
@@ -1163,6 +1175,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         </div>
 
         <div className="dashboard-settings-tabs">
+          <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>Data Mapping</button>
           <button className={`ds-tab ${activeTab === 'nav' ? 'active' : ''}`} onClick={() => setActiveTab('nav')}>Nav Buttons</button>
@@ -1174,6 +1187,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         </div>
 
         <div className="dashboard-settings-body">
+          {activeTab === 'setup' && (
+            <DashboardSetupPane
+              settings={applyMappingValues(settings, Object.fromEntries(MAPPING_FIELDS.map(f => [f, mappings[f].value])))}
+              onChange={setup => update('dashboard', setup)}
+            />
+          )}
           
           {activeTab === 'fin' && (
             <div className="ds-pane">
@@ -1242,6 +1261,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 <input type="number" step="any" min="0" value={settings.gasTariff ?? ''} onChange={e => update('gasTariff', numberOrUndefined(e.target.value))} />
               </div>
 
+              {!dashboardSetup && <section>
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Demo Figures</h3>
               <div className="ds-field">
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
@@ -1271,6 +1291,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 </select>
                 <p className="ds-hint">Extended adds ESG, Maintenance, and Security and life safety, with the Other systems, Data health, Occupancy, Evacuation and Nurse call views. Works with sample data or live data. Takes effect the next time the dashboard opens.</p>
               </div>
+
+              </section>}
 
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Weather API</h3>
               <div className="ds-field">
@@ -1620,7 +1642,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               storeys={heatStoreys}
-              sample={settings.dashboardSampleData}
+              sample={dashboardSetup ? (dashboardSetup.template === 'medical' ? 'medical' : undefined) : settings.dashboardSampleData}
               onChange={next => update('heatmap', next)}
             />
           )}

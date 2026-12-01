@@ -6,90 +6,23 @@ import topLevelAwait from 'vite-plugin-top-level-await'
 import path from 'path'
 import fs from 'fs'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
-
-// wasm is studio-only. models/ and mapassets/ at the export root are project data that
-// both exporters write from the project folder, so anything under dist/ is a dev fixture.
-// map/regions ships with the exported viewer so location maps keep their satellite renders.
-// The Medical Centre demo is under static/dashboard/models/hospital/ and must ship too,
-// or a packaged backend has no building for the evacuation page.
-const EXPORT_SKIP = ['wasm/', 'models/', 'mapassets/']
-const skipFromExport = (rel: string) => EXPORT_SKIP.some(prefix => rel.startsWith(prefix))
+import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
+import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
 
 function viewerAssetsPlugin() {
   return {
     name: 'viewer-assets',
-    configureServer(server: any) {
-      server.middlewares.use('/viewer-assets.json', (_req: any, res: any) => {
-        const distPath = path.resolve(__dirname, 'dist')
-        const templatesPath = path.resolve(__dirname, 'templates')
-        const staticPath = path.resolve(__dirname, 'static')
-        
-        const files: { path: string, content: string }[] = []
-        function walk(dir: string, base: string) {
-          if (!fs.existsSync(dir)) return
-          for (const item of fs.readdirSync(dir)) {
-            const itemPath = path.join(dir, item)
-            if (fs.statSync(itemPath).isDirectory()) {
-              walk(itemPath, path.join(base, item))
-            } else {
-              if (item === 'viewer-assets.json' || item === EXPORT_ASSETS_FILE) continue;
-              const rel = path.join(base, item).replace(/\\/g, '/')
-              if (skipFromExport(rel)) continue;
-              const content = fs.readFileSync(itemPath, 'base64')
-              files.push({ path: rel, content })
-            }
-          }
-        }
-        if (fs.existsSync(distPath)) {
-          walk(distPath, '')
-        }
-        if (fs.existsSync(templatesPath)) {
-          walk(templatesPath, 'templates')
-        }
-        if (fs.existsSync(staticPath)) {
-          walk(staticPath, 'static')
-        }
-        const publicMapPath = path.resolve(__dirname, 'public', 'map')
-        if (!files.some(f => f.path.startsWith('map/')) && fs.existsSync(publicMapPath)) {
-          walk(publicMapPath, 'map')
-        }
-        
-        res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(files))
+    configureServer(server: ViteDevServer) {
+      const dist = path.resolve(server.config.root, server.config.build.outDir)
+      server.middlewares.use('/' + VIEWER_ASSETS_FILE, (_req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(viewerAssetsJson(__dirname, dist))
       })
     },
-    closeBundle() {
-      const distPath = path.resolve(__dirname, 'dist')
-      const templatesPath = path.resolve(__dirname, 'templates')
-      const staticPath = path.resolve(__dirname, 'static')
-      if (!fs.existsSync(distPath)) return
-      const outPath = path.join(distPath, 'viewer-assets.json')
-      
-      const files: { path: string, content: string }[] = []
-      function walk(dir: string, base: string) {
-        if (!fs.existsSync(dir)) return
-        for (const item of fs.readdirSync(dir)) {
-          const itemPath = path.join(dir, item)
-          if (fs.statSync(itemPath).isDirectory()) {
-            walk(itemPath, path.join(base, item))
-          } else {
-            if (item === 'viewer-assets.json' || item === EXPORT_ASSETS_FILE) continue;
-            const rel = path.join(base, item).replace(/\\/g, '/')
-            if (skipFromExport(rel)) continue;
-            const content = fs.readFileSync(itemPath, 'base64')
-            files.push({ path: rel, content })
-          }
-        }
-      }
-      walk(distPath, '')
-      walk(templatesPath, 'templates')
-      walk(staticPath, 'static')
-      const publicMapPath = path.resolve(__dirname, 'public', 'map')
-      if (!files.some(f => f.path.startsWith('map/')) && fs.existsSync(publicMapPath)) {
-        walk(publicMapPath, 'map')
-      }
-      fs.writeFileSync(outPath, JSON.stringify(files))
-    }
+    writeBundle({ dir }: { dir?: string }) {
+      if (dir) viewerAssetsJson(__dirname, dir, true)
+    },
   }
 }
 
@@ -110,10 +43,8 @@ function exportAssetsPlugin() {
         }
       })
     },
-    closeBundle() {
-      const dist = path.resolve(__dirname, 'dist')
-      if (!fs.existsSync(dist)) return
-      fs.writeFileSync(path.join(dist, EXPORT_ASSETS_FILE), exportAssetsJson(__dirname))
+    writeBundle({ dir }: { dir?: string }) {
+      if (dir) fs.writeFileSync(path.join(dir, EXPORT_ASSETS_FILE), exportAssetsJson(__dirname))
     }
   }
 }
@@ -133,8 +64,9 @@ function wasmAssetsPlugin() {
         res.end(fs.readFileSync(path.join(wasmDir, name)))
       })
     },
-    closeBundle() {
-      const outDir = path.resolve(__dirname, 'dist', 'wasm')
+    writeBundle({ dir }: { dir?: string }) {
+      if (!dir) return
+      const outDir = path.join(dir, 'wasm')
       fs.mkdirSync(outDir, { recursive: true })
       for (const name of files) {
         const from = path.join(wasmDir, name)
@@ -166,40 +98,11 @@ function backendFilesPlugin() {
   }
 }
 
-function templatesPlugin() {
-  const templatesPath = path.resolve(__dirname, 'templates')
-  return {
-    name: 'templates-plugin',
-    configureServer(server: any) {
-      server.middlewares.use('/templates', (req: any, res: any, next: any) => {
-        const rawUrl: string = req.url || ''
-        const urlPath = rawUrl.split('?')[0]
-        
-        if (urlPath === '' || urlPath === '/') {
-          res.writeHead(301, { Location: '/templates/index.html' })
-          res.end()
-          return
-        }
-        
-        const filePath = path.join(templatesPath, urlPath)
-        if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-          const content = fs.readFileSync(filePath, 'utf-8')
-          if (filePath.endsWith('.html')) res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          else if (filePath.endsWith('.css')) res.setHeader('Content-Type', 'text/css; charset=utf-8')
-          else if (filePath.endsWith('.js')) res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
-          res.end(content)
-        } else {
-          next()
-        }
-      })
-    }
-  }
-}
-
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -213,49 +116,54 @@ const MIME_TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
 }
 
-function staticFolderPlugin() {
-  const staticPath = path.resolve(__dirname, 'static')
+function dashboardFilesPlugin() {
   return {
-    name: 'static-folder-plugin',
-    configureServer(server: any) {
-      server.middlewares.use('/static', (req: any, res: any, next: any) => {
-        const rawUrl: string = req.url || ''
-        const urlPath = rawUrl.split('?')[0]
-
-        if (urlPath === '/dashboard/assets/video/clips.json') {
-          const dir = path.join(staticPath, 'dashboard', 'assets', 'video')
-          const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /\.mp4$/i.test(f)).map(f => f.slice(0, -4)) : []
-          names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-          res.setHeader('Content-Type', 'application/json; charset=utf-8')
-          res.setHeader('Cache-Control', 'no-store')
-          res.end(JSON.stringify(names))
-          return
-        }
-        const filePath = path.join(staticPath, urlPath)
-        // Prevent path traversal out of static/
-        if (!filePath.startsWith(staticPath)) {
-          res.statusCode = 403
-          res.end('Forbidden')
-          return
-        }
-        if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-          // Read as a Buffer — decoding binaries (.woff2) as utf-8 corrupts them
-          const content = fs.readFileSync(filePath)
-          const mime = MIME_TYPES[path.extname(filePath).toLowerCase()]
-          if (mime) res.setHeader('Content-Type', mime)
-          res.setHeader('Content-Length', content.length)
-          res.end(content)
-        } else {
-          next()
-        }
-      })
-    }
+    name: 'dashboard-files',
+    configureServer(server: ViteDevServer) {
+      for (const directory of DASHBOARD_ASSET_ROOTS) {
+        server.middlewares.use('/' + directory, (req: IncomingMessage, res: ServerResponse) => {
+          let name: string
+          try {
+            name = decodeURIComponent((req.url || '').split('?')[0]).replace(/^\//, '')
+          } catch {
+            res.statusCode = 400
+            res.end()
+            return
+          }
+          if (!name && directory === 'templates') {
+            res.writeHead(301, { Location: '/' + DASHBOARD_TEMPLATE })
+            res.end()
+            return
+          }
+          if (!isArchivePath(name) || name.split('/').some(part => part.startsWith('.'))) {
+            res.statusCode = 404
+            res.end()
+            return
+          }
+          const asset = directory + '/' + name
+          if (asset === DASHBOARD_CLIPS) {
+            res.setHeader('Content-Type', MIME_TYPES['.json'])
+            res.setHeader('Cache-Control', 'no-store')
+            res.end(dashboardClipsJson(__dirname))
+            return
+          }
+          const source = path.join(__dirname, asset)
+          if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) {
+            res.statusCode = 404
+            res.end()
+            return
+          }
+          res.setHeader('Content-Type', MIME_TYPES[path.extname(source).toLowerCase()] ?? 'application/octet-stream')
+          res.end(fs.readFileSync(source))
+        })
+      }
+    },
   }
 }
 
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), templatesPlugin(), staticFolderPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin()],
   server: {
     proxy: {
       '/api/fin': {
