@@ -543,3 +543,60 @@ test('A07 Overview: rows open the card; the panel eye is the same state as the d
     await page.evaluate(() => localStorage.removeItem('eko-markers'))
   } finally { await page.close() }
 })
+
+// Ticket A08 (WP-CORE-06C, 06D): the Alarm, Activity and Documents tabs inside the A06 card
+const DOCS = { asset: { tag: 'O2-LINE-1', make: 'BeaconMedaes', serves: ['Theatre 1', 'Theatre 2'], servesAssumed: true },
+  docs: { om: { name: 'Manifold O&M', date: '2024-02-01', url: '/om.pdf' }, data: { name: 'Datasheet', demo: true } }, warranty: { provider: 'BeaconMedaes', end: '2026-12-31' } }
+async function a08(page, width, tab, lang = 'en', phone = false) {
+  for (const f of ['alarm-ui.js', 'card-ui.js', 'tabs-ui.js']) await page.addScriptTag({ url: '/static/dashboard/js/ui/' + f })
+  await setUi(page, true)
+  await page.evaluate(([a, al, wd, tb, lg, ph, docs]) => {
+    const T = window.EKO_TABSUI, c = document.querySelector('.dashboard-native-container'), d = document.createElement('div')
+    const body = tb === 'docs' ? T.docsTab({ ...docs, lang: lg, phone: ph })
+      : tb === 'activity' ? T.activityTab({ lang: lg, phone: ph, open: [{ id: 'WO-5127', type: 'cm', state: 'Assigned', raised: '2026-11-05' }], spares: [{ part: 'Regulator', qty: 1 }], events: [{ at: '08:00', alarm: al }] })
+      : T.alarmTab({ lang: lg, alarms: [al], guide: { steps: ['Check the manifold'], causes: [{ text: 'Cylinder empty', verdict: 'ruledOut', value: '180 bar' }] }, readings: [{ label: 'Line pressure', value: 3.1, unit: 'bar' }] })
+    d.id = 'a08'; d.style.cssText = `position:fixed; top:0; inset-inline-end:0; width:${wd}px; height:100vh; overflow:auto; z-index:99999; background:var(--s2)`
+    d.innerHTML = window.EKO_CARDUI.frame({ asset: a, alarms: [al], lang: lg, tab: tb, body })
+    ;(c.querySelector('body') || c).appendChild(d)
+    window.__ev = []; window.addEventListener('eko-ui', e => window.__ev.push(e.detail))
+  }, [O2, O2AL, width, tab, lang, phone, DOCS])
+}
+const cols = page => page.$eval('#a08 .ekTab', t => getComputedStyle(t).gridTemplateColumns.split(' ').length)
+
+test('A08: one column at 340 px, two once the card is Wide (640 px or more), for all three tabs', async () => {
+  const page = await open(LARGE)
+  try {
+    for (const tab of ['alarm', 'activity', 'docs']) {
+      await a08(page, 340, tab); assert.equal(await cols(page), 1, tab + ' at 340')
+      const over = await page.$eval('#a08', d => d.scrollWidth - d.clientWidth); assert.ok(over <= 0, `${tab}: overflows by ${over} px`)
+      await page.$eval('#a08', d => { d.style.width = '700px' }); assert.equal(await cols(page), 2, tab + ' at 700')
+      await page.$eval('#a08', d => d.remove())
+    }
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+test('A08 Documents: Open sends doc.open; a demo placeholder sends nothing; Arabic fits at 340 px', async () => {
+  const page = await open(LARGE)
+  try {
+    await a08(page, 340, 'docs')
+    await page.$eval('#a08 .ekOpen:not([disabled])', b => b.click()); await page.$eval('#a08 .ekOpen[data-demo]', b => b.click())
+    assert.deepEqual((await page.evaluate(() => window.__ev)).map(e => e.action + ':' + e.value), ['doc.open:/om.pdf'])
+  } finally { await page.close() }
+  const ar = await open(LARGE, 'ar')
+  try {
+    await a08(ar, 340, 'docs', 'ar')
+    assert.ok(await ar.$eval('#a08', d => d.scrollWidth - d.clientWidth) <= 0)
+  } finally { await ar.close() }
+})
+
+test('A08 phone: Spares and Event log fold closed with 44 px titles; Documents shows "Show missing"', async () => {
+  const page = await open({ width: 390, height: 844 })
+  try {
+    await a08(page, 390, 'activity', 'en', true)
+    const f = await page.$$eval('#a08 details.ekFold', ds => ds.map(d => ({ open: d.open, h: d.querySelector('summary').getBoundingClientRect().height })))
+    assert.equal(f.length, 2); assert.ok(f.every(x => !x.open && x.h >= 44), JSON.stringify(f))
+    await page.$eval('#a08', d => d.remove()); await a08(page, 390, 'docs', 'en', true)
+    assert.match(await page.textContent('#a08'), /Show missing \(\d\)/)
+  } finally { await page.close() }
+})
