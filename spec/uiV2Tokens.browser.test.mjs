@@ -300,3 +300,76 @@ test('A04 tags: "FCU L2-01" in Arabic text reads left to right, in the code font
     assert.deepEqual(t, { direction: 'ltr', bidi: 'isolate', wrap: 'nowrap', font: 'JetBrains Mono', lines: 1 })
   } finally { await page.close() }
 })
+
+// Ticket A05 (WP-CORE-01A, CORE-01B, CORE-03): the priority chip and marker agree; the "Show in model" chip and panel eye button are one state
+const ALARM = { id: 'fin-1', asset: 'FCU L2-01', sev: 'high', ack: null, raisedAt: Date.now() - 7200000, wo: { id: 'WO-5127', status: 'Assigned' } }
+async function a05(page) {
+  await page.addScriptTag({ url: '/static/dashboard/js/ui/alarm-ui.js' })
+  await setUi(page, true)
+  return page.evaluate(al => {
+    const U = window.EKO_ALUI, c = document.querySelector('.dashboard-native-container'), lang = c.getAttribute('lang') === 'ar' ? 'ar' : 'en'
+    const d = document.createElement('div'); d.id = 'a05'
+    d.innerHTML = `<div id="row">${U.markersChip(lang)} <span id="next">x</span></div>${U.markersButton(lang)}<p>${U.chip(al, lang)}</p>${U.markerHtml(al.asset, [al], { lang })}`
+    ;(c.querySelector('#app') || c).appendChild(d)
+    window.__ev = []; window.addEventListener('eko-ui', e => window.__ev.push(e.detail))
+  }, ALARM)
+}
+const a05State = page => page.evaluate(() => {
+  const q = s => document.querySelector('#a05 ' + s), b = e => getComputedStyle(e, '::before')
+  return { chip: q('.ekMkChip').getAttribute('aria-pressed'), btn: q('.ekMkBtn').getAttribute('aria-pressed'), tip: q('.ekMkChip').title,
+    markers: document.querySelector('.dashboard-native-container').getAttribute('data-markers'), marker: getComputedStyle(q('.ekMarker')).visibility,
+    nextX: Math.round(q('#next').getBoundingClientRect().left), events: window.__ev.map(e => e.action + ':' + e.on),
+    chipIcon: b(q('.ekPri')).backgroundImage, markerIcon: b(q('.ekMarker')).backgroundImage }
+})
+
+test('A05: the chip and the marker of one alarm show the same priority icon', async () => {
+  const page = await open(LARGE)
+  try {
+    await page.evaluate(() => { try { localStorage.removeItem('eko-markers') } catch (e) {} })
+    await a05(page)
+    const s = await a05State(page)
+    assert.ok(s.chipIcon.includes('F97316') && s.chipIcon === s.markerIcon, 'the High triangle on both')
+    assert.equal(await page.textContent('#a05 .ekPri'), 'P2 · High')
+  } finally { await page.close() }
+})
+
+test('A05: the chip and the panel eye button are one state; off hides the markers only, moves nothing, and survives a reload', async () => {
+  const page = await open(LARGE)
+  try {
+    await page.evaluate(() => { try { localStorage.removeItem('eko-markers') } catch (e) {} })
+    await a05(page)
+    const on = await a05State(page)
+    assert.deepEqual([on.chip, on.btn, on.marker, on.tip], ['true', 'true', 'visible', 'Show in model'], 'default: markers shown')
+    await page.$eval('#a05 .ekMkChip', b => b.click())
+    const off = await a05State(page)
+    assert.deepEqual([off.chip, off.btn, off.markers, off.marker, off.tip], ['false', 'false', 'off', 'hidden', 'Markers hidden on the model'])
+    assert.equal(off.nextX, on.nextX, 'nothing in the row moves')
+    assert.deepEqual(off.events, ['markers.toggle:false'], 'one action for the shared state')
+    await page.$eval('#a05 .ekMkBtn', b => b.click())
+    const back = await a05State(page)
+    assert.deepEqual([back.chip, back.btn, back.marker], ['true', 'true', 'visible'], 'the panel button switches the chip too')
+    await page.$eval('#a05 .ekMkBtn', b => b.click())
+    await page.reload(); await page.waitForFunction(() => document.querySelector('#ekonav .nvi'))
+    await a05(page)
+    assert.equal((await a05State(page)).chip, 'false', 'the off state is kept after a reload')
+    await page.evaluate(() => { try { localStorage.removeItem('eko-markers') } catch (e) {} })
+  } finally { await page.close() }
+})
+
+test('A05: Arabic words on the chip; a 44 px marker on touch', async () => {
+  const page = await open(LARGE, 'ar')
+  try {
+    await page.evaluate(() => { try { localStorage.removeItem('eko-markers') } catch (e) {} })
+    await a05(page)
+    assert.equal((await page.textContent('#a05 .ekMkChip')).trim(), 'إظهار في النموذج')
+    assert.equal(await page.textContent('#a05 .ekPri'), 'P2 · مرتفع')
+  } finally { await page.close() }
+  const ctx = await browser.newContext({ viewport: LARGE, hasTouch: true, isMobile: true }), touch = await ctx.newPage()
+  try {
+    await touch.addInitScript(cfg => { window.INJECTED_PROJECT_CONFIG = { ...cfg } }, HOSPITAL)
+    await touch.goto(base + '/'); await touch.waitForFunction(() => window.EKO && window.EKO.data)
+    await a05(touch)
+    const box = await touch.evaluate(() => { const r = document.querySelector('#a05 .ekMarker').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
+    assert.deepEqual(box, [44, 44])
+  } finally { await ctx.close() }
+})

@@ -175,10 +175,10 @@
 /* pattern 11, chips: neutral with the coloured icon before the word ("P2 High"); acknowledged keeps the shape in outline (the glyph's
    own rule); Tripped is the one solid red chip */
 .dashboard-native-container[data-ui="v2"] .ekPri{ display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; border:1px solid var(--bd2); background:var(--s3); color:var(--t1); font-size:var(--txChipSz); font-weight:var(--txChipW); white-space:nowrap }
-.dashboard-native-container[data-ui="v2"] .ekPri[data-sev]::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
-.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"]::before{ background:none; border:2px solid var(--alC); box-sizing:border-box; border-radius:50% }
-.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"][data-sev="high"]::before{ border-radius:0; border:0; background:var(--alC); clip-path:polygon(50% 0,100% 100%,0 100%,50% 0,50% 22%,14% 86%,86% 86%,50% 22%) }
-.dashboard-native-container[data-ui="v2"] .ekPri[data-ack="1"][data-sev="medium"]::before{ border-radius:3px }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker)[data-sev]::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker)[data-ack="1"]::before{ background:none; border:2px solid var(--alC); box-sizing:border-box; border-radius:50% }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker)[data-ack="1"][data-sev="high"]::before{ border-radius:0; border:0; background:var(--alC); clip-path:polygon(50% 0,100% 100%,0 100%,50% 0,50% 22%,14% 86%,86% 86%,50% 22%) }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker)[data-ack="1"][data-sev="medium"]::before{ border-radius:3px }
 .dashboard-native-container[data-ui="v2"] .ekTrip{ display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:11px; background:var(--sevTrip); color:#FFFFFF; font-size:var(--txChipSz); font-weight:600 }
 /* priority text: a word in a priority colour reads the Txt token, so it stays readable on white */
 .dashboard-native-container[data-ui="v2"] .ekPriTx[data-sev]{ color:var(--alTx) }
@@ -194,3 +194,19 @@
 /* A04 (Ref 1.0 WP-BASE-02E): a tag (asset, room or point code, "FCU L2-01") never breaks across lines and reads left to right inside
    Arabic text, in the code font */
 .dashboard-native-container[data-ui="v2"] .ekTag{ font-family:'JetBrains Mono',monospace; white-space:nowrap; direction:ltr; unicode-bidi:isolate }
+/* A05 (Ref 1.0 WP-CORE-01A, CORE-03): one marker per piece of equipment, its highest active priority, the chip's icon (filled, or outline
+   once acknowledged or shelved); tinted only when selected; a 44 px target on touch. js/ui/alarm-ui.js builds it. */
+.dashboard-native-container[data-ui="v2"] .ekMarker{ display:inline-grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMarker[data-sev]::before{ width:18px; height:18px }
+.dashboard-native-container[data-ui="v2"] .ekMarker[data-sel="1"]{ background:var(--alT); box-shadow:0 0 0 1px var(--alB) }
+.dashboard-native-container[data-ui="v2"] .ekMarker:focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .ekMarker{ width:44px; height:44px } }
+/* the "Show in model" switch: off hides the markers only; nothing else moves or changes colour */
+.dashboard-native-container[data-ui="v2"][data-markers="off"] .ekMarker{ visibility:hidden }
+.dashboard-native-container[data-ui="v2"] .ekMkChip{ display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 9px; border-radius:13px; border:1px solid var(--bd2); background:var(--s3);
+  color:var(--t1); font:var(--txChipW) var(--txChipSz) var(--fB),sans-serif; white-space:nowrap; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMkChip[aria-pressed="false"]{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekMkBtn{ display:inline-grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--t2); cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMkBtn:hover{ background:var(--elevHover); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] :is(.ekMkChip,.ekMkBtn):focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+.dashboard-native-container[data-ui="v2"] .ekMkIc{ display:inline-flex }
