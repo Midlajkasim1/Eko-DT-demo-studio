@@ -410,6 +410,7 @@ test('A06: Acknowledge in EKO is pressed twice; Shelve offers 1, 4 or 8 h; tabs 
     await a06(page)
     await press(page, '.ekCardMain')
     assert.match(await page.textContent('#a06 .ekCardMain'), /^Acknowledge Oxygen line, .* in EKO\? Press again$/)
+    assert.equal(await page.$eval('#a06 .ekCardMain', e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('#a06').getBoundingClientRect().right + 1), false, 'the armed text with a long name wraps, never cut')
     assert.deepEqual(await events(page), [], 'the first press only asks')
     await press(page, '.ekCardMain')
     assert.deepEqual((await events(page)).map(e => [e.action, e.alarmId, e.assetId]), [['alarm.ack', 'fin-o2', 'O2-LINE-1']])

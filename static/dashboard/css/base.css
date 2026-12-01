@@ -234,6 +234,9 @@
 .dashboard-native-container[data-ui="v2"] .ekCardActs{ display:flex; gap:8px; margin-inline-start:auto }
 .dashboard-native-container[data-ui="v2"] .ekCardActs button{ white-space:nowrap }
 .dashboard-native-container[data-ui="v2"] .ekCardMain[data-armed="1"]{ background:var(--sevHigh); color:#FFFFFF }
+/* armed, the button names the unit ("Acknowledge Fan coil, patient room 2.11 FCU L2-01 in EKO? Press again"): it takes the footer row and wraps, never cut */
+.dashboard-native-container[data-ui="v2"] .ekCardActs:has(> .ekCardMain[data-armed="1"]){ flex:1 1 100%; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCardActs button.ekCardMain[data-armed="1"]{ flex:1 1 auto; min-width:0; white-space:normal; text-align:start }
 .dashboard-native-container[data-ui="v2"] .ekCardActs button:disabled{ opacity:.5; cursor:not-allowed }
 @media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekCardActs{ flex:1 1 100% } .dashboard-native-container[data-ui="v2"] .ekCardMain{ flex:1 } }
 /* the More and Shelve menus: one overlay surface, never covering the control that opened it */
