@@ -116,6 +116,8 @@ const viewer = [
   { path: 'index.html', content: Buffer.from('<studio>').toString('base64') },
   { path: 'viewer.html', content: Buffer.from('<viewer>').toString('base64') },
   { path: 'assets/viewer-1.js', content: Buffer.from('console.log(1)').toString('base64') },
+  // the export also requires the dashboard page (validateViewerAssets, feature/ref1-studio-runtime)
+  { path: 'templates/index.html', content: Buffer.from('<dashboard>').toString('base64') },
 ]
 globalThis.fetch = async url => {
   const u = String(url).split('?')[0]

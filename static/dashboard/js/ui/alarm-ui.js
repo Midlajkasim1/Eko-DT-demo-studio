@@ -36,6 +36,7 @@
   function sevOf(sev) { return sev === 'critical' || sev === 'high' ? sev : 'medium'; }   // low and P4 read Medium
   function hhmm(at) {
     if (typeof at === 'string') return at;   // today's acknowledgement keeps "09:09"
+    if (typeof at !== 'number') return '';   // a time the source did not send is left out, never shown as 1970
     var d = new Date(at); if (isNaN(d)) return '';
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
@@ -92,9 +93,10 @@
     var o = opts || {}, lang = o.lang || 'en', now = o.now == null ? Date.now() : o.now, parts = [];
     if (alarm.ack) {
       var who = alarm.ack.by || alarm.ack.who || '';
-      parts.push(w(lang, 'ack', { t: hhmm(alarm.ack.at != null ? alarm.ack.at : alarm.ack.time), who: o.person ? o.person(who) : who }));
+      var ackT = w(lang, 'ack', { t: hhmm(alarm.ack.at != null ? alarm.ack.at : alarm.ack.time), who: who && o.person ? o.person(who) : who });
+      parts.push(ackT.replace(/\s+(by|بواسطة)\s*$/, '').replace(/\s{2,}/g, ' ').trim());   // no person or time sent: drop the empty parts
     } else {
-      parts.push(alarm.normal ? w(lang, 'normal', { t: hhmm(alarm.normal) }) : w(lang, 'active', { t: age(now - (alarm.raisedAt || now), lang) }));
+      parts.push(alarm.normal ? w(lang, 'normal', { t: hhmm(alarm.normal) }).trim() : w(lang, 'active', { t: age(now - (alarm.raisedAt || now), lang) }));
       parts.push(w(lang, 'unack'));
     }
     if (alarm.shelved && alarm.shelved.until != null) parts.push(w(lang, 'shelved', { t: hhmm(alarm.shelved.until) }));
