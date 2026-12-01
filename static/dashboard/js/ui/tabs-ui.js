@@ -20,7 +20,7 @@
           tmpl: 'Template for this equipment and alarm, to be approved by the site FM lead', proc: 'Site procedure', esc: 'Escalation contact', tbp: 'To be provided by the site',
           possible: 'Possible', notKnown: 'Not known', ruledOut: 'Ruled out',
           wo: 'Open work orders', woNone: 'No open work orders', next: 'Next PM', nextNone: 'No PM scheduled in CAFM', fromCafm: 'from CAFM',
-          fromIv: 'Estimated from the maintenance interval', hist: 'Service history', histNone: 'No closed work orders', allCafm: 'All in CAFM',
+          fromIv: 'Estimated from the maintenance interval', hist: 'Service history', histNone: 'No closed work orders', histUnavailable: 'Service history unavailable', allCafm: 'All in CAFM',
           cafmNot: 'CAFM is not linked on this site', spares: 'Spares on site', sparesNone: 'No spares linked', events: 'Event log', thisAlarm: 'This alarm',
           cm: 'Corrective', pm: 'Planned', raised: 'Raised {d}', due: 'Due {d}',
           det: 'Asset details', aid: 'Asset ID', make: 'Make', model: 'Model', serial: 'Serial', installed: 'Installed', serves: 'Serves', assumed: '{r} (assumed)',
@@ -32,7 +32,7 @@
           tmpl: 'قالب لهذه المعدة وهذا الإنذار، بانتظار اعتماد مسؤول إدارة المرافق في الموقع', proc: 'إجراء الموقع', esc: 'جهة التصعيد', tbp: 'يقدّمه الموقع',
           possible: 'محتمل', notKnown: 'غير معروف', ruledOut: 'مستبعد',
           wo: 'أوامر العمل المفتوحة', woNone: 'لا توجد أوامر عمل مفتوحة', next: 'الصيانة المخططة التالية', nextNone: 'لا توجد صيانة مخططة في نظام إدارة المرافق', fromCafm: 'من نظام إدارة المرافق',
-          fromIv: 'تقدير من فترة الصيانة', hist: 'سجل الخدمة', histNone: 'لا توجد أوامر عمل مغلقة', allCafm: 'الكل في نظام إدارة المرافق',
+          fromIv: 'تقدير من فترة الصيانة', hist: 'سجل الخدمة', histNone: 'لا توجد أوامر عمل مغلقة', histUnavailable: 'سجل الخدمة غير متاح', allCafm: 'الكل في نظام إدارة المرافق',
           cafmNot: 'نظام إدارة المرافق غير مرتبط في هذا الموقع', spares: 'قطع الغيار في الموقع', sparesNone: 'لا توجد قطع غيار مرتبطة', events: 'سجل الأحداث', thisAlarm: 'هذا الإنذار',
           cm: 'تصحيحي', pm: 'مخطط', raised: '{d}', due: '{d}',
           det: 'تفاصيل الأصل', aid: 'رقم الأصل', make: 'الصانع', model: 'الطراز', serial: 'الرقم التسلسلي', installed: 'تاريخ التركيب', serves: 'يخدم', assumed: '{r} (مفترض)',
@@ -91,18 +91,18 @@
   function activityTab(o) {
     var lang = o.lang || 'en', U = ui(), ph = phone(o), open = o.open || [], hist = (o.history || []).slice(0, 5), listed = {};
     open.forEach(function (x) { listed[x.id] = 1; }); hist.forEach(function (x) { listed[x.id] = 1; });
-    var wo = open.length ? open.map(function (x) {
+    var wo = o.workOrderNotice ? '<p class="ekNote">' + esc(o.workOrderNotice) + '</p>' : open.length ? open.map(function (x) {
       return '<button type="button" class="ekRow ekRow2" data-ektab="wo.view" data-v="' + esc(x.id) + '"><span class="ekRowL"><span class="tMono">' + esc(x.id) + '</span> · ' + esc(w(lang, x.type === 'pm' ? 'pm' : 'cm')) +
         '</span><span class="ekRowV">' + esc(x.state || '') + '</span><span class="ekRowS">' + esc(w(lang, 'raised', { d: day(x.raised, lang) })) + '</span></button>';
     }).join('') : empty(lang, 'woNone');
-    var np = o.nextPm ? row(esc(o.nextPm.task), esc(w(lang, 'due', { d: day(o.nextPm.due, lang) })) + ' · ' + esc(w(lang, o.nextPm.src === 'cafm' ? 'fromCafm' : 'fromIv'))) : empty(lang, 'nextNone');
+    var np = o.nextPm ? row(esc(o.nextPm.task), esc(w(lang, 'due', { d: day(o.nextPm.due, lang) })) + ' · ' + esc(w(lang, o.nextPm.src === 'cafm' ? 'fromCafm' : 'fromIv'))) : empty(lang, o.workOrderNotice ? 'nr' : 'nextNone');
     var cafmBtn = o.cafmLinked ? '<button type="button" class="btnG ekAll" data-ektab="cafm.all">' + esc(w(lang, 'allCafm')) + '</button>'
       : '<button type="button" class="btnG ekAll" disabled title="' + esc(w(lang, 'cafmNot')) + '">' + esc(w(lang, 'allCafm')) + '</button>';
     var hi = hist.length ? hist.map(function (x) {
       var says = x.title && new RegExp('\\b(' + w(lang, 'cm') + '|' + w(lang, 'pm') + ')\\b', 'i').test(x.title);
       return '<div class="ekRow ekRow2"><span class="ekRowL">' + esc(day(x.date, lang)) + ' · <span class="tMono">' + esc(x.id) + '</span></span>' +
         '<span class="ekRowS">' + esc(x.title || '') + (x.type && !says ? ' · ' + esc(w(lang, x.type === 'pm' ? 'pm' : 'cm')) : '') + '</span></div>';
-    }).join('') + cafmBtn : empty(lang, 'histNone') + cafmBtn;
+    }).join('') + cafmBtn : empty(lang, o.historyAvailable === false ? 'histUnavailable' : 'histNone') + cafmBtn;
     var sp = (o.spares || []).length ? o.spares.map(function (s) { return row(esc(s.part), '<span class="tMono">' + esc(s.qty) + '</span>'); }).join('') : empty(lang, 'sparesNone');
     var ev = (o.events || []).filter(function (e) { return !(e.woId && listed[e.woId]); }).map(function (e) {   // work orders listed above are not repeated
       var text = e.alarm ? w(lang, 'thisAlarm') + ' · ' + U.priority(e.alarm.sev, lang).label : e.text;
@@ -117,7 +117,7 @@
   function docRow(lang, typeKey, d) {
     if (!d) return { missing: true, html: '<div class="ekRow ekDoc" data-missing="1"><span class="ekRowL">' + esc(w(lang, typeKey)) + '</span><span class="ekRowV ekMiss">' + esc(w(lang, 'missing')) + '</span></div>' };
     var btn = d.demo ? '<button type="button" class="btnG ekOpen" data-demo="1" disabled title="' + esc(w(lang, 'openDemo')) + '">' + esc(w(lang, 'open')) + '</button>'
-      : '<button type="button" class="btnG ekOpen" data-ektab="doc.open" data-v="' + esc(d.url || '') + '">' + esc(w(lang, 'open')) + '</button>';
+      : d.url ? '<button type="button" class="btnG ekOpen" data-ektab="doc.open" data-v="' + esc(d.url) + '">' + esc(w(lang, 'open')) + '</button>' : '';
     return { missing: false, html: '<div class="ekRow ekDoc"><span class="ekRowL">' + esc(w(lang, typeKey)) + '</span><span class="ekRowV">' + esc([d.name, day(d.date, lang)].filter(Boolean).join(' · ')) + '</span>' + btn + '</div>' };
   }
   function docsTab(o) {
@@ -147,8 +147,12 @@
   if (root && root.document) {
     root.document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-ektab]'); if (!b || b.disabled) return;
-      if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: { action: b.getAttribute('data-ektab'), value: b.getAttribute('data-v') } }));
-    });
+      var panel = b.closest('#assetpanel'), head = panel && panel.querySelector('.ekCardHead');
+      if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: {
+        action: b.getAttribute('data-ektab'), value: b.getAttribute('data-v'), title: b.closest('.ekDoc')?.querySelector('.ekRowV')?.textContent,
+        assetId: head && head.getAttribute('data-asset')
+      } }));
+    }, { signal: root.EKO_DASHBOARD_LIFETIME });
   }
 
   return { alarmTab: alarmTab, activityTab: activityTab, docsTab: docsTab, WORDS: WORDS };

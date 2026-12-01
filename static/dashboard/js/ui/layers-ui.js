@@ -89,6 +89,7 @@
 
   if (root && root.document) {
     var doc = root.document;
+    var lifetime = { signal: root.EKO_DASHBOARD_LIFETIME };
     var send = function (d) { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: d })); };
     var naming = function (panel, open) {
       var box = panel.querySelector('.ekLayName'), save = panel.querySelector('.ekLaySave'), why = panel.querySelector('.ekLayWhy');
@@ -110,14 +111,14 @@
       if (act === 'layer.set') return send({ action: act, groupId: v, visible: b.getAttribute('data-on') !== 'true' });
       if (act === 'layer.reset') return send({ action: act });
       send({ action: act, presetId: v });
-    });
-    doc.addEventListener('input', function (e) { if (e.target.classList && e.target.classList.contains('ekLayQ')) filter(e.target.closest('.ekLay'), e.target.value); });
+    }, lifetime);
+    doc.addEventListener('input', function (e) { if (e.target.classList && e.target.classList.contains('ekLayQ')) filter(e.target.closest('.ekLay'), e.target.value); }, lifetime);
     // Enter saves, Esc cancels and does not close the flyout around the panel
     doc.addEventListener('keydown', function (e) {
       var f = e.target; if (!f.classList || !f.classList.contains('ekLayNmIn') || (e.key !== 'Enter' && e.key !== 'Escape')) return;
       e.preventDefault(); e.stopPropagation();
       var panel = f.closest('.ekLay'); if (e.key === 'Enter') trySave(panel); else naming(panel, false);
-    }, true);
+    }, { capture: true, signal: lifetime.signal });
   }
 
   return { html: html, nameProblem: nameProblem, cleanName: cleanName, filter: filter, WORDS: WORDS, HOLDS: HOLDS };

@@ -206,7 +206,7 @@
       histAge: null,
       regQ: '', regStF: null, regSysF: null, regSevF: null, regSort: null, regSortDir: 'asc',
       markersOn: ss.get('eko-mk') !== '0', eqLabelsOn: ss.get('eko-eql') !== '0', showAcked: true, tlMetric: 'kwh', tlRange: 'day',   /* D70: per session */
-      hmMode: (window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.first) ? EKO_HEAT_SPEC.first() : 'temp', hmFloor: 'All', hmSel: null, hmRange: 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
+      hmMode: (window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.first) ? EKO_HEAT_SPEC.first() : 'temp', hmFloor: 'All', hmSel: null, hmRange: dashboardRoot?.dataset.ui === 'v2' ? 'live' : 'today', hmPlay: false, hmStep: null, hmStepLabel: '', hmOutline: false,
       hmList: 'sensors', hmOpen: {}, hmRoomView: null,
       hmLayers: { sensors: false, labels: true, values: true },
       woRaised: {}, dlg: null, palQ: '', palSel: 0,
@@ -421,6 +421,11 @@
       const targetModule = module ?? this.state.module;
       const targetSub = sub ?? null;
       const moved = pageId !== this.state.pageId || targetModule !== this.state.module || targetSub !== this.state.sub;
+      if (this.medicalLiveUi && this.state.hmPlay && !['energy', 'heatmap'].includes(pageId)) {
+        clearInterval(this._hmTimer); this._hmTimer = null;
+        window.EKO_HEAT?.step(null);
+        Object.assign(this.state, { hmPlay: false, hmStep: null, hmStepLabel: '' });
+      }
       if (moved) Object.assign(this.state, { paint: null, mkPulse: null });
       this.pageView(pageId, targetModule, targetSub, this.state.pageId, moved);
 
@@ -1021,7 +1026,7 @@
       const ackChip = `<button class="acchip" data-on="${E.state.showAcked}" data-act="ackTgl" aria-pressed="${E.state.showAcked}"
         data-tip="${esc(E.t(E.state.showAcked ? 'acAckHide' : 'acAckShow'))}">${C.sevGlyph('medium',true,12)}<span>${esc(E.t('acAckShort'))}</span><span class="acn">${all.filter(a=>a.ack).length}</span></button>`;
       const filtered = hid.size > 0 || !E.state.showAcked;
-      const rows = vis.map(a => `<button class="acalr" data-act="alertGo" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}">
+      const rows = vis.map(a => `<button class="acalr" data-key="${esc(a.id)}" data-act="alertGo" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}">
         <span data-tip="${esc(C.sevTipFor(E, a))}">${C.sevGlyph(a.sev, !!a.ack, 13)}</span><span class="tMonoS fw6 flexnone">${esc(a.asset)}</span>
         ${(l => `<span class="acwhat grow taS" data-tip="${esc(l.main + (l.sub ? ' · ' + l.sub : ''))}" data-tipif="trunc">${esc(l.main)}${l.sub ? `<span class="alrtech acsub">${esc(l.sub)}</span>` : ''}</span>`)(E.alarmLines(a, true))}
         <span class="tMonoS cT3 flexnone">${esc(E.fmtAge(a.ageH))}</span></button>`).join('');
@@ -1101,7 +1106,11 @@
     slot.replaceChildren(...document.querySelectorAll('#overlays > .pwastale, #overlays > .pwaupdate'));
   }
   function paintOverlays(){
-    $('overlays').innerHTML = overlays();
+    const host = $('overlays');
+    const html = overlays();
+    if (E.medicalLiveUi && E.state.dlg === 'alerts' && host.querySelector('.dlgalerts') && window.EKO_MORPH) {
+      window.EKO_MORPH.into(host, html);
+    } else host.innerHTML = html;
     placeStatusBand();
   }
   let keptHost = null;   /* live #enginehost, re-adopted across renders so the
@@ -1357,6 +1366,13 @@
   function clock(){
     const el = $('clock'); if(!el) return;
     const d = new Date();
+    if (E.medicalLiveUi) {
+      el.textContent = d.toLocaleTimeString('en-GB', {
+        timeZone: window.INJECTED_PROJECT_CONFIG?.site?.timezone || 'Asia/Dubai',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      });
+      return;
+    }
     el.textContent = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');   /* D123: minutes only on the workstation; the wall keeps seconds */
   }
   const clockTimer = setInterval(clock, 5000);
@@ -1387,6 +1403,17 @@
     E.set(Object.assign({}, patch, { paint: assetId, mkFrom: wayBack(assetId, still) }));
     if(!still && typeof E.engine.flyTo === 'function') E.engine.flyTo(assetId);
     return true;
+  }
+  function openAlarmMarker(alarm, count){
+    if (!alarm) return;
+    const patch = { born: 'pop', mkPop: alarm.id, mkPopN: count };
+    if (!E.medicalLiveUi) { selectEquipment(alarm.asset, patch); return; }
+    if (E.state.mkPop === alarm.id) {
+      E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
+    } else {
+      E.set({ ...patch, paint: alarm.asset, mkFrom: wayBack(alarm.asset, true) });
+    }
+    window.EKO_V.position(E);
   }
   function wayBack(id, still){
     const prev = E.state.mkFrom;
@@ -1764,8 +1791,11 @@
     ackTgl(){ E.set({ showAcked: !E.state.showAcked }); },
     fltReset(){ E.state.alarmF.sev.clear();
       ss.del('eko-mk'); E.set({ showAcked: true, markersOn: true }); },
-    alertGo(el){ E.set({ born:'asset', dlg:null, assetSel: el.dataset.asset,
-      apTab: E.medicalLiveUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null }); },
+    alertGo(el){
+      if (E.medicalLiveUi) window.EKO_POPUI?.close(true);
+      E.set({ born:'asset', dlg:null, assetSel: el.dataset.asset,
+        apTab: E.medicalLiveUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null });
+    },
     fltSys(el){ const s = E.state.alarmF.sys, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
     tgTgl(el){ const g = el.dataset.g;
@@ -1973,8 +2003,7 @@
        anchored to the marker; "Details" in the popup opens the panel. Clicking
        the open popup's own marker closes it. A cluster shows its worst alarm
        with the count. */
-    mkOpen(el){ const al = E.alarm(el.dataset.alarm); if(!al) return;
-      selectEquipment(al.asset, { born:'pop', mkPop: al.id, mkPopN: 0 }); },
+    mkOpen(el){ openAlarmMarker(E.alarm(el.dataset.alarm), 0); },
     /* An equipment dot: selects that equipment (coloured green or red on the
        model, camera flies to it) and opens its popup; a second tap deselects
        and goes home. */
@@ -2016,7 +2045,7 @@
       const newer = E.events().filter(e=>e.ageH<cur-.01);
       E.set({ histAge: newer.length ? newer.sort((a,b)=>b.ageH-a.ageH)[0].ageH : null }); },
     mkClu(el){ const al = (el && el.dataset.alarm && E.alarm(el.dataset.alarm)) || E.data.alarms.find(x=>x.sev==='critical') || E.data.alarms[0];
-      selectEquipment(al.asset, { born:'pop', mkPop: al.id, mkPopN: +((el && el.dataset.n) || 0) }); },
+      openAlarmMarker(al, +((el && el.dataset.n) || 0)); },
     viewBack(){ E.back.go(); },
     mkClose(){ E.set({ mkPop: null, mkPopN: 0 }); },
 
@@ -2048,6 +2077,7 @@
         : { hmMode: el.dataset.v });
     },
     hmRange(el){
+      if (!['live', 'today', 'week', 'month'].includes(el.dataset.v)) return;
       if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
       if (window.EKO_HEAT) window.EKO_HEAT.apply(el.dataset.v);
       E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '' });
@@ -2123,7 +2153,7 @@
 
   function setAlarmMarkers(on) {
     ss.set('eko-mk', on ? '1' : '0');
-    E.set({ markersOn: on });
+    E.set(on ? { markersOn: true } : { markersOn: false, mkPop: null });
   }
 
   function acknowledgeAlarm(a) {
@@ -2138,7 +2168,34 @@
       const d = ev.detail || {};
       const action = window.EKO_SNAP.action(d);
       if (action?.type === 'set-alarm-markers') { setAlarmMarkers(action.visible); return; }
-      if (E.state.signedOut || !d.assetId || d.assetId !== E.state.assetSel) return;
+      if (E.state.signedOut) return;
+      if (d.action === 'popup.close') {
+        if (E.alarm(E.state.mkPop)?.asset === d.assetId) ACTS.mkClose();
+        return;
+      }
+      if (action?.type === 'open-equipment') {
+        const alarm = E.alarm(d.alarmId);
+        if (alarm?.asset === action.equipmentId || E.data.assets.some(r => r.id === action.equipmentId)) {
+          ACTS.alertGo({ dataset: { asset: action.equipmentId, alarm: alarm?.id } });
+        }
+        return;
+      }
+      if (action && window.EKO_LAYUI) {
+        const methods = {
+          'set-layer': ['setLayer', action.groupId, action.visible],
+          'reset-layers': ['reset'],
+          'save-layer-preset': ['savePreset', action.name],
+          'apply-layer-preset': ['applyPreset', action.presetId],
+          'delete-layer-preset': ['deletePreset', action.presetId],
+        };
+        if (Object.hasOwn(methods, action.type)) {
+          const [method, ...args] = methods[action.type];
+          try { window.EKO_VT.layersPanel(E)[method](...args); }
+          catch (error) { toast(error.message, 'bad'); }
+          return;
+        }
+      }
+      if (!d.assetId || d.assetId !== E.state.assetSel) return;
 
       if (action?.type === 'focus-asset') E.runAct('locate', { asset: action.equipmentId });
       if (action?.type === 'acknowledge-alarm') {
@@ -2151,6 +2208,10 @@
         if (Object.hasOwn(tabs, d.value)) E.set({ apTab: tabs[d.value] });
       }
       if (d.action === 'card.action' && d.value === 'workorder') E.set({ apTab: 'workorder' });
+      if (d.action === 'doc.open') E.runAct('docOpen', { url: d.value, title: d.title });
+      if (d.action === 'wo.view' && E.data.assets.find(r => r.id === d.assetId)?.workOrders?.some(o => o.id === d.value)) {
+        E.set({ apTab: 'workorder' });
+      }
       if (d.action === 'ask.open' && window.EKO_AI) {
         const asset = E.data.assets.find(item => item.id === d.assetId);
         window.EKO_AI.ACTS.aiOpen({ dataset: { aiLabel: d.assetId, aiTopic: 'alarms', aiCap: asset?.level || '' } });

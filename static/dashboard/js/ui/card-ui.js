@@ -88,7 +88,7 @@
       '<span class="ekMenu" role="menu" hidden>' + sector.map(function (x) { return '<button type="button" role="menuitem" data-ekact="card.action" data-v="' + esc(x.id) + '">' + esc(x.label) + '</button>'; }).join('') + '</span></span>' : '';
     var place = lang === 'ar' ? (a.levelAr || a.level) : a.level, type = lang === 'ar' ? (a.typeAr || a.typeEn) : a.typeEn;
     var sub = [place, type].filter(Boolean).map(esc).join(' · ');
-    var note = U.pointNote(a, { lang: lang, demo: o.demo });
+    var note = o.showPointNote === false ? '' : U.pointNote(a, { lang: lang, demo: o.demo });
     var src = cur ? '<span class="ekPri ekSrc">' + esc(U.sourceWord(cur, o.site, lang)) + '</span> ' : '';
     var head = '<div class="aphead ekCardHead" data-asset="' + id + '">' +
       '<div class="ekCardL1">' + ic + '<h2 class="ekCardName">' + U.displayName(a, lang) + '</h2>' +

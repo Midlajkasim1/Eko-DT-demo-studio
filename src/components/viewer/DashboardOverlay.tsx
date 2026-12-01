@@ -3103,6 +3103,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       setViewMode,
       setDashboardOpen,
       bimIdFor,
+      linkedEquipment: (id: string, finId?: string) => {
+        const ref = (value?: string) => String(value || '').trim().split(/\s+/)[0].replace(/^@/, '')
+        const lookup = ref(finId)
+        const linked = (lookup && links().list.find(item => item.kind !== 'cctv' && ref(item.finId) === lookup)) || linkFor(id)
+        return linked && linked.kind !== 'cctv' ? { id: linked.equip, guid: linked.guid } : null
+      },
       inModel,
       cameraSetup,
       isAlarmed,

@@ -203,6 +203,9 @@ window.EKO_C = (function(){
     /* D103: the same ribbon, estate-scoped when given a list — never filtered, never hidden */
     opts = opts || {};
     const alarms = list || E.data.alarms, rid = opts.id || 'alarmribbon', act = opts.act || 'dlg', actV = opts.actV || 'alerts', tip = opts.tip || E.t('ribTip');
+    if (!list && E.medicalLiveUi && !E.data.alarmFeedAt) {
+      return `<div id="${rid}" class="tipU" role="status"><span class="ribseg ribstale">${esc(E.t('alarmFeedUnavailable'))}</span></div>`;
+    }
     const n = { critical:0, high:0, medium:0 };
     alarms.forEach(a => n[a.sev]++);
     const unackedCrit = alarms.some(a => a.sev === 'critical' && !a.ack);
@@ -468,9 +471,59 @@ window.EKO_C = (function(){
   }
   const fireFoot = E => { const c = fireCounts(E); return c ? E.t('fireLS2', { c: c.text }) : E.t('fireLS', { n: E.data.lifeSafetyActive }); };
 
+  function medicalAlarm(E, alarm){
+    const text = [alarm.locEn, alarm.plainEn, alarm.techEn].filter(Boolean).join(' ');
+    const fam = /medical[\s_-]+gas|med[\s_-]*gas|medgas/i.test(text) ? 'medgas'
+      : ({ 'Life safety': 'fire', Security: 'sec', Electrical: 'elec', EMS: 'elec', Mechanical: 'ahu' })[alarm.sys] || alarm.fam;
+    return {
+      id: alarm.id, asset: alarm.asset, sev: alarm.sev, fam, sys: alarm.sys, raisedAt: alarm.raisedAt,
+      plainEn: alarm.plainEn, plainAr: alarm.plainAr, ack: alarm.ack && { at: alarm.ack.atMs, by: alarm.ack.who },
+      canAck: E.canAcknowledgeAlarm(alarm), noShelve: fam === 'fire' || fam === 'medgas',
+    };
+  }
+
+  function medicalAsset(r){
+    const guid = r.bimId || window.EKO_HOST_ENGINE?.bimIdFor?.(r.id);
+    return { id: r.id, tag: r.id, nameEn: r.nameEn || r.displayName || r.id, nameAr: r.nameAr,
+      typeEn: r.typeEn, typeAr: r.typeAr, level: r.level, levelAr: r.levelAr, modelEl: guid ? undefined : false };
+  }
+
+  function medicalActivity(E, r, alarms){
+    const state = workOrderState(E);
+    const notice = state === 'ok' ? '' : E.t(state === 'error' ? 'apWoReadFail' : state === 'pending' ? 'apWoPending' : 'apWoOff');
+    const days = d => {
+      const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(d || '');
+      return match ? match[3] + '-' + match[1].padStart(2, '0') + '-' + match[2].padStart(2, '0') : d;
+    };
+    const orders = state === 'ok' ? r.workOrders || [] : [];
+    const type = order => /\b(?:pm|ppm|planned|preventive)\b/i.test(order.type) ? 'pm' : 'cm';
+    const status = { over: 'woOver', due: 'woDue', sched: 'woSched' };
+    const next = orders.filter(o => o.dueIso && type(o) === 'pm').sort((a,b) => a.dueIso.localeCompare(b.dueIso))[0];
+    return window.EKO_TABSUI.activityTab({
+      lang: E.lang, cafmLinked: false, workOrderNotice: notice, historyAvailable: false,
+      open: orders.map(o => ({ id: o.id, type: type(o), state: status[o.status] ? E.t(status[o.status]) : o.status, raised: days(o.created) })),
+      nextPm: next ? { task: next.pmSchedule || next.description || next.id, due: next.dueIso, src: 'cafm' } : null,
+      events: alarms.flatMap(alarm => {
+        const started = { at: alarm.raisedAt != null ? E.clockLabel(alarm.raisedAt) : '', alarm };
+        if (!alarm.ack) return [started];
+        return [started, { at: alarm.ack.time, text: E.t('ackShort', { time: alarm.ack.time, who: E.person(alarm.ack.who) }) }];
+      }),
+    });
+  }
+
   /* Overview module panel: ALARMS card + ALARMS BY SYSTEM card. */
   function alarmModPanel(E){
     const alarms = E.data.alarms;              /* counts: always the full list */
+    if (E.medicalLiveUi && window.EKO_OVUI) {
+      const U = window.EKO_OVUI;
+      const list = E.visAlarms().map(a => medicalAlarm(E, a));
+      const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+      const opts = { assets, lang: E.lang };
+      const content = E.data.alarmFeedAt
+        ? U.notNormal({ ...opts, alarms: list }) + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)) })
+        : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
+      return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
+    }
     const acked = alarms.filter(a=>a.ack).length;
     const byAsset = [];
     E.visAlarms().forEach(a => {               /* rows: display-filtered (D30) */
@@ -555,6 +608,28 @@ window.EKO_C = (function(){
       </div>`, 'alarms');
   }
 
+  function medicalTimeControls(E, lockedLabel){
+    const { hmRange, hmPlay, hmStepLabel } = E.state;
+    if (lockedLabel) return `<span class="tMonoS msA">${esc(lockedLabel)}</span>`;
+    const labels = { live: 'tlLive', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly' };
+    return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
+      <div class="segbox row">${Object.entries(labels).map(([value, key]) => `<button type="button" class="seg" data-act="hmRange" data-v="${value}" data-on="${hmRange === value}" aria-pressed="${hmRange === value}">${esc(E.t(key))}</button>`).join('')}</div>
+      ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
+      ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
+    </div>`;
+  }
+
+  function medicalEnergyHistory(E){
+    const reading = window.EKO_HEAT?.energy();
+    const value = reading?.kwh;
+    const status = value == null ? E.t('apNoHist')
+      : E.t('energyHistoryCoverage', { n: reading.hours, total: reading.expected });
+    return `<section class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('energyHistoryTitle'))}</span></div>
+      ${medicalTimeControls(E)}<div class="optcells">
+        <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>
+        <span class="tCap">${esc(status)}</span></div></section>`;
+  }
+
   /* Energy landing module panel: optimization cards. */
   function energyModPanel(E){
     const d = E.data.energyLanding, b = E.data.basis, ar = E.lang==='ar';
@@ -628,7 +703,7 @@ window.EKO_C = (function(){
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
+      `${E.medicalLiveUi ? medicalEnergyHistory(E) : ''}<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
         <span class="alcardm">${esc(E.t('optNote'))}</span></div>
       ${picker}<div class="optgrid"${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
@@ -1353,6 +1428,10 @@ window.EKO_C = (function(){
     if (!rows.length) return '';
     return rows.map(row => liveRow(E, row[0], row[1], row[2])).join('');
   }
+  function workOrderState(E){
+    const configured = window.DashboardData?.config?.workorderExpr || window.INJECTED_PROJECT_CONFIG?.fin?.workorderExpr;
+    return E.data?.workOrderState || (E.medicalLiveUi ? (configured ? 'pending' : 'off') : '');
+  }
   function workOrderBody(E, r) {
     const t = E.t.bind(E);
     const orders = r.workOrders || [];
@@ -1367,7 +1446,7 @@ window.EKO_C = (function(){
     };
     if (!orders.length) {
       const err = (E.data && E.data.workOrderError) || '';
-      const st = (E.data && E.data.workOrderState) || '';
+      const st = workOrderState(E);
       const note = err ? `${t('apWoReadFail')} ${err}` : st === 'off' ? t('apWoOff') : st === 'pending' ? t('apWoPending') : t(r.equipId ? 'apWoNoRows' : 'apWoUnlinked');
       return `<p class="alempty">${esc(t('apWoEmpty'))}</p>`
         + (r.equipId ? row(t('apWoEquip'), r.equipId) : '')
@@ -1422,6 +1501,41 @@ window.EKO_C = (function(){
       <div class="apcmpchart">${bars.html}</div>
       <div class="aphnav" role="slider" tabindex="0" data-id="${esc(r.id)}" data-n="${n}" aria-label="${esc(t('apHistNav'))}" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${i}" aria-valuetext="${esc(dayName(day))}">${cells}<span class="aphwin" style="left:${(i / n * 100).toFixed(3)}%;width:${(100 / n).toFixed(3)}%"></span></div>
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
+  }
+
+  function medicalComparison(E, cmp, alarm){
+    const timeZone = window.INJECTED_PROJECT_CONFIG?.site?.timezone || 'Asia/Dubai';
+    const label = cmp?.actName ? E.ph(cmp.actName) : E.t('apCmpActual');
+    const days = new Map((cmp?.hist || []).map(day => [day.t, day]));
+    const hour = 3600000, dayLength = 24 * hour;
+    let end = null;
+    days.forEach(day => {
+      for (let i = 0; i < 24; i++) {
+        if (!Number.isFinite(day.a?.[i]) && !Number.isFinite(day.b?.[i])) continue;
+        end = Math.max(end ?? -Infinity, day.t + i * hour);
+      }
+    });
+    const samples = [];
+    if (end != null) {
+      const stamp = new Intl.DateTimeFormat('en-GB', {
+        timeZone, year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+      });
+      const siteHour = ms => {
+        const parts = Object.fromEntries(stamp.formatToParts(ms).map(p => [p.type, p.value]));
+        return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+      };
+      // FIN's nested history uses local calendar hours. Convert the bucket to an instant before plotting an alarm on it.
+      for (let wall = end - 23 * hour; wall <= end; wall += hour) {
+        const day = days.get(Math.floor(wall / dayLength) * dayLength);
+        const i = new Date(wall).getUTCHours();
+        const guess = wall + wall - siteHour(wall);
+        const at = guess + wall - siteHour(guess);
+        samples.push({ at: new Date(at).toISOString(), actual: day?.a?.[i] ?? null, setpoint: day?.b?.[i] ?? null });
+      }
+    }
+    const comparison = { label: { en: label, ar: label }, unit: cmp?.unit || '', samples };
+    return window.EKO_CMPUI.html({ comparison, alarm, lang: E.lang, timeZone });
   }
 
   /* E15: the drawer for the simulation engine's assets, copied from the pack (engineAssetPanel is its assetPanel) */
@@ -1798,7 +1912,7 @@ window.EKO_C = (function(){
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
-    const ctl = window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
+    const ctl = medicalCard ? r.points?.some(p => p.control) : window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
     if(tab === 'control' && !ctl) tab = 'alarms';
@@ -1814,7 +1928,8 @@ window.EKO_C = (function(){
     const fahuRows = fahuOverviewRows(E, r);   /* '' for every project but the Eko Hospital, and until its names are verified */
     const cmp = r.compare || null;
     const reason = r.st === 'stale' ? 'dgNoTrend.stale' : (r.trendKind === 'state' ? 'dgNoTrend.state' : 'dgNoTrend.none');
-    const graphBlock = (() => {
+    const graphBlock = tab === 'analytics' ? (() => {
+      if (medicalCard && window.EKO_CMPUI && cmp?.hist?.length) return medicalComparison(E, cmp, selectedAlarm);
       if (cmp && Array.isArray(cmp.hist) && cmp.hist.length && typeof window.ekoCompareBars === 'function') return histChart(E, r, cmp);
       const dayGroups = cmp && Array.isArray(cmp.days) ? cmp.days.filter(d => d && (d.actual != null || d.sp != null)).map(d => ({ label: d.label, a: d.actual, b: d.sp })) : [];
       const pairGroups = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.filter(p => p.actual != null || p.sp != null).map(p => ({ label: t(p.key), a: p.actual, b: p.sp, unit: p.unit })) : [];
@@ -1834,7 +1949,7 @@ window.EKO_C = (function(){
       return `<p class="tCap">${cap}</p>
         <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
         <div class="apcmpchart">${bars.html}</div>`;
-    })();
+    })() : '';
     const pack = docsFor(E, r);
     const omDocs = pack ? (pack.om ? [pack.om] : []) : (r.omDocs || []);
     const warranty = pack ? (pack.warranty || null) : (r.warranty || null);
@@ -1914,6 +2029,16 @@ window.EKO_C = (function(){
     let body = '';
     if(tab === 'alarms'){
       const boxes = als.map(a => { const L = E.alarmParts(a);   /* the technical line stays visible, as before */
+        if (medicalCard && a === selectedAlarm && window.EKO_TABSUI) {
+          const rec = arL ? a.recAr || a.recEn : a.recEn;
+          return window.EKO_TABSUI.alarmTab({
+            lang: E.lang, alarms: [medicalAlarm(E, a)],
+            guide: rec ? { source: 'catalogue', steps: [rec] } : null,
+            readings: L.sub ? [{ label: t('ap.reading'), value: L.sub }] : [],
+            tech: a.techEn ? { code: arL ? a.techAr || a.techEn : a.techEn } : null,
+            person: who => E.person(who)
+          }) + histBtn(a) + histPanel(a);
+        }
         return `<div class="apalarm">${pbox({ kind: t('ap.alarmKind.' + a.sev), time: a.ageH != null ? E.fmtAge(a.ageH) : (a.age || ''),
           title: (arL ? (a.plainAr || a.plainEn) : a.plainEn) || L.main,
           detail: a.ack ? t('ackShort', { time: a.ack.time, who: E.person(a.ack.who) }) : t('apUnack'),
@@ -1930,7 +2055,8 @@ window.EKO_C = (function(){
       body = (als.length ? '' : empty('ap.noAlarms')) + (boxes || fdd ? `<div class="pboxes">${boxes}${fdd}</div>` : '')
         + (pts ? sec(t('ap.readings')) + rows(pts) : '') + wo;
     } else if(tab === 'activity'){
-      body = window.EKO_ACT ? window.EKO_ACT.tab(E, r, als, finAsset(E, id)) : empty('ap.noActivity');
+      body = medicalCard && window.EKO_TABSUI ? medicalActivity(E, r, als)
+        : window.EKO_ACT ? window.EKO_ACT.tab(E, r, als, finAsset(E, id)) : empty('ap.noActivity');
     } else if(tab === 'workorder'){
       body = workOrderBody(E, r);
     } else if(tab === 'analytics'){
@@ -1947,31 +2073,30 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      body = window.EKO_CTL.controlTab(E, r);
+      body = medicalCard ? rows(r.points.filter(p => p.control).map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
+        : window.EKO_CTL.controlTab(E, r);
+    }
+    if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {
+      const value = v => v === '--' || v === '—' ? null : v;
+      const doc = d => d && { name: arL ? d.tAr || d.tEn : d.tEn, url: d.url };
+      body = window.EKO_TABSUI.docsTab({
+        lang: E.lang,
+        asset: { tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm) },
+        docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
+      });
     }
     const back = E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
     const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
     const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
     if (medicalCard) {
-      const iso = ms => Number.isFinite(ms) ? new Date(ms).toISOString() : null;
-      const alarms = window.EKO_SNAP.alarms({ alarms: als.map(a => ({
-        id: a.id, asset: a.asset, sev: a.sev, state: 'active', ack: !!a.ack,
-        title: { en: a.plainEn, ar: a.plainAr }, raisedAt: iso(a.raisedAt),
-        ackAt: iso(a.ack?.atMs), ackBy: a.ack?.who,
-        canAcknowledge: E.canAcknowledgeAlarm(a), canShelve: false
-      })) });
-      const asset = window.EKO_SNAP.assets({ equipment: [{
-        id,
-        displayName: { en: r.nameEn || r.displayName || id, ar: r.nameAr },
-        type: { en: r.typeEn, ar: r.typeAr }, level: { en: r.level, ar: r.levelAr },
-        modelGuid: r.bimId || window.EKO_HOST_ENGINE?.bimIdFor?.(id)
-      }] })[id];
+      const alarms = als.map(a => medicalAlarm(E, a));
+      const asset = medicalAsset(r);
       if (endYmd) asset.wtyEnd = new Date(endYmd.y, endYmd.m - 1, endYmd.d, 23, 59, 59, 999).toISOString();
       const cardTab = { alarms: 'alarm', om: 'docs', warranty: 'docs', workorder: 'activity' }[tab] || tab;
       const sector = r.workOrders?.length ? [{ id: 'workorder', label: t('apWoTab') }] : [];
       return panel + window.EKO_CARDUI.frame({
         asset, alarms, alarm: alarms.find(a => a.id === selectedAlarm?.id),
-        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: false },
+        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: false }, showPointNote: false,
         headerActions: eqLabelsEye(E, r) + wide
       }) + '</aside>';
     }
@@ -2038,7 +2163,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye,
+  return { esc, fmt, chartScale, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

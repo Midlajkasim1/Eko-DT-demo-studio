@@ -39,9 +39,9 @@
       (note ? '<div class="ekPopSub">' + esc(note) + '</div>' : '') +
       (what || place ? '<div class="ekPopSub">' + [what, place].filter(Boolean).map(esc).join(' · ') + '</div>' : '') +
       '<div class="ekPopState">' + esc(U.stateLine(al, { lang: lang, now: o.now, person: o.person })) + '</div>' +
-      '<div class="ekPopActs"><button type="button" class="btnG" data-ekact="card.open" data-asset="' + esc(a.id) + '">' + esc(w(lang, 'details')) + '</button>' +
+      '<div class="ekPopActs"><button type="button" class="btnG" data-ekact="card.open" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'details')) + '</button>' +
         (wo ? '<button type="button" class="ekPri ekWoChip" data-ekact="wo.view" data-asset="' + esc(a.id) + '" data-v="' + esc(al.wo.id) + '">' + esc(al.wo.id + (al.wo.status ? ' · ' + al.wo.status : '')) + '</button>'
-            : '<button type="button" class="btnG" data-ekact="wo.raise" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'cwo')) + '</button>') + '</div>';
+            : o.canRaise === false ? '' : '<button type="button" class="btnG" data-ekact="wo.raise" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'cwo')) + '</button>') + '</div>';
   }
 
   /* ---- placement and the leader line (pure geometry) ---- */
@@ -119,11 +119,17 @@
     var x = el.querySelector('[data-ekpop-close]'); if (x) x.focus();
     return el;
   }
-  function close() {
+  function close(silent) {
     if (!cur) return;
     var c = cur; cur = null; clearTimeout(redraw);
     c.el.remove(); c.line.remove();
-    send({ action: 'popup.close', assetId: c.assetId });
+    if (!silent) send({ action: 'popup.close', assetId: c.assetId });
+  }
+  function update(html) {
+    if (!cur || cur.opts.html === html) return;
+    cur.opts.html = html;
+    cur.el.innerHTML = html;
+    layout();
   }
   /* B calls this after the camera moved: the marker's new screen point, or null when it left the view (that closes the popup) */
   function moveAnchor(pt) { if (!cur) return; if (!pt) { close(); return; } cur.anchor = pt; layout(); }
@@ -134,10 +140,12 @@
     if (on) { cur.moving = true; cur.line.style.display = 'none'; return; }
     redraw = setTimeout(function () { if (cur) { cur.moving = false; layout(); } }, REDRAW_MS);
   }
-  function current() { return cur ? { assetId: cur.assetId, off: cur.off, sheet: cur.sheet } : null; }
+  function current() { return cur ? { assetId: cur.assetId, off: cur.off, sheet: cur.sheet, anchor: cur.anchor } : null; }
 
   if (root && root.document) {
     var doc = root.document, drag = null;
+    var lifetime = { signal: root.EKO_DASHBOARD_LIFETIME };
+    if (lifetime.signal) lifetime.signal.addEventListener('abort', function () { close(true); }, { once: true });
     doc.addEventListener('click', function (e) {
       if (!cur || !cur.el.contains(e.target)) return;
       if (e.target.closest('[data-ekpop-close]')) { close(); return; }
@@ -146,8 +154,8 @@
       if (b.getAttribute('data-alarm')) d.alarmId = b.getAttribute('data-alarm');
       if (b.getAttribute('data-v')) d.value = b.getAttribute('data-v');
       send(d);
-    });
-    doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) close(); });
+    }, lifetime);
+    doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, lifetime);
     // drag by the top row (pointer only; not on the phone sheet, not from the close button)
     doc.addEventListener('pointerdown', function (e) {
       if (!cur || cur.sheet || e.button !== 0) return;
@@ -156,15 +164,16 @@
       var r = cur.el.getBoundingClientRect();
       drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
       e.preventDefault();
-    });
+    }, lifetime);
     doc.addEventListener('pointermove', function (e) {
       if (!drag || !cur) return;
       cur.off = { x: e.clientX - drag.dx - cur.anchor.x, y: e.clientY - drag.dy - cur.anchor.y };
       layout();   // the line follows live
-    });
-    doc.addEventListener('pointerup', function () { drag = null; });
+    }, lifetime);
+    doc.addEventListener('pointerup', function () { drag = null; }, lifetime);
+    doc.addEventListener('pointercancel', function () { drag = null; }, lifetime);
   }
 
-  return { html: html, place: place, lead: lead, isPlainClick: isPlainClick, open: open, close: close, moveAnchor: moveAnchor,
+  return { html: html, place: place, lead: lead, isPlainClick: isPlainClick, open: open, close: close, update: update, moveAnchor: moveAnchor,
     cameraMoving: cameraMoving, current: current, WORDS: WORDS };
 });

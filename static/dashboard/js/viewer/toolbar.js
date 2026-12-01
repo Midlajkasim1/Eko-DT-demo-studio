@@ -202,6 +202,9 @@ window.EKO_VT = (function(){
       }).join('') + note;
     }
     if(which === 'layers'){
+      if (E.medicalLiveUi && window.EKO_LAYUI) {
+        return back + window.EKO_LAYUI.html({ ...layersPanel(E), lang: E.lang, t });
+      }
       const picked = chosenLayers(d);
       const rows = layersOf(E).map(l => `<button class="mzopt mzfan vprow" data-act="setLayer" data-v="${C().esc(l)}" data-on="${l === 'all' ? picked.length === 0 : picked.indexOf(l) >= 0}" data-q="${C().esc((l + ' ' + t(LBL[l] || l)).toLowerCase())}">${C().esc(t(LBL[l] || l))}</button>`).join('');
       return back + `<div class="vpick">${title('dockLayers')}
