@@ -687,3 +687,30 @@ test('A17 chart: fills the card at 340 px and on the phone, in English and Arabi
     } finally { await page.close() }
   }
 })
+
+// The manual preview (js/ui/preview.js): one console line turns the new UI on with sample data, before B wires it in
+test('preview: every bar button opens its piece, actions show in the bar, Off removes it all', async () => {
+  const page = await open(LARGE)
+  try {
+    await onV2(page)
+    await page.evaluate(() => { const c = document.querySelector('.dashboard-native-container'); c.removeAttribute('data-ui') })
+    await page.evaluate(() => { const s = document.createElement('script'); s.src = '/static/dashboard/js/ui/preview.js'; document.head.appendChild(s) })
+    await page.waitForSelector('.ekPreviewBar')
+    assert.equal(await page.$eval('.dashboard-native-container', c => c.getAttribute('data-ui')), 'v2')
+    const press = v => page.$eval(`[data-ekprev="${v}"]`, b => b.click())
+    await press('popup'); assert.ok(await page.$('.ekPop'), 'popup')
+    await press('card'); assert.ok(await page.$('.ekPreviewPanel .ekAlBox'), 'card, Alarm tab')
+    await page.$eval('.ekPreviewPanel [role="tab"][data-v="docs"]', b => b.click())
+    assert.ok(await page.$('.ekPreviewPanel #ekAssetDetails'), 'the tab switches to Documents')
+    assert.match(await page.textContent('.ekPreviewLast'), /card\.tab/)
+    await press('card2'); assert.match(await page.textContent('.ekPreviewPanel'), /To be provided by the site/)
+    await press('overview'); assert.ok(await page.$('.ekPreviewPanel .ekNN'))
+    await press('layers'); await page.$eval('.ekPreviewPanel [data-v="mech"]', b => b.click())
+    assert.match(await page.textContent('.ekPreviewLast'), /B receives: \{"type":"set-layer","groupId":"mech","visible":true\}/)
+    await press('chart'); assert.ok(await page.$('.ekPreviewPanel .ekCmpSvg'))
+    await press('off')
+    assert.equal(await page.$('.ekPreviewBar, .ekPreviewPanel, .ekPop'), null)
+    assert.equal(await page.$eval('.dashboard-native-container', c => c.getAttribute('data-ui')), null)
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
