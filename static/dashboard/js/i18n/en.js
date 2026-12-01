@@ -100,6 +100,7 @@ window.EKO_I18N.en = {
 
   "apInfo": "Info",
   "apAlarms": "Alarms",
+  "apSelectAlarm": "Select alarm",
   "apAnalytics": "Analytics",
   "apFdd": "FDD",
   "apCmpActual": "Actual",

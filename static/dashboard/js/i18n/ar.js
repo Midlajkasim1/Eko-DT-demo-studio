@@ -98,6 +98,7 @@ window.EKO_I18N.ar = {
 
   "apInfo": "معلومات",
   "apAlarms": "التنبيهات",
+  "apSelectAlarm": "اختر التنبيه",
   "apFdd": "FDD",
   "apCmpActual": "الفعلي",
   "apCmpSp": "نقطة الضبط",

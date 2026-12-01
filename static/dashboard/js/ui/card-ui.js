@@ -8,6 +8,7 @@
    Every button sends one action as an 'eko-ui' event ({ action, assetId, alarmId, ... }) for Developer B to wire; the tab
    contents are other tickets. Needs js/ui/alarm-ui.js (EKO_ALUI). Loaded as window.EKO_CARDUI and by the unit tests. */
 (function (root, factory) {
+  if (root && root.EKO_CARDUI && root.EKO_CARDUI.dispose) root.EKO_CARDUI.dispose();
   var api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root && root.document) root.EKO_CARDUI = api;
@@ -69,7 +70,7 @@
     if (!alarm) return null;
     var woDone = alarm.wo && /^(done|completed|closed)$/i.test(alarm.wo.status || '');
     if (alarm.normal && alarm.ack && (!alarm.wo || woDone)) return null;   // "Closed" is computed, never a button
-    if (!alarm.ack) return 'ack';
+    if (!alarm.ack) return alarm.canAck === false ? null : 'ack';
     return alarm.wo && alarm.wo.id ? 'view' : 'raise';
   }
 
@@ -91,7 +92,7 @@
     var src = cur ? '<span class="ekPri ekSrc">' + esc(U.sourceWord(cur, o.site, lang)) + '</span> ' : '';
     var head = '<div class="aphead ekCardHead" data-asset="' + id + '">' +
       '<div class="ekCardL1">' + ic + '<h2 class="ekCardName">' + U.displayName(a, lang) + '</h2>' +
-        '<span class="ekCardBtns">' + btn('model.show', 'model', w(lang, 'show')) + cafm + (can.ask === false ? '' : btn('ask.open', 'ask', w(lang, 'ask'))) + more +
+        '<span class="ekCardBtns">' + btn('model.show', 'model', w(lang, 'show'), a.modelEl === false ? ' disabled' : '') + cafm + (can.ask === false ? '' : btn('ask.open', 'ask', w(lang, 'ask'))) + more + (o.headerActions || '') +
         '<button type="button" class="iconbtn icon26" data-act="closeAsset" title="' + esc(w(lang, 'close')) + '" aria-label="' + esc(w(lang, 'close')) + '">' + icon('close') + '</button></span></div>' +
       '<p class="ekCardSub">' + src + sub + (note ? ' · ' + esc(note) : '') + '</p>' +
       '<button type="button" class="ekWty" data-ekact="card.tab" data-v="docs">' + esc(warranty(a, lang, now)) + (a.tag ? ' · <span class="ekTag">' + esc(a.tag) + '</span>' : '') + '</button></div>';
@@ -104,8 +105,12 @@
   function footer(alarm, o) {
     var lang = o.lang, act = mainAction(alarm), can = o.can || {}, al = alarm ? esc(alarm.id) : '';
     var main = '';
-    if (act === 'ack') main = '<button type="button" class="btnP ekCardMain" data-ekact="alarm.ack" data-alarm="' + al + '">' + esc(w(lang, 'ack')) + '</button>';
-    if (act === 'raise') main = '<button type="button" class="btnP ekCardMain" data-ekact="wo.raise" data-alarm="' + al + '">' + esc(w(lang, 'raise')) + '</button>';
+    if (act === 'ack') {
+      var armed = confirmation && confirmation.alarm === alarm.id && o.asset && confirmation.asset === o.asset.id;
+      main = '<button type="button" class="btnP ekCardMain" data-key="ack-' + al + '" data-ekact="alarm.ack" data-alarm="' + al + '"' +
+        (armed ? ' data-armed="1"' : '') + '>' + esc(armed ? w(lang, 'ackArm', { a: confirmation.name }) : w(lang, 'ack')) + '</button>';
+    }
+    if (act === 'raise' && can.raise !== false) main = '<button type="button" class="btnP ekCardMain" data-ekact="wo.raise" data-alarm="' + al + '">' + esc(w(lang, 'raise')) + '</button>';
     if (act === 'view') main = '<button type="button" class="btnP ekCardMain" data-ekact="wo.view" data-alarm="' + al + '" data-v="' + esc(alarm.wo.id) + '">' + esc(w(lang, 'view', { w: alarm.wo.id })) + '</button>';
     var shelve = '';
     if (alarm && can.shelve) {
@@ -122,38 +127,62 @@
   }
 
   /* the one click handler: arming for Acknowledge, the More and Shelve menus, then one 'eko-ui' action */
-  var ARM_MS = 4000;
+  var ARM_MS = 4000, confirmation = null;
   function send(detail) { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: detail })); }
   function closeMenus(except) {
     root.document.querySelectorAll('.ekCardHead .ekMenu:not([hidden]), .ekCardFoot .ekMenu:not([hidden])').forEach(function (m) {
       if (m !== except) { m.hidden = true; var t = m.previousElementSibling; if (t) t.setAttribute('aria-expanded', 'false'); }
     });
   }
-  if (root && root.document) {
-    root.document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-ekact]');
-      if (!b || !b.closest('.ekCardHead, .ekCardTabs, .ekCardFoot') || b.disabled) { if (root.document) closeMenus(); return; }
-      var card = b.closest('[data-asset]') || (b.closest('.apfoot') && b.closest('.apfoot').parentElement.querySelector('[data-asset]'));
-      var lh = b.closest('[lang]'), lang = lh && lh.getAttribute('lang') === 'ar' ? 'ar' : 'en';
-      var assetId = card ? card.getAttribute('data-asset') : null, act = b.getAttribute('data-ekact');
-      if (act === 'card.more' || act === 'shelve.menu') {
-        var menu = b.nextElementSibling; closeMenus(menu); menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); return;
-      }
-      closeMenus();
-      if (act === 'alarm.ack' && b.getAttribute('data-armed') !== '1') {
-        var name = (root.document.querySelector('.ekCardHead[data-asset="' + (assetId || '') + '"] .ekCardName') || {}).textContent || assetId || '';
-        b.setAttribute('data-armed', '1'); b.setAttribute('data-label', b.textContent); b.textContent = w(lang, 'ackArm', { a: name.trim() });
-        clearTimeout(b._arm); b._arm = setTimeout(function () { b.removeAttribute('data-armed'); b.textContent = b.getAttribute('data-label'); }, ARM_MS);
-        return;
-      }
-      if (act === 'alarm.ack') { clearTimeout(b._arm); b.removeAttribute('data-armed'); }
-      var d = { action: act, assetId: assetId }, al = b.getAttribute('data-alarm'), v = b.getAttribute('data-v');
-      if (al) d.alarmId = al;
-      if (act === 'alarm.shelve') d.until = Date.now() + Number(v) * 3600000;
-      else if (v != null) d.value = v;
-      send(d);
+  function clearConfirmation() {
+    if (!confirmation) return;
+    var pending = confirmation;
+    confirmation = null;
+    clearTimeout(pending.timer);
+    root.document.querySelectorAll('.ekCardMain[data-armed="1"]').forEach(function (button) {
+      button.removeAttribute('data-armed');
+      button.textContent = w(pending.lang, 'ack');
     });
   }
+  function onClick(e) {
+    var b = e.target.closest && e.target.closest('[data-ekact]');
+    if (confirmation && (!b || b.getAttribute('data-armed') !== '1')) clearConfirmation();
+    if (!b || !b.closest('.ekCardHead, .ekCardTabs, .ekCardFoot') || b.disabled) { closeMenus(); return; }
+    var area = b.closest('.ekCardTabs, .ekCardFoot');
+    var card = b.closest('.ekCardHead') || (area && area.parentElement.querySelector('.ekCardHead'));
+    var lh = b.closest('[lang]'), lang = lh && lh.getAttribute('lang') === 'ar' ? 'ar' : 'en';
+    var assetId = card ? card.getAttribute('data-asset') : null, act = b.getAttribute('data-ekact');
+    if (act === 'card.more' || act === 'shelve.menu') {
+      var menu = b.nextElementSibling; closeMenus(menu); menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); return;
+    }
+    closeMenus();
+    var d = { action: act, assetId: assetId }, al = b.getAttribute('data-alarm'), v = b.getAttribute('data-v');
+    if (act === 'alarm.ack') {
+      if (!confirmation || confirmation.asset !== assetId || confirmation.alarm !== al || confirmation.until < Date.now()) {
+        clearConfirmation();
+        var title = card && card.querySelector('.ekCardName');
+        var name = title ? title.textContent.trim() : assetId || '';
+        confirmation = { alarm: al, asset: assetId, name: name, lang: lang, until: Date.now() + ARM_MS, timer: setTimeout(clearConfirmation, ARM_MS) };
+        b.setAttribute('data-armed', '1');
+        b.textContent = w(lang, 'ackArm', { a: name });
+        return;
+      }
+      clearConfirmation();
+    }
+    if (al) d.alarmId = al;
+    if (act === 'alarm.shelve') d.until = Date.now() + Number(v) * 3600000;
+    else if (v != null) d.value = v;
+    send(d);
+  }
+  function dispose() {
+    clearConfirmation();
+    if (root.document) root.document.removeEventListener('click', onClick);
+  }
+  if (root && root.document) {
+    var lifetime = root.EKO_DASHBOARD_LIFETIME;
+    root.document.addEventListener('click', onClick, { signal: lifetime });
+    if (lifetime) lifetime.addEventListener('abort', dispose, { once: true });
+  }
 
-  return { frame: frame, footer: footer, mainAction: mainAction, warranty: warranty, TABS: TABS, WORDS: WORDS };
+  return { frame: frame, footer: footer, mainAction: mainAction, warranty: warranty, clearConfirmation: clearConfirmation, dispose: dispose, TABS: TABS, WORDS: WORDS };
 });

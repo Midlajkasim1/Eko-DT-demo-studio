@@ -76,6 +76,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
   const savedSettings = useRef<object | undefined>(undefined)
   const currentProject = useProjectStore(s => s.currentProject)
   const dashboardSetup = currentProject?.apiSettings?.dashboard
+  const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode === 'live'
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
   const templateId = useAppStore(s => s.templateId)
   const xrayColor = useAppStore(s => s.xrayColor)
@@ -3390,6 +3391,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
   useEffect(() => {
     if (!visible) return
     const signal = { mounted: true }
+    const lifetime = new AbortController()
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent
       if (customEvent.detail?.action === 'setTemplate') {
@@ -3461,11 +3463,14 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         containerRef.current.innerHTML = tempDiv.innerHTML
         ;(window as any).DASHBOARD_ROOT = containerRef.current
         ;(window as any).DASHBOARD_OVERLAY = true
+        ;(window as any).EKO_DASHBOARD_LIFETIME = lifetime.signal
 
         const apiSettings: ProjectApiSettings = currentProject?.apiSettings || {}
+        savedSettings.current = currentProject?.apiSettings
         // Strings go through JSON.stringify: a quote in a project setting must not end the literal
         const configScript = `
           window.INJECTED_PROJECT_CONFIG = {
+            revision: 0,
             initialTemplate: ${JSON.stringify(currentProject?.renderSettings?.templateId || 'default')},
             initialXrayColor: ${JSON.stringify(currentProject?.renderSettings?.xrayColor || 'blue')},
             fin: {
@@ -3499,12 +3504,17 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         const sampleData = injected.sampleData || null
         const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
-        const scripts = Array.from(doc.querySelectorAll('script')).filter(s => !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks))
+        const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
+          if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
+          return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
+        })
         return loadScripts(scripts, signal)
       })
 
     return () => {
       signal.mounted = false
+      lifetime.abort()
+      if ((window as any).EKO_DASHBOARD_LIFETIME === lifetime.signal) delete (window as any).EKO_DASHBOARD_LIFETIME
       window.removeEventListener('dashboard-event', handler)
       try {
         document.querySelector('.dashboard-native-container')?.removeAttribute('data-wall')
@@ -3517,11 +3527,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       try { (window as any).EKO_HOST_ENGINE?.clearHighlight?.() } catch {}
       try { (window as any).DashboardOverlayTeardown?.() } catch {}
       try { (window as any).DashboardData?.stop?.() } catch {}
+      delete (window as any).DashboardData
       document.querySelectorAll('.dt-dashboard-injected').forEach(el => el.remove())
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
     }
-  }, [visible, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource])
+  }, [visible, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
 
   /* Saving settings must not rebuild the dashboard. A rebuild left the ceiling
      cut on and the model disappeared. The open dashboard reads this live. */
@@ -3548,6 +3559,15 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     const prev = savedSettings.current as { heatmap?: { style?: string; storeyFloors?: unknown } } | undefined
     const next = currentProject.apiSettings
     savedSettings.current = next
+    if (medicalLiveUi && prev !== next) {
+      const revision = ++injected.revision
+      const provider = (window as any).DashboardData
+      void useFinStore.getState().syncProjectSettings().then(() => {
+        if ((window as any).INJECTED_PROJECT_CONFIG === injected && injected.revision === revision && (window as any).DashboardData === provider) {
+          return provider?.start()
+        }
+      })
+    }
     const prevFloors = JSON.stringify(prev?.heatmap?.storeyFloors ?? null)
     const nextFloors = JSON.stringify(next?.heatmap?.storeyFloors ?? null)
     if (prev !== undefined && prevFloors !== nextFloors) {
@@ -3580,6 +3600,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         className="dashboard-native-container"
         data-theme="dark"
         data-nav="full"
+        data-ui={medicalLiveUi ? 'v2' : undefined}
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       />
       {/* renders into its own host, which the dashboard moves into its summary panel while the Tree tool is on */}

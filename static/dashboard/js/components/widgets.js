@@ -1792,8 +1792,10 @@ window.EKO_C = (function(){
       || alarmAsAsset(E, id);   /* an alarm's equipment the register does not list yet */
     if(!r) return '';
     const t = E.t.bind(E), arL = E.lang === 'ar';
+    const medicalCard = E.medicalLiveUi;
     const als = (r.alarms||[]).map(x=>E.alarm(x)).filter(Boolean);   /* a refresh can retire an alarm id the row still lists */
     const worst = ['critical','high','medium'].map(s => als.find(a => a.sev === s)).find(Boolean) || als[0];
+    const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
     const ctl = window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
@@ -1916,7 +1918,9 @@ window.EKO_C = (function(){
           title: (arL ? (a.plainAr || a.plainEn) : a.plainEn) || L.main,
           detail: a.ack ? t('ackShort', { time: a.ack.time, who: E.person(a.ack.who) }) : t('apUnack'),
           value: L.sub ? [t('ap.reading'), L.sub] : null, sev: a.sev, acked: !!a.ack, hend: histBtn(a),
-          actions: a.ack ? [] : [{ act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }] })}${recOf(a, L.rec)}${histPanel(a)}</div>`; }).join('');
+          actions: medicalCard
+            ? (a !== selectedAlarm ? [{ act: 'cardAlarm', data: { alarm: a.id }, label: t('apSelectAlarm') }] : [])
+            : (a.ack ? [] : [{ act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }]) })}${recOf(a, L.rec)}${histPanel(a)}</div>`; }).join('');
       const fdd = fddRows.map(p => { const v = String(E.clip2(p[2]));
         const healthy = /^(normal|ok|false|off|0|healthy)$/i.test(v.trim()) || /[-–:]\s*normal\s*$/i.test(v);
         const rule = foldNav(p[0]), own = rule ? als.find(a => foldNav(a.state).indexOf(rule) !== -1) : null;
@@ -1933,31 +1937,57 @@ window.EKO_C = (function(){
       const live = typeRows || (fahuRows ? fahuRows + (analogRows || '') : analogRows);
       body = `<section class="pcard"><h3 class="pcardt">${esc(t('apFullT'))}</h3>${graphBlock}</section>`
         + sec(t('apLiveParams')) + (live ? rows(live) : empty('apNoLive'));
-    } else if(tab === 'om'){
+    } else if(tab === 'om' || (medicalCard && tab === 'warranty')){
       body = rows(row(t('apMake'), esc(r.make || t('emptyDash'))) + row(t('apSerial'), esc(r.serial || t('emptyDash'))) + row(t('apSvc'), esc(r.svc || t('emptyDash')))
           + row(t('apCafmRec'), r.cafm ? `<button class="aplink" aria-disabled="true" data-tip="${esc(t('apCafmOpen'))}">${esc(r.cafm)}</button>` : esc(t('emptyDash'))))
         + sec(t('ap.docs')) + (omDocs.length ? `<div class="pboxes">${omDocs.map(docBox).join('')}</div>` : empty('omEmpty'));
-    } else if(tab === 'warranty'){
+    }
+    if(tab === 'warranty' || (medicalCard && tab === 'om')){
       const dates = (wtyStartVal ? row(t('apWtyStart'), esc(wtyStartVal)) : '') + (wtyEndVal ? row(t('apWtyEnd'), esc(wtyEndVal)) : '') + (wtyLeftTxt ? row(t('apWtyRemain'), esc(wtyLeftTxt)) : '');
-      body = rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
-    } else if(tab === 'control'){
+      body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
+    }
+    if(tab === 'control'){
       body = window.EKO_CTL.controlTab(E, r);
+    }
+    const back = E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
+    const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
+    const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
+    if (medicalCard) {
+      const iso = ms => Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+      const alarms = window.EKO_SNAP.alarms({ alarms: als.map(a => ({
+        id: a.id, asset: a.asset, sev: a.sev, state: 'active', ack: !!a.ack,
+        title: { en: a.plainEn, ar: a.plainAr }, raisedAt: iso(a.raisedAt),
+        ackAt: iso(a.ack?.atMs), ackBy: a.ack?.who,
+        canAcknowledge: E.canAcknowledgeAlarm(a), canShelve: false
+      })) });
+      const asset = window.EKO_SNAP.assets({ equipment: [{
+        id,
+        displayName: { en: r.nameEn || r.displayName || id, ar: r.nameAr },
+        type: { en: r.typeEn, ar: r.typeAr }, level: { en: r.level, ar: r.levelAr },
+        modelGuid: r.bimId || window.EKO_HOST_ENGINE?.bimIdFor?.(id)
+      }] })[id];
+      if (endYmd) asset.wtyEnd = new Date(endYmd.y, endYmd.m - 1, endYmd.d, 23, 59, 59, 999).toISOString();
+      const cardTab = { alarms: 'alarm', om: 'docs', warranty: 'docs', workorder: 'activity' }[tab] || tab;
+      const sector = r.workOrders?.length ? [{ id: 'workorder', label: t('apWoTab') }] : [];
+      return panel + window.EKO_CARDUI.frame({
+        asset, alarms, alarm: alarms.find(a => a.id === selectedAlarm?.id),
+        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: false },
+        headerActions: eqLabelsEye(E, r) + wide
+      }) + '</aside>';
     }
     const orders = r.workOrders || [];
     const woOver = orders.some(o => o.status === 'over');
     const badge = `<span class="cbadge" data-sev="${worst ? worst.sev : 'none'}">${als.length}</span>`;
     const woBadge = orders.length ? `<span class="cbadge" data-sev="${woOver ? 'high' : 'none'}">${orders.length}</span>` : '';
     const tabBtn = (k, lbl, extra) => `<button class="aptab" data-on="${tab===k}" data-act="apTab" data-v="${k}">${esc(lbl)}${extra||''}</button>`;
-    return `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}">
-      <div class="draghandle"></div>
-      ${E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : ''}
+    return `${panel}
       <div class="aphead">
         <span class="tMono grow fw6" data-tip="${esc(id)}" data-tipif="trunc">${esc(id)}</span>
         <span class="apacts" role="group" aria-label="${esc(t('apActions'))}">
           ${apAct('locate', id, 'box', t('locate3d'))}${woIcon(E, id)}${apAct('none', id, 'external', t('apCafmOpen'))}</span>
         ${eqLabelsEye(E, r)}
         <button class="iconbtn icon26 aibtn tipU" data-act="aiOpen" data-ai-label="${esc(id)}" data-ai-topic="alarms" data-ai-cap="${esc(arL?(r.levelAr||r.level):r.level)}" data-tip="${esc(t('ai.about'))}" aria-label="${esc(t('ai.about'))}">${icon('spark',16)}</button>
-        <button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>
+        ${wide}
         <button class="iconbtn icon26" data-act="closeAsset" aria-label="${esc(t('close'))}">${icon('x',12)}</button>
       </div>
       <div class="apctx" data-tip="${esc(ctx)}" data-tipif="trunc">${esc(ctx)}</div>
@@ -1989,6 +2019,7 @@ window.EKO_C = (function(){
      header and the Alert Centre's display section. It toggles the 3D
      markers only — never the list, the counts or the ribbon. */
   function mkEye(E){
+    if (E.medicalLiveUi) return window.EKO_ALUI.markersButton(E.lang);
     const on = !!E.state.markersOn, tp = E.t(on ? 'mkHideTip' : 'mkShowTip');
     return `<button class="iconbtn icon26 mkeye" data-act="mkToggle" data-on="${on}" aria-pressed="${on}"
       data-tip="${esc(tp)}" aria-label="${esc(tp)}">${icon(on ? 'eye' : 'eyeOff', 14)}</button>`;

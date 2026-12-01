@@ -2,11 +2,10 @@
   'use strict';
   if (!window.DASHBOARD_OVERLAY) return;
 
-  /* Every dashboard load (a project switch, a settings save) runs this file again. Only the newest
-     copy maps data: an older one, holding the previous project's history cache and requests still
-     in flight, must not write into the next project's site data. */
+  /* Keep reads from a closed dashboard out of the next project's data. */
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
-  function current() { return instance === window.__ekoDataMapInstance; }
+  var lifetime = window.EKO_DASHBOARD_LIFETIME;
+  function current() { return !lifetime?.aborted && instance === window.__ekoDataMapInstance; }
 
   /* Energy Saving by period (widgets.js energyModPanel). `days` is energyLanding.savingDays:
      'YYYY-MM-DD' (site calendar) → { kwh: the Energy Saving points' daily Saving summed, n: how many points reported that day,
@@ -290,6 +289,7 @@
       cat: a.diagnosed ? 'fdd' : 'sys',
       sys: classifySys(src + ' ' + msg, matchedAsset),
       ack: null,
+      canAcknowledge: a.canAcknowledge !== false && a.can_acknowledge !== false,
       ageH: ageH(a.occurred),
       locEn: src,
       locAr: src,
@@ -3330,9 +3330,11 @@
     paint();
   }
 
-window.addEventListener('dashboard-data', function onData(e) {
+  window.addEventListener('dashboard-data', function onData(e) {
     if (!current()) { window.removeEventListener('dashboard-data', onData); return; }
     var d = e.detail || {};
+    var config = window.INJECTED_PROJECT_CONFIG;
+    if (window.EKO?.medicalLiveUi && (d.projectId !== config?.projectId || d.revision !== (config?.revision || 0))) return;
     paintHeld++;
     try {
     if (d.type === 'alarms') applyAlarms(d.data);
@@ -3352,7 +3354,7 @@ window.addEventListener('dashboard-data', function onData(e) {
       paintHeld--;
       if (!paintHeld && paintAsked) { paintAsked = false; paint(); }
     }
-  });
+  }, { signal: lifetime });
 
   if (window.DashboardData && window.DashboardData.alarms) applyAlarms(window.DashboardData.alarms);
   if (window.DashboardData && window.DashboardData.power) applyPower(window.DashboardData.power);
