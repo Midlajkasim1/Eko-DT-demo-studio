@@ -91,3 +91,42 @@
 
 /* Utility classes (replacing what would otherwise be inline styles;
    inline style= is reserved for computed positions and chart geometry). */.dashboard-native-container .taS{ text-align:start }.dashboard-native-container .msA{ margin-inline-start:auto }.dashboard-native-container .mt10{ margin-top:10px }.dashboard-native-container .cT2{ color:var(--t2) }.dashboard-native-container .cT3{ color:var(--t3) }.dashboard-native-container .cPos{ color:var(--posTx) }.dashboard-native-container .cWarn{ color:var(--warnTx) }.dashboard-native-container .fw6{ font-weight:600 }.dashboard-native-container .flexnone{ flex:none }.dashboard-native-container .ellip{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }.dashboard-native-container .scrollY{ overflow-y:auto; min-height:0 }.dashboard-native-container .pagepad{ padding:16px; overflow-y:auto }.dashboard-native-container .seclbl{ margin-top:10px; display:block }
+
+/* ----------------------------------------------------------------------------
+   EKO Ref 1.0, WP-BASE-02A (ticket A01): the new UI's density and card section titles. Behind the UI switch
+   (data-ui="v2" on the dashboard container): with it off, nothing here applies. Tokens in tokens.css.
+   ---------------------------------------------------------------------------- */
+/* UX1 compact density (reference css/ux1.css section 1): same window rule as the tokens */
+@media (min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px){
+  .dashboard-native-container[data-ui="v2"] #ovp{ --ovw:var(--spOvp,300px) }
+  .dashboard-native-container[data-ui="v2"] #ekonav{ padding:8px 5px }
+  .dashboard-native-container[data-ui="v2"] .nvi{ height:auto; min-height:32px; gap:8px; padding:0 7px }
+  /* a label longer than the reference's (Security & life safety) wraps at 204 px: a name is never cut */
+  .dashboard-native-container[data-ui="v2"] .nvi .nlbl{ white-space:normal; line-height:1.25; padding-block:4px }
+  .dashboard-native-container[data-ui="v2"] .nsubs{ padding-inline-start:26px }
+  .dashboard-native-container[data-ui="v2"] .nsub{ padding:4px 8px; min-height:26px; box-sizing:border-box }
+  .dashboard-native-container[data-ui="v2"] .ovhead{ padding:9px 12px 2px }
+  .dashboard-native-container[data-ui="v2"] .ovpad{ padding:4px 60px 72px 12px; gap:10px }
+  .dashboard-native-container[data-ui="v2"][dir="rtl"] .ovpad{ padding:4px 12px 72px 60px }
+  .dashboard-native-container[data-ui="v2"] .ovklist{ gap:6px }
+  .dashboard-native-container[data-ui="v2"] .ovk{ padding:7px 9px }
+  .dashboard-native-container[data-ui="v2"] .pwarea{ padding:9px 10px 10px }
+  .dashboard-native-container[data-ui="v2"] .pwtile{ padding:9px 10px }
+  .dashboard-native-container[data-ui="v2"] .pwwidget,.dashboard-native-container[data-ui="v2"] .pwarea .pwwidget{ padding:10px }
+  .dashboard-native-container[data-ui="v2"] .alcard{ padding:9px }
+  .dashboard-native-container[data-ui="v2"] .optgrid{ grid-template-columns:minmax(0,1fr) }
+  .dashboard-native-container[data-ui="v2"] table.dg td{ height:34px }
+  .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="compact"] table.dg td{ height:30px }
+  .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="comfortable"] table.dg td{ height:44px }
+  .dashboard-native-container[data-ui="v2"] #vbar{ padding:4px; gap:6px }
+  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:36px; height:36px; min-width:36px }
+  .dashboard-native-container[data-ui="v2"] #vbar .vgrp{ gap:2px }
+  .dashboard-native-container[data-ui="v2"] .scrubbar{ gap:8px }
+}
+/* card section titles on every card tab (reference K44-04): primary text, 13 px, 600, uppercase .06em, one stronger line above
+   each title but the first; Arabic is never uppercased or tracked */
+.dashboard-native-container[data-ui="v2"] #assetpanel .apbody .apsec{ margin:0 0 -4px; padding-block-start:12px; border-block-start:1px solid var(--bd2);
+  font-family:var(--fH),sans-serif; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] #assetpanel .apbody > .apsec:first-child{ border-block-start:0; padding-block-start:0 }
+.dashboard-native-container[data-ui="v2"][dir="rtl"] #assetpanel .apbody .apsec{ letter-spacing:0; text-transform:none }
+
