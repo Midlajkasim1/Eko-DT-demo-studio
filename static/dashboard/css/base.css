@@ -375,3 +375,14 @@
 .dashboard-native-container[data-ui="v2"] .ekCmpLgL{ display:inline-block; width:14px; height:2px; background:var(--acc) }
 .dashboard-native-container[data-ui="v2"] .ekCmpLgS{ display:inline-block; width:14px; border-top:2px dashed var(--t2) }
 .dashboard-native-container[data-ui="v2"] .ekCmpNone{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
+/* Asset Register, the model collapsed (reference D148, css/components.css .regrail): a rail that says Model with the count in alarm,
+   on the model's own backdrop; one press opens the model. Every project (it replaced a bare 28 px strip with a 12 px chevron). */
+.dashboard-native-container .regrail{ flex:none; width:44px; display:flex; flex-direction:column; align-items:center; gap:10px; padding-block:12px;
+  background:var(--viewerBg); border-inline-end:1px solid var(--bd1); box-sizing:border-box; pointer-events:auto }
+.dashboard-native-container .regrailbtn{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:8px 4px; border:0; border-radius:8px; background:none;
+  color:var(--t2); cursor:pointer; font-family:var(--fB),sans-serif; font-size:var(--txCapSz) }
+.dashboard-native-container .regrailbtn:hover{ background:var(--s3); color:var(--t1) }
+.dashboard-native-container .regrailbtn:focus-visible{ outline:2px solid var(--acc); outline-offset:1px }
+.dashboard-native-container .regraillbl{ writing-mode:vertical-rl; letter-spacing:.4px }
+.dashboard-native-container[dir="rtl"] .regraillbl{ letter-spacing:0 }
+@media (max-width:1023px){ .dashboard-native-container .regrail{ display:none } }

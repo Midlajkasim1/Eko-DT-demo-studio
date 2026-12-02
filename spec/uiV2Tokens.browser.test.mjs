@@ -718,3 +718,19 @@ test('preview: every bar button opens its piece, actions show in the bar, Off re
     assert.deepEqual(page.errors, [])
   } finally { await page.close() }
 })
+
+// Asset Register, the model collapsed (reference D148): a rail that says Model with the count in alarm, not a bare strip
+test('Register: the collapsed model is a Model rail with the count in alarm; one press opens the model and is remembered', async () => {
+  const page = await open(LAPTOP)
+  try {
+    await page.evaluate(() => { localStorage.setItem('eko-reg', 'min'); window.EKO.state.regMin = true; const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go('assets-register', 'assets', 'reg') })
+    await page.waitForSelector('.regrail')
+    assert.match(await page.textContent('.regrail'), /Model\s*\d+/)
+    assert.equal(await page.$('.regmodelwrap'), null)
+    await page.$eval('.regrailbtn', b => b.click())
+    await page.waitForSelector('.regmodelwrap')
+    const mw = await page.$eval('.regmodelwrap', e => e.getBoundingClientRect().width); assert.ok(mw >= 220, 'model width ' + mw)
+    assert.equal(await page.evaluate(() => localStorage.getItem('eko-reg')), 'full')
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
