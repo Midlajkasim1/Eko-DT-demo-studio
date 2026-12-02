@@ -615,9 +615,16 @@ window.EKO_C = (function(){
   function medicalTimeControls(E, lockedLabel){
     const { hmRange, hmPlay, hmStepLabel } = E.state;
     if (lockedLabel) return `<span class="tMonoS msA">${esc(lockedLabel)}</span>`;
-    const labels = { live: 'tlLive', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly' };
+    /* A13: Last 6 hours and a Custom range (its dates inside the 31 days of history data-map.js fetches) */
+    const labels = { live: 'tlLive', h6: 'rangeH6', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const sd = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '', first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '';
+    const { hmFrom = '', hmTo = '' } = E.state;
+    const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="hmDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${esc(first)}"` : ''}${sd ? ` max="${esc(sd)}"` : ''}></label>`;
+    const picker = hmRange === 'custom' ? `<div class="row gap8" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}</div>
+      ${hmFrom && hmTo && hmFrom > hmTo ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}` : '';
     return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
       <div class="segbox row">${Object.entries(labels).map(([value, key]) => `<button type="button" class="seg" data-act="hmRange" data-v="${value}" data-on="${hmRange === value}" aria-pressed="${hmRange === value}">${esc(E.t(key))}</button>`).join('')}</div>
+      ${picker}
       ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
       ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
     </div>`;
