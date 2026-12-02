@@ -57,7 +57,9 @@ window.EKO_LAYOUTS.nav = {
         { "id": "power",  "label": "sec.nav.power",  "pageId": "sec-power" },
         { "id": "evac",   "label": "sec.nav.evac",   "pageId": "sec-evac" },
         { "id": "nurse",  "label": "sec.nav.nurse",  "pageId": "sec-nurse" },
-        { "id": "health", "label": "p2.nav.health",  "pageId": "sec-health" } ] }
+        { "id": "health", "label": "p2.nav.health",  "pageId": "sec-health" } ] },
+    { "id": "reports", "label": "rpHubT", "icon": "doc", "pageId": "reports", "tool": true },
+    { "id": "notifications", "label": "nfTitle", "icon": "bell", "pageId": "notifications", "tool": true }
   ],
   "phoneTabs": ["overview", "energy", "utilities", "assets"]
 };

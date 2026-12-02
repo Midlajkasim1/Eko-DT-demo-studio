@@ -1,28 +1,57 @@
 import { useState } from 'react'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES } from '@/lib/dashboard/catalog'
 import {
-  DASHBOARD_INPUTS, bindingKeys, defaultDashboardSetup, resolveDashboardSetup,
+  DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, defaultDashboardSetup,
+  orderedItems, resolveDashboardSetup,
   type DashboardInputId, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { ProjectApiSettings } from '@/types'
+import { DashboardPresetLibrary } from './DashboardPresetLibrary'
 
 interface DashboardSetupPaneProps {
   settings: ProjectApiSettings
   onChange: (setup: DashboardSetup | undefined) => void
 }
 
+function PositionButtons({ name, index, count, onMove }: {
+  name: string
+  index: number
+  count: number
+  onMove: (step: -1 | 1) => void
+}) {
+  return (
+    <div className="ds-setup-positions">
+      <button type="button" aria-label={`Move ${name} up`} title="Move up"
+        disabled={index === 0} onClick={() => onMove(-1)}><i className="bx bx-chevron-up" aria-hidden="true" /></button>
+      <button type="button" aria-label={`Move ${name} down`} title="Move down"
+        disabled={index === count - 1} onClick={() => onMove(1)}><i className="bx bx-chevron-down" aria-hidden="true" /></button>
+    </div>
+  )
+}
+
 export function DashboardSetupPane({ settings, onChange }: DashboardSetupPaneProps) {
   const setup = settings.dashboard
   const current = resolveDashboardSetup(settings)
   const [moduleId, setModuleId] = useState<DashboardModuleId>('energy')
+  const [editing, setEditing] = useState<string | null>(null)
   const [section, setSection] = useState<'pages' | 'kpis'>('pages')
   const module = DASHBOARD_MODULES.find(page => page.id === moduleId) ?? DASHBOARD_MODULES[0]
+  const pageName = (id: string, label: string) => current?.pageNames[id] || label
+  const kpiName = (id: string, label: string) => current?.kpiNames[id] || label
+  const pages = orderedItems(DASHBOARD_MODULES, current?.pageOrder, page => page.id)
+  const subpages = (page: typeof module) =>
+    orderedItems(page.subpages, current?.pageOrder, sub => `${page.id}.${sub.id}`)
   const hospital = hospitalHvacEnabled({ apiSettings: settings })
   const start = current?.startSubpage ? `${current.startModule}.${current.startSubpage}` : current?.startModule
   const moduleEnabled = current?.modules.includes(module.id)
-  const kpiGroups = DASHBOARD_KPIS.filter(group => group.module === moduleId)
+  const kpiGroups = DASHBOARD_KPIS.filter(group => group.module === moduleId && (
+    !group.profile ||
+    (group.profile === 'adnoc' && current?.adnoc) ||
+    (group.profile === 'standard' && !current?.adnoc) ||
+    (group.profile === 'medical' && current?.template === 'medical' && current.mode === 'live')
+  ))
 
   function change(next: DashboardSetup) {
     const resolved = resolveDashboardSetup({ ...settings, dashboard: next })
@@ -31,6 +60,34 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
     onChange(next)
   }
 
+  function move(field: 'pageOrder' | 'kpiOrder', ids: string[], index: number, step: -1 | 1) {
+    if (!setup) return
+    const next = [...ids]
+    const other = index + step
+    next[index] = ids[other]
+    next[other] = ids[index]
+    change({ ...setup, [field]: [...(setup[field] ?? []).filter(id => !ids.includes(id)), ...next] })
+  }
+
+  function rename(field: 'pageNames' | 'kpiNames', id: string, value: string) {
+    if (!setup) return
+    const names = { ...setup[field] }
+    if (value) names[id] = value
+    else delete names[id]
+    change({ ...setup, [field]: names })
+  }
+
+  const nameEditor = (field: 'pageNames' | 'kpiNames', id: string, label: string) => (
+    <input className="ds-setup-name-input" type="text" value={setup?.[field]?.[id] ?? ''}
+      placeholder={label} aria-label={`Name for ${label}`} maxLength={DASHBOARD_NAME_LENGTH}
+      onChange={e => rename(field, id, e.target.value)} />
+  )
+
+  const editButton = (id: string, name: string) => (
+    <button type="button" className="ds-setup-rename" aria-label={`Rename ${name}`} aria-expanded={editing === id}
+      title="Rename" onClick={() => setEditing(editing === id ? null : id)}><i className="bx bx-edit-alt" aria-hidden="true" /></button>
+  )
+
   return (
     <div className="ds-setup">
       <div className="ds-setup-fields">
@@ -38,12 +95,14 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
           <label htmlFor="ds-dashboard-template">Template</label>
           <select id="ds-dashboard-template" value={current?.template ?? ''} onChange={e => {
             const template = e.target.value as DashboardTemplate | ''
-            if (template) change({ ...(current && setup ? setup : defaultDashboardSetup()), template })
+            if (template) {
+              const base = current && setup ? setup : defaultDashboardSetup(template)
+              change({ ...base, template, mode: !current && settings.dashboardDemo === true ? 'demo' : base.mode })
+            }
             else onChange(undefined)
           }}>
             <option value="">Use existing project settings</option>
-            <option value="neutral">Neutral</option>
-            <option value="medical">Medical</option>
+            {Object.entries(DASHBOARD_TEMPLATES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </div>
         {current && setup && <>
@@ -61,11 +120,11 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
               const [page, subpage] = e.target.value.split('.')
               change({ ...setup, startModule: page as DashboardModuleId, startSubpage: subpage })
             }}>
-              {DASHBOARD_MODULES.filter(page => current.modules.includes(page.id) && (page.id !== 'exec' || setup.mode === 'demo' || page.id === current.startModule)).map(page => (
-                <optgroup key={page.id} label={page.label}>
-                  <option value={page.id}>{page.label}</option>
-                  {page.subpages.filter(subpage => current.subpages.includes(`${page.id}.${subpage.id}`)).map(subpage => (
-                    <option key={subpage.id} value={`${page.id}.${subpage.id}`}>{page.label} / {subpage.label}</option>
+              {pages.filter(page => current.modules.includes(page.id) && (page.id !== 'exec' || setup.mode === 'demo' || page.id === current.startModule)).map(page => (
+                <optgroup key={page.id} label={pageName(page.id, page.label)}>
+                  <option value={page.id}>{pageName(page.id, page.label)}</option>
+                  {subpages(page).filter(subpage => current.subpages.includes(`${page.id}.${subpage.id}`)).map(subpage => (
+                    <option key={subpage.id} value={`${page.id}.${subpage.id}`}>{pageName(page.id, page.label)} / {pageName(`${page.id}.${subpage.id}`, subpage.label)}</option>
                   ))}
                 </optgroup>
               ))}
@@ -74,6 +133,11 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
         </>}
       </div>
 
+      <DashboardPresetLibrary settings={settings} canSave={!!current} onApply={next => {
+        setEditing(null)
+        onChange(next)
+      }} />
+
       {current && setup && (
         <div className="ds-setup-editor">
           <div className="ds-setup-page-list" aria-label="Dashboard pages">
@@ -81,14 +145,16 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
               <h3>Pages</h3>
               <span>{current.modules.length} of {DASHBOARD_MODULES.length} enabled</span>
             </div>
-            {DASHBOARD_MODULES.map(page => (
+            {pages.map((page, index) => (
               <div key={page.id} className="ds-setup-page-row" data-selected={page.id === moduleId}>
-                <button type="button" aria-pressed={page.id === moduleId} onClick={() => setModuleId(page.id)}>
-                  {page.label}
+                <button type="button" className="ds-setup-page-name" aria-pressed={page.id === moduleId} onClick={() => setModuleId(page.id)}>
+                  {pageName(page.id, page.label)}
                 </button>
+                <PositionButtons name={pageName(page.id, page.label)} index={index} count={pages.length}
+                  onMove={step => move('pageOrder', pages.map(item => item.id), index, step)} />
                 <input
                   type="checkbox"
-                  aria-label={`Show ${page.label} page`}
+                  aria-label={`Show ${pageName(page.id, page.label)} page`}
                   checked={current.modules.includes(page.id)}
                   disabled={page.tier === 'core'}
                   onChange={e => {
@@ -102,9 +168,11 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
 
           <div className="ds-setup-detail">
             <div className="ds-setup-detail-head">
-              <h3>{module.label}</h3>
+              <h3>{pageName(module.id, module.label)}</h3>
+              {editButton(module.id, pageName(module.id, module.label))}
               <span>{module.tier === 'core' ? 'Always shown' : moduleEnabled ? 'Enabled' : 'Hidden'}</span>
             </div>
+            {editing === module.id && nameEditor('pageNames', module.id, module.label)}
             {module.availability && <p className="ds-setup-note">{module.availability}</p>}
             <div className="ds-setup-sections" role="group" aria-label={`${module.label} settings`}>
               <button type="button" aria-pressed={section === 'pages'} onClick={() => setSection('pages')}>Subpages</button>
@@ -114,16 +182,22 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
               module.subpages.length ? (
                 <>
                   {!moduleEnabled && <p className="ds-setup-note">Enable this page to show its selected subpages.</p>}
-                  {module.subpages.map(page => {
+                  {subpages(module).map((page, index, list) => {
                     const key = `${module.id}.${page.id}`
-                    const unavailable = page.hospitalOnly && !hospital
+                    const reason = page.hospitalOnly && !hospital ? 'Requires the Eko Hospital FIN project'
+                      : page.excludeAdnoc && current.adnoc ? 'Unavailable with the ADNOC profile' : ''
+                    const name = pageName(key, page.label)
                     return (
-                      <label key={key} className="ds-setup-choice">
-                        <span>{page.label}{unavailable && <small>Requires the Eko Hospital FIN project</small>}</span>
-                        <input type="checkbox" checked={!unavailable && setup.subpages?.[key] !== false}
-                          disabled={unavailable} onChange={e =>
+                      <div key={key} className="ds-setup-choice">
+                        {editing === key ? nameEditor('pageNames', key, page.label) :
+                          <span>{name}{reason && <small>{reason}</small>}</span>}
+                        {editButton(key, name)}
+                        <PositionButtons name={name} index={index} count={list.length}
+                          onMove={step => move('pageOrder', list.map(item => `${module.id}.${item.id}`), index, step)} />
+                        <input type="checkbox" aria-label={name} checked={!reason && setup.subpages?.[key] !== false}
+                          disabled={!!reason} onChange={e =>
                             change({ ...setup, subpages: { ...setup.subpages, [key]: e.target.checked } })} />
-                      </label>
+                      </div>
                     )
                   })}
                 </>
@@ -135,13 +209,19 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
                   {kpiGroups.map(group => (
                     <fieldset key={group.label} className="ds-setup-kpis">
                       <legend>{group.label}</legend>
-                      {group.cards.map(card => (
-                        <label className="ds-setup-choice" key={card.id}>
-                          <span>{card.label}</span>
-                          <input type="checkbox" checked={setup.kpis?.[card.id] !== false} onChange={e =>
-                            change({ ...setup, kpis: { ...setup.kpis, [card.id]: e.target.checked } })} />
-                        </label>
-                      ))}
+                      {orderedItems(group.cards, current.kpiOrder, card => card.id).map((card, index, list) => {
+                        const name = kpiName(card.id, card.label)
+                        return (
+                          <div className="ds-setup-choice" key={card.id}>
+                            {editing === card.id ? nameEditor('kpiNames', card.id, card.label) : <span>{name}</span>}
+                            {editButton(card.id, name)}
+                            <PositionButtons name={name} index={index} count={list.length}
+                              onMove={step => move('kpiOrder', list.map(item => item.id), index, step)} />
+                            <input type="checkbox" aria-label={name} checked={setup.kpis?.[card.id] !== false} onChange={e =>
+                              change({ ...setup, kpis: { ...setup.kpis, [card.id]: e.target.checked } })} />
+                          </div>
+                        )
+                      })}
                     </fieldset>
                   ))}
                 </>

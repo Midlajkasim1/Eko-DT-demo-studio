@@ -44,7 +44,7 @@ import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
-import { dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -755,59 +755,17 @@ const MAPPING_SECTIONS: { field: MappingField; hint: string }[] = [
   { field: 'finSeverityBands', hint: 'Alarm priority: critical, warning, info.' },
 ]
 
-const DEFAULT_DASHBOARD_CONFIG = {
-  navButtons: [
-    { id: "floor-nav", icon: "bx bx-show", tooltip: "Navigate Floors", action: "toggle-panel", panel: "floorIsolation" },
-    { id: "layers", icon: "bx bx-layer", tooltip: "Layers", action: "toggle-panel", panel: "treeViewer" },
-    { id: "tree-viewer", icon: "bx bx-cube", tooltip: "Tree Viewer", action: "toggle-panel", panel: "treeViewer" },
-    { id: "ruler", icon: "bx bx-ruler", tooltip: "Measure", action: "toggle-panel", panel: "rulerPanel" },
-    { id: "pointer", icon: "bx bx-pointer", tooltip: "Select", action: "emit", event: "obj-select" },
-    { id: "reset", icon: "bx bx-refresh", tooltip: "Reset View", action: "emit", event: "reset-viewer" },
-    { id: "slice", icon: "bx bx-cut", tooltip: "Slice", action: "emit", event: "slice-model" },
-    { id: "brush", icon: "bx bx-paint", tooltip: "Visual Settings", action: "toggle-panel", panel: "visualSettings" },
-    { id: "settings", icon: "bx bx-cog", tooltip: "Settings", action: "toggle-panel", panel: "settingsPanel" },
-    { id: "help", icon: "bx bx-help-circle", tooltip: "Help", action: "emit", event: "help" },
-  ],
-  leftCards: [
-    { id: "date", label: "Date", icon: "bx bx-calendar", accent: "date", source: "clock", format: "date" },
-    { id: "time", label: "Time", icon: "bx bx-time", accent: "time", source: "clock", format: "time" },
-    { id: "temp", label: "Temp", icon: "bx bx-sun", accent: "temp", source: "weather", field: "temp" },
-  ],
-  rightCards: [
-    { id: "humid", label: "Humidity", icon: "bx bx-droplet", accent: "humid", source: "weather", field: "humidity" },
-    { id: "aqi", label: "Air Quality", icon: "bx bx-leaf", accent: "air", source: "weather", field: "aqi" },
-    { id: "sky", label: "Weather", icon: "bx bx-cloud", accent: "sky", source: "weather", field: "description" },
-  ],
-  sideButtons: [
-    { id: "overview", icon: "bx bx-bar-chart-alt-2", label: "Overview", action: "show-dashboard", dashboard: "overview", enabled: true },
-    { id: "asset-reg", icon: "bx bx-book", label: "Asset Register", action: "show-dashboard", dashboard: "assetRegister", enabled: true },
-    { id: "power-kpi", icon: "bx bx-bolt-circle", label: "Power KPI", action: "show-dashboard", dashboard: "powerAnalysis", enabled: true },
-    { id: "hvac-kpi", icon: "bx bx-wind", label: "HVAC KPI", action: "show-dashboard", dashboard: "hvacStats", enabled: true },
-    { id: "water-kpi", icon: "bx bx-water", label: "Water KPI", action: "show-dashboard", dashboard: "waterKPI", enabled: true },
-    { id: "maintenance", icon: "bx bx-calendar-check", label: "Maintenance", action: "show-dashboard", dashboard: "maintenance", enabled: true },
-    { id: "cctv", icon: "bx bx-camera", label: "CCTV Controller", action: "show-dashboard", dashboard: "cctv", enabled: false },
-    { id: "heatmap", icon: "bx bx-map", label: "Crowd Heatmap", action: "show-dashboard", dashboard: "heatmap", enabled: false },
-    { id: "queue", icon: "bx bx-group", label: "QueManagement", action: "show-dashboard", dashboard: "queManagement", enabled: false },
-    { id: "ai-assistant", icon: "bx bx-bot", label: "AI Assistant", action: "show-dashboard", dashboard: "aiAssistant", enabled: false },
-    { id: "equipment", icon: "bx bx-chip", label: "Equipment Analytics", action: "show-dashboard", dashboard: "equipment", enabled: true },
-    { id: "codeblue", icon: "bx bx-plus-medical", label: "Code Blue Dashboard", action: "show-dashboard", dashboard: "codeBlue", enabled: false },
-  ]
-}
-
 export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalProps) {
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'setup'|'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('setup')
+  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'heat'|'models'|'navigation'>('setup')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
   const [heatStoreys, setHeatStoreys] = useState<string[]>([])
   
-  const [settings, setSettings] = useState<ProjectApiSettings>({
-    ...CONNECTION_DEFAULTS,
-    ...DEFAULT_DASHBOARD_CONFIG
-  })
+  const [settings, setSettings] = useState<ProjectApiSettings>(CONNECTION_DEFAULTS)
   const [saving, setSaving] = useState(false)
   // What each Data Mapping editor last reported (undefined value = not set). `revs` remounts an
   // editor when its content is replaced from outside: opening a project, a preset or Clear.
@@ -907,10 +865,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSaveError(null)
     setValidation(null)
     setValidateError(null)
-    const mergedSettings: any = { 
-      ...DEFAULT_DASHBOARD_CONFIG,
-      ...savedSettings 
-    }
+    const mergedSettings = { ...savedSettings }
 
     // FIN never returns a project name. The one name that is known to work is the one this
     // project was just connected with, so offer it, but only into an empty field of the project
@@ -925,16 +880,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       mergedSettings.finProjectName = connectedName
     }
     
-    // Ensure any newly added default items that aren't in the saved database are appended
-    const arrayKeys = ['navButtons', 'leftCards', 'rightCards', 'sideButtons'] as const;
-    arrayKeys.forEach(key => {
-      if (savedSettings[key]) {
-        const savedIds = new Set(savedSettings[key].map((item: any) => item.id))
-        const missingItems = DEFAULT_DASHBOARD_CONFIG[key].filter((item: any) => !savedIds.has(item.id))
-        mergedSettings[key] = [...savedSettings[key], ...missingItems]
-      }
-    })
-
     // Start from this project's own settings. Carrying the previous project's state
     // over (the modal stays mounted) would leak its mappings into this one on save.
     setSettings({ ...CONNECTION_DEFAULTS, ...mergedSettings })
@@ -1143,32 +1088,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     })
   }
 
-  const moveItem = (arrayKey: keyof ProjectApiSettings, index: number, direction: 'up' | 'down') => {
-    const arr = [...(settings[arrayKey] as any[])]
-    if (direction === 'up' && index > 0) {
-      const temp = arr[index]
-      arr[index] = arr[index - 1]
-      arr[index - 1] = temp
-    } else if (direction === 'down' && index < arr.length - 1) {
-      const temp = arr[index]
-      arr[index] = arr[index + 1]
-      arr[index + 1] = temp
-    }
-    update(arrayKey, arr)
-  }
-
-  const toggleSideButton = (index: number) => {
-    const arr = [...(settings.sideButtons || [])]
-    arr[index].enabled = arr[index].enabled === false ? true : false
-    update('sideButtons', arr)
-  }
-
-  const renameSideButton = (index: number, newLabel: string) => {
-    const arr = [...(settings.sideButtons || [])]
-    arr[index].label = newLabel
-    update('sideButtons', arr)
-  }
-
   return createPortal(
     <div className="dashboard-settings-overlay">
       <div className="dashboard-settings-modal" role="dialog" aria-modal="true" aria-label="Dashboard Settings">
@@ -1184,9 +1103,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>Data Mapping</button>
-          <button className={`ds-tab ${activeTab === 'nav' ? 'active' : ''}`} onClick={() => setActiveTab('nav')}>Nav Buttons</button>
-          <button className={`ds-tab ${activeTab === 'info' ? 'active' : ''}`} onClick={() => setActiveTab('info')}>Info Cards</button>
-          <button className={`ds-tab ${activeTab === 'side' ? 'active' : ''}`} onClick={() => setActiveTab('side')}>Side Panel Dashboards</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
           <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
@@ -1456,7 +1372,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                         // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
                         // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
                         // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
-                        linked={field === 'finLivePoints' && settings.dashboardSampleData === 'adnoc' ? {
+                        linked={field === 'finLivePoints' && adnocDashboard(settings) ? {
                           value: mappings.finEndpoints.value,
                           onChange: value => loadMapping('finEndpoints', value),
                           results: validation?.blocks.finEndpoints?.items,
@@ -1550,110 +1466,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             </div>
           )}
 
-          {activeTab === 'nav' && (
-            <div className="ds-pane">
-              <h3 className="ds-section-title">Header Navigation Buttons</h3>
-              <p className="ds-hint">Reorder the buttons shown in the top header bar.</p>
-              <div className="ds-list">
-                {settings.navButtons?.map((btn, i) => (
-                  <div key={btn.id} className="ds-list-item">
-                    <div className="ds-list-controls">
-                      <button onClick={() => moveItem('navButtons', i, 'up')} disabled={i===0}>▲</button>
-                      <button onClick={() => moveItem('navButtons', i, 'down')} disabled={i===(settings.navButtons?.length||0)-1}>▼</button>
-                    </div>
-                    <div className="ds-list-content">
-                      <i className={btn.icon}></i> {btn.tooltip}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'info' && (
-            <div className="ds-pane">
-              <h3 className="ds-section-title">Left Cards (Date/Time)</h3>
-              <div className="ds-list">
-                {settings.leftCards?.map((c, i) => (
-                  <div key={c.id} className="ds-list-item">
-                    <div className="ds-list-controls">
-                      <button onClick={() => moveItem('leftCards', i, 'up')} disabled={i===0}>▲</button>
-                      <button onClick={() => moveItem('leftCards', i, 'down')} disabled={i===(settings.leftCards?.length||0)-1}>▼</button>
-                    </div>
-                    <div className="ds-list-content"><i className={c.icon}></i> {c.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Right Cards (Weather/Environment)</h3>
-              <div className="ds-list">
-                {settings.rightCards?.map((c, i) => (
-                  <div key={c.id} className="ds-list-item">
-                    <div className="ds-list-controls">
-                      <button onClick={() => moveItem('rightCards', i, 'up')} disabled={i===0}>▲</button>
-                      <button onClick={() => moveItem('rightCards', i, 'down')} disabled={i===(settings.rightCards?.length||0)-1}>▼</button>
-                    </div>
-                    <div className="ds-list-content"><i className={c.icon}></i> {c.label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'side' && (
-            <div className="ds-pane">
-              <h3 className="ds-section-title">Dashboard Menus</h3>
-              <p className="ds-hint">Enable, disable, and reorder the dashboards available in the left side drawer.</p>
-              <div className="ds-list">
-                {settings.sideButtons?.map((btn, i) => {
-                  const isEnabled = btn.enabled !== false;
-                  return (
-                    <div key={btn.id} className="ds-list-item" style={{ opacity: isEnabled ? 1 : 0.5 }}>
-                      <div className="ds-list-controls">
-                        <button onClick={() => moveItem('sideButtons', i, 'up')} disabled={i===0}>▲</button>
-                        <button onClick={() => moveItem('sideButtons', i, 'down')} disabled={i===(settings.sideButtons?.length||0)-1}>▼</button>
-                      </div>
-                      <div className="ds-list-content" style={{ flex: 1, gap: '12px' }}>
-                        <i className={btn.icon}></i> 
-                        <input 
-                          type="text" 
-                          value={btn.label || ''} 
-                          onChange={(e) => renameSideButton(i, e.target.value)}
-                          style={{ 
-                            background: 'transparent', 
-                            border: '1px solid transparent', 
-                            color: 'inherit',
-                            fontFamily: 'inherit',
-                            fontSize: 'inherit',
-                            padding: '4px 8px',
-                            width: '100%',
-                            borderRadius: '4px',
-                            outline: 'none'
-                          }}
-                          onFocus={(e) => e.target.style.border = '1px solid var(--border)'}
-                          onBlur={(e) => e.target.style.border = '1px solid transparent'}
-                        />
-                      </div>
-                      <button 
-                        className={`ds-toggle-btn ${isEnabled ? 'active' : ''}`}
-                        onClick={() => toggleSideButton(i)}
-                      >
-                        {isEnabled ? 'Enabled' : 'Disabled'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {activeTab === 'heat' && (
             <HeatmapPane
               heat={settings.heatmap}
               floors={heatFloors}
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               storeys={heatStoreys}
-              sample={dashboardSetup ? (dashboardSetup.template === 'medical' ? 'medical' : undefined) : settings.dashboardSampleData}
+              sample={adnocDashboard(settings) ? 'adnoc' : (dashboardSetup?.template ?? settings.dashboardSampleData)}
               onChange={next => update('heatmap', next)}
             />
           )}

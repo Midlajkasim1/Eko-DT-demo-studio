@@ -4,6 +4,7 @@ interface DashboardSubpage {
   id: string
   label: string
   hospitalOnly?: boolean
+  excludeAdnoc?: boolean
 }
 
 interface DashboardModule {
@@ -11,6 +12,8 @@ interface DashboardModule {
   label: string
   tier: 'core' | 'add-on'
   medicalDefault?: boolean
+  standardDefault?: boolean
+  tool?: boolean
   availability?: string
   subpages: readonly DashboardSubpage[]
 }
@@ -19,28 +22,28 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'overview', label: 'Overview', tier: 'core', subpages: [] },
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
     availability: 'Available to eligible roles on projects with the simulation enabled.', subpages: [] },
-  { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, subpages: [
+  { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'hvac', label: 'HVAC & Mechanical' },
     { id: 'electrical', label: 'Electrical' },
     { id: 'life', label: 'Life Safety' },
     { id: 'security', label: 'Security' },
     { id: 'other', label: 'Other Systems' },
     { id: 'data', label: 'Data Health' },
-    { id: 'twin', label: 'Live Twin', hospitalOnly: true },
+    { id: 'twin', label: 'Schematic', hospitalOnly: true },
   ] },
-  { id: 'energy', label: 'Energy', tier: 'add-on', medicalDefault: true, subpages: [
+  { id: 'energy', label: 'Energy', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'power', label: 'Consumption' },
     { id: 'anom', label: 'Anomalies' },
     { id: 'bench', label: 'System Benchmark' },
     { id: 'fcst', label: 'Forecasting' },
   ] },
-  { id: 'utilities', label: 'Utilities', tier: 'add-on', subpages: [
-    { id: 'water', label: 'Water' }, { id: 'gas', label: 'Gas' },
+  { id: 'utilities', label: 'Utilities', tier: 'add-on', standardDefault: true, subpages: [
+    { id: 'water', label: 'Water' }, { id: 'gas', label: 'Gas', excludeAdnoc: true },
   ] },
-  { id: 'assets', label: 'Assets', tier: 'add-on', medicalDefault: true, subpages: [
+  { id: 'assets', label: 'Assets', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'reg', label: 'Asset Register' },
   ] },
-  { id: 'spaces', label: 'Spaces', tier: 'add-on', medicalDefault: true, subpages: [
+  { id: 'spaces', label: 'Spaces', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'heat', label: 'Heat Map' }, { id: 'occ', label: 'Occupancy' },
   ] },
   { id: 'esg', label: 'ESG', tier: 'add-on', medicalDefault: true, subpages: [
@@ -61,11 +64,14 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
     { id: 'nurse', label: 'Nurse Call' },
     { id: 'health', label: 'Security Health' },
   ] },
+  { id: 'reports', label: 'Reports', tier: 'add-on', tool: true, subpages: [] },
+  { id: 'notifications', label: 'Notifications', tier: 'add-on', tool: true, subpages: [] },
 ]
 
 interface DashboardKpiGroup {
   module: DashboardModuleId
   label: string
+  profile?: 'adnoc' | 'standard' | 'medical'
   cards: readonly { id: string; label: string }[]
 }
 
@@ -86,15 +92,30 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'energy.loadFactor', label: "Load Factor" },
     { id: 'energy.meters', label: "Energy Meters" },
   ] },
-  { module: 'energy', label: 'Energy Waste', cards: [
-    { id: 'waste.totalEnergy', label: 'Total Energy Waste' },
-    { id: 'waste.totalCost', label: 'Total Cost Impact' },
+  { module: 'energy', label: 'Historical Energy', profile: 'medical', cards: [
+    { id: 'energy.history', label: 'Energy History' },
+  ] },
+  { module: 'energy', label: 'Energy Waste', profile: 'standard', cards: [
     { id: 'waste.staging', label: "Chiller Staging" },
     { id: 'waste.fight', label: "CRAH Units Fighting" },
     { id: 'waste.overnight', label: "Overnight / Idle Load" },
     { id: 'waste.epr', label: "HVAC / Epr" },
     { id: 'waste.pf', label: "Power Factor" },
     { id: 'waste.imbalance', label: "Load Imbalance" },
+  ] },
+  { module: 'energy', label: 'Energy Waste Totals', profile: 'standard', cards: [
+    { id: 'waste.totalEnergy', label: 'Total Energy Waste' },
+    { id: 'waste.totalCost', label: 'Total Cost Impact' },
+  ] },
+  { module: 'energy', label: 'Energy Saving', profile: 'adnoc', cards: [
+    { id: 'saving.overnight', label: 'Idle Load Energy Saving' },
+    { id: 'saving.epr', label: 'HVAC Energy Saving' },
+    { id: 'saving.pf', label: 'Power Factor Energy Saving' },
+    { id: 'saving.imbalance', label: 'Load Imbalance Energy Saving' },
+  ] },
+  { module: 'energy', label: 'Energy Saving Totals', profile: 'adnoc', cards: [
+    { id: 'saving.totalEnergy', label: 'Total Energy Saving' },
+    { id: 'saving.totalCost', label: 'Total Cost Impact' },
   ] },
   { module: 'energy', label: 'Consumption', cards: [
     { id: 'pwCurrentCons', label: "Current Consumption" },
@@ -119,12 +140,14 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'fcstPeakDay', label: "Forecast Peak Day" },
     { id: 'fcstMonthEnd', label: "Month-end Projection" },
     { id: 'fcstBasis', label: "Basis" },
-    { id: 'fc.k.cv', label: "CV(RMSE)" },
-    { id: 'fc.k.nmbe', label: "NMBE" },
-    { id: 'fc.k.r2', label: "R²" },
     { id: 'ep.fc.k.next', label: "Next Month Forecast" },
     { id: 'ep.fc.k.peak', label: "Forecast Peak" },
     { id: 'fc.noFcT', label: "Forecast Availability" },
+  ] },
+  { module: 'energy', label: 'Forecast Fit', cards: [
+    { id: 'fc.k.cv', label: "CV(RMSE)" },
+    { id: 'fc.k.nmbe', label: "NMBE" },
+    { id: 'fc.k.r2', label: "R²" },
   ] },
   { module: 'utilities', label: 'Utilities Summary', cards: [
     { id: 'kWaterMeters', label: "Water Meters" },
@@ -137,6 +160,8 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'wtAvg', label: "7-day Average Draw" },
     { id: 'wtTank', label: "Tank Level" },
     { id: 'wtAutonomy', label: "Days Of Autonomy" },
+  ] },
+  { module: 'utilities', label: 'Water Tank and Leaks', cards: [
     { id: 'wtCap', label: "Tank capacity" },
     { id: 'wtVol', label: "Current volume" },
     { id: 'wtRefillFrequency', label: "Refill frequency" },
@@ -314,10 +339,12 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'esg.t.hOn', label: "On Track" },
     { id: 'esg.t.hOff', label: "Off Track" },
     { id: 'esg.t.hOther', label: "KPIs Without Sufficient Data" },
-    { id: 'esg.kpi.carbonIntensity', label: "Scope 1 and 2 carbon intensity" },
+  ] },
+  { module: 'esg', label: 'Target vs Actual Table', cards: [
     { id: 'esg.kpi.energyIntensity', label: "Energy intensity" },
     { id: 'esg.kpi.coolingShare', label: "Cooling energy share" },
     { id: 'esg.kpi.oohShare', label: "Out of hours energy share" },
+    { id: 'esg.kpi.carbonIntensity', label: "Scope 1 and 2 carbon intensity" },
     { id: 'esg.kpi.waterIntensity', label: "Water intensity" },
     { id: 'esg.kpi.ctWaterIntensity', label: "Cooling tower water intensity" },
     { id: 'esg.kpi.co2InBand', label: "CO2 within band (occupied hours)" },

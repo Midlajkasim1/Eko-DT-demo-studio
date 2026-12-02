@@ -27,9 +27,27 @@
   function configuredDashboard(){
     return (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
   }
+  const originalNav = window.EKO_LAYOUTS.nav;
+  let pageOrder;
+  function applyPageOrder(){
+    const order = configuredDashboard()?.pageOrder;
+    if(order === pageOrder) return;
+    pageOrder = order;
+    const positions = new Map(order?.map((id, index) => [id, index]));
+    const sorted = (items, key) => [...items].sort((a, b) =>
+      (positions.get(key(a)) ?? Infinity) - (positions.get(key(b)) ?? Infinity));
+    E.nav = {
+      ...originalNav,
+      modules: sorted(originalNav.modules, m => m.id).map(m => ({
+        ...m,
+        subs: m.subs && sorted(m.subs, sub => m.id + '.' + sub.id).map(sub => ({ ...sub })),
+      })),
+    };
+  }
   function unavailablePage(nav, module, pageId, sub){
     const setup = configuredDashboard();
     if(!setup) return false;
+    if(pageId === 'report-preview' && !setup.modules.includes('reports')) return true;
     return nav.modules.some(item => {
       const subs = item.subs || [];
       if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) return false;
@@ -54,7 +72,7 @@
   /* E15: the project's module set and sample data (Project settings > Modules, Sample data) */
   const MODULE_STATES = (function projectSetup(){
     const cfg = window.INJECTED_PROJECT_CONFIG || {}, D = window.EKO_DATA || {};
-    const extended = cfg.modules === 'extended' || !!cfg.dashboard;
+    const extended = cfg.modules === 'extended' || (cfg.dashboard?.template === 'neutral' && cfg.profile !== 'adnoc');
     window.EKO_MODULES = extended ? 'extended' : 'standard';
     /* the Security entry reads "Security & life safety" on the extended module set and "Security" on the standard one (Marsa Al Arab) */
     { const sec = ((window.EKO_LAYOUTS.nav || {}).modules || []).find(m => m.id === 'security'); if(sec) sec.label = extended ? 'modSecLs' : 'modSecurity'; }
@@ -321,6 +339,12 @@
     initials(){ const u = this.data.user || {}; return u.initials || String(u.name || '').trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase(); },
     wording(){ return this.roleCfg().wording || 'plain'; },
     disclose(k){ const o = this.state.disclose || {}; return (k in o) ? !!o[k] : !!((this.roleCfg().disclose || {})[k]); },
+    navName(module, sub, fallback){
+      const item = this.nav.modules.find(page => page.id === module);
+      const entry = sub ? item?.subs?.find(page => page.id === sub) : item;
+      const custom = configuredDashboard()?.pageNames?.[sub ? module + '.' + sub : module];
+      return custom || this.t(fallback || entry?.label || module);
+    },
     pageEnabled(module, sub){
       const entry = this.nav.modules.find(item => item.id === module);
       const child = (entry?.subs || []).find(page => page.id === sub);
@@ -714,7 +738,7 @@
   };
 
   /* E15: a module the nav shows: not hidden; the partner sees Energy and ESG only; the Executive summary for a money role on a site run by the simulation engine */
-  const navVisible = m => !m.hidden && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
+  const navVisible = m => !m.hidden && (!m.tool || !!configuredDashboard()) && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
 
   let routeStyle;
   function updateRouteShortcuts(){
@@ -766,9 +790,9 @@
         : E.state.pageId === 'pfsite'
         ? `<button class="crumbbtn cT2" data-act="pfGo">${esc(E.t('pfTitle'))}</button><span aria-hidden="true" class="flexnone">/</span><span class="crumbbtn crumbhere" aria-current="page">${esc((() => { const s = window.EKO_EST && window.EKO_EST.site(E, E.state.pfSite); return s ? window.EKO_PF.name(E, s) : ''; })())}</span>`
         : `${window.EKO_PF && window.EKO_PF.crumb(E) ? `<button class="crumbbtn cT2 deskonly" data-act="pfGo">${esc(E.t('pfTitle'))}</button><span aria-hidden="true" class="flexnone deskonly">/</span>` : ''}<button class="crumbbtn" data-act="dlg" data-v="switcher" aria-haspopup="menu" aria-label="${esc(siteName)}" data-tip="${esc(siteName)}"><span class="crumbico" aria-hidden="true">${icon('map', 16)}</span><span class="crumbname">${esc(siteName)}</span> ${icon('chevR',11)}</button>`}
-      ${navDoc && E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' ? `<span aria-hidden="true" class="flexnone">/</span><button class="crumbbtn cT2" data-act="goMod" data-mod="${navDoc.id}" data-page="${esc(navDoc.pageId||'')}">${esc(E.t(navDoc.label))}</button>` : ''}
+      ${navDoc && E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' ? `<span aria-hidden="true" class="flexnone">/</span><button class="crumbbtn cT2" data-act="goMod" data-mod="${navDoc.id}" data-page="${esc(navDoc.pageId||'')}">${esc(E.navName(navDoc.id))}</button>` : ''}
       ${(() => { const sb = navDoc && E.state.sub && (navDoc.subs||[]).find(x=>x.id===E.state.sub);
-        return sb && E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' ? `<span aria-hidden="true" class="flexnone">/</span><span class="cT2">${esc(E.t(sb.label))}</span>` : ''; })()}
+        return sb && E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' ? `<span aria-hidden="true" class="flexnone">/</span><span class="cT2">${esc(E.navName(navDoc.id, sb.id))}</span>` : ''; })()}
       ${demoChip('')}
     </nav>
     <span class="tbdiv deskonly" aria-hidden="true"></span>
@@ -799,8 +823,8 @@
         return `<button class="iconbtn tipU themebtn" data-act="themeToggle" data-tip="${esc(E.t(dark ? 'themeToLight' : 'themeToDark'))}" aria-label="${esc(E.t(dark ? 'themeToLight' : 'themeToDark'))}">${icon(dark ? 'sun' : 'moon', 18)}</button>`; })()}
       <button class="iconbtn tipU tbdisp" data-act="dlg" data-v="display" data-tip="${esc(E.t('tbDisplay'))}" aria-label="${esc(E.t('tbDisplay'))}" aria-haspopup="menu" aria-expanded="${E.state.dlg==='display'}">${icon('monitor',18)}</button>
       ${window.EKO_BRIEF ? window.EKO_BRIEF.control(E) : ''}
-      <button class="iconbtn deskonly tipU" data-act="dlg" data-v="report" data-tip="${esc(E.t('reportsTip'))}" aria-label="${esc(E.t('reportsTip'))}" aria-haspopup="dialog">${icon('doc',18)}</button>
-      ${window.EKO_NF ? window.EKO_NF.bell(E) : ''}
+      ${E.pageEnabled('reports') ? `<button class="iconbtn deskonly tipU" data-act="dlg" data-v="report" data-tip="${esc(E.t('reportsTip'))}" aria-label="${esc(E.t('reportsTip'))}" aria-haspopup="dialog">${icon('doc',18)}</button>` : ''}
+      ${E.pageEnabled('notifications') && window.EKO_NF ? window.EKO_NF.bell(E) : ''}
       <button class="avatar tipU" data-act="dlg" data-v="menu" data-tip="${esc(E.t('accountTip'))}" aria-haspopup="menu" aria-label="${esc(E.t('accountTip'))}">${esc(E.initials() || '·')}</button>
     </div>`;
   }
@@ -815,15 +839,15 @@
       const subs = hasSubs && open ? `<div class="nsubs" data-born="${E.state.born==='nsub:'+m.id?1:0}">${m.subs.filter(s => !s.hidden).map(s =>
         s.locked
         ? `<button class="nsub" data-lock="true" data-act="teaser" data-teaser="${esc(s.teaser||s.label)}" data-mod="${m.id}">
-             <span class="grow taS">${esc(E.t(s.label))}</span>${icon('lock',12)}</button>`
+             <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>${icon('lock',12)}</button>`
         : `<button class="nsub" data-on="${E.state.sub===s.id}" data-act="goSub" data-mod="${m.id}" data-sub="${s.id}" data-page="${esc(s.pageId)}">
-           <span class="grow taS">${esc(E.t(s.label))}</span>
+           <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>
            ${s.dot?`<span class="ndot" style="background:var(--sev${s.dot[0].toUpperCase()+s.dot.slice(1)})"></span>`:''}</button>`).join('')}</div>` : '';
       return `<div>
-        <button class="nvi" data-on="${on}" data-lock="${!!m.locked}" ${E.state.navMin && !subs?`data-tip="${esc(E.t(m.label))}" data-tipat="end"`:''}
+        <button class="nvi" data-on="${on}" data-lock="${!!m.locked}" ${E.state.navMin && !subs?`data-tip="${esc(E.navName(m.id))}" data-tipat="end"`:''}
           data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
           <span class="nvib"></span><span class="nvic">${icon(m.icon,17)}</span>
-          <span class="nlbl">${esc(E.t(m.label))}</span>
+          <span class="nlbl">${esc(E.navName(m.id))}</span>
           <span class="nlock tipU" data-tip="${esc(E.t('lockedTip'))}">${icon('lock',13)}</span>
           ${hasSubs && !m.locked ? `<span class="nchevb" data-act="navExp" data-mod="${m.id}"><span class="nchevc"><span class="nchev dirx" data-open="${open}">${icon('chevR',12)}</span></span></span>` : ''}
         </button>${subs}</div>`;
@@ -845,33 +869,41 @@
     const mod = E.nav.modules.find(m => m.id === E.state.module);   /* hidden subs are filtered below (D125) */
     const doc = window.EKO_LAYOUTS[E.state.pageId] || {};
     const landing = ['siteOverview', 'categoryLanding'].includes(doc.archetype);
-    const title = E.state.pageId === 'portfolio' ? E.t('pfTitle') : E.state.pageId === 'pfsite' ? ((s => s ? window.EKO_PF.name(E, s) : E.t('pfTitle'))(window.EKO_EST && window.EKO_EST.site(E, E.state.pfSite))) : E.state.pageId === 'reports' ? E.t('rpHubT') : E.state.pageId === 'report-preview' ? E.t('rpPanelT')
-      : E.state.pageId === 'notifications' ? E.t('nfTitle') : mod ? E.t(mod.label) : E.t('modOverview');
+    const title = E.state.pageId === 'portfolio' ? E.t('pfTitle') : E.state.pageId === 'pfsite' ? ((s => s ? window.EKO_PF.name(E, s) : E.t('pfTitle'))(window.EKO_EST && window.EKO_EST.site(E, E.state.pfSite))) : E.state.pageId === 'reports' ? E.navName('reports') : E.state.pageId === 'report-preview' ? E.t('rpPanelT')
+      : E.state.pageId === 'notifications' ? E.navName('notifications') : mod ? E.navName(mod.id, E.state.sub) : E.t('modOverview');
     const visibleSubs = (mod?.subs || []).filter(s => !s.hidden);
     const subs = visibleSubs.length ? [{ home:true, pageId:mod.pageId }].concat(visibleSubs) : [];
     const strip = subs.length ? `<div class="phsubs" role="tablist">${subs.map(s => {
       const on = s.home ? !E.state.sub : E.state.sub === s.id;
-      return `<button class="phsub" role="tab" aria-selected="${on}" data-on="${on ? 1 : 0}" data-lock="${!!s.locked}" data-act="${s.locked ? 'teaser' : 'phGo'}" data-mod="${mod.id}" ${s.home ? '' : `data-sub="${s.id}"`} data-page="${esc(s.pageId || mod.pageId || '')}" ${s.teaser ? `data-teaser="${s.teaser}"` : ''}>${esc(E.t(s.home ? 'phSummary' : s.label))}${s.locked ? icon('lock', 11) : ''}</button>`; }).join('')}</div>` : '';
+      return `<button class="phsub" role="tab" aria-selected="${on}" data-on="${on ? 1 : 0}" data-lock="${!!s.locked}" data-act="${s.locked ? 'teaser' : 'phGo'}" data-mod="${mod.id}" ${s.home ? '' : `data-sub="${s.id}"`} data-page="${esc(s.pageId || mod.pageId || '')}" ${s.teaser ? `data-teaser="${s.teaser}"` : ''}>${esc(s.home ? E.t('phSummary') : E.navName(mod.id, s.id))}${s.locked ? icon('lock', 11) : ''}</button>`; }).join('')}</div>` : '';
     return `<div id="pagehead" data-subs="${subs.length ? 1 : 0}"><div class="phrow"><h1 class="phtitle">${esc(title)}</h1>${demoChip('phdemo')}<span class="grow"></span>
       ${landing ? `<button class="btnG btnSm" data-act="modelFs" data-tip="${esc(E.t('mModelTip'))}">${icon('box', 14)} ${esc(E.t('mModel'))}</button>` : ''}</div>${strip}</div>`;
   }
 
   /* ------------------------------ phone tabs ------------------------------- */
+  function phonePages(){
+    return configuredDashboard()?.pageOrder?.some(id => !id.includes('.'))
+      ? E.nav.modules.filter(navVisible).slice(0, E.nav.phoneTabs.length).map(m => m.id)
+      : E.nav.phoneTabs;
+  }
   function mobtabs(){
     const tab = id => {
       const m = E.nav.modules.find(x => x.id === id);
       /* the same rule as the rail: a module this site hides (Medical hides Utilities) is not a phone tab */
       if(!m || !navVisible(m)) return '';
       return `<button data-on="${E.state.module===id?'page':'none'}" data-act="goMod" data-mod="${m.id}" data-page="${esc(m.pageId||'')}">
-        ${icon(m.icon,18)}<span>${esc(E.t(m.mobile||m.label))}</span></button>`;
+        ${icon(m.icon,18)}<span>${esc(E.navName(m.id, null, m.mobile))}</span></button>`;
     };
-    return E.nav.phoneTabs.map(tab).join('')
+    return phonePages().map(tab).join('')
       + `<button data-on="${E.state.mobMore?'page':'none'}" data-act="mobMore">${icon('grid',18)}<span>${esc(E.t('mobMore'))}</span></button>`;
   }
 
   /* ------------------------------- overlays -------------------------------- */
   /* E17: asset tags in the overlays (the Brief, the sheets) never break at their hyphen */
-  function overlays(){ return window.EKO_HIT ? window.EKO_HIT.nb(overlays0()) : overlays0(); }
+  function overlays(){
+    const html = C.customizeKpis(overlays0());
+    return window.EKO_HIT ? window.EKO_HIT.nb(html) : html;
+  }
   function overlays0(){
     const d = E.state.dlg;
     let out = '';
@@ -884,12 +916,12 @@
             <button class="seg" data-on="${E.lang==='en'}" data-act="lang" data-v="en">EN</button>
             <button class="seg" data-on="${E.lang==='ar'}" data-act="lang" data-v="ar">عربي</button>
           </div></div>
-        <div class="col gap4">${E.nav.modules.filter(m=>!E.nav.phoneTabs.includes(m.id) && navVisible(m)).map(m =>
+        <div class="col gap4">${E.nav.modules.filter(m=>!phonePages().includes(m.id) && navVisible(m)).map(m =>
           `<button class="nvi" data-lock="${!!m.locked}" data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
-             <span class="nvic">${icon(m.icon,17)}</span><span class="nlbl">${esc(E.t(m.label))}</span>
+             <span class="nvic">${icon(m.icon,17)}</span><span class="nlbl">${esc(E.navName(m.id))}</span>
              <span class="nlock">${icon('lock',13)}</span></button>`).join('')}
-          <button class="nvi" data-act="rpHub"><span class="nvic">${icon('doc',17)}</span><span class="nlbl">${esc(E.t('rpHubT'))}</span></button>
-          <button class="nvi" data-act="nfPage"><span class="nvic">${icon('bell',17)}</span><span class="nlbl">${esc(E.t('nfTitle'))}</span></button>
+          ${configuredDashboard() ? '' : `<button class="nvi" data-act="rpHub"><span class="nvic">${icon('doc',17)}</span><span class="nlbl">${esc(E.t('rpHubT'))}</span></button>
+          <button class="nvi" data-act="nfPage"><span class="nvic">${icon('bell',17)}</span><span class="nlbl">${esc(E.t('nfTitle'))}</span></button>`}
           <button class="nvi" data-act="dlg" data-v="help" aria-haspopup="dialog"><span class="nvic">${icon('help',17)}</span><span class="nlbl">${esc(E.t('hpTitle'))}</span></button></div></div>`;
     }
     if(E.state.signedOut) return `<div class="signedout" role="dialog" aria-modal="true" aria-label="${esc(E.t('signedOutT'))}"><div class="signedoutcard">${C.brandLogo(E)}<h2>${esc(E.t('signedOutT'))}</h2><p class="tCap">${esc(E.t('signedOutD'))}</p><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div></div>`;   /* D129 */
@@ -1129,8 +1161,8 @@
     } else if(d === 'pal'){
       const q = (E.state.palQ||'').toLowerCase();
       const pages = E.nav.modules.filter(navVisible).flatMap(m => [
-        { kind:'page', label:E.t(m.label), go:{page:m.pageId,mod:m.id}, locked:!!m.locked, teaser:m.teaser || m.id, mod:m.id },
-        ...(m.subs||[]).filter(s => !s.hidden).map(s => ({ kind:'page', label:E.t(m.label)+' · '+E.t(s.label), go:{page:s.pageId,mod:m.id,sub:s.id}, locked:!!s.locked, teaser:s.teaser || (m.id + '.' + s.id), mod:m.id }))
+        { kind:'page', label:E.navName(m.id), go:{page:m.pageId,mod:m.id}, locked:!!m.locked, teaser:m.teaser || m.id, mod:m.id },
+        ...(m.subs||[]).filter(s => !s.hidden).map(s => ({ kind:'page', label:E.navName(m.id)+' · '+E.navName(m.id, s.id), go:{page:s.pageId,mod:m.id,sub:s.id}, locked:!!s.locked, teaser:s.teaser || (m.id + '.' + s.id), mod:m.id }))
       ]);
       const assets = E.data.assets.map(a => ({ kind:'asset', label:a.id, sub:a.zone }));
       /* D69: every viewer tool with its shortcut ("viewer" lists them all) */
@@ -1251,6 +1283,7 @@
     /* Locate in 3D on the register's strip lasts while the located asset's panel is open: its Back to Assets is in that
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
+    applyPageOrder();
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
     updateRouteShortcuts();
     if(unavailablePage(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
@@ -1317,7 +1350,8 @@
     } else {
       /* E15 port: the page frame (headline, how-to-read line, tiles, tabs) on every page of a project on the extended module set (the Hospital). A project on the standard module set, Marsa Al Arab included, keeps its own page layouts. */
       const framed = window.EKO_FRAME && window.EKO_MODULES === 'extended';
-      const pageHtml = NB((stacked ? pagehead() : '') + (framed ? window.EKO_FRAME.apply(E, P.renderPage(E)) : P.renderPage(E)));
+      const content = C.customizeKpis(P.renderPage(E));
+      const pageHtml = NB((stacked ? pagehead() : '') + (framed ? window.EKO_FRAME.apply(E, content) : content));
       if(pageHtml !== lastMountHtml){
         lastMountHtml = pageHtml;
         fillMount($('mount'), pageHtml);
@@ -1695,7 +1729,7 @@
       if(h && h.setFurnitureVisible) h.setFurnitureVisible(on);
       E.set({ e3dFurn: on });
     },
-    nfPage(){ E.go('notifications', 'overview', null); },
+    nfPage(){ E.go('notifications', configuredDashboard() ? 'notifications' : 'overview', null); },
     bvaRange(el){ E.set({ bvaRange: el.dataset.v }); },
     pwTrendRange(el){ if(window.EKO_TIP) window.EKO_TIP.hide(); E.set({ pwTrendRange: el.dataset.v }); },
     ewPeriod(el){ E.set({ ewPeriod: el.dataset.v }); },
