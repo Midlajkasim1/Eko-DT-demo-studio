@@ -479,9 +479,13 @@ wrong-but-read-only lookup or a "could you be more specific", never a write. The
 and the English prompt works best for English. Equipment names must be written in the question, so "the fan coil on level 2" cannot be resolved.
 Streaming is not used: the answer arrives whole, after the model call.
 
-## Medical point control
+## Point control approvals
 
-Medical writes require the browser session for the current FIN project, the active FIN connection's user, and a site role of technician, engineer, or facility manager. The backend checks FIN writability, the project's point policy and limits, and the signed approval for the exact FIN point ID. The operator records signed low- and medium-risk points in `medical_control_approvals` in `config.local.json`, keyed by FIN project name and then by point ID (without the leading `@`). An absent list keeps writes disabled. High-risk points stay unavailable until their separate workflow is supported.
+Use **Dashboard Settings → Control** in Studio to record a site owner's approved FIN points and operator roles. The signed-in user must hold the active connection for the open project and have the backend-managed `site_admin` role for that FIN site. The deployment operator provisions this role using the existing site role mapping. Approvals take effect immediately and are stored in the backend database for the FIN server, FIN site, and EKO project. A viewer with the FIN backend uses the approvals in its own backend database.
+
+All project types require approval for the exact writable point. A write also requires the signed-in operator's site role (`technician`, `engineer`, or `facility_manager`) to be on the point's approval. The backend applies the project's point policy and limits as well as the low- or medium-risk approval. Direct FIN viewers use read-only equipment data.
+
+Existing Medical entries under `medical_control_approvals` in `config.local.json` remain effective until a Studio approval change saves the list for that FIN connection and project. The backend records approval and revocation events with the administrator who made the change.
 
 ## Running the Server
 

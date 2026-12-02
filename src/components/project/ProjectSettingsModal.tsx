@@ -36,6 +36,7 @@ import { FinPointMapping } from '@/components/project/FinPointMapping'
 import { FinDocumentsEditor } from '@/components/project/FinDocumentsEditor'
 import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
+import { PointApprovals } from '@/components/project/PointApprovals'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings, ProjectNavigation } from '@/types'
@@ -764,7 +765,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'heat'|'models'|'navigation'>('setup')
+  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'control'|'heat'|'models'|'navigation'>('setup')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
@@ -1108,6 +1109,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>Data Mapping</button>
+          <button className={`ds-tab ${activeTab === 'control' ? 'active' : ''}`} onClick={() => setActiveTab('control')}>Control</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
           <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
@@ -1277,8 +1279,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   <input type="text" value={settings.fcuSetpoint || ''} placeholder="sp" onChange={e => update('fcuSetpoint', e.target.value || undefined)} />
                 </div>
               </div>
-
-              <PointControlEditor value={settings.pointControl} onChange={next => update('pointControl', next)} />
 
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Energy history</h3>
               <div className="ds-field">
@@ -1468,6 +1468,14 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   onChange={meters => update('finMeters', meters)}
                 />
               </MappingSection>
+            </div>
+          )}
+
+          {activeTab === 'control' && (
+            <div className="ds-pane">
+              <PointApprovals projectId={currentProject.projectId} finProject={currentProject.apiSettings?.finProjectName?.trim() || ''}
+                directMode={currentProject.apiSettings?.finDirectMode === true} />
+              <PointControlEditor value={settings.pointControl} onChange={next => update('pointControl', next)} />
             </div>
           )}
 

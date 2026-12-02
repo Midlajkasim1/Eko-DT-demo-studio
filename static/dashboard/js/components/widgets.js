@@ -1927,7 +1927,8 @@ window.EKO_C = (function(){
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
-    const ctl = medicalCard ? r.points?.some(p => p.control) : window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
+    const controlPoints = (r.points || []).filter(p => p.control);
+    const ctl = controlPoints.length > 0 || (!medicalCard && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
     if(tab === 'control' && !ctl) tab = 'alarms';
@@ -2091,7 +2092,7 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      body = medicalCard ? rows(r.points.filter(p => p.control).map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
+      body = controlPoints.length ? rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
         : window.EKO_CTL.controlTab(E, r);
     }
     if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {

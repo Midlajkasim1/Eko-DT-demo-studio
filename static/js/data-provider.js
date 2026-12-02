@@ -150,7 +150,17 @@
     getStatus() { return this.fin ? this.fin.status() : Promise.resolve({ connected: false }); }
     getLiveValues() { return this.fin ? this.fin.live() : this._miss(); }
     getPowerHistory() { return this.fin ? this.fin.powerHistory() : this._miss(); }
-    getEquipment() { return this.fin ? this.fin.equipment() : this._miss(); }
+    async getEquipment() {
+      const data = await (this.fin ? this.fin.equipment() : this._miss());
+      if (!Array.isArray(data?.equipment)) return data;
+      return {
+        ...data,
+        equipment: data.equipment.map(eq => ({
+          ...eq,
+          points: (eq.points || []).map(point => ({ ...point, control: null })),
+        })),
+      };
+    }
     getAlarms() { return this.fin ? this.fin.alarms() : this._miss(); }
     getDocuments() { return this.fin ? this.fin.documents() : this._miss(); }
     getWorkOrders() { return this.fin ? this.fin.workorders() : this._miss(); }

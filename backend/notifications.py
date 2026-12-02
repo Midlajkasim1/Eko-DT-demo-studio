@@ -196,6 +196,15 @@ MIGRATIONS = [
                  count(dismissed_at) AS dismissed
           FROM notification_recipients WHERE substr(user_id, 1, 9) = '#project:' GROUP BY user_id) s;
     """),
+    (5, """
+    CREATE TABLE point_control_approval_sets (
+      fin_server TEXT NOT NULL,
+      site_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      approvals_json TEXT NOT NULL,
+      PRIMARY KEY (fin_server, site_id, project_id)
+    );
+    """),
 ]
 
 
@@ -723,6 +732,44 @@ class Store:
         _check_ids(user_id, site_id)
         rows = self._read("SELECT eko_role FROM eko_role_mapping WHERE site_id = ? AND user_id = ?", [site_id, user_id])
         return rows[0]["eko_role"] if rows else None
+
+    def point_control_approvals(self, scope: tuple[str, str, str]) -> Optional[dict]:
+        """An empty saved list revokes the legacy defaults for this project."""
+        rows = self._read(
+            "SELECT approvals_json FROM point_control_approval_sets"
+            " WHERE fin_server = ? AND site_id = ? AND project_id = ?", list(scope)
+        )
+        return json.loads(rows[0]["approvals_json"]) if rows else None
+
+    def save_point_control_approval(self, scope: tuple[str, str, str], actor: str, point_id: str,
+                                    approval: Optional[dict], legacy: dict) -> None:
+        """Change one approval and record its actor in the same transaction."""
+        _, site, project = scope
+        _check_ids(actor, site)
+        with self._write():
+            saved = self.point_control_approvals(scope)
+            approvals = dict(legacy if saved is None else saved)
+            previous = approvals.get(point_id)
+            if approval == previous:
+                return
+            if approval is None:
+                approvals.pop(point_id, None)
+            else:
+                approvals[point_id] = approval
+            self.db.execute(
+                "INSERT INTO point_control_approval_sets VALUES (?, ?, ?, ?)"
+                " ON CONFLICT (fin_server, site_id, project_id)"
+                " DO UPDATE SET approvals_json = excluded.approvals_json",
+                (*scope, json.dumps(approvals)),
+            )
+            self.db.execute(
+                "INSERT INTO notification_audit_log"
+                " (id, site_id, actor_id, action, target_type, target_id, occurred_at, details_json)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, site, actor, "control.approved" if approval else "control.revoked",
+                 "point", point_id, utc_iso(datetime.now(timezone.utc)),
+                 json.dumps({"project_id": project, "previous": previous, "approval": approval})),
+            )
 
     def wants(self, user_id: str, site_id: str, type_: str, default: bool) -> bool:
         """Whether this user wants notifications of this type on this site: master off overrides
