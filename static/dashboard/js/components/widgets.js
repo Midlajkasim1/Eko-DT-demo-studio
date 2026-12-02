@@ -671,9 +671,16 @@ window.EKO_C = (function(){
     const status = value == null ? E.t('apNoHist')
       : E.t('energyHistoryCoverage', { n: reading.hours, total: reading.expected });
     return `<section class="alcard"${kpiAttrs('energy.history')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('energyHistoryTitle'))}</span></div>
-      ${medicalTimeControls(E)}<div class="optcells">
+      <div class="optcells">
         <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>
         <span class="tCap">${esc(status)}</span></div></section>`;
+  }
+  /* the time filter of the Energy page in a bar at the bottom of the model, as the Heat map's and the reference's time bar
+     (WP-MED-11), not at the top of the side panel; the panel card keeps the reading for the range picked here */
+  function medicalEnergyBar(E){
+    const reading = window.EKO_HEAT?.energy(), value = reading?.kwh;
+    return `<div class="heatbar mzglass ekEnergyBar"><span class="tCap">${esc(E.t('energyHistoryTitle'))}</span>
+      <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>${medicalTimeControls(E)}</div>`;
   }
 
   /* Energy landing module panel: optimization cards. */
@@ -2184,7 +2191,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, medicalEnergyBar, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();
