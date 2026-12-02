@@ -2048,7 +2048,7 @@ window.EKO_C = (function(){
           const rec = arL ? a.recAr || a.recEn : a.recEn;
           /* A11: FIN's fault rule text ("... - Possible Faults: ... Recommendation: ...") as its possible causes and numbered steps;
              the text itself moves under the technical detail. Other alarms show as before. */
-          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub) || window.EKO_ALUI.finAdvice(rec) : null;
+          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub, rec) || window.EKO_ALUI.finAdvice(rec) : null;
           const techCode = arL ? a.techAr || a.techEn : a.techEn;
           return window.EKO_TABSUI.alarmTab({
             lang: E.lang, alarms: [medicalAlarm(E, a)],

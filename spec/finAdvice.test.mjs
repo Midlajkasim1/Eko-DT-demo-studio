@@ -38,3 +38,9 @@ test('on the Alarm tab: numbered steps, the causes folded with their count and "
   assert.match(h, /Show technical detail<\/summary><div class="tMono">Cooling_Performance_Not_Meeting_Setpoint - Possible Faults/)
   assert.doesNotMatch(h, /ruled out|Ruled out|Possible<\/span>/, 'no verdict is claimed without a check')
 })
+
+test('a rule text with Possible Faults but no Recommendation: the causes from it, the steps from the alarm\'s own recommendation', () => {
+  const a = A.finAdvice('Overcooling - Possible Faults: Incorrect cooling control/PID tuning, Zone temperature sensor issue, Manual override', 'Recommendation: Verify temperature and setpoint, Check for manual overrides')
+  assert.deepEqual(plain(a), { condition: 'Overcooling', causes: ['Incorrect cooling control/PID tuning', 'Zone temperature sensor issue', 'Manual override'], steps: ['Verify temperature and setpoint', 'Check for manual overrides'] })
+  assert.deepEqual(plain(A.finAdvice('Overcooling - Possible Faults: a, b')).steps, [], 'no recommendation anywhere: causes only')
+})
