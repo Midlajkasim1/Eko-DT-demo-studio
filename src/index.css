@@ -781,13 +781,12 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
   background: #E9EDF3;
 }
 
-/* Studio only, stacked (window <= 1023px): the Studio's toolbar sits at the bottom centre, over the dashboard's bottom
-   module tabs, so their middle buttons could not be clicked. The dashboard ends above the toolbar instead (its sheet and
-   full-screen model are position:fixed and unaffected). No toolbar (the exported viewer, or hidden), no reserve. */
-@media (max-width: 1023px) {
-  .viewer-canvas-wrapper:has(> .viewer-toolbar) > .dashboard-overlay-container {
-    bottom: 76px;
-  }
+/* Studio only, at every width: the Studio's toolbar sits at the bottom centre. Over a stacked layout it covered the module
+   tabs; on the desktop it covered the dashboard's 3D toolbar and the Energy / Heat map time bar above it. The dashboard ends
+   above the toolbar instead (its sheet and full-screen model are position:fixed and unaffected). No toolbar (the exported
+   viewer, or hidden), no reserve. */
+.viewer-canvas-wrapper:has(> .viewer-toolbar):not(:has(.dashboard-native-container :is(.regrail, .regmodelwrap))) > .dashboard-overlay-container {
+  bottom: 76px;   /* not on the Asset Register, where the toolbar steps aside (below) */
 }
 
 /* The Asset Register has no model under the Studio's toolbar (its model strip has its own tools), so the toolbar steps aside
