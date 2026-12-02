@@ -7,7 +7,7 @@ import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import { useAppStore } from '@/store/useAppStore'
 import type { RenderSettings } from '@/constants/renderSettings'
 import { useModelStore } from '@/store/useModelStore'
-import { defaultClip, defaultType, elementLabel, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
+import { defaultClip, defaultType, elementLabel, finRecordRef, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
 import { listModelElements } from '@/lib/modelElements'
 import type { AssetLink } from '@/types'
 import { frameModelFromAbove, resetCameraToHome, tiltIfVertical } from '@/lib/cameraUtils'
@@ -131,6 +131,10 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       return linkIdx
     }
     const linkFor = (assetId?: string | null) => (assetId ? links().byFold.get(fold(assetId)) : undefined)
+    const equipmentLink = (id: string, ref: string) => {
+      const linked = (ref && links().list.find(item => item.kind !== 'cctv' && finRecordRef(item.finId) === ref)) || linkFor(id)
+      return linked?.kind !== 'cctv' ? linked : undefined
+    }
 
     // The loaded model's CCTV elements and every equipment element's storey, read once per set of files
     type CameraScan = { sig: string; cams: { guid: string; name: string; storey: string }[]; storeyOf: Map<string, string> }
@@ -3104,10 +3108,20 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       setDashboardOpen,
       bimIdFor,
       linkedEquipment: (id: string, finId?: string) => {
-        const ref = (value?: string) => String(value || '').trim().split(/\s+/)[0].replace(/^@/, '')
-        const lookup = ref(finId)
-        const linked = (lookup && links().list.find(item => item.kind !== 'cctv' && ref(item.finId) === lookup)) || linkFor(id)
-        return linked && linked.kind !== 'cctv' ? { id: linked.equip, guid: linked.guid } : null
+        const linked = equipmentLink(id, finRecordRef(finId))
+        return linked ? { id: linked.equip, guid: linked.guid } : null
+      },
+      servedRooms: (id: string, finId?: string) => {
+        const ref = finRecordRef(finId)
+        const linked = equipmentLink(id, ref)
+        const savedRef = finRecordRef(linked?.finId)
+        if (!linked?.servedRoomGuids?.length || (ref && savedRef && ref !== savedRef)) return []
+        const spaces = indexSpaceLinks(useProjectStore.getState().currentProject?.assetLinks)
+        const byGuid = new Map(spaces.map(room => [room.guid, room]))
+        return linked.servedRoomGuids.flatMap(guid => {
+          const room = byGuid.get(guid)
+          return room ? [room.level ? `${room.name} · ${room.level}` : room.name] : []
+        })
       },
       inModel,
       cameraSetup,

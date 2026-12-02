@@ -282,6 +282,8 @@ export interface AssetLink {
   kind?: 'equip' | 'space' | 'cctv'
   /** IFC GlobalId of the saved space a CCTV camera is in */
   room?: string
+  /** IFC GlobalIds of the saved spaces this equipment serves */
+  servedRoomGuids?: string[]
   /** Storey of a space */
   level?: string
   /** A camera's demo clip (V1–V7) or 'none'; absent: the clip in order */

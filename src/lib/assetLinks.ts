@@ -11,6 +11,7 @@ export const isGuid = (id: unknown): id is string => typeof id === 'string' && /
 
 /** FIN names differ from the dashboard's asset ids by the ast- prefix, spaces and dashes ("FCU ANC09 GF 02") */
 export const foldName = (id: string) => (id.startsWith('ast-') ? id.substring(4) : id).toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const finRecordRef = (value?: string) => String(value ?? '').trim().split(/\s+/)[0].replace(/^@/, '')
 
 export interface LinkIndex {
   list: AssetLink[]
@@ -283,7 +284,7 @@ function csvCells(line: string): string[] {
   return cells.map(c => c.trim())
 }
 
-const CSV_COLUMNS = ['equip', 'guid', 'type', 'finId', 'element', 'kind', 'room', 'level', 'clip', 'view'] as const
+const CSV_COLUMNS = ['equip', 'guid', 'type', 'finId', 'element', 'kind', 'room', 'level', 'clip', 'view', 'servedRoomGuids'] as const
 
 /** Six numbers: camera position, then the point it looks at. */
 export function poseOf(text: string): { position: [number, number, number]; target: [number, number, number] } | undefined {
@@ -316,6 +317,14 @@ function linkFrom(rec: Record<string, unknown>, nameWords: boolean): AssetLink |
   if (rec.element) link.element = String(rec.element).trim()
   if (kind === 'cctv' && isGuid(String(rec.room ?? '').trim())) link.room = String(rec.room).trim()
   if (kind === 'space' && rec.level) link.level = String(rec.level).trim()
+  if (!kind && rec.servedRoomGuids != null) {
+    const input = rec.servedRoomGuids
+    const items = typeof input === 'string' ? input.trim().split(/\s+/).filter(Boolean) : input
+    if (!Array.isArray(items)) return `"${equip}" has an invalid served rooms list`
+    const guids = items.map(finGuid)
+    if (!guids.every(isGuid)) return `"${equip}" has an invalid served room GlobalId`
+    link.servedRoomGuids = [...new Set(guids)]
+  }
   const clip = String(rec.clip ?? '').trim()
   if (kind === 'cctv' && isClipName(clip)) link.clip = clip
   const view = kind === 'cctv' ? poseOf(String(rec.view ?? '')) : undefined
@@ -400,9 +409,16 @@ export function mergeLinks(current: AssetLink[], incoming: AssetLink[]): { links
       spaces.set(link.guid, link)
     } else {
       const key = foldName(link.equip)
-      if (equip.has(key)) replaced++
+      const previous = equip.get(key)
+      if (previous) replaced++
       else added++
-      equip.set(key, link)
+      const previousRef = finRecordRef(previous?.finId)
+      const nextRef = finRecordRef(link.finId)
+      const keepRooms = link.kind !== 'cctv' && previous?.kind !== 'cctv' && previous?.servedRoomGuids
+        && link.servedRoomGuids === undefined && (!previousRef || !nextRef || previousRef === nextRef)
+      equip.set(key, keepRooms
+        ? { ...link, finId: link.finId || previous.finId, servedRoomGuids: previous.servedRoomGuids }
+        : link)
     }
   }
   return { links: [...equip.values(), ...spaces.values()], added, replaced }
@@ -410,6 +426,10 @@ export function mergeLinks(current: AssetLink[], incoming: AssetLink[]): { links
 
 export function linksToCsv(links: AssetLink[]): string {
   const cell = (v: string | undefined) => (/[",\n]/.test(v ?? '') ? `"${(v ?? '').replace(/"/g, '""')}"` : v ?? '')
-  const value = (l: AssetLink, c: typeof CSV_COLUMNS[number]) => c === 'view' ? poseText(l.view) : l[c]
+  const value = (l: AssetLink, c: typeof CSV_COLUMNS[number]) => {
+    if (c === 'view') return poseText(l.view)
+    if (c === 'servedRoomGuids') return l.servedRoomGuids?.join(' ')
+    return l[c]
+  }
   return [CSV_COLUMNS.join(','), ...links.map(l => CSV_COLUMNS.map(c => cell(value(l, c))).join(','))].join('\n') + '\n'
 }

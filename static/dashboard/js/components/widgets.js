@@ -2099,7 +2099,10 @@ window.EKO_C = (function(){
       const doc = d => d && { name: arL ? d.tAr || d.tEn : d.tEn, url: d.url };
       body = window.EKO_TABSUI.docsTab({
         lang: E.lang,
-        asset: { tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm) },
+        asset: {
+          tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm),
+          serves: window.EKO_HOST_ENGINE?.servedRooms?.(id, r.finId || selectedAlarm?.sourceId),
+        },
         docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
       });
     }

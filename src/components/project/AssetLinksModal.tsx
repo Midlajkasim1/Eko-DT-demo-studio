@@ -17,6 +17,7 @@ import {
   defaultType,
   elementLabel,
   finGuid,
+  finRecordRef,
   foldName,
   isCctv,
   isGuid,
@@ -95,7 +96,7 @@ function newLink(eq: LinkEquipment, guid: string, nameWords: boolean, el?: Model
 const HINTS: Record<Mode, string> = {
   equip: 'Link each FIN equipment to its element in the model, or add one by name and GlobalId. A link keeps the IFC GlobalId, so it carries over to a revised model.',
   cctv: 'Link each FIN camera to its element in the model, or add a camera by name and GlobalId, then set the room it is in. Frame the model as that camera should see the building, then Save this view. Locate in 3D opens that picture. FIN’s bimId is suggested first. Rooms come from the Spaces tab.',
-  space: 'Rooms for the heatmap, grouped by level. The name is what the heat map shows; the model name stays under it. Choose a FIN sensor, a piece of equipment, or a KPI point for energy, or type a name such as IS-01. Rooms with no sensor of their own share the sample sensors.',
+  space: 'Rooms for the heatmap, grouped by level. Choose a FIN sensor, equipment, or an energy KPI for readings in that room. The model name stays below the link name.',
 }
 
 export function AssetLinksModal({ visible, onClose, engineRef }: AssetLinksModalProps) {
@@ -166,6 +167,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [pickerQuery, setPickerQuery] = useState('')
   const [pickerAll, setPickerAll] = useState(false)
+  const [roomsFor, setRoomsFor] = useState<string | null>(null)
   const [finFor, setFinFor] = useState<string | null>(null)
   const [finQuery, setFinQuery] = useState('')
   const [finKind, setFinKind] = useState<'all' | 'sensor' | 'equip' | 'kpi'>('all')
@@ -189,6 +191,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (pickerFor) setPickerFor(null)
+      else if (roomsFor) setRoomsFor(null)
       else if (finFor) setFinFor(null)
       else if (exportOpen) setExportOpen(false)
       else if (dirty) setConfirmClose(true)
@@ -196,7 +199,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dirty, confirmClose, onClose, pickerFor, finFor, exportOpen])
+  }, [dirty, confirmClose, onClose, pickerFor, roomsFor, finFor, exportOpen])
 
   useEffect(() => {
     if (!exportOpen) return
@@ -399,6 +402,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setLevel(ALL_LEVELS)
     setCollapsed(new Set())
     setPickerFor(null)
+    setRoomsFor(null)
     setFinFor(null)
     setNotice(null)
     setError(null)
@@ -613,6 +617,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const el = byGuid.get(guid)
     const finId = row.eq?.finId ?? row.link?.finId
     const cctv = isCctvRow(row)
+    const sameRecord = !row.link?.finId || finRecordRef(row.link.finId) === finRecordRef(finId)
     const next: AssetLink = {
       equip: name,
       guid,
@@ -623,6 +628,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
       ...(cctv && row.link?.room && row.link.guid === guid ? { room: row.link.room } : {}),
       ...(cctv && row.link?.clip ? { clip: row.link.clip } : {}),
       ...(cctv && row.link?.view ? { view: row.link.view } : {}),
+      ...(!cctv && sameRecord && row.link?.servedRoomGuids ? { servedRoomGuids: row.link.servedRoomGuids } : {}),
     }
     setLinks(prev => [...prev.filter(l => l.kind === 'space' || (l !== row.link && foldName(l.equip) !== row.key)), next])
     forget(row.key)
@@ -636,9 +642,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const unlink = (row: Row) => {
     declinedRef.current.add(row.key)
     forget(row.key)
+    if (roomsFor === row.key) setRoomsFor(null)
     setLinks(prev => prev.filter(l => l !== row.link))
   }
   const openPicker = (row: Row) => {
+    setRoomsFor(null)
     setPickerFor(pickerFor === row.key ? null : row.key)
     setPickerQuery(finGuid(row.eq?.bimId) ?? '')
     setPickerAll(false)
@@ -681,6 +689,13 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     if (isGuid(t)) return t
     const hits = spaceLinks.filter(l => l.equip === t)
     return hits.length === 1 ? hits[0].guid : null
+  }
+
+  const setServedRooms = (row: Row, servedRoomGuids: string[]) => {
+    setLinks(prev => prev.map(link => link === row.link
+      ? { ...link, ...(row.eq?.finId && !link.finId ? { finId: row.eq.finId } : {}), servedRoomGuids }
+      : link))
+    setPicks(prev => ({ ...prev, [`room:${row.key}`]: '' }))
   }
 
   const findRooms = async () => {
@@ -1054,6 +1069,42 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     )
   }
 
+  const renderServedRooms = (row: Row, roomGuid: string | null) => {
+    const guids = row.link?.servedRoomGuids ?? []
+    const canAdd = roomGuid && roomsByGuid.has(roomGuid) && !guids.includes(roomGuid)
+    return (
+      <div className="al-picker">
+        <div className="al-picker-head">
+          <strong>Rooms served</strong>
+          {spaceLinks.length > 0 ? (
+            <>
+              <input autoFocus className="al-search" list="al-rooms" aria-label="Room to add"
+                placeholder="Room name or GlobalId" value={roomPick(row)}
+                onChange={e => setPicks(prev => ({ ...prev, [`room:${row.key}`]: e.target.value }))} />
+              <button className="ds-btn ds-btn-secondary al-small" disabled={!canAdd}
+                onClick={() => canAdd && setServedRooms(row, [...guids, roomGuid])}>Add room</button>
+            </>
+          ) : <span className="al-sub">Add rooms in Spaces first</span>}
+        </div>
+        {guids.length > 0 ? (
+          <ul>
+            {guids.map(guid => {
+              const room = roomsByGuid.get(guid)
+              const name = room?.equip ?? guid
+              return (
+                <li key={guid}>
+                  <span>{name}{room?.level ? ` · ${room.level}` : ''}</span>{' '}
+                  <button className="ds-btn ds-btn-secondary al-small" aria-label={`Remove room ${name}`}
+                    onClick={() => setServedRooms(row, guids.filter(item => item !== guid))}>Remove</button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : <span className="al-sub">No rooms assigned</span>}
+      </div>
+    )
+  }
+
   const renderLinkRow = (row: Row) => {
     const st = statuses.get(row)!
     const sugg = suggestions.get(row.key) ?? []
@@ -1061,6 +1112,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const shared = row.link ? (linkedBy.get(row.link.guid) ?? []).filter(n => n !== row.link?.equip) : []
     const linkedEl = row.link ? byGuid.get(row.link.guid) : undefined
     const picking = pickerFor === row.key
+    const editingRooms = mode === 'equip' && !!row.link && roomsFor === row.key
     return (
       <Fragment key={`${row.key}:${row.link?.guid ?? ''}`}>
         <tr className={picking ? 'al-row-picking' : undefined}>
@@ -1158,6 +1210,12 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
             )}
           </td>
           <td className="al-row-actions">
+            {mode === 'equip' && row.link && (
+              <button className="ds-btn ds-btn-secondary al-small" aria-expanded={editingRooms} onClick={() => {
+                setPickerFor(null)
+                setRoomsFor(editingRooms ? null : row.key)
+              }}>Rooms served{row.link.servedRoomGuids?.length ? ` (${row.link.servedRoomGuids.length})` : ''}</button>
+            )}
             {mode === 'cctv' && row.link?.room && (
               <button className="ds-btn ds-btn-secondary al-small" onClick={() => setRoom(row, null)}>Clear room</button>
             )}
@@ -1167,6 +1225,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         {picking && (
           <tr className="al-picker-row">
             <td colSpan={mode === 'cctv' ? 8 : 5}>{renderPicker(row)}</td>
+          </tr>
+        )}
+        {editingRooms && (
+          <tr className="al-picker-row">
+            <td colSpan={5}>{renderServedRooms(row, roomGuid)}</td>
           </tr>
         )}
       </Fragment>
@@ -1615,9 +1678,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 </table>
               )}
 
-              {mode === 'cctv' && (
+              {mode !== 'space' && (
                 <datalist id="al-rooms">
-                  {spaceLinks.map(l => <option key={l.guid} value={l.guid} label={l.equip} />)}
+                  {spaceLinks.map(l => <option key={l.guid} value={l.guid} label={l.level ? `${l.equip} · ${l.level}` : l.equip} />)}
                 </datalist>
               )}
               {mode === 'space' && (
