@@ -82,7 +82,8 @@ test('Done names a layout of your own (the role default is never overwritten); i
     let page = await consumption({ ctx })
     await cv(page, 'edit'); await cv(page, 'remove', 'prev'); await cv(page, 'done')
     assert.match(await page.textContent('#cvdlg'), /role default for operator is fixed/)
-    await page.fill('#cvdlgin', 'Without previous month'); await page.keyboard.press('Enter')
+    // a real mouse click, as a person: the dashboard layer lets clicks through to the model, the dialog must take them back
+    await page.click('#cvdlgin'); await page.keyboard.press('Control+A'); await page.keyboard.type('Without previous month'); await page.keyboard.press('Enter')
     await page.waitForFunction(() => !window.EKO_CANVAS.state().edit)
     await page.close()
     page = await consumption({ ctx })

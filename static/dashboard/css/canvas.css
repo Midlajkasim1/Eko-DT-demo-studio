@@ -337,3 +337,6 @@ body:has(#cvsheet) .cvask{ background:rgba(0,0,0,.66) }   /* K38c review #15: ov
 .dashboard-native-container .ewrrow .ewrrank{ font-size:var(--txCapSz); font-weight:500; color:var(--t2); min-width:64px }
 .dashboard-native-container .ewrrow .ewrchip.ewrplain{ background:var(--s3); color:var(--t1); border:1px solid var(--bd2); text-shadow:none }
 .dashboard-native-container .ewrbar span{ background:var(--acc) }
+/* Studio: the dashboard layer lets clicks through to the 3D model (pointer-events:none); the canvas's floating parts take them back,
+   as the popup does, or a click on the name field lands on the widget behind it */
+.dashboard-native-container :is(.cvask, .cvsheet, .cvdrawer, .cvmenu){ pointer-events:auto }
