@@ -83,3 +83,9 @@ test('Documents tab: Asset details first; Serves one room per line, "(assumed)" 
   const ph = T.docsTab({ phone: true, asset: { tag: 'X' } })
   assert.match(ph, /Show missing \(3\)<\/summary>/)
 })
+
+test('an alarm that carries no advice has no empty "What to do" heading; a life-safety alarm keeps its two rows', () => {
+  const none = T.alarmTab({ alarms: [{ id: '1', sev: 'high', plainEn: 'Zone temperature sensor fault' }], guide: null })
+  assert.doesNotMatch(none, /What to do/); assert.match(none, /Zone temperature sensor fault/)
+  assert.match(T.alarmTab({ alarms: [{ id: '2', sev: 'critical', noShelve: true }] }), /What to do/)
+})

@@ -84,7 +84,7 @@
     }).join('')) : '';
     var tech = o.tech && (o.tech.code || (o.tech.points || []).length) ? '<details class="ekFold ekTech"><summary>' + esc(w(lang, 'tech')) + '</summary><div class="tMono">' +
       [o.tech.code].concat(o.tech.points || []).filter(Boolean).map(esc).join('<br>') + '</div></details>' : '';
-    return '<div class="ekTab ekTabAlarm"><div class="ekBoxes">' + boxes + '</div>' + sec(lang, 'todo', todo) + causes + readings + tech + '</div>';
+    return '<div class="ekTab ekTabAlarm"><div class="ekBoxes">' + boxes + '</div>' + (todo ? sec(lang, 'todo', todo) : '') + causes + readings + tech + '</div>';
   }
 
   /* ---- CORE-06D: the Activity tab ---- */
