@@ -1383,7 +1383,8 @@ window.EKO_C = (function(){
   /* A live parameter row. A point the backend's point control lets the dashboard change opens the point editor. */
   function liveRow(E, name, shown, point) {
     const ctl = point && point.control;
-    if (!ctl || !point.id) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
+    /* the Medical card controls from its Control tab (owner, 26 Nov: Control is a separate tab), so its readings are read only */
+    if (!ctl || !point.id || E.medicalLiveUi) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
     const tip = E.t(ctl.role === 'setpoint' ? 'pcEditSetpointTip' : 'pcEditStatusTip');
     return `<div class="aprow apctlrow"><dt>${esc(name)}</dt><dd><button type="button" class="apctlval tipU" data-act="pointEditOpen" data-pt="${esc(point.id)}" data-tip="${esc(tip)}" aria-label="${esc(tip + ': ' + name)}">`
       + `${ctl.manual ? `<span class="apctlman">${esc(E.t('pcManual'))}</span>` : ''}<span>${esc(shown)}</span>${icon('pencil', 13)}</button></dd></div>`;
@@ -2091,7 +2092,9 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      body = medicalCard ? rows(r.points.filter(p => p.control).map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
+      /* the controller card (js/ui/control-ui.js) on the points B's point_control policy matched by keyword */
+      body = medicalCard && window.EKO_CTLUI ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: r.points, name: p => trP(p.navName), lang: E.lang })
+        : medicalCard ? rows(r.points.filter(p => p.control).map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
         : window.EKO_CTL.controlTab(E, r);
     }
     if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {

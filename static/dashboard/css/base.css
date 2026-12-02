@@ -394,3 +394,22 @@
 .dashboard-native-container[data-ui="v2"] .ekTime [data-keep="hmdates"] .rpfld{ flex-direction:row; align-items:center; gap:6px }
 /* CORE-09A: the card's last row clears the Ask EKO launcher (fixed, 16 px from the bottom, 40 px tall) */
 .dashboard-native-container[data-ui="v2"] #assetpanel .ekCardFoot{ padding-block-end:64px }
+/* the Control tab (js/ui/control-ui.js, reference K41a controller card): one block per point, the held changes in a bottom bar */
+.dashboard-native-container[data-ui="v2"] .ekCtl{ display:grid; gap:12px; padding:12px 14px 16px }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop{ display:grid; gap:2px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow{ display:grid; gap:6px; padding:10px 12px; border:1px solid var(--bd1); border-radius:8px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlHead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlName{ font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekCtlNum{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlVal{ min-width:5.5em; text-align:center; font-size:var(--txTitleSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSeg{ flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="warn"]{ color:var(--sevHighTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="ok"]{ color:var(--pos, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="bad"]{ color:var(--sevCritTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlState{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlBar, .dashboard-native-container[data-ui="v2"] .ekCtlAsk{ position:sticky; bottom:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 -4px 12px rgba(0,0,0,.08) }
+.dashboard-native-container[data-ui="v2"] .ekCtlAsk p{ margin:0; flex:1 1 100%; font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekCtlNone{ margin:0; color:var(--t2) }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtl :is(button, .seg){ min-height:44px; min-width:44px } }
