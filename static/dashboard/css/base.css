@@ -119,7 +119,8 @@
   .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="compact"] table.dg td{ height:30px }
   .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="comfortable"] table.dg td{ height:44px }
   .dashboard-native-container[data-ui="v2"] #vbar{ padding:4px; gap:6px }
-  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:36px; height:36px; min-width:36px }
+  /* the reference hides the labels below 1440 px; the Studio keeps them, so a button is as wide as its label (36 px at least) */
+  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:auto; height:36px; min-width:36px }
   .dashboard-native-container[data-ui="v2"] #vbar .vgrp{ gap:2px }
   .dashboard-native-container[data-ui="v2"] .scrubbar{ gap:8px }
 }
