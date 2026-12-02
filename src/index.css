@@ -2042,6 +2042,131 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   margin-bottom: 16px;
 }
 
+.ds-control-access,
+.ds-control-approval-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.ds-control-access {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.ds-control-access > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-access p,
+.ds-control-approval-tools p,
+.ds-control-description {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ds-control-access p {
+  margin: 4px 0 0;
+}
+
+.ds-control-approval-tools {
+  margin: 0 0 12px;
+}
+
+.ds-control-approval-tools p {
+  margin: 0;
+}
+
+.ds-control-policy {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ds-control-enable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ds-control-description {
+  margin: 8px 0 12px;
+}
+
+.ds-control-policy-options {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-control-policy-options:disabled {
+  opacity: .65;
+}
+
+.ds-control-policy-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.ds-control-policy-table th,
+.ds-control-policy-table td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-policy-table thead th {
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+
+.ds-control-policy-table th:first-child {
+  text-align: start;
+}
+
+.ds-control-policy input[type='checkbox'],
+.ds-control-roles input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+
+.ds-control-extra-names {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.ds-control-extra-names summary {
+  cursor: pointer;
+}
+
+.ds-control-name-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ds-control-name-fields .ds-field {
+  margin: 0;
+}
+
 .ds-field {
   margin-bottom: 16px;
   display: flex;
@@ -3219,6 +3344,10 @@ details > summary.fpm-gh { cursor: pointer; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.3fr);
   gap: 12px;
+}
+
+.ds-control-point-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(100px, .65fr);
 }
 
 .ds-setup-field {

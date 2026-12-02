@@ -81,7 +81,7 @@ def zinc_grid_ok(text: str) -> bool:
     return first.startswith("ver:") and not re.search(r"\berr\b", first)
 
 
-def parse_zinc_csv(text: str) -> list[dict]:
+def parse_zinc_csv(text: str, required_columns: tuple[str, ...] = ()) -> list[dict]:
     """Parse Zinc/CSV formatted response from FIN server into list of dicts."""
     if not text:
         return []
@@ -91,7 +91,11 @@ def parse_zinc_csv(text: str) -> list[dict]:
     # Find header line
     header_idx = -1
     for i, line in enumerate(lines):
-        if line.startswith('id,') or (',' in line and 'navName' in line) or (',' in line and 'message' in line):
+        if required_columns:
+            is_header = set(required_columns).issubset(column.strip() for column in line.split(','))
+        else:
+            is_header = line.startswith('id,') or (',' in line and ('navName' in line or 'message' in line))
+        if is_header:
             header_idx = i
             break
     if header_idx == -1:
@@ -603,6 +607,7 @@ class FinScramClient:
         self.auth_token: Optional[str] = None
         self.username = ""
         self.is_authenticated = False
+        self.is_superuser = False
         self.last_alarm_rows: list[dict] = []
         self.last_point_rows: list[dict] = []
         self.last_alarm_read_ok: Optional[bool] = None   # None until the first alarm read of this project
@@ -812,6 +817,19 @@ class FinScramClient:
         except Exception as e:
             print(f"[FIN] Probe error {url}: {e}")
             return None, None
+
+    async def check_superuser(self) -> None:
+        """Read the current account's role from FIN's host context."""
+        self.is_superuser = False
+        expr = 'secureEval(userCur().findAll((v, n) => n == "username" or n == "userRole"))'
+        try:
+            status, text = await asyncio.wait_for(self.get_probe("/api/sys/eval", {"expr": expr}), timeout=3)
+        except asyncio.TimeoutError:
+            return
+        if status == 200 and text and zinc_grid_ok(text):
+            rows = parse_zinc_csv(text, ("username", "userRole"))
+            if len(rows) == 1:
+                self.is_superuser = rows[0].get("username") == self.username and rows[0].get("userRole") == "su"
 
     def _resolve_endpoint(self, template: str) -> str:
         """Replace {project} placeholder in endpoint template."""
