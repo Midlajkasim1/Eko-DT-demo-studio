@@ -83,7 +83,7 @@ window.EKO_ADDONS = (function(){
   }
   /* the add-on key that gates a route, or null */
   function lockFor(E, module, sub){
-    const m = (E.nav.modules || []).find(x => x.id === module); if(!m) return null;
+    const m = (E.nav.modules || []).find(x => x.id === module); if(!m || m.tool) return null;
     if(m.locked) return m.teaser || m.id;
     const s = sub && (m.subs || []).find(x => x.id === sub); if(s && s.locked) return s.teaser || (m.id + '.' + s.id);
     return null;

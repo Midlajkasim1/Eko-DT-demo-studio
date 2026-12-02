@@ -3109,8 +3109,8 @@
     return typeof n === 'number' && isFinite(n);
   }
 
-  /* On unless this project saved sampleSpaces: false. Marsa has no space links, so this never fills its rooms. */
   function sampleSpacesOn() {
+    if (dashboard && realMode) return false;
     var h = window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.heatmap;
     return !h || h.sampleSpaces !== false;
   }
@@ -3302,9 +3302,7 @@
       z.bimIds.forEach(function (id) { if (id) usedGuid[id] = true; });
       if (sampleSpacesOn()) z.sample = true;
     });
-    /* Hospital check values. On unless sampleSpaces is saved false.
-       Marsa's SPACE_GUID rooms are built only when there are no space links, and this
-       returns before touching them. A live FIN number is never replaced. */
+    /* Demo and legacy sample readings only fill linked rooms with missing readings. */
     fillSampleReadings(zones, linkedSpaces);
     zones.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn, undefined, { numeric: true }); });
     zones.forEach(function (z) { ensureHistory(z.kwhId); });

@@ -21,7 +21,7 @@ interface DashboardModule {
 export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'overview', label: 'Overview', tier: 'core', subpages: [] },
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
-    availability: 'Available to eligible roles on projects with the simulation enabled.', subpages: [] },
+    availability: 'Appears in the sidebar in Medical Demo for the Executive and Facility Manager roles.', subpages: [] },
   { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'hvac', label: 'HVAC & Mechanical' },
     { id: 'electrical', label: 'Electrical' },
@@ -64,56 +64,70 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
     { id: 'nurse', label: 'Nurse Call' },
     { id: 'health', label: 'Security Health' },
   ] },
-  { id: 'reports', label: 'Reports', tier: 'add-on', tool: true, subpages: [] },
-  { id: 'notifications', label: 'Notifications', tier: 'add-on', tool: true, subpages: [] },
+  { id: 'reports', label: 'Reports', tier: 'add-on', tool: true,
+    availability: 'Available from the top bar. Enable the sidebar shortcut here.', subpages: [] },
+  { id: 'notifications', label: 'Notifications', tier: 'add-on', tool: true,
+    availability: 'Available from the top bar. Enable the sidebar shortcut here.', subpages: [] },
 ]
 
-interface DashboardKpiGroup {
+type DashboardKpiProfile = 'standard' | 'adnoc' | 'medicalLive' | 'medicalDemo'
+
+export interface DashboardKpiAvailability {
+  profiles?: readonly DashboardKpiProfile[]
+  mode?: 'live' | 'demo'
+}
+
+interface DashboardKpiCard extends DashboardKpiAvailability {
+  id: string
+  label: string
+  availability?: string
+}
+
+interface DashboardKpiGroup extends DashboardKpiAvailability {
   module: DashboardModuleId
   label: string
-  profile?: 'adnoc' | 'standard' | 'medical'
-  cards: readonly { id: string; label: string }[]
+  cards: readonly DashboardKpiCard[]
 }
 
 export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
   { module: 'overview', label: 'Site Summary', cards: [
     { id: 'overview.energy', label: "Energy Today" },
-    { id: 'overview.facility', label: "Facility Load" },
+    { id: 'overview.facility', label: "Facility Load", profiles: ['medicalLive', 'medicalDemo'] },
     { id: 'overview.water', label: "Water Today" },
-    { id: 'overview.gas', label: "Gas Today" },
-    { id: 'overview.comfort', label: "Comfort Energy Index" },
-    { id: 'overview.iaq', label: "IAQ Index" },
+    { id: 'overview.gas', label: "Gas Today", profiles: ['standard'] },
+    { id: 'overview.comfort', label: "Comfort Energy Index", profiles: ['standard', 'adnoc'] },
+    { id: 'overview.iaq', label: "IAQ Index", profiles: ['standard', 'medicalLive', 'medicalDemo'] },
   ] },
   { module: 'energy', label: 'Energy Summary', cards: [
     { id: 'energy.performance', label: "Energy Performance" },
     { id: 'energy.overnight', label: "Overnight Load Deviation" },
-    { id: 'energy.hvacShare', label: "HVAC Share of Load" },
-    { id: 'energy.enDev', label: "Energy Deviation" },
+    { id: 'energy.hvacShare', label: "HVAC Share of Load", profiles: ['medicalDemo'] },
+    { id: 'energy.enDev', label: "Energy Deviation", profiles: ['standard', 'adnoc', 'medicalLive'] },
     { id: 'energy.loadFactor', label: "Load Factor" },
-    { id: 'energy.meters', label: "Energy Meters" },
+    { id: 'energy.meters', label: "Energy Meters", availability: 'Shown when the project has energy meters.' },
   ] },
-  { module: 'energy', label: 'Historical Energy', profile: 'medical', cards: [
+  { module: 'energy', label: 'Historical Energy', profiles: ['medicalLive'], cards: [
     { id: 'energy.history', label: 'Energy History' },
   ] },
-  { module: 'energy', label: 'Energy Waste', profile: 'standard', cards: [
-    { id: 'waste.staging', label: "Chiller Staging" },
-    { id: 'waste.fight', label: "CRAH Units Fighting" },
-    { id: 'waste.overnight', label: "Overnight / Idle Load" },
-    { id: 'waste.epr', label: "HVAC / Epr" },
+  { module: 'energy', label: 'Energy Waste', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [
+    { id: 'waste.staging', label: "Chiller Staging", profiles: ['medicalDemo'] },
+    { id: 'waste.fight', label: "CRAH Units Fighting", profiles: ['medicalDemo'] },
+    { id: 'waste.overnight', label: "Overnight / Idle Load", profiles: ['standard', 'medicalLive'] },
+    { id: 'waste.epr', label: "HVAC / EPR", profiles: ['standard', 'medicalLive'] },
     { id: 'waste.pf', label: "Power Factor" },
-    { id: 'waste.imbalance', label: "Load Imbalance" },
+    { id: 'waste.imbalance', label: "Load Imbalance", profiles: ['standard', 'medicalLive'] },
   ] },
-  { module: 'energy', label: 'Energy Waste Totals', profile: 'standard', cards: [
+  { module: 'energy', label: 'Energy Waste Totals', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [
     { id: 'waste.totalEnergy', label: 'Total Energy Waste' },
     { id: 'waste.totalCost', label: 'Total Cost Impact' },
   ] },
-  { module: 'energy', label: 'Energy Saving', profile: 'adnoc', cards: [
+  { module: 'energy', label: 'Energy Saving', profiles: ['adnoc'], cards: [
     { id: 'saving.overnight', label: 'Idle Load Energy Saving' },
     { id: 'saving.epr', label: 'HVAC Energy Saving' },
     { id: 'saving.pf', label: 'Power Factor Energy Saving' },
     { id: 'saving.imbalance', label: 'Load Imbalance Energy Saving' },
   ] },
-  { module: 'energy', label: 'Energy Saving Totals', profile: 'adnoc', cards: [
+  { module: 'energy', label: 'Energy Saving Totals', profiles: ['adnoc'], cards: [
     { id: 'saving.totalEnergy', label: 'Total Energy Saving' },
     { id: 'saving.totalCost', label: 'Total Cost Impact' },
   ] },
@@ -124,27 +138,27 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'pwCarbon', label: "Carbon Emission" },
     { id: 'pwPeak', label: "Peak Demand" },
   ] },
-  { module: 'energy', label: 'System Benchmark', cards: [
-    { id: 'benchIntensity', label: "Site Intensity Today" },
-    { id: 'benchHighest', label: "Highest System" },
-    { id: 'benchInBand', label: "In Band" },
-    { id: 'ep.bn.k.actual', label: "Actual, Month To Date" },
-    { id: 'ep.bn.k.gap', label: "Gap Against Design" },
-    { id: 'ep.bn.k.over', label: "Systems Over Design" },
-    { id: 'ep.bn.k.eui', label: "Building Eui" },
+  { module: 'energy', label: 'System Benchmark', mode: 'demo', cards: [
+    { id: 'benchIntensity', label: "Site Intensity Today", profiles: ['standard', 'adnoc'] },
+    { id: 'benchHighest', label: "Highest System", profiles: ['standard', 'adnoc'] },
+    { id: 'benchInBand', label: "In Band", profiles: ['standard', 'adnoc'] },
+    { id: 'ep.bn.k.actual', label: "Actual, Month To Date", profiles: ['medicalDemo'] },
+    { id: 'ep.bn.k.gap', label: "Gap Against Design", profiles: ['medicalDemo'] },
+    { id: 'ep.bn.k.over', label: "Systems Over Design", profiles: ['medicalDemo'] },
+    { id: 'ep.bn.k.eui', label: "Building EUI", profiles: ['medicalDemo'] },
   ] },
   { module: 'energy', label: 'Anomalies', cards: [
     { id: 'anom.meterEnergy', label: "Meter Consumption Cards" },
   ] },
-  { module: 'energy', label: 'Forecasting', cards: [
-    { id: 'fcstPeakDay', label: "Forecast Peak Day" },
+  { module: 'energy', label: 'Forecasting', mode: 'demo', cards: [
+    { id: 'fcstPeakDay', label: "Forecast Peak Day", profiles: ['standard', 'adnoc'] },
     { id: 'fcstMonthEnd', label: "Month-end Projection" },
-    { id: 'fcstBasis', label: "Basis" },
-    { id: 'ep.fc.k.next', label: "Next Month Forecast" },
-    { id: 'ep.fc.k.peak', label: "Forecast Peak" },
-    { id: 'fc.noFcT', label: "Forecast Availability" },
+    { id: 'fcstBasis', label: "Basis", profiles: ['standard', 'adnoc'] },
+    { id: 'ep.fc.k.next', label: "Next Month Forecast", profiles: ['medicalDemo'] },
+    { id: 'ep.fc.k.peak', label: "Forecast Peak", profiles: ['medicalDemo'] },
+    { id: 'fc.noFcT', label: "Forecast Availability", profiles: ['medicalDemo'] },
   ] },
-  { module: 'energy', label: 'Forecast Fit', cards: [
+  { module: 'energy', label: 'Forecast Fit', profiles: ['medicalDemo'], cards: [
     { id: 'fc.k.cv', label: "CV(RMSE)" },
     { id: 'fc.k.nmbe', label: "NMBE" },
     { id: 'fc.k.r2', label: "R²" },
@@ -323,7 +337,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'mnt.h.sla', label: "SLA Met" },
     { id: 'mnt.h.ver', label: "Fixes verified" },
   ] },
-  { module: 'exec', label: 'Executive Summary', cards: [
+  { module: 'exec', label: 'Executive Summary', profiles: ['medicalDemo'], cards: [
     { id: 'x14.energy', label: "Monthly Energy Forecast" },
     { id: 'x14.cost', label: "Monthly Energy Cost" },
     { id: 'x14.peak', label: "Peak demand" },

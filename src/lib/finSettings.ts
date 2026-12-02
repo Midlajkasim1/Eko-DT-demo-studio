@@ -376,7 +376,9 @@ export function exportedSiteConfig(cfg: JsonObject, settings: ProjectApiSettings
   if (dashboard && (!usesSiteDefaults || s.finRealtimeEndpoints !== undefined)) {
     out.realtime_endpoints = s.finRealtimeEndpoints || {}
   }
-  if (s.finBaseUrl) out.fin_server_url = s.finBaseUrl
+  const serverUrl = s.finBaseUrl?.trim()
+  if (serverUrl) out.fin_server_url = serverUrl
+  else if (!sameSite && (dashboard || s.finProjectName)) delete out.fin_server_url
   if (s.finInterval) out.polling = { ...(isObject(cfg.polling) ? cfg.polling : {}), live_ms: s.finInterval }
   // The export's launchers (Windows, macOS, Ubuntu) may set up Eko-DT's own local AI assistant (Ollama in a container) on the machine they run on; chat.local_ai = "auto" is what allows that.
   // An administrator's "off" stays off, and the other chat settings are the repo file's own.

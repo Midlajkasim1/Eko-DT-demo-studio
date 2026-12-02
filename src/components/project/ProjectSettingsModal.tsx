@@ -36,6 +36,7 @@ import { FinPointMapping } from '@/components/project/FinPointMapping'
 import { FinDocumentsEditor } from '@/components/project/FinDocumentsEditor'
 import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
+import { PointApprovals } from '@/components/project/PointApprovals'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { HeatMeasure, HeatmapSetup, HeatMeasureId, ProjectApiSettings, ProjectNavigation } from '@/types'
@@ -285,6 +286,7 @@ function HeatmapPane({
   models,
   storeys,
   sample,
+  allowSampleReadings,
   onChange,
 }: {
   heat: HeatmapSetup | undefined
@@ -292,6 +294,7 @@ function HeatmapPane({
   models: string[]
   storeys: string[]
   sample?: string | null
+  allowSampleReadings: boolean
   onChange: (next: HeatmapSetup) => void
 }) {
   const current = heat ?? {}
@@ -306,7 +309,7 @@ function HeatmapPane({
   return (
     <div className="ds-pane">
       <h3 className="ds-section-title">Heatmap</h3>
-      <p className="ds-hint">Rooms are coloured from FIN readings.</p>
+      <p className="ds-hint">{allowSampleReadings ? 'Rooms are coloured from FIN readings.' : 'Rooms use mapped FIN readings. Missing readings stay unavailable.'}</p>
       <HeatColour heat={current} sample={sample} onChange={onChange} />
 
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>Style</h3>
@@ -345,22 +348,25 @@ function HeatmapPane({
       </div>
       <p className="ds-hint">Sensors lists each sensor. Rooms lists each linked room, by level, collapsed. Both puts a switch on the panel, for a project that has sensors and equipment on its rooms.</p>
 
-      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Sample readings</h3>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
-        <input
-          type="checkbox"
-          checked={current.sampleSpaces !== false}
-          onChange={e => {
-            if (e.target.checked) {
-              const next = { ...current }
-              delete next.sampleSpaces
-              onChange(next)
-            } else patch({ sampleSpaces: false })
-          }}
-        />
-        Fill linked rooms when FIN has no reading
-      </label>
-      <p className="ds-hint">Off: only rooms named after a sensor (IS-01, IAQ-02) are coloured.</p>
+      {allowSampleReadings && (
+        <>
+          <h3 className="ds-section-title" style={{ marginTop: 24 }}>Sample readings</h3>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={current.sampleSpaces !== false}
+              onChange={e => {
+                if (e.target.checked) {
+                  const next = { ...current }
+                  delete next.sampleSpaces
+                  onChange(next)
+                } else patch({ sampleSpaces: false })
+              }}
+            />
+            Fill linked rooms with sample readings when FIN has no reading
+          </label>
+        </>
+      )}
 
       <h3 className="ds-section-title" style={{ marginTop: 24 }}>Occupancy</h3>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
@@ -759,7 +765,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'heat'|'models'|'navigation'>('setup')
+  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'control'|'heat'|'models'|'navigation'>('setup')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
@@ -1103,6 +1109,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>Data Mapping</button>
+          <button className={`ds-tab ${activeTab === 'control' ? 'active' : ''}`} onClick={() => setActiveTab('control')}>Control</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
           <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
@@ -1272,8 +1279,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   <input type="text" value={settings.fcuSetpoint || ''} placeholder="sp" onChange={e => update('fcuSetpoint', e.target.value || undefined)} />
                 </div>
               </div>
-
-              <PointControlEditor value={settings.pointControl} onChange={next => update('pointControl', next)} />
 
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Energy history</h3>
               <div className="ds-field">
@@ -1466,6 +1471,14 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             </div>
           )}
 
+          {activeTab === 'control' && (
+            <div className="ds-pane">
+              <PointApprovals projectId={currentProject.projectId} finProject={currentProject.apiSettings?.finProjectName?.trim() || ''}
+                directMode={currentProject.apiSettings?.finDirectMode === true} />
+              <PointControlEditor value={settings.pointControl} onChange={next => update('pointControl', next)} />
+            </div>
+          )}
+
           {activeTab === 'heat' && (
             <HeatmapPane
               heat={settings.heatmap}
@@ -1473,6 +1486,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               storeys={heatStoreys}
               sample={adnocDashboard(settings) ? 'adnoc' : (dashboardSetup?.template ?? settings.dashboardSampleData)}
+              allowSampleReadings={!dashboardSetup || (dashboardSetup.mode === 'demo' && dashboardSetup.template !== 'neutral')}
               onChange={next => update('heatmap', next)}
             />
           )}

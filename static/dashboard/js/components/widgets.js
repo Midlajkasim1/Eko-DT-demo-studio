@@ -1935,7 +1935,8 @@ window.EKO_C = (function(){
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
-    const ctl = medicalCard ? r.points?.some(p => p.control) : window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
+    const controlPoints = (r.points || []).filter(p => p.control);
+    const ctl = controlPoints.length > 0 || (!medicalCard && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
     if(tab === 'control' && !ctl) tab = 'alarms';
@@ -2099,9 +2100,10 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      /* the controller card (js/ui/control-ui.js) on the points B's point_control policy matched by keyword */
-      body = medicalCard && window.EKO_CTLUI ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: r.points, name: p => trP(p.navName), lang: E.lang })
-        : medicalCard ? rows(r.points.filter(p => p.control).map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
+      /* the Medical card: the controller card (js/ui/control-ui.js); other cards: B's rows; both on the points B's policy matched */
+      body = controlPoints.length ? (medicalCard && window.EKO_CTLUI
+          ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, name: p => trP(p.navName), lang: E.lang })
+          : rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join('')))
         : window.EKO_CTL.controlTab(E, r);
     }
     if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {
@@ -2109,7 +2111,10 @@ window.EKO_C = (function(){
       const doc = d => d && { name: arL ? d.tAr || d.tEn : d.tEn, url: d.url };
       body = window.EKO_TABSUI.docsTab({
         lang: E.lang,
-        asset: { tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm) },
+        asset: {
+          tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm),
+          serves: window.EKO_HOST_ENGINE?.servedRooms?.(id, r.finId || selectedAlarm?.sourceId),
+        },
         docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
       });
     }

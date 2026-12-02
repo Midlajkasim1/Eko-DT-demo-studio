@@ -25,7 +25,7 @@ export function PointControlEditor({
   }
   return (
     <>
-      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Point control</h3>
+      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Point control policy</h3>
       <div className="ds-field">
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
           <input
@@ -34,10 +34,10 @@ export function PointControlEditor({
             onChange={() => commit({ ...value, enabled: enabled ? false : undefined })}
             style={{ width: 'auto' }}
           />
-          Allow the dashboard to change FIN points
+          Allow approved FIN points to be changed from the dashboard
         </label>
         <p className="ds-hint">
-          A point can be changed only when FIN marks it writable. Setpoints are on for every equipment type:
+          FIN must mark a point writable before it can be approved. Setpoints are allowed by default for the equipment types below:
           a writable number FIN tags as a setpoint, or whose name ends in Sp, Setpoint, Setpt, or Stpt.
           Fire, smoke, and life-safety points stay read-only. A write is a manual override until Return to auto.
         </p>
