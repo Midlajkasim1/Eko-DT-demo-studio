@@ -78,7 +78,7 @@ window.EKO_FRAME = (function(){
     if(!hl0){ const H = HEADLINES[pg]; const h = H ? H(E, root) : genericHl(E, root); if(h) hlHtml = window.EKO_OPS.headline(E, h.text, h.tone || 'ok'); }
     /* no more than five tiles: the rest go to the top of the first tab */
     let extra = null;
-    if(tiles[0]){ const ts = [...tiles[0].children]; if(ts.length > 5){ extra = document.createElement('div'); extra.className = 'pwhero pfmore'; ts.slice(5).forEach(x => extra.appendChild(x)); tiles[0].style.gridTemplateColumns = 'repeat(5,1fr)'; } }
+    if(tiles[0]){ const ts = [...tiles[0].children].filter(child => !child.hidden); if(ts.length > 5){ extra = document.createElement('div'); extra.className = 'pwhero pfmore'; ts.slice(5).forEach(x => extra.appendChild(x)); tiles[0].style.gridTemplateColumns = 'repeat(5,1fr)'; } }
     if(tiles[0]) tiles[0].querySelectorAll('.ovkcap').forEach(c => { const tx = c.textContent.replace(/\s+/g, ' ').trim(); if(!c.getAttribute('title')) c.setAttribute('title', tx);
       const tile = c.closest('.pwtile'); if(tile && !tile.getAttribute('title')) tile.setAttribute('title', tx); });   /* a clamped (or, in a compact strip, hidden) caption keeps its full text */
     if(extra){ if(groups[0]) groups[0].els.unshift(extra); else groups.push({ id: 'w0', lbl: '', els: [extra] }); }

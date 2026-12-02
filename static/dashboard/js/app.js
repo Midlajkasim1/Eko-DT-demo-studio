@@ -27,10 +27,18 @@
   function configuredDashboard(){
     return (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
   }
-  function unavailableModule(nav, module, pageId){
+  function unavailablePage(nav, module, pageId, sub){
     const setup = configuredDashboard();
-    return !!setup && nav.modules.some(item => !setup.modules.includes(item.id) &&
-      (item.id === module || item.pageId === pageId || (item.subs || []).some(sub => sub.pageId === pageId)));
+    if(!setup) return false;
+    return nav.modules.some(item => {
+      const subs = item.subs || [];
+      if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) return false;
+      if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) return true;
+      if(!setup.subpages) return false;
+      return subs.some(page => ((item.id === module && page.id === sub) ||
+        (page.pageId !== item.pageId && page.pageId === pageId)) &&
+        !setup.subpages.includes(item.id + '.' + page.id));
+    });
   }
   /* The mock floor drawing. The Studio viewer stays the host; only the picture the
      mock pages crop (fire, access, cameras, evacuation) is replaced. */
@@ -46,7 +54,7 @@
   /* E15: the project's module set and sample data (Project settings > Modules, Sample data) */
   const MODULE_STATES = (function projectSetup(){
     const cfg = window.INJECTED_PROJECT_CONFIG || {}, D = window.EKO_DATA || {};
-    const extended = cfg.modules === 'extended';
+    const extended = cfg.modules === 'extended' || !!cfg.dashboard;
     window.EKO_MODULES = extended ? 'extended' : 'standard';
     /* the Security entry reads "Security & life safety" on the extended module set and "Security" on the standard one (Marsa Al Arab) */
     { const sec = ((window.EKO_LAYOUTS.nav || {}).modules || []).find(m => m.id === 'security'); if(sec) sec.label = extended ? 'modSecLs' : 'modSecurity'; }
@@ -79,6 +87,23 @@
         site.summary = (site.summary || []).map(item => ({
           ...item, spark: null, sparkCompare: null, deltaEn: '', deltaAr: '',
         }));
+      }
+      if(cfg.dashboard.mode === 'live') {
+        site.gas ||= {};
+        for(const key of ['dataHealth', 'occupancy', 'otherSystems', 'maintenance']){
+          if(site[key]?.demo === true) delete site[key];
+        }
+        if(site.security?.demo === true) {
+          // Keep floor and asset associations used by linked cameras and FIN alarms.
+          const { zones, assetZone } = site.security;
+          site.security = { zones, assetZone };
+        }
+        for(const gauge of site.energyLanding?.sumGauges || []) {
+          Object.assign(gauge, { val: null, wordEn: '', wordAr: '', tone: 'ok' });
+        }
+        if(site.spaces) Object.assign(site.spaces, {
+          comfortPct: null, occupiedPct: null, occPeakEn: '', occPeakAr: '', ieq: null, ieqCapEn: '', ieqCapAr: '',
+        });
       }
       site.demo = Object.assign({}, site.demo, { modules: cfg.dashboard.mode === 'demo' ? 'all' : [] });
     }
@@ -296,11 +321,20 @@
     initials(){ const u = this.data.user || {}; return u.initials || String(u.name || '').trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase(); },
     wording(){ return this.roleCfg().wording || 'plain'; },
     disclose(k){ const o = this.state.disclose || {}; return (k in o) ? !!o[k] : !!((this.roleCfg().disclose || {})[k]); },
+    pageEnabled(module, sub){
+      const entry = this.nav.modules.find(item => item.id === module);
+      const child = (entry?.subs || []).find(page => page.id === sub);
+      return !unavailablePage(this.nav, module, child?.pageId || entry?.pageId, sub);
+    },
     landing(){
       const setup = configuredDashboard();
       if(setup) {
         const entry = this.nav.modules.find(m => m.id === setup.startModule);
-        if(entry && entry.id !== 'overview' && navVisible(entry)) return { pageId: entry.pageId, module: entry.id };
+        if(entry && entry.id !== 'overview' && navVisible(entry)) {
+          const sub = (entry.subs || []).find(s => s.id === setup.startSubpage &&
+            !unavailablePage(this.nav, entry.id, s.pageId, s.id));
+          return { pageId: sub?.pageId || entry.pageId, module: entry.id, sub: sub?.id };
+        }
         return { pageId: this.overviewId(), module: 'overview' };
       }
       const P = window.EKO_PERSONA;
@@ -401,7 +435,7 @@
     stacked(){ return window.matchMedia && matchMedia('(max-width:1023px)').matches; },
 
     go(pageId, module, sub){
-      if(unavailableModule(this.nav, module ?? this.state.module, pageId)) {
+      if(unavailablePage(this.nav, module ?? this.state.module, pageId, sub)) {
         this.go(this.overviewId(), 'overview', null);
         return;
       }
@@ -682,6 +716,34 @@
   /* E15: a module the nav shows: not hidden; the partner sees Energy and ESG only; the Executive summary for a money role on a site run by the simulation engine */
   const navVisible = m => !m.hidden && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
 
+  let routeStyle;
+  function updateRouteShortcuts(){
+    const setup = configuredDashboard();
+    if(!setup) return;
+    const rules = [];
+    const hide = (selector) => rules.push(selector + '{display:none!important}');
+    for(const module of E.nav.modules){
+      const key = CSS.escape(module.id);
+      if(module.hidden || !navVisible(module)) {
+        hide(`[data-act="goSub"][data-mod="${key}"],[data-act="goMod"][data-mod="${key}"]`);
+      }
+      for(const page of (module.subs || []).filter(page => page.hidden)){
+        const sub = CSS.escape(page.id);
+        const pageId = CSS.escape(page.pageId);
+        hide(`[data-act="goSub"][data-mod="${key}"][data-sub="${sub}"]`);
+        if(page.pageId !== module.pageId) hide(`[data-act="goSub"][data-page="${pageId}"]`);
+        if(module.id === 'security') hide(`[data-act="secGo"][data-sub="${sub}"]`);
+      }
+    }
+    if(!routeStyle) {
+      routeStyle = document.createElement('style');
+      $('overlays').parentElement.appendChild(routeStyle);
+      lifetime?.addEventListener('abort', () => routeStyle.remove(), { once: true });
+    }
+    const css = rules.join('\n');
+    if(routeStyle.textContent !== css) routeStyle.textContent = css;
+  }
+
   /* ------------------------------- top bar -------------------------------- */
   /* E15: a module running on demo data says so (site data: demo.modules, "all" or module ids, "module.sub" for one view).
      E17: on a phone or a tablet in portrait it sits in the page header, where it always fits (css/e17.css shows one of the two) */
@@ -747,7 +809,7 @@
   function navRail(){
     const mods = E.nav.modules.filter(navVisible).map(m => {
       const on = E.state.module === m.id ? (E.state.sub ? 'contains' : 'page') : 'none';
-      const hasSubs = m.subs && m.subs.length;
+      const hasSubs = (m.subs || []).some(sub => !sub.hidden);
       /* D117: the active module shows its sub-items, as the mockup does, until the person folds them away. The collapsed rail shows them as a flyout, only for the module just opened. */
       const open = E.state.navMin ? !!E.state.exp[m.id] : (E.state.navCollapsed !== m.id && (!!E.state.exp[m.id] || E.state.module === m.id));
       const subs = hasSubs && open ? `<div class="nsubs" data-born="${E.state.born==='nsub:'+m.id?1:0}">${m.subs.filter(s => !s.hidden).map(s =>
@@ -785,7 +847,8 @@
     const landing = ['siteOverview', 'categoryLanding'].includes(doc.archetype);
     const title = E.state.pageId === 'portfolio' ? E.t('pfTitle') : E.state.pageId === 'pfsite' ? ((s => s ? window.EKO_PF.name(E, s) : E.t('pfTitle'))(window.EKO_EST && window.EKO_EST.site(E, E.state.pfSite))) : E.state.pageId === 'reports' ? E.t('rpHubT') : E.state.pageId === 'report-preview' ? E.t('rpPanelT')
       : E.state.pageId === 'notifications' ? E.t('nfTitle') : mod ? E.t(mod.label) : E.t('modOverview');
-    const subs = mod && mod.subs && mod.subs.length ? [{ home:true, pageId:mod.pageId }].concat(mod.subs.filter(s => !s.hidden)) : [];
+    const visibleSubs = (mod?.subs || []).filter(s => !s.hidden);
+    const subs = visibleSubs.length ? [{ home:true, pageId:mod.pageId }].concat(visibleSubs) : [];
     const strip = subs.length ? `<div class="phsubs" role="tablist">${subs.map(s => {
       const on = s.home ? !E.state.sub : E.state.sub === s.id;
       return `<button class="phsub" role="tab" aria-selected="${on}" data-on="${on ? 1 : 0}" data-lock="${!!s.locked}" data-act="${s.locked ? 'teaser' : 'phGo'}" data-mod="${mod.id}" ${s.home ? '' : `data-sub="${s.id}"`} data-page="${esc(s.pageId || mod.pageId || '')}" ${s.teaser ? `data-teaser="${s.teaser}"` : ''}>${esc(E.t(s.home ? 'phSummary' : s.label))}${s.locked ? icon('lock', 11) : ''}</button>`; }).join('')}</div>` : '';
@@ -1189,7 +1252,8 @@
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
-    if(unavailableModule(E.nav, E.state.module, E.state.pageId)) {
+    updateRouteShortcuts();
+    if(unavailablePage(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
       E.go(E.overviewId(), 'overview', null);
       return;
     }
@@ -1604,7 +1668,7 @@
   const ACTS = {
     goMod(el){ const m = E.nav.modules.find(x=>x.id===el.dataset.mod);
       /* the module's own page is already open with its items showing: a second click folds them away (the chevron does the same) */
-      if(m.subs && m.subs.length && E.state.module === m.id){
+      if((m.subs || []).some(sub => !sub.hidden) && E.state.module === m.id){
         /* collapsed rail: the icon of the page you are on opens or closes its flyout (which shows the active item) without leaving the page */
         if(E.state.navMin){ E.state.exp = E.state.exp[m.id] ? {} : { [m.id]: true }; render(); return; }
         if(!E.state.sub && E.state.navCollapsed !== m.id){ E.state.navCollapsed = m.id; E.state.exp = {}; render(); return; }
@@ -1770,7 +1834,7 @@
     disclose(el){ const k = el.dataset.v || el.dataset.k; E.state.disclose[k] = !E.disclose(k); saveDisclose(); render(); },
     discloseOff(el){ const k = el.dataset.v || el.dataset.k; E.state.disclose[k] = false; saveDisclose(); render(); },
     rolePreview(el){ const r = el.dataset.v; E.state.rolePreview = r === (E.data.user || {}).role ? null : r; ss.set('eko-role-preview', E.state.rolePreview || '');
-      E.state.disclose = loadDisclose(); E.state.dlg = null; const l = E.landing(); E.go(l.pageId, l.module, null); },
+      E.state.disclose = loadDisclose(); E.state.dlg = null; const l = E.landing(); E.go(l.pageId, l.module, l.sub); },
     viewAs(el){ const P = window.EKO_PERSONA; if(!P || !P.set(E, el.dataset.v)) return;
       E.state.dlg = null; E.state.ovpMin = false; E.state.assetSel = null;
       const l = P.landing(E) || E.landing(); const ok = !!(window.EKO_LAYOUTS && window.EKO_LAYOUTS[l.pageId]);
@@ -2399,7 +2463,7 @@
   if(window.EKO_BRIEF){ window.EKO_BRIEF.init(E);   /* E15: read the stored lastSeen before the first render, then stamp this one */
     listen(document, 'click', () => window.EKO_BRIEF.touch(), true); }   /* a user action moves lastSeen (debounced); a poll never does */
   if(window.EKO_PERSONA) window.EKO_PERSONA.init(E);
-  { const l = E.landing(); E.state.pageId = l.pageId; E.state.module = l.module; E.state.sub = l.sub || null; }   /* D105: the role picks the landing */
+  { if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E); const l = E.landing(); E.state.pageId = l.pageId; E.state.module = l.module; E.state.sub = l.sub || null; }   /* D105: the role picks the landing */
   try{ const u = new URL(location.href); if(u.searchParams.get('page') === 'portfolio' && (E.data.sites || []).length > 1 && u.searchParams.get('display') !== 'wall'){ E.state.pageId = 'portfolio'; E.state.module = 'overview'; } }catch(e){}   /* D108: the estate wall exits to the portfolio */
   try{ const u = new URL(location.href); if(window.EKO_ESG && !E.state.wall && u.searchParams.get('display') !== 'wall') window.EKO_ESG.deepLink(E, u); }catch(e){}   /* E15 port (D175): ?page=esg and ?page=esg&view=<sub-view> */
   E.state.disclose = loadDisclose();

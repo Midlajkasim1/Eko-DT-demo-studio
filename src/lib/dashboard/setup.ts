@@ -1,12 +1,14 @@
 import type { ProjectApiSettings } from '@/types'
+import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { DashboardModuleId } from './contracts'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES } from './catalog'
 
 export type DashboardTemplate = 'neutral' | 'medical'
 export type DashboardMode = 'live' | 'demo'
 
 export const DASHBOARD_INPUTS = {
-  energyTotal: { label: 'Energy total', mapping: 'finLivePoints' },
-  energyHistory: { label: 'Energy history', mapping: 'finEndpoints' },
+  energyTotal: { label: 'Energy total', mapping: 'finLivePoints', defaultKey: 'current_month' },
+  energyHistory: { label: 'Energy history', mapping: 'finEndpoints', defaultKey: 'Hourly_Energy_Consumption_his' },
 } as const
 
 export type DashboardInputId = keyof typeof DASHBOARD_INPUTS
@@ -16,31 +18,12 @@ export interface DashboardSetup {
   template: DashboardTemplate
   mode: DashboardMode
   modules?: Partial<Record<DashboardModuleId, boolean>>
+  subpages?: Record<string, boolean>
+  kpis?: Record<string, boolean>
   startModule?: DashboardModuleId
+  startSubpage?: string
   bindings?: Partial<Record<DashboardInputId, string>>
 }
-
-interface ModuleDefinition {
-  id: DashboardModuleId
-  label: string
-  tier: 'core' | 'add-on'
-  medicalDefault?: boolean
-  inputs?: readonly DashboardInputId[]
-}
-
-// Only modules with existing pages are offered. The sidebar Alarm Center joins this
-// catalog when its project eligibility and shared alarm workflow are implemented.
-export const DASHBOARD_MODULES: readonly ModuleDefinition[] = [
-  { id: 'overview', label: 'Overview', tier: 'core' },
-  { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true },
-  { id: 'energy', label: 'Energy', tier: 'add-on', medicalDefault: true, inputs: ['energyTotal', 'energyHistory'] },
-  { id: 'utilities', label: 'Utilities', tier: 'add-on' },
-  { id: 'assets', label: 'Assets', tier: 'add-on', medicalDefault: true },
-  { id: 'spaces', label: 'Spaces', tier: 'add-on', medicalDefault: true },
-  { id: 'esg', label: 'ESG', tier: 'add-on', medicalDefault: true },
-  { id: 'maintenance', label: 'Maintenance', tier: 'add-on', medicalDefault: true },
-  { id: 'security', label: 'Security and life safety', tier: 'add-on', medicalDefault: true },
-]
 
 export function defaultDashboardSetup(template: DashboardTemplate = 'neutral'): DashboardSetup {
   return { version: 1, template, mode: 'live' }
@@ -52,6 +35,24 @@ export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleI
     return module.tier === 'core' ||
       (typeof override === 'boolean' ? override : setup.template === 'medical' && module.medicalDefault === true)
   }).map(module => module.id)
+}
+
+const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
+  module.subpages.map(page => `${module.id}.${page.id}`)))
+const kpiIds = new Set(DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)))
+
+function enabledSubpages(settings: ProjectApiSettings, setup: DashboardSetup, modules: DashboardModuleId[]) {
+  const hospital = hospitalHvacEnabled({ apiSettings: settings })
+  return DASHBOARD_MODULES.filter(module => modules.includes(module.id)).flatMap(module =>
+    module.subpages.filter(page => {
+      const key = `${module.id}.${page.id}`
+      return setup.subpages?.[key] !== false && (!page.hospitalOnly || hospital)
+    }).map(page => `${module.id}.${page.id}`))
+}
+
+function validVisibility(choices: Record<string, boolean> | undefined, ids: Set<string>) {
+  return choices === undefined || (choices && typeof choices === 'object' && !Array.isArray(choices) &&
+    Object.entries(choices).every(([id, enabled]) => ids.has(id) && typeof enabled === 'boolean'))
 }
 
 function supportedSetup(setup: DashboardSetup | undefined): setup is DashboardSetup {
@@ -66,17 +67,30 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
   if (setup.modules !== undefined && (!setup.modules || typeof setup.modules !== 'object' || Array.isArray(setup.modules))) {
     return 'Dashboard Setup needs a valid set of page choices.'
   }
-  if (setup.bindings !== undefined && (!setup.bindings || typeof setup.bindings !== 'object' || Array.isArray(setup.bindings))) {
-    return 'Dashboard Setup needs valid data bindings.'
-  }
   for (const [id, enabled] of Object.entries(setup.modules ?? {})) {
     const module = DASHBOARD_MODULES.find(module => module.id === id)
     if (!module || typeof enabled !== 'boolean' || (module.tier === 'core' && !enabled)) {
       return `Dashboard Setup cannot change the ${id} module.`
     }
   }
-  if (setup.startModule && !enabledDashboardModules(setup).includes(setup.startModule)) {
+  if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
+  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI choices.'
+  const modules = enabledDashboardModules(setup)
+  if (setup.startModule && !modules.includes(setup.startModule)) {
     return 'Choose an enabled page to open first.'
+  }
+  if (setup.startSubpage !== undefined &&
+    !enabledSubpages(settings, setup, modules).includes(`${setup.startModule}.${setup.startSubpage}`)) {
+    return 'Choose an enabled subpage to open first.'
+  }
+  return null
+}
+
+export function dashboardBindingProblem(settings: ProjectApiSettings): string | null {
+  const setup = settings.dashboard
+  if (!supportedSetup(setup)) return null
+  if (setup.bindings !== undefined && (!setup.bindings || typeof setup.bindings !== 'object' || Array.isArray(setup.bindings))) {
+    return 'Choose valid Energy inputs in Data Mapping.'
   }
   for (const [id, key] of Object.entries(setup.bindings ?? {})) {
     if (!Object.prototype.hasOwnProperty.call(DASHBOARD_INPUTS, id)) return `Unknown dashboard input ${id}.`
@@ -100,6 +114,10 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   const setup = settings.dashboard
   if (!supportedSetup(setup)) return null
   const modules = enabledDashboardModules(setup)
+  const subpages = enabledSubpages(settings, setup, modules)
+  const startModule = setup.startModule && modules.includes(setup.startModule) ? setup.startModule : 'overview'
+  const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
+  const hiddenKpis = [...kpiIds].filter(id => setup.kpis?.[id] === false)
   const bindings: DashboardSetup['bindings'] = {}
   for (const id of Object.keys(DASHBOARD_INPUTS) as DashboardInputId[]) {
     const key = setup.bindings?.[id]
@@ -109,7 +127,10 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     template: setup.template,
     mode: setup.mode,
     modules,
-    startModule: setup.startModule && modules.includes(setup.startModule) ? setup.startModule : 'overview',
+    subpages,
+    startModule,
+    startSubpage,
+    hiddenKpis,
     bindings,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),
   }

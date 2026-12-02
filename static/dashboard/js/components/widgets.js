@@ -270,6 +270,9 @@ window.EKO_C = (function(){
   /* Overview executive summary: KPI rows with domain hue wash + sparkline. */
   /* D135: a summary row's value is read from metrics.* (one data layer); unmeasured = the dash */
   const sumVal = (E, r) => { const m = (E.data.metrics || {})[r.metric]; return m == null ? '--' : fmt(m, r.d == null ? 1 : r.d); };
+  const kpiAttrs = id => id ? ` data-dashboard-kpi="${esc(id)}"${
+    window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(id) ? ' hidden' : ''}` : '';
+
   function execSummary(E){
     const rows = E.data.summary.map(r => {
       const deltaText = E.lang === 'ar' ? r.deltaAr : r.deltaEn;
@@ -297,7 +300,7 @@ window.EKO_C = (function(){
             : '');
       const metric = (E.data.metrics || {})[r.metric];
       const nc = metric == null && r.notConfigured;
-      return `<div class="ovk" style="background:color-mix(in srgb, ${r.dom} 3%, transparent)">
+      return `<div class="ovk"${kpiAttrs('overview.' + r.key)} style="background:color-mix(in srgb, ${r.dom} 3%, transparent)">
         <div class="ovkhead"><span style="color:${r.dom}">${icon(r.icon,14,2)}</span>
           <span class="ovklbl">${esc(E.t(r.label))}</span>${ctl(E, E.t(r.label), E.lang==='ar' ? (r.capAr || r.deltaAr || '') : (r.capEn || r.deltaEn || ''))}</div>
         ${nc
@@ -316,14 +319,14 @@ window.EKO_C = (function(){
     /* Final-mock row anatomy (D37): tone dot before the label; gauges keep
        the 124x78 dial with the readout ROW below it — value left, status
        word right — so the dial ticks never collide with the readout. */
-    const gaugeRow = (lbl, val, mx, u, word, tone) => {
+    const gaugeRow = (id, lbl, val, mx, u, word, tone) => {
       /* Clean stat row without SVG gauge, matching Overall Health styling */
       const dotTone = (tone === 'warn' || tone === 'crit') ? 'warn' : 'ok';
       if (val == null) {
-        return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
+        return `<div class="ovk ovkDark"${kpiAttrs(id)}><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
           <div class="ovkval"><span class="ovknum">--</span></div></div>`;
       }
-      return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
+      return `<div class="ovk ovkDark"${kpiAttrs(id)}><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(fmt(val, 1))}</span>${u ? `<span class="ovkunit">${esc(u)}</span>` : ''}</div>
         ${word ? `<div class="scrow"><span class="ovkcap msA" data-tone="${dotTone==='warn'?'warn':'pos'}">${esc(word)}</span></div>` : ''}</div>`;
     };
@@ -344,7 +347,7 @@ window.EKO_C = (function(){
       const sg = v => (v > 0 ? '+' : '') + v.toFixed(1);
       const deltaTxt = cmp ? E.t('enPerfDelta', { d: sg(cmp.diff) }) + (cmp.pct != null ? ` (${sg(cmp.pct)}%)` : '') : '';
       /* the original mini line (the readings, then the current one) with the difference beside it; the status word and the period under it */
-      return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${hasVal && st ? st.dot : 'mute'}"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+      return `<div class="ovk ovkDark"${kpiAttrs('energy.performance')}><div class="ovkhead"><span class="scdot" data-tone="${hasVal && st ? st.dot : 'mute'}"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
           <div class="ovkval"><span class="ovknum">${hasVal ? fmt(d.performancePct,1) : '--'}</span>${hasVal ? '<span class="ovkunit">%</span>' : ''}</div>
           ${hasVal && hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
@@ -352,15 +355,16 @@ window.EKO_C = (function(){
           <div class="scrow epw">${hasVal ? (st ? note(ar ? st.ar : st.en, st.tone) : '') : note(E.t(d.perfState === 'unmapped' ? 'sumNotConf' : 'enPerfUnavail'))}
             ${hasVal && cmp ? note(E.t('enPerfVs_' + cmp.mode)) : ''}</div></div>`;
     };
+    const gaugeIds = { 'HVAC SHARE OF LOAD': 'hvacShare', 'LOAD FACTOR': 'loadFactor' };
     return summaryShell(E, E.t('energySummary'), '<div class="ovklist">'
-      + (live ? perfCard() : `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+      + (live ? perfCard() : `<div class="ovk ovkDark"${kpiAttrs('energy.performance')}><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
           <div class="ovkval"><span class="ovknum">${d.performancePct == null ? '--' : fmt(d.performancePct,1)}</span>${d.performancePct != null ? '<span class="ovkunit">%</span>' : ''}</div>
           ${hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
           ${perfDelta ? `<span class="ovkcap msA" data-tone="t3">${esc(perfDelta)}</span>` : ''}</div>` : ''}
           ${perfWord ? `<div class="scrow"><span class="ovkcap msA" data-tone="pos">${esc(perfWord)}</span></div>` : ''}</div>`)
-      + gaugeRow(E.t('enOvernight'), d.overnightDeviationPct, 100, '%', ar ? (d.overnightWordAr || '') : (d.overnightWordEn || ''), d.overnightTone || 'ok')
-      + d.sumGauges.map(g2 => gaugeRow(ar?g2.labelAr:g2.labelEn, g2.val, g2.max, g2.u, ar?g2.wordAr:g2.wordEn, g2.tone)).join('')
+      + gaugeRow('energy.overnight', E.t('enOvernight'), d.overnightDeviationPct, 100, '%', ar ? (d.overnightWordAr || '') : (d.overnightWordEn || ''), d.overnightTone || 'ok')
+      + d.sumGauges.map(g2 => gaugeRow('energy.' + (g2.key || gaugeIds[g2.labelEn]), ar?g2.labelAr:g2.labelEn, g2.val, g2.max, g2.u, ar?g2.wordAr:g2.wordEn, g2.tone)).join('')
       + (function () {
           const total = d.emsTotal == null ? 0 : d.emsTotal;
           if (!total) return '';
@@ -368,7 +372,7 @@ window.EKO_C = (function(){
           const tone = d.emsTone === 'warn' ? 'warn' : 'ok';
           const chip = ar ? d.emsChipAr : d.emsChipEn;
           const cap = total ? E.t('enEmsCap', { n: total }) : E.t('enEmsCap', { n: 0 });
-          return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${tone}"></span><span class="ovklbl">${esc(E.t('enEmsMeters'))}</span>${ctl(E, E.t('enEmsMeters'), chip || cap)}</div>
+          return `<div class="ovk ovkDark"${kpiAttrs('energy.meters')}><div class="ovkhead"><span class="scdot" data-tone="${tone}"></span><span class="ovklbl">${esc(E.t('enEmsMeters'))}</span>${ctl(E, E.t('enEmsMeters'), chip || cap)}</div>
             <div class="ovkval"><span class="ovknum">${active} / ${total}</span></div>
             ${chip ? `<div class="scrow"><span class="ovkcap msA" data-tone="warn">${esc(chip)}</span></div>`
                    : `<div class="scrow"><span class="ovkcap msA" data-tone="t3">${esc(cap)}</span></div>`}</div>`;
@@ -384,8 +388,8 @@ window.EKO_C = (function(){
     /* Consumption rows carry the mock's 100x22 spark beside the delta —
        water a smooth curve, gas a stepped line (paths mock-verbatim).
        When value is null show '--' with no unit and no spark/delta. */
-    const row = (hue,ic,icC,lbl,v,unit,cap,capTone,sparkPath) =>
-      `<div class="ovk uvk" style="background:color-mix(in srgb, ${hue} 50%, transparent)">
+    const row = (id, hue,ic,icC,lbl,v,unit,cap,capTone,sparkPath) =>
+      `<div class="ovk uvk"${kpiAttrs(id)} style="background:color-mix(in srgb, ${hue} 50%, transparent)">
         <div class="ovkhead"><span class="uvic" style="color:${icC}">${icon(ic,14)}</span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, cap)}</div>
         <div class="ovkval"><span class="ovknum">${esc(v)}</span>${v !== '--' ? `<span class="ovkunit">${esc(unit)}</span>` : ''}</div>
         ${sparkPath && v !== '--'
@@ -408,10 +412,10 @@ window.EKO_C = (function(){
     const gTone = u.gasChipEn ? 'warn' : 't3';
     const gasOn = E.data.hideGas !== true;
     return summaryShell(E, E.t('utilitiesOverview'), '<div class="ovklist">'
-      + row(W,'meter','#60A5FA',E.t('kWaterMeters'), wAct + ' / ' + wTot, '', wCap, wTone)
-      + row(W,'droplet','#60A5FA',E.t('kWaterConsToday'), wVal, 'm\u00b3', wDelta||'', 't3', wVal !== '--' ? u.waterSparkPath : null)
-      + (gasOn ? row(G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone) : '')
-      + (gasOn ? row(G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null) : '')
+      + row('kWaterMeters', W,'meter','#60A5FA',E.t('kWaterMeters'), wAct + ' / ' + wTot, '', wCap, wTone)
+      + row('kWaterConsToday', W,'droplet','#60A5FA',E.t('kWaterConsToday'), wVal, 'm\u00b3', wDelta||'', 't3', wVal !== '--' ? u.waterSparkPath : null)
+      + (gasOn ? row('kGasMeters', G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone) : '')
+      + (gasOn ? row('kGasConsToday', G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null) : '')
       + '</div>');
   }
 
@@ -437,7 +441,7 @@ window.EKO_C = (function(){
       <span class="uaage">${esc(a.ageH != null ? E.fmtAge(a.ageH) : E.ph(a.age))}</span></button>`;
     const foot = (lblKey, key, sub, page) => `<button class="upfoot" data-act="goSub" data-mod="utilities" data-sub="${sub}" data-page="${page}">
       <span class="upfl">${esc(E.t(lblKey))}</span>
-      <span class="tMonoS cT2">${esc(ar?E.data.landing[key].headAr:E.data.landing[key].headEn)}</span>${icon('chevR',12)}</button>`;
+      <span class="tMonoS cT2">${esc(E.data.landing?.[key]?.[ar ? 'headAr' : 'headEn'] || '--')}</span>${icon('chevR',12)}</button>`;
     return modShell(E, E.t('modUtilities'), '', '',
       `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(E.t('utilPanelMeta',{n}))}</span></div>
@@ -638,7 +642,7 @@ window.EKO_C = (function(){
        followed by the Energy Savings section (totals + share bars).
        Top opportunities and Modules do NOT live on this panel. */
     const cur = b.currency || 'AED';
-    const cell = (label, text, unit) => `<span class="optcell">
+    const cell = (label, text, unit, id) => `<span class="optcell"${kpiAttrs(id)}>
       <i class="optlbl">${esc(E.t(label))}</i><b class="tMonoS">${text}<span> ${esc(unit)}</span></b></span>`;
     /* ADNOC only (project setting Sample data = ADNOC → window.EKO_ADNOC, app.js): Energy Saving. Every other project keeps the
        Energy Waste panel as it was: live Waste / Cost per card, Total Waste / Total Cost, data-map.js's sharePct bars, no period picker. */
@@ -658,7 +662,7 @@ window.EKO_C = (function(){
     const cards = d.kpis.map((k, i) => {
       const st = ar ? k.stateAr : k.stateEn, sp = saving ? SAVE[k.key] : null;
       const pt = sp && t ? t.byPoint[sp[0]] : null;
-      return `<article class="optcard2" data-tone="${k.tone}">
+      return `<article class="optcard2"${kpiAttrs('waste.' + k.key)} data-tone="${k.tone}">
         <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
           <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
@@ -688,7 +692,7 @@ window.EKO_C = (function(){
     const picker = !saving ? '' : `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8" data-keep="ewdates">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
         ${badRange ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
-    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(d.wasteTotalKwh, 1), 'kWh')}${cell('ewrTotalCost', fmt(totalCost, 2), cur)}</div>`
+    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(d.wasteTotalKwh, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
       : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
     const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
@@ -697,7 +701,7 @@ window.EKO_C = (function(){
       ${d.kpis.map(k => {
         const share = shareOf.get(k);
         const width = share == null ? 0 : Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
-        return `<div class="ewrrow">
+        return `<div class="ewrrow"${kpiAttrs('waste.' + k.key)}>
         <span class="ewrchip" style="background:${rampOf(k)}">${esc(ar?k.labelAr:k.labelEn)}</span>
         <span class="tMonoS msA">${share == null ? '--' : (saving ? num(share,2) : fmt(share,2)) + '%'}</span>
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
@@ -711,8 +715,8 @@ window.EKO_C = (function(){
   /* ------------------------------ POWER page ------------------------------- */
   function powerPage(E){
     const m = E.data.metrics, p = E.data.power, b = E.data.basis, ar = E.lang==='ar';
-    const hero = (lbl, chip, chipTone, val, unit, cap, chart, status) =>
-      `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
+    const hero = (id, lbl, chip, chipTone, val, unit, cap, chart, status) =>
+      `<div class="pwtile"${kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
           ${chip?`<span class="pwchip" data-tone="${chipTone}">${esc(chip)}</span>`:''}${ctl(E, lbl, cap)}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(unit)}</span></div>
         ${status ? `<span class="ovkcap" data-tone="${status.tone === 'ok' ? 'pos' : status.tone}">${esc(ar ? status.ar : status.en)}</span>` : ''}
@@ -814,17 +818,17 @@ window.EKO_C = (function(){
       : null;
     const carbonT = (simPower && el.mtdKwh != null && b.co2KgPerKwh != null) ? el.mtdKwh * b.co2KgPerKwh / 1000 : null;
     const heroRow = simPower ? `<div class="pwhero">
-      ${hero(E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero(E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : '')}
-      ${hero(E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap'))}
-      ${hero(E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : ''))}
-      ${hero(E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus)}
+      ${hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : '')}
+      ${hero('pwMtd', E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : '')}
+      ${hero('pwPrevMonth', E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap'))}
+      ${hero('pwCarbon', E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : ''))}
+      ${hero('pwPeak', E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus)}
     </div>` : `<div class="pwhero">
-      ${hero(E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero(E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr))}
-      ${hero(E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr))}
-      ${hero(E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', '')}
-      ${hero(E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus)}
+      ${hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : '')}
+      ${hero('pwMtd', E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr))}
+      ${hero('pwPrevMonth', E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr))}
+      ${hero('pwCarbon', E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', '')}
+      ${hero('pwPeak', E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus)}
     </div>`;
     const zhAll = { hourly: p.zoneLast24, today: p.zoneHourly, weekly: p.zoneWeekly, monthly: p.zoneMonthly };
     /* a board with no reading is missing (--), never 0 kWh */
@@ -1738,7 +1742,7 @@ window.EKO_C = (function(){
     const p = PV.predictFor(E, id).find(x => x.state === 'drift'); if(!p) return '';
     const wo = ((E.data.maintenance || {}).wos || []).filter(w => w.asset === id && !w.closedH && w.state !== 'done')[0];
     const tip = [t('ap15.fit', { d: p.lookbackD, r2: fmt(p.r2, 2) }), p.standIn ? t('pv.standIn') : ''].filter(Boolean).join(' · ');
-    return `<section class="pcard ap15kpi" data-tip="${esc(tip)}">
+    return `<section class="pcard ap15kpi"${kpiAttrs('asset.predictedDrift')} data-tip="${esc(tip)}">
       <button class="ap15k" data-act="e14Predict" data-v="${esc(id)}" aria-label="${esc(t('ap15.days') + ' ' + Math.round(p.days))}"><span class="ovklbl">${esc(t('ap15.days'))}</span>
         <span class="ovkval"><span class="ovknum">${esc(fmt(Math.round(p.days), 0))}</span></span><span class="ovkcap">${esc(t('ap15.range', { lo: p.daysLo, hi: p.daysHi }))}</span></button>
       <div class="ap15tr">${PV.projChart(p, 150, 56)}</div>
@@ -2163,7 +2167,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

@@ -79,8 +79,8 @@ window.EKO_OCC = (function(){
     let peakH = 0, peakN = 0; for(let q = 0; q <= Math.min(23, hourNow(E)); q++){ const cq = countsAt(E, q), n = R.reduce((s2, r) => s2 + cq.get(r.gid), 0); if(n > peakN){ peakN = n; peakH = q; } }
     const hh = q => String(q).padStart(2, '0') + ':00';
     const hl = O().headline(E, total ? t('occ.hl2', { n: total, h: hh(h), r: busiest ? roomName(E, busiest) : '', c: busiest ? counts.get(busiest.gid) : 0, u: inUse, all: R.length }) : t('occ.hlEmpty', { h: hh(h) }), 'ok');
-    const heroes = [O().hero(E, t('occ.k.now', { h: hh(h) }), fmt(total, 0), '', t('occ.k.nowCap')), O().hero(E, t('occ.k.cap'), fmt(cap ? total / cap * 100 : 0, 0), '%', t('occ.k.capCap', { c: fmt(cap, 0) })),
-      O().hero(E, t('occ.k.peak'), fmt(peakN, 0), '', t('occ.k.peakCap', { h: hh(peakH) })), O().hero(E, t('occ.k.rooms'), fmt(inUse, 0), '', t('occ.k.roomsCap', { n: R.length }))];
+    const heroes = [O().kpiHero(E, 'occ.k.now', t('occ.k.now', { h: hh(h) }), fmt(total, 0), '', t('occ.k.nowCap')), O().kpiHero(E, 'occ.k.cap', t('occ.k.cap'), fmt(cap ? total / cap * 100 : 0, 0), '%', t('occ.k.capCap', { c: fmt(cap, 0) })),
+      O().kpiHero(E, 'occ.k.peak', t('occ.k.peak'), fmt(peakN, 0), '', t('occ.k.peakCap', { h: hh(peakH) })), O().kpiHero(E, 'occ.k.rooms', t('occ.k.rooms'), fmt(inUse, 0), '', t('occ.k.roomsCap', { n: R.length }))];
     /* the plan: the level's rooms, each with its dots; the count on hover, and written in the room when zoomed in */
     const zoom = E.state.occZoom || 1, cv = ((E.data.security || {}).coverage || {}), lb = (cv.levelBox || {})[lv];
     let box = lb ? lb.slice() : null;

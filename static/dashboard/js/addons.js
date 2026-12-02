@@ -55,6 +55,10 @@ window.EKO_ADDONS = (function(){
     if(dashboard) {
       for(const module of E.nav.modules) {
         modules[module.id] = dashboard.modules.includes(module.id) ? 'active' : 'hidden';
+        for(const sub of module.subs || []) {
+          const key = module.id + '.' + sub.id;
+          if(dashboard.subpages) modules[key] = dashboard.subpages.includes(key) ? 'active' : 'hidden';
+        }
       }
     }
     return { showAddOns: o.showAddOns != null ? !!o.showAddOns : base.showAddOns !== false,
@@ -71,11 +75,11 @@ window.EKO_ADDONS = (function(){
      locked = not active (hidden is a subset), teaser = the add-on key. */
   function apply(E){
     const c = cfg(E);
-    const stamp = (obj, key) => { const st = STATES.includes(c.modules[key]) ? c.modules[key] : 'active'; obj.locked = st !== 'active'; obj.hidden = st === 'hidden' || (st === 'available' && !c.showAddOns); obj.teaser = obj.locked ? key : undefined; };
+    const stamp = (obj, key) => { const st = STATES.includes(c.modules[key]) ? c.modules[key] : 'active'; obj.locked = st !== 'active'; obj.hidden = st === 'hidden' || (st === 'available' && !c.showAddOns); obj.teaser = st === 'hidden' ? '#hidden' : obj.locked ? key : undefined; };
     /* E15 port (D169): a key outside the catalogue can only be hidden (nothing to offer): the site has no data for it */
     const hideOnly = (obj, key) => { if(c.modules[key] === 'hidden'){ obj.locked = true; obj.hidden = true; obj.teaser = '#hidden'; } };
-    ((E.nav || {}).modules || []).forEach(m => { if(c.configured || CATALOGUE[m.id]) stamp(m, m.id); else hideOnly(m, m.id); (m.subs || []).forEach(s => { const k = m.id + '.' + s.id; if(CATALOGUE[k]) stamp(s, k); else hideOnly(s, k); }); });
-    (((E.data || {}).systems || {}).groups || []).forEach(g => { const k = 'systems.' + g.id; if(CATALOGUE[k]) stamp(g, k); });
+    ((E.nav || {}).modules || []).forEach(m => { if(c.configured || CATALOGUE[m.id]) stamp(m, m.id); else hideOnly(m, m.id); (m.subs || []).forEach(s => { const k = m.id + '.' + s.id; if(c.configured || CATALOGUE[k]) stamp(s, k); else hideOnly(s, k); }); });
+    (((E.data || {}).systems || {}).groups || []).forEach(g => { const k = 'systems.' + g.id; if(c.configured || CATALOGUE[k]) stamp(g, k); });
   }
   /* the add-on key that gates a route, or null */
   function lockFor(E, module, sub){

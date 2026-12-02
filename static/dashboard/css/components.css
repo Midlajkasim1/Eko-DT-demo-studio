@@ -18260,3 +18260,15 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 /* Energy Performance card: status word and comparison; long labels wrap inside the card. */
 .dashboard-native-container .scrow.epw { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-width:0 }
 .dashboard-native-container .ovkcap.epword { max-width:100%; overflow-wrap:anywhere }
+
+[data-dashboard-kpi][hidden] {
+  display: none !important;
+}
+
+.pwhero:has(> [data-dashboard-kpi][hidden]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)) !important;
+}
+
+:is(.ovklist, .pwhero, .swkpis, .opstiles, .fcfits, .sysgrid):has(> [data-dashboard-kpi]):not(:has(> :not([hidden]))) {
+  display: none;
+}

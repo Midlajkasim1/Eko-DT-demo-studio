@@ -436,7 +436,7 @@ window.EKO_ESG = (function(){
     use(E2);
     const r12 = kpiRow(KPIS[0], '12m'), w12 = kpiRow(KPIS[4], '12m'), yp = ytdPathway(), A = area(), d = D();
     const gap = r => r.v == null || r.baseP == null ? null : (r.v - r.baseP) / r.baseP * 100;
-    const kpi = (lbl, body, cap, chip, warn, tip, basis, extra, inl) => `<div class="ovk esgk"${warn ? ' data-warn="1"' : ''}${inl ? ' data-inl="1"' : ''}><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span>${chip || ''}</div>
+    const kpi = (id, lbl, body, cap, chip, warn, tip, basis, extra, inl) => `<div class="ovk esgk"${C().kpiAttrs(id)}${warn ? ' data-warn="1"' : ''}${inl ? ' data-inl="1"' : ''}><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span>${chip || ''}</div>
       <div class="ovkval">${body}${inl ? `<span class="ovkcap"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(cap)}</span>` : ''}</div>${inl ? '' : `<div class="ovkcap"${tip ? ` data-tip="${esc(tip)}"` : ''}${basis ? ` data-basis="${basis}"` : ''}>${esc(cap)}${extra || ''}</div>`}</div>`;
     const covPct = A && d && d.coverage ? Math.min(100, d.coverage.meteredM2 / A * 100) : null;
     const g = grid();
@@ -445,16 +445,16 @@ window.EKO_ESG = (function(){
     const sChip = (gp, ref) => gp == null ? '' : `<span class="pwchip esgschip" data-tone="${gp > 0 ? 'warn' : 't3'}" data-tip="${esc(t(gp > 0 ? 'esg.above' : 'esg.below', { p: fmt(Math.abs(gp), 1), ref }) + '. ' + t('esg.gapTip', { ref }))}" aria-label="${esc(t(gp > 0 ? 'esg.above' : 'esg.below', { p: fmt(Math.abs(gp), 1), ref }))}">${esc((gp > 0 ? '+' : '-') + fmt(Math.abs(gp), 1) + '%')}</span>`;
     const capW = (gp, refKey, p) => gp == null ? t('esg.k.capWin') : t(refKey);
     const html = '<div class="ovklist">'
-      + kpi(t('esg.k.energy'), val({ v: r12.v, dp: 1, unit: 'kWh/m²', why: r12.why, whyShow: true }), capW(gap(r12), 'esg.k.capBase'),
+      + kpi('esg.k.energy', t('esg.k.energy'), val({ v: r12.v, dp: 1, unit: 'kWh/m²', why: r12.why, whyShow: true }), capW(gap(r12), 'esg.k.capBase'),
           sChip(gap(r12), t('esg.ref.baseline')), gap(r12) > 0, r12.p.label + '. ' + t('esg.k.intTip2'))
-      + kpi(t('esg.k.carbon'), `<span data-basis="emission" data-tip="${esc(factorLine(g))}">${val({ v: yp.actual, dp: 1, unit: 'tCO2e', why: yp.actual == null ? (months().length ? t('esg.why.noFactor') : t('esg.why.noHistory')) : null, whyShow: true })}</span>`,
+      + kpi('esg.k.carbon', t('esg.k.carbon'), `<span data-basis="emission" data-tip="${esc(factorLine(g))}">${val({ v: yp.actual, dp: 1, unit: 'tCO2e', why: yp.actual == null ? (months().length ? t('esg.why.noFactor') : t('esg.why.noHistory')) : null, whyShow: true })}</span>`,
           capW(yp.gap, 'esg.k.capPath'), sChip(yp.gap, t('esg.ref.pathway')), yp.gap > 0, yp.p.label + '. ' + t('esg.k.carbonTip'), 'emission', `<span class="esgcapchip">${factorChip(g)}</span>`)
-      + kpi(t('esg.k.water'), val({ v: w12.v, dp: 2, unit: 'm³/m²', why: w12.why, whyShow: true }), capW(gap(w12), 'esg.k.capBase'), sChip(gap(w12), t('esg.ref.baseline')), gap(w12) > 0, w12.p.label + '. ' + t('esg.k.intTip2'))
-      + kpi(t('esg.k.cov'), val({ v: covPct, dp: 0, unit: '%', why: t('esg.why.noCoverage'), whyShow: true, tip: d && d.coverage ? L(d.coverage.basisEn, d.coverage.basisAr) : '' }),
+      + kpi('esg.k.water', t('esg.k.water'), val({ v: w12.v, dp: 2, unit: 'm³/m²', why: w12.why, whyShow: true }), capW(gap(w12), 'esg.k.capBase'), sChip(gap(w12), t('esg.ref.baseline')), gap(w12) > 0, w12.p.label + '. ' + t('esg.k.intTip2'))
+      + kpi('esg.k.cov', t('esg.k.cov'), val({ v: covPct, dp: 0, unit: '%', why: t('esg.why.noCoverage'), whyShow: true, tip: d && d.coverage ? L(d.coverage.basisEn, d.coverage.basisAr) : '' }),
           covPct == null ? t('esg.k.covNone') : t('esg.k.covCap4', { m: fmt(d.coverage.meteredM2), a: fmt(A) }), '', false, d && d.coverage ? L(d.coverage.basisEn, d.coverage.basisAr) : '', '', '', true)
       + `</div><p class="esgprov" data-has="${pack() ? 1 : 0}">${icon('doc', 12)}<span data-tip="${esc(provTip())}">${esc(provenance())}</span>${pack() ? '' : `<button class="statlink" data-act="esgSettings">${esc(t('esg.toSettings'))}</button>`}</p>
       <div class="tLbl esgglt">${esc(t('esg.glance'))}</div>
-      <div class="esgglance">${glanceRows().map(r => `<button class="landrow2 esggl" data-act="goSub" data-mod="esg" data-sub="${r.sub}" data-page="${r.page}">
+      <div class="esgglance">${glanceRows().filter(r => E.pageEnabled('esg', r.sub)).map(r => `<button class="landrow2 esggl" data-act="goSub" data-mod="esg" data-sub="${r.sub}" data-page="${r.page}">
         <span class="lr2pad"><span class="col grow minw0 taS"><span class="optname">${esc(t(r.label))}</span><span class="alcardm"${r.tip ? ` data-tip="${esc(r.tip)}"` : ''}>${esc(r.head)}</span></span>
         <span class="cT3">${dicon('end', 14)}</span></span></button>`).join('')}</div>`;
     return C().summaryShell(E, t('esg.overview'), html);
@@ -489,7 +489,7 @@ window.EKO_ESG = (function(){
       const actual = ageH != null && ageH > staleH() ? val({ v: r.v, dp: r.k.dp, ageH, tip: t('esg.staleTip', { id: ct.id }) }) : cellNum(r.v, r);
       const trend = spark(Array.from({ length: 12 }, (_, j) => { const m = mo(j - 11); return m ? r.k.month(m) : null; }));
       const gp = gapTo(r);
-      return `<tr class="esgrow" data-act="esgKpi" data-v="${r.k.id}" tabindex="0" role="button" aria-label="${esc(kName(r.k.id) + ', ' + t('esg.st.' + r.st))}">
+      return `<tr class="esgrow"${C().kpiAttrs('esg.kpi.' + r.k.id)} data-act="esgKpi" data-v="${r.k.id}" tabindex="0" role="button" aria-label="${esc(kName(r.k.id) + ', ' + t('esg.st.' + r.st))}">
         <th scope="row"${r.k.carbon ? ' data-basis="emission"' : ''}><span class="esgkn">${esc(kName(r.k.id))}</span><span class="tCap">${esc(r.k.unit)}</span></th>
         <td>${actual}${r.k.carbon && restatedFigure(r.k, r) != null ? `<span class="esgpill esgrestp" data-tip="${esc(t('esg.fv.restTip'))}">${esc(t('esg.fv.restated'))}</span>` : ''}</td><td>${cellNum(r.baseP, r, t('esg.noBase'))}</td><td>${cellNum(r.tgtP, r, t('esg.noBase'))}</td>
         <td>${gp == null ? val({ v: null, why: r.base == null ? t('esg.noBase') : r.why || t('esg.why.noData') }) : `<span class="tMonoS esggap" data-dir="${gp.bad ? 'bad' : 'good'}" data-tip="${esc(gp.tip)}">${esc(gp.txt)}</span>`}</td>
@@ -498,9 +498,9 @@ window.EKO_ESG = (function(){
     }).join('');
     const n = st => rows.filter(r => r.st === st).length;
     const heroes = [
-      tile(t('esg.t.hOn'), `<span class="ovknum">${n('on')}</span>`, t('esg.t.hOf', { n: rows.length - n('nobase') - n('notconf') }), '', t('esg.stRule')),
-      tile(t('esg.t.hOff'), `<span class="ovknum">${n('off')}</span>`, t('esg.t.hOffCap'), '', t('esg.stRule')),
-      tile(t(n('notconf') ? 'esg.t.hOtherNc' : 'esg.t.hOther'), `<span class="ovknum">${n('nobase') + n('insuff') + n('notconf')}</span>`, n('notconf') ? t('esg.t.hOtherCapNc', { b: n('nobase'), i: n('insuff'), c: n('notconf') }) : t('esg.t.hOtherCap', { b: n('nobase'), i: n('insuff') }))];
+      tile('esg.t.hOn', t('esg.t.hOn'), `<span class="ovknum">${n('on')}</span>`, t('esg.t.hOf', { n: rows.length - n('nobase') - n('notconf') }), '', t('esg.stRule')),
+      tile('esg.t.hOff', t('esg.t.hOff'), `<span class="ovknum">${n('off')}</span>`, t('esg.t.hOffCap'), '', t('esg.stRule')),
+      tile('esg.t.hOther', t(n('notconf') ? 'esg.t.hOtherNc' : 'esg.t.hOther'), `<span class="ovknum">${n('nobase') + n('insuff') + n('notconf')}</span>`, n('notconf') ? t('esg.t.hOtherCapNc', { b: n('nobase'), i: n('insuff'), c: n('notconf') }) : t('esg.t.hOtherCap', { b: n('nobase'), i: n('insuff') }))];
     const table = `<div class="row gap8 esgper"><span class="tCap">${esc(t('esg.period'))}</span><span class="segbox row" role="group" aria-label="${esc(t('esg.period'))}">${seg}</span>
         <span class="tCap esgwin">${esc(pr.label)}${pr.share < 1 ? ` · <span data-tip="${esc(t('esg.shareTip'))}">${esc(t('esg.prorated', { p: fmt(pr.share * 100, 0) }))}</span>` : ''}</span></div>
       <div class="esgtblwrap"><table class="esgtbl esgtva" aria-label="${esc(t('esgTva'))}"><thead><tr><th scope="col">${esc(t('esg.col.kpiUnit'))}</th><th scope="col">${esc(t('esg.col.actual'))}</th><th scope="col">${esc(t('esg.col.baseline'))}</th><th scope="col">${esc(t('esg.col.target'))}</th>
@@ -581,7 +581,7 @@ window.EKO_ESG = (function(){
 
   /* ------------------------------- detail pages ------------------------------ */
   const card = (title, cap, inner, cls) => `<article class="pwwidget esgw ${cls || ''}"><div class="pwwh"><span class="alcardt">${esc(title)}</span>${cap ? `<span class="alcardm">${esc(cap)}</span>` : ''}</div>${inner}</article>`;
-  const tile = (lbl, body, cap, chip, tip, basis) => `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${chip || ''}</div><div class="ovkval">${body}</div><span class="ovkcap"${tip ? ` data-tip="${esc(tip)}"` : ''}${basis ? ` data-basis="${basis}"` : ''}>${esc(cap)}</span></div>`;
+  const tile = (id, lbl, body, cap, chip, tip, basis) => `<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${chip || ''}</div><div class="ovkval">${body}</div><span class="ovkcap"${tip ? ` data-tip="${esc(tip)}"` : ''}${basis ? ` data-basis="${basis}"` : ''}>${esc(cap)}</span></div>`;
   const pageWrap = (pg, heroes, inner) => `<div class="pwarea esgpage" data-pg="${pg}">${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
   const provBar = () => `<p class="esgprov esgprovpg" data-has="${pack() ? 1 : 0}">${icon('doc', 12)}<span data-tip="${esc(provTip())}">${esc(provenance())}</span>${pack() ? '' : `<button class="statlink" data-act="esgSettings">${esc(t('esg.toSettings'))}</button>`}</p>`;
 
@@ -644,13 +644,13 @@ window.EKO_ESG = (function(){
           <dt>${esc(t('esg.nz.gapAed'))}</dt><dd class="tMonoS" data-basis="tariff">${gapKwh > 0 ? 'AED ' + esc(fmt(aed, 2)) : esc(t('esg.nz.gapNone'))}</dd></dl>` : ''}`);
     }
     const heroes = [
-      tile(t('esg.k.carbon'), `<span data-basis="emission" data-tip="${esc(factorLine(g))}">${val({ v: yp.actual, dp: 1, unit: 'tCO2e', why: t('esg.why.noFactor') })}</span>`, p.label, yp.gap == null ? '' : pctChip(yp.gap, t('esg.ref.pathway'))),
-      tile(t('esg.nz.proT'), `<span data-basis="emission">${val({ v: yp.pro, dp: 1, unit: 'tCO2e', why: t('esg.noPathway') })}</span>`, yp.pw == null ? t('esg.noPathway') : t('esg.nz.proCap', { v: fmt(yp.pw, 1), s: fmt(p.share * 100, 0) }), '', t('esg.shareTip'), 'emission'),
-      tile(t('esg.nz.nzT'), `<span class="ovknum">${P && P.pathway ? nz : esc(t('emptyDash'))}</span>`, P && P.pathway ? t('esg.nz.nzCap', { role: E.person(P.assessorRole) }) : t('esg.noPathway'))];
+      tile('esg.k.carbon', t('esg.k.carbon'), `<span data-basis="emission" data-tip="${esc(factorLine(g))}">${val({ v: yp.actual, dp: 1, unit: 'tCO2e', why: t('esg.why.noFactor') })}</span>`, p.label, yp.gap == null ? '' : pctChip(yp.gap, t('esg.ref.pathway'))),
+      tile('esg.nz.proT', t('esg.nz.proT'), `<span data-basis="emission">${val({ v: yp.pro, dp: 1, unit: 'tCO2e', why: t('esg.noPathway') })}</span>`, yp.pw == null ? t('esg.noPathway') : t('esg.nz.proCap', { v: fmt(yp.pw, 1), s: fmt(p.share * 100, 0) }), '', t('esg.shareTip'), 'emission'),
+      tile('esg.nz.nzT', t('esg.nz.nzT'), `<span class="ovknum">${P && P.pathway ? nz : esc(t('emptyDash'))}</span>`, P && P.pathway ? t('esg.nz.nzCap', { role: E.person(P.assessorRole) }) : t('esg.noPathway'))];
     const sy = stranding();   /* B8: only when an intensity pathway is loaded */
     /* D177 ruling 4: the stranding year is labelled with its source wherever it shows */
     if(sy){ const src = sy.standIn ? t('esg.nz.strandSrc', { v: sy.ver }) : t('esg.nz.strandSrcPack', { v: sy.ver });
-      heroes.push(tile(t('esg.nz.strandT'), `<span class="ovknum">${sy.year != null ? sy.year : esc(t('emptyDash'))}</span>`, (sy.year != null ? t('esg.nz.strandCap') : t('esg.nz.strandNone', { y: sy.nz })),
+      heroes.push(tile('esg.nz.strandT', t('esg.nz.strandT'), `<span class="ovknum">${sy.year != null ? sy.year : esc(t('emptyDash'))}</span>`, (sy.year != null ? t('esg.nz.strandCap') : t('esg.nz.strandNone', { y: sy.nz })),
         `<span class="pwchip" data-tone="t3">${esc(src)}</span>`, src + '. ' + t('esg.nz.strandTip', { v: sy.cur == null ? t('emptyDash') : fmt(sy.cur, 1) }), 'emission')); }
     return pageWrap('esg-nz', heroes, provBar() + card(t(nc('fuel') && nc('refrigerant') ? 'esg.nz.chartTS2' : 'esg.nz.chartT'), t('esg.nz.scope'), chart)
       + `<div class="esggrid2">${s2card}${s1card}</div>` + contrib + gapCard + registerCard());
@@ -721,9 +721,9 @@ window.EKO_ESG = (function(){
       ${isPartner() ? '' : `<label class="esgupl"><span class="btnG btnSm">${icon('plus', 13)} ${esc(t('esg.b.upload'))}</span><input type="file" accept=".pdf,image/*" data-chg="esgUpload" class="esgfile" aria-label="${esc(t('esg.b.upload'))}"></label>`}
       <p class="tCap">${esc(t('esg.b.routesNote'))}</p>`);
     const heroes = [
-      tile(t('esg.b.hMatched'), `<span class="ovknum">${bl.filter(b => b.st === 'matched').length}</span>`, t('esg.b.hOf', { n: bl.length })),
-      tile(t('esg.b.hVar'), `<span class="ovknum">${bl.filter(b => b.st === 'variance' || b.st === 'estimated').length}</span>`, tolTxt, '', t('esg.tolTip')),
-      tile(t('esg.b.hMissing'), `<span class="ovknum">${bl.filter(b => b.st === 'missing').length}</span>`, t('esg.b.hMissingCap'))];
+      tile('esg.b.hMatched', t('esg.b.hMatched'), `<span class="ovknum">${bl.filter(b => b.st === 'matched').length}</span>`, t('esg.b.hOf', { n: bl.length })),
+      tile('esg.b.hVar', t('esg.b.hVar'), `<span class="ovknum">${bl.filter(b => b.st === 'variance' || b.st === 'estimated').length}</span>`, tolTxt, '', t('esg.tolTip')),
+      tile('esg.b.hMissing', t('esg.b.hMissing'), `<span class="ovknum">${bl.filter(b => b.st === 'missing').length}</span>`, t('esg.b.hMissingCap'))];
     const ncCard = (T, k) => card(T, '', val({ v: null, why: t(k), whyShow: true }));
     if(nc('bills')) return pageWrap('esg-bills', [], `<div class="esgcols"><div class="esgmain">${ncCard(t('esg.b.tableT'), 'esg.why.notConfBills')}${wasteCard()}</div></div>`);
     return pageWrap('esg-bills', heroes, `<div class="esgcols"><div class="esgmain">${card(t('esg.b.tableT'), t('esg.b.tableCap'), table)}${wasteCard()}</div><div class="esgside">${ingest}</div></div>`);
@@ -828,9 +828,9 @@ window.EKO_ESG = (function(){
     const slot = card(t('esg.r.aiT'), '', `<p class="tCap">${esc(t('esg.r.aiSlot'))}</p>`, 'esgslot');
     const next = cal.filter(c => !submitted(c.fw)).map(c => daysLeft(c.due)).filter(d => d != null && d >= 0).sort((a, b) => a - b)[0];
     const heroes = [
-      tile(t('esg.r.hNext'), `<span class="ovknum">${next == null ? esc(t('emptyDash')) : next}</span><span class="ovkunit">${next == null ? '' : esc(t('esg.r.days'))}</span>`, t('esg.r.hNextCap'), next != null && next <= 14 ? `<span class="pwchip" data-tone="warn">${esc(t('esg.r.within14'))}</span>` : ''),
-      tile(t('esg.r.hRev'), `<span class="ovknum">${cal.filter(c => ['reviewed', 'verified'].includes(verification(c.fw).status)).length}</span>`, t('esg.r.hRevCap', { n: cal.length, v: cal.filter(c => verification(c.fw).status === 'verified').length })),
-      tile(t('esg.r.hSub'), `<span class="ovknum">${cal.filter(c => submitted(c.fw)).length}</span>`, t('esg.r.hSubCap'))];
+      tile('esg.r.hNext', t('esg.r.hNext'), `<span class="ovknum">${next == null ? esc(t('emptyDash')) : next}</span><span class="ovkunit">${next == null ? '' : esc(t('esg.r.days'))}</span>`, t('esg.r.hNextCap'), next != null && next <= 14 ? `<span class="pwchip" data-tone="warn">${esc(t('esg.r.within14'))}</span>` : ''),
+      tile('esg.r.hRev', t('esg.r.hRev'), `<span class="ovknum">${cal.filter(c => ['reviewed', 'verified'].includes(verification(c.fw).status)).length}</span>`, t('esg.r.hRevCap', { n: cal.length, v: cal.filter(c => verification(c.fw).status === 'verified').length })),
+      tile('esg.r.hSub', t('esg.r.hSub'), `<span class="ovknum">${cal.filter(c => submitted(c.fw)).length}</span>`, t('esg.r.hSubCap'))];
     const cr = creditsAtRisk();   /* B7 */
     const credits = card(t('esg.c.T'), t('esg.c.cap'), cr == null ? `<p class="alempty">${esc(t('esg.c.noMap'))}</p>` : !cr.length ? `<p class="alempty">${esc(t('esg.c.none'))}</p>`
       : `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.c.credit'))}</th><th scope="col">${esc(t('esg.r.fw'))}</th><th scope="col">${esc(t('esg.c.why'))}</th></tr></thead>

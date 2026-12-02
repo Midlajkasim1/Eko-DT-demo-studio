@@ -2,7 +2,7 @@ import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
 import { boardKey, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
-import { resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { DASHBOARD_INPUTS, resolveDashboardSetup } from '@/lib/dashboard/setup'
 
 /** The apiSettings fields edited as JSON in Dashboard Settings → Data Mapping */
 export type MappingField =
@@ -125,10 +125,10 @@ function mappedEnergyInputs(settings: ProjectApiSettings) {
   let live = settings.finLivePoints
   let history = settings.finEndpoints
   const setup = resolveDashboardSetup(settings)
-  if (setup?.modules.includes('energy')) {
+  if (setup) {
     const { energyTotal, energyHistory } = setup.bindings
-    if (energyTotal) live = { ...live, current_month: live[energyTotal] }
-    if (energyHistory) history = { ...history, Hourly_Energy_Consumption_his: history[energyHistory] }
+    if (energyTotal) live = { ...live, [DASHBOARD_INPUTS.energyTotal.defaultKey]: live[energyTotal] }
+    if (energyHistory) history = { ...history, [DASHBOARD_INPUTS.energyHistory.defaultKey]: history[energyHistory] }
   }
   return { live, history }
 }

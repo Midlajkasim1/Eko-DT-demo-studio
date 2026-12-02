@@ -129,7 +129,7 @@ window.EKO_SEC = (function(){
     use(E2);
     if(window.EKO_SECW && active()) return window.EKO_SECW.summary(E);   /* D182: the overview to the functional specs */
     if(!active()) return C().summaryShell(E, t('modSecLs'), `<p class="alempty">${esc(t('sec.none'))}</p>`);
-    const rows = status().map(r => `<button class="ovk secrow" data-act="secGo" data-v="${esc(r.go[0])}" data-sub="${esc(r.go[1] || '')}">
+    const rows = status().filter(r => E.pageEnabled('security', r.go[1])).map(r => `<button class="ovk secrow"${C().kpiAttrs('security.status.' + r.k)} data-act="secGo" data-v="${esc(r.go[0])}" data-sub="${esc(r.go[1] || '')}">
         <div class="ovkhead"><span class="scdot" data-tone="${r.tone === 'crit' ? 'crit' : r.tone}"></span><span class="ovklbl">${esc(t('sec.k.' + r.k))}</span></div>
         <div class="ovkval"><span class="ovknum secnum">${esc(r.v)}</span></div>
         <div class="ovkcap" data-tone="t3">${esc(r.cap)}</div></button>`).join('');
@@ -198,7 +198,7 @@ window.EKO_SEC = (function(){
     return { id, from: { pageId: E2.state.pageId, module: E2.state.module, sub: E2.state.sub }, view: E2.back.save() };
   }
 
-  const widget = (...a) => A().widget(E, ...a), hero = (...a) => A().heroTile(E, ...a);
+  const widget = (...a) => A().widget(E, ...a), hero = (...a) => A().kpiTile(E, ...a);
   const pageWrap = (pg, heroes, inner) => `<div class="pwarea secpage" data-pg="${pg}">${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
   const seg = (act, v, lbl, on) => `<button class="seg" data-act="${act}" data-v="${esc(v)}" data-on="${on}" aria-pressed="${on}">${esc(lbl)}</button>`;
   const none = k => `<div class="pwarea"><p class="alempty">${esc(t(k))}</p></div>`;
@@ -219,9 +219,9 @@ window.EKO_SEC = (function(){
           <span class="seccamst" data-on="${c.online !== false ? 1 : 0}"><span class="secdot"></span>${esc(t(c.online === false ? 'sec.cam.offline' : 'sec.cam.online'))}</span></div>
         <div class="row gap6 seccama"><button class="btnG btnSm" data-act="secCam" data-v="${esc(c.id)}">${esc(t('sec.cam.open'))}</button>
           <button class="btnG btnSm" data-act="secLocate" data-v="${esc(c.id)}" ${isFinite(+c.x) && c.x !== undefined ? '' : `disabled data-tip="${esc(t('sec.notPlaced'))}"`}>${esc(t('sec.locate'))}</button></div></article>`;
-    const heroes = [hero(t('sec.cam.rate'), all.length ? fmt(camOnline() / all.length * 100, 1) : t('emptyDash'), '%', t('sec.cam.rateCap', { a: camOnline(), b: all.length })),
-      hero(t('sec.cam.offlineT'), String(all.length - camOnline()), '', t('sec.cam.offlineCap')),
-      hero(t('sec.cam.totalT'), String(all.length), '', t('sec.cam.totalCap', { n: groups.length }))];
+    const heroes = [hero('sp.cam.online', t('sec.cam.rate'), all.length ? fmt(camOnline() / all.length * 100, 1) : t('emptyDash'), '%', t('sec.cam.rateCap', { a: camOnline(), b: all.length })),
+      hero('sp.cam.off', t('sec.cam.offlineT'), String(all.length - camOnline()), '', t('sec.cam.offlineCap')),
+      hero('sec.cam.totalT', t('sec.cam.totalT'), String(all.length), '', t('sec.cam.totalCap', { n: groups.length }))];
     const filt = `<div class="row gap6 secfilt"><div class="segbox row">${seg('secCamF', 'all', t('fltAll'), f === 'all')}${seg('secCamF', 'offline', t('sec.cam.offline'), f === 'offline')}</div>
       <select class="tlsel" data-chg="secCamSel" aria-label="${esc(t('sec.cam.zoneF'))}"><option value="all">${esc(t('sec.cam.allZones'))}</option>${groups.map(g => `<option value="${esc(g)}"${f === g ? ' selected' : ''}>${esc(zoneOf(g) ? zoneName(g) : storeyName(g))}</option>`).join('')}</select>
       <span class="grow"></span><span class="tCap">${esc(t('sec.cam.count', { a: list.length ? pg * PER + 1 : 0, b: Math.min(list.length, (pg + 1) * PER), n: list.length }))}</span>
@@ -236,10 +236,10 @@ window.EKO_SEC = (function(){
     use(E2); if(!active()) return none('sec.none');
     const ev = accessEvents(), acc = (D() || {}).access || {};
     const k = kk => ev.filter(e => e.kind === kk).length;
-    const heroes = [hero(t('sec.acc.events'), fmt((acc.grantedToday || 0) + (acc.deniedToday || 0), 0), '', t('sec.acc.eventsCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0) })),
-      hero(t('sec.acc.forced'), String(k('forced')), '', t('sec.acc.todayCap'), k('forced') ? t('sec.flag') : '', 'warn'),
-      hero(t('sec.acc.held'), String(k('held')), '', t('sec.acc.todayCap'), k('held') ? t('sec.flag') : '', 'warn'),
-      hero(t('sec.acc.tail'), String(k('tailgate')), '', t('sec.acc.todayCap'), k('tailgate') ? t('sec.flag') : '', 'warn')];
+    const heroes = [hero('sec.acc.events', t('sec.acc.events'), fmt((acc.grantedToday || 0) + (acc.deniedToday || 0), 0), '', t('sec.acc.eventsCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0) })),
+      hero('sec.acc.forced', t('sec.acc.forced'), String(k('forced')), '', t('sec.acc.todayCap'), k('forced') ? t('sec.flag') : '', 'warn'),
+      hero('sec.acc.held', t('sec.acc.held'), String(k('held')), '', t('sec.acc.todayCap'), k('held') ? t('sec.flag') : '', 'warn'),
+      hero('sec.acc.tail', t('sec.acc.tail'), String(k('tailgate')), '', t('sec.acc.todayCap'), k('tailgate') ? t('sec.flag') : '', 'warn')];
     const byDoor = doors().map(d => { const de = ev.filter(e => e.door === d.id);
       return { d, n: de.length, f: de.filter(e => e.kind === 'forced').length, h: de.filter(e => e.kind === 'held').length, g: de.filter(e => e.kind === 'tailgate').length }; })
       .filter(r => r.n || r.d.online === false).sort((a, b) => (b.f + b.h + b.g) - (a.f + a.h + a.g) || b.n - a.n);
@@ -269,10 +269,10 @@ window.EKO_SEC = (function(){
     const faults = fe.filter(e => e.kind === 'fault' && e.active !== false);
     const finFaults = fal.filter(a => !faults.some(e => e.device === a.asset));
     const iso = f.isolations || [];
-    const heroes = [hero(t('sec.fire.active'), String(alarmsAct.length), '', t('sec.fire.activeCap'), alarmsAct.length ? t('sec.flag') : '', 'crit'),
-      hero(t('sec.fire.faults'), String(faults.length + finFaults.length), '', t('sec.fire.faultsCap')),
-      hero(t('sec.fire.iso'), String(iso.length), '', t('sec.fire.isoCap')),
-      hero(t('sec.fire.devices'), f.devices != null ? fmt(f.devices, 0) : t('emptyDash'), '', t('sec.fire.devicesCap', { n: (f.panels || []).length }))];
+    const heroes = [hero('sp.fi.active', t('sec.fire.active'), String(alarmsAct.length), '', t('sec.fire.activeCap'), alarmsAct.length ? t('sec.flag') : '', 'crit'),
+      hero('sp.fi.faults', t('sec.fire.faults'), String(faults.length + finFaults.length), '', t('sec.fire.faultsCap')),
+      hero('sp.fi.iso', t('sec.fire.iso'), String(iso.length), '', t('sec.fire.isoCap')),
+      hero('sp.fi.devices', t('sec.fire.devices'), f.devices != null ? fmt(f.devices, 0) : t('emptyDash'), '', t('sec.fire.devicesCap', { n: (f.panels || []).length }))];
     const scnP = window.EKO_SCN && window.EKO_SCN.panelState(E);
     const panels = (f.panels || []).map(p0 => Object.assign({}, p0, scnP ? { status: scnP } : {})).map(p => `<tr><th scope="row"><span class="tMonoS">${esc(p.id)}</span> <span class="tCap">${esc(L(p.en, p.ar))}</span></th>
         <td><span class="secpst" data-st="${esc(p.status)}"><span class="secdot"></span>${esc(t('sec.panel.' + p.status))}</span></td><td class="tMonoS">${esc(String(p.zones != null ? p.zones : t('emptyDash')))}</td>
@@ -298,10 +298,10 @@ window.EKO_SEC = (function(){
     if(window.EKO_SECP && window.EKO_SECP.applies(E2)) return window.EKO_SECP.powerPage(E2);
     use(E2); if(!active()) return none('sec.none');
     const pw = (D() || {}).power || {}, gens = pw.generators || [], ups = pw.ups || [], ats = pw.ats || [], pol = pw.fuelPolicyPct || 70;
-    const heroes = [hero(t('sec.pw.gens'), t('sec.st.gens', { a: gens.filter(g => g.ready !== false).length, b: gens.length }), '', t('sec.pw.gensCap')),
-      hero(t('sec.pw.fuel'), gens.length ? fmt(Math.min(...gens.map(g => g.fuelPct)), 0) : t('emptyDash'), gens.length ? '%' : '', t('sec.pw.fuelCap', { p: pol })),
-      hero(t('sec.pw.ups'), String(ups.length), '', t('sec.pw.upsCap', { n: ups.filter(u => u.battery === 'discharging').length })),
-      hero(t('sec.pw.ats'), ats.length ? t(ats.every(a => a.position === 'normal') ? 'sec.ats.normal' : 'sec.ats.emergency') : t('emptyDash'), '', t('sec.pw.atsCap', { n: ats.length }))];
+    const heroes = [hero('sec.pw.gens', t('sec.pw.gens'), t('sec.st.gens', { a: gens.filter(g => g.ready !== false).length, b: gens.length }), '', t('sec.pw.gensCap')),
+      hero('sp.pw.fuel', t('sec.pw.fuel'), gens.length ? fmt(Math.min(...gens.map(g => g.fuelPct)), 0) : t('emptyDash'), gens.length ? '%' : '', t('sec.pw.fuelCap', { p: pol })),
+      hero('sec.pw.ups', t('sec.pw.ups'), String(ups.length), '', t('sec.pw.upsCap', { n: ups.filter(u => u.battery === 'discharging').length })),
+      hero('sec.pw.ats', t('sec.pw.ats'), ats.length ? t(ats.every(a => a.position === 'normal') ? 'sec.ats.normal' : 'sec.ats.emergency') : t('emptyDash'), '', t('sec.pw.atsCap', { n: ats.length }))];
     const bar = (p, low) => `<span class="mntbar secfuel"><span style="width:${Math.max(0, Math.min(100, p)).toFixed(0)}%" data-low="${low ? 1 : 0}"></span></span>`;
     const th = (...ks) => ks.map(x => `<th scope="col">${esc(t(x))}</th>`).join('');
     const gRows = gens.map(g => `<tr><th scope="row"><span class="tMonoS">${esc(g.id)}</span> <span class="tCap">${esc(L(g.en, g.ar))}</span></th>

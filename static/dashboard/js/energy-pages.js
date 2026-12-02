@@ -42,10 +42,10 @@ window.EKO_EP = (function(){
     const hl = worst && worst.g > tol ? O().headline(E, t(worst.onset != null ? 'ep.bn.hl' : 'ep.bn.hlNoOnset', { s: sysName(E, worst.s.id), p: fmt(worst.g, 1), d: worst.onset != null ? dLbl(E, now - worst.onset * DAY) : '' }), worst.g > 15 ? 'alarm' : 'attn', { act: 'opsDrill', v: 'bnSys' }).replace('data-v="bnSys"', `data-v="bnSys" data-arg="${esc(worst.s.id)}"`)
       : O().headline(E, t('ep.bn.hlOk', { p: tol }), 'ok');
     const totG = M.designTotal ? (M.total - M.designTotal) / M.designTotal * 100 : null;
-    const heroes = [O().hero(E, t('ep.bn.k.actual'), O().door(E, kwh(M.total, 0), 'bnTotal'), 'kWh', t('ep.bn.k.actualCap', { p: period, d: kwh(M.designTotal, 0) })),
-      O().hero(E, t('ep.bn.k.gap'), (totG > 0 ? '+' : '') + fmt(totG, 1), '%', t('ep.bn.k.gapCap')),
-      O().hero(E, t('ep.bn.k.over'), String(R.filter(r => r.g > tol).length), '', t('ep.bn.k.overCap', { p: tol, n: R.length })),
-      O().hero(E, t('ep.bn.k.eui'), fmt(eui(E), 0), 'kWh/m²/yr', t('ep.bn.k.euiCap'))];
+    const heroes = [O().kpiHero(E, 'ep.bn.k.actual', t('ep.bn.k.actual'), O().door(E, kwh(M.total, 0), 'bnTotal'), 'kWh', t('ep.bn.k.actualCap', { p: period, d: kwh(M.designTotal, 0) })),
+      O().kpiHero(E, 'ep.bn.k.gap', t('ep.bn.k.gap'), (totG > 0 ? '+' : '') + fmt(totG, 1), '%', t('ep.bn.k.gapCap')),
+      O().kpiHero(E, 'ep.bn.k.over', t('ep.bn.k.over'), String(R.filter(r => r.g > tol).length), '', t('ep.bn.k.overCap', { p: tol, n: R.length })),
+      O().kpiHero(E, 'ep.bn.k.eui', t('ep.bn.k.eui'), fmt(eui(E), 0), 'kWh/m²/yr', t('ep.bn.k.euiCap'))];
     const sg = g => g == null ? t('emptyDash') : (g > 0 ? '+' : g < 0 ? '−' : '') + fmt(Math.abs(g), 1) + '%';
     const spark = vals => { const mn = Math.min(...vals, -5), mx = Math.max(...vals, 5), W = 64, H = 18;
       return `<svg class="esgspark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${(H - (0 - mn) / (mx - mn) * H).toFixed(1)}" y2="${(H - (0 - mn) / (mx - mn) * H).toFixed(1)}" stroke="var(--bd2)"/><polyline points="${vals.map((v, i) => (i / (vals.length - 1) * W).toFixed(1) + ',' + (H - (v - mn) / (mx - mn) * H).toFixed(1)).join(' ')}" fill="none" stroke="var(--domEnergy)" stroke-width="1.3"/></svg>`; };
@@ -119,10 +119,10 @@ window.EKO_EP = (function(){
     /* E3: the forecast peak against the contract, linked to the fault behind it and its work order, with the engine's peak if it is fixed */
     const PF = F.peakFixed, peakOver = F.peakKw > F.contractKw, peakNear = F.peak15 != null && F.peak15 > F.contractKw;
     const peakHl = pass && PF ? `<p class="row gap6 epinsl"><button class="btnG btnSm" data-act="openAsset" data-asset="${esc(PF.asset)}">${esc(t('ep.fc.peakAsset', { a: PF.asset }))}</button><button class="btnG btnSm" data-act="woOpen" data-asset="${esc(PF.asset)}">${esc(t('ep.fc.peakWo', { w: PF.wo }))}</button></p>` : '';
-    const heroes = pass ? [O().hero(E, t('ep.fc.k.month'), O().door(E, kwh(me.v, 0), 'fcMonth'), 'kWh', t('ep.fc.k.monthCap', { lo: kwh(me.lo, 0), hi: kwh(me.hi, 0), b: bud != null ? kwh(bud, 0) : t('emptyDash'), m: kwh(M.total, 0) })),
-      O().hero(E, t('ep.fc.k.next', { m: mLbl(E, new Date(new Date(now).getFullYear(), new Date(now).getMonth() + 1, 1).getTime()) }), O().door(E, kwh(F.next.v, 0), 'fcNext'), 'kWh', t('ep.fc.k.nextCap', { lo: kwh(F.next.lo, 0), hi: kwh(F.next.hi, 0), b: F.budgetNext != null ? kwh(F.budgetNext, 0) : t('emptyDash') })),
-      O().hero(E, t('ep.fc.k.peak'), PF ? O().door(E, fmt(F.peakKw, 0), 'fcPeak') : fmt(F.peakKw, 0), 'kW', t('ep.fc.k.peakCap2', { c: fmt(F.contractKw, 0) }) + (PF ? ' · ' + t('ep.fc.k.peak15', { q: fmt(F.peak15, 0) }) : '')   /* E10: two lines; the peak with the fault fixed is in the tile's drawer and behind the buttons above */, peakOver ? t('ep.fc.k.peakOver') : peakNear ? t('ep.fc.k.peakNear') : '', 'warn')]
-      : [O().hero(E, t('fc.noFcT'), t('fc.noFc'), '', t('fc.noFcCap'))];
+    const heroes = pass ? [O().kpiHero(E, 'fcstMonthEnd', t('ep.fc.k.month'), O().door(E, kwh(me.v, 0), 'fcMonth'), 'kWh', t('ep.fc.k.monthCap', { lo: kwh(me.lo, 0), hi: kwh(me.hi, 0), b: bud != null ? kwh(bud, 0) : t('emptyDash'), m: kwh(M.total, 0) })),
+      O().kpiHero(E, 'ep.fc.k.next', t('ep.fc.k.next', { m: mLbl(E, new Date(new Date(now).getFullYear(), new Date(now).getMonth() + 1, 1).getTime()) }), O().door(E, kwh(F.next.v, 0), 'fcNext'), 'kWh', t('ep.fc.k.nextCap', { lo: kwh(F.next.lo, 0), hi: kwh(F.next.hi, 0), b: F.budgetNext != null ? kwh(F.budgetNext, 0) : t('emptyDash') })),
+      O().kpiHero(E, 'ep.fc.k.peak', t('ep.fc.k.peak'), PF ? O().door(E, fmt(F.peakKw, 0), 'fcPeak') : fmt(F.peakKw, 0), 'kW', t('ep.fc.k.peakCap2', { c: fmt(F.contractKw, 0) }) + (PF ? ' · ' + t('ep.fc.k.peak15', { q: fmt(F.peak15, 0) }) : '')   /* E10: two lines; the peak with the fault fixed is in the tile's drawer and behind the buttons above */, peakOver ? t('ep.fc.k.peakOver') : peakNear ? t('ep.fc.k.peakNear') : '', 'warn')]
+      : [O().kpiHero(E, 'fc.noFcT', t('fc.noFcT'), t('fc.noFc'), '', t('fc.noFcCap'))];
     /* the main chart: one time axis; actual this month (solid), the forecast to month end and the next 60 days (dashed), P10 to P90, the budget as a step line */
     const d0 = new Date(now); const mStart = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
     const pts = M.daily.filter(x => x.part >= 1).map(x => ({ ms: x.ms, a: x.total * 1000 }));
