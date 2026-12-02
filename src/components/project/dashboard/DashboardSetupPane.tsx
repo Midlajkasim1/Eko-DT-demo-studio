@@ -219,7 +219,7 @@ export function DashboardSetupPane({ settings, onChange }: DashboardSetupPanePro
             ) : (
               kpiGroups.length ? (
                 <>
-                  {neutral && <p className="ds-setup-note">Neutral lists every KPI for layout presets. Cards appear in compatible dashboards.</p>}
+                  {neutral && <p className="ds-setup-note">{DASHBOARD_TEMPLATES.neutral} lists every KPI for layout presets. Cards appear in compatible dashboards.</p>}
                   {!moduleEnabled && moduleAvailable && <p className="ds-setup-note">Enable this page to show its selected KPI cards.</p>}
                   {kpiGroups.map(group => (
                     <fieldset key={group.label} className="ds-setup-kpis">

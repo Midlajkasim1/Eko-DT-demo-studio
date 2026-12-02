@@ -4,7 +4,7 @@ import type { DashboardModuleId } from './contracts'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, type DashboardKpiAvailability } from './catalog'
 
 export const DASHBOARD_TEMPLATES = {
-  neutral: 'Neutral',
+  neutral: 'Custom',
   medical: 'Medical',
   adnoc: 'ADNOC',
   marsa: 'Marsa Al Arab',
@@ -80,7 +80,7 @@ export function dashboardKpiGroups(
     : 'standard'
   const available = ({ profiles, mode }: DashboardKpiAvailability) =>
     (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
-  const profileLabels = { standard: 'Neutral or Marsa', adnoc: 'ADNOC', medicalLive: 'Medical Live', medicalDemo: 'Medical Demo' }
+  const profileLabels = { standard: `${DASHBOARD_TEMPLATES.neutral} or Marsa`, adnoc: 'ADNOC', medicalLive: 'Medical Live', medicalDemo: 'Medical Demo' }
   const requirement = (item: DashboardKpiAvailability) => {
     if (!fullCatalog || available(item)) return undefined
     if (item.profiles) return `Available in ${item.profiles.map(value => profileLabels[value]).join(', ')}.`
