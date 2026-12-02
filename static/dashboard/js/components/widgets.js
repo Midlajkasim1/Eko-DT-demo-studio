@@ -1929,7 +1929,6 @@ window.EKO_C = (function(){
     const cmp = r.compare || null;
     const reason = r.st === 'stale' ? 'dgNoTrend.stale' : (r.trendKind === 'state' ? 'dgNoTrend.state' : 'dgNoTrend.none');
     const graphBlock = tab === 'analytics' ? (() => {
-      if (medicalCard && window.EKO_CMPUI && cmp?.hist?.length) return medicalComparison(E, cmp, selectedAlarm);
       if (cmp && Array.isArray(cmp.hist) && cmp.hist.length && typeof window.ekoCompareBars === 'function') return histChart(E, r, cmp);
       const dayGroups = cmp && Array.isArray(cmp.days) ? cmp.days.filter(d => d && (d.actual != null || d.sp != null)).map(d => ({ label: d.label, a: d.actual, b: d.sp })) : [];
       const pairGroups = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.filter(p => p.actual != null || p.sp != null).map(p => ({ label: t(p.key), a: p.actual, b: p.sp, unit: p.unit })) : [];
