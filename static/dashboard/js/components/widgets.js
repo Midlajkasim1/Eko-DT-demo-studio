@@ -273,6 +273,41 @@ window.EKO_C = (function(){
   const kpiAttrs = id => id ? ` data-dashboard-kpi="${esc(id)}"${
     window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(id) ? ' hidden' : ''}` : '';
 
+  function customizeKpis(html){
+    const { kpiNames, kpiOrder } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
+    if(!html.includes('data-dashboard-kpi=') || (!Object.keys(kpiNames || {}).length && !kpiOrder?.length))
+      return html;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const positions = new Map(kpiOrder?.map((id, index) => [id, index]));
+    const groups = new Map();
+    for(const card of template.content.querySelectorAll('[data-dashboard-kpi]')){
+      const id = card.dataset.dashboardKpi;
+      const name = kpiNames?.[id];
+      if(name){
+        const label = card.querySelector('[data-dashboard-kpi-label], .ovklbl, .optname, .optlbl, .ewrchip, .x14tl, .esgkn');
+        if(label) label.textContent = name;
+      }
+      // A group occupies the existing sibling slots. Untagged tools and charts keep their positions.
+      if(!positions.size) continue;
+      const parent = card.parentNode;
+      if(!groups.has(parent)) groups.set(parent, []);
+      groups.get(parent).push(card);
+    }
+    for(const cards of groups.values()){
+      const rank = card => positions.get(card.dataset.dashboardKpi) ?? Infinity;
+      const sorted = [...cards].sort((a,b) => rank(a) - rank(b));
+      if(sorted.every((card, index) => card === cards[index])) continue;
+      const slots = cards.map(card => {
+        const slot = document.createComment('');
+        card.replaceWith(slot);
+        return slot;
+      });
+      sorted.forEach((card, index) => slots[index].replaceWith(card));
+    }
+    return template.innerHTML;
+  }
+
   function execSummary(E){
     const rows = E.data.summary.map(r => {
       const deltaText = E.lang === 'ar' ? r.deltaAr : r.deltaEn;
@@ -635,7 +670,7 @@ window.EKO_C = (function(){
     const value = reading?.kwh;
     const status = value == null ? E.t('apNoHist')
       : E.t('energyHistoryCoverage', { n: reading.hours, total: reading.expected });
-    return `<section class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('energyHistoryTitle'))}</span></div>
+    return `<section class="alcard"${kpiAttrs('energy.history')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('energyHistoryTitle'))}</span></div>
       ${medicalTimeControls(E)}<div class="optcells">
         <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>
         <span class="tCap">${esc(status)}</span></div></section>`;
@@ -654,6 +689,7 @@ window.EKO_C = (function(){
     /* ADNOC only (project setting Sample data = ADNOC → window.EKO_ADNOC, app.js): Energy Saving. Every other project keeps the
        Energy Waste panel as it was: live Waste / Cost per card, Total Waste / Total Cost, data-map.js's sharePct bars, no period picker. */
     const saving = !!window.EKO_ADNOC;
+    const kpiPrefix = saving ? 'saving.' : 'waste.';
     const costs = d.kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
     const knownCosts = costs.filter(Number.isFinite);
     const totalCost = d.wasteTotalAed ?? (knownCosts.length ? knownCosts.reduce((sum, cost) => sum + cost, 0) : null);
@@ -669,7 +705,7 @@ window.EKO_C = (function(){
     const cards = d.kpis.map((k, i) => {
       const st = ar ? k.stateAr : k.stateEn, sp = saving ? SAVE[k.key] : null;
       const pt = sp && t ? t.byPoint[sp[0]] : null;
-      return `<article class="optcard2"${kpiAttrs('waste.' + k.key)} data-tone="${k.tone}">
+      return `<article class="optcard2"${kpiAttrs(kpiPrefix + k.key)} data-tone="${k.tone}">
         <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
           <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
@@ -694,13 +730,13 @@ window.EKO_C = (function(){
     const signedRisk = d.kpis.some(k => shareOf.get(k) < 0);
     const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
     const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}"${sd ? ` max="${esc(sd.today)}"` : ''}></label>`;
-    const block = (lbl, val, unit, dg) => `<div class="col ewbox"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
+    const block = (lbl, val, unit, dg, id) => `<div class="col ewbox"${kpiAttrs(id)}><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
     const badRange = per === 'custom' && from && to && !!sv && !sv.range('custom', '', from, to);   /* Custom needs no today */
     const picker = !saving ? '' : `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8" data-keep="ewdates">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
         ${badRange ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
     const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(d.wasteTotalKwh, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
-      : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
+      : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1, 'saving.totalEnergy')}${block('esTotalCost', t && t.cost, cur, 2, 'saving.totalCost')}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
     const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
       ${totals}
@@ -708,7 +744,7 @@ window.EKO_C = (function(){
       ${d.kpis.map(k => {
         const share = shareOf.get(k);
         const width = share == null ? 0 : Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
-        return `<div class="ewrrow"${kpiAttrs('waste.' + k.key)}>
+        return `<div class="ewrrow"${kpiAttrs(kpiPrefix + k.key)}>
         <span class="ewrchip" style="background:${rampOf(k)}">${esc(ar?k.labelAr:k.labelEn)}</span>
         <span class="tMonoS msA">${share == null ? '--' : (saving ? num(share,2) : fmt(share,2)) + '%'}</span>
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
@@ -1501,7 +1537,8 @@ window.EKO_C = (function(){
     const hist = cmp.hist, n = hist.length;
     const sel = E.state.apHist && E.state.apHist.id === r.id ? E.state.apHist.i : n - 1;
     const i = Math.max(0, Math.min(n - 1, sel)), day = hist[i];
-    const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const siteDay = window.EKO_HEAT?.today?.() || new Date(E.nowMs()).toISOString().slice(0, 10);
+    const today = Date.parse(siteDay + 'T00:00:00Z');
     const dateOf = (d, o) => new Date(d.t).toLocaleDateString(loc, Object.assign({ timeZone: 'UTC' }, o));
     const dayName = d => d.t === today ? t('apHistToday') : d.t === today - 864e5 ? t('apHistYesterday') : dateOf(d, { weekday: 'short', day: 'numeric', month: 'short' });
     const hh = h => String(h).padStart(2, '0');
@@ -1522,47 +1559,6 @@ window.EKO_C = (function(){
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
   }
 
-  function medicalComparison(E, cmp, alarm){
-    const timeZone = window.INJECTED_PROJECT_CONFIG?.site?.timezone || 'Asia/Dubai';
-    const label = cmp?.actName ? E.ph(cmp.actName) : E.t('apCmpActual');
-    const days = new Map((cmp?.hist || []).map(day => [day.t, day]));
-    const hour = 3600000, dayLength = 24 * hour;
-    let end = null;
-    days.forEach(day => {
-      for (let i = 0; i < 24; i++) {
-        if (!Number.isFinite(day.a?.[i]) && !Number.isFinite(day.b?.[i])) continue;
-        end = Math.max(end ?? -Infinity, day.t + i * hour);
-      }
-    });
-    const samples = [];
-    if (end != null) {
-      const stamp = new Intl.DateTimeFormat('en-GB', {
-        timeZone, year: 'numeric', month: 'numeric', day: 'numeric',
-        hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-      });
-      const siteHour = ms => {
-        const parts = Object.fromEntries(stamp.formatToParts(ms).map(p => [p.type, p.value]));
-        return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
-      };
-      // FIN's nested history uses local calendar hours. Convert the bucket to an instant before plotting an alarm on it.
-      for (let wall = end - 23 * hour; wall <= end; wall += hour) {
-        const day = days.get(Math.floor(wall / dayLength) * dayLength);
-        const i = new Date(wall).getUTCHours();
-        const guess = wall + wall - siteHour(wall);
-        const at = guess + wall - siteHour(guess);
-        samples.push({ at: new Date(at).toISOString(), actual: day?.a?.[i] ?? null, setpoint: day?.b?.[i] ?? null });
-      }
-    }
-    const comparison = { label: { en: label, ar: label }, unit: cmp?.unit || '', samples };
-    return window.EKO_CMPUI.html({ comparison, alarm, lang: E.lang, timeZone });
-  }
-
-  /* E15: the drawer for the simulation engine's assets, copied from the pack (engineAssetPanel is its assetPanel) */
-  /* Work-order action as a HEADER ICON (D136 footprint, D47 behaviour): ONE
-     28px slot, three states — idle (create), raising (spinner, no longer a
-     button), raised (a check that opens the Activity tab). The work-order
-     number and the confirmation sentence live in the tooltip, so the header
-     never reflows. */
   function woIcon(E, id){
     const t = E.t.bind(E);
     const phase = (E.state.woPhase||{})[id];
@@ -2185,7 +2181,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

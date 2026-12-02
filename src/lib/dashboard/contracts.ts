@@ -4,7 +4,7 @@ import type { ProjectMeta } from '@/types'
 // Draft B01 handoff for the dashboard host and UI. The host adapts provider payloads.
 export type DashboardModuleId =
   | 'overview' | 'exec' | 'systems' | 'energy' | 'utilities' | 'assets' | 'spaces'
-  | 'esg' | 'maintenance' | 'security' | 'alarm-center'
+  | 'esg' | 'maintenance' | 'security' | 'reports' | 'notifications' | 'alarm-center'
 
 type LocalizedText = { en: string; ar: string }
 type ProjectId = ProjectMeta['projectId']

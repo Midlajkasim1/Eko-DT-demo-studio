@@ -641,7 +641,6 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
       finProjectName: projectName,
       finDirectMode: true,
       ...mapped,
-      finRealtimeEndpoints: configured ? apiSettings.finRealtimeEndpoints : siteCfg.realtime_endpoints,
       finRealtimeMs: (configured ? apiSettings.finRealtimeMs : siteCfg.polling?.realtime_ms) || 30000,
     },
   }

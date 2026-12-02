@@ -1,9 +1,16 @@
 import type { ProjectApiSettings } from '@/types'
-import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
+import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { DashboardModuleId } from './contracts'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES } from './catalog'
 
-export type DashboardTemplate = 'neutral' | 'medical'
+export const DASHBOARD_TEMPLATES = {
+  neutral: 'Neutral',
+  medical: 'Medical',
+  adnoc: 'ADNOC',
+  marsa: 'Marsa Al Arab',
+} as const
+
+export type DashboardTemplate = keyof typeof DASHBOARD_TEMPLATES
 export type DashboardMode = 'live' | 'demo'
 
 export const DASHBOARD_INPUTS = {
@@ -20,6 +27,10 @@ export interface DashboardSetup {
   modules?: Partial<Record<DashboardModuleId, boolean>>
   subpages?: Record<string, boolean>
   kpis?: Record<string, boolean>
+  pageNames?: Record<string, string>
+  pageOrder?: string[]
+  kpiNames?: Record<string, string>
+  kpiOrder?: string[]
   startModule?: DashboardModuleId
   startSubpage?: string
   bindings?: Partial<Record<DashboardInputId, string>>
@@ -32,21 +43,39 @@ export function defaultDashboardSetup(template: DashboardTemplate = 'neutral'): 
 export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
   return DASHBOARD_MODULES.filter(module => {
     const override = setup.modules?.[module.id]
-    return module.tier === 'core' ||
-      (typeof override === 'boolean' ? override : setup.template === 'medical' && module.medicalDefault === true)
+    if (module.tier === 'core') return true
+    if (typeof override === 'boolean') return override
+    if (module.tool) return true
+    if (setup.template === 'medical') return module.medicalDefault === true
+    return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
 }
 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
+const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
 const kpiIds = new Set(DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)))
+
+export function adnocDashboard(settings: ProjectApiSettings): boolean {
+  const template = supportedSetup(settings.dashboard) ? settings.dashboard.template : undefined
+  if (template === 'adnoc') return true
+  if (template === 'medical' || template === 'marsa') return false
+  return settings.dashboardSampleData === 'adnoc' ||
+    (template === 'neutral' && finPointLabelsEnabled({ apiSettings: settings }))
+}
+
+export function orderedItems<T>(items: readonly T[], order: readonly string[] | undefined, key: (item: T) => string): T[] {
+  const positions = new Map(order?.map((id, index) => [id, index]))
+  return [...items].sort((a, b) => (positions.get(key(a)) ?? Infinity) - (positions.get(key(b)) ?? Infinity))
+}
 
 function enabledSubpages(settings: ProjectApiSettings, setup: DashboardSetup, modules: DashboardModuleId[]) {
   const hospital = hospitalHvacEnabled({ apiSettings: settings })
+  const adnoc = adnocDashboard(settings)
   return DASHBOARD_MODULES.filter(module => modules.includes(module.id)).flatMap(module =>
     module.subpages.filter(page => {
       const key = `${module.id}.${page.id}`
-      return setup.subpages?.[key] !== false && (!page.hospitalOnly || hospital)
+      return setup.subpages?.[key] !== false && (!page.hospitalOnly || hospital) && (!page.excludeAdnoc || !adnoc)
     }).map(page => `${module.id}.${page.id}`))
 }
 
@@ -56,8 +85,20 @@ function validVisibility(choices: Record<string, boolean> | undefined, ids: Set<
 }
 
 function supportedSetup(setup: DashboardSetup | undefined): setup is DashboardSetup {
-  return setup?.version === 1 && (setup.template === 'neutral' || setup.template === 'medical') &&
+  return setup?.version === 1 && Object.prototype.hasOwnProperty.call(DASHBOARD_TEMPLATES, setup.template) &&
     (setup.mode === 'live' || setup.mode === 'demo')
+}
+
+export const DASHBOARD_NAME_LENGTH = 64
+
+function resolveNames(choices: Record<string, string> | undefined, ids: Set<string>) {
+  return Object.fromEntries(Object.entries(choices ?? {}).flatMap(([id, name]) =>
+    ids.has(id) && typeof name === 'string' && name.trim()
+      ? [[id, name.trim().slice(0, DASHBOARD_NAME_LENGTH)]] : []))
+}
+
+function resolveOrder(order: string[] | undefined, ids: Set<string>) {
+  return Array.isArray(order) ? [...new Set(order.filter(id => ids.has(id)))] : []
 }
 
 export function dashboardSetupProblem(settings: ProjectApiSettings): string | null {
@@ -130,6 +171,11 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     subpages,
     startModule,
     startSubpage,
+    adnoc: adnocDashboard(settings),
+    pageNames: resolveNames(setup.pageNames, pageIds),
+    pageOrder: resolveOrder(setup.pageOrder, pageIds),
+    kpiNames: resolveNames(setup.kpiNames, kpiIds),
+    kpiOrder: resolveOrder(setup.kpiOrder, kpiIds),
     hiddenKpis,
     bindings,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),

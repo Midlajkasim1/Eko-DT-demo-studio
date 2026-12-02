@@ -312,7 +312,7 @@ window.EKO_CANVAS = (function(){
     clear(key){ ls.del(key); }
   };
   const persona = E => (window.EKO_PERSONA && window.EKO_PERSONA.of(E)) || E.role();
-  const keyOf = (E, pg) => [PREFIX, siteOf(E), persona(E), pg].join(':');
+  const keyOf = (E, pg) => [PREFIX, window.INJECTED_PROJECT_CONFIG?.projectId || E.data.key, persona(E), pg].join(':');
   const cfgOf = (E, pg) => { const c = PAGES[pg]; return c && (!c.sites || c.sites.indexOf(siteOf(E)) >= 0) ? c : null; };
   const money = E => !window.EKO_PERSONA || window.EKO_PERSONA.money(E);
   /* the widgets this user may have on this page of this site (the library lists exactly these). A widget marked money is for the
@@ -375,7 +375,9 @@ window.EKO_CANVAS = (function(){
   const rtl = () => (window.DASHBOARD_ROOT || document.documentElement).getAttribute('dir') === 'rtl';   /* Studio: the dashboard root carries dir */
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const touch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  const on = (E, pg) => !!cfgOf(E, pg || E.state.pageId) && !!window.GridStack && !E.state.wall;
+  // A15 is available for design previews while the authenticated Medical rollout is pending.
+  const on = (E, pg) => window.INJECTED_PROJECT_CONFIG?.demo === true &&
+    !!cfgOf(E, pg || E.state.pageId) && !!window.GridStack && !E.state.wall;
   const editing = pg => !!(S && S.edit && (!pg || S.pageId === pg));
   const dirty = () => !!(S && S.edit && S.draft && shape(S.draft) !== S.start);
   const titleOf = id => { const d = S && S.defs[id]; return d ? T(d.title) : id; };

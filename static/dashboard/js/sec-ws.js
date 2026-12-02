@@ -80,7 +80,7 @@ window.EKO_SECW = (function(){
     const unack = ev.filter(e => e.state === 'unacked').sort((a, b) => b.ageMin - a.ageMin)[0];
     const tta = O().median(h.map(x => x.ackMin)), ttc = O().median(h.map(x => x.clearMin));
     const off = offline(E), offN = SYS.reduce((s, k) => s + (off[k] || []).length, 0);
-    const row = (k, v, cap) => `<div class="swkpi"${C().kpiAttrs(k)}><span class="tCap">${esc(t(k))}</span><b>${v}</b><span class="tCap">${esc(cap)}</span></div>`;
+    const row = (k, v, cap) => `<div class="swkpi"${C().kpiAttrs(k)}><span class="tCap" data-dashboard-kpi-label>${esc(t(k))}</span><b>${v}</b><span class="tCap">${esc(cap)}</span></div>`;
     return `<div class="swkpis">${row('sw.kpi.open', O().door(E, String(ev.length), 'swOpen'), t('sw.kpi.openCap', { c: ev.filter(e => e.sev === 'critical').length, h: ev.filter(e => e.sev === 'high').length, m: ev.filter(e => e.sev === 'medium').length }))}
       ${row('sw.kpi.oldest', unack ? O().door(E, esc(E.fmtAge(unack.ageMin / 60)), 'swOpen') : esc(t('emptyDash')), unack ? unack.title : t('sw.kpi.noneUnack'))}
       ${row('sw.kpi.tta', tta != null ? O().door(E, fmt(tta, 1) + ' ' + esc(t('nc.min')), 'swTimes') : esc(t('emptyDash')), t('sw.kpi.win30'))}

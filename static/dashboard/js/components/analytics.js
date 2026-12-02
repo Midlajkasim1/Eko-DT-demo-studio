@@ -685,7 +685,7 @@ window.EKO_A = (function(){
   /* D182: the three fit tiles alone (the model sites draw their own full-width backtest chart) */
   function fcstFitTiles(E, fit){
     const t = E.t.bind(E);
-    const tile = (k, v, unit, guide, ok) => `<div class="fcfit"${C().kpiAttrs('fc.k.' + k)} data-ok="${ok ? 1 : 0}"><span class="tLbl">${esc(t('fc.k.' + k))}</span><b class="tMonoS">${esc(v)}${unit}</b>
+    const tile = (k, v, unit, guide, ok) => `<div class="fcfit"${C().kpiAttrs('fc.k.' + k)} data-ok="${ok ? 1 : 0}"><span class="tLbl" data-dashboard-kpi-label>${esc(t('fc.k.' + k))}</span><b class="tMonoS">${esc(v)}${unit}</b>
       <span class="tCap">${esc(t('fc.guide', { g: guide }))} · ${esc(t(ok ? 'fc.meets' : 'fc.misses'))}</span></div>`;
     return `<div class="fcfits">${tile('cv', fmt(fit.cv, 1), '%', '< 25%', fit.ok.cv)}${tile('nmbe', fmt(fit.nmbe, 2), '%', '±0.5%', fit.ok.nmbe)}${tile('r2', fmt(fit.r2, 2), '', '> 0.7', fit.ok.r2)}</div>`;
   }
