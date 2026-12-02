@@ -40,7 +40,7 @@ export function defaultDashboardSetup(template: DashboardTemplate = 'neutral'): 
   return { version: 1, template, mode: 'live' }
 }
 
-export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
+function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
   return DASHBOARD_MODULES.filter(module => {
     const override = setup.modules?.[module.id]
     if (module.tier === 'core') return true
@@ -48,6 +48,17 @@ export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleI
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
+}
+
+export function dashboardModuleAvailable(
+  id: DashboardModuleId,
+  setup: Pick<DashboardSetup, 'template' | 'mode'>,
+): boolean {
+  return id !== 'exec' || (setup.template === 'medical' && setup.mode === 'demo')
+}
+
+export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
+  return selectedDashboardModules(setup).filter(id => dashboardModuleAvailable(id, setup))
 }
 
 function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): boolean {
@@ -63,15 +74,28 @@ export function dashboardKpiGroups(
   module: DashboardModuleId,
   setup: Pick<DashboardSetup, 'template' | 'mode'> & { adnoc: boolean },
 ) {
+  const fullCatalog = setup.template === 'neutral'
   const profile = setup.adnoc ? 'adnoc'
     : setup.template === 'medical' ? (setup.mode === 'live' ? 'medicalLive' : 'medicalDemo')
     : 'standard'
   const available = ({ profiles, mode }: DashboardKpiAvailability) =>
     (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
+  const profileLabels = { standard: 'Neutral or Marsa', adnoc: 'ADNOC', medicalLive: 'Medical Live', medicalDemo: 'Medical Demo' }
+  const requirement = (item: DashboardKpiAvailability) => {
+    if (!fullCatalog || available(item)) return undefined
+    if (item.profiles) return `Available in ${item.profiles.map(value => profileLabels[value]).join(', ')}.`
+    return item.mode === 'demo' ? 'Available in Demo mode.' : 'Available in Live mode.'
+  }
 
   return DASHBOARD_KPIS
-    .filter(group => group.module === module && available(group))
-    .map(group => ({ ...group, cards: group.cards.filter(available) }))
+    .filter(group => group.module === module && (fullCatalog || available(group)))
+    .map(group => ({
+      ...group,
+      availability: requirement(group),
+      cards: group.cards
+        .filter(card => fullCatalog || available(card))
+        .map(card => ({ ...card, availability: requirement(card) ?? card.availability })),
+    }))
     .filter(group => group.cards.length > 0)
 }
 
@@ -135,7 +159,8 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
   }
   if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
   if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI choices.'
-  const modules = enabledDashboardModules(setup)
+  // Validate saved choices even when a different mode cannot open them today.
+  const modules = selectedDashboardModules(setup)
   if (setup.startModule && !canOpenFirst(setup.startModule, modules)) {
     return 'Choose an enabled page to open first.'
   }

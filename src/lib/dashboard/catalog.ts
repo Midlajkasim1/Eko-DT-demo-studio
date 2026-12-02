@@ -21,7 +21,7 @@ interface DashboardModule {
 export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'overview', label: 'Overview', tier: 'core', subpages: [] },
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
-    availability: 'Available to eligible roles on projects with the simulation enabled.', subpages: [] },
+    availability: 'Appears in the sidebar in Medical Demo for the Executive and Facility Manager roles.', subpages: [] },
   { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
     { id: 'hvac', label: 'HVAC & Mechanical' },
     { id: 'electrical', label: 'Electrical' },
@@ -337,7 +337,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'mnt.h.sla', label: "SLA Met" },
     { id: 'mnt.h.ver', label: "Fixes verified" },
   ] },
-  { module: 'exec', label: 'Executive Summary', cards: [
+  { module: 'exec', label: 'Executive Summary', profiles: ['medicalDemo'], cards: [
     { id: 'x14.energy', label: "Monthly Energy Forecast" },
     { id: 'x14.cost', label: "Monthly Energy Cost" },
     { id: 'x14.peak', label: "Peak demand" },
