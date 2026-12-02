@@ -2042,11 +2042,15 @@ window.EKO_C = (function(){
       const boxes = als.map(a => { const L = E.alarmParts(a);   /* the technical line stays visible, as before */
         if (medicalCard && a === selectedAlarm && window.EKO_TABSUI) {
           const rec = arL ? a.recAr || a.recEn : a.recEn;
+          /* A11: FIN's fault rule text ("... - Possible Faults: ... Recommendation: ...") as its possible causes and numbered steps;
+             the text itself moves under the technical detail. Other alarms show as before. */
+          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub) || window.EKO_ALUI.finAdvice(rec) : null;
+          const techCode = arL ? a.techAr || a.techEn : a.techEn;
           return window.EKO_TABSUI.alarmTab({
             lang: E.lang, alarms: [medicalAlarm(E, a)],
-            guide: rec ? { source: 'catalogue', steps: [rec] } : null,
-            readings: L.sub ? [{ label: t('ap.reading'), value: L.sub }] : [],
-            tech: a.techEn ? { code: arL ? a.techAr || a.techEn : a.techEn } : null,
+            guide: adv ? { source: 'catalogue', steps: adv.steps, causes: adv.causes.map(text => ({ text })) } : rec ? { source: 'catalogue', steps: [rec] } : null,
+            readings: L.sub && !adv ? [{ label: t('ap.reading'), value: L.sub }] : [],
+            tech: adv ? { code: techCode || '', points: [L.sub || rec] } : techCode ? { code: techCode } : null,
             person: who => E.person(who)
           }) + histBtn(a) + histPanel(a);
         }
