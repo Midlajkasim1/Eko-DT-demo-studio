@@ -1596,6 +1596,7 @@ async def login(req: LoginRequest, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Authentication failed")
 
     try:
+        await candidate.check_superuser()
         async with _fin_lock():
             return await _install_login(req, request, response, candidate, managed, typed, server_url, project)
     except BaseException:
@@ -2615,14 +2616,16 @@ class PointWriteRequest(BaseModel):
     value: Any = None
 
 
-ControlOperatorRole = Literal["technician", "engineer", "facility_manager"]
 CONTROL_OPERATOR_ROLES = ("technician", "engineer", "facility_manager")
+FIN_SUPERUSER_ROLE = "fin_superuser"
+CONTROL_APPROVAL_ROLES = (*CONTROL_OPERATOR_ROLES, FIN_SUPERUSER_ROLE)
+ControlApprovalRole = Literal["technician", "engineer", "facility_manager", "fin_superuser"]
 
 
 class PointApprovalRequest(BaseModel):
     point_id: str
     risk: Literal["low", "medium"]
-    roles: list[ControlOperatorRole]
+    roles: list[ControlApprovalRole]
 
 
 def _controlled_point(point_id: str) -> tuple[dict, dict]:
@@ -2680,10 +2683,13 @@ def _point_control_rights(user: dict) -> set[str]:
         return set()
     def authorized(store):
         role = store.role_of(scope[1], user["user_id"])
-        if role not in CONTROL_OPERATOR_ROLES:
+        roles = {role} if role in CONTROL_OPERATOR_ROLES else set()
+        if client.is_superuser:
+            roles.add(FIN_SUPERUSER_ROLE)
+        if not roles:
             return set()
         return {point_id for point_id, approval in _point_approvals(store, scope).items()
-                if approval.get("risk") in ("low", "medium") and role in approval.get("roles", [])}
+                if approval.get("risk") in ("low", "medium") and roles.intersection(approval.get("roles", []))}
     return _notif_call(authorized)
 
 
@@ -2692,7 +2698,7 @@ def _point_approval_context(request: Request) -> tuple[dict, tuple[str, str, str
     scope = _control_scope(user)
     if not scope or not scope[2] or unquote(request.headers.get(PROJECT_HEADER, "")) != scope[2]:
         raise HTTPException(status_code=409, detail="Sign in to FIN for the open project to manage point approvals.")
-    can_manage = _notif_call(lambda store: store.role_of(scope[1], user["user_id"])) == "site_admin"
+    can_manage = client.is_superuser or _notif_call(lambda store: store.role_of(scope[1], user["user_id"])) == "site_admin"
     scope_token = hashlib.sha256(json.dumps(scope).encode()).hexdigest()
     return user, scope, can_manage, scope_token
 
@@ -2723,7 +2729,7 @@ async def list_point_approvals(request: Request, response: Response):
 def _save_point_approval(request: Request, point_id: str, approval: Optional[dict]) -> None:
     user, scope, can_manage, scope_token = _point_approval_context(request)
     if not can_manage:
-        raise HTTPException(status_code=403, detail="The site administrator role is required to manage point approvals.")
+        raise HTTPException(status_code=403, detail="Point approvals require a FIN Superuser or EKO Site Administrator.")
     if request.headers.get("X-Eko-Control-Scope") != scope_token:
         raise HTTPException(status_code=409, detail="The FIN connection changed. Reload point approvals.")
     if not POINT_ID_RE.fullmatch(point_id) or _ref_project("@" + point_id) != scope[1]:
@@ -2738,9 +2744,9 @@ def _save_point_approval(request: Request, point_id: str, approval: Optional[dic
 
 @app.put("/api/fin/point-approvals", status_code=204)
 async def approve_point(req: PointApprovalRequest, request: Request):
-    if not req.roles or len(req.roles) > len(CONTROL_OPERATOR_ROLES):
-        raise HTTPException(status_code=422, detail="Select at least one operator role.")
-    roles = [role for role in CONTROL_OPERATOR_ROLES if role in req.roles]
+    if not req.roles or len(req.roles) > len(CONTROL_APPROVAL_ROLES):
+        raise HTTPException(status_code=422, detail="Select at least one role for control access.")
+    roles = [role for role in CONTROL_APPROVAL_ROLES if role in req.roles]
     async with _fin_lock():
         _save_point_approval(request, req.point_id, {"risk": req.risk, "roles": roles})
     return Response(status_code=204)

@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react'
 import { holdFinWatch } from '@/lib/finWatch'
 import { useFinStore } from '@/store/useFinStore'
 
-const OPERATOR_ROLES = {
+const CONTROL_ROLES = {
   technician: 'Technician',
   engineer: 'Engineer',
   facility_manager: 'Facility Manager',
+  fin_superuser: 'FIN Superuser',
 } as const
 
-type OperatorRole = keyof typeof OPERATOR_ROLES
+type ControlRole = keyof typeof CONTROL_ROLES
 type Risk = 'low' | 'medium'
 type Candidate = { id: string; equipment: string; name: string; unit: string }
-type Approval = { id: string; risk: Risk; roles: OperatorRole[] }
+type Approval = { id: string; risk: Risk; roles: ControlRole[] }
 type Catalog = { can_manage: false } | {
   can_manage: true
   scope: string
-  site: string
   points_ready: boolean
   candidates: Candidate[]
   approvals: Approval[]
@@ -51,26 +51,26 @@ export function PointApprovals({ projectId, finProject, directMode }: {
   const role = useFinStore(s => s.session?.role)
   const signIn = connected && status?.project_id === projectId && status.project_validated &&
     (!finProject || status.project_name === finProject)
-  const message = directMode ? 'Point approvals use a backend FIN connection.'
-    : !signIn ? 'Sign in to FIN for this project to manage point approvals.' : ''
+  const message = directMode ? 'Connect to FIN through the EKO backend to manage approvals.'
+    : !signIn ? 'Connect to FIN with this project open to manage approvals.' : ''
 
   return (
     <section>
       <h3 className="ds-section-title">Point approvals</h3>
       {message ? <p className="ds-hint">{message}</p> : (
         <ApprovalEditor key={JSON.stringify([projectId, status?.server_url, status?.project_name, user, role])}
-          projectId={projectId} />
+          projectId={projectId} user={user} site={status?.project_name || finProject} />
       )}
     </section>
   )
 }
 
-function ApprovalEditor({ projectId }: { projectId: string }) {
+function ApprovalEditor({ projectId, user, site }: { projectId: string; user?: string; site: string }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [equipment, setEquipment] = useState('')
   const [pointId, setPointId] = useState('')
   const [risk, setRisk] = useState<Risk | ''>('')
-  const [roles, setRoles] = useState<OperatorRole[]>([])
+  const [roles, setRoles] = useState<ControlRole[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -111,6 +111,8 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
     }
   }
 
+  const refresh = () => void run(async () => setCatalog(await readApprovals(projectId)))
+
   async function saveApproval(id: string, revoke = false) {
     if (!managed) return
     await run(async () => {
@@ -129,17 +131,26 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
     <>
       {error && <p className="ds-hint ds-setup-note" style={{ color: 'var(--red)' }} role="alert">{error}</p>}
       {message && <p className="ds-hint ds-setup-note" role="status">{message}</p>}
-      {catalog?.can_manage === false ? <p className="ds-hint">Point approvals require the site administrator role.</p>
+      {catalog?.can_manage === false ? (
+        <div className="ds-control-access">
+          <div role="status">
+            <strong>Approval access required</strong>
+            <p>{user && <>Signed in as <b>{user}</b>. </>}Approvals require a FIN Superuser or EKO Site Administrator{site && <> for <b>{site}</b></>}.</p>
+          </div>
+          <button className="ds-btn ds-btn-secondary" type="button" disabled={busy} onClick={refresh}>Check access</button>
+        </div>
+      )
         : !catalog && !error ? <p className="ds-hint" role="status">Loading point approvals…</p>
         : <>
-          <button className="ds-btn ds-btn-secondary" type="button" disabled={busy}
-            onClick={() => void run(async () => setCatalog(await readApprovals(projectId)))}>Refresh points</button>
+          <div className="ds-control-approval-tools">
+            {managed && <p>Approvals take effect immediately.</p>}
+            <button className="ds-btn ds-btn-secondary" type="button" disabled={busy} onClick={refresh}>Refresh points</button>
+          </div>
           {managed && (
             <>
-              <p className="ds-hint ds-setup-note">FIN project {managed.site}. Approvals take effect immediately. Save policy changes before refreshing the point list.</p>
               {equipmentNames.length ? (
                 <>
-                  <div className="ds-setup-fields">
+                  <div className="ds-setup-fields ds-control-point-fields">
                     <div className="ds-setup-field">
                       <label htmlFor="ds-approval-equipment">Equipment</label>
                       <select id="ds-approval-equipment" value={equipment} disabled={busy}
@@ -161,7 +172,7 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
                       </select>
                     </div>
                     <div className="ds-setup-field">
-                      <label htmlFor="ds-approval-risk">Approved risk</label>
+                      <label htmlFor="ds-approval-risk">Risk level</label>
                       <select id="ds-approval-risk" value={risk} disabled={busy || !eligible}
                         onChange={e => setRisk(e.target.value as Risk | '')}>
                         <option value="">Choose risk</option>
@@ -170,10 +181,10 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
                       </select>
                     </div>
                   </div>
-                  <fieldset className="ds-setup-kpis" disabled={busy || !eligible}>
-                    <legend>Approved operator roles</legend>
-                    {Object.entries(OPERATOR_ROLES).map(([id, label]) => {
-                      const role = id as OperatorRole
+                  <fieldset className="ds-setup-kpis ds-control-roles" disabled={busy || !eligible}>
+                    <legend>Roles with control access</legend>
+                    {Object.entries(CONTROL_ROLES).map(([id, label]) => {
+                      const role = id as ControlRole
                       return <label key={id} style={{ display: 'inline-flex', gap: 6, marginInlineEnd: 14 }}>
                         <input type="checkbox" checked={roles.includes(role)} onChange={e => {
                           setRoles(e.target.checked ? [...roles, role] : roles.filter(item => item !== role))
@@ -186,7 +197,7 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
                     disabled={busy || !eligible || !risk || !roles.length}
                     onClick={() => void saveApproval(pointId)}>{existing ? 'Update approval' : 'Approve point'}</button>
                 </>
-              ) : <p className="ds-hint ds-setup-note">{managed.points_ready ? 'There are no eligible points under the saved policy.' : 'Waiting for live equipment points. Refresh points to check again.'}</p>}
+              ) : <p className="ds-hint ds-setup-note">{managed.points_ready ? 'No writable points match the saved policy.' : 'Waiting for live equipment points.'}</p>}
 
               <h4 className="ds-section-title" style={{ marginTop: 20 }}>Approved points</h4>
               {managed.approvals.length ? (
@@ -195,7 +206,7 @@ function ApprovalEditor({ projectId }: { projectId: string }) {
                     const candidate = candidates.find(point => point.id === approval.id)
                     return <li key={approval.id} className="ds-setup-choice" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span>{candidate ? `${candidate.equipment} · ${candidate.name}` : approval.id}
-                        <small>{approval.risk} risk · {approval.roles.map(role => OPERATOR_ROLES[role]).join(', ')}</small>
+                        <small>{approval.risk} risk · {approval.roles.map(role => CONTROL_ROLES[role]).join(', ')}</small>
                       </span>
                       <button type="button" className="ds-btn ds-btn-danger" disabled={busy}
                         onClick={() => void saveApproval(approval.id, true)}>Revoke</button>

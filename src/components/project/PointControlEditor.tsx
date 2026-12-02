@@ -2,6 +2,12 @@ import type { PointControlClass, PointControlRole, PointControlSettings } from '
 import { POINT_CLASSES, POINT_ROLES, rolesFor, storedPointControl } from '@/lib/pointControl'
 
 const ROLE_ORDER: PointControlRole[] = ['setpoint', 'status', 'output', 'choice']
+const ADDITIONAL_NAMES = [
+  { key: 'setpoints', label: 'Setpoint names' },
+  { key: 'statusPoints', label: 'On/off names' },
+  { key: 'outputPoints', label: 'Valve, damper, and speed names' },
+  { key: 'choicePoints', label: 'Mode names' },
+] as const
 
 export function PointControlEditor({
   value,
@@ -20,101 +26,61 @@ export function PointControlEditor({
       equipment: { ...value?.equipment, [cls]: ROLE_ORDER.filter(item => next.includes(item)) },
     })
   }
-  const setText = (key: 'setpoints' | 'statusPoints' | 'outputPoints' | 'choicePoints', text: string) => {
+  const setText = (key: typeof ADDITIONAL_NAMES[number]['key'], text: string) => {
     commit({ ...value, [key]: text })
   }
   return (
-    <>
-      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Point control policy</h3>
-      <div className="ds-field">
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={() => commit({ ...value, enabled: enabled ? false : undefined })}
-            style={{ width: 'auto' }}
-          />
-          Allow approved FIN points to be changed from the dashboard
-        </label>
-        <p className="ds-hint">
-          FIN must mark a point writable before it can be approved. Setpoints are allowed by default for the equipment types below:
-          a writable number FIN tags as a setpoint, or whose name ends in Sp, Setpoint, Setpt, or Stpt.
-          Fire, smoke, and life-safety points stay read-only. A write is a manual override until Return to auto.
-        </p>
-      </div>
-      <div style={{ opacity: enabled ? 1 : 0.45 }}>
-        {POINT_CLASSES.map(cls => (
-          <div key={cls.id} style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-            <span style={{ width: 52, fontSize: 13, fontWeight: 600 }}>{cls.label}</span>
-            {POINT_ROLES.map(role => (
-              <label key={role.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={rolesFor(value, cls.id).includes(role.id)}
-                  disabled={!enabled}
-                  onChange={() => toggleRole(cls.id, role.id)}
-                  style={{ width: 'auto' }}
-                />
-                {role.label}
-              </label>
+    <section className="ds-control-policy">
+      <h3 className="ds-section-title" id="ds-control-policy-title">Point control policy</h3>
+      <label className="ds-control-enable">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={() => commit({ ...value, enabled: enabled ? false : undefined })}
+        />
+        Enable control for approved FIN points
+      </label>
+      <p className="ds-control-description">Choose which point types can be approved. Use Save Settings to apply policy changes.</p>
+      <fieldset className="ds-control-policy-options" disabled={!enabled} aria-labelledby="ds-control-policy-title">
+        <table className="ds-control-policy-table">
+          <thead>
+            <tr>
+              <th scope="col">Equipment</th>
+              {POINT_ROLES.map(role => <th key={role.id} scope="col">{role.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {POINT_CLASSES.map(cls => (
+              <tr key={cls.id}>
+                <th scope="row">{cls.label}</th>
+                {POINT_ROLES.map(role => (
+                  <td key={role.id}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${cls.label} ${role.label}`}
+                      checked={rolesFor(value, cls.id).includes(role.id)}
+                      onChange={() => toggleRole(cls.id, role.id)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <details className="ds-control-extra-names">
+          <summary>Additional point names</summary>
+          <p className="ds-control-description">Enter comma-separated names to match against FIN point names.</p>
+          <div className="ds-control-name-fields">
+            {ADDITIONAL_NAMES.map(({ key, label }) => (
+              <div className="ds-field" key={key}>
+                <label htmlFor={`ds-control-name-${key}`}>{label}</label>
+                <input id={`ds-control-name-${key}`} type="text" value={value?.[key] || ''}
+                  onChange={e => setText(key, e.target.value)} />
+              </div>
             ))}
           </div>
-        ))}
-        <p className="ds-hint" style={{ marginTop: 8 }}>
-          FCU and VAV leave valve, damper, and speed off. Turn a role on for that equipment when this project should write it.
-          Add a name when the point is not one of the standard names. Separate names with commas. The word is matched inside the point name.
-        </p>
-        <details style={{ margin: '8px 0 12px', fontSize: 13 }}>
-          <summary style={{ cursor: 'pointer' }}>Standard names already allowed</summary>
-          <p className="ds-hint">Setpoints need no list. On/off: Start/Stop, FanCmd, FanRunStatus, SA Fan Cmd, RA Fan Cmd, SF_VFD_Cmd, EF_VFD_Cmd, Enable_Cmd, Status, Effective_Occupancy.</p>
-          <p className="ds-hint">Valve, damper, speed: CoolingCoil, Cooling_Valve_Cmd, OA Damper, MA Damper, EA Damper, SF VFD, RF VFD, and the fan speed commands.</p>
-          <p className="ds-hint">Mode: Fan_Speed_Mode, FanSpeed. The point must list its choices in FIN.</p>
         </details>
-        <div className="ds-field-row">
-          <div className="ds-field">
-            <label>Extra setpoint names</label>
-            <input
-              type="text"
-              value={value?.setpoints || ''}
-              disabled={!enabled}
-              placeholder="Unocc Heat, Comfort"
-              onChange={e => setText('setpoints', e.target.value)}
-            />
-          </div>
-          <div className="ds-field">
-            <label>Extra on/off names</label>
-            <input
-              type="text"
-              value={value?.statusPoints || ''}
-              disabled={!enabled}
-              placeholder="Occupancy"
-              onChange={e => setText('statusPoints', e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="ds-field-row">
-          <div className="ds-field">
-            <label>Extra valve, damper, speed names</label>
-            <input
-              type="text"
-              value={value?.outputPoints || ''}
-              disabled={!enabled}
-              placeholder="Cooling Valve, Damper Pos"
-              onChange={e => setText('outputPoints', e.target.value)}
-            />
-          </div>
-          <div className="ds-field">
-            <label>Extra mode names</label>
-            <input
-              type="text"
-              value={value?.choicePoints || ''}
-              disabled={!enabled}
-              placeholder="Fan Speed Mode"
-              onChange={e => setText('choicePoints', e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-    </>
+      </fieldset>
+    </section>
   )
 }
