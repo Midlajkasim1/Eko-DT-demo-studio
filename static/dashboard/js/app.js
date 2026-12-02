@@ -1906,7 +1906,7 @@
          state there (locFocus) that hides only the central grid, so the Studio chrome and the asset panel stay.
          A stacked layout (no strip) opens the Overview's full-screen model, and Back returns to this page.
          Any other page just moves the camera, as it always did. */
-      const strip = document.querySelector('.regmodelwrap');
+      const strip = document.querySelector('.regmodelwrap, .regrail');   /* the collapsed model is the Model rail: Locate opens it */
       const onStrip = !!strip && strip.getClientRects().length > 0;
       const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
       if(!onStrip && E.stacked()){

@@ -790,6 +790,12 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
   }
 }
 
+/* The Asset Register has no model under the Studio's toolbar (its model strip has its own tools), so the toolbar steps aside
+   instead of covering the table's last rows and its Previous / Next. */
+.viewer-canvas-wrapper:has(.dashboard-native-container :is(.regrail, .regmodelwrap)) > .viewer-toolbar {
+  display: none;
+}
+
 /* A stacked asset sheet (window <= 1023px) spans the whole window and keeps its Locate / Work order buttons at
    the bottom. The Studio's toolbar and side tabs are drawn over it, so while it is open they step aside. */
 @media (max-width: 1023px) {

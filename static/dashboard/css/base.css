@@ -386,3 +386,11 @@
 .dashboard-native-container .regraillbl{ writing-mode:vertical-rl; letter-spacing:.4px }
 .dashboard-native-container[dir="rtl"] .regraillbl{ letter-spacing:0 }
 @media (max-width:1023px){ .dashboard-native-container .regrail{ display:none } }
+/* A13 time filter (live heat map, Energy history): each button on one line; the Custom range dates on a row of their own under
+   the buttons, each label beside its field; the reversed-range note under them */
+.dashboard-native-container[data-ui="v2"] .ekTime{ flex-wrap:wrap; row-gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekTime .seg{ white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekTime > [data-keep="hmdates"], .dashboard-native-container[data-ui="v2"] .ekTime > .alcardm{ order:3; flex-basis:100% }
+.dashboard-native-container[data-ui="v2"] .ekTime [data-keep="hmdates"] .rpfld{ flex-direction:row; align-items:center; gap:6px }
+/* CORE-09A: the card's last row clears the Ask EKO launcher (fixed, 16 px from the bottom, 40 px tall) */
+.dashboard-native-container[data-ui="v2"] #assetpanel .ekCardFoot{ padding-block-end:64px }
