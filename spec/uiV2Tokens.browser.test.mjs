@@ -36,6 +36,9 @@ async function open(viewport, lang = 'en') {
   await page.addInitScript(([cfg, lg]) => { window.INJECTED_PROJECT_CONFIG = { ...cfg }; try { localStorage.setItem('eko-lang', lg) } catch (e) {} }, [HOSPITAL, lang])
   await page.goto(base + '/')
   await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+  // the page loads js/ui/*.js itself (templates/index.html, B's wiring); loading one again would add its click listeners twice
+  const add = page.addScriptTag.bind(page)
+  page.addScriptTag = async o => (o.url && await page.evaluate(u => !!document.querySelector(`script[src="${u}"]`), o.url)) ? null : add(o)
   return page
 }
 const vars = (page, names) => page.evaluate(n => { const c = document.querySelector('.dashboard-native-container'), s = getComputedStyle(c)

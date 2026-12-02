@@ -59,6 +59,7 @@
       case 'card.open': return d.assetId ? { type: 'open-equipment', equipmentId: d.assetId } : null;
       case 'model.show': return d.assetId ? { type: 'focus-asset', equipmentId: d.assetId } : null;
       case 'alarm.ack': return d.alarmId ? { type: 'acknowledge-alarm', alarmId: d.alarmId } : null;
+      case 'markers.toggle': return typeof d.on === 'boolean' ? { type: 'set-alarm-markers', visible: d.on } : null;
       case 'alarm.shelve': return d.alarmId ? { type: 'shelve-alarm', alarmId: d.alarmId, until: d.until } : null;
       case 'layer.set': return d.groupId ? { type: 'set-layer', groupId: d.groupId, visible: !!d.visible } : null;
       case 'layer.reset': return { type: 'reset-layers' };

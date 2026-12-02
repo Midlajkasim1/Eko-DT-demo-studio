@@ -1177,7 +1177,11 @@ window.EKO_BRIEF = (function(){
     /* Act now (Detect) */
     const detect = actNow14(app).map(a => ({ key: 'al:' + a.id, sev: a.sev, tag: a.asset, asset: a.asset, text: L14(app, a.plainEn, a.plainAr) || a.asset,
       meta: [where(a), t('br14c.open', { age: app.fmtAge(a.ageH) })].filter(Boolean).join(t('cu.lblSep')), risk: a.sev === 'critical',
-      act: !a.ack && canAck ? { act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') } : { act: 'openAsset', data: { asset: a.asset }, label: t('br14c.inModel') } }));
+      act: !a.ack && (app.medicalLiveUi ? app.canAcknowledgeAlarm(a) : canAck)
+        ? { act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }
+        : app.medicalLiveUi && window.EKO_BFOCUS?.locatable(app, a.asset)
+          ? { act: 'bfLocate', data: { v: 'al:' + a.id }, label: t('br14c.inModel') }
+          : { act: 'openAsset', data: { asset: a.asset, tab: 'alarms' }, label: t(app.medicalLiveUi ? 'details' : 'br14c.inModel') } }));
     /* Coming up (Predict and Prevent): the forecast drifts, the demand peak, the work due in the next 8 hours */
     const coming = [];
     (PV ? PV.predictions(app).filter(x => x.state === 'drift').sort((a, b) => a.days - b.days) : []).slice(0, 1).forEach(x => { const w = openWo(x.asset);
@@ -1466,8 +1470,15 @@ window.EKO_BRIEF = (function(){
   function shrinkThen(done){
     if(S.shrinking) return; const w = document.querySelector('.br14wrap');
     if(!w){ done(); return; }
-    S.shrinking = true; S.shrinkA = morph14(w, document.querySelector('.tbbrief'), false, () => { S.shrinking = false; S.shrinkA = null; done(); });
-    if(!S.shrinkA) S.shrinking = false;
+    const finish = () => {
+      if (!S.shrinking) return;
+      clearTimeout(S.shrinkTimer);
+      S.shrinking = false; S.shrinkA = null; done();
+    };
+    S.shrinking = true;
+    S.shrinkA = morph14(w, document.querySelector('.tbbrief'), false, finish);
+    // A live refresh replaces the Brief DOM and can interrupt the exit animation.
+    if (S.shrinking) S.shrinkTimer = setTimeout(finish, 550);
   }
   /* E15: Show in the model. The Brief shrinks into its button and is held there (its scroll and ribbon kept) */
   function shrinkInto(cb){ shrinkThen(() => { S.held = true; S.forced = true; S.shown14 = false; E.set({}); if(cb) cb(); }); }
@@ -1669,6 +1680,7 @@ window.EKO_BRIEF = (function(){
     S.writeT = setTimeout(() => { if(document.querySelector('.br14wrap')) paint(); }, 950);
   }
   function collapse(why){
+    clearTimeout(S.shrinkTimer);
     if(S.shrinkA){ S.shrinkA.onfinish = null; S.shrinkA.cancel(); S.shrinkA = null; } S.shrinking = false;   /* E16: a close that is not the button (a page change, Escape, another surface) ends a shrink still running, so its finish never undoes this collapse */
     if(S.held){ S.held = false; if(window.EKO_BFOCUS) window.EKO_BFOCUS.reset(); }
     S.resume = why === 'route' ? { winKind: S.winKind, seg: S.seg, full: S.full, feedTop: S.feedTop || 0, tableTop: S.tableTop || 0 } : null;

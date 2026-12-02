@@ -98,8 +98,9 @@ window.EKO_V = (function(){
         return;
       }
       pts.push({ key: head.id });
-      out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
-        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, false, 20, true, g.length)}</button>`;
+      const acked = E.medicalLiveUi && buckets[sev].every(a => a.ack);
+      out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-ack="${acked ? 1 : 0}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
+        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, acked, 20, true, g.length)}</button>`;
     });
     /* Extra engine-alarmed assets only if a visible (filtered) alarm still
        belongs to them — otherwise Alert Centre filters would leave a stray dot. */
@@ -119,7 +120,7 @@ window.EKO_V = (function(){
     return `<div class="mklayer"${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
   }
   const marker = (E, a, where) =>
-    `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
+    `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-ack="${a.ack ? 1 : 0}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
        data-sel="${isSel(E, a.asset, where) ? 1 : 0}" data-pulse="${E.state.mkPulse===a.id?1:0}" aria-label="${C().esc(a.asset)}" data-tip="${C().esc(eqName(E, a.asset))}">
        ${C().sevGlyph(sevOf(a), !!a.ack, 16, true)}</button>`;
   const assetMarker = (E, s, g) => {
@@ -148,8 +149,9 @@ window.EKO_V = (function(){
     projRaf = requestAnimationFrame(() => { projRaf = requestAnimationFrame(() => position(E)); });
   }
   function position(E){
+    if (window.EKO !== E) return;
     const host = document.getElementById('enginehost');
-    if(!host) return;
+    if(!host) { if (E.medicalLiveUi) window.EKO_POPUI?.close(true); return; }
     const hr = host.getBoundingClientRect();
     if(hr.width < 2 || hr.height < 2) return;   /* not laid out: stays hidden */
     const sig = hostSig(E);
@@ -195,6 +197,7 @@ window.EKO_V = (function(){
         const r = el.getBoundingClientRect();
         if(mks.some(m => r.left < m.right + 2 && r.right > m.left - 2 && r.top < m.bottom + 2 && r.bottom > m.top - 2)) el.dataset.nudge = 'up'; });
     });
+    if (E.medicalLiveUi && window.EKO_POPUI) positionMedicalPopup(E, hr);
     /* The marker popup anchors beside its marker's projected position on
        desktop; in the stacked layout the CSS bottom sheet owns placement,
        so no inline coordinates there. */
@@ -232,6 +235,34 @@ window.EKO_V = (function(){
     }
   }
 
+  function positionMedicalPopup(E, hostRect) {
+    const ui = window.EKO_POPUI;
+    const record = E.state.markersOn && E.state.mkPop && E.alarm(E.state.mkPop);
+    if (!record) { ui.close(true); return; }
+    const current = ui.current();
+    const p = E.engine.worldToScreen({ x: +record.x, y: +record.y, z: record.z,
+      bimId: record.bimId || guidOf(record.asset), asset: record.asset, alarm: record.id });
+    if (!p.visible || p.x < 0 || p.x > hostRect.width || p.y < 0 || p.y > hostRect.height) {
+      if (current) ui.close(true);
+      return;
+    }
+    const anchor = { x: hostRect.left + p.x, y: hostRect.top + p.y };
+    const asset = E.data.assets.find(r => r.id === record.asset) || { id: record.asset, bimId: record.bimId };
+    const html = ui.html({ asset: C().medicalAsset(asset), alarm: C().medicalAlarm(E, record), lang: E.lang, canRaise: false });
+    if (current?.assetId !== asset.id) {
+      ui.close(true);
+      ui.open({ assetId: asset.id, anchor, html });
+    } else {
+      ui.update(html);
+      const old = current.anchor;
+      if (old && Math.hypot(old.x - anchor.x, old.y - anchor.y) > 1) {
+        ui.cameraMoving(true);
+        ui.cameraMoving(false);
+      }
+      ui.moveAnchor(anchor);
+    }
+  }
+
   /* D128: the two-step marker interaction. A marker click opens THIS popup,
      anchored to the marker (position() places it); "Details" opens the docked
      asset panel. Severity chip · plain asset name with its code · the alarm's
@@ -242,6 +273,7 @@ window.EKO_V = (function(){
     if(typeof key === 'string' && key.indexOf('el:') === 0) return elementPop(E, key.slice(3));
     const a = key && E.alarm(key);
     if(!a) return '';
+    if (E.medicalLiveUi && window.EKO_POPUI) return '';
     const t = E.t.bind(E), esc = C().esc, ar = E.lang === 'ar';
     const asset = (E.data.assets || []).find(x => x.id === a.asset) || {};
     const name = ar ? (asset.typeAr || asset.typeEn || a.asset) : (asset.typeEn || a.asset);
@@ -501,6 +533,7 @@ window.EKO_V = (function(){
   }
   /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
   function timelineWanted(E, config){
+    if (E.medicalLiveUi) return false;
     if(!config.timeline) return false;
     if((window.INJECTED_PROJECT_CONFIG || {}).hospitalHvac !== true) return true;
     const mod = E.state && E.state.module;

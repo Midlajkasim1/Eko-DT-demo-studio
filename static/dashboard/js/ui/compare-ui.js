@@ -30,7 +30,6 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
-  function hhmm(ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   var num = function (v) { return typeof v === 'number' && isFinite(v); };
   var shown = function (v) { return String(+v.toFixed(2)); };   // a float from the feed (24.0999999) shown as 24.1
   var ltr = function (s) { return '⁦' + s + '⁩'; };   // "22 °C" stays in that order inside Arabic text
@@ -52,6 +51,8 @@
 
   function html(o) {
     var lang = o.lang || 'en', c = o.comparison || {}, unit = c.unit ? ' ' + c.unit : '';
+    var clock = new Intl.DateTimeFormat('en-GB', { timeZone: o.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    var hhmm = function (ms) { return clock.format(ms); };
     var name = (c.label && (lang === 'ar' ? c.label.ar || c.label.en : c.label.en)) || '';
     var pts = points(c.samples), act = pts.filter(function (p) { return p[1] != null; }), sps = pts.filter(function (p) { return p[2] != null; });
     var title = '<h3 class="apsec ekCmpT">' + esc(w(lang, sps.length ? 'tSp' : 't', { p: name })) + '</h3>';

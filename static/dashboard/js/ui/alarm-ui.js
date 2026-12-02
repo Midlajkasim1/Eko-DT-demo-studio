@@ -7,6 +7,7 @@
    Pure functions plus the switch's small state. Loaded in the browser as window.EKO_ALUI (Developer B adds the script tag and
    wires the surfaces), and by the unit tests as a module. */
 (function (root, factory) {
+  if (root && root.EKO_ALUI && root.EKO_ALUI.dispose) root.EKO_ALUI.dispose();
   var api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root && root.document) root.EKO_ALUI = api;
@@ -111,10 +112,15 @@
 
   /* ---- CORE-03: the "Show in model" markers switch, one state for two controls ---- */
   var KEY = 'eko-markers', listeners = [];
-  function markersOn() { try { return root.localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }   // default: shown
+  function markersOn() {
+    if (root.EKO && root.EKO.medicalLiveUi) return root.EKO.state.markersOn;
+    try { return root.localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; }
+  }
   function setMarkers(on) {
     on = !!on;
-    try { root.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* the state still applies to this page */ }
+    if (!(root.EKO && root.EKO.medicalLiveUi)) {
+      try { root.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* the state still applies to this page */ }
+    }
     var host = root.DASHBOARD_ROOT || (root.document && root.document.documentElement);
     if (host) host.setAttribute('data-markers', on ? 'on' : 'off');
     // the one action for Developer B's shared state (the viewer markers, any other surface)
@@ -141,14 +147,14 @@
     var on = markersOn(), tip = w(lang, on ? 'show' : 'hidden');
     return '<button type="button" class="ekMkBtn" data-ekmk="btn" aria-pressed="' + on + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '"><span class="ekMkIc">' + (on ? EYE : EYE_OFF) + '</span></button>';
   }
-  if (root && root.document) {
-    root.document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-ekmk]');
-      if (b) { e.preventDefault(); setMarkers(b.getAttribute('aria-pressed') !== 'true'); }
-    });
+  function onClick(e) {
+    var b = e.target.closest && e.target.closest('[data-ekmk]');
+    if (b) { e.preventDefault(); setMarkers(b.getAttribute('aria-pressed') !== 'true'); }
   }
+  function dispose() { if (root.document) root.document.removeEventListener('click', onClick); }
+  if (root && root.document) root.document.addEventListener('click', onClick, { signal: root.EKO_DASHBOARD_LIFETIME });
 
   return { priority: priority, chip: chip, marker: marker, markerHtml: markerHtml, displayName: displayName, sourceWord: sourceWord,
     stateLine: stateLine, pointNote: pointNote, markersOn: markersOn, setMarkers: setMarkers, onMarkers: onMarkers,
-    markersChip: markersChip, markersButton: markersButton, WORDS: WORDS };
+    markersChip: markersChip, markersButton: markersButton, dispose: dispose, WORDS: WORDS };
 });

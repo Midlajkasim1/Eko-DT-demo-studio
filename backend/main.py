@@ -137,6 +137,9 @@ def project_overrides(settings: Optional[dict]) -> dict:
     # Roles and extra names only. The site's ranges and write level are not taken from the project.
     if isinstance(settings.get("pointControl"), dict):
         out["point_control"] = merge_point_control(BASE_CONFIG.get("point_control") or {}, settings.get("pointControl"))
+    dashboard = settings.get("dashboard")
+    if isinstance(dashboard, dict) and dashboard.get("version") == 1 and dashboard.get("template") == "medical":
+        out["medical_dashboard"] = True
     return out
 
 
@@ -2513,11 +2516,24 @@ async def get_workorders(request: Request, response: Response):
 async def get_equip_live(request: Request, response: Response):
     """Get live equipment data (floor-wise with points and alarms)."""
     _require_user(request)
-    _stamp(response)
     await _wait_for_fill(_equip_ready, lambda: bool((cached_equip_data or {}).get("timestamp")))
+    user = _require_user(request)
+    _stamp(response)
     if cached_equip_data:
         _attach_workorders()
-    return cached_equip_data or {"timestamp": None, "equipment": []}
+    result = cached_equip_data or {"timestamp": None, "equipment": []}
+    if _medical_control():
+        if user["site"] != client.project_name:
+            raise HTTPException(status_code=409, detail="Sign in for the current FIN project before reading equipment.")
+        rights = _medical_control_rights(user)
+        return {**result, "equipment": [
+            {**eq, "points": [
+                {**point, "control": None}
+                if point.get("control") and not _medical_point_approved(eq, point, rights) else point
+                for point in eq.get("points") or []
+            ]} for eq in result.get("equipment") or []
+        ]}
+    return result
 
 
 @app.get("/api/fin/power-live")
@@ -2605,6 +2621,36 @@ def _controlled_point(point_id: str) -> tuple[dict, dict]:
     raise HTTPException(status_code=404, detail="This point is not in the live equipment data.")
 
 
+def _medical_control() -> bool:
+    return CONFIG.get("medical_dashboard") is True or str(PROJECT_NAME or "").casefold() == "ekohospital"
+
+
+def _medical_control_rights(user: dict) -> dict:
+    site = client.project_name or ""
+    if not site or PROJECT_CHECK.get("validated") is not True or user["site"] != site or user["user_id"] != POLL_OWNER:
+        return {}
+    approvals = BASE_CONFIG.get("medical_control_approvals")
+    points = approvals.get(site) if isinstance(approvals, dict) else None
+    if not isinstance(points, dict) or not points:
+        return {}
+    role = _notif_call(lambda store: store.role_of(site, user["user_id"]))
+    return points if role in {"technician", "engineer", "facility_manager"} else {}
+
+
+MEDICAL_CONTROL_EXCLUDED = re.compile(
+    r"medical[\s_-]*gas|medgas|fire|smoke|life[\s_-]*safety|"
+    r"operating[\s_-]*room|theat(?:re|er)|isolation[\s_-]*(?:room|suite)|clinical[\s_-]*ventilation",
+    re.IGNORECASE,
+)
+
+
+def _medical_point_approved(eq: dict, point: dict, approvals: dict) -> bool:
+    if approvals.get(point.get("id") or "") not in ("low", "medium"):
+        return False
+    label = " ".join(str(value or "") for value in (eq.get("name"), *(eq.get("tags") or []), point.get("navName")))
+    return not MEDICAL_CONTROL_EXCLUDED.search(label)
+
+
 def _write_landed(record: dict, control: dict, literal: Optional[str], action: str) -> bool:
     """Whether FIN's record shows the request: the value reported back, or the manual level cleared."""
     held = number_of(record.get("writeLevel")) == control["level"]
@@ -2635,15 +2681,30 @@ async def _read_back(point_id: str, control: dict, literal: Optional[str], actio
 
 
 @app.post("/api/fin/point-write")
-async def write_point(req: PointWriteRequest):
+async def write_point(req: PointWriteRequest, request: Request):
     """Change a setpoint or status the point_control policy allows, then read it back from FIN."""
-    _require_client()
+    async with _fin_lock():
+        user = _require_user(request)
+        if PROJECT_CHECK.get("validated") is not True or user["site"] != client.project_name:
+            raise HTTPException(status_code=409, detail="Sign in for the current FIN project before changing a point.")
+        if ACTIVE_PROJECT_ID and unquote(request.headers.get(PROJECT_HEADER, "")) != ACTIVE_PROJECT_ID:
+            raise HTTPException(status_code=409, detail="The backend is serving a different project.")
+        if user["user_id"] != POLL_OWNER:
+            raise HTTPException(status_code=403, detail="This browser does not hold the active FIN control session.")
+        return await _write_scoped_point(req, user)
+
+
+async def _write_scoped_point(req: PointWriteRequest, user: dict):
     point_id = req.point_id.lstrip("@")
     if not POINT_ID_RE.match(point_id):
         raise HTTPException(status_code=400, detail="Invalid point id")
     if req.action not in ("set", "auto"):
         raise HTTPException(status_code=400, detail="action is set or auto")
+    if _ref_project("@" + point_id) != client.project_name:
+        raise HTTPException(status_code=403, detail="The point does not belong to this FIN project.")
     eq, point = _controlled_point(point_id)
+    if _medical_control() and not _medical_point_approved(eq, point, _medical_control_rights(user)):
+        raise HTTPException(status_code=403, detail="This Medical point is not approved for this user.")
     policy = CONFIG.get("point_control") or {}
     control = control_for(point, equipment_class(str(eq.get("name") or ""), eq.get("tags") or [], policy), policy)
     if not control:

@@ -479,6 +479,10 @@ wrong-but-read-only lookup or a "could you be more specific", never a write. The
 and the English prompt works best for English. Equipment names must be written in the question, so "the fan coil on level 2" cannot be resolved.
 Streaming is not used: the answer arrives whole, after the model call.
 
+## Medical point control
+
+Medical writes require the browser session for the current FIN project, the active FIN connection's user, and a site role of technician, engineer, or facility manager. The backend checks FIN writability, the project's point policy and limits, and the signed approval for the exact FIN point ID. The operator records signed low- and medium-risk points in `medical_control_approvals` in `config.local.json`, keyed by FIN project name and then by point ID (without the leading `@`). An absent list keeps writes disabled. High-risk points stay unavailable until their separate workflow is supported.
+
 ## Running the Server
 
 Start the FastAPI development server with live-reloading enabled using Uvicorn:

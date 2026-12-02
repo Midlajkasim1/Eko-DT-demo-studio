@@ -1383,13 +1383,13 @@ window.EKO_A = (function(){
               .map(([k, c]) => `<span><i style="background:${c}"></i>${esc(E.t(k))}</span>`).join('')}</span>`
           : `<span class="tMonoS cT3">${esc(legend)}</span>
         <span class="hmgrad" data-mode="${mode}"${heatGrad(legendSpec)}></span>
-        <span class="tCap">${esc(E.t('hmLegendCap'))}</span>`}
-        ${locked
+        <span class="tCap">${esc(E.t(E.medicalLiveUi ? 'hmZoneCap' : 'hmLegendCap'))}</span>`}
+        ${E.medicalLiveUi ? C().medicalTimeControls(E, locked ? rangeLabel : '') : locked
           ? `<span class="tMonoS msA">${esc(rangeLabel)}</span>`
           : `<span class="segbox row msA">${seg(E.t('rangeToday'),'today')}${seg(E.t('rangeWeekly'),'week')}${seg(E.t('rangeMonthly'),'month')}</span>`}
         ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}
-        ${locked ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
-        ${locked ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
+        ${locked || E.medicalLiveUi ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
+        ${locked || E.medicalLiveUi ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
       </div>`;
   }
 

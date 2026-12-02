@@ -38,7 +38,7 @@
 
   /* the rows (pure): one per piece of equipment; live rows worst first, then the shelved ones; back to normal never */
   function rows(alarms) {
-    var by = {};
+    var by = Object.create(null);
     (alarms || []).forEach(function (a) { if (a && !a.normal && a.asset) (by[a.asset] = by[a.asset] || []).push(a); });
     var live = [], shelved = [];
     Object.keys(by).forEach(function (id) {
@@ -60,7 +60,7 @@
       var a = assets[r.assetId] || { id: r.assetId }, al = r.alarm, m = U.marker([al]);
       var what = r.shelved ? w(lang, 'shelvedU', { t: hhmm(al.shelved.until) }) : ((lang === 'ar' ? al.condAr || al.plainAr : null) || al.cond || al.plainEn || w(lang, 'tyAny'));
       var ic = r.shelved ? '<span class="ekPriIc" aria-hidden="true"></span>' : '<span class="ekPriIc" data-sev="' + m.sev + '" data-ack="' + (m.ack ? 1 : 0) + '" aria-hidden="true"></span>';
-      return '<button type="button" class="ekNNRow" data-ekov="card.open" data-asset="' + esc(r.assetId) + '"' + (r.shelved ? ' data-shelved="1"' : '') + '>' + ic +
+      return '<button type="button" class="ekNNRow" data-ekov="card.open" data-alarm="' + esc(al.id) + '" data-asset="' + esc(r.assetId) + '"' + (r.shelved ? ' data-shelved="1"' : '') + '>' + ic +
         '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : hhmm(al.raisedAt)) + '</span>' +
         '<span class="ekNNWhat">' + esc(what) + (r.count > 1 && !r.shelved ? ' · ' + esc(w(lang, 'nAl', { n: r.count })) : '') + '</span></button>';
     }).join('') : '<p class="ekNNNone">' + esc(w(lang, 'none')) + '</p>';
@@ -96,8 +96,10 @@
   if (root && root.document) {
     root.document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-ekov]'); if (!b) return;
-      if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: { action: b.getAttribute('data-ekov'), assetId: b.getAttribute('data-asset') } }));
-    });
+      if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('eko-ui', { detail: {
+        action: b.getAttribute('data-ekov'), assetId: b.getAttribute('data-asset'), alarmId: b.getAttribute('data-alarm')
+      } }));
+    }, { signal: root.EKO_DASHBOARD_LIFETIME });
   }
 
   return { rows: rows, notNormal: notNormal, bySystem: bySystem, headerTools: headerTools, MEDICAL_SYSTEMS: MEDICAL_SYSTEMS, WORDS: WORDS };

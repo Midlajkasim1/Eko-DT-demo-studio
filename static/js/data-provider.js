@@ -38,6 +38,7 @@
           : (raw.documents && Array.isArray(raw.documents.families) ? raw.documents.families : undefined)),
       // The Eko-DT project this dashboard shows. Only the Studio and the exported viewer know it.
       projectId: raw.projectId || '',
+      revision: raw.revision || 0,
     };
   }
 
@@ -110,10 +111,12 @@
     getDocuments() { return this._json('/api/fin/documents'); }
     getWorkOrders() { return this._json('/api/fin/workorders'); }
     async writePoint(pointId, action, value) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.projectId) headers['X-Eko-Project'] = encodeURIComponent(this.projectId);
       try {
         const res = await fetch('/api/fin/point-write', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ point_id: pointId, action, value }),
         });
         const body = await res.json().catch(() => ({}));
@@ -180,7 +183,10 @@
   };
 
   function emit(type, data) {
-    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { type, data } }));
+    const { projectId = '', revision = 0 } = state.config || {};
+    const active = window.INJECTED_PROJECT_CONFIG;
+    if (active?.projectId && (projectId !== active.projectId || revision !== (active.revision || 0))) return;
+    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { type, data, projectId, revision } }));
   }
 
   function setConnected(ok) {
@@ -214,15 +220,12 @@
 
   // Every poll checks, after its await, that this poller was not stopped meanwhile: a stopped
   // poller (the previous project's dashboard) must not hand its late answers to the next one.
-  let liveBusy = false;
-  let alarmBusy = false;
-  let slowBusy = false;
-  let cachedBusy = false;
+  let liveBusy, alarmBusy, slowBusy, cachedBusy, equipBusy;
 
   async function pollLive() {
-    if (liveBusy) return;
-    liveBusy = true;
     const generation = state.generation;
+    if (liveBusy === generation) return;
+    liveBusy = generation;
     try {
       const data = await state.provider.getLiveValues();
       if (generation !== state.generation) return;
@@ -233,21 +236,21 @@
       }
       setConnected(usable(data));
     } finally {
-      liveBusy = false;
+      if (liveBusy === generation) liveBusy = undefined;
     }
   }
 
   async function pollAlarms() {
-    if (alarmBusy) return;
-    alarmBusy = true;
     const generation = state.generation;
+    if (alarmBusy === generation) return;
+    alarmBusy = generation;
     try {
       const alarms = await state.provider.getAlarms();
       if (generation !== state.generation) return;
       if (alarms && alarms.otherProject) { retrySoon(generation); return; }
       if (usable(alarms) && alarms.timestamp) { state.alarms = alarms; emit('alarms', alarms); }
     } finally {
-      alarmBusy = false;
+      if (alarmBusy === generation) alarmBusy = undefined;
     }
   }
 
@@ -259,11 +262,10 @@
 
   // Names and markers first. pointsReady stays false until the points grid is joined, and this
   // poll is not held behind history, so the page can ask again as soon as the readings land.
-  let equipBusy = false;
   async function pollEquipment() {
-    if (equipBusy) return;
-    equipBusy = true;
     const generation = state.generation;
+    if (equipBusy === generation) return;
+    equipBusy = generation;
     try {
       const data = await state.provider.getEquipment();
       takeOne(generation, data, function (equipment) {
@@ -272,7 +274,7 @@
         emit('equipment', equipment);
       });
     } finally {
-      equipBusy = false;
+      if (equipBusy === generation) equipBusy = undefined;
     }
   }
 
@@ -282,9 +284,9 @@
 
   // The backend's cached reads; alarm history is a FIN query on every call, so it waits for the slower cycle
   async function pollCached() {
-    if (cachedBusy) return;
-    cachedBusy = true;
     const generation = state.generation;
+    if (cachedBusy === generation) return;
+    cachedBusy = generation;
     const provider = state.provider;
     const jobs = [
       provider.getMeters().then(function (data) {
@@ -310,7 +312,7 @@
     try {
       await Promise.all(jobs);
     } finally {
-      cachedBusy = false;
+      if (cachedBusy === generation) cachedBusy = undefined;
     }
   }
 
@@ -319,9 +321,9 @@
   }
 
   async function pollSlow() {
-    if (slowBusy) return;
-    slowBusy = true;
     const generation = state.generation;
+    if (slowBusy === generation) return;
+    slowBusy = generation;
     const provider = state.provider;
     const jobs = [
       provider.getDocuments().then(function (data) {
@@ -334,7 +336,7 @@
     try {
       await Promise.all(jobs);
     } finally {
-      slowBusy = false;
+      if (slowBusy === generation) slowBusy = undefined;
     }
   }
 
@@ -379,11 +381,14 @@
   }
 
   async function beatWatch() {
+    const generation = state.generation;
     const res = await postWatch('/api/fin/watch', watchId ? { id: watchId } : {});
     if (!res || !res.ok) return;
     try {
       const data = await res.json();
-      if (data && data.id) watchId = data.id;
+      if (!data?.id) return;
+      if (generation === state.generation) watchId = data.id;
+      else postWatch('/api/fin/unwatch', { id: data.id });
     } catch (_) {}
   }
 
@@ -408,8 +413,15 @@
     const dashboard = (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
     if (dashboard && (dashboard.mode !== 'live' || !dashboard.hasLiveSource)) return;
     const generation = state.generation;
-    state.config = await resolveConfig();
+    const config = await resolveConfig();
     if (generation !== state.generation) return;
+    if (state.config && (state.config.projectId !== config?.projectId || state.config.revision !== config?.revision)) {
+      Object.assign(state, {
+        power: null, powerHistory: null, equipment: null, alarms: null, meters: null,
+        documents: null, workorders: null, alarmHistory: null,
+      });
+    }
+    state.config = config;
     state.provider = state.config && state.config.directMode ? new DirectProvider(state.config) : new BackendProvider(state.config && state.config.projectId);
     // The watch is what starts the FIN reads. Wait for it so the first equipment and alarm
     // requests find those reads already running and can be held until the lists are filled.

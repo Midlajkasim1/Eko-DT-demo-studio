@@ -25,7 +25,9 @@ interface DashboardAlarm {
   state: 'active' | 'returned' | 'shelved'
   ack: boolean
   title: LocalizedText
-  raisedAt: string
+  raisedAt: string | null
+  ackAt?: string | null
+  ackBy?: string
   canAcknowledge: boolean
   canShelve: boolean
 }
@@ -96,6 +98,7 @@ export interface LayersPanelData {
 export type DashboardAction = { projectId: ProjectId; revision: number } & (
   | { type: 'focus-asset' | 'open-equipment'; equipmentId: EquipmentId }
   | { type: 'acknowledge-alarm' | 'shelve-alarm'; alarmId: AlarmId }
+  | { type: 'set-alarm-markers'; visible: boolean }
   | { type: 'set-layer'; groupId: DashboardLayerId; visible: boolean }
   | { type: 'reset-layers' }
   | { type: 'save-layer-preset'; name: string }

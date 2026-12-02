@@ -98,6 +98,11 @@ window.EKO_I18N.ar = {
 
   "apInfo": "معلومات",
   "apAlarms": "التنبيهات",
+  "apSelectAlarm": "اختر التنبيه",
+  "alarmFeedUnavailable": "الإنذارات المباشرة غير متاحة",
+  "energyHistoryTitle": "استهلاك الطاقة",
+  "energyHistoryCoverage": "تم تسجيل {n} من {total} ساعة",
+  "hmZoneCap": "لكل منطقة",
   "apFdd": "FDD",
   "apCmpActual": "الفعلي",
   "apCmpSp": "نقطة الضبط",
