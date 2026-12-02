@@ -1443,6 +1443,7 @@
     E.state.born = null;
     if(window.EKO_SURF) window.EKO_SURF.afterRender();          /* R5 (D67) */
     if(window.EKO_BRIEF) window.EKO_BRIEF.after();               /* E15: the Brief's geometry after each render */
+    if(window.EKO_CANVAS) window.EKO_CANVAS.after(E);            /* A15: mount or keep the widget canvas in step */
     if(window.EKO_HIT) window.EKO_HIT.schedule();                 /* E17: the hit areas again */
     if(window.EKO_HOST_ENGINE){
       if(E.state.pageId === 'heatmap' && typeof window.EKO_HOST_ENGINE.applySpaceHeat === 'function'){
@@ -2175,10 +2176,19 @@
         : { hmMode: el.dataset.v });
     },
     hmRange(el){
-      if (!['live', 'today', 'week', 'month'].includes(el.dataset.v)) return;
+      if (!['live', 'h6', 'today', 'week', 'month', 'custom'].includes(el.dataset.v)) return;
       if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
-      if (window.EKO_HEAT) window.EKO_HEAT.apply(el.dataset.v);
+      /* A13: Custom range shows its two dates; the range applies once both are picked (hmDate) */
+      if (el.dataset.v === 'custom') { const { hmFrom, hmTo } = E.state; if (window.EKO_HEAT && hmFrom && hmTo && hmFrom <= hmTo) window.EKO_HEAT.apply('custom', { from: hmFrom, to: hmTo }); }
+      else if (window.EKO_HEAT) window.EKO_HEAT.apply(el.dataset.v);
       E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '' });
+    },
+    hmDate(el){
+      if (el.validity && el.validity.badInput) return;   /* a half-typed date: keep the last full one */
+      const next = el.dataset.f === 'from' ? { hmFrom: el.value } : { hmTo: el.value };
+      const from = next.hmFrom ?? E.state.hmFrom, to = next.hmTo ?? E.state.hmTo;
+      if (window.EKO_HEAT && from && to && from <= to) window.EKO_HEAT.apply('custom', { from, to });
+      E.set(Object.assign(next, { hmPlay: false, hmStep: null, hmStepLabel: '' }));
     },
     hmPlay(){
       if(E.state.hmPlay){

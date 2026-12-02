@@ -2778,6 +2778,9 @@
 
   var heatEquip = null;
   var heatRange = window.EKO?.medicalLiveUi ? 'live' : 'today';
+  /* A13: Custom range dates (inside the 31 days of history ensureHistory fetches); Last 6 hours is 'h6' */
+  var heatCustom = null;
+  var RANGES = ['live', 'h6', 'today', 'week', 'month', 'custom'];
   var heatStep = null;
   var heatHist = {};
   var BANDS = ['12 am', '3 am', '6 am', '9 am', '12 pm', '3 pm', '6 pm', '9 pm'];
@@ -2858,7 +2861,7 @@
     var w = spec && spec.window;
     if (w === 'hour' || w === 'today' || w === 'week') return w;
     if (w === 'month') return 'calmonth';
-    return heatRange === 'week' || heatRange === 'month' ? heatRange : 'today';
+    return ['week', 'month', 'h6', 'custom'].indexOf(heatRange) >= 0 ? heatRange : 'today';
   }
 
   function boundsFor(range) {
@@ -2868,7 +2871,30 @@
     if (range === 'week') start.setDate(start.getDate() - 6);
     else if (range === 'month') start.setDate(start.getDate() - 29);
     else if (range === 'calmonth') start = new Date(start.getFullYear(), start.getMonth(), 1);
+    else if (range === 'h6') return { from: lastHours(6)[0].ymd, to: clock.ymd };
+    else if (range === 'custom' && heatCustom) return { from: heatCustom.from, to: heatCustom.to < clock.ymd ? heatCustom.to : clock.ymd };
     return { from: ymd(start), to: clock.ymd };
+  }
+
+  /* A13: the last n hours on the site clock (the running one last), oldest first, as { ymd, hour }, across midnight */
+  function lastHours(n) {
+    var clock = siteClock(), p = clock.ymd.split('-'), out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), clock.hour - i);
+      out.push({ ymd: ymd(d), hour: d.getHours() });
+    }
+    return out;
+  }
+  /* one hour from the daily history: its sum (energy) or average; null when the hour has no reading */
+  function hourValue(days, h, how) {
+    var row = h && days && days[h.ymd];
+    if (!row || !row.hourN || !row.hourN[h.hour]) return null;
+    return how === 'sum' ? row.hourSum[h.hour] : row.hourSum[h.hour] / row.hourN[h.hour];
+  }
+  function lastHoursValue(days, how) {
+    var s = 0, n = 0;
+    lastHours(6).forEach(function (h) { var row = days && days[h.ymd]; if (row && row.hourN && row.hourN[h.hour]) { s += row.hourSum[h.hour]; n += row.hourN[h.hour]; } });
+    return n ? (how === 'sum' ? s : s / n) : null;
   }
 
   function reduced(id, live, range, how) {
@@ -2881,6 +2907,7 @@
       return how === 'sum' ? today.hourSum[clock.hour] : today.hourSum[clock.hour] / today.hourN[clock.hour];
     }
     if (!days) return window.EKO?.medicalLiveUi ? null : live;
+    if (range === 'h6') return lastHoursValue(days, how);
     var b = boundsFor(range);
     var keys = Object.keys(days).filter(function (k) {
       var row = days[k];
@@ -2899,13 +2926,14 @@
     var pack = id && heatHist[id];
     var days = pack && pack.days;
     if (!days) return window.EKO?.medicalLiveUi ? null : live;
+    if (range === 'h6') return lastHoursValue(days, 'avg');
     var keys = rangeKeys(days, range).filter(function (k) { return days[k] && isFinite(days[k].v); });
     if (!keys.length) return range === 'today' && !window.EKO?.medicalLiveUi ? live : null;
     return keys.reduce(function (n, k) { return n + days[k].v; }, 0) / keys.length;
   }
 
   function rangeKeys(days, range) {
-    if (window.EKO?.medicalLiveUi) {
+    if (window.EKO?.medicalLiveUi || range === 'h6' || range === 'custom') {
       var b = boundsFor(range);
       return Object.keys(days).filter(k => k >= b.from && k <= b.to);
     }
@@ -2937,6 +2965,11 @@
   }
 
   function playDates() {
+    if (heatRange === 'custom' && heatCustom) {
+      var b = boundsFor('custom'), d = new Date(b.from + 'T00:00:00'), days = [];
+      while (ymd(d) <= b.to && days.length < 31) { days.push(ymd(d)); d.setDate(d.getDate() + 1); }
+      return days;
+    }
     var n = heatRange === 'month' ? 30 : 7;
     var out = [];
     var today = window.EKO?.medicalLiveUi ? new Date(siteClock().ymd + 'T00:00:00') : new Date();
@@ -2958,6 +2991,7 @@
       if (heatStep == null || range === 'hour' || locked) return reduced(id, live, range, summing ? 'sum' : 'avg');
       var packStep = id && heatHist[id] && heatHist[id].days;
       if (!packStep) return null;
+      if (range === 'h6') return hourValue(packStep, lastHours(6)[heatStep], summing ? 'sum' : 'avg');
       if (range === 'today') {
         var dayStep = packStep[siteClock().ymd];
         if (!dayStep) return null;
@@ -2972,6 +3006,7 @@
     if (heatStep == null) return windowed(id, live, heatRange);
     var pack = id && heatHist[id] && heatHist[id].days;
     if (!pack) return null;
+    if (heatRange === 'h6') return hourValue(pack, lastHours(6)[heatStep], 'avg');
     if (heatRange === 'today') {
       var day = pack[window.EKO?.medicalLiveUi ? siteClock().ymd : ymd(new Date())];
       return day && day.slots ? day.slots[heatStep] : null;
@@ -2984,6 +3019,7 @@
   function playLabel() {
     if (heatStep == null) return '';
     if (heatRange === 'today') return BANDS[heatStep] || '';
+    if (heatRange === 'h6') { var hh = lastHours(6)[heatStep]; return hh ? String(hh.hour).padStart(2, '0') + ':00' : ''; }
     var key = playDates()[heatStep];
     if (!key) return '';
     var p = key.split('-');
@@ -3327,13 +3363,19 @@
   }
 
   window.EKO_HEAT = {
-    apply: function (range) {
-      heatRange = ['live', 'week', 'month'].includes(range) ? range : 'today';
+    apply: function (range, custom) {
+      if (range === 'custom' && !(custom && custom.from && custom.to && custom.from <= custom.to)) return;   /* no or a reversed range: stay where it was */
+      heatRange = RANGES.indexOf(range) >= 0 ? range : 'today';
+      heatCustom = range === 'custom' ? { from: custom.from, to: custom.to } : null;
       heatStep = null;
       applyShown();
     },
+    /* A13: the Custom range's limits for the date fields: today on the site clock and 30 days before it (the history fetched) */
+    today: function () { return siteClock().ymd; },
+    earliest: function () { var p = siteClock().ymd.split('-'); return ymd(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) - 30)); },
     count: function () {
       if (heatRange === 'live') return 0;
+      if (heatRange === 'h6') return 6;
       return heatRange === 'today' ? BANDS.length : playDates().length;
     },
     step: function (i) {
@@ -3344,16 +3386,19 @@
     energy: function () {
       var site = window.EKO_DATA && window.EKO_DATA.marsa;
       var clock = siteClock(), bounds = boundsFor(heatRange);
-      var stepDate = heatStep != null && heatRange !== 'today' ? playDates()[heatStep] : null;
+      var stepDate = heatStep != null && heatRange !== 'today' && heatRange !== 'h6' ? playDates()[heatStep] : null;
+      var six = heatRange === 'h6' ? lastHours(6) : null;
       var slots = (site?.medicalEnergyHours || []).filter(pt => {
         if (pt.day < bounds.from || pt.day > bounds.to || (pt.day === clock.ymd && pt.hour > clock.hour)) return false;
         if (heatRange === 'live') return pt.day === clock.ymd && pt.hour === clock.hour;
+        if (six) return (heatStep == null ? six : [six[heatStep]]).some(h => h && h.ymd === pt.day && h.hour === pt.hour);
         if (heatStep == null) return true;
         return heatRange === 'today' ? Math.floor(pt.hour / 3) === heatStep : pt.day === stepDate;
       });
       var from = stepDate || bounds.from;
-      var duration = Math.round((Date.parse(bounds.to) - Date.parse(from)) / 86400000) * 24 + clock.hour + 1;
-      if (heatStep != null) {
+      var duration = Math.round((Date.parse(bounds.to) - Date.parse(from)) / 86400000) * 24 + (bounds.to === clock.ymd ? clock.hour + 1 : 24);
+      if (six) duration = heatStep == null ? 6 : 1;
+      else if (heatStep != null) {
         if (heatRange === 'today') duration = Math.max(0, Math.min(3, clock.hour + 1 - heatStep * 3));
         else if (from !== bounds.to) duration = 24;
       }

@@ -1342,6 +1342,8 @@ window.EKO_I18N.en = {
   "rangeToday": "Today",
   "rangeWeekly": "Weekly",
   "rangeMonthly": "Monthly",
+  "rangeH6": "Last 6 hours",
+  "rangeCustom": "Custom range",
   "regHead": "ASSET REGISTER",
   "regConnected": "{n} of {total} connected ·",
   "regStaleN": "{n} stale",

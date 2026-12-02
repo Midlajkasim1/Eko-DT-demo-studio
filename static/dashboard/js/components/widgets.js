@@ -650,9 +650,16 @@ window.EKO_C = (function(){
   function medicalTimeControls(E, lockedLabel){
     const { hmRange, hmPlay, hmStepLabel } = E.state;
     if (lockedLabel) return `<span class="tMonoS msA">${esc(lockedLabel)}</span>`;
-    const labels = { live: 'tlLive', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly' };
+    /* A13: Last 6 hours and a Custom range (its dates inside the 31 days of history data-map.js fetches) */
+    const labels = { live: 'tlLive', h6: 'rangeH6', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const sd = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '', first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '';
+    const { hmFrom = '', hmTo = '' } = E.state;
+    const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="hmDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${esc(first)}"` : ''}${sd ? ` max="${esc(sd)}"` : ''}></label>`;
+    const picker = hmRange === 'custom' ? `<div class="row gap8" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}</div>
+      ${hmFrom && hmTo && hmFrom > hmTo ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}` : '';
     return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
       <div class="segbox row">${Object.entries(labels).map(([value, key]) => `<button type="button" class="seg" data-act="hmRange" data-v="${value}" data-on="${hmRange === value}" aria-pressed="${hmRange === value}">${esc(E.t(key))}</button>`).join('')}</div>
+      ${picker}
       ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
       ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
     </div>`;
@@ -749,7 +756,9 @@ window.EKO_C = (function(){
   }
 
   /* ------------------------------ POWER page ------------------------------- */
-  function powerPage(E){
+  /* A15: the page's pieces for the widget canvas (js/canvas/power-widgets.js); the page itself is unchanged */
+  function powerParts(E){ return powerPage(E, true); }
+  function powerPage(E, partsOnly){
     const m = E.data.metrics, p = E.data.power, b = E.data.basis, ar = E.lang==='ar';
     const hero = (id, lbl, chip, chipTone, val, unit, cap, chart, status) =>
       `<div class="pwtile"${kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
@@ -853,18 +862,22 @@ window.EKO_C = (function(){
       ? Object.assign({}, p.heroCharts.peak, { value: peakMw / limMw * 100, noteEn: E.t('pwContractedMwCap', { v: fmt(limMw, limDp) }), noteAr: E.t('pwContractedMwCap', { v: fmt(limMw, limDp) }) })
       : null;
     const carbonT = (simPower && el.mtdKwh != null && b.co2KgPerKwh != null) ? el.mtdKwh * b.co2KgPerKwh / 1000 : null;
-    const heroRow = simPower ? `<div class="pwhero">
-      ${hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero('pwMtd', E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : '')}
-      ${hero('pwPrevMonth', E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap'))}
-      ${hero('pwCarbon', E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : ''))}
-      ${hero('pwPeak', E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus)}
-    </div>` : `<div class="pwhero">
-      ${hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero('pwMtd', E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr))}
-      ${hero('pwPrevMonth', E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr))}
-      ${hero('pwCarbon', E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', '')}
-      ${hero('pwPeak', E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus)}
+    /* A15: the five tiles one by one, so the widget canvas can place each (powerParts); the page joins them as before */
+    const heroTiles = simPower ? [
+      hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : ''),
+      hero('pwMtd', E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : ''),
+      hero('pwPrevMonth', E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap')),
+      hero('pwCarbon', E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : '')),
+      hero('pwPeak', E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus),
+    ] : [
+      hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : ''),
+      hero('pwMtd', E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr)),
+      hero('pwPrevMonth', E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr)),
+      hero('pwCarbon', E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', ''),
+      hero('pwPeak', E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus),
+    ];
+    const heroRow = `<div class="pwhero">
+      ${heroTiles.join('\n      ')}
     </div>`;
     const zhAll = { hourly: p.zoneLast24, today: p.zoneHourly, weekly: p.zoneWeekly, monthly: p.zoneMonthly };
     /* a board with no reading is missing (--), never 0 kWh */
@@ -1008,7 +1021,9 @@ window.EKO_C = (function(){
       <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}">${boards.length ? share : noBoards('pwDbShare')}${entrend}${boards.length ? db : noBoards('pwDb')}${peak}</div>
       ${mvRow(E)}
     </div>`;
-    if (window.EKO_ADNOC) return renderPower('');
+    const parts = peak => ({ tiles: heroTiles, share: boards.length ? share : noBoards('pwDbShare'), entrend, db: boards.length ? db : noBoards('pwDb'), peak,
+      boards: boards.map((x, i2) => ({ name: x[0], kw: x[1], hue: hues[i2] || '#94A3B8', pct: magnitude ? Math.round(Math.abs(Number(x[1]) || 0) / magnitude * 100) : 0 })) });
+    if (window.EKO_ADNOC) return partsOnly ? parts('') : renderPower('');
 
     const pkCap = (simPower && tr === 'today') ? E.t('pwPeakSub15')
       : tr==='hourly' ? E.t('pwPeakSubHourly')
@@ -1076,7 +1091,7 @@ window.EKO_C = (function(){
         </div>
         ${xAxis(Math.max(n3, hours))}</div></div>
       <span class="ovkcap">${esc(E.t('pwPenalty'))}</span></article>`;
-    return renderPower(peak);
+    return partsOnly ? parts(peak) : renderPower(peak);
   }
   /* D96: the M&V row declared by the layout document (powerMv widget) */
   function mvRow(E){
@@ -1522,7 +1537,8 @@ window.EKO_C = (function(){
     const hist = cmp.hist, n = hist.length;
     const sel = E.state.apHist && E.state.apHist.id === r.id ? E.state.apHist.i : n - 1;
     const i = Math.max(0, Math.min(n - 1, sel)), day = hist[i];
-    const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const siteDay = window.EKO_HEAT?.today?.() || new Date(E.nowMs()).toISOString().slice(0, 10);
+    const today = Date.parse(siteDay + 'T00:00:00Z');
     const dateOf = (d, o) => new Date(d.t).toLocaleDateString(loc, Object.assign({ timeZone: 'UTC' }, o));
     const dayName = d => d.t === today ? t('apHistToday') : d.t === today - 864e5 ? t('apHistYesterday') : dateOf(d, { weekday: 'short', day: 'numeric', month: 'short' });
     const hh = h => String(h).padStart(2, '0');
@@ -1543,47 +1559,6 @@ window.EKO_C = (function(){
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
   }
 
-  function medicalComparison(E, cmp, alarm){
-    const timeZone = window.INJECTED_PROJECT_CONFIG?.site?.timezone || 'Asia/Dubai';
-    const label = cmp?.actName ? E.ph(cmp.actName) : E.t('apCmpActual');
-    const days = new Map((cmp?.hist || []).map(day => [day.t, day]));
-    const hour = 3600000, dayLength = 24 * hour;
-    let end = null;
-    days.forEach(day => {
-      for (let i = 0; i < 24; i++) {
-        if (!Number.isFinite(day.a?.[i]) && !Number.isFinite(day.b?.[i])) continue;
-        end = Math.max(end ?? -Infinity, day.t + i * hour);
-      }
-    });
-    const samples = [];
-    if (end != null) {
-      const stamp = new Intl.DateTimeFormat('en-GB', {
-        timeZone, year: 'numeric', month: 'numeric', day: 'numeric',
-        hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-      });
-      const siteHour = ms => {
-        const parts = Object.fromEntries(stamp.formatToParts(ms).map(p => [p.type, p.value]));
-        return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
-      };
-      // FIN's nested history uses local calendar hours. Convert the bucket to an instant before plotting an alarm on it.
-      for (let wall = end - 23 * hour; wall <= end; wall += hour) {
-        const day = days.get(Math.floor(wall / dayLength) * dayLength);
-        const i = new Date(wall).getUTCHours();
-        const guess = wall + wall - siteHour(wall);
-        const at = guess + wall - siteHour(guess);
-        samples.push({ at: new Date(at).toISOString(), actual: day?.a?.[i] ?? null, setpoint: day?.b?.[i] ?? null });
-      }
-    }
-    const comparison = { label: { en: label, ar: label }, unit: cmp?.unit || '', samples };
-    return window.EKO_CMPUI.html({ comparison, alarm, lang: E.lang, timeZone });
-  }
-
-  /* E15: the drawer for the simulation engine's assets, copied from the pack (engineAssetPanel is its assetPanel) */
-  /* Work-order action as a HEADER ICON (D136 footprint, D47 behaviour): ONE
-     28px slot, three states — idle (create), raising (spinner, no longer a
-     button), raised (a check that opens the Activity tab). The work-order
-     number and the confirmation sentence live in the tooltip, so the header
-     never reflows. */
   function woIcon(E, id){
     const t = E.t.bind(E);
     const phase = (E.state.woPhase||{})[id];
@@ -1969,7 +1944,6 @@ window.EKO_C = (function(){
     const cmp = r.compare || null;
     const reason = r.st === 'stale' ? 'dgNoTrend.stale' : (r.trendKind === 'state' ? 'dgNoTrend.state' : 'dgNoTrend.none');
     const graphBlock = tab === 'analytics' ? (() => {
-      if (medicalCard && window.EKO_CMPUI && cmp?.hist?.length) return medicalComparison(E, cmp, selectedAlarm);
       if (cmp && Array.isArray(cmp.hist) && cmp.hist.length && typeof window.ekoCompareBars === 'function') return histChart(E, r, cmp);
       const dayGroups = cmp && Array.isArray(cmp.days) ? cmp.days.filter(d => d && (d.actual != null || d.sp != null)).map(d => ({ label: d.label, a: d.actual, b: d.sp })) : [];
       const pairGroups = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.filter(p => p.actual != null || p.sp != null).map(p => ({ label: t(p.key), a: p.actual, b: p.sp, unit: p.unit })) : [];
@@ -2071,11 +2045,15 @@ window.EKO_C = (function(){
       const boxes = als.map(a => { const L = E.alarmParts(a);   /* the technical line stays visible, as before */
         if (medicalCard && a === selectedAlarm && window.EKO_TABSUI) {
           const rec = arL ? a.recAr || a.recEn : a.recEn;
+          /* A11: FIN's fault rule text ("... - Possible Faults: ... Recommendation: ...") as its possible causes and numbered steps;
+             the text itself moves under the technical detail. Other alarms show as before. */
+          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub) || window.EKO_ALUI.finAdvice(rec) : null;
+          const techCode = arL ? a.techAr || a.techEn : a.techEn;
           return window.EKO_TABSUI.alarmTab({
             lang: E.lang, alarms: [medicalAlarm(E, a)],
-            guide: rec ? { source: 'catalogue', steps: [rec] } : null,
-            readings: L.sub ? [{ label: t('ap.reading'), value: L.sub }] : [],
-            tech: a.techEn ? { code: arL ? a.techAr || a.techEn : a.techEn } : null,
+            guide: adv ? { source: 'catalogue', steps: adv.steps, causes: adv.causes.map(text => ({ text })) } : rec ? { source: 'catalogue', steps: [rec] } : null,
+            readings: L.sub && !adv ? [{ label: t('ap.reading'), value: L.sub }] : [],
+            tech: adv ? { code: techCode || '', points: [L.sub || rec] } : techCode ? { code: techCode } : null,
             person: who => E.person(who)
           }) + histBtn(a) + histPanel(a);
         }
@@ -2205,5 +2183,5 @@ window.EKO_C = (function(){
 
   return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
-           powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
+           powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

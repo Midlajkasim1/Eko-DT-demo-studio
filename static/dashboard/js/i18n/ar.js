@@ -1427,6 +1427,8 @@ window.EKO_I18N.ar = {
   "rangeToday": "اليوم",
   "rangeWeekly": "أسبوعي",
   "rangeMonthly": "شهري",
+  "rangeH6": "آخر 6 ساعات",
+  "rangeCustom": "نطاق مخصص",
   "regHead": "سجل الأصول",
   "regConnected": "{n} من {total} متصلة ·",
   "regStaleN": "{n} قديمة البيانات",

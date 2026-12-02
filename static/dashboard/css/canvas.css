@@ -1,0 +1,342 @@
+/* A15: the widget canvas (reference css/canvas.css and css/k38c.css, K38a/K38c), for js/canvas/canvas.js. The Studio adds this file
+   unscoped, so every rule carries .dashboard-native-container (it also has to outrank base.css's scoped button reset); the light
+   theme is on the dashboard root here. html[data-cvedit] stays global: it moves the Ask EKO launcher aside while customising. */
+/* ============================================================================
+   K38a: THE WIDGET CANVAS (js/canvas/canvas.js; docs/specs/canvas/canvas-spec.md).
+   K38c: the fixes from the K38b audit (CV-xx in the comments) and the saved
+   layouts menu (D-39).
+   Every rule is scoped to the canvas's own classes (cv...), so no other page
+   or site reads this file. The look follows handoff/K30-design-changes.md:
+   the tokens (A1 to A3), weights 500 and 600 (B3), 6 px controls and 8 px
+   boxes, no coloured border on a rounded box (B4). Edit mode is drawn in the
+   neutral line colours and the interaction blue, never an alarm colour.
+   ============================================================================ */
+
+/* ------------------------------- the page -------------------------------- */
+.dashboard-native-container .pwarea.cvpage{ gap:10px }
+.dashboard-native-container .pwarea.cvpage > *{ flex-shrink:0 }
+.dashboard-native-container .cvhead{ flex-wrap:wrap; row-gap:6px; position:relative }
+.dashboard-native-container .cvhead .cvheadt{ min-width:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px }
+.dashboard-native-container .cvediting{ font-size:var(--txCapSz); font-weight:500; color:var(--t2) }
+.dashboard-native-container .cvbtns{ flex-wrap:wrap; justify-content:flex-end }
+.dashboard-native-container .cvbtn{ white-space:nowrap }
+.dashboard-native-container .cvbtn svg{ flex:none }
+.dashboard-native-container .cvlbtn .cvlname{ max-width:220px; overflow:hidden; text-overflow:ellipsis }
+.dashboard-native-container .cvhint{ margin:0; font-size:var(--txCapSz); color:var(--t2) }
+/* the head stays in view while the page is customised (Done and Cancel in reach when the canvas scrolls) */
+.dashboard-native-container .pwarea.cvpage[data-cvedit="1"] > .cvhead{ position:sticky; top:-12px; z-index:7; background:var(--s0); padding-block:8px 6px; margin-block:-8px -6px }
+/* the grid library keeps a half gap round every item: the host takes it back, so the canvas lines up with the head row */
+.dashboard-native-container .cvhost{ margin:-5px; min-width:0 }
+.dashboard-native-container .cvhost[data-cols="1"]{ margin:0 }
+.dashboard-native-container .cvlive{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.dashboard-native-container .cvempty{ margin:5px; padding:28px 16px; text-align:center; color:var(--t2); font-size:var(--txBodySz); border:1px dashed var(--bd2); border-radius:8px }
+/* CV-13: the Ask EKO launcher steps aside while the page is customised (it lay over the last widget's controls) */
+html[data-cvedit] .ailaunch, html[data-cvedit] #ailaunch{ display:none }
+
+/* ------------------------------ the widgets ------------------------------ */
+.dashboard-native-container .cvgrid.grid-stack > .cvw > .cvwc{ overflow:hidden; border-radius:8px }
+.dashboard-native-container .cvbody{ height:100%; min-width:0 }
+.dashboard-native-container .cvbody > *{ height:100%; box-sizing:border-box; margin:0 }
+.dashboard-native-container .cvbody > .pwtile{ overflow:hidden }
+.dashboard-native-container .cvbody > .pwwidget, .dashboard-native-container .cvbody > .alcard{ min-height:0; overflow:hidden; display:flex; flex-direction:column }
+.dashboard-native-container .cvbody > .pwwidget > .ch39, .dashboard-native-container .cvbody > .pwwidget > .dblist, .dashboard-native-container .cvbody > .pwwidget > svg{ flex:1 1 auto; min-height:0 }
+.dashboard-native-container .cvbody > .pwwidget > .dnwrap{ flex:1 1 0; min-height:0; aspect-ratio:1; width:auto; max-width:100%; align-self:center; container-type:inline-size }
+.dashboard-native-container .cvbody > .pwtile > *{ flex-shrink:0 }
+.dashboard-native-container .cvbody .pwtile .ovkcap{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.dashboard-native-container .cvbody > .pwtile > .pwmini2{ margin-block-start:auto }
+/* a tile made short keeps its figure: the small chart gives way first */
+.dashboard-native-container .cvgrid.grid-stack > .cvw[data-kind="tile"] > .cvwc{ container-type:size }
+@container (max-height: 150px){ .dashboard-native-container .cvbody > .pwtile > .pwmini2{ display:none } }
+/* K38c: a tile of 4 rows with a small chart keeps its caption to one line (the full text is in the caption's tooltip, CV-15), so the
+   chart is not cut at its foot when a long caption would take two lines (This month up to date at 1280 x 665 and on 6 columns) */
+@container (max-height: 190px){ .dashboard-native-container .cvbody .pwtile:has(> .pwmini2) .ovkcap{ -webkit-line-clamp:1 } }
+/* CV-32: on a narrow tile the chart's notes and axis words give way (they ran into the caption and out of the tile) */
+@container (max-width: 180px){ .dashboard-native-container .cvbody .pwmini2 svg text{ display:none } .dashboard-native-container .cvbody .pwminix{ display:none } }
+/* K37n0 (D-40, CV-02): a 2 column tile beside the open library at 1440 x 900 is 126 px wide; "438,645 kWh" at 24 px ran 16 px out of
+   it in Arabic. Under 140 px the tile's figure is 18 px, so every figure reads whole inside the tile's padding */
+@container (max-width: 140px){ .dashboard-native-container .cvbody .pwtile .ovknum{ font-size:18px } }
+/* CV-25: the donut's percentages only where the ring has room for them (they fell off the ring onto the card) */
+@container (max-width: 130px){ .dashboard-native-container .cvbody .dnlbl{ display:none } }
+.dashboard-native-container .cvbody > .pwwidget > .optgrid, .dashboard-native-container .cvbody > .alcard, .dashboard-native-container .cvbody > .mtcard, .dashboard-native-container .cvbody > .bvacard{ overflow:auto }
+.dashboard-native-container .cvbody > .bvacard > *, .dashboard-native-container .cvbody > .mtcard > *, .dashboard-native-container .cvbody > .alcard > *{ flex-shrink:0 }   /* a card shorter than its content scrolls; its parts never squeeze into each other */
+.dashboard-native-container .cvbody > .cvopt > .optgrid{ flex:1 1 auto; min-height:0; overflow:auto; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); align-content:start }
+.dashboard-native-container .cvbody .optheadrow{ align-items:center; gap:6px }
+/* the content sizes. Small: the figure and its label; the legend gives way. Large: the figure grows */
+.dashboard-native-container .cvw[data-kind="tile"][data-size="s"] .pwmini2 svg text{ display:none }
+.dashboard-native-container .cvbody .pwth:has(.wchrome){ padding-inline-end:30px; padding-block-start:0 }   /* one corner control now (K18c took the expand control away): every tile's label starts on the tile's top line, narrow or wide */
+.dashboard-native-container .cvw[data-kind="tile"][data-size="l"] .ovknum{ font-size:calc(var(--txKpiSz) * 1.25) }
+.dashboard-native-container .cvw[data-kind="card"][data-size="s"] .pwwh .alcardm, .dashboard-native-container .cvw[data-kind="card"][data-size="s"] .pwlegend, .dashboard-native-container .cvw[data-kind="card"][data-size="s"] .dnleg, .dashboard-native-container .cvw[data-kind="card"][data-size="s"] .pwwh .segbox, .dashboard-native-container .cvw[data-kind="card"][data-size="s"] > .cvwc > .cvbody > .pwwidget > .ovkcap{ display:none }
+.dashboard-native-container .cvw[data-kind="card"][data-size="l"] .dnleg{ gap:2px 14px }
+.dashboard-native-container .cverr{ justify-content:center; align-items:flex-start }
+/* CV-25: contrast in the light theme (WCAG 4.5): the green chip's words and the contract band's label */
+.dashboard-native-container[data-theme="light"] .cvbody .pwchip[data-tone="ok"]{ color:#17573F }
+/* K38c review #2 (CLAUDE.md: red, amber and yellow mean alarm states only): on the canvas none of these is an alarm, so the
+   "above baseline" and "% of limit" chips, the bullet's bands over the baseline and the limit, the contracted demand band and
+   label, and the orange and yellow series (a zone of the energy trend, a board of the donut) are drawn in neutral tones and a
+   violet. The same cards on the fixed Consumption page (Marsa) are unchanged (see the K38c report) */
+.dashboard-native-container .cvbody .pwchip:is([data-tone="warn"], [data-tone="crit"]), .dashboard-native-container .cvbody .rpprov{ background:var(--s3); border:1px solid var(--bd2); color:var(--t1) }
+.dashboard-native-container .cvbody .optstate{ color:var(--t1) } .dashboard-native-container .cvbody .optcard2{ border-color:var(--bd1) }
+.dashboard-native-container .cvbody rect[fill="var(--chBandWarn)"]{ fill:var(--s3) }
+.dashboard-native-container .cvbody rect[fill="var(--chBandHot)"]{ fill:var(--bd2) }
+.dashboard-native-container .cvbody .chplot39 rect[fill^="rgba(214,69,69"]{ fill:var(--s3) }
+.dashboard-native-container .cvbody .pkband39{ color:var(--t1); background:var(--s3); border:1px solid var(--bd2) }
+.dashboard-native-container .cvbody [fill="#F0A93B" i], .dashboard-native-container .cvbody [fill="#F5C542" i]{ fill:#A78BFA }
+.dashboard-native-container .cvbody [stroke="#F0A93B" i], .dashboard-native-container .cvbody [stroke="#F5C542" i]{ stroke:#A78BFA }
+.dashboard-native-container .cvbody [style*="#F0A93B" i], .dashboard-native-container .cvbody [style*="#F5C542" i]{ background:#A78BFA !important }
+.dashboard-native-container[data-theme="light"] .cvbody [fill="#F0A93B" i], .dashboard-native-container[data-theme="light"] .cvbody [fill="#F5C542" i]{ fill:#7C5CD6 }
+.dashboard-native-container[data-theme="light"] .cvbody [stroke="#F0A93B" i], .dashboard-native-container[data-theme="light"] .cvbody [stroke="#F5C542" i]{ stroke:#7C5CD6 }
+.dashboard-native-container[data-theme="light"] .cvbody [style*="#F0A93B" i], .dashboard-native-container[data-theme="light"] .cvbody [style*="#F5C542" i]{ background:#7C5CD6 !important }
+/* K38c review #8 and #1: the period tabs of a card are fixed on the canvas (it shows today, as the card's caption says): they did
+   nothing yet looked pressable, and on a tablet they took the height the chart needs. A card whose tabs are all fixed does not draw them */
+.dashboard-native-container .cvbody .segbox:not(:has(.seg:not([data-fixed="1"]))){ display:none }
+/* one column (a phone): the widgets are a list, each as tall as its content */
+.dashboard-native-container .cvhost[data-cols="1"] .cvgrid{ display:flex; flex-direction:column; gap:10px }
+.dashboard-native-container .cvhost[data-cols="1"] .cvw{ position:relative }
+.dashboard-native-container .cvhost[data-cols="1"] .cvbody > *{ height:auto }
+.dashboard-native-container .cvhost[data-cols="1"] .cvbody > .pwwidget > .ch39{ min-height:170px }
+.dashboard-native-container .cvhost[data-cols="1"] .cvbody > .pwwidget > .dnwrap{ height:190px; flex:none }
+.dashboard-native-container .cvhost[data-cols="1"] .cvbar, .dashboard-native-container .cvhost[data-cols="1"] .cvveil{ display:none }
+/* CV-24: a widget just added says where it landed */
+.dashboard-native-container .cvw.cvflash > .cvwc{ outline:2px solid var(--acc) !important; outline-offset:-2px; box-shadow:0 0 0 4px var(--accT) }
+
+/* ------------------------------- edit mode ------------------------------- */
+.dashboard-native-container .cvveil, .dashboard-native-container .cvbar{ display:none }
+.dashboard-native-container .cvhost > .cvgrid > .cvw > .ui-resizable-handle{ display:none }
+.dashboard-native-container .cvhost[data-edit="1"] .cvw > .cvwc{ outline:1px dashed var(--bd2); outline-offset:-1px }
+.dashboard-native-container .cvhost[data-edit="1"] .cvw:hover > .cvwc{ outline-color:var(--t3) }
+.dashboard-native-container .cvhost[data-edit="1"] .cvw:focus{ outline:none }
+.dashboard-native-container .cvhost[data-edit="1"] .cvw:focus > .cvwc, .dashboard-native-container .cvhost[data-edit="1"] .cvw:focus-within > .cvwc{ outline:2px solid var(--acc); outline-offset:-2px }
+.dashboard-native-container .cvhost[data-edit="1"] .cvveil{ display:block; position:absolute; inset:0; z-index:3; cursor:grab }
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] .cvveil{ display:none }   /* on touch the bar alone starts a drag, so a finger on a card scrolls the page */
+.dashboard-native-container .cvhost[data-edit="1"] .ui-draggable-dragging .cvveil{ cursor:grabbing }
+/* CV-06: one bar along the top of every widget, the same height on every widget (34 px; 44 px on touch): the handle, the widget's
+   name, Remove. It lies over the card's own head, so the content does not move when Customise opens */
+.dashboard-native-container .cvhost[data-edit="1"] .cvbar{ display:flex; align-items:center; gap:6px; position:absolute; inset-block-start:0; inset-inline:0; height:34px; z-index:5;
+  padding-inline:8px 2px; box-sizing:border-box; background:var(--s3); border-block-end:1px solid var(--bd2); border-start-start-radius:8px; border-start-end-radius:8px; cursor:grab; touch-action:none }
+/* K38c review #4: on touch the bar keeps the 34 px look (a 44 px bar covered the chip under a tile's label) and its touch area reaches
+   10 px further down, over the content that is inert in edit mode; Remove the same: 34 px drawn, 44 px to the finger */
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] .cvbar{ padding-inline-start:10px }
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] .cvbar::after{ content:""; position:absolute; inset-inline:0; inset-block-start:100%; height:10px }
+.dashboard-native-container .cvhost[data-touch="1"] .cvbar .cvtool{ width:34px; height:34px; min-width:0; min-height:0; position:relative; z-index:1 }
+.dashboard-native-container .cvhost[data-touch="1"] .cvbar .cvtool::after{ content:""; position:absolute; inset:-5px }
+.dashboard-native-container .cvbar .cvgrip{ flex:none; display:grid; place-items:center; color:var(--t2) }
+.dashboard-native-container .cvbar .cvbart{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--txCapSz); font-weight:600; color:var(--t1) }
+.dashboard-native-container .cvtool{ width:28px; height:28px; display:grid; place-items:center; border-radius:4px; color:var(--t2); background:none; border:0; cursor:pointer; flex:none }
+.dashboard-native-container .cvtool:hover{ color:var(--t1); background:var(--elevHover) }
+.dashboard-native-container .cvhost[data-touch="1"] .cvtool{ width:44px; height:44px }
+.dashboard-native-container .cvhost[data-edit="1"] .wchrome{ display:none }
+/* the bar names the widget, so the card's own title under it is not drawn (a two line tile label peeked out below the bar) */
+.dashboard-native-container .cvhost[data-edit="1"] .cvbody .pwth .ovklbl, .dashboard-native-container .cvhost[data-edit="1"] .cvbody .pwwh .alcardt, .dashboard-native-container .cvhost[data-edit="1"] .cvbody .alcardh .alcardt{ visibility:hidden }
+/* CV-08: the touch hold made visible: the grid library starts a finger drag after 300 ms still; while the finger holds, the widget
+   lights up (no wiggle) and the corner the same for a resize */
+.dashboard-native-container .cvgrid .grid-stack-item.ui-draggable-armed{ animation:none }
+.dashboard-native-container .cvgrid .grid-stack-item.ui-draggable-armed > .cvwc{ outline:2px solid var(--acc) !important; outline-offset:-2px; box-shadow:0 0 0 4px var(--accT) }
+.dashboard-native-container .cvgrid .grid-stack-item.ui-draggable-armed .cvbar{ background:var(--accT) }
+.dashboard-native-container .cvgrid .grid-stack-item > .ui-resizable-handle.ui-resizable-armed{ animation:none; color:var(--acc) !important; background:var(--accT) !important }
+/* the resize corner: two neutral strokes in the end corner, 24 px (44 px on touch) */
+.dashboard-native-container .cvhost[data-edit="1"] > .cvgrid > .cvw > .ui-resizable-handle{ display:block; width:24px; height:24px; transform:none; z-index:6;
+  bottom:6px; right:6px; left:auto; background:none; color:var(--t2); cursor:se-resize; border-radius:4px }
+.dashboard-native-container .cvhost[data-edit="1"] > .cvgrid > .cvw > .ui-resizable-handle::after{ content:""; position:absolute; inset:5px; border-style:solid; border-color:currentColor; border-width:0 2px 2px 0; border-end-end-radius:3px }
+.dashboard-native-container .cvhost[data-edit="1"] > .cvgrid > .cvw > .ui-resizable-handle:hover{ color:var(--t1); background:var(--elevHover) }
+.dashboard-native-container .cvhost[data-edit="1"] > .cvgrid > .cvw > .ui-resizable-sw{ right:auto; left:6px; cursor:sw-resize }
+.dashboard-native-container .cvhost[data-edit="1"] > .cvgrid > .cvw > .ui-resizable-sw::after{ border-width:0 0 2px 2px; border-end-end-radius:0; border-end-start-radius:0; border-bottom-left-radius:3px }
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] > .cvgrid > .cvw > .ui-resizable-handle{ width:44px; height:44px; bottom:2px; right:2px }
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] > .cvgrid > .cvw > .ui-resizable-sw{ right:auto; left:2px }
+.dashboard-native-container .cvhost[data-edit="1"][data-touch="1"] > .cvgrid > .cvw > .ui-resizable-handle::after{ inset:13px }
+/* the place a dragged widget will take: a neutral tint, a dashed line */
+.dashboard-native-container .cvgrid > .grid-stack-placeholder > .placeholder-content{ background:var(--acc8); border:1px dashed var(--bd2); border-radius:8px }
+.dashboard-native-container .cvgrid .ui-draggable-dragging > .cvwc, .dashboard-native-container .cvgrid .ui-resizable-resizing > .cvwc{ box-shadow:var(--shadowPop); opacity:.92 }
+@media (prefers-reduced-motion: reduce){ .dashboard-native-container .cvgrid.grid-stack-animate, .dashboard-native-container .cvgrid.grid-stack-animate .grid-stack-item{ transition:none } }
+
+/* --------------------------- the library drawer --------------------------- */
+.dashboard-native-container .cvdrawer{ position:fixed; top:calc(52px + env(safe-area-inset-top)); bottom:12px; inset-inline-end:0; width:min(360px, 92vw); z-index:55;
+  display:flex; flex-direction:column; gap:10px; padding:14px 14px 10px; box-sizing:border-box;
+  background:var(--elev); color:var(--t1); border:1px solid var(--elevBd); border-inline-end:0; border-start-start-radius:8px; border-end-start-radius:8px; box-shadow:var(--shadowPop) }
+.dashboard-native-container .cvdrawer[hidden]{ display:none }
+.dashboard-native-container .cvdh{ display:flex; align-items:center; gap:8px }
+.dashboard-native-container .cvdh h2{ margin:0; font-family:var(--fH),sans-serif; font-size:var(--txValueSz); font-weight:600; letter-spacing:.3px; flex:1 1 auto; min-width:0 }
+.dashboard-native-container .cvsearch{ flex:none; display:flex; align-items:center; gap:8px; padding:0 10px; height:34px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t3) }
+.dashboard-native-container .cvsearch:focus-within{ border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) }
+.dashboard-native-container .cvsearch input{ flex:1 1 auto; min-width:0; height:100%; border:0; outline:0; background:none; color:var(--t1); font-family:var(--fB),sans-serif; font-size:var(--txBodySz) }
+.dashboard-native-container .cvsearch input::placeholder{ color:var(--t3) }
+.dashboard-native-container .cvcats{ display:flex; flex-wrap:wrap; gap:4px }
+.dashboard-native-container .cvcat{ padding:5px 10px; min-height:28px; border-radius:6px; border:1px solid var(--bd1); background:none; color:var(--t2); font-family:var(--fB),sans-serif; font-size:var(--txCapSz); font-weight:500; cursor:pointer }
+.dashboard-native-container .cvcat:hover{ color:var(--t1); border-color:var(--t3) }
+/* CV-25: the chosen category reads in the text colour on the accent tint, with an accent edge (the accent text was 4.45:1) */
+.dashboard-native-container .cvcat[aria-selected="true"]{ background:var(--accT); color:var(--t1); border-color:var(--acc) }
+.dashboard-native-container .cvlist{ list-style:none; margin:0; padding:0; flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:6px; scrollbar-width:thin }
+.dashboard-native-container .cvent{ display:flex; align-items:flex-start; gap:10px; padding:10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
+.dashboard-native-container .cventx{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px }
+.dashboard-native-container .cventt{ font-family:var(--fB),sans-serif; font-size:var(--txValueSz); font-weight:600; color:var(--t1) }
+.dashboard-native-container .cventd{ margin:0; font-size:var(--txCapSz); color:var(--t2) }
+.dashboard-native-container .cventm{ margin:0; display:flex; flex-direction:column; gap:1px; font-size:11.5px; color:var(--t3) }
+.dashboard-native-container .cvaddb{ flex:none; padding-inline:10px }
+.dashboard-native-container .cvadded{ flex:none; display:inline-flex; align-items:center; gap:4px; padding:6px 2px; font-size:var(--txCapSz); font-weight:500; color:var(--t3) }
+.dashboard-native-container .cvent[data-added="1"]{ background:none }
+.dashboard-native-container .cvnone{ padding:18px 6px; text-align:center; color:var(--t2); font-size:var(--txCapSz) }
+.dashboard-native-container .cvdfoot{ margin:0; font-size:11.5px; color:var(--t3) }
+/* CV-02 as D-40 decided (K37n0): from 1024 px the page gives the library its width and the canvas reflows beside it, so the user sees
+   where a widget lands and covers nothing; from 1180 to 1366 px the canvas goes to 6 columns while the library is open (the script,
+   js/canvas/canvas.js libSix). The library's top is set by the script, under the page head and the hint line. (K38c had laid it over
+   the canvas from 1024 to 1679 px.) */
+@media (min-width:1024px){ .dashboard-native-container .pwarea.cvpage[data-cvdrawer="1"]{ padding-inline-end:calc(min(360px, 92vw) + 10px) } }
+@media (max-width:1023px){
+  .dashboard-native-container .cvdrawer{ bottom:0; z-index:70; border-radius:0 }
+  .dashboard-native-container .cvdrawer::before{ content:""; position:fixed; inset:0; z-index:-1; background:rgba(0,0,0,.45) }
+  .dashboard-native-container .cvdrawer::after{ content:""; position:absolute; inset:0; z-index:-1; background:var(--elev) }
+}
+
+/* ------------------------- the saved layouts menu (D-39) ------------------------- */
+.dashboard-native-container .cvmenu{ position:fixed; z-index:66; width:320px; max-height:calc(100vh - 120px); overflow-y:auto; background:var(--elev); border:1px solid var(--elevBd); border-radius:8px; box-shadow:var(--shadowPop); padding:6px; box-sizing:border-box }
+.dashboard-native-container .cvmenu[hidden]{ display:none }
+.dashboard-native-container .cvmenu:not([hidden]){ display:flex; flex-direction:column; overflow:hidden }
+.dashboard-native-container .cvmbox{ display:flex; flex-direction:column; gap:1px; min-height:0; flex:1 1 auto }
+.dashboard-native-container .cvmlist{ display:flex; flex-direction:column; gap:1px; min-height:44px; flex:0 1 auto; overflow-y:auto; overscroll-behavior:contain }
+.dashboard-native-container .cvmhd{ margin:2px 6px 6px; display:flex; align-items:baseline; gap:8px; font-family:var(--fH),sans-serif; font-size:var(--txCapSz); font-weight:600; color:var(--t2); letter-spacing:.3px }
+.dashboard-native-container .cvmhd span{ margin-inline-start:auto; font-family:var(--fB),sans-serif; font-weight:400; color:var(--t3) }
+.dashboard-native-container .cvmi{ display:flex; align-items:center; gap:8px; width:100%; min-height:34px; padding:6px 8px; border:0; border-radius:6px; background:none; color:var(--t1); font-family:var(--fB),sans-serif; font-size:var(--txBodySz); text-align:start; cursor:pointer; box-sizing:border-box }
+.dashboard-native-container .cvmi:hover, .dashboard-native-container .cvmi:focus-visible{ background:var(--elevHover) }
+.dashboard-native-container .cvmi:focus-visible{ outline:2px solid var(--acc); outline-offset:-2px }
+.dashboard-native-container .cvmi[aria-disabled="true"]{ color:var(--t3); cursor:default }
+.dashboard-native-container .cvmi svg{ flex:none; color:var(--t2) }
+.dashboard-native-container .cvmck{ flex:none; width:16px; display:grid; place-items:center; color:var(--acc) }
+.dashboard-native-container .cvmck svg{ color:var(--acc) }
+.dashboard-native-container .cvmlay{ flex-wrap:wrap; row-gap:0 }
+.dashboard-native-container .cvmnm{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dashboard-native-container .cvmsub{ flex:0 0 100%; padding-inline-start:24px; font-size:11.5px; color:var(--t3) }
+.dashboard-native-container .cvmsep{ height:1px; margin:5px 4px; background:var(--elevBd) }
+.dashboard-native-container .cvmnote{ margin:0 8px 4px 32px; font-size:11.5px; color:var(--t2) }
+/* a tablet and a phone: the menu is a sheet from the bottom over a scrim, its rows 44 px */
+.dashboard-native-container .cvmenu[data-sheet="1"]{ inset-inline:0; bottom:0; top:auto; width:auto !important; max-height:72vh; border-radius:12px 12px 0 0; padding:10px 10px calc(12px + env(safe-area-inset-bottom)); z-index:72 }
+.dashboard-native-container .cvmenu[data-sheet="1"]::before{ content:""; position:fixed; inset:0; z-index:-1; background:rgba(0,0,0,.45) }
+.dashboard-native-container .cvmenu[data-sheet="1"] .cvmbox{ position:relative; background:var(--elev) }
+.dashboard-native-container .cvmenu[data-sheet="1"] .cvmi{ min-height:44px }
+
+/* ------------------------------ the dialogs ------------------------------ */
+.dashboard-native-container .cvfld{ display:flex; flex-direction:column; gap:4px; font-size:var(--txCapSz); font-weight:500; color:var(--t2) }
+.dashboard-native-container .cvfld input{ height:36px; padding:0 10px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font-family:var(--fB),sans-serif; font-size:var(--txBodySz) }
+.dashboard-native-container .cvfld select{ height:36px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font-family:var(--fB),sans-serif; font-size:var(--txBodySz) }
+.dashboard-native-container .cvfld select:focus{ outline:2px solid var(--acc); outline-offset:0; border-color:var(--acc) }
+.dashboard-native-container .cvfld input:focus{ outline:2px solid var(--acc); outline-offset:0; border-color:var(--acc) }
+.dashboard-native-container .cvfld input[aria-invalid="true"]{ border-color:var(--bd2) }
+.dashboard-native-container .cverr2{ margin:0; min-height:1em; font-size:var(--txCapSz); color:var(--t1) }
+.dashboard-native-container .cverr2:empty{ display:none }
+
+/* ----------------------- the phone list (one column) ---------------------- */
+.dashboard-native-container .cvsheet{ position:fixed; inset:0; z-index:70; background:var(--s0); color:var(--t1); display:flex; flex-direction:column }
+.dashboard-native-container .cvsheet{ overflow:hidden; max-width:100vw }
+.dashboard-native-container .cvsheetbox > *{ min-width:0; max-width:100% }
+.dashboard-native-container .cvsheetbox{ flex:1 1 auto; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; box-sizing:border-box; width:100%; padding:0 14px; display:flex; flex-direction:column; gap:10px }
+.dashboard-native-container .cvsheetnote{ margin:0; font-size:var(--txCapSz); color:var(--t2) }
+.dashboard-native-container .cvrows{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px }
+.dashboard-native-container .cvrow{ display:flex; align-items:center; gap:4px; padding:6px 6px 6px 12px; padding-inline:12px 6px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2); min-height:56px; box-sizing:border-box }
+.dashboard-native-container .cvrow[data-on="0"]{ background:none }
+.dashboard-native-container .cvrowt{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .cvrowt b{ font-size:var(--txValueSz); font-weight:600 }
+.dashboard-native-container .cvrowt small{ font-size:11.5px; color:var(--t3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dashboard-native-container .cvmv{ flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:6px; border:0; background:none; color:var(--t2); cursor:pointer }
+.dashboard-native-container .cvmv:disabled{ opacity:.3; cursor:default }
+.dashboard-native-container .cvsw{ flex:none; width:44px; height:44px; border:0; background:none; cursor:pointer; display:grid; place-items:center; padding:0 }
+.dashboard-native-container .cvsw i{ display:block; width:36px; height:20px; border-radius:10px; background:var(--s3); border:1px solid var(--bd2); position:relative; box-sizing:border-box }
+.dashboard-native-container .cvsw i::after{ content:""; position:absolute; top:2px; inset-inline-start:2px; width:14px; height:14px; border-radius:50%; background:var(--t3) }
+.dashboard-native-container .cvsw[aria-checked="true"] i{ background:var(--acc); border-color:var(--acc) }
+.dashboard-native-container .cvsw[aria-checked="true"] i::after{ inset-inline-start:18px; background:#fff }
+.dashboard-native-container .cvresth{ margin:8px 0 0; font-family:var(--fH),sans-serif; font-size:var(--txCapSz); font-weight:600; letter-spacing:.3px; color:var(--t2) }
+.dashboard-native-container .cvresth small{ font-family:var(--fB),sans-serif; font-weight:400; color:var(--t3) }
+.dashboard-native-container .cvsheetf{ position:sticky; bottom:0; margin-top:auto; display:flex; align-items:center; gap:8px; padding:10px 0 calc(10px + env(safe-area-inset-bottom)); background:var(--s0); border-block-start:1px solid var(--bd1) }
+/* the phone list's head: its title with Cancel and Done, in view as the list opens (CV-03, the reviewer's #5) */
+.dashboard-native-container .cvsheetf.cvsheettop{ position:sticky; top:0; bottom:auto; margin-top:0; z-index:2; padding:calc(10px + env(safe-area-inset-top)) 0 10px; border-block-start:0; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .cvsheettop h2{ margin:0; font-family:var(--fH),sans-serif; font-size:var(--txValueSz); font-weight:600 }
+.dashboard-native-container .cvsheetf .btnG, .dashboard-native-container .cvsheetf .btnP{ min-height:44px }
+.dashboard-native-container .cvlsec{ display:flex; flex-direction:column; gap:6px; padding-bottom:6px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .cvlrows{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .cvlrow{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--bd1); border-radius:8px; background:none; color:var(--t1); font-family:var(--fB),sans-serif; font-size:var(--txBodySz); text-align:start; cursor:pointer; box-sizing:border-box }
+.dashboard-native-container .cvlrow i{ flex:none; width:16px; height:16px; border-radius:50%; border:2px solid var(--t3); box-sizing:border-box }
+.dashboard-native-container .cvlrow[aria-checked="true"]{ background:var(--s2); border-color:var(--acc) }
+.dashboard-native-container .cvlrow[aria-checked="true"] i{ border-color:var(--acc); background:radial-gradient(circle, var(--acc) 0 4px, transparent 4.5px) }
+.dashboard-native-container .cvlrow span{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dashboard-native-container .cvlrow small{ flex:none; font-size:11.5px; color:var(--t3) }
+.dashboard-native-container .cvlacts{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .cvlacts .btnG{ min-height:44px }
+.dashboard-native-container .cvlacts .btnG[aria-disabled="true"]{ opacity:.5; cursor:default }
+.dashboard-native-container .cvlacts .btnG[role="switch"][aria-checked="true"]{ border-color:var(--acc); color:var(--t1); background:var(--accT) }
+
+/* ------------------ the question on leaving with changes ------------------ */
+.dashboard-native-container .cvask{ position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:rgba(0,0,0,.45); padding:16px }
+body:has(#cvsheet) .cvask{ background:rgba(0,0,0,.66) }   /* K38c review #15: over the phone list the dialog's scrim is darker, so the list's Cancel and Done read as behind it */
+.dashboard-native-container .cvaskbox{ width:min(440px, 100%); background:var(--elev); color:var(--t1); border:1px solid var(--elevBd); border-radius:8px; box-shadow:var(--shadowPop); padding:18px; display:flex; flex-direction:column; gap:10px; box-sizing:border-box }
+.dashboard-native-container .cvaskbox h2{ margin:0; font-family:var(--fH),sans-serif; font-size:var(--txBodySz); font-weight:600 }
+.dashboard-native-container .cvaskbox p{ margin:0; font-size:var(--txBodySz); color:var(--t2) }
+.dashboard-native-container .cvaskf{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:6px }
+@media (max-width:767px){ .dashboard-native-container .cvaskf .btnG, .dashboard-native-container .cvaskf .btnP{ min-height:44px; flex:1 1 100% } }
+
+/* ------------- CV-12: 44 px targets wherever the pointer is a finger (a tablet in either direction) ------------- */
+@media (pointer: coarse){
+  .dashboard-native-container .cvpage .cvhead .btnG, .dashboard-native-container .cvpage .cvhead .btnP, .dashboard-native-container .cvpage .cvhead .cvbtn{ min-height:44px }
+  .dashboard-native-container #cvdrawer .cvcat, .dashboard-native-container #cvdrawer .cvaddb, .dashboard-native-container #cvdrawer .cvtool{ min-height:44px; min-width:44px }
+  .dashboard-native-container #cvdrawer .cvsearch{ height:44px }
+  .dashboard-native-container .cvbody .seg{ min-height:44px }
+  .dashboard-native-container .cvbody .wcb{ min-width:44px; min-height:44px }
+  .dashboard-native-container .cvbody .dbrow{ min-height:44px }
+  .dashboard-native-container .cvbody .ipop{ min-width:44px; min-height:44px }
+  .dashboard-native-container .cvfld input, .dashboard-native-container .cvfld select{ height:44px }
+  .dashboard-native-container .cvaskf .btnG, .dashboard-native-container .cvaskf .btnP{ min-height:44px }
+  /* K38c review #3: the stacked layout (under 1024 px) sets 40 px on every button (css/components.css); the canvas head and the
+     library's Add are 44 px on touch */
+  html #mount .cvpage .cvhead :is(.btnG, .btnP, .cvbtn), html #mount #cvdrawer .cvaddb{ min-height:44px }
+}
+
+/* ============================================================================
+   K38c: fixes from the canvas audit (docs/reports/K38b-report.txt) that are not
+   the canvas's own (the canvas's are in css/canvas.css). Loaded last.
+   ============================================================================ */
+
+/* ---- CV-03: the phone top bar on every page and site. E17 and D55 give a phone one alarm chip (the worst unacknowledged severity
+   and the unacknowledged count); K18c's ":root:root #alarmribbon .ribseg{display:flex}" beat that rule, so all four segments drew,
+   the bar ran to about 600 px on a 390 px phone and the browser widened the whole page to fit it (every fixed sheet and dialog then
+   centred on the wider page; in Arabic the page sat 218 px to one side). K28g fixed it for Data Centre X pages alone; this is the
+   same rule for every page. ---- */
+@media (max-width:767px){
+  :root:root #alarmribbon .ribseg:not(.ribone):not(.ribzero), :root:root #estateribbon .ribseg:not(.ribone):not(.ribzero){ display:none }
+  :root:root #alarmribbon .ribseg.ribone, :root:root #estateribbon .ribseg.ribone{ display:flex; gap:4px; padding-inline:6px }
+}
+/* the crumb on a phone (K28g's Data Centre X rule, for every page): the page header under the top bar names the page, so the
+   crumb keeps Back and the site switcher; Back is its chevron at 44 px (its words are its tip and aria-label). With "Back" in words
+   and the trailing "/" the bar was 16 to 24 px wider than a 390 px phone on every page but the landing (reviewer #17's stray "/"). */
+@media (max-width:767px){
+  :root:root #topbar #crumb > .crumbsubsep, :root:root #topbar #crumb > span.cT2, :root:root #topbar #crumb > .k25crumb{ display:none !important }
+  :root:root #topbar #crumb > .crumbback > span{ display:none !important }
+  :root:root #topbar #crumb > .crumbback{ min-width:44px !important; min-inline-size:44px; justify-content:center; padding-inline:0 !important }
+}
+/* the tablet (768 to 1023 px) has the same page header under the top bar: the crumb's "/" and page name step out there too (the
+   pictures at 820 x 1180 showed "Medical Centre > /" with the page name already hidden); Back keeps its word */
+@media (min-width:768px) and (max-width:1023px){
+  :root:root #topbar #crumb > .crumbsubsep, :root:root #topbar #crumb > span.cT2{ display:none !important }
+}
+/* a phone of 440 px or less: the chip reads "1 critical"; the unacknowledged count is in the Brief and the alarm list (as K28g) */
+@media (max-width:440px){
+  :root:root #alarmribbon .ribseg.ribone > :nth-child(n+4), :root:root #estateribbon .ribseg.ribone > :nth-child(n+4){ display:none }
+}
+/* a phone of 380 px or less (360 x 780): the chip keeps its icon and count, the severity word is its tip and label (as the desktop
+   ribbon at 1366 px and below); with "critical" and Back showing the bar was 9 px wider than the screen */
+@media (max-width:380px){
+  :root:root #alarmribbon .ribseg.ribone .ribu, :root:root #estateribbon .ribseg.ribone .ribu{ display:none !important }
+}
+
+/* ---- CV-27: the breadcrumb at 1367 to 1599 px (1440 x 900). The desktop density there writes the alarm words ("critical",
+   "high", "medium") and a search box of 180 px at the least (css/components.css), so the crumb had about 170 px: the site's name folded away and the page name was
+   cut to "Cor". At these widths the ribbon keeps its counts and icons (as at 1366 and below) and the search box its word at
+   132 px; the crumb gets the room back. 1600 px and wider is unchanged. ---- */
+@media (min-width:1367px) and (max-width:1599px){
+  :root:root #alarmribbon .ribseg:not(.ribone) .ribu{ display:none }
+  .dashboard-native-container #topbar .srchbtn{ width:132px; min-width:132px; max-width:132px }
+}
+
+/* ---- CV-14: the Energy Waste & Risk card (the Energy landing panel and the canvas widget): neutral chips with the rank in words,
+   bars in the interaction blue; no red, amber or yellow fill (CLAUDE.md: those mean alarm states alone) ---- */
+.dashboard-native-container .ewrrow .ewrrank{ font-size:var(--txCapSz); font-weight:500; color:var(--t2); min-width:64px }
+.dashboard-native-container .ewrrow .ewrchip.ewrplain{ background:var(--s3); color:var(--t1); border:1px solid var(--bd2); text-shadow:none }
+.dashboard-native-container .ewrbar span{ background:var(--acc) }
+/* Studio: the dashboard layer lets clicks through to the 3D model (pointer-events:none); the canvas's floating parts take them back,
+   as the popup does, or a click on the name field lands on the widget behind it */
+.dashboard-native-container :is(.cvask, .cvsheet, .cvdrawer, .cvmenu){ pointer-events:auto }

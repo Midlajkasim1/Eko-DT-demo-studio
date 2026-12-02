@@ -104,6 +104,19 @@
     if (alarm.wo && alarm.wo.id) parts.push(alarm.wo.status ? alarm.wo.id + ' ' + alarm.wo.status : alarm.wo.id);
     return parts.join(' · ');
   }
+  /* A11: FIN's fault rule writes its advice into the alarm text: "<condition> - Possible Fault(s): a, b, c. Recommendation: x, y".
+     The card shows the causes as a list and the recommendation as numbered steps; the text itself stays under the technical detail.
+     null when the text is not in that form (the card then shows it as before). Nothing is invented: every item is FIN's own words. */
+  function finAdvice(text) {
+    var m = /^(.*?)\s*[-–]\s*Possible\s+Faults?\s*:\s*([\s\S]*?)[.,]?\s*Recommendations?\s*:\s*([\s\S]*)$/i.exec(String(text || '').trim());
+    if (!m) return null;
+    var list = function (s) {
+      return s.split(/\s*[,;]\s*/).map(function (x) { x = x.replace(/[.\s]+$/, '').trim(); return x && x.charAt(0).toUpperCase() + x.slice(1); }).filter(Boolean);
+    };
+    var causes = list(m[2]), steps = list(m[3]);
+    if (!causes.length && !steps.length) return null;
+    return { condition: m[1].replace(/_/g, ' ').trim(), causes: causes, steps: steps };
+  }
   /* a point with no shape in the model is drawn at its room: say so in plain words */
   function pointNote(asset, opts) {
     if (!asset || asset.modelEl !== false) return '';
@@ -156,5 +169,5 @@
 
   return { priority: priority, chip: chip, marker: marker, markerHtml: markerHtml, displayName: displayName, sourceWord: sourceWord,
     stateLine: stateLine, pointNote: pointNote, markersOn: markersOn, setMarkers: setMarkers, onMarkers: onMarkers,
-    markersChip: markersChip, markersButton: markersButton, dispose: dispose, WORDS: WORDS };
+    markersChip: markersChip, markersButton: markersButton, finAdvice: finAdvice, dispose: dispose, WORDS: WORDS };
 });
