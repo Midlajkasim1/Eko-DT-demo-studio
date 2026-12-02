@@ -771,7 +771,7 @@
             replaceReading(g, 'wordAr', devStatus ? devStatus.ar : null);
             replaceReading(g, 'tone', devStatus ? devStatus.tone : 'ok');
           }
-          if (g.key === 'loadFactor') {
+          if (g.key === 'loadFactor' || (dashboard && g.labelEn === 'LOAD FACTOR')) {
             if ((realMode && !sampleFill) || mapsKey(p, 'load_factor')) {
               var lf = trunc1(asNum(p.load_factor));
               if (g.val !== lf) { g.val = lf; changed = true; }

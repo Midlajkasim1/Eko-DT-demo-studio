@@ -202,17 +202,17 @@ window.EKO_PERSONA = (function(){
   function execPage(E){
     const t = E.t.bind(E), F = forecast(E), aed = money(E) && tariff(E), E14 = window.EKO_E14;
     const X = execLine(E), W = X.W, M = X.M, mName = X.mName, line = X.line;
-    const tile = (lbl, v, u, cap, tone, go) => `<div class="x14tile"${go ? ` data-act="goSub" data-page="${esc(go[0])}" data-mod="${esc(go[1])}" data-sub="${esc(go[2] || '')}" role="button" tabindex="0"` : ''}>
+    const tile = (id, lbl, v, u, cap, tone, go) => `<div class="x14tile"${C().kpiAttrs(id)}${go ? ` data-act="goSub" data-page="${esc(go[0])}" data-mod="${esc(go[1])}" data-sub="${esc(go[2] || '')}" role="button" tabindex="0"` : ''}>
         <div class="x14tl">${esc(lbl)}</div><div class="x14tv tMono">${esc(v)}${u ? ` <span>${esc(u)}</span>` : ''}</div><div class="x14tc"${tone ? ` data-tone="${tone}"` : ''}>${esc(cap)}</div></div>`;
     const tiles = [];
     if(M){
-      tiles.push(tile(t('x14.energy', { m: mName }), ek(M.v), 'kWh', t(M.gap > 0 ? 'x14.energyOver' : 'x14.energyUnder', { b: ek(M.b), d: ek(Math.abs(M.gap)) }), M.gap > 0 ? 'warn' : 'ok', ['fcst', 'energy', 'fcst']));
-      if(aed) tiles.push(tile(t('x14.cost', { m: mName }), fmt(M.v * 1000 * tariff(E), 0), 'AED', M.gap > 0 ? t('x14.costOver', { d: fmt(M.gap * 1000 * tariff(E), 0), c: fmt(Math.max(0, M.parts.chiller) * 1000 * tariff(E), 0) }) : t('x14.costUnder'), M.gap > 0 ? 'warn' : 'ok', ['fcst', 'energy', 'fcst']));
+      tiles.push(tile('x14.energy', t('x14.energy', { m: mName }), ek(M.v), 'kWh', t(M.gap > 0 ? 'x14.energyOver' : 'x14.energyUnder', { b: ek(M.b), d: ek(Math.abs(M.gap)) }), M.gap > 0 ? 'warn' : 'ok', ['fcst', 'energy', 'fcst']));
+      if(aed) tiles.push(tile('x14.cost', t('x14.cost', { m: mName }), fmt(M.v * 1000 * tariff(E), 0), 'AED', M.gap > 0 ? t('x14.costOver', { d: fmt(M.gap * 1000 * tariff(E), 0), c: fmt(Math.max(0, M.parts.chiller) * 1000 * tariff(E), 0) }) : t('x14.costUnder'), M.gap > 0 ? 'warn' : 'ok', ['fcst', 'energy', 'fcst']));
     }
-    if(F && F.peakKw) tiles.push(tile(t('x14.peak'), fmt(F.peakKw, 0), 'kW', F.contractKw ? t('x14.peakCap', { c: fmt(F.contractKw, 0) }) : t('x14.peakCapNo'), F.contractKw && F.peakKw > F.contractKw * 0.95 ? 'warn' : '', ['power', 'energy', 'power']));
+    if(F && F.peakKw) tiles.push(tile('x14.peak', t('x14.peak'), fmt(F.peakKw, 0), 'kW', F.contractKw ? t('x14.peakCap', { c: fmt(F.contractKw, 0) }) : t('x14.peakCapNo'), F.contractKw && F.peakKw > F.contractKw * 0.95 ? 'warn' : '', ['power', 'energy', 'power']));
     const over = backlog(E).filter(w => w.dueH < 0).sort((a, b) => a.dueH - b.dueH);
     const lcf = x => !x || E.lang === 'ar' ? (x || '') : x.charAt(0).toLowerCase() + x.slice(1);
-    tiles.push(tile(t('x14.overdue'), String(over.length), '', over[0] ? t('x14.overdueCap', { w: lcf(L(E, over[0].taskEn, over[0].taskAr)), id: over[0].id }) : t('x14.overdueNone'), over.length ? 'warn' : 'ok', ['mnt', 'maintenance']));
+    tiles.push(tile('x14.overdue', t('x14.overdue'), String(over.length), '', over[0] ? t('x14.overdueCap', { w: lcf(L(E, over[0].taskEn, over[0].taskAr)), id: over[0].id }) : t('x14.overdueNone'), over.length ? 'warn' : 'ok', ['mnt', 'maintenance']));
     /* why the month is over budget: the gap split by cause, in whole kWh that add up to the gap */
     let why = '';
     if(M && M.gap > 0){

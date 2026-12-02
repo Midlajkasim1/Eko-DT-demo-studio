@@ -43,8 +43,8 @@ import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed, type N
 import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
-import { DashboardSetupPane } from './dashboard/DashboardSetupPane'
-import { dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
+import { dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -798,7 +798,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'setup'|'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('fin')
+  const [activeTab, setActiveTab] = useState<'setup'|'nav'|'info'|'side'|'fin'|'data'|'heat'|'models'|'navigation'>('setup')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
@@ -1089,6 +1089,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       setSaveError(setupError)
       return
     }
+    const bindingError = dashboardBindingProblem(validSettings)
+    if (bindingError) {
+      setActiveTab('data')
+      setSaveError(bindingError)
+      return
+    }
     if (!isFin) {
       // Opening and saving must not stamp a normal project with the defaults the modal starts from
       const saved = (currentProject.apiSettings || {}) as Record<string, unknown>
@@ -1165,13 +1171,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
   return createPortal(
     <div className="dashboard-settings-overlay">
-      <div className="dashboard-settings-modal">
+      <div className="dashboard-settings-modal" role="dialog" aria-modal="true" aria-label="Dashboard Settings">
         <div className="dashboard-settings-header">
           <h2>
             <i className="bx bx-slider-alt" style={{ marginRight: '8px' }}></i>
             Dashboard Settings
           </h2>
-          <button className="ds-close-btn" onClick={onClose}>×</button>
+          <button className="ds-close-btn" aria-label="Close Dashboard Settings" onClick={onClose}>×</button>
         </div>
 
         <div className="dashboard-settings-tabs">
@@ -1189,7 +1195,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         <div className="dashboard-settings-body">
           {activeTab === 'setup' && (
             <DashboardSetupPane
-              settings={applyMappingValues(settings, Object.fromEntries(MAPPING_FIELDS.map(f => [f, mappings[f].value])))}
+              settings={settings}
               onChange={setup => update('dashboard', setup)}
             />
           )}
@@ -1368,6 +1374,11 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               </div>
 
               <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Mapping validation</h3>
+              <DashboardEnergyMappings
+                settings={applyMappingValues(settings, Object.fromEntries(MAPPING_FIELDS.map(f => [f, mappings[f].value])))}
+                onChange={setup => update('dashboard', setup)}
+              />
+
               {MAPPING_FIELDS.every(f => !mappings[f].value) && (
                 <p className="ds-hint">No mappings yet.</p>
               )}

@@ -93,10 +93,10 @@ window.EKO_SECP = (function(){
     const pages = Math.max(1, Math.ceil(list.length / PER())), pg = Math.min(f.pg || 0, pages - 1);
     const hl = O().headline(E, off.length ? t('sp.cam.hl', { n: off.length, id: longest.id, a: age(E, longest.offlineSinceMin || 0), r: norec.length }) : norec.length ? t('sp.cam.hlRec', { r: norec.length }) : t('sp.cam.hlOk', { n: all.length }), off.length ? 'attn' : 'ok');
     const heroes = [
-      O().hero(E, t('sp.cam.online'), O().door(E, fmt(on.length / all.length * 100, 1), 'spCams', 'on'), '%', t('sp.cam.onlineCap', { a: on.length, b: all.length })),
-      O().hero(E, t('sp.cam.rec'), O().door(E, fmt(rec.length / all.length * 100, 1), 'spCams', 'norec'), '%', t('sp.cam.recCap', { a: rec.length, b: all.length })),
-      O().hero(E, t('sp.cam.off'), O().door(E, String(off.length), 'spCams', 'off'), '', longest ? t('sp.cam.offCap', { id: longest.id, a: age(E, longest.offlineSinceMin || 0) }) : t('sp.cam.offNone'), off.length ? t('sec.flag') : '', 'warn'),
-      O().hero(E, t('sp.cam.seen'), longest ? O().door(E, esc(clockAgo(E, longest.offlineSinceMin || 0)), 'spCams', 'off') : t('emptyDash'), '', longest ? t('sp.cam.seenCap', { id: longest.id }) : t('sp.cam.offNone'))];
+      O().kpiHero(E, 'sp.cam.online', t('sp.cam.online'), O().door(E, fmt(on.length / all.length * 100, 1), 'spCams', 'on'), '%', t('sp.cam.onlineCap', { a: on.length, b: all.length })),
+      O().kpiHero(E, 'sp.cam.rec', t('sp.cam.rec'), O().door(E, fmt(rec.length / all.length * 100, 1), 'spCams', 'norec'), '%', t('sp.cam.recCap', { a: rec.length, b: all.length })),
+      O().kpiHero(E, 'sp.cam.off', t('sp.cam.off'), O().door(E, String(off.length), 'spCams', 'off'), '', longest ? t('sp.cam.offCap', { id: longest.id, a: age(E, longest.offlineSinceMin || 0) }) : t('sp.cam.offNone'), off.length ? t('sec.flag') : '', 'warn'),
+      O().kpiHero(E, 'sp.cam.seen', t('sp.cam.seen'), longest ? O().door(E, esc(clockAgo(E, longest.offlineSinceMin || 0)), 'spCams', 'off') : t('emptyDash'), '', longest ? t('sp.cam.seenCap', { id: longest.id }) : t('sp.cam.offNone'))];
     const zones = [...new Set(all.map(c => c.zone).filter(Boolean))];
     const filt = `<div class="row gap6 secfilt"><div class="segbox row">${seg('spCamF', 'lv:all', t('sp.allLevels'), lv === 'all')}${lvls(E).map(l => seg('spCamF', 'lv:' + l, x.storeyName(l), lv === l)).join('')}</div>
       <select class="tlsel" data-chg="spCamZone" aria-label="${esc(t('sec.cam.zoneF'))}"><option value="all">${esc(t('sec.cam.allZones'))}</option>${zones.map(z => `<option value="${esc(z)}"${zn === z ? ' selected' : ''}>${esc(x.zoneName(z))}</option>`).join('')}</select>
@@ -157,9 +157,9 @@ window.EKO_SECP = (function(){
     const cnt = s => dr.filter(r => r.state === s).length, ns = dr.filter(r => NOTSECURE.includes(r.state)), offR = dr.filter(r => r.online === false);
     const hl = O().headline(E, ns.length ? t('sp.acc.hl', { n: ns.length, f: cnt('forced'), h: cnt('held'), p: cnt('open'), u: cnt('unlockedOff'), o: offR.length }) : t('sp.acc.hlOk'), cnt('forced') ? 'alarm' : ns.length ? 'attn' : 'ok');
     const today = (acc.grantedToday || 0) + (acc.deniedToday || 0);
-    const heroes = [O().hero(E, t('sp.acc.ns'), O().door(E, String(ns.length), 'spDoors', 'ns'), '', t('sp.acc.nsCap', { f: cnt('forced'), h: cnt('held'), o: cnt('open'), u: cnt('unlockedOff') }), ns.length ? t('sec.flag') : '', cnt('forced') ? 'crit' : 'warn'),
-      O().hero(E, t('sp.acc.rOff'), O().door(E, String(offR.length), 'spDoors', 'offline'), '', t('sp.acc.rOffCap', { n: md.readers || dr.length })),
-      O().hero(E, t('sp.acc.today'), O().door(E, fmt(today, 0), 'spAccToday'), '', t('sec.acc.eventsCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0) }))];
+    const heroes = [O().kpiHero(E, 'sp.acc.ns', t('sp.acc.ns'), O().door(E, String(ns.length), 'spDoors', 'ns'), '', t('sp.acc.nsCap', { f: cnt('forced'), h: cnt('held'), o: cnt('open'), u: cnt('unlockedOff') }), ns.length ? t('sec.flag') : '', cnt('forced') ? 'crit' : 'warn'),
+      O().kpiHero(E, 'sp.acc.rOff', t('sp.acc.rOff'), O().door(E, String(offR.length), 'spDoors', 'offline'), '', t('sp.acc.rOffCap', { n: md.readers || dr.length })),
+      O().kpiHero(E, 'sp.acc.today', t('sp.acc.today'), O().door(E, fmt(today, 0), 'spAccToday'), '', t('sec.acc.eventsCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0) }))];
     const states = `<div class="spstates">${DSTATES.map(s => `<button class="spstate" data-tone="${DTONE[s]}" data-act="opsDrill" data-v="spDoors" data-arg="${s}"><span class="scdot" data-tone="${DTONE[s] === 'alarm' ? 'crit' : DTONE[s] === 'attn' ? 'warn' : DTONE[s] === 'mute' ? 'mute' : 'ok'}"></span><span class="tCap">${esc(t('sp.ds.' + s))}</span><b class="tMonoS">${cnt(s)}</b></button>`).join('')}</div>
       <p class="tCap">${esc(t('sp.acc.counts', { d: md.doorsModel || t('emptyDash'), r: md.readers || dr.length, p: md.paired || t('emptyDash') }))}</p>`;
     const byDoor = [...new Set(ev.map(e => e.door))].map(id => { const de = ev.filter(e => e.door === id), r = dr.find(q => q.id === id) || {};
@@ -208,11 +208,11 @@ window.EKO_SECP = (function(){
     const iso = (f.isolations || []).slice().sort((a, b) => b.agoH - a.agoH), over = iso.filter(i => i.agoH > 24), oldest = iso[0];
     const iv = f.testIntervalMonths || 12, dt = f.deviceTests || [], od = dt.filter(q => q.monthsAgo > iv), soon = dt.filter(q => q.monthsAgo > iv - 1 && q.monthsAgo <= iv);
     const hl = O().headline(E, alarms.length ? t('sp.fi.hlAlarm', { n: alarms.length }) : (faults.length || iso.length) ? t('sp.fi.hl', { f: faults.length, i: iso.length, o: over.length }) : t('sp.fi.hlOk'), alarms.length ? 'alarm' : (faults.length || over.length) ? 'attn' : 'ok');
-    const heroes = [O().hero(E, t('sp.fi.active'), O().door(E, String(alarms.length), 'spFire', 'alarm'), '', t('sec.fire.activeCap'), alarms.length ? t('sec.flag') : '', 'crit'),
-      O().hero(E, t('sp.fi.pre'), O().door(E, String(pre.length), 'spFire', 'pre'), '', t('sp.fi.preCap')),
-      O().hero(E, t('sp.fi.faults'), O().door(E, String(faults.length), 'spFire', 'fault'), '', t('sec.fire.faultsCap')),
-      O().hero(E, t('sp.fi.iso'), O().door(E, String(iso.length), 'spFire', 'iso'), '', oldest ? t('sp.fi.isoCap', { a: E.fmtAge(oldest.agoH) }) : t('sp.fi.isoNone'), over.length ? t('sp.fi.over24') : '', 'warn'),
-      O().hero(E, t('sp.fi.devices'), O().door(E, fmt(f.devices || dt.length, 0), 'spFire', 'tests'), '', t('sec.fire.devicesCap', { n: (f.panels || []).length }))];
+    const heroes = [O().kpiHero(E, 'sp.fi.active', t('sp.fi.active'), O().door(E, String(alarms.length), 'spFire', 'alarm'), '', t('sec.fire.activeCap'), alarms.length ? t('sec.flag') : '', 'crit'),
+      O().kpiHero(E, 'sp.fi.pre', t('sp.fi.pre'), O().door(E, String(pre.length), 'spFire', 'pre'), '', t('sp.fi.preCap')),
+      O().kpiHero(E, 'sp.fi.faults', t('sp.fi.faults'), O().door(E, String(faults.length), 'spFire', 'fault'), '', t('sec.fire.faultsCap')),
+      O().kpiHero(E, 'sp.fi.iso', t('sp.fi.iso'), O().door(E, String(iso.length), 'spFire', 'iso'), '', oldest ? t('sp.fi.isoCap', { a: E.fmtAge(oldest.agoH) }) : t('sp.fi.isoNone'), over.length ? t('sp.fi.over24') : '', 'warn'),
+      O().kpiHero(E, 'sp.fi.devices', t('sp.fi.devices'), O().door(E, fmt(f.devices || dt.length, 0), 'spFire', 'tests'), '', t('sec.fire.devicesCap', { n: (f.panels || []).length }))];
     const claim = `<p class="opsclaim">${icon('info', 12)} ${esc(L(E, f.supplementaryEn, f.supplementaryAr))}</p>`;
     /* the zone view: one level at a time, each zone opens in 3D as a volume */
     const zl = (E.state.spFireLv) || (d.scenario && d.scenario.level) || 'L1', zones = (f.zones || []).filter(z => z.storey === zl);
@@ -277,11 +277,11 @@ window.EKO_SECP = (function(){
     if(sc && sc.overdueD > 0) parts.push(t('sp.pw.hlOverdue', { d: sc.overdueD }));
     if(ur && ur.over) parts.push(t('sp.pw.hlUpsRoom', { c: fmt(ur.tempC, 1), l: fmt(ur.limitC, 1) }));
     const hl = O().headline(E, parts.join(' '), running ? 'alarm' : (sc && sc.overdueD > 0) || (ur && ur.over) ? 'attn' : 'ok');
-    const heroes = [O().hero(E, t('sp.pw.gen'), O().door(E, esc(t('sec.run.' + (g.run || 'standby'))), 'spPw', 'gen'), '', sc ? t('sp.pw.genCap2', { l: sc.last, d: sc.overdueD }) : t('sp.pw.genCap', { d: lt.agoD != null ? lt.agoD : t('emptyDash'), r: lt.result ? t('sec.test.' + lt.result) : t('emptyDash') }), sc && sc.overdueD > 0 ? t('sp.pw.testDue') : '', 'warn'),
-      O().hero(E, t('sp.pw.aut'), m.autH != null ? O().door(E, fmt(m.autH, 1), 'spPw', 'aut') : O().val(E, { v: null, why: t('sp.pw.autNone') }), t('sp.unit.h'), t('sp.pw.autCap', { k: fmt(m.genKw, 0), p: m.loadPct != null ? fmt(m.loadPct, 0) : t('emptyDash') })),
-      O().hero(E, t('sp.pw.xfer'), lt.transferS != null ? O().door(E, fmt(lt.transferS, 0), 'spPw', 'gen') : O().val(E, { v: null }), t('sp.unit.s'), tgt != null ? t('sp.pw.xferCap', { s: tgt, w: t(lt.transferS <= tgt ? 'sp.pw.within' : 'sp.pw.over') }) : t('ops.st.nc'), lt.transferS > tgt ? t('sp.pw.over') : '', 'warn'),
-      O().hero(E, t('sp.pw.fuel'), g.fuelPct != null ? O().door(E, fmt(g.fuelPct, 0), 'spPw', 'aut') : O().val(E, { v: null }), '%', t('sp.pw.fuelCap', { l: m.fuelL != null ? fmt(m.fuelL, 0) : t('emptyDash'), p: pw.fuelPolicyPct || 70 })),
-      O().hero(E, t('sp.pw.upsRt'), u.runtimeMin != null ? O().door(E, fmt(u.runtimeMin, 0), 'spPw', 'ups') : O().val(E, { v: null, why: t('sp.pw.rtNone') }), t('sp.unit.min'), t('sp.pw.upsRtCap'), ur && ur.over ? t('sp.pw.roomAlarm') : '', 'warn')];
+    const heroes = [O().kpiHero(E, 'sp.pw.gen', t('sp.pw.gen'), O().door(E, esc(t('sec.run.' + (g.run || 'standby'))), 'spPw', 'gen'), '', sc ? t('sp.pw.genCap2', { l: sc.last, d: sc.overdueD }) : t('sp.pw.genCap', { d: lt.agoD != null ? lt.agoD : t('emptyDash'), r: lt.result ? t('sec.test.' + lt.result) : t('emptyDash') }), sc && sc.overdueD > 0 ? t('sp.pw.testDue') : '', 'warn'),
+      O().kpiHero(E, 'sp.pw.aut', t('sp.pw.aut'), m.autH != null ? O().door(E, fmt(m.autH, 1), 'spPw', 'aut') : O().val(E, { v: null, why: t('sp.pw.autNone') }), t('sp.unit.h'), t('sp.pw.autCap', { k: fmt(m.genKw, 0), p: m.loadPct != null ? fmt(m.loadPct, 0) : t('emptyDash') })),
+      O().kpiHero(E, 'sp.pw.xfer', t('sp.pw.xfer'), lt.transferS != null ? O().door(E, fmt(lt.transferS, 0), 'spPw', 'gen') : O().val(E, { v: null }), t('sp.unit.s'), tgt != null ? t('sp.pw.xferCap', { s: tgt, w: t(lt.transferS <= tgt ? 'sp.pw.within' : 'sp.pw.over') }) : t('ops.st.nc'), lt.transferS > tgt ? t('sp.pw.over') : '', 'warn'),
+      O().kpiHero(E, 'sp.pw.fuel', t('sp.pw.fuel'), g.fuelPct != null ? O().door(E, fmt(g.fuelPct, 0), 'spPw', 'aut') : O().val(E, { v: null }), '%', t('sp.pw.fuelCap', { l: m.fuelL != null ? fmt(m.fuelL, 0) : t('emptyDash'), p: pw.fuelPolicyPct || 70 })),
+      O().kpiHero(E, 'sp.pw.upsRt', t('sp.pw.upsRt'), u.runtimeMin != null ? O().door(E, fmt(u.runtimeMin, 0), 'spPw', 'ups') : O().val(E, { v: null, why: t('sp.pw.rtNone') }), t('sp.unit.min'), t('sp.pw.upsRtCap'), ur && ur.over ? t('sp.pw.roomAlarm') : '', 'warn')];
     /* the power chain: mains, the transfer switch, the generator and the UPS, the critical loads they serve; each box in its state now */
     const node = (k, st, title, state, lines, tab) => `<div class="pcnode" data-st="${st}"><button class="pchead" ${tab ? `data-act="pfTab" data-v="${tab}"` : 'data-act="opsDrill" data-v="spPw" data-arg="aut"'}><span class="scdot" data-tone="${st === 'ok' ? 'ok' : st === 'warn' ? 'warn' : st === 'crit' ? 'crit' : 'mute'}"></span><span class="pctitle">${esc(title)}</span></button><b class="pcstate">${esc(state)}</b>${lines.map(x => `<span class="tCap">${esc(x)}</span>`).join('')}</div>`;
     const arrow = lbl => `<div class="pcarrow" aria-hidden="true"><span class="tCap">${esc(lbl || '')}</span></div>`;

@@ -500,6 +500,9 @@ window.EKO_I18N.en = {
   "palEmpty": "No matches.",
   "palHint": "Type to search assets and pages",
 
+  "setupBenchmarkUnavailable": "System Benchmark needs live system energy readings and a configured design baseline.",
+  "setupForecastUnavailable": "Forecasting needs sufficient live energy history and a configured forecast model.",
+  "setupOccupancyUnavailable": "Occupancy needs a live room-count source.",
   "emptyDash": "--",
   "emptyNoData": "Not measured — no meter on this circuit yet.",
   "stubBody": "This screen is being finalised by the team. Its data contract is already in /js/data — content will land without shell changes.",

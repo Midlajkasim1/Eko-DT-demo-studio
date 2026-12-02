@@ -79,12 +79,12 @@ window.EKO_EVAC = (function(){
     if(window.EKO_EVACP && window.EKO_EVACP.replaying(E) && !(window.EKO_FRAME && window.EKO_EVACP.replayVisual)) return window.EKO_EVACP.replayView(E);   /* E6: the replay stays on this page (E9: in its visual area) */
     const lv = levelOf(ev), levels = [...new Set((ev.beds || []).map(b => b.floor || 'L1'))].sort();
     const beds = (ev.beds || []).filter(b => (b.floor || 'L1') === lv), n = s => beds.filter(b => b.status === s).length, nA = beds.filter(b => b.assist).length;
-    const hero = (...a) => A().heroTile(E, ...a), widget = (...a) => A().widget(E, ...a), lvName = t('lvlName', { n: lv.slice(1) });
+    const widget = (...a) => A().widget(E, ...a), lvName = t('lvlName', { n: lv.slice(1) });
     const nOcc = n('occ') + n('isolated');
-    const heroes = [hero(t('evac.h.beds'), String(beds.length), '', t('ev.h.bedsCap', { l: lvName })),
-      hero(t('evac.h.occ'), String(nOcc), '', t('evac.h.occCap2', { i: n('isolated') })),
-      hero(t('evac.h.free'), String(n('free')), '', t('evac.h.freeCap2', { c: n('cleaning'), x: n('closed') })),
-      hero(t('evac.h.assist'), String(nA), '', t('evac.h.assistCap'))];
+    const heroes = [A().kpiTile(E, 'evac.h.beds', t('evac.h.beds'), String(beds.length), '', t('ev.h.bedsCap', { l: lvName })),
+      A().kpiTile(E, 'evac.h.occ', t('evac.h.occ'), String(nOcc), '', t('evac.h.occCap2', { i: n('isolated') })),
+      A().kpiTile(E, 'evac.h.free', t('evac.h.free'), String(n('free')), '', t('evac.h.freeCap2', { c: n('cleaning'), x: n('closed') })),
+      A().kpiTile(E, 'evac.h.assist', t('evac.h.assist'), String(nA), '', t('evac.h.assistCap'))];
     const src = `<p class="evsrc">${icon('info', 13)}<span>${esc(L(ev.sourceEn, ev.sourceAr))}</span><span class="evsa">${esc(t('evac.saLabel'))}</span></p>`;
     const lvSeg = `<div class="segbox row evlv">${levels.map(l => `<button class="seg" data-act="evacLv" data-v="${l}" data-on="${l === lv}" aria-pressed="${l === lv}">${esc(t('lvlName', { n: l.slice(1) }))}</button>`).join('')}</div>
       <button class="btnG btnSm" data-act="evac3d" data-v="${lv}">${esc(t('ev.show3d'))}</button>`;
@@ -154,7 +154,7 @@ window.EKO_EVAC = (function(){
     if(!n0 || !ev) return `<div class="pwarea secpage"><p class="alempty">${esc(t('evac.none'))}</p></div>`;
     /* E9: outside clinic hours on a demo site the page shows the unit at the replay hour (11:30), and says so (the rule Evacuation uses) */
     const atRp = !!(n0.replay && E.data.demo), n = atRp ? Object.assign({}, n0, n0.replay) : n0, nowMs = atRp ? n0.replay.atMs : E.nowMs();
-    const hero = (...a) => A().heroTile(E, ...a), widget = (...a) => A().widget(E, ...a), G = window.EKO_FRAME.group;
+    const widget = (...a) => A().widget(E, ...a), G = window.EKO_FRAME.group;
     const calls = (n.calls || []).slice().sort((a, b) => b.ageMin - a.ageMin);
     const age = m => Math.floor(m) + ':' + String(Math.round((m % 1) * 60)).padStart(2, '0');
     const all24 = (n.units || []).reduce((s, u) => s + u.calls24h, 0);
@@ -166,11 +166,11 @@ window.EKO_EVAC = (function(){
     const med = (n.units || []).reduce((s, u) => s + u.medianMin * u.calls24h, 0) / Math.max(1, all24);
     const hl = window.EKO_OPS.headline(E, calls.length ? t('nc.hl.active', { n: calls.length, b: calls[0].bed, m: age(calls[0].ageMin) })
       : t('nc.hl.none', { k: last2.length, s: slow ? fmt(slow.answerMin, 1) : t('emptyDash'), b: slow ? slow.bed : t('emptyDash'), y: slow ? bayOf(slow.bed) : '' }), calls.some(c => c.ageMin >= 5) ? 'attn' : 'ok');
-    const heroes = [hero(t('nc.h.active'), String(calls.length), '', t('nc.h.activeCap')),
-      hero(t('nc.h.oldest'), calls.length ? age(calls[0].ageMin) : t('nc.none2'), calls.length ? t('nc.minSec') : '', t('nc.h.oldestCap')),
-      hero(t('nc.h.last2'), String(last2.length), '', t('nc.h.last2Cap')),
-      hero(t('nc.h.median'), fmt(med, 1), t('nc.min'), t('nc.h.medianCap')),
-      hero(t('nc.h.slowest'), slow ? fmt(slow.answerMin, 1) : t('emptyDash'), slow ? t('nc.min') : '', slow ? t('nc.h.slowestCap', { b: slow.bed, h: E.clockLabel(slow.at) }) : '')];
+    const heroes = [A().kpiTile(E, 'nc.h.active', t('nc.h.active'), String(calls.length), '', t('nc.h.activeCap')),
+      A().kpiTile(E, 'nc.h.oldest', t('nc.h.oldest'), calls.length ? age(calls[0].ageMin) : t('nc.none2'), calls.length ? t('nc.minSec') : '', t('nc.h.oldestCap')),
+      A().kpiTile(E, 'nc.h.last2', t('nc.h.last2'), String(last2.length), '', t('nc.h.last2Cap')),
+      A().kpiTile(E, 'nc.h.median', t('nc.h.median'), fmt(med, 1), t('nc.min'), t('nc.h.medianCap')),
+      A().kpiTile(E, 'nc.h.slowest', t('nc.h.slowest'), slow ? fmt(slow.answerMin, 1) : t('emptyDash'), slow ? t('nc.min') : '', slow ? t('nc.h.slowestCap', { b: slow.bed, h: E.clockLabel(slow.at) }) : '')];
     const rows = calls.map(c => `<tr><th scope="row" class="tMonoS">${esc(c.bed)}</th><td>${esc(bayOf(c.bed))}</td><td>${esc(t('nc.type.' + c.type))}</td><td>${esc(t('evac.st.' + (bedOf(c.bed).status || 'occ')))}</td>
       <td class="tMonoS nctimer" data-t0="${T0 - c.ageMin * 60000}" data-warn="${c.ageMin >= 5 ? 1 : 0}">${esc(age(c.ageMin))}</td></tr>`).join('');
     const rRows = last2.map(c => `<tr><td class="tMonoS">${esc(E.clockLabel(c.at))}</td><th scope="row" class="tMonoS">${esc(c.bed)}</th><td>${esc(bayOf(c.bed))}</td><td>${esc(t('nc.type.' + c.type))}</td><td class="tMonoS" data-warn="${c.answerMin >= 5 ? 1 : 0}">${fmt(c.answerMin, 1)}</td></tr>`).join('');

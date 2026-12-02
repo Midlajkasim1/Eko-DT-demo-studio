@@ -81,18 +81,18 @@ window.EKO_MNT = (function(){
     const resp = (d.response || {}).byPrio || [], crit = resp.find(r => r.prio === 'critical') || resp[0] || {};
     const PV = window.EKO_PROVE, ver = PV ? PV.verified(E) : [];
     /* D182: the headline names what is overdue and what came back; each tile names the CMMS field it reads; every number is a door */
-    const O = window.EKO_OPS, door = (v, k, arg) => O ? O.door(E, esc(v), k, arg) : esc(v), heroD = (lbl, v, u, cap, f, chip) => O.hero(E, lbl, v, u, cap + ' · ' + t('mnt.f.' + f), chip, 'warn');
+    const O = window.EKO_OPS, door = (v, k, arg) => O ? O.door(E, esc(v), k, arg) : esc(v), heroD = (id, lbl, v, u, cap, f, chip) => O.kpiHero(E, id, lbl, v, u, cap + ' · ' + t('mnt.f.' + f), chip, 'warn');
     const fr0 = faults(E), rec = fr0.filter(r => r.check === 'recurred'), reps = repeats(E);
     /* E13: on the facility manager's landing the headline is written for them (js/personas.js) */
     const perHl = window.EKO_PERSONA && window.EKO_PERSONA.of(E) === 'fm' && window.EKO_PERSONA.onLanding(E) ? window.EKO_PERSONA.headline(E, 'fm') : null;
     const hl = O && perHl ? O.headline(E, perHl, over.length ? 'attn' : 'ok') : O ? O.headline(E, over.length || rec.length || reps.length ? t('mnt.hl2', { o: over.length, ids: over.slice(0, 3).map(w => w.id).join(', ') || t('emptyDash'), r: rec.length, p: reps.length, what: reps.slice(0, 2).map(r => t('mnt.repV', { a: r.asset, n: r.n })).join('; ') || t('emptyDash') }) : t('mnt.hlOk'), over.length || rec.length ? 'attn' : 'ok') : '';
     const heroes = [
-      heroD(t('mnt.h.open'), door(String(bl.length), 'mntWo', 'open'), '', t('mnt.h.openCap'), 'open', over.length ? t('mnt.h.overdueChip', { n: over.length }) : ''),
-      heroD(t('mnt.h.pm'), pmDue ? door(fmt(pct(pmDone, pmDue), 0), 'mntPm') : t('emptyDash'), pmDue ? '%' : '', t('mnt.h.pmCap', { a: pmDone, b: pmDue }), 'pm'),
-      heroD(t('mnt.h.ack'), crit.ackMedMin != null ? door(String(crit.ackMedMin), 'mntResp') : t('emptyDash'), t('mnt.min'), t('mnt.h.ackCap'), 'ack'),
-      heroD(t('mnt.h.rec'), crit.recMedH != null ? door(fmt(crit.recMedH, 1), 'mntResp') : t('emptyDash'), t('mnt.hrs'), t('mnt.h.recCap'), 'rec'),
-      heroD(t('mnt.h.sla'), d.slaMetPct != null ? door(fmt(d.slaMetPct, 1), 'mntKpi') : t('emptyDash'), d.slaMetPct != null ? '%' : '', d.slaMetPct != null ? t('mnt.h.slaCap') : t('mnt.h.slaNone'), 'sla'),
-      heroD(t('mnt.h.ver'), door(String(ver.filter(v => v.outcome === 'recovered' || v.outcome === 'partly').length), 'mntFix', 'holding'), '', t('mnt.h.verCap', { n: ver.length }), 'ver')];
+      heroD('mnt.h.open', t('mnt.h.open'), door(String(bl.length), 'mntWo', 'open'), '', t('mnt.h.openCap'), 'open', over.length ? t('mnt.h.overdueChip', { n: over.length }) : ''),
+      heroD('mnt.h.pm', t('mnt.h.pm'), pmDue ? door(fmt(pct(pmDone, pmDue), 0), 'mntPm') : t('emptyDash'), pmDue ? '%' : '', t('mnt.h.pmCap', { a: pmDone, b: pmDue }), 'pm'),
+      heroD('mnt.h.ack', t('mnt.h.ack'), crit.ackMedMin != null ? door(String(crit.ackMedMin), 'mntResp') : t('emptyDash'), t('mnt.min'), t('mnt.h.ackCap'), 'ack'),
+      heroD('mnt.h.rec', t('mnt.h.rec'), crit.recMedH != null ? door(fmt(crit.recMedH, 1), 'mntResp') : t('emptyDash'), t('mnt.hrs'), t('mnt.h.recCap'), 'rec'),
+      heroD('mnt.h.sla', t('mnt.h.sla'), d.slaMetPct != null ? door(fmt(d.slaMetPct, 1), 'mntKpi') : t('emptyDash'), d.slaMetPct != null ? '%' : '', d.slaMetPct != null ? t('mnt.h.slaCap') : t('mnt.h.slaNone'), 'sla'),
+      heroD('mnt.h.ver', t('mnt.h.ver'), door(String(ver.filter(v => v.outcome === 'recovered' || v.outcome === 'partly').length), 'mntFix', 'holding'), '', t('mnt.h.verCap', { n: ver.length }), 'ver')];
     /* 1. the backlog */
     const st = w => `<span class="mntst" data-st="${esc(w.state)}">${esc(t('wo' + w.state.charAt(0).toUpperCase() + w.state.slice(1)))}</span>`;
     const due = w => w.dueH == null ? t('emptyDash') : w.dueH < 0 ? t('mnt.overdueBy', { t: E.fmtAge(-w.dueH) }) : t('mnt.dueIn', { t: E.fmtAge(w.dueH) });

@@ -66,7 +66,7 @@ window.EKO_SECW = (function(){
       { k: 'power', label: t('sw.k.power'), tone: onGen || onBat ? 'alarm' : g0.testOverdue || (g0.lastTest && g0.lastTest.result === 'overdue') || (g0.fuelPct != null && g0.fuelPct < (pw.fuelPolicyPct || 70)) ? 'attn' : 'ok',
         count: t(onGen ? 'sw.t.onGen' : 'sw.t.onMains'), cap: t('sw.t.power', { f: g0.fuelPct != null ? fmt(g0.fuelPct, 0) : t('emptyDash'), u: u0.loadPct != null ? fmt(u0.loadPct, 0) : t('emptyDash') }) },
       { k: 'nurse', label: t('sec.k.nurse'), tone: oldNc >= 5 ? 'attn' : 'ok', count: d.nurse ? String(nc.length) : t('emptyDash'), cap: d.nurse ? t('sw.t.nurse', { a: nc.length ? Math.floor(oldNc) + ':' + String(Math.round((oldNc % 1) * 60)).padStart(2, '0') : t('emptyDash') }) : t('ops.st.nc') }];
-    return `<div class="opstiles swtiles">${T.map(x => O().tile(E, Object.assign(x, { word: t('ops.word.' + x.tone), act: 'secFilter', v: x.k, on: on === x.k }))).join('')}</div>`;
+    return `<div class="opstiles swtiles">${T.map(x => O().tile(E, Object.assign(x, { kpiId: 'security.status.' + x.k, word: t('ops.word.' + x.tone), act: 'secFilter', v: x.k, on: on === x.k }))).join('')}</div>`;
   }
   /* intrusion areas: a clinic area is disarmed in opening hours and armed after hours */
   function areasNow(E){
@@ -80,7 +80,7 @@ window.EKO_SECW = (function(){
     const unack = ev.filter(e => e.state === 'unacked').sort((a, b) => b.ageMin - a.ageMin)[0];
     const tta = O().median(h.map(x => x.ackMin)), ttc = O().median(h.map(x => x.clearMin));
     const off = offline(E), offN = SYS.reduce((s, k) => s + (off[k] || []).length, 0);
-    const row = (k, v, cap) => `<div class="swkpi"><span class="tCap">${esc(t(k))}</span><b>${v}</b><span class="tCap">${esc(cap)}</span></div>`;
+    const row = (k, v, cap) => `<div class="swkpi"${C().kpiAttrs(k)}><span class="tCap">${esc(t(k))}</span><b>${v}</b><span class="tCap">${esc(cap)}</span></div>`;
     return `<div class="swkpis">${row('sw.kpi.open', O().door(E, String(ev.length), 'swOpen'), t('sw.kpi.openCap', { c: ev.filter(e => e.sev === 'critical').length, h: ev.filter(e => e.sev === 'high').length, m: ev.filter(e => e.sev === 'medium').length }))}
       ${row('sw.kpi.oldest', unack ? O().door(E, esc(E.fmtAge(unack.ageMin / 60)), 'swOpen') : esc(t('emptyDash')), unack ? unack.title : t('sw.kpi.noneUnack'))}
       ${row('sw.kpi.tta', tta != null ? O().door(E, fmt(tta, 1) + ' ' + esc(t('nc.min')), 'swTimes') : esc(t('emptyDash')), t('sw.kpi.win30'))}

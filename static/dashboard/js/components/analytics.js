@@ -20,11 +20,13 @@ window.EKO_A = (function(){
         ${cap?`<span class="alcardm">${esc(cap)}</span>`:''}${extraHead||''}${chrome(E, title, cap)}</div>
       ${inner}
       ${foot?`<span class="ovkcap">${esc(foot)}</span>`:''}</article>`;
-  const heroTile = (E, lbl, v, u, cap, chip, chipTone) =>
-    `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
+  const heroTile = (E, lbl, v, u, cap, chip, chipTone, id) =>
+    `<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
         ${chip?`<span class="pwchip" data-tone="${chipTone||'warn'}">${esc(chip)}</span>`:''}${tileCtl(E, lbl, cap)}</div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${esc(u)}</span></div>
       <span class="ovkcap">${esc(cap)}</span></div>`;
+  const kpiTile = (E, id, lbl, v, unit, cap, chip, tone) =>
+    heroTile(E, lbl, v, unit, cap, chip, tone, id);
   const page = (E, heroes, widgets, pg) =>
     `<div class="pwarea" ${pg?`data-pg="${pg}"`:''}><div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>${widgets}</div>`;
 
@@ -33,8 +35,12 @@ window.EKO_A = (function(){
      a 4-column grid; stat/gauge/donut span 2, headline chip-stats and the
      trend span 4, IAQ tiles span 1 each. Cards carry a tone wash
      (ok = green, attention = red) with a dot before the label. */
+  const systemKpiId = (group, card) => card.labelEn &&
+    'systems.' + group.id + '.' + card.labelEn.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const systemKpi = (group, card) => C().kpiAttrs(systemKpiId(group, card));
+
   function sysCard(E, c, g){
-    const ar = E.lang === 'ar';
+    const ar = E.lang === 'ar', attrs = systemKpi(g, c);
     const word = (ar ? c.wordAr : c.wordEn) || '';
     const wash = c.wash || ((c.tone === 'warn' || c.tone === 'crit') ? 'warn' : 'ok');
     /* Dot rule (Final mock): equipment/chip stats carry the GROUP hue;
@@ -54,13 +60,13 @@ window.EKO_A = (function(){
         : `<span class="scdot" data-tone="${wash}"></span>`;
       const headFix = `<div class="ovkhead">${dotEl}<span class="ovklbl">${esc(ar?c.labelAr:c.labelEn)}</span>
         ${chip?`<span class="pwchip msA" data-tone="${c.tone}">${esc(chip)}</span>`:''}</div>`;
-      return `<div class="syscard" data-span="${c.span || 4}" data-wash="${wash}">${headFix}
+      return `<div class="syscard"${attrs} data-span="${c.span || 4}" data-wash="${wash}">${headFix}
         <div class="scrow"><span class="scval lg">${esc(sv)}${c.u&&sv!=='--'?`<span class="ovkunit">${esc(c.u)}</span>`:''}</span>
         <span class="ovkcap msA" data-tone="${c.tone==='ok'?'pos':c.tone==='warn'?'warn':'t3'}">${esc(capStr)}</span></div></div>`;
     }
     if(c.kind === 'gauge'){
       const g = ekoGauge(c.val, c.min, c.max, c.ramp);
-      return `<div class="syscard" data-span="2" ${c.tall?'data-tall="1"':''} data-wash="${wash}">${head}
+      return `<div class="syscard"${attrs} data-span="2" ${c.tall?'data-tall="1"':''} data-wash="${wash}">${head}
         <div class="sysgauge"><svg viewBox="0 0 124 78" width="112" height="70">
           ${g.segs.map(s=>`<path d="${s.d}" stroke="${s.c}" stroke-width="9" fill="none"/>`).join('')}
           <line x1="62" y1="66" x2="${g.nx}" y2="${g.ny}" stroke="#E2703A" stroke-width="3" stroke-linecap="round"/>
@@ -71,7 +77,7 @@ window.EKO_A = (function(){
     }
     if(c.kind === 'donut'){
       const d = ekoDonut(c.pct);
-      return `<div class="syscard" data-span="2" data-wash="${wash}">${head}
+      return `<div class="syscard"${attrs} data-span="2" data-wash="${wash}">${head}
         <div class="scdonut"><svg viewBox="0 0 76 76" width="64" height="64">
           <circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="none" stroke="var(--s3)" stroke-width="8"/>
           <circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="none" stroke="var(--acc)" stroke-width="8"
@@ -88,7 +94,7 @@ window.EKO_A = (function(){
     if(c.kind === 'trend'){
       const tr = ekoTrend(c.series, 240, 56);
       const seg = k => `<button class="seg" data-on="${k==='rangeHourly'}" data-act="none">${esc(E.t(k))}</button>`;
-      return `<div class="syscard" data-span="4" data-wash="ok">
+      return `<div class="syscard"${attrs} data-span="4" data-wash="ok">
         <div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(ar?c.labelAr:c.labelEn)}</span></div>
         <div class="row segbox asS">${['rangeHourly','rangeToday','rangeWeekly','rangeMonthly'].map(seg).join('')}</div>
         <div class="systrend"><span class="tMonoS cT3">${c.yMax}</span>
@@ -182,7 +188,7 @@ window.EKO_A = (function(){
       const cap = (ar ? c.capAr : c.capEn) || '';
       const chip = c.chipEn ? (ar ? c.chipAr : c.chipEn) : null;
       const chipTone = c.tone === 'warn' ? 'warn' : 'ok';
-      return heroTile(E, lbl(c), v, c.u, cap, chip, chipTone);
+      return kpiTile(E, systemKpiId(g, c), lbl(c), v, c.u, cap, chip, chipTone);
     });
     const widgets = [];
     g.cards.forEach(c => {
@@ -195,7 +201,7 @@ window.EKO_A = (function(){
         const dotEl = `<span class="scdot" data-tone="${wash}"></span>`;
         const headW = `<div class="ovkhead">${dotEl}<span class="ovklbl">${esc(lbl(c))}</span>
           ${chip?`<span class="pwchip msA" data-tone="${c.tone}">${esc(chip)}</span>`:''}</div>`;
-        widgets.push(`<div class="pwwidget">
+        widgets.push(`<div class="pwwidget"${systemKpi(g, c)}>
           ${headW}
           <div class="scrow"><span class="scval lg">${esc(sv)}${c.u&&sv!=='--'?`<span class="ovkunit">${esc(c.u)}</span>`:''}</span>
           <span class="ovkcap msA" data-tone="${c.tone==='ok'?'pos':c.tone==='warn'?'warn':'t3'}">${esc(cap)}</span></div>
@@ -203,6 +209,7 @@ window.EKO_A = (function(){
       }
       if(c.kind === 'donut'){
         const d = ekoDonut(c.pct);
+        if(window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(systemKpiId(g, c))) return;
         widgets.push(widget(E, lbl(c), '', `<div class="row gap10">
           <svg viewBox="0 0 76 76" width="76" height="76">
             <circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="none" stroke="var(--s3)" stroke-width="8"/>
@@ -248,11 +255,13 @@ window.EKO_A = (function(){
   /* ------------------------------ BENCHMARK -------------------------------- */
   function benchPage(E){
     if(window.EKO_EP && window.EKO_OPS && window.EKO_EP.applies(E)) return window.EKO_EP.benchPage(E);   /* E15: a site with a daily energy model (js/energy-pages.js) */
+    if(window.INJECTED_PROJECT_CONFIG?.dashboard?.mode === 'live')
+      return page(E, [], widget(E, E.t('subBench'), '', '<p class="tCap">' + esc(E.t('setupBenchmarkUnavailable')) + '</p>'), 'bench');
     const d = E.data.bench || {}, ar = E.lang === 'ar', benchRows = Array.isArray(d.rows) ? d.rows : [];   /* a site benchmarked against its design has no rows here */
     const heroes = [
-      heroTile(E, E.t('benchIntensity'), fmt(d.siteWhm2, 1), 'Wh/m²', E.t('benchIntensityCap',{t:E.data.basis.asOf})),
-      heroTile(E, E.t('benchHighest'), d.highestEn, '', ar?d.highestNoteAr:d.highestNote),
-      heroTile(E, E.t('benchInBand'), d.inBand, '', ar?d.inBandListAr:d.inBandListEn)];
+      kpiTile(E, 'benchIntensity', E.t('benchIntensity'), fmt(d.siteWhm2, 1), 'Wh/m²', E.t('benchIntensityCap',{t:E.data.basis.asOf})),
+      kpiTile(E, 'benchHighest', E.t('benchHighest'), d.highestEn, '', ar?d.highestNoteAr:d.highestNote),
+      kpiTile(E, 'benchInBand', E.t('benchInBand'), d.inBand, '', ar?d.inBandListAr:d.inBandListEn)];
     const maxV = Math.max(...benchRows.map(r=>r.bandHi), ...benchRows.map(r=>r.whm2)) * 1.15;
     const rows = benchRows.map(r => {
       return `<div class="benchrow">
@@ -552,7 +561,7 @@ window.EKO_A = (function(){
     const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
     const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
-      return `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
+      return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
         <span class="ovkcap">${esc(u.db || '')} \u00b7 ${nd(u.v,1)} V \u00b7 ${nd(u.pf,2)} PF</span>
         <div class="pmubar39"><svg><rect x="0%" y="8" width="100%" height="8" fill="var(--chTrack)"/>
@@ -676,18 +685,20 @@ window.EKO_A = (function(){
   /* D182: the three fit tiles alone (the model sites draw their own full-width backtest chart) */
   function fcstFitTiles(E, fit){
     const t = E.t.bind(E);
-    const tile = (k, v, unit, guide, ok) => `<div class="fcfit" data-ok="${ok ? 1 : 0}"><span class="tLbl">${esc(t('fc.k.' + k))}</span><b class="tMonoS">${esc(v)}${unit}</b>
+    const tile = (k, v, unit, guide, ok) => `<div class="fcfit"${C().kpiAttrs('fc.k.' + k)} data-ok="${ok ? 1 : 0}"><span class="tLbl">${esc(t('fc.k.' + k))}</span><b class="tMonoS">${esc(v)}${unit}</b>
       <span class="tCap">${esc(t('fc.guide', { g: guide }))} · ${esc(t(ok ? 'fc.meets' : 'fc.misses'))}</span></div>`;
     return `<div class="fcfits">${tile('cv', fmt(fit.cv, 1), '%', '< 25%', fit.ok.cv)}${tile('nmbe', fmt(fit.nmbe, 2), '%', '±0.5%', fit.ok.nmbe)}${tile('r2', fmt(fit.r2, 2), '', '> 0.7', fit.ok.r2)}</div>`;
   }
   /* ----------------------------- FORECASTING ------------------------------- */
   function fcstPage(E){
     if(window.EKO_EP && window.EKO_OPS && window.EKO_EP.applies(E)) return window.EKO_EP.fcstPage(E);   /* E15 */
+    if(window.INJECTED_PROJECT_CONFIG?.dashboard?.mode === 'live')
+      return page(E, [], widget(E, E.t('subFcst'), '', '<p class="tCap">' + esc(E.t('setupForecastUnavailable')) + '</p>'), 'fcst');
     const d = E.data.fcst, ar = E.lang === 'ar';
     const heroes = [
-      heroTile(E, E.t('fcstPeakDay'), ar?d.peakDayAr:d.peakDayEn, '', E.t('fcstPeakCap',{v:fmt(d.peakMwh * 1000, 0),p:d.peakPct})),
-      heroTile(E, E.t('fcstMonthEnd'), fmt(d.monthEndMwh * 1000, 0), 'kWh', E.t('fcstMonthCap')),
-      heroTile(E, E.t('fcstBasis'), ar?d.basisAr:d.basisEn, '', E.t('fcstBasisCap'))];
+      kpiTile(E, 'fcstPeakDay', E.t('fcstPeakDay'), ar?d.peakDayAr:d.peakDayEn, '', E.t('fcstPeakCap',{v:fmt(d.peakMwh * 1000, 0),p:d.peakPct})),
+      kpiTile(E, 'fcstMonthEnd', E.t('fcstMonthEnd'), fmt(d.monthEndMwh * 1000, 0), 'kWh', E.t('fcstMonthCap')),
+      kpiTile(E, 'fcstBasis', E.t('fcstBasis'), ar?d.basisAr:d.basisEn, '', E.t('fcstBasisCap'))];
     const maxV = Math.max(...d.days.map(x=>x[3])) * 1.1;
     const cols = d.days.map((x,di) =>
       `<div class="fccol"><div class="fcbarw">
@@ -701,7 +712,7 @@ window.EKO_A = (function(){
   /* -------------------------------- WATER ---------------------------------- */
   /* D40 — measured from the Final mock. Alarm cards share one severity-chip
      anatomy; the daily chart is gradient bars with a hatched reset day. */
-  function utilAlarmCard(E, titleKey, list, footKey){
+  function utilAlarmCard(E, titleKey, list = [], footKey){
     const ar = E.lang === 'ar';
     const SEVW = { critical:'sevCritical', warning:'sevWarning', watch:'sevWatch' };
     const rows = list.map(i => `<div class="uarow">
@@ -728,8 +739,8 @@ window.EKO_A = (function(){
       : E.t('capMainMeters',{time:E.data.basis.asOf});
     const tankFill = d.tankFillPct;
     const autonomy = d.autonomyDays ?? (d.tankVolumeM3 != null && avgVal != null && avgVal !== 0 ? d.tankVolumeM3 / avgVal : null);
-    const hero = (lbl, val, u, cap, chart, statusTone) =>
-      `<div class="pwtile${statusTone ? ' wtstatus' : ''}"${statusTone ? ` data-tone="${statusTone}"` : ''}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
+    const hero = (id, lbl, val, u, cap, chart, statusTone) =>
+      `<div class="pwtile${statusTone ? ' wtstatus' : ''}"${C().kpiAttrs(id)}${statusTone ? ` data-tone="${statusTone}"` : ''}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(u)}</span></div>
         ${cap ? `<span class="ovkcap">${esc(cap)}</span>` : ''}${chart||''}</div>`;
     const sp = Array.isArray(d.sparkToday) ? d.sparkToday : [];
@@ -740,19 +751,19 @@ window.EKO_A = (function(){
       <polyline points="${spts}" fill="none" stroke="#38BDF8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
     })() : '';
     const heroes = `<div class="pwhero cols4">
-      ${hero(E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
-      ${hero(E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
-      ${hero(E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
-      ${hero(E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
+      ${hero('wtToday', E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
+      ${hero('wtAvg', E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
+      ${hero('wtTank', E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
+      ${hero('wtAutonomy', E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
     const leakActive = d.leak?.active;
     const leakEvents = d.leak?.events30Days;
     const leakStatus = leakActive == null ? '--' : E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear');
     const details = `<div class="pwhero">
-      ${hero(E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
-      ${hero(E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
-      ${hero(E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
-      ${hero(E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
-      ${hero(E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
+      ${hero('wtCap', E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
+      ${hero('wtVol', E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
+      ${hero('wtRefillFrequency', E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
+      ${hero('wtLeakStatus', E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
+      ${hero('wtLeakEvents', E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
     /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
@@ -809,14 +820,14 @@ window.EKO_A = (function(){
 
   /* --------------------------------- GAS ----------------------------------- */
   function gasPage(E){
-    const d = E.data.gas, ar = E.lang === 'ar';
-    const hero = (lbl,v,u,cap)=>`<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, cap)}</div>
+    const d = E.data.gas || {}, ar = E.lang === 'ar';
+    const hero = (id, lbl,v,u,cap)=>`<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, cap)}</div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${esc(u)}</span></div>
       <span class="ovkcap">${esc(cap)}</span></div>`;
     const heroes = `<div class="pwhero cols3">
-      ${hero(E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631',''))}
-      ${hero(E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap'))}
-      ${hero(E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', (ar?(d.meterAr||d.meterEn):d.meterEn) ? (ar?(d.meterAr||d.meterEn):d.meterEn).split(' \u00b7')[0] : '')}</div>`;
+      ${hero('kGasToday', E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631',''))}
+      ${hero('gasAvg7', E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap'))}
+      ${hero('gasMtd', E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', (ar?(d.meterAr||d.meterEn):d.meterEn) ? (ar?(d.meterAr||d.meterEn):d.meterEn).split(' \u00b7')[0] : '')}</div>`;
 
     // --- Live-data chart (toggle-aware) ---
     const tr = E.state.gsTrendRange || 'today';
@@ -824,9 +835,10 @@ window.EKO_A = (function(){
     const useLive = Array.isArray(liveS) && liveS.some(v => v != null && Number.isFinite(Number(v)));
     const xLive = (d.trendX && d.trendX[tr]) || [];
 
-    // Fall back to mock daily14 only when live hasn't arrived yet
-    const dv   = useLive ? liveS : (tr === 'today' ? d.daily14 : []);
-    const xrow_labels = useLive ? xLive : (tr === 'today' ? d.daily14.map(function(_,i){ return d.daily14StartDay + i; }) : []);
+    const allowSample = window.INJECTED_PROJECT_CONFIG?.dashboard?.mode !== 'live';
+    const sampleDays = allowSample && tr === 'today' ? (d.daily14 || []) : [];
+    const dv = useLive ? liveS : sampleDays;
+    const xrow_labels = useLive ? xLive : sampleDays.map((_, i) => d.daily14StartDay + i);
 
     const n    = dv.length;
     const values = dv.filter(v => v != null);
@@ -891,13 +903,13 @@ window.EKO_A = (function(){
   function spacesSummary(E){
     const d = E.data.spaces, ar = E.lang === 'ar';
     const showIaq = window.INJECTED_PROJECT_CONFIG?.profile !== 'adnoc';
-    const row = (lbl,v,u,cap) => `<div class="ovk"><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span></div>
+    const row = (id, lbl,v,u,cap) => `<div class="ovk"${C().kpiAttrs(id)}><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span></div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${v === '--' ? '' : esc(u)}</span></div>
       <div class="ovkcap">${esc(cap)}</div></div>`;
     return C().summaryShell(E, E.t('spacesOverview'), '<div class="ovklist">'
-      + row(E.t('spComfort'), fmt(d.comfortPct,1), '%', E.t('spComfortCap'))
-      + row(E.t('spOccupied'), fmt(d.occupiedPct, 1), '%', ar?d.occPeakAr:d.occPeakEn)
-      + (showIaq ? row(E.t('spIeq'), fmt(d.ieq, 1), '', ar?d.ieqCapAr:d.ieqCapEn) : '')
+      + row('spComfort', E.t('spComfort'), fmt(d.comfortPct,1), '%', E.t('spComfortCap'))
+      + row('spOccupied', E.t('spOccupied'), fmt(d.occupiedPct, 1), '%', ar?d.occPeakAr:d.occPeakEn)
+      + (showIaq ? row('spIeq', E.t('spIeq'), fmt(d.ieq, 1), '', ar?d.ieqCapAr:d.ieqCapEn) : '')
       + '</div>');
   }
   function assetsSummary(E){
@@ -905,19 +917,19 @@ window.EKO_A = (function(){
     const critAssets = inAlarm.filter(a => (a.alarms || []).some(id => { const al = E.alarm(id); return al && al.sev === 'critical' && !al.ack; }));
     const wos = (E.data.landing || {}).wosSynced;
     const wosTxt = typeof wos === 'number' ? String(wos) : '--';
-    const row = (lbl,v,cap,tone) => `<div class="ovk"><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span></div>
+    const row = (id, lbl,v,cap,tone) => `<div class="ovk"${C().kpiAttrs(id)}><div class="ovkhead"><span class="ovklbl">${esc(lbl)}</span></div>
       <div class="ovkval"><span class="ovknum" ${tone?'style="color:var(--sevCrit)"':''}>${esc(v)}</span></div>
       <div class="ovkcap">${esc(cap)}</div></div>`;
     return C().summaryShell(E, E.t('assetsOverview'), '<div class="ovklist">'
-      + row(E.t('asRegistered'), fmt(E.data.registerTotal, 0), E.t('asRegisteredCap'))
-      + row(E.t('asWos'), wosTxt, E.t('asWosCap'))
-      + row(E.t('asInAlarm'), String(inAlarm.length), E.t('asInAlarmCap',{n:critAssets.length,first:critAssets[0]?critAssets[0].id:'—'}), true)
+      + row('asRegistered', E.t('asRegistered'), fmt(E.data.registerTotal, 0), E.t('asRegisteredCap'))
+      + row('asWos', E.t('asWos'), wosTxt, E.t('asWosCap'))
+      + row('asInAlarm', E.t('asInAlarm'), String(inAlarm.length), E.t('asInAlarmCap',{n:critAssets.length,first:critAssets[0]?critAssets[0].id:'—'}), true)
       + '</div>');
   }
   /* Module-highlight rows panel (Utilities / Spaces / Assets landings). */
   function modRowsPanel(E, w){
     const ar = E.lang === 'ar';
-    const rows = (w.binding.rows||[]).map(r =>
+    const rows = (w.binding.rows||[]).filter(r => E.pageEnabled(w.binding.module, r.sub)).map(r =>
       `<button class="landrow2" data-act="goSub" data-mod="${esc(w.binding.module)}" data-sub="${esc(r.sub)}" data-page="${esc(r.pageId)}">
         <span class="lr2pad"><span class="col grow minw0 taS"><span class="optname">${esc(E.t(r.label))}</span>
           <span class="alcardm">${esc(ar?(E.data.landing[r.key]||{}).headAr||'':(E.data.landing[r.key]||{}).headEn||'')}</span></span>
@@ -1424,7 +1436,7 @@ window.EKO_A = (function(){
     }
   }
 
-  return { systemsSummary, systemsPanel, benchPage, anomPage, fcstPage, redrawEvidence,
+  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
            heatPanel, heatOverlay, fillHeatRooms, widget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();
