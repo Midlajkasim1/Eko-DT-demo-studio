@@ -4411,7 +4411,7 @@
 }
 
 @media (max-width:860px) {
-  .dashboard-native-container #topbar .clock,.dashboard-native-container #topbar .livepill,.dashboard-native-container #topbar .notifbtn,.dashboard-native-container #topbar .iconbtn.deskonly,.dashboard-native-container #topbar .syspill {
+  .dashboard-native-container #topbar .clock,.dashboard-native-container #topbar .livepill,.dashboard-native-container #topbar .iconbtn.deskonly,.dashboard-native-container #topbar .syspill {
     display:none
   }
   .dashboard-native-container #topbar .srchbtn {

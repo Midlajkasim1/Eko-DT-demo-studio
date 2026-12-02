@@ -3234,6 +3234,29 @@ details > summary.fpm-gh { cursor: pointer; }
   color: var(--text-secondary);
 }
 
+.ds-setup-template-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.ds-setup-reset {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-setup-reset:hover {
+  text-decoration: underline;
+}
+
 .ds-setup-field select {
   width: 100%;
   min-height: 38px;

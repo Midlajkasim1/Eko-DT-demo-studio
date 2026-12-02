@@ -1,7 +1,7 @@
 import type { ProjectApiSettings } from '@/types'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { DashboardModuleId } from './contracts'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES } from './catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, type DashboardKpiAvailability } from './catalog'
 
 export const DASHBOARD_TEMPLATES = {
   neutral: 'Neutral',
@@ -45,16 +45,35 @@ export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleI
     const override = setup.modules?.[module.id]
     if (module.tier === 'core') return true
     if (typeof override === 'boolean') return override
-    if (module.tool) return true
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
+}
+
+function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): boolean {
+  return sidebar.includes(module) || DASHBOARD_MODULES.some(page => page.id === module && page.tool)
 }
 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
 const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
 const kpiIds = new Set(DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)))
+
+export function dashboardKpiGroups(
+  module: DashboardModuleId,
+  setup: Pick<DashboardSetup, 'template' | 'mode'> & { adnoc: boolean },
+) {
+  const profile = setup.adnoc ? 'adnoc'
+    : setup.template === 'medical' ? (setup.mode === 'live' ? 'medicalLive' : 'medicalDemo')
+    : 'standard'
+  const available = ({ profiles, mode }: DashboardKpiAvailability) =>
+    (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
+
+  return DASHBOARD_KPIS
+    .filter(group => group.module === module && available(group))
+    .map(group => ({ ...group, cards: group.cards.filter(available) }))
+    .filter(group => group.cards.length > 0)
+}
 
 export function adnocDashboard(settings: ProjectApiSettings): boolean {
   const template = supportedSetup(settings.dashboard) ? settings.dashboard.template : undefined
@@ -117,7 +136,7 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
   if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
   if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI choices.'
   const modules = enabledDashboardModules(setup)
-  if (setup.startModule && !modules.includes(setup.startModule)) {
+  if (setup.startModule && !canOpenFirst(setup.startModule, modules)) {
     return 'Choose an enabled page to open first.'
   }
   if (setup.startSubpage !== undefined &&
@@ -156,7 +175,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   if (!supportedSetup(setup)) return null
   const modules = enabledDashboardModules(setup)
   const subpages = enabledSubpages(settings, setup, modules)
-  const startModule = setup.startModule && modules.includes(setup.startModule) ? setup.startModule : 'overview'
+  const startModule = setup.startModule && canOpenFirst(setup.startModule, modules) ? setup.startModule : 'overview'
   const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
   const hiddenKpis = [...kpiIds].filter(id => setup.kpis?.[id] === false)
   const bindings: DashboardSetup['bindings'] = {}

@@ -2251,9 +2251,10 @@
 .dashboard-native-container .tbbrief.held .tbbrcnt{display:none}
 }
 @media (max-width:767px){
-.dashboard-native-container #topbar{padding-inline:8px}
+.dashboard-native-container #topbar{height:auto; min-height:52px; padding:4px 8px; flex-wrap:wrap; row-gap:4px}
 .dashboard-native-container #topbar > .grow{display:none}
 .dashboard-native-container #topbar > .row{margin-inline-start:auto}
+.dashboard-native-container #topbar .tbtools{min-width:0; max-width:100%; flex-wrap:wrap; justify-content:flex-end}
 .dashboard-native-container[data-stacked="1"] #topbar a.brandslot{width:40px; min-width:40px}
 .dashboard-native-container #topbar #crumb{flex:none; min-width:0; overflow:visible}
 .dashboard-native-container[data-stacked="1"] #topbar #crumb > button.crumbbtn[data-act="dlg"]{width:44px; height:44px; min-width:44px !important; padding:0; justify-content:center}

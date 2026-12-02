@@ -46,9 +46,9 @@
   }
   function unavailablePage(nav, module, pageId, sub){
     const setup = configuredDashboard();
-    if(!setup) return false;
-    if(pageId === 'report-preview' && !setup.modules.includes('reports')) return true;
+    if(!setup || pageId === 'report-preview') return false;
     return nav.modules.some(item => {
+      if(item.tool) return false;   /* tool visibility controls the sidebar shortcut */
       const subs = item.subs || [];
       if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) return false;
       if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) return true;
@@ -81,6 +81,9 @@
       const site = D[want], row = (D.portfolio || []).find(p => p.key === 'marsa');
       const mockImages = site.viewer && site.viewer.scene && site.viewer.scene.images;
       site.viewer = D.marsa.viewer;
+      if(want === 'medical' && cfg.dashboard?.mode === 'live') {
+        site.energyLanding = D.marsa.energyLanding;   /* the live Energy cards filled by Data Mapping */
+      }
       useMockPlan(site, mockImages);   // fire, access and the other mock plans keep this drawing
       delete site.overviewPage;   // its own Overview is not ported yet
       if(cfg.demo !== true) site.demo = Object.assign({}, site.demo, { modules: [] });   // demo figures off: no Demo data chip
@@ -354,7 +357,7 @@
       const setup = configuredDashboard();
       if(setup) {
         const entry = this.nav.modules.find(m => m.id === setup.startModule);
-        if(entry && entry.id !== 'overview' && navVisible(entry)) {
+        if(entry && entry.id !== 'overview' && (entry.tool || navVisible(entry))) {
           const sub = (entry.subs || []).find(s => s.id === setup.startSubpage &&
             !unavailablePage(this.nav, entry.id, s.pageId, s.id));
           return { pageId: sub?.pageId || entry.pageId, module: entry.id, sub: sub?.id };
@@ -823,8 +826,8 @@
         return `<button class="iconbtn tipU themebtn" data-act="themeToggle" data-tip="${esc(E.t(dark ? 'themeToLight' : 'themeToDark'))}" aria-label="${esc(E.t(dark ? 'themeToLight' : 'themeToDark'))}">${icon(dark ? 'sun' : 'moon', 18)}</button>`; })()}
       <button class="iconbtn tipU tbdisp" data-act="dlg" data-v="display" data-tip="${esc(E.t('tbDisplay'))}" aria-label="${esc(E.t('tbDisplay'))}" aria-haspopup="menu" aria-expanded="${E.state.dlg==='display'}">${icon('monitor',18)}</button>
       ${window.EKO_BRIEF ? window.EKO_BRIEF.control(E) : ''}
-      ${E.pageEnabled('reports') ? `<button class="iconbtn deskonly tipU" data-act="dlg" data-v="report" data-tip="${esc(E.t('reportsTip'))}" aria-label="${esc(E.t('reportsTip'))}" aria-haspopup="dialog">${icon('doc',18)}</button>` : ''}
-      ${E.pageEnabled('notifications') && window.EKO_NF ? window.EKO_NF.bell(E) : ''}
+      <button class="iconbtn tipU" data-act="dlg" data-v="report" data-tip="${esc(E.t('reportsTip'))}" aria-label="${esc(E.t('reportsTip'))}" aria-haspopup="dialog">${icon('doc',18)}</button>
+      ${window.EKO_NF ? window.EKO_NF.bell(E) : ''}
       <button class="avatar tipU" data-act="dlg" data-v="menu" data-tip="${esc(E.t('accountTip'))}" aria-haspopup="menu" aria-label="${esc(E.t('accountTip'))}">${esc(E.initials() || '·')}</button>
     </div>`;
   }
