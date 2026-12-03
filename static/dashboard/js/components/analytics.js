@@ -1392,20 +1392,56 @@ window.EKO_A = (function(){
        a dashboard refresh does not hide them for a frame (that blink reads
        as flicker). The blur is left off: sampling the 3D canvas shimmers. */
     const projected = tiles.indexOf('left:') !== -1;
+    /* client, 3 Dec (the reference's K37g bar on the Heat map): the measure is picked in a menu at the start of the bar (Temperature,
+       Occupancy and the others the project turns on), the same state as the panel's tabs; then the legend, the range, play and the step */
+    const unitOfMode = m => m === 'occ' ? '' : m === 'comfort' ? E.t('hmUnitDt') : m === 'hum' ? E.t('hmUnitPpl') : m === 'energy' ? E.t('hmUnitKwh') : E.t('hmUnitTemp');
+    const measures = (window.EKO_HEAT_SPEC ? EKO_HEAT_SPEC.measures().filter(m => m.on !== false) : []).map(m => m.id);
+    const measureIds = measures.length ? measures : ['temp', 'comfort', 'hum', 'occ'];
+    const nameOfMode = m => E.t(HEAT_BTN[m] || m);
+    const paramMenu = `<span class="tlrng hmpar"><button type="button" class="tlrsel" data-act="hmParamMenu" aria-haspopup="menu" aria-expanded="${!!s.hmParamMenu}" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}"><span>${esc(nameOfMode(mode))}</span>${unitOfMode(mode) ? `<span class="tlmu tMonoS">${esc(unitOfMode(mode))}</span>` : ''}${C().icon('chevD', 12, 2)}</button>${s.hmParamMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}">${measureIds.map(id => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmMode" data-v="${esc(id)}" aria-checked="${id === mode}"><span class="tlck" aria-hidden="true">${id === mode ? C().icon('check', 14) : ''}</span><span class="grow">${esc(nameOfMode(id))}</span>${unitOfMode(id) ? `<span class="tlmu tMonoS">${esc(unitOfMode(id))}</span>` : ''}</button>`).join('')}</span>` : ''}</span>`;
+    /* ---- the bar (client, 3 Dec; the reference's K37g on the Heat map): collapse, the measure, the range, play, the curve of the picked
+       measure over the window (its steps, its ticks where a room left its band), the time and LIVE; a caption row under it ---- */
+    const SE = window.EKO_HEAT && window.EKO_HEAT.series ? window.EKO_HEAT.series() : null;
+    const pts = SE ? SE.pts : [], nPts = pts.length;
+    const okPts = pts.map((p, i) => ({ i, v: p.v })).filter(p => p.v != null);
+    const lo = okPts.length ? Math.min(...okPts.map(p => p.v)) : 0, hi = okPts.length ? Math.max(...okPts.map(p => p.v)) : 1, span = (hi - lo) || 1;
+    const xOf = i => nPts > 1 ? i / (nPts - 1) * 100 : 100, W = 480, TH = 22;
+    let path = '', pen = false;
+    pts.forEach((p, i) => { if(p.v == null){ pen = false; return; } path += (pen ? 'L' : 'M') + (xOf(i) / 100 * W).toFixed(1) + ',' + (TH - 2 - (p.v - lo) / span * (TH - 5)).toFixed(1); pen = true; });
+    const liveNow = s.hmRange === 'live';
+    const at = liveNow ? nPts - 1 : (s.hmStep == null ? -1 : s.hmStep);
+    const labelIdx = []; if(nPts){ const want = Math.min(4, nPts); for(let k = 0; k < want; k++){ const i = want === 1 ? 0 : Math.round(k * (nPts - 1) / (want - 1)); if(labelIdx.indexOf(i) < 0 && i > 0 && i < nPts - 1) labelIdx.push(i); } }
+    const axisHtml = `<span class="tlaxis hmaxis" aria-hidden="true">${labelIdx.map(i => `<i style="left:${xOf(i).toFixed(1)}%">${esc(pts[i].label)}</i>`).join('')}</span>`;
+    const ticksHtml = (SE ? SE.ticks : []).map(i => { const names = pts[i].out.join(', ');
+      return `<i class="hmtick" style="left:${xOf(i).toFixed(1)}%" data-tip="${esc(E.t('hmTickTip', { t: pts[i].label, r: names }))}"></i>`; }).join('');
+    const seekHtml = !liveNow && nPts > 1 ? `<input type="range" min="0" max="${nPts - 1}" step="1" value="${at < 0 ? nPts - 1 : at}" data-chg="hmSeek" aria-label="${esc(E.t('history'))}">` : '';
+    const dotHtml = at >= 0 && nPts ? `<i class="hmdot" style="left:${xOf(at).toFixed(1)}%"></i>` : '';
+    const fillHtml = at >= 0 && nPts ? `<i class="hmfill" style="width:${xOf(at).toFixed(1)}%"></i>` : '';
+    const nowTx = liveNow ? E.hhmmAgo(0) : (s.hmStepLabel || (at >= 0 && pts[at] ? pts[at].label : E.t('hmWhole')));
+    const liveTx = E.state.offline ? E.t('liveOffline') : E.state.degraded ? E.t('liveDegraded') : E.t('segLive');
+    const playBtn = `<button type="button" class="iconbtn icon26 hmplaybtn" data-act="hmPlay" data-on="${!!s.hmPlay}" aria-label="${esc(E.t(s.hmPlay ? 'pauseW' : 'playW'))}">${C().icon(s.hmPlay ? 'pause' : 'play', 13, 2)}</button>`;
+    const curve = `<span class="hmcurve">${path ? `<svg viewBox="0 0 ${W} ${TH}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="1.2" opacity=".85"/></svg>` : ''}
+        ${ticksHtml}<span class="hmline"></span>${fillHtml}${dotHtml}${axisHtml}${seekHtml}</span>`;
+    const SCw = legendSpec && legendSpec.method === 'scale' && mode !== 'occ' ? legendSpec : null;
+    const legendHtml = mode === 'occ'
+      ? `<span class="hmocc">${[['hmOccLow', '#3b82f6'], ['hmOccNormal', '#22c55e'], ['hmOccHigh', '#eab308'], ['hmOccCritical', '#ef4444']].map(([k, c]) => `<span><i style="background:${c}"></i>${esc(E.t(k))}</span>`).join('')}</span>`
+      : `<span class="tMonoS cT3">${esc(legend)}</span><span class="hmgrad" data-mode="${mode}"${heatGrad(legendSpec)}></span>`;
+    const allFloors = !s.hmFloor || s.hmFloor === 'All';
+    const curveTx = !okPts.length ? E.t('hmNoCurve') : mode === 'occ' ? E.t('hmCurveOcc') : allFloors ? E.t('hmCurveAll') : E.t('hmCurve', { f: s.hmFloor });
+    const nTick = SE ? SE.ticks.length : 0;
+    const tickTx = SCw && okPts.length ? (nTick ? E.t('hmTicks', { n: nTick }) : E.t('hmTicks0')) : '';
+    const bandTx = SCw ? E.t('hmBand', { a: SCw.low, b: SCw.high }) : '';
+    const caption = `<div class="hmcap">${legendHtml}${bandTx ? `<span>${esc(bandTx)}</span>` : ''}<span>${esc(curveTx)}</span>${tickTx ? `<span>${esc(tickTx)}</span>` : ''}
+        ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}</div>`;
+    const minBtn = `<button type="button" class="iconbtn icon26 hmminbtn" data-act="hmBarMin" aria-expanded="${!s.hmMin}" aria-label="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}" data-tip="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}">${C().icon(s.hmMin ? 'chevU' : 'chevD', 13, 2)}</button>`;
+    if(s.hmMin) return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
+      <div class="heatbar mzglass hmk" data-min="1">${minBtn}<span class="tMonoS hmnow">${esc(nowTx)}</span>${caption}</div>`;
     return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
-      <div class="heatbar mzglass">
-        ${mode === 'occ'
-          ? `<span class="hmocc">${[['hmOccLow', '#3b82f6'], ['hmOccNormal', '#22c55e'], ['hmOccHigh', '#eab308'], ['hmOccCritical', '#ef4444']]
-              .map(([k, c]) => `<span><i style="background:${c}"></i>${esc(E.t(k))}</span>`).join('')}</span>`
-          : `<span class="tMonoS cT3">${esc(legend)}</span>
-        <span class="hmgrad" data-mode="${mode}"${heatGrad(legendSpec)}></span>
-        <span class="tCap">${esc(E.t('hmZoneCap'))}</span>`}
-        ${true ? C().medicalTimeControls(E, locked ? rangeLabel : '') : locked
-          ? `<span class="tMonoS msA">${esc(rangeLabel)}</span>`
-          : `<span class="segbox row msA">${seg(E.t('rangeToday'),'today')}${seg(E.t('rangeWeekly'),'week')}${seg(E.t('rangeMonthly'),'month')}</span>`}
-        ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}
-        ${true ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
-        ${true ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
+      <div class="heatbar mzglass hmk" data-min="0">
+        <div class="hmrow">${minBtn}${paramMenu}${C().medicalTimeControls(E, locked ? rangeLabel : '')}${playBtn}${curve}
+          <span class="tMonoS hmnow${liveNow ? ' hmnowlive' : ''}">${esc(nowTx)}</span>
+          <button type="button" class="seg hmlivebtn" data-act="hmRange" data-v="live" data-on="${liveNow}" data-stale="${E.state.offline ? 1 : 0}"><span class="livedot"></span>${esc(liveTx)}</button></div>
+        ${caption}
       </div>`;
   }
 

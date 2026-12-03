@@ -665,29 +665,22 @@ window.EKO_C = (function(){
   }
 
   function medicalTimeControls(E, lockedLabel){
-    const { hmRange, hmPlay, hmStepLabel } = E.state;
+    const { hmRange } = E.state;
     if (lockedLabel) return `<span class="tMonoS msA">${esc(lockedLabel)}</span>`;
-    /* A13: Last 6 hours and a Custom range (its dates inside the 31 days of history data-map.js fetches) */
+    /* the range menu (the client's ranges, as the Energy strip's); a Custom range's two dates sit inside it, within the 31 days of
+       history data-map.js fetches, and the menu closes when both are picked (A13) */
     const labels = { live: 'tlLive', h6: 'rangeH6', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const short = { live: 'tlLive', h6: 'tlR6h', today: 'rangeToday', week: 'tlRWeek', month: 'tlRMonth', custom: 'tlRCustom' };
     const sd = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '', first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '';
     const { hmFrom = '', hmTo = '' } = E.state;
     const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="hmDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${esc(first)}"` : ''}${sd ? ` max="${esc(sd)}"` : ''}></label>`;
-    const picker = hmRange === 'custom' ? `<div class="row gap8" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}</div>
-      ${hmFrom && hmTo && hmFrom > hmTo ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}` : '';
-    return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
-      ${/* client, 3 Dec: the same range menu as the LIVE / HISTORY strip (viewer.js rangeMenu), not a row of buttons */ ''}<span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${!!E.state.hmMenu}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[hmRange] || 'tlLive') }))}"><span>${esc(E.t(labels[hmRange] || 'tlLive'))}</span>${icon('chevD', 12, 2)}</button>${E.state.hmMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${hmRange === value}"><span class="tlck" aria-hidden="true">${hmRange === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}</span>` : ''}</span>
-      ${picker}
-      ${(() => {   /* client, 3 Dec: the strip's design on the Heat map: Play, a track of the window's steps, the step shown, and LIVE */
-        if (hmRange === 'live') return '';   /* LIVE: the menu's button already says so */
-        const n = window.EKO_HEAT ? window.EKO_HEAT.count() : ({ h6: 6, today: 8, week: 7, month: 30 })[hmRange] || 0, at = E.state.hmStep;   /* no history layer yet (no FIN): the window's steps all the same */
-        const track = n > 1 ? `<span class="hmtrack"><input type="range" min="0" max="${n - 1}" step="1" value="${at == null ? n - 1 : at}" data-chg="hmSeek" aria-label="${esc(E.t('history'))}">
-          <span class="hmticks" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="left:${(n > 1 ? i / (n - 1) * 100 : 0).toFixed(1)}%"></i>`).join('')}</span></span>` : '';
-        return `<button type="button" class="iconbtn icon26 hmplaybtn" data-act="hmPlay" data-on="${hmPlay}" aria-label="${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}">${icon(hmPlay ? 'pause' : 'play', 13, 2)}</button>${track}
-        <span class="tMonoS hmstep">${esc(hmStepLabel || E.t('hmWhole'))}</span>
-        <button type="button" class="seg" data-act="hmRange" data-v="live" data-on="false">${esc(E.t('tlLive'))}</button>`;
-      })()}
-    </div>`;
+    const dm = v => { const q = String(v).split('-'); return q.length === 3 ? q[2] + '/' + q[1] : v; };
+    const dates = hmRange === 'custom' ? `<span class="tldates" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}${hmFrom && hmTo && hmFrom > hmTo ? `<span class="alcardm">${esc(E.t('ewBadRange'))}</span>` : ''}</span>` : '';
+    const cur = labels[hmRange] ? hmRange : 'live', open = !!E.state.hmMenu;
+    const lbl = cur === 'custom' && hmFrom && hmTo ? dm(hmFrom) + ' – ' + dm(hmTo) : E.t(short[cur]);
+    return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}"><span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[cur]) }))}"><span>${esc(lbl)}</span>${icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${cur === value}"><span class="tlck" aria-hidden="true">${cur === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}${dates}</span>` : ''}</span></div>`;
   }
+
 
   /* Energy landing module panel: optimization cards. */
   /* the info (i) button (js/shell/tooltip.js, EKO_TIP.info): the card's explanation behind it; nothing where there is no text or no popover */

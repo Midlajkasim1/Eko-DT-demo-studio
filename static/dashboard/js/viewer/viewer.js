@@ -586,10 +586,9 @@ window.EKO_V = (function(){
   }
   /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
   function timelineWanted(E, config){
-    /* client, 3 Dec (Core): every project, the LIVE / HISTORY strip on Energy and Spaces (the Heat map is in Spaces) and hidden elsewhere */
+    /* client, 3 Dec (Core): every project, the LIVE / HISTORY strip on Energy only; Spaces and its Heat map have their own bar; hidden elsewhere */
     if(!config.timeline) return false;
-    const mod = E.state && E.state.module;
-    return mod === 'energy' || mod === 'spaces';
+    return !!E.state && E.state.module === 'energy';
   }
 
   /* Viewer surface. summaryHtml (the #ovp overlay) renders INSIDE vpmain,
@@ -674,9 +673,9 @@ window.EKO_V = (function(){
      and wherever the host puts it (the Studio lifts both above its own toolbar): 12 px above the strip's top, measured */
   let liftObs = null;
   function liftBar(){
-    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
     if(!bar) return;
-    if(!strip || vp.dataset.tl !== '1'){ bar.style.removeProperty('bottom'); return; }
+    if(!strip || (strip.classList.contains('scrubbar') && vp.dataset.tl !== '1')){ bar.style.removeProperty('bottom'); return; }
     const gap = vp.getBoundingClientRect().bottom - strip.getBoundingClientRect().top + 12;
     if(gap > 12) bar.style.setProperty('bottom', Math.round(gap) + 'px', 'important');
   }
@@ -685,7 +684,7 @@ window.EKO_V = (function(){
     if(typeof ResizeObserver === 'undefined') return;
     if(liftObs) liftObs.disconnect();
     liftObs = new ResizeObserver(() => liftBar());
-    const vp = document.getElementById('vpmain'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    const vp = document.getElementById('vpmain'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
     if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
   }
 

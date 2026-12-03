@@ -2175,7 +2175,9 @@
         ACTS.vtool({ dataset:{ v:h.tool } }); }
       else if(h.locked){ E.state.dlg = null; ACTS.teaser({ dataset:{ mod:h.mod, teaser:h.teaser } }); }   /* D122: a locked page opens its teaser, as the nav does */
       else { E.state.dlg = null; E.go(h.go.page, h.go.mod, h.go.sub || null); } },
+    hmParamMenu(){ E.set({ hmParamMenu: !E.state.hmParamMenu, hmMenu: false }); },
     hmMode(el){
+      E.state.hmParamMenu = false;
       E.state.hmMode = el.dataset.v;
       var spec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure(el.dataset.v);
       if(spec && spec.window && E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
@@ -2190,9 +2192,9 @@
       /* A13: Custom range shows its two dates; the range applies once both are picked (hmDate) */
       if (el.dataset.v === 'custom') { const { hmFrom, hmTo } = E.state; if (window.EKO_HEAT && hmFrom && hmTo && hmFrom <= hmTo) window.EKO_HEAT.apply('custom', { from: hmFrom, to: hmTo }); }
       else if (window.EKO_HEAT) window.EKO_HEAT.apply(el.dataset.v);
-      E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: false });
+      E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: el.dataset.v === 'custom' });   /* Custom keeps the menu open for its dates */
     },
-    hmMenu(){ E.set({ hmMenu: !E.state.hmMenu }); },
+    hmMenu(){ E.set({ hmMenu: !E.state.hmMenu, hmParamMenu: false }); },
     /* the Heat map's step track: a step picked by hand stops the play and shows that step */
     hmSeek(el){
       if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
@@ -2204,8 +2206,9 @@
       const next = el.dataset.f === 'from' ? { hmFrom: el.value } : { hmTo: el.value };
       const from = next.hmFrom ?? E.state.hmFrom, to = next.hmTo ?? E.state.hmTo;
       if (window.EKO_HEAT && from && to && from <= to) window.EKO_HEAT.apply('custom', { from, to });
-      E.set(Object.assign(next, { hmPlay: false, hmStep: null, hmStepLabel: '' }));
+      E.set(Object.assign(next, { hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: !(from && to && from <= to) }));   /* both dates picked, in order: the menu closes */
     },
+    hmBarMin(){ E.set({ hmMin: !E.state.hmMin, hmMenu: false, hmParamMenu: false }); },
     hmPlay(){
       if(E.state.hmPlay){
         if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
@@ -2213,6 +2216,7 @@
         E.set({ hmPlay: false, hmStep: null, hmStepLabel: '' });
         return;
       }
+      if(E.state.hmRange === 'live' && window.EKO_HEAT){ window.EKO_HEAT.apply('today'); E.state.hmRange = 'today'; }   /* play steps through a window: LIVE plays today */
       var n = window.EKO_HEAT ? window.EKO_HEAT.count() : 0;
       if(!n) return;
       var i = 0;
@@ -2352,7 +2356,7 @@
 
   listen(document, 'click', ev => {
     if (window.EKO !== E) return;
-    if ((E.state.tlMenu || E.state.hmMenu || E.state.tlMetricMenu) && !(ev.target.closest && ev.target.closest('.tlrng'))) E.set({ tlMenu: false, hmMenu: false, tlMetricMenu: false });   /* the range menu closes on a click outside it */
+    if ((E.state.tlMenu || E.state.hmMenu || E.state.tlMetricMenu || E.state.hmParamMenu) && !(ev.target.closest && ev.target.closest('.tlrng'))) E.set({ tlMenu: false, hmMenu: false, tlMetricMenu: false, hmParamMenu: false });   /* the range menu closes on a click outside it */
     const el = ev.target.closest('[data-act]');
     if(!el) return;
     if(window.EKO_SURF) window.EKO_SURF.noteClick(el);           /* R5: remember the opener */

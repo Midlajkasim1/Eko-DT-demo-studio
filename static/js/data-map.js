@@ -3399,6 +3399,34 @@
       applyShown();
       return playLabel();
     },
+    /* The Heat map bar's curve (client, 3 Dec; the reference's K37g): the picked measure over the window, one point per play step,
+       averaged over the rooms (summed for Occupancy), and the steps at which a room left its band. LIVE draws the last 24 hours. */
+    series: function () {
+      var site = window.EKO_DATA && window.EKO_DATA.marsa, zones = site && site.heat && site.heat.zones;
+      if (!zones || !window.EKO_HEAT_SPEC) return null;
+      var mode = EKO_HEAT_SPEC.mode(), spec = EKO_HEAT_SPEC.measure(mode), sum = !!(spec && spec.reduce === 'sum');
+      var how = sum ? 'sum' : 'avg', clock = siteClock(), steps = [];
+      var live = heatRange === 'live', win = live ? 'live' : heatRange;
+      if (win === 'live') lastHours(24).forEach(function (h) { steps.push({ label: String(h.hour).padStart(2, '0') + ':00', at: function (days) { return hourValue(days, h, how); } }); });
+      else if (win === 'h6') lastHours(6).forEach(function (h) { steps.push({ label: String(h.hour).padStart(2, '0') + ':00', at: function (days) { return hourValue(days, h, how); } }); });
+      else if (win === 'today') BANDS.forEach(function (b, i) { steps.push({ label: b, at: function (days) { var d = days[clock.ymd]; if (!d || !d.slots) return null; return sum && d.slotSum ? (Number.isFinite(d.slots[i]) ? d.slotSum[i] : null) : d.slots[i]; } }); });
+      else playDates().forEach(function (k) { var p = k.split('-'); steps.push({ label: Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1].slice(0, 3), at: function (days) { var d = days[k]; return d ? (sum && isFinite(d.sum) ? d.sum : d.v) : null; } }); });
+      var band = spec && spec.method === 'scale' && mode !== 'occ' ? [spec.low, spec.high] : null;
+      var per = steps.map(function () { return []; });
+      zones.forEach(function (z) {
+        var id = shownId(z), days = id && heatHist[id] && heatHist[id].days;
+        if (!days) return;
+        steps.forEach(function (st, i) { var v = st.at(days); if (v != null && isFinite(v)) per[i].push({ z: z.nameEn, v: v }); });
+      });
+      var pts = steps.map(function (st, i) {
+        var xs = per[i], tot = xs.reduce(function (n, x) { return n + x.v; }, 0);
+        return { label: st.label, v: xs.length ? (mode === 'occ' || sum ? tot : tot / xs.length) : null,
+          out: band ? xs.filter(function (x) { return x.v < band[0] || x.v > band[1]; }).map(function (x) { return x.z; }) : [] };
+      });
+      var ticks = [];
+      pts.forEach(function (p, i) { if (i && p.out.some(function (n) { return pts[i - 1].out.indexOf(n) < 0; })) ticks.push(i); });
+      return { mode: mode, live: live, pts: pts, ticks: ticks, band: band, step: heatStep };
+    },
     energy: function () {
       var site = window.EKO_DATA && window.EKO_DATA.marsa;
       var clock = siteClock(), bounds = boundsFor(heatRange);

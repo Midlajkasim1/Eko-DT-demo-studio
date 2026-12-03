@@ -755,7 +755,7 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
         if (on) new MutationObserver(() => { const r = document.querySelector('.dashboard-native-container'); if (r && !r.dataset.ui) r.dataset.ui = 'v2' }).observe(document, { childList: true, subtree: true }) }, [cfg, v2])
       await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
       const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
-        return page.evaluate(() => ({ strip: !!document.querySelector('.scrubbar .tlrng:not(.tlmet) .tlrsel'), oldBar: document.querySelectorAll('.ekEnergyBar').length, heatMenu: !!document.querySelector('.heatbar .tlrsel'),
+        return page.evaluate(() => ({ strip: !!document.querySelector('.scrubbar .tlrng:not(.tlmet) .tlrsel'), oldBar: document.querySelectorAll('.ekEnergyBar').length, heatMenu: !!document.querySelector('.heatbar .ekTime .tlrsel'),
           panel: /Energy consumption/.test((document.querySelector('#modpanel, #assetpanel') || {}).innerText || '') })) }
       assert.deepEqual(await at(['energy', 'energy', null]), { strip: true, oldBar: 0, heatMenu: false, panel: false })
       await page.click('.scrubbar .tlrng:not(.tlmet) .tlrsel')
@@ -789,16 +789,35 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
       await page.addStyleTag({ content: '.dashboard-native-container #vpmain .scrubbar{ bottom:72px !important; inset-inline:160px !important }' })
       await page.evaluate(() => window.EKO.set({})); await page.waitForTimeout(300)
       assert.ok(await page.evaluate(() => document.querySelector('#vbottom').getBoundingClientRect().bottom <= document.querySelector('.scrubbar').getBoundingClientRect().top), 'the toolbar clears the strip')
-      assert.deepEqual(await at(['spaces', 'spaces', null]), { strip: true, oldBar: 0, heatMenu: false, panel: false })
+      assert.deepEqual(await at(['spaces', 'spaces', null]), { strip: false, oldBar: 0, heatMenu: false, panel: false }, 'Energy consumption belongs to Energy: no strip in Spaces')
       assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { strip: false, oldBar: 0, heatMenu: true, panel: false })
+      /* the Heat map's own bar (client, 3 Dec): the measure is chosen in a menu at its start (Temperature, Occupancy ...), the panel's tabs' state */
+      await page.click('.heatbar .hmpar .tlrsel')
+      const ids = await page.$$eval('.hmpar .tlmi', x => x.map(y => y.dataset.v)); assert.ok(ids.includes('temp') && ids.includes('occ'), ids.join())
+      await page.click('.hmpar .tlmi[data-v="occ"]')
+      assert.equal(await page.evaluate(() => window.EKO.state.hmMode), 'occ'); assert.equal(await page.$('.hmpar .tlmenu'), null, 'a pick closes the menu')
+      await page.click('.hmpar .tlrsel'); await page.click('.hmpar .tlmi[data-v="temp"]')
       /* the Heat map's bar in the strip's design: its menu stays inside the model; a window shows Play and a track of its steps */
-      await page.click('.heatbar .tlrsel')
-      assert.ok(await page.evaluate(() => { const m = document.querySelector('.heatbar .tlmenu').getBoundingClientRect(), v = document.querySelector('#vpmain').getBoundingClientRect(); return m.left >= v.left && m.right <= v.right }), 'the menu is inside the model')
-      await page.click('.heatbar .tlmi[data-v="today"]')
-      assert.equal(await page.$eval('.heatbar .tlrsel', b => b.textContent.trim()), 'Today')
-      assert.ok(await page.$('.heatbar .hmplaybtn') && await page.$('.heatbar .hmtrack input[type="range"]'), 'Play and the step track')
-      await page.$eval('.hmtrack input', i => { i.value = '2'; i.dispatchEvent(new Event('change', { bubbles: true })) })
+      await page.click('.heatbar .ekTime .tlrsel')
+      assert.ok(await page.evaluate(() => { const m = document.querySelector('.heatbar .ekTime .tlmenu').getBoundingClientRect(), v = document.querySelector('#vpmain').getBoundingClientRect(); return m.left >= v.left && m.right <= v.right }), 'the menu is inside the model')
+      await page.click('.heatbar .ekTime .tlmi[data-v="today"]')
+      assert.equal(await page.$eval('.heatbar .ekTime .tlrsel', b => b.textContent.trim()), 'Today')
+      /* the curve, its ticks and the step track come from the history layer (data-map.js EKO_HEAT.series); the page here has none, so a stand-in */
+      await page.evaluate(() => { window.EKO_HEAT = { apply() {}, count: () => 8, step: i => (i == null ? '' : 'step ' + i), today: () => '2026-12-03', earliest: () => '2026-11-03',
+        series: () => ({ mode: 'temp', live: false, ticks: [5], band: [21, 25], step: null, pts: Array.from({ length: 8 }, (_, i) => ({ label: i * 3 + ':00', v: 22 + i * 0.3, out: i === 5 ? ['IS-01'] : [] })) }) }
+        window.EKO.set({}) })
+      assert.ok(await page.$('.heatbar .hmplaybtn') && await page.$('.heatbar .hmcurve svg path') && await page.$('.heatbar .hmcurve .hmtick'), 'Play, the curve and its tick')
+      assert.match(await page.$eval('.heatbar .hmcap', e => e.innerText), /band 21 to 25[\s\S]*Curve: average of all rooms[\s\S]*Ticks: a room left its band \(1\)/)
+      await page.$eval('.hmcurve input', i => { i.value = '2'; i.dispatchEvent(new Event('change', { bubbles: true })) })
       assert.equal(await page.evaluate(() => window.EKO.state.hmStep), 2)
+      assert.ok(await page.$('.hmcurve .hmdot'), 'the step shows on the curve')
+      assert.equal(await page.$eval('.heatbar .hmlivebtn', b => b.textContent.trim().length > 0), true, 'the LIVE pill')
+      /* collapse: the bar folds to its time and legend, and opens again */
+      await page.click('.heatbar .hmminbtn'); assert.equal(await page.$eval('.heatbar', e => e.dataset.min), '1')
+      await page.click('.heatbar .hmminbtn'); assert.equal(await page.$eval('.heatbar', e => e.dataset.min), '0')
+      /* the model's toolbar sits above the bar, never on it */
+      await page.waitForTimeout(400)
+      assert.ok(await page.evaluate(() => Math.round(document.querySelector('#vbottom').getBoundingClientRect().bottom) <= Math.round(document.querySelector('.heatbar').getBoundingClientRect().top) + 1), 'the toolbar clears the Heat map bar')
       assert.deepEqual(await at(['systems', 'systems', null]), { strip: false, oldBar: 0, heatMenu: false, panel: false })
       assert.deepEqual(page.errors, [])
     } finally { await ctx.close() }
