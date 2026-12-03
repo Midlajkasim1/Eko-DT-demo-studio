@@ -55,19 +55,19 @@ window.EKO_EVAC = (function(){
 
   /* the fire zone state on the same level, and the event timeline (the demo scenario's when it plays) */
   function fireZone(lv){
-    const widget = (...a) => A().widget(E, ...a), f = (E.data.security || {}).fire || {}, zid = window.EKO_SCN && window.EKO_SCN.zoneOn(E);
+    const f = (E.data.security || {}).fire || {}, zid = window.EKO_SCN && window.EKO_SCN.zoneOn(E);
     const zs = (f.zones || []).filter(z => z.storey === lv || z.id === zid);
     const rows = zs.map(z => `<tr><th scope="row">${esc(L(z.en, z.ar))}</th><td><span class="secpst" data-st="${z.id === zid ? 'alarm' : 'normal'}"><span class="secdot"></span>${esc(t(z.id === zid ? 'sec.panel.alarm' : 'sec.panel.normal'))}</span></td></tr>`).join('');
-    return widget(t('evac.fzT'), t('evac.fzCap'), `<div class="mnttblwrap"><table class="mnttbl"><tbody>${rows}</tbody></table></div>`);
+    return A().configuredWidget(E, 'evac.fzT', t('evac.fzT'), t('evac.fzCap'), `<div class="mnttblwrap"><table class="mnttbl"><tbody>${rows}</tbody></table></div>`);
   }
   function timeline(){
-    const widget = (...a) => A().widget(E, ...a), on = window.EKO_SCN && window.EKO_SCN.on(E);
-    if(!on) return widget(t('evac.tlT'), '', `<p class="alempty">${esc(t('evac.tlNone'))}</p>`);
+    const on = window.EKO_SCN && window.EKO_SCN.on(E);
+    if(!on) return A().configuredWidget(E, 'evac.tlT', t('evac.tlT'), '', `<p class="alempty">${esc(t('evac.tlNone'))}</p>`);
     const v = window.EKO_SCN.view(E), ago = s => '+' + Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
     const rows = v.seq.map(x => `<li><span class="tMonoS">${esc(ago(x.s))}</span><span>${esc(x.k === 'panel' ? t('scn.seq.panel') : t(x.k === 'pre' ? 'scn.seq.pre' : 'scn.seq.alarm', { id: x.d.id, room: L(x.d.room, x.d.roomAr) || '' }))}</span></li>`)
       .concat(v.beds ? [`<li><span class="tMonoS">${esc(ago(40))}</span><span>${esc(t('evac.tlBeds'))}</span></li>`] : [])
       .concat(v.musterOn ? [`<li><span class="tMonoS">${esc(ago(45))}</span><span>${esc(t('evac.tlMuster'))}</span></li>`] : []).join('');
-    return widget(t('evac.tlT'), t('scn.chip'), `<ol class="evtl">${rows}</ol>`);
+    return A().configuredWidget(E, 'evac.tlT', t('evac.tlT'), t('scn.chip'), `<ol class="evtl">${rows}</ol>`);
   }
   /* the level shown: the one the user picked, else the active scenario's level (story rule), else Level 1 */
   const levelOf = ev => E.state.evacLv || ev.scenarioLevel || 'L1';
@@ -79,7 +79,7 @@ window.EKO_EVAC = (function(){
     if(window.EKO_EVACP && window.EKO_EVACP.replaying(E) && !(window.EKO_FRAME && window.EKO_EVACP.replayVisual)) return window.EKO_EVACP.replayView(E);   /* E6: the replay stays on this page (E9: in its visual area) */
     const lv = levelOf(ev), levels = [...new Set((ev.beds || []).map(b => b.floor || 'L1'))].sort();
     const beds = (ev.beds || []).filter(b => (b.floor || 'L1') === lv), n = s => beds.filter(b => b.status === s).length, nA = beds.filter(b => b.assist).length;
-    const widget = (...a) => A().widget(E, ...a), lvName = t('lvlName', { n: lv.slice(1) });
+    const lvName = t('lvlName', { n: lv.slice(1) });
     const nOcc = n('occ') + n('isolated');
     const heroes = [A().kpiTile(E, 'evac.h.beds', t('evac.h.beds'), String(beds.length), '', t('ev.h.bedsCap', { l: lvName })),
       A().kpiTile(E, 'evac.h.occ', t('evac.h.occ'), String(nOcc), '', t('evac.h.occCap2', { i: n('isolated') })),
@@ -122,12 +122,12 @@ window.EKO_EVAC = (function(){
       const visual = view === 'model' ? vseg + window.EKO_EVACP.replayVisual(E) : vseg + `<div class="evxplanwrap">${plan(ev, lv)}</div>` + exitLine;
       if(view === 'model' && !playing && onModel && window.EKO_EVACP.showRoutes && (E.engine && E.engine.setRoutes)) window.EKO_EVACP.showRoutes(E, lv);
       const assumedT = ((E.data.security.evacGraph || {}).assumed || { kept: [] }).kept;
-      const assumedW = widget(t('evx.asmT'), t('evx.asmCap', { n: assumedT.length }), O2().table(E, ['evx.c.space', 'evx.c.joined', 'evx.c.m'], assumedT.map(x => `<tr><th scope="row" class="tCap">${esc(x.a)}</th><td class="tCap">${esc(x.b)}</td><td class="tMonoS">${x.m}</td></tr>`).join(''), 'evx.asmNone'));
+      const assumedW = A().configuredWidget(E, 'evx.asmT', t('evx.asmT'), t('evx.asmCap', { n: assumedT.length }), O2().table(E, ['evx.c.space', 'evx.c.joined', 'evx.c.m'], assumedT.map(x => `<tr><th scope="row" class="tCap">${esc(x.a)}</th><td class="tCap">${esc(x.b)}</td><td class="tMonoS">${x.m}</td></tr>`).join(''), 'evx.asmNone'));
       return `<div class="pwarea secpage evxpage" data-pg="sec-evac">${X9.hl}<div class="pwhero evxstrip" style="grid-template-columns:repeat(${X9.heroes.length},1fr)">${X9.heroes.join('')}</div><div data-frame="top">${X9.ctl}</div>`
         + `<div data-frame="visual">${visual}</div>`
         + G('model', t('evx.tab.model'), (playing ? window.EKO_EVACP.replayPanel(E) : '') + X9.lines + `<p class="tCap">${esc(t('evx.modelCap'))}</p>` + timeline())
-        + G('beds', t('evx.tab.beds'), `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>${chk}` + widget(t('evac.zoneT'), t('evac.zoneCap'), ztbl)
-          + widget(t('evac.bedsT'), t('evac.bedsCap', { f: lvName }), `<div class="evtiles">${tiles}</div><p class="tCap">${esc(t('evac.privacy'))}</p>${lvNote}<p class="tCap">${esc(L(ev.codesNoteEn, ev.codesNoteAr))}</p>`)
+        + G('beds', t('evx.tab.beds'), `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>${chk}` + A().configuredWidget(E, 'evac.zoneT', t('evac.zoneT'), t('evac.zoneCap'), ztbl)
+          + A().configuredWidget(E, 'evac.bedsT', t('evac.bedsT'), t('evac.bedsCap', { f: lvName }), `<div class="evtiles">${tiles}</div><p class="tCap">${esc(t('evac.privacy'))}</p>${lvNote}<p class="tCap">${esc(L(ev.codesNoteEn, ev.codesNoteAr))}</p>`)
           + fireZone(lv) + (window.EKO_SCN ? window.EKO_SCN.musterPanel(E) : ''))
         + G('step', t('evx.tab.step'), X9.stepW + X9.briefW)
         + G('transport', t('evx.tab.transport'), X9.trW + X9.loW)
@@ -135,9 +135,9 @@ window.EKO_EVAC = (function(){
         + G('limits', t('evx.tab.limits'), X9.limW + assumedW + src) + `</div>`;
     }
     return `<div class="pwarea secpage" data-pg="sec-evac">${src}${window.EKO_EVACP ? window.EKO_EVACP.section(E) : ''}<h3 class="evxh3">${esc(t('evx.bedsT'))}</h3><div class="row gap8 evlvrow">${lvSeg}</div><div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>${chk}
-      <div class="secgrid2">${widget(t('ev.planT', { l: lvName }), t('ev.planCap'), plan(ev, lv) + legend + exitLine)}
-        ${widget(t('evac.zoneT'), t('evac.zoneCap'), ztbl)}</div>
-      ${widget(t('evac.bedsT'), t('evac.bedsCap', { f: lvName }), `<div class="evtiles">${tiles}</div><p class="tCap">${esc(t('evac.privacy'))}</p>${lvNote}<p class="tCap">${esc(L(ev.codesNoteEn, ev.codesNoteAr))}</p>`)}
+      <div class="secgrid2">${A().configuredWidget(E, 'ev.planT', t('ev.planT', { l: lvName }), t('ev.planCap'), plan(ev, lv) + legend + exitLine)}
+        ${A().configuredWidget(E, 'evac.zoneT', t('evac.zoneT'), t('evac.zoneCap'), ztbl)}</div>
+      ${A().configuredWidget(E, 'evac.bedsT', t('evac.bedsT'), t('evac.bedsCap', { f: lvName }), `<div class="evtiles">${tiles}</div><p class="tCap">${esc(t('evac.privacy'))}</p>${lvNote}<p class="tCap">${esc(L(ev.codesNoteEn, ev.codesNoteAr))}</p>`)}
       <div class="secgrid2">${fireZone(lv)}${window.EKO_SCN ? window.EKO_SCN.musterPanel(E) : ''}</div>${timeline()}</div>`;
   }
   /* the beds of the level shown in 3D (js/security.js marker layer), outside the demo scenario */
@@ -154,7 +154,7 @@ window.EKO_EVAC = (function(){
     if(!n0 || !ev) return `<div class="pwarea secpage"><p class="alempty">${esc(t('evac.none'))}</p></div>`;
     /* E9: outside clinic hours on a demo site the page shows the unit at the replay hour (11:30), and says so (the rule Evacuation uses) */
     const atRp = !!(n0.replay && E.data.demo), n = atRp ? Object.assign({}, n0, n0.replay) : n0, nowMs = atRp ? n0.replay.atMs : E.nowMs();
-    const widget = (...a) => A().widget(E, ...a), G = window.EKO_FRAME.group;
+    const G = window.EKO_FRAME.group;
     const calls = (n.calls || []).slice().sort((a, b) => b.ageMin - a.ageMin);
     const age = m => Math.floor(m) + ':' + String(Math.round((m % 1) * 60)).padStart(2, '0');
     const all24 = (n.units || []).reduce((s, u) => s + u.calls24h, 0);
@@ -202,11 +202,11 @@ window.EKO_EVAC = (function(){
     const rpLine = atRp ? `<p class="opsclaim">${icon('clock', 12)} ${esc(t('nc.atReplay', { h: E.clockLabel(nowMs) }))}</p>` : '';
     const tbl = (ks, body, empty) => body ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${ks.map(k => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>` : `<p class="alempty">${esc(t(empty))}</p>`;
     return `<div class="pwarea secpage" data-pg="sec-nurse">${hl}${rpLine}<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>`
-      + `<div data-frame="visual">${widget(t('nc.planT2'), t('nc.planCap2'), planSvg + legend)}</div>`
-      + G('calls', t('nc.tab.calls'), (calls.length ? widget(t('nc.callsT'), t('nc.callsCap'), tbl(['nc.c.bed', 'nc.c.bay', 'nc.c.type', 'nc.c.bedState', 'nc.c.age'], rows, 'nc.none')) : '')
-          + widget(t('nc.last2T'), t('nc.last2Cap', { n: last2.length }), tbl(['nc.c.at', 'nc.c.bed', 'nc.c.bay', 'nc.c.type', 'nc.c.answer'], rRows, 'nc.last2None')))
-      + G('bays', t('nc.tab.bays'), widget(t('nc.bayT'), t('nc.bayCap'), tbl(['nc.c.bay', 'nc.c.calls', 'nc.c.median', 'nc.c.slowest'], bRows, 'nc.last2None')))
-      + G('hours', t('nc.tab.hours'), widget(t('nc.hourT'), t('nc.hourCap'), `<svg class="nchours" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('nc.hourT'))}">${bars}</svg><div class="row gap12 esgleg"><span><i class="esgsw" data-l="bar" style="background:var(--link)"></i>${esc(t('ev.nc.med'))}</span><span><i class="ncp90sw"></i>${esc(t('ev.nc.p90'))}</span></div>`))
+      + `<div data-frame="visual">${A().configuredWidget(E, 'nc.planT2', t('nc.planT2'), t('nc.planCap2'), planSvg + legend)}</div>`
+      + G('calls', t('nc.tab.calls'), (calls.length ? A().configuredWidget(E, 'nc.callsT', t('nc.callsT'), t('nc.callsCap'), tbl(['nc.c.bed', 'nc.c.bay', 'nc.c.type', 'nc.c.bedState', 'nc.c.age'], rows, 'nc.none')) : '')
+          + A().configuredWidget(E, 'nc.last2T', t('nc.last2T'), t('nc.last2Cap', { n: last2.length }), tbl(['nc.c.at', 'nc.c.bed', 'nc.c.bay', 'nc.c.type', 'nc.c.answer'], rRows, 'nc.last2None')))
+      + G('bays', t('nc.tab.bays'), A().configuredWidget(E, 'nc.bayT', t('nc.bayT'), t('nc.bayCap'), tbl(['nc.c.bay', 'nc.c.calls', 'nc.c.median', 'nc.c.slowest'], bRows, 'nc.last2None')))
+      + G('hours', t('nc.tab.hours'), A().configuredWidget(E, 'nc.hourT', t('nc.hourT'), t('nc.hourCap'), `<svg class="nchours" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('nc.hourT'))}">${bars}</svg><div class="row gap12 esgleg"><span><i class="esgsw" data-l="bar" style="background:var(--link)"></i>${esc(t('ev.nc.med'))}</span><span><i class="ncp90sw"></i>${esc(t('ev.nc.p90'))}</span></div>`))
       + `<p class="tCap">${esc(t('nc.privacy'))}</p>${src}</div>`;
   }
 

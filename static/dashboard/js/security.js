@@ -144,7 +144,7 @@ window.EKO_SEC = (function(){
     if(window.EKO_SECW && active()) return window.EKO_SECW.panel(E);   /* D182: the ranked list, or the event workspace */
     const ev = active() ? openEvents() : [];
     const body = ev.length ? `<div class="secevs">${ev.map(evRow).join('')}</div>` : `<p class="alempty">${esc(t('sec.ev.none'))}</p>`;
-    return C().modShell(E, t('sec.evT'), '', '', `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(t('sec.evRanked'))}</span>
+    return C().modShell(E, t('sec.evT'), '', '', `<div class="alcard"${C().kpiAttrs('widget.security.events')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(t('sec.evRanked'))}</span>
         <span class="alcardm">${esc(t('sec.evMeta', { n: ev.length }))}</span></div>${body}
         <div class="alfoot">${esc(t('sec.evFoot'))}</div></div>`);
   }
@@ -198,7 +198,7 @@ window.EKO_SEC = (function(){
     return { id, from: { pageId: E2.state.pageId, module: E2.state.module, sub: E2.state.sub }, view: E2.back.save() };
   }
 
-  const widget = (...a) => A().widget(E, ...a), hero = (...a) => A().kpiTile(E, ...a);
+  const hero = (...a) => A().kpiTile(E, ...a);
   const pageWrap = (pg, heroes, inner) => `<div class="pwarea secpage" data-pg="${pg}">${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
   const seg = (act, v, lbl, on) => `<button class="seg" data-act="${act}" data-v="${esc(v)}" data-on="${on}" aria-pressed="${on}">${esc(lbl)}</button>`;
   const none = k => `<div class="pwarea"><p class="alempty">${esc(t(k))}</p></div>`;
@@ -227,7 +227,7 @@ window.EKO_SEC = (function(){
       <span class="grow"></span><span class="tCap">${esc(t('sec.cam.count', { a: list.length ? pg * PER + 1 : 0, b: Math.min(list.length, (pg + 1) * PER), n: list.length }))}</span>
       <button class="iconbtn icon26" data-act="secCamPg" data-v="${pg - 1}" ${pg <= 0 ? 'disabled' : ''} aria-label="${esc(t('sec.prev'))}">${C().dicon('start', 12)}</button>
       <button class="iconbtn icon26" data-act="secCamPg" data-v="${pg + 1}" ${pg >= pages - 1 ? 'disabled' : ''} aria-label="${esc(t('sec.next'))}">${C().dicon('end', 12)}</button></div>`;
-    return pageWrap('sec-cams', heroes, (window.EKO_P2 ? window.EKO_P2.coverage(E) : '') + widget(t('sec.cam.T'), t('sec.cam.cap'), filt + `<div class="seccams">${list.slice(pg * PER, (pg + 1) * PER).map(tile).join('')}</div>`, t('sec.src.video')));
+    return pageWrap('sec-cams', heroes, (window.EKO_P2 ? window.EKO_P2.coverage(E) : '') + A().configuredWidget(E, 'sp.cam.gridT', t('sec.cam.T'), t('sec.cam.cap'), filt + `<div class="seccams">${list.slice(pg * PER, (pg + 1) * PER).map(tile).join('')}</div>`, t('sec.src.video')));
   }
 
   /* 2. ACCESS */
@@ -255,9 +255,9 @@ window.EKO_SEC = (function(){
         ${FLAG.includes(e.kind) ? `<span class="secflag">${esc(t('sec.k.' + e.kind))}</span>` : `<span class="tCap">${esc(t('sec.k.' + e.kind))}</span>`}</button>`).join('');
     const th = (...ks) => ks.map(x => `<th scope="col">${esc(t(x))}</th>`).join('');
     return pageWrap('sec-access', heroes,
-      `<div class="secgrid2">${widget(t('sec.acc.byDoor'), t('sec.acc.byDoorCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.door', 'sec.c.zone', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate', 'sec.c.state')}</tr></thead><tbody>${doorRows || `<tr><td colspan="7" class="alempty">${esc(t('sec.acc.noneToday'))}</td></tr>`}</tbody></table></div>`, t('sec.src.accessFoot'))}
-        ${widget(t('sec.acc.recent'), t('sec.acc.recentCap'), `<div class="secevs">${recent || `<p class="alempty">${esc(t('sec.acc.noneToday'))}</p>`}</div>`)}</div>`
-      + widget(t('sec.acc.byZone'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.zone', 'sec.c.doors', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate')}</tr></thead><tbody>${zoneRows}</tbody></table></div>`, t('sec.src.accessFoot')));
+      `<div class="secgrid2">${A().configuredWidget(E, 'sp.acc.byDoorT', t('sec.acc.byDoor'), t('sec.acc.byDoorCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.door', 'sec.c.zone', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate', 'sec.c.state')}</tr></thead><tbody>${doorRows || `<tr><td colspan="7" class="alempty">${esc(t('sec.acc.noneToday'))}</td></tr>`}</tbody></table></div>`, t('sec.src.accessFoot'))}
+        ${A().configuredWidget(E, 'sec.acc.recent', t('sec.acc.recent'), t('sec.acc.recentCap'), `<div class="secevs">${recent || `<p class="alempty">${esc(t('sec.acc.noneToday'))}</p>`}</div>`)}</div>`
+      + A().configuredWidget(E, 'sec.acc.byZone', t('sec.acc.byZone'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.zone', 'sec.c.doors', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate')}</tr></thead><tbody>${zoneRows}</tbody></table></div>`, t('sec.src.accessFoot')));
   }
 
   /* 3. FIRE AND LIFE SAFETY */
@@ -287,10 +287,10 @@ window.EKO_SEC = (function(){
         <td class="tCap">${esc(L(i.reasonEn, i.reasonAr))}</td><td class="tCap">${esc(E.person(i.byRole || ''))}</td><td class="tMonoS">${esc(E.fmtAge(i.agoH || 0))}</td></tr>`).join('');
     const th = (...ks) => ks.map(x => `<th scope="col">${esc(t(x))}</th>`).join('');
     return pageWrap('sec-fire', heroes, (window.EKO_SCN ? window.EKO_SCN.fireBlocks(E) : '') +
-      widget(t('sec.fire.panels'), t('sec.fire.panelsCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.panel', 'sec.c.state', 'sec.c.zones', 'sec.c.devices', 'sec.c.note')}</tr></thead><tbody>${panels || `<tr><td colspan="5" class="alempty">${esc(t('sec.fire.noPanel'))}</td></tr>`}</tbody></table></div>`, t('sec.src.fireFoot'))
-      + `<div class="secgrid2">${widget(t('sec.fire.alarmsT'), '', alarmsAct.length ? evList(alarmsAct) : `<p class="alempty">${esc(t('sec.fire.noAlarms'))}</p>`)}
-        ${widget(t('sec.fire.faultsT'), '', (faults.length || finFaults.length) ? evList(faults) + finRows : `<p class="alempty">${esc(t('sec.fire.noFaults'))}</p>`)}</div>`
-      + widget(t('sec.fire.isoT'), t('sec.fire.isoTCap'), iso.length ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.zone', 'sec.c.device', 'sec.c.reason', 'sec.c.by', 'sec.c.since')}</tr></thead><tbody>${isoRows}</tbody></table></div>` : `<p class="alempty">${esc(t('sec.fire.noIso'))}</p>`));
+      A().configuredWidget(E, 'sec.fire.panels', t('sec.fire.panels'), t('sec.fire.panelsCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.panel', 'sec.c.state', 'sec.c.zones', 'sec.c.devices', 'sec.c.note')}</tr></thead><tbody>${panels || `<tr><td colspan="5" class="alempty">${esc(t('sec.fire.noPanel'))}</td></tr>`}</tbody></table></div>`, t('sec.src.fireFoot'))
+      + `<div class="secgrid2">${A().configuredWidget(E, 'sec.fire.alarmsT', t('sec.fire.alarmsT'), '', alarmsAct.length ? evList(alarmsAct) : `<p class="alempty">${esc(t('sec.fire.noAlarms'))}</p>`)}
+        ${A().configuredWidget(E, 'sp.fi.fiT', t('sec.fire.faultsT'), '', (faults.length || finFaults.length) ? evList(faults) + finRows : `<p class="alempty">${esc(t('sec.fire.noFaults'))}</p>`)}</div>`
+      + A().configuredWidget(E, 'sec.fire.isoT', t('sec.fire.isoT'), t('sec.fire.isoTCap'), iso.length ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.zone', 'sec.c.device', 'sec.c.reason', 'sec.c.by', 'sec.c.since')}</tr></thead><tbody>${isoRows}</tbody></table></div>` : `<p class="alempty">${esc(t('sec.fire.noIso'))}</p>`));
   }
 
   /* 4. EMERGENCY POWER */
@@ -316,9 +316,9 @@ window.EKO_SEC = (function(){
         <td class="tCap">${esc(a.lastTransferAgoD != null ? t('sec.pw.lastTransfer', { d: a.lastTransferAgoD }) : t('emptyDash'))}</td></tr>`).join('');
     const place = pw.placeEn ? `<p class="tCap secplace">${esc(L(pw.placeEn, pw.placeAr))}</p>` : '';
     return pageWrap('sec-power', heroes, place
-      + widget(t('sec.pw.genT'), t('sec.pw.genTCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.run', 'sec.c.fuel', 'sec.c.test', 'sec.c.when')}</tr></thead><tbody>${gRows || `<tr><td colspan="5" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`, t('sec.src.power'))
-      + `<div class="secgrid2">${widget(t('sec.pw.upsT'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.load', 'sec.c.battery', 'sec.c.runtime', 'sec.c.note')}</tr></thead><tbody>${uRows || `<tr><td colspan="5" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`)}
-        ${widget(t('sec.pw.atsT'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.position', 'sec.c.when')}</tr></thead><tbody>${aRows || `<tr><td colspan="3" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`)}</div>`);
+      + A().configuredWidget(E, 'sp.pw.genT', t('sec.pw.genT'), t('sec.pw.genTCap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.run', 'sec.c.fuel', 'sec.c.test', 'sec.c.when')}</tr></thead><tbody>${gRows || `<tr><td colspan="5" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`, t('sec.src.power'))
+      + `<div class="secgrid2">${A().configuredWidget(E, 'sp.pw.upsT', t('sec.pw.upsT'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.load', 'sec.c.battery', 'sec.c.runtime', 'sec.c.note')}</tr></thead><tbody>${uRows || `<tr><td colspan="5" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`)}
+        ${A().configuredWidget(E, 'sec.pw.atsT', t('sec.pw.atsT'), '', `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th('sec.c.unit', 'sec.c.position', 'sec.c.when')}</tr></thead><tbody>${aRows || `<tr><td colspan="3" class="alempty">${esc(t('sec.pw.none'))}</td></tr>`}</tbody></table></div>`)}</div>`);
   }
 
   /* ------------------------------ dialogs ---------------------------------- */

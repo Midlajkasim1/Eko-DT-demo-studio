@@ -5045,10 +5045,18 @@
 }
 
 @media (min-width:1025px) {
-  .dashboard-native-container .pg39[data-peak-trend="hidden"] > .pw-energy-trend {
+  .dashboard-native-container .pg39[data-peak-trend="hidden"]:not([data-configured-widgets]) > .pw-energy-trend {
     grid-column:2;
     grid-row:1 / span 2
   }
+}
+
+.dashboard-native-container .pg39[data-configured-widgets]:not(:has(> .pwwidget:not([hidden]))) {
+  display: none
+}
+
+.dashboard-native-container .pg39[data-configured-widgets]:not(:has(> .pwwidget:not([hidden]) ~ .pwwidget:not([hidden]))) > .pwwidget:not([hidden]) {
+  grid-column: 1 / -1
 }
 
 .dashboard-native-container .pwarea .pwwidget {

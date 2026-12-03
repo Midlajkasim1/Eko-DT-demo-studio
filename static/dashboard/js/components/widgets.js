@@ -493,7 +493,7 @@ window.EKO_C = (function(){
       <span class="upfl">${esc(E.t(lblKey))}</span>
       <span class="tMonoS cT2">${esc(E.data.landing?.[key]?.[ar ? 'headAr' : 'headEn'] || '--')}</span>${icon('chevR',12)}</button>`;
     return modShell(E, E.t('modUtilities'), '', '',
-      `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.utilities.alarms')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(E.t('utilPanelMeta',{n}))}</span></div>
         <div class="upgrp">${esc(E.t('utilGrpWater'))}</div>${wa.map(i=>row(i,'water','water')).join('')}
         ${gasOn ? `<div class="upgrp">${esc(E.t('utilGrpGas'))}</div>${ga.map(i=>row(i,'gas','gas')).join('')}` : ''}</div>
@@ -574,7 +574,8 @@ window.EKO_C = (function(){
       const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
       const opts = { assets, lang: E.lang };
       const content = E.data.alarmFeedAt
-        ? U.notNormal({ ...opts, alarms: list }) + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)) })
+        ? U.notNormal({ ...opts, alarms: list, widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
+          + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') })
         : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
       return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
     }
@@ -643,14 +644,14 @@ window.EKO_C = (function(){
     const alertBtn = mkEye(E) + `<button class="alertcentre" data-act="dlg" data-v="alerts" data-tip="${esc(E.t('alertCentreTip'))}" aria-haspopup="dialog">
       ${icon('warn',13)}<span>${esc(E.t('alertCentre'))}</span></button>`   /* D134: no count — the ribbon is the one persistent count, the ALARMS meta line the detail */;
     return modShell(E, E.t('modOverview'), '', alertBtn,
-      `<div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsPanelT'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.overview.alarmsPanelT')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsPanelT'))}</span>
           <span class="alcardm" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(E.t('alarmsMeta',{n:alarms.length,a:acked}))}</span></div>
         <div class="allist">${list}</div>
         <div class="alfoot">${esc(fireFoot(E))}</div>
       </div>
-      <div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsBySys'))}</span>
+      <div class="alcard"${kpiAttrs('widget.overview.alarmsBySys')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsBySys'))}</span>
           <span class="alcardm taE">${esc(E.t('toLookAt',{n:alarms.length}))}</span></div>
         <div class="syslegend">
           <span>${sevGlyph('high',false,11)} ${esc(E.t('legSystem'))}</span>
@@ -702,7 +703,15 @@ window.EKO_C = (function(){
        Energy Waste panel as it was: live Waste / Cost per card, Total Waste / Total Cost, data-map.js's sharePct bars, no period picker. */
     const saving = !!window.EKO_ADNOC;
     const kpiPrefix = saving ? 'saving.' : 'waste.';
-    const costs = d.kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
+    const optional = window.INJECTED_PROJECT_CONFIG?.dashboard?.liveEnergyWasteKpis || [];
+    const kpis = d.kpis.concat(optional.map(({ key, label, labelAr, unit }) => ({
+      key, labelEn: label, labelAr, unit, tone: 'ok', ...d.liveWasteReadings?.[key]
+    })));
+    const knownWaste = kpis.map(k => k.wasteKwh).filter(Number.isFinite);
+    const totalWaste = optional.length
+      ? d.wasteMappedTotalKwh ?? (knownWaste.length ? knownWaste.reduce((sum, waste) => sum + waste, 0) : null)
+      : d.wasteTotalKwh;
+    const costs = kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
     const knownCosts = costs.filter(Number.isFinite);
     const totalCost = d.wasteTotalAed ?? (knownCosts.length ? knownCosts.reduce((sum, cost) => sum + cost, 0) : null);
     /* ADNOC, Energy Saving (client): the period picked here drives the cards' Saving / Cost Impact and the totals, all from one
@@ -714,14 +723,16 @@ window.EKO_C = (function(){
     /* the totals are kept unrounded, so these round (fmt truncates): kWh to 1 place, AED to 2; no reading is a dash */
     const num = (n, dg) => n == null || !isFinite(n) ? '--' : Number(n).toLocaleString('en-US', { minimumFractionDigits:dg, maximumFractionDigits:dg });
     const SAVE = { epr:['energy_saving_hvac','esHvac'], overnight:['energy_saving_idle','esIdle'], imbalance:['energy_saving_imbalance','esImb'], pf:['energy_saving_pf','esPf'] };
-    const cards = d.kpis.map((k, i) => {
+    const cards = kpis.map((k, i) => {
       const st = ar ? k.stateAr : k.stateEn, sp = saving ? SAVE[k.key] : null;
       const pt = sp && t ? t.byPoint[sp[0]] : null;
+      const unit = k.liveUnit || k.unit || (k.key === 'overnight' || k.key === 'imbalance' ? '%' : '');
+      const suffix = k.gaugeVal != null && unit ? (unit === '%' ? unit : ' ' + unit.trim()) : '';
       return `<article class="optcard2"${kpiAttrs(kpiPrefix + k.key)} data-tone="${k.tone}">
         <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
-          <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
+          <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${esc(suffix)}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
-        <p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>
+        ${(ar ? k.tipAr : k.tipEn) ? `<p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>` : ''}
         <div class="optcells">
           ${saving ? cell('esSaving', num(pt && pt.kwh, 1), 'kWh') + cell('costLbl', num(pt && pt.cost, 2), cur)
             : cell('wasteLbl', fmt(k.wasteKwh, 1), 'kWh') + cell('costLbl', fmt(costs[i], 2), cur)}
@@ -729,17 +740,17 @@ window.EKO_C = (function(){
     }).join('');
     /* Bars (client): each category's share of Total Energy Saving for the picked period = its Saving kWh / the total × 100, from the
        same unrounded EKO_SAVING.total(); never an Energy Waste reading. No total (or 0), or no Saving for the category: a dash. */
-    const shareOf = new Map(d.kpis.map(k => {
+    const shareOf = new Map(kpis.map(k => {
       if (!saving) return [k, Number.isFinite(k.sharePct) ? k.sharePct : null];   /* other projects: data-map.js, unchanged */
       const v = SAVE[k.key] && t && t.kwh ? t.byPoint[SAVE[k.key][0]] : null;
       return [k, v && v.kwh != null ? v.kwh / t.kwh * 100 : null];
     }));
     const RAMP2 = ['#C2504B','#D07A3C','#D8A83C','#D8C63C'];
-    const ranked = saving ? d.kpis.filter(k => shareOf.get(k) != null).sort((x,y) => shareOf.get(y) - shareOf.get(x))
-      : d.kpis.filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y) => y.wasteKwh - x.wasteKwh);
-    const rank = ranked.length ? ranked : d.kpis;
+    const ranked = saving ? kpis.filter(k => shareOf.get(k) != null).sort((x,y) => shareOf.get(y) - shareOf.get(x))
+      : kpis.filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y) => y.wasteKwh - x.wasteKwh);
+    const rank = ranked.length ? ranked : kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
-    const signedRisk = d.kpis.some(k => shareOf.get(k) < 0);
+    const signedRisk = kpis.some(k => shareOf.get(k) < 0);
     const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
     const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}"${sd ? ` max="${esc(sd.today)}"` : ''}></label>`;
     const block = (lbl, val, unit, dg, id) => `<div class="col ewbox"${kpiAttrs(id)}><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
@@ -747,13 +758,13 @@ window.EKO_C = (function(){
     const picker = !saving ? '' : `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8" data-keep="ewdates">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
         ${badRange ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
-    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(d.wasteTotalKwh, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
+    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(totalWaste, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
       : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1, 'saving.totalEnergy')}${block('esTotalCost', t && t.cost, cur, 2, 'saving.totalCost')}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
-    const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
+    const wr = `<div class="alcard"${kpiAttrs(saving ? 'widget.energy.saving' : 'waste.risk')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
       ${totals}
       <div class="ovkcap ewrbasis">${esc(E.t(saving ? 'esBasis' : 'ewrBasis'))}</div>
-      ${d.kpis.map(k => {
+      ${kpis.map(k => {
         const share = shareOf.get(k);
         const width = share == null ? 0 : Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
         return `<div class="ewrrow"${kpiAttrs(kpiPrefix + k.key)}>
@@ -762,9 +773,9 @@ window.EKO_C = (function(){
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
+      `<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>
         <span class="alcardm">${esc(E.t('optNote'))}</span></div>
-      ${picker}<div class="optgrid"${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
+      ${picker}<div class="optgrid"${kpiAttrs('widget.energy.optimization')}${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
 
   /* ------------------------------ POWER page ------------------------------- */
@@ -929,23 +940,24 @@ window.EKO_C = (function(){
     const shareCap = hasNegative ? E.t('pwDbShareMagnitude', { when: dbWhen, v: fmt(magnitude, 1), u: simKw ? 'kW' : 'kWh' })
       : simKw ? E.t('pwDbShareMw', { mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbShareCap', { when: dbWhen, v: dbTot });
     const dbSub = simKw ? E.t('pwDbSubMw', { n: boards.length, mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbSub', { n: boards.length, v: dbTot, when: dbWhen });
-    const share = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwDbShare'))}</span>
+    const chartAttrs = id => partsOnly ? '' : kpiAttrs('widget.power.' + id);
+    const share = `<article class="pwwidget"${chartAttrs('share')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwDbShare'))}</span>
         <span class="alcardm">${esc(shareCap)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dnwrap"><svg viewBox="0 0 160 160" aria-hidden="true">
         ${dsegs.map(s2=>`<circle cx="80" cy="80" r="58" fill="none" stroke="${s2.c}" stroke-width="30" stroke-dasharray="${s2.dash}" stroke-dashoffset="${s2.off}" transform="rotate(-90 80 80)"/>`).join('')}</svg>
         ${magnitude ? dsegs.filter(s2 => s2.pct).map(s2=>`<span class="dnlbl" style="left:${s2.lx}%;top:${s2.ly}%">${s2.pct}%</span>`).join('') : ''}</div>
       <div class="dnleg">${boards.map((x,i2)=>`<span class="dnlegit"><i style="background:${hues[i2]}"></i>${esc(x[0])}</span>`).join('')}</div></article>`;
     const totalMax = Math.max(0, ...boards.map(x=>Math.abs(Number(x[1])||0)));
-    const db = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwDb'))}</span>
+    const db = `<article class="pwwidget"${chartAttrs('boards')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwDb'))}</span>
         <span class="alcardm">${esc(dbSub)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dblist grow">${boards.map((x,i2) =>
         `<button class="dbrow" data-act="pwBoard" data-i="${i2}" data-on="${String(E.state.pwBoard)===String(i2)}"><span class="dbid">${esc(x[0])}</span>
           <span class="dbbar"><span style="width:${totalMax?((Math.abs(Number(x[1])||0)/totalMax*100).toFixed(1)):0}%;background:${hues[i2]}"></span></span>
           <span class="dbkw">${x[1]==null?'--':(fmt(Number(x[1]), simKw ? 0 : 1)+(simKw ? ' kW' : ' kWh'))}</span>${icon('chevR',12)}</button>`).join('')}</div></article>`;
     /* no board mapped for this project: say so, never an empty donut or 0 kWh rows */
-    const noBoards = titleKey => `<article class="pwwidget"><div class="pwwh"><span class="alcardt">${esc(E.t(titleKey))}</span></div><p class="alempty" data-testid="pw-boards-unset">${esc(E.t('pwDbNotConfigured'))}</p></article>`;
+    const noBoards = (titleKey, id) => `<article class="pwwidget"${chartAttrs(id)}><div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(titleKey))}</span></div><p class="alempty" data-testid="pw-boards-unset">${esc(E.t('pwDbNotConfigured'))}</p></article>`;
     let zh = (zhAll[tr] && zhAll[tr][0]) ? zhAll[tr] : [[]];
     let zhHues = hues;
     let zhNames = boardNames;
@@ -1012,8 +1024,8 @@ window.EKO_C = (function(){
       : tr==='monthly' ? E.t('pwEnSubMonthly',{from:xLabels[0]||'',to:xLabels[xLabels.length-1]||''})
       : E.t('pwEnSub',{t:todayTo});
     const enCap = boardIdx >= 0 && zhNames[0] ? zhNames[0] + ' · ' + enCap0 : enCap0;
-    const entrend = `<article class="pwwidget pw-energy-trend">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwEnTrend'))}</span>
+    const entrend = `<article class="pwwidget pw-energy-trend"${chartAttrs('trend')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwEnTrend'))}</span>
         <span class="alcardm">${esc(enCap)}</span>
         <span class="row segbox msA">${seg('rangeHourly','hourly')}${seg('rangeToday','today')}${seg('rangeWeekly','weekly')}${seg('rangeMonthly','monthly')}</span>${window.EKO_A.chrome(E)}</div>
       <div class="ch39"><div class="chy39">${yTicks.map(v=>`<span>${v}</span>`).join('')}</div>
@@ -1022,6 +1034,8 @@ window.EKO_C = (function(){
             ${hours ? `<div class="chhits39">${hits}</div>` : ''}</div>
           ${xAxis(hours)}</div></div>
       <div class="pwlegend">${zhNames.map((z,i2)=>`<span><i class="zdot" style="background:${zhHues[i2]}"></i>${esc(z)}</span>`).join('')}</div></article>`;
+    const { kpiOrder, hiddenKpis } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
+    const layoutChanged = [kpiOrder, hiddenKpis].some(items => items?.some(id => id.startsWith('widget.power.')));
     const renderPower = peak => `<div class="pwarea" data-pg="power">
       <div class="pwheadrow">
         <div><span class="alcardt pgtitle">${esc(E.t('pwTitle'))}</span>
@@ -1030,10 +1044,10 @@ window.EKO_C = (function(){
           <button class="btnG btnSm" data-act="goPage" data-page="power-model" data-sub="power">${esc(E.t('modelView'))}</button></span>
       </div>
       ${heroRow}
-      <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}">${boards.length ? share : noBoards('pwDbShare')}${entrend}${boards.length ? db : noBoards('pwDb')}${peak}</div>
+      <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}"${layoutChanged ? ' data-configured-widgets' : ''}>${boards.length ? share : noBoards('pwDbShare', 'share')}${entrend}${boards.length ? db : noBoards('pwDb', 'boards')}${peak}</div>
       ${mvRow(E)}
     </div>`;
-    const parts = peak => ({ tiles: heroTiles, share: boards.length ? share : noBoards('pwDbShare'), entrend, db: boards.length ? db : noBoards('pwDb'), peak,
+    const parts = peak => ({ tiles: heroTiles, share: boards.length ? share : noBoards('pwDbShare', 'share'), entrend, db: boards.length ? db : noBoards('pwDb', 'boards'), peak,
       boards: boards.map((x, i2) => ({ name: x[0], kw: x[1], hue: hues[i2] || '#94A3B8', pct: magnitude ? Math.round(Math.abs(Number(x[1]) || 0) / magnitude * 100) : 0 })) });
     if (window.EKO_ADNOC) return partsOnly ? parts('') : renderPower('');
 
@@ -1080,8 +1094,8 @@ window.EKO_C = (function(){
       pkHits += hitCell(label, pkUnit, [{ c: '#4EA3E8', n: E.t('pwPeak'), v: val }]);
     }
     const pTicks = peakScale.ticks(5);
-    const peak = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwPeakTrend'))}</span>
+    const peak = `<article class="pwwidget"${chartAttrs('peak')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwPeakTrend'))}</span>
         <span class="alcardm">${esc(pkCap)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="ch39"><div class="chy39">${pTicks.map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
@@ -1109,7 +1123,13 @@ window.EKO_C = (function(){
   function mvRow(E){
     const doc = window.EKO_LAYOUTS[E.state.pageId] || {};
     const w = (doc.widgets || []).find(x => x.type === 'powerMv'); if(!w) return '';
-    const cards = ((w.binding || {}).cards || []).map(k => k === 'baselineVsActual' ? (E.data.power.bva ? window.EKO_BVA.card(E) : `<article class="alcard"><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`) : k === 'meterStatus' ? window.EKO_MT.panel(E) : '').join('');
+    const cards = ((w.binding || {}).cards || []).map(k => {
+      if(k === 'meterStatus') return window.EKO_MT.panel(E, 'widget.power.meters');
+      if(k !== 'baselineVsActual') return '';
+      const id = 'widget.power.baseline';
+      return E.data.power.bva ? window.EKO_BVA.card(E, id)
+        : `<article class="alcard"${kpiAttrs(id)}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('bvaTitle'))}</span></div><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`;
+    }).join('');
     return `<div class="mvgrid" data-layout="${esc((w.binding || {}).layout || 'side')}">${cards}</div>`;
   }
 
@@ -2093,7 +2113,7 @@ window.EKO_C = (function(){
       body = workOrderBody(E, r);
     } else if(tab === 'analytics'){
       const live = typeRows || (fahuRows ? fahuRows + (analogRows || '') : analogRows);
-      body = `<section class="pcard"><h3 class="pcardt">${esc(t('apFullT'))}</h3>${graphBlock}</section>`
+      body = `<section class="pcard"${kpiAttrs('widget.asset.history')}><h3 class="pcardt" data-dashboard-kpi-label>${esc(t('apFullT'))}</h3>${graphBlock}</section>`
         + sec(t('apLiveParams')) + (live ? rows(live) : empty('apNoLive'));
     } else if(tab === 'om' || (medicalCard && tab === 'warranty')){
       body = rows(row(t('apMake'), esc(r.make || t('emptyDash'))) + row(t('apSerial'), esc(r.serial || t('emptyDash'))) + row(t('apSvc'), esc(r.svc || t('emptyDash')))

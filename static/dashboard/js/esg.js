@@ -506,7 +506,7 @@ window.EKO_ESG = (function(){
       <div class="esgtblwrap"><table class="esgtbl esgtva" aria-label="${esc(t('esgTva'))}"><thead><tr><th scope="col">${esc(t('esg.col.kpiUnit'))}</th><th scope="col">${esc(t('esg.col.actual'))}</th><th scope="col">${esc(t('esg.col.baseline'))}</th><th scope="col">${esc(t('esg.col.target'))}</th>
         <th scope="col"><span data-tip="${esc(t('esg.gapTgtTip'))}">${esc(t('esg.col.gap'))}</span></th><th scope="col">${esc(t('esg.col.status'))}</th><th scope="col">${esc(t('esg.col.trend'))}</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="tCap esgrule">${esc(t('esg.stRule'))}</p>`;
-    return pageWrap('esg-tva', heroes, provBar() + card(t('esg.t.tableT'), t('esg.t.tableCap'), table));
+    return pageWrap('esg-tva', heroes, provBar() + configuredCard('esg.t.tableT', t('esg.t.tableT'), t('esg.t.tableCap'), table));
   }
   /* the gap to target, with its basis: intensities as a percentage of the pro-rated target, shares as percentage points */
   function gapTo(r){
@@ -580,7 +580,8 @@ window.EKO_ESG = (function(){
   }
 
   /* ------------------------------- detail pages ------------------------------ */
-  const card = (title, cap, inner, cls) => `<article class="pwwidget esgw ${cls || ''}"><div class="pwwh"><span class="alcardt">${esc(title)}</span>${cap ? `<span class="alcardm">${esc(cap)}</span>` : ''}</div>${inner}</article>`;
+  const card = (title, cap, inner, cls, id) => `<article class="pwwidget esgw ${cls || ''}"${C().kpiAttrs(id)}><div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>${cap ? `<span class="alcardm">${esc(cap)}</span>` : ''}</div>${inner}</article>`;
+  const configuredCard = (id, title, cap, inner, cls) => card(title, cap, inner, cls, 'widget.' + id);
   const tile = (id, lbl, body, cap, chip, tip, basis) => `<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${chip || ''}</div><div class="ovkval">${body}</div><span class="ovkcap"${tip ? ` data-tip="${esc(tip)}"` : ''}${basis ? ` data-basis="${basis}"` : ''}>${esc(cap)}</span></div>`;
   const pageWrap = (pg, heroes, inner) => `<div class="pwarea esgpage" data-pg="${pg}">${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
   const provBar = () => `<p class="esgprov esgprovpg" data-has="${pack() ? 1 : 0}">${icon('doc', 12)}<span data-tip="${esc(provTip())}">${esc(provenance())}</span>${pack() ? '' : `<button class="statlink" data-act="esgSettings">${esc(t('esg.toSettings'))}</button>`}</p>`;
@@ -615,10 +616,10 @@ window.EKO_ESG = (function(){
     const line = (lbl, q, qu, tco2, f, extra) => `<div class="esgsl"><div class="row gap8"><span class="grow">${esc(lbl)}</span><span class="tMonoS">${q}</span></div>
       <div class="row gap8"><span class="grow tCap">${esc(extra || '')}</span><span class="tMonoS" data-basis="emission" data-tip="${esc(factorLine(f))}">${val({ v: tco2, dp: 1, unit: 'tCO2e', why: f ? t('esg.why.noData') : t('esg.noFactor') })}</span></div>
       <p class="tCap esgfl" data-basis="emission">${factorChip(f)}</p></div>`;
-    const s2card = card(t('esg.nz.s2'), p.label, line(t('esg.nz.elec'), val({ v: kwh, dp: 0, unit: 'kWh' }), '', s2, g, t('esg.nz.elecSrc'))
+    const s2card = configuredCard('esg.nz.s2', t('esg.nz.s2'), p.label, line(t('esg.nz.elec'), val({ v: kwh, dp: 0, unit: 'kWh' }), '', s2, g, t('esg.nz.elecSrc'))
       + `<div class="esgsl"><div class="row gap8"><span class="grow">${esc(t('esg.nz.dc'))}</span>${val({ v: null, why: t('esg.why.noDc'), whyShow: true })}</div></div>`);
     const ncLine = lbl => `<div class="esgsl"><div class="row gap8"><span class="grow">${esc(lbl)}</span>${val({ v: null, why: t('esg.why.notConf'), whyShow: true })}</div></div>`;
-    const s1card = card(t('esg.nz.s1'), p.label, (nc('fuel') ? ncLine(t('esg.nz.gas')) : line(t('esg.nz.gas'), val({ v: gas, dp: 0, unit: 'm³' }), '', s1g, fuel, t('esg.nz.gasSrc')))
+    const s1card = configuredCard('esg.nz.s1', t('esg.nz.s1'), p.label, (nc('fuel') ? ncLine(t('esg.nz.gas')) : line(t('esg.nz.gas'), val({ v: gas, dp: 0, unit: 'm³' }), '', s1g, fuel, t('esg.nz.gasSrc')))
       + (nc('refrigerant') ? ncLine(t('esg.nz.ref')) : line(t('esg.nz.ref'), val({ v: refKg, dp: 1, unit: 'kg', at: refKg === 0 ? chk : null }), '', s1r, gwp, t('esg.nz.refSrc')))
       + (nc('fuel') || nc('refrigerant') ? `<p class="tCap">${esc(t('esg.nz.s2only'))}</p>` : ''));
     /* contribution by system, Scope 2: the system benchmark submeters (Wh/m² by system); one hue, an intensity ramp */
@@ -627,7 +628,7 @@ window.EKO_ESG = (function(){
     const tot = Object.values(grp).reduce((s, v) => s + v, 0);
     const sys = ['hvac', 'lighting', 'rest'].filter(k => grp[k] != null).map(k => ({ k, sh: grp[k] / tot }));
     const smax = Math.max(...sys.map(s => s.sh), 0.0001);
-    const contrib = card(t('esg.nz.contrib'), t('esg.nz.contribCap'), sys.length && s2 != null ? `<div class="esgcontrib">${sys.map(s => `<div class="esgcrow">
+    const contrib = configuredCard('esg.nz.contrib', t('esg.nz.contrib'), t('esg.nz.contribCap'), sys.length && s2 != null ? `<div class="esgcontrib">${sys.map(s => `<div class="esgcrow">
         <span class="esgcn">${esc(t('esg.sys.' + s.k))}</span><span class="esgcbar"><span style="width:${(s.sh / smax * 100).toFixed(1)}%;opacity:${(0.35 + 0.65 * s.sh / smax).toFixed(2)}"></span></span>
         <span class="tMonoS" data-basis="emission" data-tip="${esc(factorLine(g))}">${esc(fmt(s2 * s.sh, 1))} tCO2e</span><span class="tMonoS cT3" data-tip="${esc(t('esg.pctBasis.sys'))}">${esc(fmt(s.sh * 100, 0))}%</span></div>`).join('')}</div>
         <p class="tCap">${esc(t('esg.nz.contribNote'))}</p>` : `<p class="alempty">${esc(t('esg.why.noData'))}</p>`);
@@ -637,7 +638,7 @@ window.EKO_ESG = (function(){
       const tb = tariff(), A = area(), base = P && P.kpis.energyIntensity ? P.kpis.energyIntensity.v : null;
       const baseKwh = base != null && A ? base * A * p.share : null, gapKwh = kwh != null && baseKwh != null ? kwh - baseKwh : null;
       const aed = gapKwh != null && gapKwh > 0 && tb ? gapKwh * tb.rate : null, open = !!E.state.esgGapOpen;
-      gapCard = card(t('esg.nz.gapT'), p.label, gapKwh == null ? `<p class="alempty">${esc(t('esg.noBase'))}</p>` : `<button class="esggapbtn" data-act="esgGap" aria-expanded="${open}">
+      gapCard = configuredCard('esg.nz.gapT', t('esg.nz.gapT'), p.label, gapKwh == null ? `<p class="alempty">${esc(t('esg.noBase'))}</p>` : `<button class="esggapbtn" data-act="esgGap" aria-expanded="${open}">
           <span class="grow taS">${gapKwh > 0 ? `<b data-basis="tariff" data-tip="${esc(tariffLine(tb))}">AED ${esc(fmt(aed, 0))}</b> ${esc(t('esg.nz.gapAbove'))}` : esc(t('esg.nz.gapBelow'))}</span>${dicon(open ? 'up' : 'down', 12)}</button>
         ${open ? `<dl class="esgdl"><dt>${esc(t('esg.nz.gapActual'))}</dt><dd class="tMonoS">${esc(fmt(kwh, 0))} kWh</dd><dt>${esc(t('esg.nz.gapBase', { b: fmt(base, 0), s: fmt(p.share * 100, 0) }))}</dt><dd class="tMonoS">${esc(fmt(baseKwh, 0))} kWh</dd>
           <dt>${esc(t(gapKwh > 0 ? 'esg.nz.gapKwh' : 'esg.nz.gapKwhBelow'))}</dt><dd class="tMonoS">${esc(fmt(Math.abs(gapKwh), 0))} kWh</dd><dt>${esc(t('esg.nz.gapTier'))}</dt><dd class="tCap" data-basis="tariff">${esc(tariffLine(tb))} · ${esc(t('esg.nz.gapOneTier'))}</dd>
@@ -652,7 +653,7 @@ window.EKO_ESG = (function(){
     if(sy){ const src = sy.standIn ? t('esg.nz.strandSrc', { v: sy.ver }) : t('esg.nz.strandSrcPack', { v: sy.ver });
       heroes.push(tile('esg.nz.strandT', t('esg.nz.strandT'), `<span class="ovknum">${sy.year != null ? sy.year : esc(t('emptyDash'))}</span>`, (sy.year != null ? t('esg.nz.strandCap') : t('esg.nz.strandNone', { y: sy.nz })),
         `<span class="pwchip" data-tone="t3">${esc(src)}</span>`, src + '. ' + t('esg.nz.strandTip', { v: sy.cur == null ? t('emptyDash') : fmt(sy.cur, 1) }), 'emission')); }
-    return pageWrap('esg-nz', heroes, provBar() + card(t(nc('fuel') && nc('refrigerant') ? 'esg.nz.chartTS2' : 'esg.nz.chartT'), t('esg.nz.scope'), chart)
+    return pageWrap('esg-nz', heroes, provBar() + configuredCard('esg.nz.chartT', t(nc('fuel') && nc('refrigerant') ? 'esg.nz.chartTS2' : 'esg.nz.chartT'), t('esg.nz.scope'), chart)
       + `<div class="esggrid2">${s2card}${s1card}</div>` + contrib + gapCard + registerCard());
   }
 
@@ -660,7 +661,7 @@ window.EKO_ESG = (function(){
   const mPill = st => `<span class="esgpill" data-st="${st === 'verified' ? 'on' : st === 'partly' || st === 'notRecovered' ? 'off' : 'nobase'}"><span class="esgdot" aria-hidden="true"></span>${esc(t('esg.m.st.' + st))}</span>`;
   function registerCard(){
     const ms = measures(), money = exec();
-    if(!ms.length) return card(t('esg.m.T'), t('esg.m.cap'), `<p class="alempty">${esc(t('esg.m.none'))}</p>`);
+    if(!ms.length) return configuredCard('esg.m.T', t('esg.m.T'), t('esg.m.cap'), `<p class="alempty">${esc(t('esg.m.none'))}</p>`);
     const verCell = m => m.v ? (m.verKwh != null ? `<span class="tMonoS" data-tip="${esc(m.v.methodText)}">${esc(t('esg.m.ver', { k: fmt(m.verKwh, 0), u: m.verUnc == null ? t('emptyDash') : fmt(m.verUnc, 0) }))}</span>`
         : m.v.outcome === 'tooEarly' ? `<span class="tCap">${esc(t('esg.m.tooEarly'))}</span>`
         : `<span class="tCap" data-tip="${esc(m.v.methodText)}">${esc(t('esg.m.band', { i: fmt(m.v.improvement, 2), b: fmt(m.v.uncertainty, 2), u: m.v.unit }))}</span>`) : `<span class="tCap">${esc(t('esg.m.notYet'))}</span>`;
@@ -676,7 +677,7 @@ window.EKO_ESG = (function(){
     const est = ms.filter(m => m.st !== 'rejected'), ver = ms.filter(m => m.verKwh != null);
     const totals = `<p class="esgtot"><b data-basis="emission" data-tip="${esc(factorLine(grid()))}">${esc(t('esg.m.totEst', { k: fmt(est.reduce((a, m) => a + m.est.kwhYr, 0), 0), c: fmt(est.reduce((a, m) => a + m.est.tco2eYr, 0), 1) }))}</b>${money ? ' · <span data-basis="tariff">' + esc(t('esg.m.totEstAed', { a: fmt(est.reduce((a, m) => a + m.est.aedYr, 0), 0) })) + '</span>' : ''}</p>
       <p class="esgtot"><b>${esc(t('esg.m.totVer', { k: fmt(ver.reduce((a, m) => a + m.verKwh, 0), 0), n: ver.length }))}</b></p><p class="tCap">${esc(t('esg.m.never'))}</p>`;
-    return card(t('esg.m.T'), t('esg.m.cap'), `<div class="esgtblwrap"><table class="esgtbl esgreg"><thead><tr><th scope="col">${esc(t('esg.m.measure'))}</th><th scope="col">${esc(t('esg.m.source'))}</th><th scope="col">${esc(t('esg.m.est'))}</th>${money ? `<th scope="col">${esc(t('esg.m.capex'))}</th>` : ''}
+    return configuredCard('esg.m.T', t('esg.m.T'), t('esg.m.cap'), `<div class="esgtblwrap"><table class="esgtbl esgreg"><thead><tr><th scope="col">${esc(t('esg.m.measure'))}</th><th scope="col">${esc(t('esg.m.source'))}</th><th scope="col">${esc(t('esg.m.est'))}</th>${money ? `<th scope="col">${esc(t('esg.m.capex'))}</th>` : ''}
       <th scope="col">${esc(t('esg.m.owner'))}</th><th scope="col">${esc(t('esg.m.status'))}</th><th scope="col">${esc(t('esg.m.wo'))}</th><th scope="col">${esc(t('esg.m.verified'))}</th></tr></thead><tbody>${rows}</tbody></table></div>${totals}`, 'esgregcard');
   }
   function measureDialog(id){
@@ -716,7 +717,7 @@ window.EKO_ESG = (function(){
       <p class="tCap">${tolHtml} · ${esc(t('esg.b.meteredNote'))}</p>`;
     const routes = ['upload', 'mailbox', 'feed'].map(r => `<li class="esgroute"><span class="grow">${esc(t('esg.b.route.' + r))}</span><span class="esgpill" data-st="${cap.routes[r] ? 'on' : 'nobase'}"><span class="esgdot" aria-hidden="true"></span>${esc(t(cap.routes[r] ? 'esg.b.cfg' : 'esg.b.notCfg'))}</span></li>`).join('');
     const lastCap = (sub.captures || []).slice(-1)[0];
-    const ingest = card(t('esg.b.ingT'), '', `<ul class="dglist">${routes}</ul>
+    const ingest = configuredCard('esg.b.ingT', t('esg.b.ingT'), '', `<ul class="dglist">${routes}</ul>
       <p class="tCap">${esc(lastCap ? t('esg.b.lastCapFile', { d: isoLbl(lastCap.date), f: lastCap.name }) : t('esg.b.lastCap', { d: dayLbl(now() - (cap.lastAgoD || 0) * DAY), r: t('esg.b.route.' + (cap.lastRoute || 'upload')) }))}</p>
       ${isPartner() ? '' : `<label class="esgupl"><span class="btnG btnSm">${icon('plus', 13)} ${esc(t('esg.b.upload'))}</span><input type="file" accept=".pdf,image/*" data-chg="esgUpload" class="esgfile" aria-label="${esc(t('esg.b.upload'))}"></label>`}
       <p class="tCap">${esc(t('esg.b.routesNote'))}</p>`);
@@ -724,18 +725,17 @@ window.EKO_ESG = (function(){
       tile('esg.b.hMatched', t('esg.b.hMatched'), `<span class="ovknum">${bl.filter(b => b.st === 'matched').length}</span>`, t('esg.b.hOf', { n: bl.length })),
       tile('esg.b.hVar', t('esg.b.hVar'), `<span class="ovknum">${bl.filter(b => b.st === 'variance' || b.st === 'estimated').length}</span>`, tolTxt, '', t('esg.tolTip')),
       tile('esg.b.hMissing', t('esg.b.hMissing'), `<span class="ovknum">${bl.filter(b => b.st === 'missing').length}</span>`, t('esg.b.hMissingCap'))];
-    const ncCard = (T, k) => card(T, '', val({ v: null, why: t(k), whyShow: true }));
-    if(nc('bills')) return pageWrap('esg-bills', [], `<div class="esgcols"><div class="esgmain">${ncCard(t('esg.b.tableT'), 'esg.why.notConfBills')}${wasteCard()}</div></div>`);
-    return pageWrap('esg-bills', heroes, `<div class="esgcols"><div class="esgmain">${card(t('esg.b.tableT'), t('esg.b.tableCap'), table)}${wasteCard()}</div><div class="esgside">${ingest}</div></div>`);
+    if(nc('bills')) return pageWrap('esg-bills', [], `<div class="esgcols"><div class="esgmain">${configuredCard('esg.b.tableT', t('esg.b.tableT'), '', val({ v: null, why: t('esg.why.notConfBills'), whyShow: true }))}${wasteCard()}</div></div>`);
+    return pageWrap('esg-bills', heroes, `<div class="esgcols"><div class="esgmain">${configuredCard('esg.b.tableT', t('esg.b.tableT'), t('esg.b.tableCap'), table)}${wasteCard()}</div><div class="esgside">${ingest}</div></div>`);
   }
   /* D176 B6: operational waste, a monthly manual entry with an optional hauler report */
   function wasteCard(){
-    if(nc('waste')) return card(t('esg.w.T'), '', val({ v: null, why: t('esg.why.notConfWaste'), whyShow: true }), 'esgwaste');
+    if(nc('waste')) return configuredCard('esg.w.T', t('esg.w.T'), '', val({ v: null, why: t('esg.why.notConfWaste'), whyShow: true }), 'esgwaste');
     const wl = wasteList().slice(-6).reverse(), canEdit = !isPartner();
     const rows = wl.map(w => `<tr><th scope="row">${esc(monthLbl(w.o))}</th><td>${val({ v: w.totalKg, dp: 0, unit: 'kg' })}</td><td>${val({ v: w.divertedKg, dp: 0, unit: 'kg' })}</td>
         <td data-tip="${esc(t('esg.pctBasis.ratio'))}">${w.totalKg ? `<span class="tMonoS">${esc(fmt(w.divertedKg / w.totalKg * 100, 1))}%</span>` : esc(t('emptyDash'))}</td></tr>`).join('');
     const opts = [-1, -2, -3].map(o => `<option value="${o}">${esc(monthLbl(o))}</option>`).join('');
-    return card(t('esg.w.T'), t('esg.w.cap'), `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.w.month'))}</th><th scope="col">${esc(t('esg.w.total'))}</th><th scope="col">${esc(t('esg.w.div'))}</th><th scope="col">${esc(t('esg.w.rate'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    return configuredCard('esg.w.T', t('esg.w.T'), t('esg.w.cap'), `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.w.month'))}</th><th scope="col">${esc(t('esg.w.total'))}</th><th scope="col">${esc(t('esg.w.div'))}</th><th scope="col">${esc(t('esg.w.rate'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="tCap">${esc(t('esg.w.manual'))}</p>
       ${canEdit ? `<div class="esgwform"><label class="rpfld"><span class="tCap">${esc(t('esg.w.month'))}</span><select class="rpf esgwm" aria-label="${esc(t('esg.w.month'))}">${opts}</select></label>
         <label class="rpfld"><span class="tCap">${esc(t('esg.w.total'))}</span><input type="number" min="0" step="1" class="dgfin esgwt" aria-label="${esc(t('esg.w.total'))}"></label>
@@ -782,7 +782,7 @@ window.EKO_ESG = (function(){
     const bl = B.src === 'pack' ? (B.std ? t('esg.ieq.fromPackStd', { s: B.std }) : t('esg.ieq.fromPack')) : t('esg.ieq.ekoDefault');
     const typeRows = spaceTypes().map(ty => { const b = bandFor(ty), o = occFor(ty);
       return `<tr><th scope="row">${esc(t('esg.sp.' + ty))}</th><td class="tCap">${esc(b ? (b.src === 'pack' ? t('esg.ieq.srcPack') : t('esg.ieq.srcDefault')) : t('esg.ieq.notAssessedShort'))}</td><td class="tCap">${esc(b ? o.s : t('emptyDash'))}</td></tr>`; }).join('');
-    const bandsCard = card(t('esg.ieq.bandsT'), bsrc, `<dl class="esgdl"><dt>${esc(t('esg.ieq.bTemp'))}</dt><dd class="tMonoS" data-tip="${esc(t('esg.bandTip'))}">${esc(fmt(B.v.tempC[0], 1) + ' ' + t('esg.to') + ' ' + fmt(B.v.tempC[1], 1) + ' °C')}</dd>
+    const bandsCard = configuredCard('esg.ieq.bandsT', t('esg.ieq.bandsT'), bsrc, `<dl class="esgdl"><dt>${esc(t('esg.ieq.bTemp'))}</dt><dd class="tMonoS" data-tip="${esc(t('esg.bandTip'))}">${esc(fmt(B.v.tempC[0], 1) + ' ' + t('esg.to') + ' ' + fmt(B.v.tempC[1], 1) + ' °C')}</dd>
       <dt>${esc(t('esg.ieq.bRh'))}</dt><dd class="tMonoS" data-tip="${esc(t('esg.bandTip'))}">${esc(fmt(B.v.rhPct[0]) + ' ' + t('esg.to') + ' ' + fmt(B.v.rhPct[1]) + ' %')}</dd>
       <dt>${esc(t('esg.ieq.bCo2'))}</dt><dd class="tMonoS">${esc(t('esg.ieq.atMost', { v: fmt(B.v.co2Ppm), u: 'ppm' }))}</dd>
       <dt>${esc(t('esg.ieq.bPm'))}</dt><dd class="tMonoS">${esc(t('esg.ieq.atMost', { v: fmt(B.v.pm25), u: 'µg/m³' }))}</dd></dl>
@@ -790,9 +790,9 @@ window.EKO_ESG = (function(){
       <div class="esgtblwrap"><table class="esgtbl esgtypes"><thead><tr><th scope="col">${esc(t('esg.ieq.type'))}</th><th scope="col">${esc(t('esg.ieq.bandCol'))}</th><th scope="col">${esc(t('esg.ieq.occCol'))}</th></tr></thead><tbody>${typeRows}</tbody></table></div>`);
     const oa = (ieq.oa || []).map(o => `<tr><th scope="row">${esc(o.ahu)}</th><td>${val({ v: o.measuredLs, dp: 0, unit: 'L/s', why: t('esg.why.noOa') })}</td><td>${val({ v: o.requiredLs, dp: 0, unit: 'L/s', why: t('esg.why.noReq') })}${o.requiredSrc ? ` <span class="tCap">${esc(t('esg.ieq.req.' + o.requiredSrc))}</span>` : ''}</td>
         <td data-tip="${esc(t('esg.pctBasis.oa'))}">${o.measuredLs != null && o.requiredLs ? `<span class="tMonoS">${esc(fmt(o.measuredLs / o.requiredLs * 100, 0))}%</span>` : esc(t('emptyDash'))}</td></tr>`).join('');
-    const oaCard = card(t('esg.ieq.oaT'), t('esg.ieq.oaCap'), `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.ieq.ahu'))}</th><th scope="col">${esc(t('esg.ieq.meas'))}</th><th scope="col">${esc(t('esg.ieq.reqd'))}</th><th scope="col">${esc(t('esg.ieq.ratio'))}</th></tr></thead><tbody>${oa}</tbody></table></div>`);
+    const oaCard = configuredCard('esg.ieq.oaT', t('esg.ieq.oaT'), t('esg.ieq.oaCap'), `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.ieq.ahu'))}</th><th scope="col">${esc(t('esg.ieq.meas'))}</th><th scope="col">${esc(t('esg.ieq.reqd'))}</th><th scope="col">${esc(t('esg.ieq.ratio'))}</th></tr></thead><tbody>${oa}</tbody></table></div>`);
     const head = `<div class="row gap8 esgper"><span class="tCap">${esc(t('esg.period'))}</span><span class="segbox row" role="group" aria-label="${esc(t('esg.period'))}">${seg}</span><span class="grow"></span><span class="tCap">${esc(t('esg.ieq.liveNote'))}</span><button class="statlink" data-act="esgSpaces" data-v="">${esc(t('esg.ieq.openSpaces'))}</button></div>`;
-    return pageWrap('esg-ieq', [], head + card(t('esg.ieq.tableT'), t('esg.ieq.tableCap'), table) + `<div class="esggrid2">${oaCard}${bandsCard}</div>`);
+    return pageWrap('esg-ieq', [], head + configuredCard('esg.ieq.tableT', t('esg.ieq.tableT'), t('esg.ieq.tableCap'), table) + `<div class="esggrid2">${oaCard}${bandsCard}</div>`);
   }
 
   /* 5. REPORTING — packs prepared from live data; a person submits them */
@@ -806,12 +806,12 @@ window.EKO_ESG = (function(){
           : `<td data-tip="${esc(t('esg.pctBasis.ready', { n: rd ? rd.n : 0, of: rd ? rd.of : 0 }))}">${rd ? `<span class="tMonoS">${esc(fmt(rd.pct, 0))}%</span>` : esc(t('emptyDash'))}</td>`}
         <td>${esc(t('esg.v.' + v.status))}${v.status !== 'notReviewed' && v.role ? `<span class="tCap esgvby">${esc(t('esg.v.by', { role: E.person(v.role), d: isoLbl(v.date) }))}</span>` : ''}</td>
         <td>${s ? `<span class="tMonoS">${esc(isoLbl(s.date))}</span><span class="tCap esgvby">${esc(whoOf(s))}</span>` : esc(t('emptyDash'))}</td></tr>`; }).join('');
-    const calCard = card(t('esg.r.calT'), t('esg.r.calCap'), cal.length ? `<div class="esgtblwrap"><table class="esgtbl esgcal"><thead><tr><th scope="col">${esc(t('esg.r.fw'))}</th><th scope="col">${esc(t('esg.r.period'))}</th><th scope="col">${esc(t('esg.r.due'))}</th><th scope="col">${esc(t('esg.r.left'))}</th><th scope="col">${esc(t('esg.r.ready'))}</th><th scope="col">${esc(t('esg.r.revCol'))}</th><th scope="col">${esc(t('esg.r.sub'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    const calCard = configuredCard('esg.r.calT', t('esg.r.calT'), t('esg.r.calCap'), cal.length ? `<div class="esgtblwrap"><table class="esgtbl esgcal"><thead><tr><th scope="col">${esc(t('esg.r.fw'))}</th><th scope="col">${esc(t('esg.r.period'))}</th><th scope="col">${esc(t('esg.r.due'))}</th><th scope="col">${esc(t('esg.r.left'))}</th><th scope="col">${esc(t('esg.r.ready'))}</th><th scope="col">${esc(t('esg.r.revCol'))}</th><th scope="col">${esc(t('esg.r.sub'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="tCap">${esc(t('esg.r.standIn'))}</p>` : `<p class="alempty">${esc(t('esg.r.noCal'))}</p>`);
     let builder = '';
     if(sel){
       const ev = evidence(sel), prep = (sub.prepared || {})[sel], s = submitted(sel), g = grid(), tb = tariff();
-      builder = card(t('esg.r.packT', { fw: t('esg.fw.' + sel) }), t('esg.r.packCap'), `<ul class="esgev">${ev.map(x => `<li data-present="${x.present ? 1 : 0}">
+      builder = configuredCard('esg.r.packT', t('esg.r.packT', { fw: t('esg.fw.' + sel) }), t('esg.r.packCap'), `<ul class="esgev">${ev.map(x => `<li data-present="${x.present ? 1 : 0}">
           <span class="esgpill" data-st="${x.present ? 'on' : 'nobase'}"><span class="esgdot" aria-hidden="true"></span>${esc(t(x.present ? 'esg.r.present' : 'esg.r.missing'))}</span>
           <span class="grow">${esc(t('esg.ev.' + x.id.replace('doc:', 'doc.')))}</span>
           ${x.present && !x.doc ? `<span class="tCap esgtrace">${esc(t('esg.r.trace', { s: (x.sources || []).join(', ') || t('emptyDash'), p: x.period, f: x.factor || t('esg.r.na'), tv: x.tariff || t('esg.r.na') }))}</span>` : ''}
@@ -825,14 +825,14 @@ window.EKO_ESG = (function(){
         ${(() => { const rv = reviewOf(sel); return rv ? `<p class="tCap">${esc(t('esg.so.signedBy', { role: rv.status === 'verified' ? t('esg.so.verRole') : roleLbl(rv.rec.role), d: isoLbl(rv.date) }))}</p>` : ''; })()}
         <p class="tCap">${esc(prep ? t('esg.r.prepared', { d: isoLbl(prep.date), by: prep.byRole ? t('esg.r.byRole', { r: lc(whoOf(prep)) }) : E.person(prep.by || '') }) : t('esg.r.notPrepared'))} · ${esc(t('esg.r.noSend'))}</p>`);
     }
-    const slot = card(t('esg.r.aiT'), '', `<p class="tCap">${esc(t('esg.r.aiSlot'))}</p>`, 'esgslot');
+    const slot = configuredCard('esg.r.aiT', t('esg.r.aiT'), '', `<p class="tCap">${esc(t('esg.r.aiSlot'))}</p>`, 'esgslot');
     const next = cal.filter(c => !submitted(c.fw)).map(c => daysLeft(c.due)).filter(d => d != null && d >= 0).sort((a, b) => a - b)[0];
     const heroes = [
       tile('esg.r.hNext', t('esg.r.hNext'), `<span class="ovknum">${next == null ? esc(t('emptyDash')) : next}</span><span class="ovkunit">${next == null ? '' : esc(t('esg.r.days'))}</span>`, t('esg.r.hNextCap'), next != null && next <= 14 ? `<span class="pwchip" data-tone="warn">${esc(t('esg.r.within14'))}</span>` : ''),
       tile('esg.r.hRev', t('esg.r.hRev'), `<span class="ovknum">${cal.filter(c => ['reviewed', 'verified'].includes(verification(c.fw).status)).length}</span>`, t('esg.r.hRevCap', { n: cal.length, v: cal.filter(c => verification(c.fw).status === 'verified').length })),
       tile('esg.r.hSub', t('esg.r.hSub'), `<span class="ovknum">${cal.filter(c => submitted(c.fw)).length}</span>`, t('esg.r.hSubCap'))];
     const cr = creditsAtRisk();   /* B7 */
-    const credits = card(t('esg.c.T'), t('esg.c.cap'), cr == null ? `<p class="alempty">${esc(t('esg.c.noMap'))}</p>` : !cr.length ? `<p class="alempty">${esc(t('esg.c.none'))}</p>`
+    const credits = configuredCard('esg.c.T', t('esg.c.T'), t('esg.c.cap'), cr == null ? `<p class="alempty">${esc(t('esg.c.noMap'))}</p>` : !cr.length ? `<p class="alempty">${esc(t('esg.c.none'))}</p>`
       : `<div class="esgtblwrap"><table class="esgtbl"><thead><tr><th scope="col">${esc(t('esg.c.credit'))}</th><th scope="col">${esc(t('esg.r.fw'))}</th><th scope="col">${esc(t('esg.c.why'))}</th></tr></thead>
         <tbody>${cr.map(c => `<tr><th scope="row"><span class="esgkn">${esc(L(c.nameEn, c.nameAr))}</span><span class="tCap">${esc(c.id)}</span></th><td>${esc(t('esg.fw.' + c.fw))}</td><td>${c.reasons.map(x => `<span class="esgwhy3">${esc(x)}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>
         <p class="tCap">${esc(t('esg.c.standIn'))}</p>`);

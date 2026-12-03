@@ -1,7 +1,8 @@
 import type { ProjectApiSettings } from '@/types'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { DashboardModuleId } from './contracts'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES, type DashboardKpiAvailability } from './catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, type DashboardKpiAvailability } from './catalog'
+import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
 
 export const DASHBOARD_TEMPLATES = {
   neutral: 'Custom',
@@ -68,18 +69,24 @@ function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
 const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
-const kpiIds = new Set(DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)))
+// KPI cards and widgets share the display overrides stored in project layouts and presets.
+const kpiIds = new Set([
+  ...DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)),
+  ...DASHBOARD_WIDGETS.flatMap(group => group.widgets.map(widget => widget.id)),
+])
 
 export function dashboardKpiGroups(
   module: DashboardModuleId,
   setup: Pick<DashboardSetup, 'template' | 'mode'> & { adnoc: boolean },
+  fullCatalog = setup.template === 'neutral',
 ) {
-  const fullCatalog = setup.template === 'neutral'
   const profile = setup.adnoc ? 'adnoc'
     : setup.template === 'medical' ? (setup.mode === 'live' ? 'medicalLive' : 'medicalDemo')
     : 'standard'
   const available = ({ profiles, mode }: DashboardKpiAvailability) =>
     (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
+  const availableCard = (card: DashboardKpiAvailability & { optInLive?: boolean }) =>
+    available(card) && (!card.optInLive || setup.mode === 'live' || profile === 'medicalDemo')
   const profileLabels = { standard: `${DASHBOARD_TEMPLATES.neutral} or Marsa`, adnoc: 'ADNOC', medicalLive: 'Medical Live', medicalDemo: 'Medical Demo' }
   const requirement = (item: DashboardKpiAvailability) => {
     if (!fullCatalog || available(item)) return undefined
@@ -93,8 +100,13 @@ export function dashboardKpiGroups(
       ...group,
       availability: requirement(group),
       cards: group.cards
-        .filter(card => fullCatalog || available(card))
-        .map(card => ({ ...card, availability: requirement(card) ?? card.availability })),
+        .filter(card => fullCatalog || availableCard(card))
+        .map(card => ({
+          ...card,
+          supported: available(group) && availableCard(card),
+          availability: requirement(card) ?? (card.optInLive && (!available(group) || !availableCard(card))
+            ? 'Available in Medical Demo and Live projects with Energy Waste.' : card.availability),
+        })),
     }))
     .filter(group => group.cards.length > 0)
 }
@@ -158,7 +170,7 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     }
   }
   if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
-  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI choices.'
+  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI and widget choices.'
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
   if (setup.startModule && !canOpenFirst(setup.startModule, modules)) {
@@ -203,6 +215,10 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   const startModule = setup.startModule && canOpenFirst(setup.startModule, modules) ? setup.startModule : 'overview'
   const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
   const hiddenKpis = [...kpiIds].filter(id => setup.kpis?.[id] === false)
+  const adnoc = adnocDashboard(settings)
+  const liveEnergyWasteKpis = setup.mode === 'live' && !adnoc && modules.includes('energy')
+    ? OPTIONAL_ENERGY_WASTE_KPIS.filter(card => setup.kpis?.[card.id] === true)
+    : []
   const bindings: DashboardSetup['bindings'] = {}
   for (const id of Object.keys(DASHBOARD_INPUTS) as DashboardInputId[]) {
     const key = setup.bindings?.[id]
@@ -215,12 +231,13 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     subpages,
     startModule,
     startSubpage,
-    adnoc: adnocDashboard(settings),
+    adnoc,
     pageNames: resolveNames(setup.pageNames, pageIds),
     pageOrder: resolveOrder(setup.pageOrder, pageIds),
     kpiNames: resolveNames(setup.kpiNames, kpiIds),
     kpiOrder: resolveOrder(setup.kpiOrder, kpiIds),
     hiddenKpis,
+    liveEnergyWasteKpis,
     bindings,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),
   }

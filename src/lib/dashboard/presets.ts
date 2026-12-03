@@ -28,34 +28,37 @@ async function updatePresets(edit: (presets: DashboardPreset[]) => DashboardPres
   return updated
 }
 
-export async function saveDashboardPreset(name: string, settings: ProjectApiSettings) {
-  const trimmed = name.trim()
-  if (!trimmed || trimmed.length > DASHBOARD_NAME_LENGTH) {
-    throw new Error(`Enter a preset name up to ${DASHBOARD_NAME_LENGTH} characters.`)
-  }
-
+function presetLayout(settings: ProjectApiSettings): PresetLayout {
   const setup = settings.dashboard
   const resolved = resolveDashboardSetup(settings)
   if (!setup || !resolved) throw new Error('Choose a dashboard template before saving a preset.')
   const problem = dashboardSetupProblem(settings)
   if (problem) throw new Error(problem)
 
+  return {
+    version: 1,
+    template: resolved.template,
+    modules: setup.modules,
+    subpages: setup.subpages,
+    kpis: setup.kpis,
+    pageNames: resolved.pageNames,
+    pageOrder: resolved.pageOrder,
+    kpiNames: resolved.kpiNames,
+    kpiOrder: resolved.kpiOrder,
+    startModule: resolved.startModule,
+    startSubpage: resolved.startSubpage,
+  }
+}
+
+export async function saveDashboardPreset(name: string, settings: ProjectApiSettings) {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > DASHBOARD_NAME_LENGTH) {
+    throw new Error(`Enter a preset name up to ${DASHBOARD_NAME_LENGTH} characters.`)
+  }
   const preset: DashboardPreset = {
     id: crypto.getRandomValues(new Uint32Array(4)).join('-'),
     name: trimmed,
-    layout: {
-      version: 1,
-      template: resolved.template,
-      modules: setup.modules,
-      subpages: setup.subpages,
-      kpis: setup.kpis,
-      pageNames: resolved.pageNames,
-      pageOrder: resolved.pageOrder,
-      kpiNames: resolved.kpiNames,
-      kpiOrder: resolved.kpiOrder,
-      startModule: resolved.startModule,
-      startSubpage: resolved.startSubpage,
-    },
+    layout: presetLayout(settings),
   }
 
   const presets = await updatePresets(stored => {
@@ -65,6 +68,14 @@ export async function saveDashboardPreset(name: string, settings: ProjectApiSett
     return [...stored, preset]
   })
   return { preset, presets }
+}
+
+export function updateDashboardPreset(id: string, settings: ProjectApiSettings) {
+  const layout = presetLayout(settings)
+  return updatePresets(stored => {
+    if (!stored.some(preset => preset.id === id)) throw new Error('The selected preset is no longer in this browser’s library.')
+    return stored.map(preset => preset.id === id ? { ...preset, layout } : preset)
+  })
 }
 
 export function deleteDashboardPreset(id: string) {

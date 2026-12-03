@@ -121,7 +121,7 @@ window.EKO_SECW = (function(){
         <span class="swst" data-st="${e.state}">${esc(t('sw.st.' + e.state))}</span></span>
       <span class="tMonoS secevage">${esc(E.fmtAge(e.ageMin / 60))}</span></button>`;
     const body = ev.length ? `<div class="secevs">${ev.map(row).join('')}</div>` : `<p class="alempty">${esc(t(f ? 'sw.noneFiltered' : 'sec.ev.none'))}</p>`;
-    return C().modShell(E, t('sec.evT'), '', '', `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(t('sec.evRanked'))}</span>
+    return C().modShell(E, t('sec.evT'), '', '', `<div class="alcard"${C().kpiAttrs('widget.security.events')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(t('sec.evRanked'))}</span>
         <span class="alcardm">${esc(f ? t('sw.filtered', { k: t('sw.sys.' + f) }) : t('sec.evMeta', { n: ev.length }))}</span>${f ? `<button class="statlink" data-act="secFilter" data-v="">${esc(t('sw.clear'))}</button>` : ''}</div>${body}
         <div class="alfoot">${esc(t('sw.listFoot'))}</div></div>`);
   }

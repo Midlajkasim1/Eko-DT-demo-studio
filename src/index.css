@@ -3845,6 +3845,65 @@ details > summary.fpm-gh { cursor: pointer; }
   margin: 8px 0;
 }
 
+.ds-kpi-tools {
+  margin: 8px 0;
+}
+
+.ds-setup-search input {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.ds-setup-search-results {
+  max-height: 172px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.ds-setup-search-results button {
+  width: 100%;
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-setup-search-results button:hover,
+.ds-setup-search-results button:focus-visible {
+  color: var(--accent);
+}
+
+.ds-setup-search-results small {
+  color: var(--text-secondary);
+}
+
+.ds-setup-search-results p {
+  margin: 8px 10px;
+}
+
+.ds-setup [data-search-match] {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 5px;
+}
+
+.ds-setup-map {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 5px 4px;
+}
+
 .ds-setup-kpis {
   margin: 12px 0 0;
   padding: 0;

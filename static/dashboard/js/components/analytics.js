@@ -14,12 +14,14 @@ window.EKO_A = (function(){
   /* Widget chrome the full-mode pages share (D132b): the ONE control cluster — sparkle · expand · drag — fixed top-right (widgets.js ctl). */
   const chrome = (E, label, cap) => C().ctl(E, label, cap);
   const tileCtl = (E, label, cap) => C().ctl(E, label, cap);
-  const widget = (E, title, cap, inner, foot, extraHead) =>
-    `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(title)}</span>
+  const widget = (E, title, cap, inner, foot, extraHead, id) =>
+    `<article class="pwwidget"${C().kpiAttrs(id)}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>
         ${cap?`<span class="alcardm">${esc(cap)}</span>`:''}${extraHead||''}${chrome(E, title, cap)}</div>
       ${inner}
       ${foot?`<span class="ovkcap">${esc(foot)}</span>`:''}</article>`;
+  const configuredWidget = (E, id, title, cap, inner, foot, extraHead) =>
+    widget(E, title, cap, inner, foot, extraHead, 'widget.' + id);
   const heroTile = (E, lbl, v, u, cap, chip, chipTone, id) =>
     `<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
         ${chip?`<span class="pwchip" data-tone="${chipTone||'warn'}">${esc(chip)}</span>`:''}${tileCtl(E, lbl, cap)}</div>
@@ -165,7 +167,7 @@ window.EKO_A = (function(){
     const back = cur ? `<button class="iconbtn icon26 dirx tipU" data-act="goPage" data-page="systems"
       data-tip="${esc(E.t('backToMod',{m:E.t('modSystems')}))}" aria-label="${esc(E.t('backToMod',{m:E.t('modSystems')}))}">${icon('chevL',13,2)}</button>` : '';
     return C().modShell(E, title, back, '',
-      `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
+      `<div class="alcard"${C().kpiAttrs('widget.systems.alarms')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(meta)}</span></div>
         <div class="allist">${alarmRows(E, alarms)}</div></div>${cur?'':tabs}`);
   }
@@ -234,7 +236,7 @@ window.EKO_A = (function(){
           E.t('avgLbl',{v:fmt(c.avg,1)})));
       }
     });
-    widgets.push(widget(E, E.t('activeAlarms'),
+    widgets.push(configuredWidget(E, 'systems.alarms', E.t('activeAlarms'),
       E.t('nActiveSys',{n:alarms.length,sys:ar?g.labelAr:g.labelEn}),
       alarms.length ? `<div class="allist">${alarmRows(E, alarms)}</div>`
                     : `<p class="alempty">${esc(E.t('allClearShort'))}</p>`));
@@ -272,7 +274,7 @@ window.EKO_A = (function(){
         <span class="tMonoS">${fmt(r.whm2, 1)} Wh/m²</span>
         <span class="benchnote" data-out="${r.out}">${esc(ar?r.noteAr:r.noteEn)}</span></div>`;
     }).join('');
-    return page(E, heroes, widget(E, E.t('benchBySys'), E.t('benchBySysCap'),
+    return page(E, heroes, configuredWidget(E, 'benchBySys', E.t('benchBySys'), E.t('benchBySysCap'),
       `<div class="col gap6">${rows}</div>`, E.t('benchFoot')), 'bench');
   }
 
@@ -585,8 +587,8 @@ window.EKO_A = (function(){
     const evWin = evidenceWindow(evFull, E);
     const evSeries = evidenceSlice(evFull, evWin.from, evWin.to);
     const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
-    const evidence = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('anomEvidence'))}</span>${chrome2}
+    const evidence = `<article class="pwwidget"${C().kpiAttrs('widget.anomEvidence')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomEvidence'))}</span>${chrome2}
         <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
       <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
@@ -622,8 +624,8 @@ window.EKO_A = (function(){
     const todBase = selectedBaseline(E, pmuSel);
     const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, todMeters, todKeys, todPrev, todBase);
     const todRows = todLive.any ? todLive.rows : (d.todParts || TOD_PARTS);
-    const tod = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('anomTod'))}</span>
+    const tod = `<article class="pwwidget"${C().kpiAttrs('widget.anomTod')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomTod'))}</span>
         <span class="todate39 tMonoS">${esc(range)}</span>
         <span class="alcardm msA">${esc(todBase != null ? E.t('anomTodCapBase') : (todLive.any ? E.t('anomTodCapLive') : E.t('anomTodCap')))}</span>${chrome2}</div>
       ${todRows[0] && todRows[0].slots && todRows[0].slots.length ? `<div class="todsheet">
@@ -646,8 +648,8 @@ window.EKO_A = (function(){
       ${todBase != null
         ? `<div class="todleg">${[['low','anomTodLegLow'],['ok','anomTodLegOk'],['high','anomTodLegHigh']].map(([b,k]) => `<span><i data-band="${b}"></i>${esc(E.t(k))}</span>`).join('')}</div>`
         : `<span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span>`}</article>`;
-    const rail = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('anomPmuT'))}</span>
+    const rail = `<article class="pwwidget"${C().kpiAttrs('widget.anomPmuT')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomPmuT'))}</span>
         <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>
       <div class="pmurows">
         <table class="pmutable39" aria-label="${esc(E.t('anomPmuT'))}">
@@ -707,7 +709,7 @@ window.EKO_A = (function(){
         <span class="fcband" style="height:${((x[3]-x[2])/maxV*100).toFixed(1)}%;bottom:${(x[2]/maxV*100).toFixed(1)}%"></span>
         <span class="fcmed" style="bottom:${(x[1]/maxV*100).toFixed(1)}%"></span></div>
       <span class="tMonoS cT3">${esc(ar?d.daysAr[di]:x[0])}</span></div>`).join('');
-    return page(E, heroes, widget(E, E.t('fcstNext7'), '',
+    return page(E, heroes, configuredWidget(E, 'fcstNext7', E.t('fcstNext7'), '',
       `<div class="fcchart">${cols}</div>`, E.t('fcstFoot')), 'fcst');
   }
 
@@ -722,8 +724,8 @@ window.EKO_A = (function(){
         <span class="uatitle">${esc(ar?i.tAr:i.tEn)}</span><span class="uaage">${esc(E.ph(i.age))}</span></div>
       <div class="uarow2"><span class="uadot" data-sev="${i.sev}"></span><span>${esc(ar?i.locAr:i.locEn)}</span></div>
       <p class="uanote">${esc(ar?i.noteAr:i.noteEn)}</p></div>`).join('');
-    return `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t(titleKey))}</span>
+    return `<article class="pwwidget"${C().kpiAttrs('widget.' + titleKey)}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(titleKey))}</span>
         <span class="alcardm msA">${esc(E.t('pgAlarmsCap',{n:list.length}))}</span>${chrome(E, E.t(titleKey), E.t('pgAlarmsCap',{n:list.length}))}</div>
       <div class="col grow jcSB">${rows}</div>
       <span class="ovkcap">${esc(E.t(footKey))}</span></article>`;
@@ -793,8 +795,8 @@ window.EKO_A = (function(){
       : E.t('wtDailyCapToday',{t:todayTo});
     const seg = (k,v)=>`<button class="seg" data-on="${tr===v}" data-act="wtTrendRange" data-v="${v}">${esc(E.t(k))}</button>`;
     const segs = `<span class="row segbox msA">${seg('rangeHourly','hourly')}${seg('rangeToday','today')}${seg('rangeWeekly','weekly')}${seg('rangeMonthly','monthly')}</span>`;
-    const daily = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('wtDaily'))}</span>
+    const daily = `<article class="pwwidget"${C().kpiAttrs('widget.wtDaily')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('wtDaily'))}</span>
         <span class="alcardm">${esc(wtCap)}</span>${segs}${chrome(E, E.t('wtDaily'), wtCap)}</div>
       <div class="ch39 mh150"><div class="chy39">${scale.ticks(3).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
@@ -869,8 +871,8 @@ window.EKO_A = (function(){
       : E.t('gasDailySub');
 
     const src = ar ? d.sourceAr : d.sourceEn;
-    const daily = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('gasDailyT'))}</span>
+    const daily = `<article class="pwwidget"${C().kpiAttrs('widget.gasDailyT')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('gasDailyT'))}</span>
         <span class="alcardm">${esc(gsCap)}</span>${segs}${chrome(E, E.t('gasDailyT'), gsCap)}</div>
       <div class="ch39 mh250"><div class="chy39">${scale.ticks(5).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
@@ -886,7 +888,7 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t('gasFoot',{m:d.meterEn ? d.meterEn.split(' ')[0] : '--', s:src || '--'}))}</span></article>`;
 
     const dl = (k,v) => `<div class="aprow"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
-    const basis = widget(E, E.t('gasBasis'), '',
+    const basis = configuredWidget(E, 'gasBasis', E.t('gasBasis'), '',
       dl(E.t('gasMeterLbl'), esc((ar?(d.meterAr||d.meterEn):d.meterEn) || '--'))
       + dl(E.t('gasSourceLbl'), esc(src || '--'))
       + dl(E.t('gasTariffLbl'), d.tariffAedM3 == null ? '--' : esc(E.t('gasTariffV',{v:fmt(d.tariffAedM3,1)}))),
@@ -1299,17 +1301,17 @@ window.EKO_A = (function(){
       `<div class="hmwrap"><div class="row gap8">
         <span class="row gap2">${modeBar}</span>
         ${floorBar}</div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
+      <div class="alcard"${C().kpiAttrs('widget.heat.ranking')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
         ${listSwitch}<span class="alcardm">${esc(cap)}</span></div>
         <div class="col${roomsOn ? ' hmrooms' : ''}">${roomsOn ? roomRows : rankRows}</div>
         ${roomsOn ? '' : `<div class="alfoot">${esc(E.t('hmRankFoot'))}</div>`}</div>
       <div class="hmtgl"><span class="grow">${esc(mode==='temp'?E.t('hmOutlineAbove'):E.t('hmOutlineBeyond'))} <span class="cT3">${esc(unit)}</span></span>
         <button class="seg" data-on="${s.hmOutline}" data-act="hmOutline">${esc(s.hmOutline?E.t('onW'):E.t('offW'))}</button></div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('hmLayers'))}</span></div>
+      <div class="alcard"${C().kpiAttrs('widget.heat.layers')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('hmLayers'))}</span></div>
         ${tglRow(E.t('hmSensors'),'sensors',s.hmLayers.sensors)}
         ${tglRow(E.t('hmLabels'),'labels',s.hmLayers.labels)}
         ${tglRow(E.t('hmValues'),'values',s.hmLayers.values)}</div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('hmSelected'))}</span></div>${selBody}</div>
+      <div class="alcard"${C().kpiAttrs('widget.heat.details')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('hmSelected'))}</span></div>${selBody}</div>
       <div class="alfoot">${esc(foot)}</div></div>`);
   }
 
@@ -1440,5 +1442,5 @@ window.EKO_A = (function(){
 
   return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
-           heatPanel, heatOverlay, fillHeatRooms, widget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
+           heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

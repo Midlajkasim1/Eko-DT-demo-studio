@@ -621,6 +621,7 @@
     showConfiguredMeters();
     var m = site.metrics;
     var el = site.energyLanding;
+    var optionalWasteKpis = window.INJECTED_PROJECT_CONFIG?.dashboard?.liveEnergyWasteKpis || [];
     var riskMonthKwh = readingKwh(p, 'waste_risk_month_energy') ?? readingKwh(p, 'current_month');
     var changed = false;
     var restoreSample = sampleFill ? holdSample(site, p) : null;
@@ -796,6 +797,14 @@
           pf: ['power_factor', 'kpi_power_factor', 'energy_loss_pf', 'cost_impact_pf'],
           imbalance: ['load_imbalance', 'kpi_load_imbalance', 'energy_loss_imbalance', 'cost_impact_imbalance']
         };
+        var optionalReadings = el.liveWasteReadings || (el.liveWasteReadings = {});
+        Object.keys(optionalReadings).forEach(function (key) {
+          if (!optionalWasteKpis.some(function (card) { return card.key === key; })) delete optionalReadings[key];
+        });
+        optionalWasteKpis.forEach(function (card) {
+          kpiSources[card.key] = card.points;
+          if (!optionalReadings[card.key]) optionalReadings[card.key] = { key: card.key, unit: card.unit };
+        });
         function replaceKpi(obj, key, value) {
           if (obj[key] === value) return;
           obj[key] = value;
@@ -806,11 +815,12 @@
           if ((!realMode || sampleFill) && !mapsKey(p, source)) return;
           replaceKpi(obj, key, value);
         }
-        el.kpis.forEach(function (k) {
+        el.kpis.concat(Object.values(optionalReadings)).forEach(function (k) {
           var src = kpiSources[k.key];
           if (!src) return;
           var value = asNum(p[src[0]]), status = kpiStatus(p[src[1]]);
           liveKpi(src[0], k, 'gaugeVal', k.key === 'pf' ? value : trunc1(value));
+          if (k.unit) liveKpi(src[0], k, 'liveUnit', p.units?.[src[0]] || null);
           liveKpi(src[1], k, 'stateEn', status.en);
           liveKpi(src[1], k, 'stateAr', status.ar);
           liveKpi(src[1], k, 'tone', status.tone);
@@ -821,7 +831,9 @@
         el.kpis.forEach(function (k) {
           if (k.wasteKwh != null && isFinite(k.wasteKwh)) { wasteSum += k.wasteKwh; wasteN++; }
         });
-        replaceKpi(el, 'wasteTotalKwh', readingKwh(p, 'total_waste_energy') ?? (wasteN ? wasteSum : null));
+        var mappedTotal = readingKwh(p, 'total_waste_energy');
+        replaceKpi(el, 'wasteMappedTotalKwh', mappedTotal);
+        replaceKpi(el, 'wasteTotalKwh', mappedTotal ?? (wasteN ? wasteSum : null));
         liveKpi('total_waste_cost', el, 'wasteTotalAed', asNum(p.total_waste_cost));
       }
     }
@@ -1820,7 +1832,7 @@
       replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
     }
     if (el && el.kpis && ((realMode && !sampleFill) || riskMonthKwh != null)) {
-      el.kpis.forEach(function (k) {
+      el.kpis.concat(Object.values(el.liveWasteReadings || {})).forEach(function (k) {
         var share = riskMonthKwh && k.wasteKwh != null ? k.wasteKwh / Math.abs(riskMonthKwh) * 100 : null;
         replaceReading(k, 'sharePct', share);
       });

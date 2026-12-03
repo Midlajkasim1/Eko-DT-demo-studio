@@ -776,6 +776,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   // What each Data Mapping editor last reported (undefined value = not set). `revs` remounts an
   // editor when its content is replaced from outside: opening a project, a preset or Clear.
   const [mappings, setMappings] = useState<MappingStates>(() => mappingStatesFrom({}))
+  const [kpiMapping, setKpiMapping] = useState<{ name: string; keys: readonly string[] } | null>(null)
   // remounts the Power boards editor when its content is replaced (opening a project, Clear)
   const [boardsRev, setBoardsRev] = useState(0)
   const [metersRev, setMetersRev] = useState(0)
@@ -861,6 +862,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       return
     }
     const savedSettings = currentProject.apiSettings || {}
+    setKpiMapping(null)
     setMappings(mappingStatesFrom(savedSettings))
     setRevs(prev => Object.fromEntries(MAPPING_FIELDS.map(f => [f, prev[f] + 1])) as typeof prev)
     setBoardsRev(r => r + 1)
@@ -982,6 +984,11 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setCsvNotice(`${r.applied} ${r.applied === 1 ? 'mapping' : 'mappings'} imported from ${file.name}.${missing} Save Settings to keep them.`)
   }
 
+  const showAllMappings = () => {
+    setKpiMapping(null)
+    setActiveTab('data')
+  }
+
   const handleSave = async () => {
     if (!folderHandle) {
       setSaveError('Not saved: this project has no folder open.')
@@ -990,7 +997,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     // Nothing malformed is written; say which sections need fixing
     const invalid = MAPPING_FIELDS.filter(f => mappings[f].error)
     if (invalid.length) {
-      setActiveTab('data')
+      showAllMappings()
       setSaveError(`Not saved. Fix ${invalid.map(f => MAPPING_TITLES[f]).join(', ')}.`)
       return
     }
@@ -1007,19 +1014,19 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       setSchema(fresh); setSchemaLoaded(loaded)
       const problem = boardsCheck(fresh, loaded)
       if (problem) {
-        setActiveTab('data')
+        showAllMappings()
         setSaveError(`Not saved. ${problem}`)
         return
       }
     }
     const meterProblem = metersProblem(settings.finMeters)
     if (meterProblem) {
-      setActiveTab('data')
+      showAllMappings()
       setSaveError(`Not saved. ${meterProblem}`)
       return
     }
     if (docsError) {
-      setActiveTab('data')
+      showAllMappings()
       setSaveError(`Not saved. ${docsError}`)
       return
     }
@@ -1042,7 +1049,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     }
     const bindingError = dashboardBindingProblem(validSettings)
     if (bindingError) {
-      setActiveTab('data')
+      showAllMappings()
       setSaveError(bindingError)
       return
     }
@@ -1108,7 +1115,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         <div className="dashboard-settings-tabs">
           <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
-          <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>Data Mapping</button>
+          <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={showAllMappings}>Data Mapping</button>
           <button className={`ds-tab ${activeTab === 'control' ? 'active' : ''}`} onClick={() => setActiveTab('control')}>Control</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
@@ -1116,12 +1123,17 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         </div>
 
         <div className="dashboard-settings-body">
-          {activeTab === 'setup' && (
+          <div hidden={activeTab !== 'setup'}>
             <DashboardSetupPane
+              key={currentProject.projectId}
               settings={settings}
               onChange={setup => update('dashboard', setup)}
+              onMapKpi={(name, keys) => {
+                setKpiMapping({ name, keys })
+                setActiveTab('data')
+              }}
             />
-          )}
+          </div>
           
           {activeTab === 'fin' && (
             <div className="ds-pane">
@@ -1241,9 +1253,32 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             </div>
           )}
 
-          {/* Kept mounted (just hidden) so rows being edited survive a switch of tab */}
+          {activeTab === 'data' && kpiMapping && (
+            <section className="ds-pane" aria-label="KPI FIN inputs">
+              <div className="ds-setup-template-heading">
+                <h3 className="ds-section-title">{kpiMapping.name} FIN inputs</h3>
+                <button className="ds-btn ds-btn-secondary" type="button" onClick={() => setKpiMapping(null)}>All mappings</button>
+              </div>
+              <p className="ds-hint">{selectedFinProject
+                ? 'Select FIN points, then click Save Settings.'
+                : 'Choose a FIN project in FIN Config to browse its points.'}</p>
+              {mappings.finLivePoints.error ? (
+                <p className="ds-hint" role="alert">Fix the Live readings error under All mappings before editing these inputs.</p>
+              ) : (
+                <FinPointMapping
+                  block="live"
+                  value={mappings.finLivePoints.value}
+                  focusKeys={kpiMapping.keys}
+                  onChange={state => loadMapping('finLivePoints', state.value)}
+                  points={finPoints}
+                  results={validation?.blocks.finLivePoints?.items}
+                />
+              )}
+            </section>
+          )}
+          {/* Keep edits when switching tabs or opening a KPI's inputs. */}
           {(
-            <div className="ds-pane" style={activeTab === 'data' ? undefined : { display: 'none' }}>
+            <div className="ds-pane" style={activeTab === 'data' && !kpiMapping ? undefined : { display: 'none' }}>
               <h3 className="ds-section-title">Direct FIN</h3>
               <div className="ds-field">
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>

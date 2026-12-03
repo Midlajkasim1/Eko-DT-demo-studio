@@ -20,7 +20,6 @@ window.EKO_SECP = (function(){
   const age = (E, min) => E.fmtAge(min / 60);
   const dayLbl = (E, ms) => new Date(ms).toLocaleDateString(E.lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { weekday: 'short' });
   const wrap = (E, pg, hl, heroes, inner) => `<div class="pwarea secpage sppage" data-pg="${pg}">${hl}${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
-  const widget = (E, ...a) => A().widget(E, ...a);
   const seg = (act, v, lbl, on) => `<button class="seg" data-act="${act}" data-v="${esc(v)}" data-on="${on}" aria-pressed="${on}">${esc(lbl)}</button>`;
   const locBtn = (E, o) => `<button class="btnG btnSm" data-act="spLocate"${Object.keys(o).map(k => o[k] != null ? ` data-${k}="${esc(o[k])}"` : '').join('')}>${esc(E.t('sec.locate'))}</button>`;
   /* an ID that is itself the Locate in 3D link, for narrow tables */
@@ -104,7 +103,7 @@ window.EKO_SECP = (function(){
       <span class="grow"></span><span class="tCap">${esc(t('sec.cam.count', { a: list.length ? pg * PER() + 1 : 0, b: Math.min(list.length, (pg + 1) * PER()), n: list.length }))}</span>
       <button class="iconbtn icon26" data-act="spCamF" data-v="pg:${pg - 1}" ${pg <= 0 ? 'disabled' : ''} aria-label="${esc(t('sec.prev'))}">${C().dicon('start', 12)}</button>
       <button class="iconbtn icon26" data-act="spCamF" data-v="pg:${pg + 1}" ${pg >= pages - 1 ? 'disabled' : ''} aria-label="${esc(t('sec.next'))}">${C().dicon('end', 12)}</button></div>`;
-    const grid = widget(E, t('sp.cam.gridT'), t('sp.cam.gridCap17'), filt + `<div class="spcams" style="grid-template-columns:repeat(${COLS()},minmax(0,1fr))">${((pl, as) => pl.map(c => camTile(E, c, all.indexOf(c), as.get(c.id))).join(''))(list.slice(pg * PER(), (pg + 1) * PER()), W().clipsFor(E, list.slice(pg * PER(), (pg + 1) * PER()), COLS())) || `<p class="alempty">${esc(t('sp.cam.noneF'))}</p>`}</div>`, t('sp.src.video'));
+    const grid = A().configuredWidget(E, 'sp.cam.gridT', t('sp.cam.gridT'), t('sp.cam.gridCap17'), filt + `<div class="spcams" style="grid-template-columns:repeat(${COLS()},minmax(0,1fr))">${((pl, as) => pl.map(c => camTile(E, c, all.indexOf(c), as.get(c.id))).join(''))(list.slice(pg * PER(), (pg + 1) * PER()), W().clipsFor(E, list.slice(pg * PER(), (pg + 1) * PER()), COLS())) || `<p class="alempty">${esc(t('sp.cam.noneF'))}</p>`}</div>`, t('sp.src.video'));
     /* the level map and the coverage list share the level */
     const cv = d.coverage, mapSeg = `<div class="segbox row">${lvls(E).map(l => seg('spCamF', 'map:' + l, x.storeyName(l), ml === l)).join('')}</div>`;
     const zRows = zones.map(z => { const zc = all.filter(c => c.zone === z), zd = (d.doors || []).filter(r => r.zone === z), inC = zd.filter(r => r.covered).length;
@@ -115,14 +114,14 @@ window.EKO_SECP = (function(){
     const totIn = (d.doors || []).filter(r => r.covered).length;
     /* E9: four tabs: the live grid, the level map, the coverage by zone, the health of each camera (js/shell/frame.js) */
     const G = window.EKO_FRAME.group;
-    const mapW = widget(E, t('sp.cam.mapT'), t('sp.cam.mapCap'), mapSeg + camMap(E, ml));
-    const covW = widget(E, t('sp.cam.covT'), L(E, cv.noteEn, cv.noteAr), `<p class="tCap">${esc(t('sp.cam.covSum', { a: totIn, b: (d.doors || []).length }))}</p>` + O().table(E, ['sec.c.zone', 'sp.c.camsOn', 'sp.c.inView', 'sp.c.out'], covRows));
+    const mapW = A().configuredWidget(E, 'sp.cam.mapT', t('sp.cam.mapT'), t('sp.cam.mapCap'), mapSeg + camMap(E, ml));
+    const covW = A().configuredWidget(E, 'sp.cam.covT', t('sp.cam.covT'), L(E, cv.noteEn, cv.noteAr), `<p class="tCap">${esc(t('sp.cam.covSum', { a: totIn, b: (d.doors || []).length }))}</p>` + O().table(E, ['sec.c.zone', 'sp.c.camsOn', 'sp.c.inView', 'sp.c.out'], covRows));
     const bad = all.filter(c => camState(c) !== 'on').sort((a, b) => (camState(a) === 'off' ? 0 : 1) - (camState(b) === 'off' ? 0 : 1) || (b.offlineSinceMin || 0) - (a.offlineSinceMin || 0));
     const hRows = bad.map(c => `<tr><th scope="row">${locLink(E, c.id, { v: c.gid, st: c.storey, cam: c.id })}</th><td>${esc(c.room || t('sp.cam.extRoom'))}</td><td>${esc(x.storeyName(c.storey))}</td>
         <td><span class="secpst" data-st="${camState(c) === 'off' ? 'fault' : 'idle'}"><span class="secdot"></span>${esc(t('sp.cam.st.' + camState(c)))}</span></td>
         <td class="tMonoS">${camState(c) === 'off' ? esc(clockAgo(E, c.offlineSinceMin || 0) + ' · ' + age(E, c.offlineSinceMin || 0)) : esc(t('emptyDash'))}</td><td class="tMonoS">${c.onlinePct7d != null ? fmt(c.onlinePct7d, 1) + '%' : esc(t('emptyDash'))}</td>
         <td><button class="btnG btnSm" data-act="secCam" data-v="${esc(c.id)}">${esc(t('sec.cam.open'))}</button></td></tr>`).join('');
-    const healthW = widget(E, t('sp.cam.healthT'), t('sp.cam.healthCap', { a: bad.length, n: all.length }), O().table(E, ['sp.c.cam', 'sp.c.room', 'sp.c.level', 'sec.c.state', 'sp.c.offSince', 'sp.c.on7d', 'sp.c.open'], hRows, 'sp.cam.healthNone'), t('sp.src.video'));
+    const healthW = A().configuredWidget(E, 'sp.cam.healthT', t('sp.cam.healthT'), t('sp.cam.healthCap', { a: bad.length, n: all.length }), O().table(E, ['sp.c.cam', 'sp.c.room', 'sp.c.level', 'sec.c.state', 'sp.c.offSince', 'sp.c.on7d', 'sp.c.open'], hRows, 'sp.cam.healthNone'), t('sp.src.video'));
     return wrap(E, 'sec-cams', hl, heroes, G('grid', t('sp.cam.tab.grid'), grid) + G('map', t('sp.cam.tab.map'), mapW) + G('cov', t('sp.cam.tab.cov'), covW) + G('health', t('sp.cam.tab.health'), healthW));
   }
   /* camera detail: the clip, where it is, its cone in 3D, its last 24 hours, the link out */
@@ -180,22 +179,22 @@ window.EKO_SECP = (function(){
     const TONE2 = { ok: 'var(--pos)', info: 'var(--link)', attn: 'var(--warn)', alarm: 'var(--sevCrit)', mute: 'var(--t3)' };
     const plan = levelPlan(E, alv, (SW, SH) => dr.filter(r => r.storey === alv && r.x != null).sort((p, q) => (NOTSECURE.includes(p.state) ? 1 : 0) - (NOTSECURE.includes(q.state) ? 1 : 0)).map(r => { const st = r.online === false ? 'offline' : r.state;
       return `<circle cx="${(r.x / 100 * SW).toFixed(1)}" cy="${(r.y / 100 * SH).toFixed(1)}" r="${NOTSECURE.includes(st) ? 9 : 5}" class="spdoordot" fill="${TONE2[DTONE[st]] || 'var(--t3)'}" data-act="opsDrill" data-v="spDoor" data-arg="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(r.id + ', ' + t('sp.ds.' + st))}"><title>${esc(r.id + ' · ' + roomOf(E, r) + ' · ' + t('sp.ds.' + st))}</title></circle>`; }).join(''), t('sp.acc.planAria', { l: x.storeyName(alv) }));
-    const planW = widget(E, t('sp.acc.planT'), t('sp.acc.planCap'), `<div class="segbox row">${LV.map(l => seg('spAccLv', l, x.storeyName(l) + (dr.some(r => r.storey === l && NOTSECURE.includes(r.state)) ? ' · ' + dr.filter(r => r.storey === l && NOTSECURE.includes(r.state)).length : ''), alv === l)).join('')}</div>${plan}
+    const planW = A().configuredWidget(E, 'sp.acc.planT', t('sp.acc.planT'), t('sp.acc.planCap'), `<div class="segbox row">${LV.map(l => seg('spAccLv', l, x.storeyName(l) + (dr.some(r => r.storey === l && NOTSECURE.includes(r.state)) ? ' · ' + dr.filter(r => r.storey === l && NOTSECURE.includes(r.state)).length : ''), alv === l)).join('')}</div>${plan}
       <div class="row gap12 esgleg">${['ok', 'attn', 'alarm', 'mute'].map(k => `<span><i class="esgsw" style="background:${TONE2[k]}"></i>${esc(t('sp.acc.lg.' + k))}</span>`).join('')}</div>`);
     const evRows = ev.slice().sort((p, q) => (p.agoMin || 0) - (q.agoMin || 0)).map(e => { const r = dr.find(q => q.id === e.door) || {};
       return `<tr><td class="tMonoS">${esc(clockAgo(E, e.agoMin || 0))}</td><th scope="row">${esc(x.evTitle(e))}</th><td>${locLink(E, e.door, { v: r.gid, st: r.storey })}<br><span class="tCap">${esc(roomOf(E, r))}</span></td></tr>`; }).join('');
-    const evW = widget(E, t('sp.acc.evT'), t('sp.acc.evCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0), n: ev.length }), O().table(E, ['sec.c.when', 'sp.c.event', 'sec.c.door'], evRows, 'sec.acc.noneToday'), t('sec.src.accessFoot'));
+    const evW = A().configuredWidget(E, 'sp.acc.evT', t('sp.acc.evT'), t('sp.acc.evCap', { g: fmt(acc.grantedToday || 0, 0), d: fmt(acc.deniedToday || 0, 0), n: ev.length }), O().table(E, ['sec.c.when', 'sp.c.event', 'sec.c.door'], evRows, 'sec.acc.noneToday'), t('sec.src.accessFoot'));
     const rdRows = dr.slice().sort((p, q) => (p.online === false ? 0 : 1) - (q.online === false ? 0 : 1) || String(p.id).localeCompare(q.id)).map(r => `<tr><th scope="row">${locLink(E, r.id, { v: r.gid, st: r.storey })}</th><td class="tCap">${esc(roomOf(E, r))}</td><td>${esc(x.storeyName(r.storey))}</td>
         <td><span class="secpst" data-st="${r.online === false ? 'fault' : 'normal'}"><span class="secdot"></span>${esc(t(r.online === false ? 'sp.acc.rdOff' : 'sp.acc.rdOn'))}</span></td><td class="tMonoS">${ev.filter(e => e.door === r.id).length}</td></tr>`).join('');
-    const rdW = widget(E, t('sp.acc.rdT'), t('sp.acc.rdCap', { a: dr.length - offR.length, b: dr.length }), O().table(E, ['sec.c.door', 'sp.c.room', 'sp.c.level', 'sec.c.state', 'sp.c.flagged'], rdRows));
+    const rdW = A().configuredWidget(E, 'sp.acc.rdT', t('sp.acc.rdT'), t('sp.acc.rdCap', { a: dr.length - offR.length, b: dr.length }), O().table(E, ['sec.c.door', 'sp.c.room', 'sp.c.level', 'sec.c.state', 'sp.c.flagged'], rdRows));
     const exNow = dr.filter(r => ['forced', 'held', 'open', 'unlockedOff'].includes(r.state)).sort((p, q) => ['forced', 'held', 'unlockedOff', 'open'].indexOf(p.state) - ['forced', 'held', 'unlockedOff', 'open'].indexOf(q.state));
     const exRows = exNow.map(r => `<tr><th scope="row">${locLink(E, r.id, { v: r.gid, st: r.storey })}<br><span class="tCap">${esc(roomOf(E, r))}</span></th><td><span class="spstatechip" data-tone="${DTONE[r.state]}">${esc(t('sp.ds.' + r.state))}</span></td><td>${esc(x.storeyName(r.storey))}</td>
         <td class="tCap">${esc(ev.filter(e => e.door === r.id).map(e => x.evTitle(e) + ', ' + clockAgo(E, e.agoMin || 0)).join('; ') || t('emptyDash'))}</td></tr>`).join('');
-    const exW = widget(E, t('sp.acc.exT'), t('sp.acc.exCap', { f: cnt('forced'), h: cnt('held'), g: ev.filter(e => e.kind === 'tailgate').length }), O().table(E, ['sec.c.door', 'sec.c.state', 'sp.c.level', 'sp.c.event'], exRows, 'sp.acc.exNone')
+    const exW = A().configuredWidget(E, 'sp.acc.exT', t('sp.acc.exT'), t('sp.acc.exCap', { f: cnt('forced'), h: cnt('held'), g: ev.filter(e => e.kind === 'tailgate').length }), O().table(E, ['sec.c.door', 'sec.c.state', 'sp.c.level', 'sp.c.event'], exRows, 'sp.acc.exNone')
       + `<h4 class="tLbl">${esc(t('sp.acc.exWeek'))}</h4>` + week);
     const inner = `<div data-frame="visual">${planW}</div>`
-      + G('events', t('sp.acc.tab.events'), evW + `<div class="secgrid2 spgrid">${widget(E, t('sp.acc.busyT'), t('sp.acc.busyCap'), busy)}</div>` + `<p class="tCap spnote">${esc(t('sp.acc.privacy'))}</p>`)
-      + G('doors', t('sp.acc.tab.doors'), widget(E, t('sp.acc.statesT'), t('sp.acc.statesCap'), states) + widget(E, t('sp.acc.byDoorT'), t('sp.acc.byDoorCap'), O().table(E, ['sec.c.door', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate'], byDoor, 'sec.acc.noneToday')))
+      + G('events', t('sp.acc.tab.events'), evW + `<div class="secgrid2 spgrid">${A().configuredWidget(E, 'sp.acc.busyT', t('sp.acc.busyT'), t('sp.acc.busyCap'), busy)}</div>` + `<p class="tCap spnote">${esc(t('sp.acc.privacy'))}</p>`)
+      + G('doors', t('sp.acc.tab.doors'), A().configuredWidget(E, 'sp.acc.statesT', t('sp.acc.statesT'), t('sp.acc.statesCap'), states) + A().configuredWidget(E, 'sp.acc.byDoorT', t('sp.acc.byDoorT'), t('sp.acc.byDoorCap'), O().table(E, ['sec.c.door', 'sec.c.events', 'sec.k.forced', 'sec.k.held', 'sec.k.tailgate'], byDoor, 'sec.acc.noneToday')))
       + G('readers', t('sp.acc.tab.readers'), kp + rdW)
       + G('exc', t('sp.acc.tab.exc'), exW);
     return wrap(E, 'sec-access', hl, heroes, inner);
@@ -219,25 +218,25 @@ window.EKO_SECP = (function(){
     const scnZ = window.EKO_SCN && window.EKO_SCN.on(E) && window.EKO_SCN.zoneOn && window.EKO_SCN.zoneOn(E) ? d.scenario.zone : null;
     const zRows = zones.map(z => `<tr${E.state.spFireZone === z.id ? ' class="spzsel"' : ''}><th scope="row"><button class="opsdoor" data-act="spFireZone" data-v="${esc(z.id)}" aria-pressed="${E.state.spFireZone === z.id}" data-tip="${esc(t('sp.fi.selZone'))}">${esc(L(E, z.en, z.ar).replace(/^(Level|المستوى) \d+، ?|^(Level|المستوى) \d+, /, ''))}</button><br><span class="tCap tMonoS">${esc(z.id)}</span></th><td class="tMonoS">${(z.spaces || []).length}</td>
         <td><span class="secpst" data-st="${scnZ === z.id ? 'alarm' : 'normal'}"><span class="secdot"></span>${esc(t(scnZ === z.id ? 'sec.panel.alarm' : 'sec.panel.normal'))}</span></td></tr>`).join('');
-    const zoneView = widget(E, t('sp.fi.zonesT'), t('sp.fi.zonesCap'), `<div class="segbox row">${[...new Set((f.zones || []).map(z => z.storey))].sort().map(l => seg('spFireLv', l, x.storeyName(l), zl === l)).join('')}</div>`
+    const zoneView = A().configuredWidget(E, 'sp.fi.zonesT', t('sp.fi.zonesT'), t('sp.fi.zonesCap'), `<div class="segbox row">${[...new Set((f.zones || []).map(z => z.storey))].sort().map(l => seg('spFireLv', l, x.storeyName(l), zl === l)).join('')}</div>`
       + O().table(E, ['sp.c.fzone', 'sp.c.rooms', 'sec.c.state'], zRows));
     /* the alarm sequence, oldest first, each with Locate */
     const seqRows = fe.slice().sort((a, b) => (b.agoMin || 0) - (a.agoMin || 0)).map(e => `<tr><td class="tMonoS">${esc(clockAgo(E, e.agoMin || 0))}</td><th scope="row">${esc(x.evTitle(e))}<br><span class="tCap">${esc(e.room || x.zoneName(e.zone) || x.storeyName(e.storey))}</span></th>
         <td>${e.gid ? locLink(E, e.device || '', { v: e.gid, st: e.storey }) : esc(e.device || '')}</td></tr>`).join('');
-    const seq = widget(E, t('sp.fi.seqT'), t('sp.fi.seqCap'), O().table(E, ['sec.c.when', 'sp.c.event', 'sec.c.device'], seqRows, 'sp.fi.noSeq'));
+    const seq = A().configuredWidget(E, 'sp.fi.seqT', t('sp.fi.seqT'), t('sp.fi.seqCap'), O().table(E, ['sec.c.when', 'sp.c.event', 'sec.c.device'], seqRows, 'sp.fi.noSeq'));
     /* cause and effect: Observed, Not yet due, Not observed (red, check on site) */
     const ce = window.EKO_SCN && window.EKO_SCN.on(E) ? window.EKO_SCN.fireBlocks(E)
-      : widget(E, t('sp.fi.ceT'), t('sp.fi.ceIdle'), O().table(E, ['sp.c.resp', 'sp.c.expected', 'sp.c.point'], ((d.scenario || {}).outputs || []).map(o => `<tr><th scope="row">${esc(L(E, o.en, o.ar))}</th><td class="tCap">${esc(L(E, o.expected, o.expectedAr) || t('emptyDash'))}</td><td class="tCap">${esc(o.point || t('emptyDash'))}</td></tr>`).join(''))
+      : A().configuredWidget(E, 'sp.fi.ceT', t('sp.fi.ceT'), t('sp.fi.ceIdle'), O().table(E, ['sp.c.resp', 'sp.c.expected', 'sp.c.point'], ((d.scenario || {}).outputs || []).map(o => `<tr><th scope="row">${esc(L(E, o.en, o.ar))}</th><td class="tCap">${esc(L(E, o.expected, o.expectedAr) || t('emptyDash'))}</td><td class="tCap">${esc(o.point || t('emptyDash'))}</td></tr>`).join(''))
         + `<p class="tCap">${esc(t('sp.fi.ceWords'))}</p>` + (window.EKO_SCN && window.EKO_SCN.startButton ? window.EKO_SCN.startButton(E) : ''));
     /* faults and isolations, with expiry; over 24 hours flagged */
     const fiRows = faults.map(e => `<tr><td>${esc(t('sp.fi.kFault'))}</td><th scope="row">${e.gid ? locLink(E, e.device || '', { v: e.gid, st: e.storey }) : esc(e.device || '')}</th><td class="tCap">${esc(x.evTitle(e))}</td><td class="tMonoS">${esc(age(E, e.agoMin || 0))}</td><td>${esc(t('emptyDash'))}</td></tr>`).join('')
       + iso.map(i => `<tr><td>${esc(t('sp.fi.kIso'))}</td><th scope="row">${i.gid ? locLink(E, i.device || '', { v: i.gid, st: i.storey }) : esc(i.device || '')}</th><td class="tCap">${esc(L(E, i.reasonEn, i.reasonAr))} · ${esc(E.person(i.byRole || ''))}</td>
         <td class="tMonoS">${esc(E.fmtAge(i.agoH))}${i.agoH > 24 ? ' ' + chip(t('sp.fi.over24'), 'crit') : ''}</td><td class="tMonoS">${esc(i.expiresInH != null ? t('sp.fi.expIn', { h: i.expiresInH }) : t('sp.fi.noExp'))}</td></tr>`).join('');
-    const fi = widget(E, t('sp.fi.fiT'), t('sp.fi.fiCap'), O().table(E, ['sp.c.kind', 'sec.c.device', 'sec.c.reason', 'sec.c.since', 'sp.c.expires'], fiRows, 'sec.fire.noFaults'));
+    const fi = A().configuredWidget(E, 'sp.fi.fiT', t('sp.fi.fiT'), t('sp.fi.fiCap'), O().table(E, ['sp.c.kind', 'sec.c.device', 'sec.c.reason', 'sec.c.since', 'sp.c.expires'], fiRows, 'sec.fire.noFaults'));
     /* detector testing against the configured interval */
     const tl = [...new Set(dt.map(q => q.storey))].sort().map(l => { const q = dt.filter(z => z.storey === l), o = q.filter(z => z.monthsAgo > iv).length, s = q.filter(z => z.monthsAgo > iv - 1 && z.monthsAgo <= iv).length;
       return `<tr><th scope="row">${esc(x.storeyName(l))}</th><td class="tMonoS">${q.length}</td><td class="tMonoS">${q.length - o}</td><td class="tMonoS">${o ? O().door(E, String(o), 'spFire', 'overdue:' + l) : '0'}</td><td class="tMonoS">${s}</td></tr>`; }).join('');
-    const tests = widget(E, t('sp.fi.testT'), t('sp.fi.testCap', { m: iv }), O().table(E, ['sp.c.level', 'sec.c.devices', 'sp.c.inInt', 'sp.c.overdue', 'sp.c.dueSoon'], tl));
+    const tests = A().configuredWidget(E, 'sp.fi.testT', t('sp.fi.testT'), t('sp.fi.testCap', { m: iv }), O().table(E, ['sp.c.level', 'sec.c.devices', 'sp.c.inInt', 'sp.c.overdue', 'sp.c.dueSoon'], tl));
     const h = (((d.history || {}).events) || []).filter(q => q.sys === 'fire');
     const kp = kpiRow([[t('sp.kpi.alarms30'), O().door(E, String(h.length), 'swTimes'), t('sp.kpi.d30')], [t('sw.kpi.tta'), O().door(E, h.length ? fmt(O().median(h.map(q => q.ackMin)), 1) : t('emptyDash'), 'swTimes'), t('sp.kpi.minMed')],
       [t('sp.kpi.faultsOpen'), O().door(E, String(faults.length), 'spFire', 'fault'), t('sp.kpi.now')], [t('sp.kpi.tested'), O().door(E, fmt((dt.length - od.length) / Math.max(1, dt.length) * 100, 1) + '%', 'spFire', 'tests'), t('sp.kpi.testedCap', { m: iv, n: od.length })]]);
@@ -249,7 +248,7 @@ window.EKO_SECP = (function(){
       const dets = (f.detectors || []).filter(q => q.storey === zl && q.x != null).map(q => { const flt = fe.some(e => e.device === q.id && e.active !== false); const iso2 = (f.isolations || []).some(i => i.device === q.id);
         return `<circle cx="${(q.x / 100 * SW).toFixed(1)}" cy="${(q.y / 100 * SH).toFixed(1)}" r="${flt || iso2 ? 7 : 3.5}" class="spdet" data-k="${flt ? 'fault' : iso2 ? 'iso' : selZ && q.zone === selZ.id ? 'sel' : 'ok'}"><title>${esc(q.id + ' · ' + (q.roomEn || '') + (flt ? ', ' + t('sp.fi.kFault') : iso2 ? ', ' + t('sp.fi.kIso') : ''))}</title></circle>`; }).join('');
       return rooms + dets; }, t('sp.fi.planAria', { l: x.storeyName(zl) }));
-    const planW = widget(E, selZ ? L(E, selZ.en, selZ.ar) : t('sp.fi.planT'), selZ ? t('sp.fi.planSel', { n: (selZ.spaces || []).length, d: (f.detectors || []).filter(q => q.zone === selZ.id).length }) : t('sp.fi.planCap'),
+    const planW = A().configuredWidget(E, 'sp.fi.planT', selZ ? L(E, selZ.en, selZ.ar) : t('sp.fi.planT'), selZ ? t('sp.fi.planSel', { n: (selZ.spaces || []).length, d: (f.detectors || []).filter(q => q.zone === selZ.id).length }) : t('sp.fi.planCap'),
       `<div class="segbox row">${[...new Set((f.zones || []).map(z => z.storey))].sort().map(l => seg('spFireLv', l, x.storeyName(l), zl === l)).join('')}</div>${firePlan}
        <div class="row gap12 esgleg"><span><i class="esgsw spsw" data-k="zsel"></i>${esc(t('sp.fi.lg.sel'))}</span><span><i class="esgsw spsw" data-k="dok"></i>${esc(t('sp.fi.lg.det'))}</span><span><i class="esgsw spsw" data-k="dfault"></i>${esc(t('sp.fi.lg.fault'))}</span><span><i class="esgsw spsw" data-k="diso"></i>${esc(t('sp.fi.lg.iso'))}</span>${selZ ? `<button class="btnG btnSm" data-act="spLocate" data-zone="${esc(selZ.id)}" data-st="${esc(selZ.storey)}">${esc(t('sp.fi.show3d'))}</button>` : ''}</div>`);
     return wrap(E, 'sec-fire', hl + claim, heroes, `<div data-frame="visual">${planW}</div>`
@@ -303,7 +302,7 @@ window.EKO_SECP = (function(){
       </div></div>`;
     const dl = rows => `<dl class="secdl">${rows.map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${v}</dd>`).join('')}</dl>`;
     const G = window.EKO_FRAME.group;
-    const gen = widget(E, t('sp.pw.genT'), L(E, g.en, g.ar), dl([['sec.c.run', esc(t('sec.run.' + (g.run || 'standby')))],
+    const gen = A().configuredWidget(E, 'sp.pw.genT', t('sp.pw.genT'), L(E, g.en, g.ar), dl([['sec.c.run', esc(t('sec.run.' + (g.run || 'standby')))],
       ['sp.pw.lastTest', esc(sc ? t('sp.pw.lastTestV2', { l: sc.last, r: t('sec.test.' + (lt.result || 'pass')), p: lt.loadPct }) : t('emptyDash'))],
       ['sp.pw.nextTest', esc(sc ? t(sc.overdueD > 0 ? 'sp.pw.nextTestOver' : 'sp.pw.nextTestV', { n: sc.next, d: sc.overdueD }) : t('emptyDash')) + (sc && sc.overdueD > 0 ? ' ' + chip(t('sp.pw.testDue')) : '')],
       ['sp.pw.xfer', esc(lt.transferS != null ? t('sp.pw.xferV', { s: lt.transferS, g: tgt != null ? tgt : t('emptyDash') }) : t('emptyDash')) + (tgt != null ? ` <span class="tCap">(${esc(L(E, pw.transferTargetNoteEn, pw.transferTargetNoteAr))})</span>` : '')],
@@ -312,12 +311,12 @@ window.EKO_SECP = (function(){
       ['sp.pw.batt', g.startBatteryV != null ? esc(t('sp.pw.battV', { v: fmt(g.startBatteryV, 1), s: t(g.startBatteryOk ? 'sp.pw.ok' : 'sp.pw.low') })) : O().val(E, { v: null })]]));
     const roomRow = ur ? [['sp.pw.upsRoom', `<span class="secpst" data-st="${ur.over ? 'fault' : 'normal'}"><span class="secdot"></span>${esc(t(ur.over ? 'sp.pw.upsRoomOver' : 'sp.pw.upsRoomOk', { c: fmt(ur.tempC, 1), l: fmt(ur.limitC, 1) }))}</span>`
       + (ur.over ? ` <span class="tCap">${esc(t('sp.pw.upsRoomCause'))}</span>` + (ur.wo ? ` <button class="statlink tMonoS" data-act="woOpen" data-asset="${esc(u.id)}">${esc(ur.wo)}</button>` : '') + ` <button class="statlink" data-act="openAsset" data-asset="${esc(u.id)}">${esc(t('sp.pw.upsRoomAlarm'))}</button>` : '')]] : [];
-    const ups = widget(E, t('sp.pw.upsT'), L(E, u.en, u.ar), dl([['sp.pw.mode', esc(u.mode ? t('sp.pw.mode.' + u.mode) : t('emptyDash'))], ['sec.c.load', u.loadPct != null ? esc(fmt(u.loadPct, 0) + '%') + (u.ratingKva ? ` <span class="tCap">${esc(t('sp.pw.ofKva', { k: u.ratingKva }))}</span>` : '') : O().val(E, { v: null })],
+    const ups = A().configuredWidget(E, 'sp.pw.upsT', t('sp.pw.upsT'), L(E, u.en, u.ar), dl([['sp.pw.mode', esc(u.mode ? t('sp.pw.mode.' + u.mode) : t('emptyDash'))], ['sec.c.load', u.loadPct != null ? esc(fmt(u.loadPct, 0) + '%') + (u.ratingKva ? ` <span class="tCap">${esc(t('sp.pw.ofKva', { k: u.ratingKva }))}</span>` : '') : O().val(E, { v: null })],
       ['sp.pw.health', u.healthPct != null ? esc(fmt(u.healthPct, 0) + '%') : O().val(E, { v: null, why: t('sp.pw.healthNone') })], ['sec.c.runtime', u.runtimeMin != null ? esc(t('sp.pw.rtV', { m: u.runtimeMin })) : O().val(E, { v: null, why: t('sp.pw.rtNone') })]].concat(roomRow))
       + `<h4 class="tLbl">${esc(t('sec.pw.atsT'))}</h4>` + dl([['sec.c.position', `<span class="secpst" data-st="${atsNormal ? 'normal' : 'alarm'}"><span class="secdot"></span>${esc(t(atsNormal ? 'sec.ats.normal' : 'sec.ats.emergency'))}</span>`], ['sec.c.when', esc(a.lastTransferAgoD != null ? t('sec.pw.lastTransfer', { d: a.lastTransferAgoD }) : t('emptyDash'))]]));
-    const tests = widget(E, t('sp.pw.testsT'), sc ? t('sp.pw.testsCap', { l: sc.last, n: sc.next, i: sc.intervalD }) : '', O().table(E, ['sp.c.date', 'sp.c.kind', 'p2.c.transfer', 'sp.c.result'], (pw.genTests || []).map(q => `<tr><td class="tMonoS">${esc(q.date)}</td><td class="tCap">${esc(L(E, q.type, q.typeAr))}</td><td class="tMonoS">${q.transferS != null ? esc(q.transferS + ' s') : esc(t('emptyDash'))}</td><td><span class="secres" data-r="${esc(q.result)}">${esc(t('sec.test.' + q.result))}</span></td></tr>`).join('')), t('sp.src.power'));
+    const tests = A().configuredWidget(E, 'sp.pw.testsT', t('sp.pw.testsT'), sc ? t('sp.pw.testsCap', { l: sc.last, n: sc.next, i: sc.intervalD }) : '', O().table(E, ['sp.c.date', 'sp.c.kind', 'p2.c.transfer', 'sp.c.result'], (pw.genTests || []).map(q => `<tr><td class="tMonoS">${esc(q.date)}</td><td class="tCap">${esc(L(E, q.type, q.typeAr))}</td><td class="tMonoS">${q.transferS != null ? esc(q.transferS + ' s') : esc(t('emptyDash'))}</td><td><span class="secres" data-r="${esc(q.result)}">${esc(t('sec.test.' + q.result))}</span></td></tr>`).join('')), t('sp.src.power'));
     return `<div class="pwarea secpage sppage" data-pg="sec-power">${hl}<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>`
-      + `<div data-frame="visual">${widget(E, t('sp.pw.chainT'), '', chain, pw.placeEn ? L(E, pw.placeEn, pw.placeAr) : '')}</div>`
+      + `<div data-frame="visual">${A().configuredWidget(E, 'sp.pw.chainT', t('sp.pw.chainT'), '', chain, pw.placeEn ? L(E, pw.placeEn, pw.placeAr) : '')}</div>`
       + G('gen', t('sp.pw.tab.gen'), gen) + G('ups', t('sp.pw.tab.ups'), ups) + G('tests', t('sp.pw.tab.tests'), tests) + `</div>`;
   }
 
