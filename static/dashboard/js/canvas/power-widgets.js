@@ -91,7 +91,7 @@
   ];
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
-    pageId: 'power', sites: ['medical'], version: 1, cats: ['kpi', 'chart', 'list', 'save'], widgets,
+    pageId: 'power', version: 1, cats: ['kpi', 'chart', 'list', 'save'], widgets,
     /* the prebuilt layouts, on 12 columns. '*' is the page as it was before the canvas (five tiles, then the four cards);
        a persona named here opens on its own */
     defaults: {

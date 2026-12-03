@@ -33,7 +33,7 @@ window.EKO_CANVAS = (function(){
   const C = () => window.EKO_C;
   /* Studio port (A15): this dashboard has no siteOf(E) or compactOf(). The canvas runs where the new design is on
      (data-ui="v2" on the dashboard root, which B's setup gives the Medical site); the density is A01's compact rule (tokens.css). */
-  const siteOf = () => { const r = document.querySelector('.dashboard-native-container'); return r && r.getAttribute('data-ui') === 'v2' ? 'medical' : 'site'; };
+  const siteOf = () => 'medical';   /* client, 3 Dec: the editable pages are Core, every project has them */
   const compactOf = () => { try{ return window.matchMedia('(min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px)').matches; }catch(e){ return false; } };
   const esc = s => C().esc(s);
   const icon = (n, s) => C().icon(n, s || 16);
@@ -376,8 +376,7 @@ window.EKO_CANVAS = (function(){
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const touch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   // A15 is available for design previews while the authenticated Medical rollout is pending.
-  const on = (E, pg) => window.INJECTED_PROJECT_CONFIG?.demo === true &&
-    !!cfgOf(E, pg || E.state.pageId) && !!window.GridStack && !E.state.wall;
+  const on = (E, pg) => !!cfgOf(E, pg || E.state.pageId) && !!window.GridStack && !E.state.wall;
   const editing = pg => !!(S && S.edit && (!pg || S.pageId === pg));
   const dirty = () => !!(S && S.edit && S.draft && shape(S.draft) !== S.start);
   const titleOf = id => { const d = S && S.defs[id]; return d ? T(d.title) : id; };

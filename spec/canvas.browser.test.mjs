@@ -36,20 +36,33 @@ async function consumption({ viewport = LAPTOP, lang = 'en', v2 = true, ctx } = 
   await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
   await page.evaluate(on => { const c = document.querySelector('.dashboard-native-container'); if (on) c.setAttribute('data-ui', 'v2')
     const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go('power', 'energy', 'power') }, v2)
-  await page.waitForFunction(on => on ? document.querySelectorAll('.grid-stack-item').length > 0 : !!document.querySelector('.pwhero'), v2)
+  await page.waitForFunction(() => document.querySelectorAll('.grid-stack-item').length > 0, v2)
   return page
 }
 const layout = page => page.$$eval('.grid-stack-item', e => e.map(x => [x.getAttribute('gs-id'), +x.getAttribute('gs-x'), +x.getAttribute('gs-y'), +x.getAttribute('gs-w')]).sort((a, b) => a[2] - b[2] || a[1] - b[1]))
 const cv = (page, act, id) => page.$eval(`[data-cvact="${act}"]${id ? `[data-id="${id}"]` : ''}`, b => b.click())
 const editing = page => page.evaluate(() => !!(window.EKO_CANVAS.state() && window.EKO_CANVAS.state().edit))
 
-test('without the new design the Consumption page is the fixed page, as before', async () => {
+test('every project has the editable page: the canvas shows with the new design off too (client, 3 Dec)', async () => {
   const page = await consumption({ v2: false })
+  try { await page.waitForSelector('.cvpage'); assert.equal(await page.$$eval('.grid-stack-item', t => t.length), 7); assert.deepEqual(page.errors, []) }
+  finally { await page.context().close() }
+})
+
+test('Anomalies is editable like Energy: the page as before, Customise, remove and Undo, on any project', async () => {
+  const c = await browser.newContext({ viewport: LAPTOP }), page = await c.newPage(); page.errors = []; page.on('pageerror', e => page.errors.push(String(e)))
   try {
-    assert.equal(await page.$('.cvpage'), null)
-    assert.equal(await page.$$eval('.pwhero .pwtile', t => t.length), 5)
+    await page.addInitScript(() => { window.INJECTED_PROJECT_CONFIG = { projectId: 'p-plain', site: { name: 'Plain', timezone: 'Asia/Dubai' }, basis: {} } })
+    await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+    await page.evaluate(() => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go('anom', 'energy', 'anom') })
+    await page.waitForFunction(() => document.querySelectorAll('.grid-stack-item').length > 0)
+    const ids = async () => (await layout(page)).map(r => r[0])
+    assert.deepEqual((await ids()).sort(), ['aev', 'arail', 'at1', 'at2', 'at3', 'at4', 'at5', 'at6', 'atod'])
+    assert.match(await page.textContent('.cvhead'), /Customise/)
+    await cv(page, 'edit'); assert.equal(await editing(page), true)
+    await cv(page, 'remove', 'atod'); assert.equal((await ids()).includes('atod'), false)
     assert.deepEqual(page.errors, [])
-  } finally { await page.context().close() }
+  } finally { await c.close() }
 })
 
 test('with the new design: five tiles then Energy trend and Board share, one screen at 1280 x 665, Customise in the head', async () => {
