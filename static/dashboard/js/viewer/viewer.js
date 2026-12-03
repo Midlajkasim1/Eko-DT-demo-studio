@@ -567,7 +567,7 @@ window.EKO_V = (function(){
       ${config.dock === 'none' ? '' : (E.state.dock.minimap ? minimap(E) : '') + window.EKO_VT.extras(E)}
       ${config.pills === false ? '' : `<div id="vcap">${config.dock === 'none' ? '' : window.EKO_VT.chip(E)}${caption(E)}</div>`}
       ${tl ? timeline(E) : ''}
-      ${!tl && E.medicalLiveUi && config.timeline && E.state.module === 'energy' && C().medicalEnergyBar ? C().medicalEnergyBar(E) : ''}
+      ${!tl && E.medicalLiveUi && config.timeline && !config.heat && (E.state.module === 'energy' || E.state.module === 'spaces') && C().medicalEnergyBar ? C().medicalEnergyBar(E) : ''}
       ${tl && E.state.histAge!=null?`<div class="histbanner">${C().icon('clock',12,2)} <span>${C().esc(t('viewingHist'))}: <b class="tMonoS">${C().esc(E.hhmmAgo(E.state.histAge))}</b></span> <span aria-hidden="true">·</span> <button class="histback" data-act="tlLive">${C().esc(t('backToLive'))}</button></div>`:''}
     </main>`;
   }

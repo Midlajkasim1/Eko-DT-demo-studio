@@ -744,3 +744,20 @@ test('priority icons: the standard icon on every project, no count on a marker, 
     assert.deepEqual(page.errors, [])
   } finally { await page.close() }
 })
+
+// Client, 3 Dec: the Energy consumption reading is the bar at the bottom of the model (just above the toolbar), not a card in the side panel;
+// it shows on Energy and Spaces, the Heat map keeps its own bar of the same design, and no page has two
+test('Energy consumption: the bottom bar on Energy and Spaces, none in the side panel, one bar on the Heat map, none elsewhere', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage()
+  try {
+    await page.addInitScript(cfg => { window.INJECTED_PROJECT_CONFIG = { ...cfg }
+      new MutationObserver(() => { const r = document.querySelector('.dashboard-native-container'); if (r && !r.dataset.ui) r.dataset.ui = 'v2' }).observe(document, { childList: true, subtree: true }) }, HOSPITAL)
+    await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+    const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
+      return page.evaluate(() => ({ bars: document.querySelectorAll('.heatbar').length, energy: document.querySelectorAll('.ekEnergyBar').length, panel: /Energy consumption/.test((document.querySelector('#modpanel, #assetpanel') || {}).innerText || '') })) }
+    assert.deepEqual(await at(['energy', 'energy', null]), { bars: 1, energy: 1, panel: false })
+    assert.deepEqual(await at(['spaces', 'spaces', null]), { bars: 1, energy: 1, panel: false })
+    assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { bars: 1, energy: 0, panel: false })
+    assert.equal((await at(['systems', 'systems', null])).bars, 0)
+  } finally { await ctx.close() }
+})
