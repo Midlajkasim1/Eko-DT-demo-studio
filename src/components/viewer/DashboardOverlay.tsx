@@ -332,13 +332,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const entry = located.get(bimId)
       if (entry) return entry
       if (!missing.has(bimId) && !pending.has(bimId)) {
-        /* found: place the markers now. Not found yet but not known missing either (the models still loading, a model still
-           registering with the worker): ask again shortly, so the marker shows as soon as the model answers instead of waiting
-           for the camera to move or the next data refresh. It stops once the GUID is found or known missing. */
-        locate(bimId).then(e => {
-          if (e) repositionMarkers()
-          else if (!missing.has(bimId)) setTimeout(repositionMarkers, 1500)
-        })
+        locate(bimId).then(e => { if (e) repositionMarkers() })
       }
       return null
     }
@@ -832,14 +826,10 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     /* Stamps asset/alarm objects with their IFC GUID and locates them in the
        model. Runs on every data refresh (data-map.js calls it), since a refresh
        replaces the objects and drops the stamp. */
-    const markerShown = new Set<string>()   /* alarms already drawn with a marker (resolveAllAssetPositions) */
     const resolveAllAssetPositions = async () => {
       const data = (window as any).EKO?.data
       if (!data) return
       let any = false
-      /* an alarm whose equipment is placed in the model only now has no marker element yet: viewer.js draws a marker only for a
-         placed alarm, so the page is drawn again (once) instead of waiting for the next FIN refresh, which never comes while offline */
-      let newlyPlaced = false
       for (const asset of data.assets || []) {
         const bimId = bimIdFor(asset.id)
         if (!bimId) continue
@@ -850,14 +840,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         const bimId = bimIdFor(alarm.asset) || (isGuid(alarm.bimId) ? alarm.bimId : null)
         if (!bimId) continue
         alarm.bimId = bimId
-        if (await locate(bimId)) {
-          any = true
-          if (!markerShown.has(alarm.id)) { markerShown.add(alarm.id); newlyPlaced = true }
-        }
+        if (await locate(bimId)) any = true
       }
-      const eko = (window as any).EKO
-      if (newlyPlaced && eko && typeof eko.set === 'function' && document.querySelector('.mklayer')) eko.set({})   /* once per alarm */
-      else if (any) repositionMarkers()
+      if (any) repositionMarkers()
       syncColour()
       void syncAlarmGlow()
     }
