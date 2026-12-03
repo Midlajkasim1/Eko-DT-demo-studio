@@ -1108,6 +1108,7 @@ window.EKO_I18N.en = {
   "tlRangeA": "Range: {r}",
   "tlEnergy": "Energy consumption {v} {u}",
   "tlUnitKwh": "kWh",
+  "hmWhole": "The whole range",
   "tlR6h": "6 h",
   "tlRDay": "Day",
   "tlR3d": "3 d",

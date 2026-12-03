@@ -484,3 +484,16 @@
 .dashboard-native-container .tldates .dgfin{ height:28px; padding:2px 6px; font-size:12px }
 .dashboard-native-container .scrubbar:has(.tlmenu){ z-index:46 }
 .dashboard-native-container .tlcapE{ color:var(--t1); font-weight:600 }
+/* the Heat map's bar in the strip's design (client, 3 Dec): legend, the range menu, Play, a track of the window's steps, the step, LIVE */
+.dashboard-native-container .heatbar .ekTime{ flex-wrap:nowrap; align-items:center; gap:8px; min-width:0; flex:1 1 auto; justify-content:flex-end }
+.dashboard-native-container .heatbar .ekTime > .tlrng{ order:-1 }
+.dashboard-native-container .hmplaybtn{ flex:none; width:28px; height:28px; display:inline-grid; place-items:center; border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1); cursor:pointer }
+.dashboard-native-container .hmplaybtn[data-on="true"]{ color:var(--acc) }
+.dashboard-native-container .hmtrack{ position:relative; flex:1 1 160px; min-width:80px; max-width:420px; height:26px; display:flex; align-items:center }
+.dashboard-native-container .hmtrack input[type="range"]{ position:relative; z-index:1; width:100%; margin:0; accent-color:var(--acc); background:transparent }
+.dashboard-native-container .hmticks{ position:absolute; inset:0 8px; pointer-events:none }
+.dashboard-native-container .hmticks i{ position:absolute; top:3px; width:1px; height:5px; background:var(--t3); opacity:.6 }
+.dashboard-native-container .hmstep{ flex:none; white-space:nowrap; color:var(--acc) }
+.dashboard-native-container .hmlive{ display:inline-flex; align-items:center; gap:6px; color:var(--posTx); white-space:nowrap }
+/* a menu at the bar's end opens toward the start, never past the model's edge */
+.dashboard-native-container .heatbar .tlmenu{ inset-inline-start:auto; inset-inline-end:0 }

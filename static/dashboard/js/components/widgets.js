@@ -62,6 +62,7 @@ window.EKO_C = (function(){
     bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8M16 17H8"/>',
     chevD:'<path d="m6 9 6 6 6-6"/>',
+    play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', pause:'<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>',
     chevU:'<path d="m18 15-6-6-6 6"/>',
     chevR:'<path d="m9 6 6 6-6 6"/>',
     chevL:'<path d="m15 18-6-6 6-6"/>',
@@ -678,8 +679,15 @@ window.EKO_C = (function(){
     return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
       ${/* client, 3 Dec: the same range menu as the LIVE / HISTORY strip (viewer.js rangeMenu), not a row of buttons */ ''}<span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${!!E.state.hmMenu}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[hmRange] || 'tlLive') }))}"><span>${esc(E.t(labels[hmRange] || 'tlLive'))}</span>${icon('chevD', 12, 2)}</button>${E.state.hmMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${hmRange === value}"><span class="tlck" aria-hidden="true">${hmRange === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}</span>` : ''}</span>
       ${picker}
-      ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
-      ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
+      ${(() => {   /* client, 3 Dec: the strip's design on the Heat map: Play, a track of the window's steps, the step shown, and LIVE */
+        if (hmRange === 'live') return '';   /* LIVE: the menu's button already says so */
+        const n = window.EKO_HEAT ? window.EKO_HEAT.count() : ({ h6: 6, today: 8, week: 7, month: 30 })[hmRange] || 0, at = E.state.hmStep;   /* no history layer yet (no FIN): the window's steps all the same */
+        const track = n > 1 ? `<span class="hmtrack"><input type="range" min="0" max="${n - 1}" step="1" value="${at == null ? n - 1 : at}" data-chg="hmSeek" aria-label="${esc(E.t('history'))}">
+          <span class="hmticks" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="left:${(n > 1 ? i / (n - 1) * 100 : 0).toFixed(1)}%"></i>`).join('')}</span></span>` : '';
+        return `<button type="button" class="iconbtn icon26 hmplaybtn" data-act="hmPlay" data-on="${hmPlay}" aria-label="${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}">${icon(hmPlay ? 'pause' : 'play', 13, 2)}</button>${track}
+        <span class="tMonoS hmstep">${esc(hmStepLabel || E.t('hmWhole'))}</span>
+        <button type="button" class="seg" data-act="hmRange" data-v="live" data-on="false">${esc(E.t('tlLive'))}</button>`;
+      })()}
     </div>`;
   }
 

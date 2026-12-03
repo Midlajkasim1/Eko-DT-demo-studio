@@ -1161,6 +1161,7 @@ window.EKO_I18N.ar = {
   "tlRangeA": "المدى: {r}",
   "tlEnergy": "استهلاك الطاقة {v} {u}",
   "tlUnitKwh": "ك.و.س",
+  "hmWhole": "المدى كاملاً",
   "tlR6h": "6 س",
   "tlRDay": "يوم",
   "tlR3d": "3 أيام",
