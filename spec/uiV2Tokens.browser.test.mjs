@@ -188,15 +188,6 @@ test('A02 Arabic: the bar sits on the start edge, which is the right', async () 
   } finally { await page.close() }
 })
 
-test('A02: the existing severity glyphs take the new hues with the switch on', async () => {
-  const page = await open(LARGE)
-  try {
-    const fill = () => page.evaluate(() => { const s = [...document.querySelectorAll('svg circle[fill]')].find(x => x.getAttribute('fill') === 'var(--sevCrit)'); return s ? getComputedStyle(s).fill : null })
-    await setUi(page, false, 'dark'); assert.equal(await fill(), 'rgb(244, 104, 94)', 'today\'s red')
-    await setUi(page, true, 'dark'); assert.equal(await fill(), 'rgb(239, 51, 72)', 'the standard\'s red')
-  } finally { await page.close() }
-})
-
 // Ticket A03 (WP-BASE-02C): the right panel frame's widths, Wide (never saved), Wide belonging to the card, the free model area
 const settle = async page => { await page.waitForTimeout(450); await page.evaluate(() => document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish() })) }
 const panelW = page => page.evaluate(() => { const a = document.getElementById('assetpanel'), m = document.getElementById('modpanel')
@@ -731,6 +722,25 @@ test('Register: the collapsed model is a Model rail with the count in alarm; one
     await page.waitForSelector('.regmodelwrap')
     const mw = await page.$eval('.regmodelwrap', e => e.getBoundingClientRect().width); assert.ok(mw >= 220, 'model width ' + mw)
     assert.equal(await page.evaluate(() => localStorage.getItem('eko-reg')), 'full')
+    assert.deepEqual(page.errors, [])
+  } finally { await page.close() }
+})
+
+// The alert standard's icon wherever the dashboard draws a priority (alert rows, the count ribbon, the building markers): every project,
+// whether or not the new UI is on (client, 3 Dec: it is Core), solid with a white exclamation mark, and never a number on a marker
+test('priority icons: the standard icon on every project, no count on a marker, the wall keeps its own', async () => {
+  const page = await open(LAPTOP)
+  try {
+    for (const v2 of [true, false]) {
+      await setUi(page, v2)
+      const r = await page.evaluate(() => { const C = window.EKO_C, E = window.EKO
+        return { crit: C.sevGlyph('critical', false, 16, true), high: C.sevGlyph('high', false, 16), med: C.sevGlyph('medium', false, 16), ack: C.sevGlyph('high', true, 16), cluster: C.sevGlyph('high', false, 20, true, 12), wall: C.sevGlyph('critical', false, 0),
+          ribbon: C.ribbon(E, [{ sev: 'critical', ack: false }, { sev: 'high', ack: false }, { sev: 'medium', ack: false }]) } })
+      assert.match(r.crit, /ekGl[^>]*data-sev="critical"[^]*#EF3348/, 'UI v2 ' + v2); assert.match(r.high, /#F97316/); assert.match(r.med, /#F5B800/)
+      assert.match(r.ack, /data-ack="1"[^]*fill="none"/, 'acknowledged keeps the shape in outline'); assert.doesNotMatch(r.cluster, /<b>|\d+<\/(b|text)>/, 'no number on a marker')
+      assert.match(r.wall, /viewBox="0 0 24 24"/, 'the wall draws its own size')
+      assert.ok((r.ribbon.match(/class="ekGl"/g) || []).length >= 3, 'the count ribbon uses it too'); assert.doesNotMatch(r.ribbon, /viewBox="0 0 24 24"/, 'none of the old glyphs is left in it')
+    }
     assert.deepEqual(page.errors, [])
   } finally { await page.close() }
 })

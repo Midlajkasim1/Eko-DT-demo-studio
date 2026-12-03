@@ -131,7 +131,22 @@ window.EKO_C = (function(){
   };
   /* On the model these stay the bright hues. Light theme darkens --sevHigh and --sevMed for text chips. */
   const MARK = { critical:'var(--sevCrit)', high:'#F08A3C', medium:'#C4B03A' };
+  /* The new alert standard's icons (Ref 1.0 WP-BASE-01A, tokens in css/base.css): a solid circle, triangle or rounded square with a white
+     exclamation mark in the standard hues (High #F97316, Medium #F5B800); acknowledged keeps the shape in outline. Inline SVG, so
+     it prints and needs no stylesheet. Every project, in the alarm lists and on the building markers (client, 3 Dec: it is Core, not
+     behind the new UI switch). No number on it: a marker that stands for several alarms is the same icon. */
+  const NEW_SEV = {
+    critical: { c: '#EF3348', shape: '<circle cx="9" cy="9" r="8"', mark: '<rect x="8.1" y="4.3" width="1.8" height="6" rx=".9" fill="#fff"/><circle cx="9" cy="13" r="1.1" fill="#fff"/>' },
+    high: { c: '#F97316', shape: '<path d="M9 1.8 16.8 15.8H1.2z" stroke-linejoin="round"', mark: '<rect x="8.1" y="6.6" width="1.8" height="4.6" rx=".9" fill="#fff"/><circle cx="9" cy="13.3" r="1" fill="#fff"/>' },
+    medium: { c: '#F5B800', shape: '<rect x="1.5" y="1.5" width="15" height="15" rx="4"', mark: '<rect x="8.1" y="4.6" width="1.8" height="5.6" rx=".9" fill="#fff"/><circle cx="9" cy="12.9" r="1" fill="#fff"/>' }
+  };
+  function newSevGlyph(sev, acked, px){
+    const g = NEW_SEV[sev] || NEW_SEV.medium;
+    const body = acked ? `${g.shape} fill="none" stroke="${g.c}" stroke-width="1.8"/>` : `${g.shape} fill="${g.c}" stroke="${g.c}" stroke-width="${sev === 'high' ? 1.4 : 0}"/>${g.mark}`;
+    return `<span class="ekGl" data-sev="${sev in NEW_SEV ? sev : 'medium'}" data-ack="${acked ? 1 : 0}" style="--gl:${px}px"><svg width="${px}" height="${px}" viewBox="0 0 18 18" aria-hidden="true">${body}</svg></span>`;
+  }
   function sevGlyph(sev, acked, px=13, marker=false, count){
+    if(px > 0) return newSevGlyph(sev, acked, px);   /* px 0 is the wall, sized by its own CSS */
     const s = SEV[sev] || SEV.medium, c = marker ? (MARK[sev] || MARK.medium) : s.c;
     const n = (count != null && count > 1) ? Number(count) : 0;
     const fill = acked ? 'none' : c;

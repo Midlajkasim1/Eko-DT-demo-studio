@@ -459,3 +459,6 @@
 .dashboard-native-container[data-ui="v2"] .ekCtlSw:disabled{ opacity:.5; cursor:default }
 .dashboard-native-container[data-ui="v2"] .ekCtlSeg .seg[data-live="true"]::before{ content:""; display:inline-block; width:6px; height:6px; margin-inline-end:6px; border-radius:50%; background:var(--pos, #34d399); vertical-align:middle }
 @media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtlSt{ min-width:44px; min-height:44px; width:44px; height:44px } .dashboard-native-container[data-ui="v2"] .ekCtlSw{ min-height:32px; height:32px; min-width:56px; width:56px } .dashboard-native-container[data-ui="v2"] .ekCtlSw span{ width:26px; height:26px } .dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"] span{ inset-inline-start:28px } }
+/* the alert standard's icon wherever the dashboard shows a priority (js/components/widgets.js sevGlyph), on every project */
+.dashboard-native-container .ekGl{ position:relative; display:inline-flex; flex:none; width:var(--gl); height:var(--gl); vertical-align:middle }
+.dashboard-native-container .ekGl svg{ display:block; overflow:visible }

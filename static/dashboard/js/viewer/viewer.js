@@ -100,7 +100,7 @@ window.EKO_V = (function(){
       pts.push({ key: head.id });
       const acked = E.medicalLiveUi && buckets[sev].every(a => a.ack);
       out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-ack="${acked ? 1 : 0}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
-        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, acked, 20, true, g.length)}</button>`;
+        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, acked, 20, true)}</button>`;
     });
     /* Extra engine-alarmed assets only if a visible (filtered) alarm still
        belongs to them — otherwise Alert Centre filters would leave a stray dot. */
