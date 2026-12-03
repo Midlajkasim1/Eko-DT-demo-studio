@@ -389,7 +389,8 @@
       Hz: { min: 0, max: 60, step: 0.5 }
     }
   };
-  var CLASS_RE = /^(MAHU|FAHU|AHU|FCU|VAV)(?=[^A-Z]|$)/;
+  /* the class as a whole word anywhere in the name: FIN names carry a site prefix (HOSPITAL_FCU_01); FAHU is never read as AHU */
+  var CLASS_RE = /(?:^|[^A-Z])(MAHU|FAHU|AHU|FCU|VAV)(?=[^A-Z]|$)/;
   var LIFE_RE = /fire|smoke|life|emergency/i;
   var MEAS_RE = /^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(°C|°F|%RH|ppm|Pa|kPa|Hz|%)$/;
 

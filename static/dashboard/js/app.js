@@ -834,7 +834,8 @@
 
   /* ------------------------------- nav rail ------------------------------- */
   function navRail(){
-    const mods = E.nav.modules.filter(navVisible).map(m => {
+    /* Reports and Notifications (tool entries) open from the top bar, as in the old and the new UI; never in the menu */
+    const mods = E.nav.modules.filter(m => navVisible(m) && !m.tool).map(m => {
       const on = E.state.module === m.id ? (E.state.sub ? 'contains' : 'page') : 'none';
       const hasSubs = (m.subs || []).some(sub => !sub.hidden);
       /* D117: the active module shows its sub-items, as the mockup does, until the person folds them away. The collapsed rail shows them as a flyout, only for the module just opened. */
@@ -886,7 +887,7 @@
   /* ------------------------------ phone tabs ------------------------------- */
   function phonePages(){
     return configuredDashboard()?.pageOrder?.some(id => !id.includes('.'))
-      ? E.nav.modules.filter(navVisible).slice(0, E.nav.phoneTabs.length).map(m => m.id)
+      ? E.nav.modules.filter(m => navVisible(m) && !m.tool).slice(0, E.nav.phoneTabs.length).map(m => m.id)
       : E.nav.phoneTabs;
   }
   function mobtabs(){
@@ -919,7 +920,7 @@
             <button class="seg" data-on="${E.lang==='en'}" data-act="lang" data-v="en">EN</button>
             <button class="seg" data-on="${E.lang==='ar'}" data-act="lang" data-v="ar">عربي</button>
           </div></div>
-        <div class="col gap4">${E.nav.modules.filter(m=>!phonePages().includes(m.id) && navVisible(m)).map(m =>
+        <div class="col gap4">${E.nav.modules.filter(m=>!phonePages().includes(m.id) && navVisible(m) && !m.tool).map(m =>
           `<button class="nvi" data-lock="${!!m.locked}" data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
              <span class="nvic">${icon(m.icon,17)}</span><span class="nlbl">${esc(E.navName(m.id))}</span>
              <span class="nlock">${icon('lock',13)}</span></button>`).join('')}
@@ -1943,7 +1944,7 @@
          state there (locFocus) that hides only the central grid, so the Studio chrome and the asset panel stay.
          A stacked layout (no strip) opens the Overview's full-screen model, and Back returns to this page.
          Any other page just moves the camera, as it always did. */
-      const strip = document.querySelector('.regmodelwrap');
+      const strip = document.querySelector('.regmodelwrap, .regrail');   /* the collapsed model is the Model rail: Locate opens it */
       const onStrip = !!strip && strip.getClientRects().length > 0;
       const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
       if(!onStrip && E.stacked()){

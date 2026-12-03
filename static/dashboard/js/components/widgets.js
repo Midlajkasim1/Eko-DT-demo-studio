@@ -671,9 +671,16 @@ window.EKO_C = (function(){
     const status = value == null ? E.t('apNoHist')
       : E.t('energyHistoryCoverage', { n: reading.hours, total: reading.expected });
     return `<section class="alcard"${kpiAttrs('energy.history')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('energyHistoryTitle'))}</span></div>
-      ${medicalTimeControls(E)}<div class="optcells">
+      <div class="optcells">
         <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>
         <span class="tCap">${esc(status)}</span></div></section>`;
+  }
+  /* the time filter of the Energy page in a bar at the bottom of the model, as the Heat map's and the reference's time bar
+     (WP-MED-11), not at the top of the side panel; the panel card keeps the reading for the range picked here */
+  function medicalEnergyBar(E){
+    const reading = window.EKO_HEAT?.energy(), value = reading?.kwh;
+    return `<div class="heatbar mzglass ekEnergyBar"><span class="tCap">${esc(E.t('energyHistoryTitle'))}</span>
+      <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>${medicalTimeControls(E)}</div>`;
   }
 
   /* Energy landing module panel: optimization cards. */
@@ -1383,7 +1390,8 @@ window.EKO_C = (function(){
   /* A live parameter row. A point the backend's point control lets the dashboard change opens the point editor. */
   function liveRow(E, name, shown, point) {
     const ctl = point && point.control;
-    if (!ctl || !point.id) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
+    /* the Medical card controls from its Control tab (owner, 26 Nov: Control is a separate tab), so its readings are read only */
+    if (!ctl || !point.id || E.medicalLiveUi) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
     const tip = E.t(ctl.role === 'setpoint' ? 'pcEditSetpointTip' : 'pcEditStatusTip');
     return `<div class="aprow apctlrow"><dt>${esc(name)}</dt><dd><button type="button" class="apctlval tipU" data-act="pointEditOpen" data-pt="${esc(point.id)}" data-tip="${esc(tip)}" aria-label="${esc(tip + ': ' + name)}">`
       + `${ctl.manual ? `<span class="apctlman">${esc(E.t('pcManual'))}</span>` : ''}<span>${esc(shown)}</span>${icon('pencil', 13)}</button></dd></div>`;
@@ -2048,7 +2056,7 @@ window.EKO_C = (function(){
           const rec = arL ? a.recAr || a.recEn : a.recEn;
           /* A11: FIN's fault rule text ("... - Possible Faults: ... Recommendation: ...") as its possible causes and numbered steps;
              the text itself moves under the technical detail. Other alarms show as before. */
-          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub) || window.EKO_ALUI.finAdvice(rec) : null;
+          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub, rec) || window.EKO_ALUI.finAdvice(rec) : null;
           const techCode = arL ? a.techAr || a.techEn : a.techEn;
           return window.EKO_TABSUI.alarmTab({
             lang: E.lang, alarms: [medicalAlarm(E, a)],
@@ -2092,7 +2100,10 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      body = controlPoints.length ? rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join(''))
+      /* the Medical card: the controller card (js/ui/control-ui.js); other cards: B's rows; both on the points B's policy matched */
+      body = controlPoints.length ? (medicalCard && window.EKO_CTLUI
+          ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, name: p => trP(p.navName), lang: E.lang })
+          : rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join('')))
         : window.EKO_CTL.controlTab(E, r);
     }
     if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {
@@ -2185,7 +2196,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, medicalEnergyBar, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

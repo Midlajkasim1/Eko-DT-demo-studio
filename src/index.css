@@ -789,6 +789,23 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
     bottom: 76px;
   }
 }
+/* Desktop: the dashboard keeps its full height; only the bars at the bottom of its model step up by the Studio toolbar's
+   height (it takes the lowest 66 px), so they read, top to bottom: the time bar, the dashboard's 3D toolbar, the Studio's. */
+@media (min-width: 1024px) {
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain #vbottom { bottom: 76px; }
+  /* with the old LIVE / HISTORY timeline the toolbar rests 116 px up (above its two rows); 60 px more */
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain[data-tl="1"] #vbottom { bottom: 176px; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .scrubbar { bottom: 72px; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .heatbar { bottom: 140px; }
+  /* the summary column keeps clear of the raised bars: it ends 60 px higher than it would, whatever its own bottom is */
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain > #ovp:not([data-min="1"]) { margin-block-end: 60px; }
+}
+
+/* The Asset Register has no model under the Studio's toolbar (its model strip has its own tools), so the toolbar steps aside
+   instead of covering the table's last rows and its Previous / Next. */
+.viewer-canvas-wrapper:has(.dashboard-native-container :is(.regrail, .regmodelwrap)) > .viewer-toolbar {
+  display: none;
+}
 
 /* A stacked asset sheet (window <= 1023px) spans the whole window and keeps its Locate / Work order buttons at
    the bottom. The Studio's toolbar and side tabs are drawn over it, so while it is open they step aside. */

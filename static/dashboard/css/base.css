@@ -119,7 +119,8 @@
   .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="compact"] table.dg td{ height:30px }
   .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="comfortable"] table.dg td{ height:44px }
   .dashboard-native-container[data-ui="v2"] #vbar{ padding:4px; gap:6px }
-  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:36px; height:36px; min-width:36px }
+  /* the reference hides the labels below 1440 px; the Studio keeps them, so a button is as wide as its label (36 px at least) */
+  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:auto; height:36px; min-width:36px }
   .dashboard-native-container[data-ui="v2"] #vbar .vgrp{ gap:2px }
   .dashboard-native-container[data-ui="v2"] .scrubbar{ gap:8px }
 }
@@ -386,3 +387,33 @@
 .dashboard-native-container .regraillbl{ writing-mode:vertical-rl; letter-spacing:.4px }
 .dashboard-native-container[dir="rtl"] .regraillbl{ letter-spacing:0 }
 @media (max-width:1023px){ .dashboard-native-container .regrail{ display:none } }
+/* A13 time filter (live heat map, Energy history): each button on one line; the Custom range dates on a row of their own under
+   the buttons, each label beside its field; the reversed-range note under them */
+.dashboard-native-container[data-ui="v2"] .ekTime{ flex-wrap:wrap; row-gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekTime .seg{ white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekTime > [data-keep="hmdates"], .dashboard-native-container[data-ui="v2"] .ekTime > .alcardm{ order:3; flex-basis:100% }
+.dashboard-native-container[data-ui="v2"] .ekTime [data-keep="hmdates"] .rpfld{ flex-direction:row; align-items:center; gap:6px }
+/* CORE-09A: the card's last row clears the Ask EKO launcher (fixed, 16 px from the bottom, 40 px tall) */
+.dashboard-native-container[data-ui="v2"] #assetpanel .ekCardFoot{ padding-block-end:64px }
+/* the Control tab (js/ui/control-ui.js, reference K41a controller card): one block per point, the held changes in a bottom bar */
+.dashboard-native-container[data-ui="v2"] .ekCtl{ display:grid; gap:12px; padding:12px 14px 16px }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop{ display:grid; gap:2px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow{ display:grid; gap:6px; padding:10px 12px; border:1px solid var(--bd1); border-radius:8px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlHead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlName{ font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekCtlNum{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlVal{ min-width:5.5em; text-align:center; font-size:var(--txTitleSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSeg{ flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="warn"]{ color:var(--sevHighTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="ok"]{ color:var(--pos, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="bad"]{ color:var(--sevCritTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlState{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlBar, .dashboard-native-container[data-ui="v2"] .ekCtlAsk{ position:sticky; bottom:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 -4px 12px rgba(0,0,0,.08) }
+.dashboard-native-container[data-ui="v2"] .ekCtlAsk p{ margin:0; flex:1 1 100%; font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekCtlNone{ margin:0; color:var(--t2) }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtl :is(button, .seg){ min-height:44px; min-width:44px } }
+/* the bottom time bar (Heat map, Energy) with the A13 filter: grows to two rows when Custom range shows its dates, never spills */
+.dashboard-native-container[data-ui="v2"] .heatbar:has(.ekTime){ height:auto; min-height:44px; flex-wrap:wrap; row-gap:6px; padding-block:6px }
+.dashboard-native-container[data-ui="v2"] .heatbar .ekTime{ margin-inline-start:auto }
