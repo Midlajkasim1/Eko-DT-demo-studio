@@ -1083,19 +1083,23 @@ export function buildUvCanister(
   return bodyMat
 }
 
-/* Ref 1.0 Graphics sizing (A10): one rule for every equipment graphic. The graphics already scale to the casing (resolveFrame,
-   bayCentres); a casing too small to read, or a drawing that would stick out of its casing (parts with a fixed minimum size on a
-   small or thin unit, a tall unit drawn as a horizontal one), shows the plain highlight instead of a wrong drawing.
-   Measured 2026-12-01 on the 52 drawn units of ADNOC, the Hospital and Marsa: smallest casing 0.78 m long and 0.20 m on its
-   other sides, worst fit 1.01 of the casing; so these limits leave every real unit drawn as before. */
-export const MIN_CASING_M = { long: 0.3, side: 0.12 }
+/* Ref 1.0 Graphics sizing (A10, client 3 Dec): one rule for every equipment graphic, on every project. The graphics are built from
+   the casing (resolveFrame, bayCentres), so a unit of another size gets the same drawing at its own size. A drawing that would still
+   reach past its casing (parts with a fixed minimum size on a small or thin unit, a tall unit drawn as a horizontal one) is shrunk,
+   evenly about the casing's centre, until it fits: the same FCU on a smaller model is the same FCU, smaller. Only a casing too small
+   to see anything in (under 10 cm long or 4 cm on another side) keeps the plain highlight.
+   Measured 2026-12-01 on the 52 drawn units of ADNOC, the Hospital and Marsa: worst fit 1.01 of the casing, so they are unchanged. */
+export const MIN_CASING_M = { long: 0.1, side: 0.04 }
 export const MAX_FIT = 1.1
+/** the reach a shrunk drawing is fitted to: just inside its casing */
+export const FIT_TARGET = 0.98
 
 export function casingTooSmall(frame: CasingFrame): boolean {
   return frame.hx * 2 < MIN_CASING_M.long || Math.min(frame.hy, frame.hz) * 2 < MIN_CASING_M.side
 }
 
-/** How far the drawing reaches on each casing axis (long, up, width), as a share of the casing's half size: 1 touches the casing. */
+/** How far the drawing reaches on each casing axis (long, up, width), as a share of the casing's half size: 1 touches the casing.
+    A drawing shrunk by fitToCasing (the group's own scale) is measured at its shrunk size. */
 export function fitOf(group: THREE.Object3D, frame: CasingFrame): [number, number, number] {
   group.updateMatrixWorld(true)
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), box = new THREE.Box3(), m = new THREE.Matrix4()
@@ -1106,12 +1110,21 @@ export function fitOf(group: THREE.Object3D, frame: CasingFrame): [number, numbe
     box.union(g.boundingBox!.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)))
   })
   if (box.isEmpty()) return [0, 0, 0]
-  const reach = (lo: number, hi: number) => Math.max(-lo, hi)
-  return [reach(box.min.x, box.max.x) / frame.hx, reach(box.min.y, box.max.y) / frame.hy, reach(box.min.z, box.max.z) / frame.hz]
+  const reach = (lo: number, hi: number) => Math.max(-lo, hi), k = group.scale
+  return [reach(box.min.x, box.max.x) * k.x / frame.hx, reach(box.min.y, box.max.y) * k.y / frame.hy, reach(box.min.z, box.max.z) * k.z / frame.hz]
 }
 
-/** The graphic when it fits its casing, else null (disposed) so the caller shows the plain highlight. */
+/** The graphic fitted to its casing: as drawn when it fits, shrunk evenly to fit when it would stick out, null (disposed) only when
+    the casing is too small to see anything in, so the caller shows the plain highlight. */
 export function fitToCasing<T extends { group: THREE.Group; dispose: () => void }>(frame: CasingFrame, schematic: T): T | null {
-  if (casingTooSmall(frame) || fitOf(schematic.group, frame).some(r => r > MAX_FIT)) { schematic.dispose(); return null }
+  if (casingTooSmall(frame)) { schematic.dispose(); return null }
+  const worst = Math.max(...fitOf(schematic.group, frame))
+  if (worst > MAX_FIT) {
+    const k = FIT_TARGET / worst
+    schematic.group.scale.multiplyScalar(k)
+    schematic.group.userData.fitScale = k   /* how much it was shrunk, for the labels and the checks */
+    schematic.group.updateMatrixWorld(true)
+  }
   return schematic
 }
+
