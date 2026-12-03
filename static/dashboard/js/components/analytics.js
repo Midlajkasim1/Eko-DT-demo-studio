@@ -1297,17 +1297,17 @@ window.EKO_A = (function(){
       `<div class="hmwrap"><div class="row gap8">
         <span class="row gap2">${modeBar}</span>
         ${floorBar}</div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
+      <div class="alcard"${C().kpiAttrs('widget.heat.ranking')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
         ${listSwitch}<span class="alcardm">${esc(cap)}</span></div>
         <div class="col${roomsOn ? ' hmrooms' : ''}">${roomsOn ? roomRows : rankRows}</div>
         ${roomsOn ? '' : `<div class="alfoot">${esc(E.t('hmRankFoot'))}</div>`}</div>
       <div class="hmtgl"><span class="grow">${esc(mode==='temp'?E.t('hmOutlineAbove'):E.t('hmOutlineBeyond'))} <span class="cT3">${esc(unit)}</span></span>
         <button class="seg" data-on="${s.hmOutline}" data-act="hmOutline">${esc(s.hmOutline?E.t('onW'):E.t('offW'))}</button></div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('hmLayers'))}</span></div>
+      <div class="alcard"${C().kpiAttrs('widget.heat.layers')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('hmLayers'))}</span></div>
         ${tglRow(E.t('hmSensors'),'sensors',s.hmLayers.sensors)}
         ${tglRow(E.t('hmLabels'),'labels',s.hmLayers.labels)}
         ${tglRow(E.t('hmValues'),'values',s.hmLayers.values)}</div>
-      <div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('hmSelected'))}</span></div>${selBody}</div>
+      <div class="alcard"${C().kpiAttrs('widget.heat.details')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('hmSelected'))}</span></div>${selBody}</div>
       <div class="alfoot">${esc(foot)}</div></div>`);
   }
 

@@ -1,7 +1,7 @@
 import type { ProjectApiSettings } from '@/types'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import type { DashboardModuleId } from './contracts'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES, type DashboardKpiAvailability } from './catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, type DashboardKpiAvailability } from './catalog'
 import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
 
 export const DASHBOARD_TEMPLATES = {
@@ -69,7 +69,11 @@ function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
 const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
-const kpiIds = new Set(DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)))
+// KPI cards and widgets share the display overrides stored in project layouts and presets.
+const kpiIds = new Set([
+  ...DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)),
+  ...DASHBOARD_WIDGETS.flatMap(group => group.widgets.map(widget => widget.id)),
+])
 
 export function dashboardKpiGroups(
   module: DashboardModuleId,
@@ -166,7 +170,7 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     }
   }
   if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
-  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI choices.'
+  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI and widget choices.'
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
   if (setup.startModule && !canOpenFirst(setup.startModule, modules)) {

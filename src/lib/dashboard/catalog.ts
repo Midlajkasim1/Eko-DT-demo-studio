@@ -78,6 +78,34 @@ export interface DashboardKpiAvailability {
   mode?: 'live' | 'demo'
 }
 
+interface DashboardWidget {
+  id: string
+  label: string
+  excludeAdnoc?: boolean
+  availability?: string
+}
+
+export const DASHBOARD_WIDGETS: readonly {
+  module: DashboardModuleId
+  label: string
+  widgets: readonly DashboardWidget[]
+}[] = [
+  { module: 'energy', label: 'Consumption', widgets: [
+    { id: 'widget.power.share', label: 'Distribution Board Share' },
+    { id: 'widget.power.trend', label: 'Energy Trend' },
+    { id: 'widget.power.boards', label: 'Distribution Boards' },
+    { id: 'widget.power.peak', label: 'Peak Demand Trend', excludeAdnoc: true },
+  ] },
+  { module: 'assets', label: 'Equipment Analytics', widgets: [
+    { id: 'widget.asset.history', label: 'Equipment History', availability: 'Includes Actual vs Setpoint when both series are available.' },
+  ] },
+  { module: 'spaces', label: 'Heat Map', widgets: [
+    { id: 'widget.heat.ranking', label: 'Ranking and Rooms' },
+    { id: 'widget.heat.layers', label: 'Heat Map Layers' },
+    { id: 'widget.heat.details', label: 'Selected Zone or Room' },
+  ] },
+]
+
 interface DashboardKpiCard extends DashboardKpiAvailability {
   id: string
   label: string

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES } from '@/lib/dashboard/catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
 import { ENERGY_KPI_FIN_INPUTS } from '@/lib/dashboard/energyKpis'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardKpiGroups, dashboardModuleAvailable, defaultDashboardSetup,
@@ -19,10 +19,11 @@ interface DashboardSetupPaneProps {
 type DashboardSearchResult = {
   id: string
   module: DashboardModuleId
-  type: 'Page' | 'Subpage' | 'KPI'
+  type: 'Page' | 'Subpage' | 'KPI' | 'Widget'
   name: string
   label: string
   location?: string
+  terms?: string
 }
 
 function PositionButtons({ name, index, count, onMove }: {
@@ -48,7 +49,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
   const current = resolveDashboardSetup(settings)
   const [moduleId, setModuleId] = useState<DashboardModuleId>('energy')
   const [editing, setEditing] = useState<string | null>(null)
-  const [section, setSection] = useState<'pages' | 'kpis'>('pages')
+  const [section, setSection] = useState<'pages' | 'kpis' | 'widgets'>('pages')
   const [fullCatalog, setFullCatalog] = useState(false)
   const [query, setQuery] = useState('')
   const [jump, setJump] = useState<DashboardSearchResult | null>(null)
@@ -72,6 +73,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
   const pageSelected = (id: DashboardModuleId) =>
     current?.modules.includes(id) || (neutral && setup?.modules?.[id] === true)
   const kpiGroups = current ? dashboardKpiGroups(module.id, current, neutral || fullCatalog) : []
+  const widgetGroups = DASHBOARD_WIDGETS.filter(group => group.module === module.id)
   const searchTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const searchResults = searchTerms.length ? pages.flatMap(page => {
     const name = pageName(page.id, page.label)
@@ -85,15 +87,21 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
         results.push({ id: card.id, module: page.id, type: 'KPI', name: kpiName(card.id, card.label), label: card.label, location: `${name} / ${group.label}` })
       }
     }
+    for (const group of DASHBOARD_WIDGETS.filter(group => group.module === page.id)) {
+      for (const widget of group.widgets) {
+        results.push({ id: widget.id, module: page.id, type: 'Widget', name: kpiName(widget.id, widget.label),
+          label: widget.label, location: `${name} / ${group.label}`, terms: widget.availability })
+      }
+    }
     return results
   }).filter(result => {
-    const text = `${result.name} ${result.label} ${result.type} ${result.location ?? ''}`.toLowerCase()
+    const text = `${result.name} ${result.label} ${result.type} ${result.location ?? ''} ${result.terms ?? ''}`.toLowerCase()
     return searchTerms.every(term => text.includes(term))
   }) : []
 
   function goTo(result: DashboardSearchResult) {
     setModuleId(result.module)
-    setSection(result.type === 'KPI' ? 'kpis' : 'pages')
+    setSection(result.type === 'KPI' ? 'kpis' : result.type === 'Widget' ? 'widgets' : 'pages')
     if (result.type === 'KPI') setFullCatalog(true)
     setEditing(null)
     setQuery('')
@@ -209,7 +217,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
 
       {current && setup && (
         <div className="ds-setup-field ds-setup-search">
-          <label htmlFor="ds-setup-search">Search pages, subpages, and KPIs</label>
+          <label htmlFor="ds-setup-search">Search pages, subpages, KPIs, and widgets</label>
           <input id="ds-setup-search" type="search" value={query} onChange={e => {
             setQuery(e.target.value)
             setJump(null)
@@ -221,7 +229,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                   <span>{result.name}</span>
                   <small>{result.type}{result.location && ` · ${result.location}`}</small>
                 </button>
-              )) : <p role="status">No matching pages, subpages, or KPIs.</p>}
+              )) : <p role="status">No matching dashboard items.</p>}
             </div>
           )}
         </div>
@@ -266,6 +274,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
             <div className="ds-setup-sections" role="group" aria-label={`${module.label} settings`}>
               <button type="button" aria-pressed={section === 'pages'} onClick={() => setSection('pages')}>Subpages</button>
               <button type="button" aria-pressed={section === 'kpis'} onClick={() => setSection('kpis')}>KPIs</button>
+              <button type="button" aria-pressed={section === 'widgets'} onClick={() => setSection('widgets')}>Widgets</button>
             </div>
             {section === 'pages' ? (
               module.subpages.length ? (
@@ -291,6 +300,30 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                   })}
                 </>
               ) : <p className="ds-setup-note">This page has no subpages.</p>
+            ) : section === 'widgets' ? (
+              widgetGroups.length ? widgetGroups.map(group => (
+                <fieldset className="ds-setup-kpis" key={group.label}>
+                  <legend>{group.label}</legend>
+                  {orderedItems(group.widgets, current.kpiOrder, widget => widget.id).map((widget, index, list) => {
+                    const name = kpiName(widget.id, widget.label)
+                    const unavailable = widget.excludeAdnoc && current.adnoc
+                    const note = unavailable ? 'Unavailable with the ADNOC profile.' : widget.availability
+                    return (
+                      <div key={widget.id} className="ds-setup-choice" {...searchTarget(widget.id)}>
+                        {editing === widget.id ? nameEditor('kpiNames', widget.id, widget.label) :
+                          <span>{name}{note && <small>{note}</small>}</span>}
+                        {!unavailable && <>
+                          {editButton(widget.id, name)}
+                          {list.length > 1 && <PositionButtons name={name} index={index} count={list.length}
+                            onMove={step => move('kpiOrder', list.map(item => item.id), index, step)} />}
+                          <input type="checkbox" aria-label={name} checked={setup.kpis?.[widget.id] !== false} onChange={e =>
+                            change({ ...setup, kpis: { ...setup.kpis, [widget.id]: e.target.checked } })} />
+                        </>}
+                      </div>
+                    )
+                  })}
+                </fieldset>
+              )) : <p className="ds-setup-note">This page has no configurable widgets yet.</p>
             ) : <>
               {!module.tool && !neutral && (
                 <div className="ds-setup-preset-row ds-kpi-tools">
