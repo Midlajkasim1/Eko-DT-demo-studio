@@ -3901,7 +3901,17 @@ details > summary.fpm-gh { cursor: pointer; }
   flex-shrink: 0;
   color: var(--accent);
   font-size: 12px;
-  padding: 5px 4px;
+  padding: 5px 7px;
+}
+
+.ds-kpi-project-sources {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ds-kpi-project-sources > button {
+  justify-self: start;
 }
 
 .ds-setup-kpis {

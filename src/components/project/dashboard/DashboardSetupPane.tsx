@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
-import { ENERGY_KPI_FIN_INPUTS } from '@/lib/dashboard/energyKpis'
+import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardKpiGroups, dashboardModuleAvailable, defaultDashboardSetup,
   orderedItems, resolveDashboardSetup,
@@ -43,7 +43,7 @@ function PositionButtons({ name, index, count, onMove }: {
 }
 
 export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSetupPaneProps & {
-  onMapKpi: (name: string, keys: readonly string[]) => void
+  onMapKpi: (name: string, source: KpiDataSource, availability?: string) => void
 }) {
   const setup = settings.dashboard
   const current = resolveDashboardSetup(settings)
@@ -347,15 +347,23 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                       {group.availability && <p className="ds-setup-note">{group.availability}</p>}
                       {orderedItems(group.cards, current.kpiOrder, card => card.id).map((card, index, list) => {
                         const name = kpiName(card.id, card.label)
-                        const inputs = card.supported && setup.mode === 'live' ? ENERGY_KPI_FIN_INPUTS[card.id] : undefined
+                        const profiles = card.profiles ?? group.profiles
+                        const demoOnly = card.mode === 'demo' || group.mode === 'demo' || profiles?.every(profile => profile === 'medicalDemo') === true
+                        const source = kpiDataSource(card.id, module.id, demoOnly)
+                        const inputs = [
+                          ...kpiInputKeys(source, settings, 'live').map(key => settings.finLivePoints?.[key]),
+                          ...kpiInputKeys(source, settings, 'history').map(key => settings.finEndpoints?.[key]),
+                        ]
+                        const mapped = inputs.filter(value => typeof value === 'string' && value.trim()).length
+                        const connection = inputs.length ? `${mapped} of ${inputs.length} inputs saved` : 'Dashboard data source'
                         const selectable = card.supported || neutral
                         const enabled = card.optInLive && setup.mode === 'live' ? setup.kpis?.[card.id] === true : setup.kpis?.[card.id] !== false
                         return (
                           <div className="ds-setup-choice" key={card.id} {...searchTarget(card.id)}>
                             {editing === card.id ? nameEditor('kpiNames', card.id, card.label) :
-                              <span>{name}{card.availability && <small>{card.availability}</small>}</span>}
-                            {inputs && <button className="ds-setup-map" type="button" aria-label={`Map FIN inputs for ${name}`}
-                              onClick={() => onMapKpi(name, inputs)}>Map inputs</button>}
+                              <span>{name}<small>{card.availability ?? connection}</small></span>}
+                            <button className="ds-btn ds-btn-secondary ds-setup-map" type="button" aria-label={`Map inputs for ${name}`}
+                              onClick={() => onMapKpi(name, source, !card.supported ? card.availability ?? group.availability : undefined)}>Map inputs</button>
                             {selectable && <>
                               {editButton(card.id, name)}
                               <PositionButtons name={name} index={index} count={list.length}
@@ -380,14 +388,16 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
   )
 }
 
-export function DashboardEnergyMappings({ settings, onChange }: DashboardSetupPaneProps) {
+export function DashboardEnergyMappings({ settings, onChange, inputs }: DashboardSetupPaneProps & {
+  inputs?: readonly DashboardInputId[]
+}) {
   const setup = settings.dashboard
   if (!setup || !resolveDashboardSetup(settings)) return null
   return (
     <section>
       <h3 className="ds-section-title">Dashboard Energy inputs</h3>
       <div className="ds-setup-fields ds-energy-mappings">
-        {(Object.keys(DASHBOARD_INPUTS) as DashboardInputId[]).map(id => {
+        {(inputs ?? Object.keys(DASHBOARD_INPUTS) as DashboardInputId[]).map(id => {
           const input = DASHBOARD_INPUTS[id]
           const selected = setup.bindings?.[id] ?? ''
           const keys = bindingKeys(settings, input.mapping)

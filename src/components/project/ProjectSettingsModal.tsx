@@ -45,7 +45,9 @@ import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
+import { KpiProjectSources } from './dashboard/KpiProjectSources'
 import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 
 interface ProjectSettingsModalProps {
   visible: boolean
@@ -776,7 +778,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   // What each Data Mapping editor last reported (undefined value = not set). `revs` remounts an
   // editor when its content is replaced from outside: opening a project, a preset or Clear.
   const [mappings, setMappings] = useState<MappingStates>(() => mappingStatesFrom({}))
-  const [kpiMapping, setKpiMapping] = useState<{ name: string; keys: readonly string[] } | null>(null)
+  const [kpiMapping, setKpiMapping] = useState<{ name: string; source: KpiDataSource; availability?: string } | null>(null)
   // remounts the Power boards editor when its content is replaced (opening a project, Clear)
   const [boardsRev, setBoardsRev] = useState(0)
   const [metersRev, setMetersRev] = useState(0)
@@ -961,6 +963,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   }
 
   const finPoints = resources?.state === 'ready' && resources.project === selectedFinProject ? resources.items : undefined
+  const mappingSettings = { ...settings, finLivePoints: mappings.finLivePoints.value as ProjectApiSettings['finLivePoints'],
+    finEndpoints: mappings.finEndpoints.value as ProjectApiSettings['finEndpoints'] }
   const csvName = (what: string) => `${(selectedFinProject || currentProject.name || 'project').replace(/[^\w-]+/g, '_')}-${what}.csv`
   const saveCsv = (name: string, text: string) => {
     const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }))
@@ -1126,10 +1130,10 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <div hidden={activeTab !== 'setup'}>
             <DashboardSetupPane
               key={currentProject.projectId}
-              settings={settings}
+              settings={mappingSettings}
               onChange={setup => update('dashboard', setup)}
-              onMapKpi={(name, keys) => {
-                setKpiMapping({ name, keys })
+              onMapKpi={(name, source, availability) => {
+                setKpiMapping({ name, source, availability })
                 setActiveTab('data')
               }}
             />
@@ -1256,24 +1260,41 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           {activeTab === 'data' && kpiMapping && (
             <section className="ds-pane" aria-label="KPI FIN inputs">
               <div className="ds-setup-template-heading">
-                <h3 className="ds-section-title">{kpiMapping.name} FIN inputs</h3>
+                <h3 className="ds-section-title">{kpiMapping.name} · Data source</h3>
                 <button className="ds-btn ds-btn-secondary" type="button" onClick={() => setKpiMapping(null)}>All mappings</button>
               </div>
-              <p className="ds-hint">{selectedFinProject
-                ? 'Select FIN points, then click Save Settings.'
-                : 'Choose a FIN project in FIN Config to browse its points.'}</p>
-              {mappings.finLivePoints.error ? (
-                <p className="ds-hint" role="alert">Fix the Live readings error under All mappings before editing these inputs.</p>
-              ) : (
-                <FinPointMapping
-                  block="live"
-                  value={mappings.finLivePoints.value}
-                  focusKeys={kpiMapping.keys}
-                  onChange={state => loadMapping('finLivePoints', state.value)}
-                  points={finPoints}
-                  results={validation?.blocks.finLivePoints?.items}
-                />
-              )}
+              <p>{kpiMapping.source.summary}</p>
+              {kpiMapping.availability && <p className="ds-hint">{kpiMapping.availability}</p>}
+              {(kpiMapping.source.live?.length || kpiMapping.source.history?.length) ? (
+                <p className="ds-hint">{dashboardSetup?.mode === 'demo'
+                  ? 'Demo mode uses sample data. The FIN mappings below are saved for Live mode.'
+                  : selectedFinProject
+                    ? `FIN project · ${selectedFinProject}. Click Save Settings to apply edits.`
+                    : 'Choose a FIN project in FIN Config to browse its points.'}</p>
+              ) : null}
+              <KpiProjectSources source={kpiMapping.source} settings={mappingSettings} points={finPoints}
+                onFinConfig={() => setActiveTab('fin')} />
+              {kpiMapping.source.bindings?.length ? (
+                <DashboardEnergyMappings settings={mappingSettings} inputs={kpiMapping.source.bindings} onChange={setup => update('dashboard', setup)} />
+              ) : null}
+              {([
+                ['live', 'finLivePoints', 'Live readings'],
+                ['history', 'finEndpoints', 'Chart history'],
+              ] as const).map(([block, field, label]) => {
+                const keys = kpiInputKeys(kpiMapping.source, mappingSettings, block)
+                if (!keys.length) return null
+                return (
+                  <section key={block} aria-label={label}>
+                    <h4>{label}</h4>
+                    {mappings[field].error ? (
+                      <p className="ds-hint" role="alert">Fix the {label} error under All mappings to edit these inputs.</p>
+                    ) : (
+                      <FinPointMapping key={keys.join(',')} block={block} value={mappings[field].value} focusKeys={keys}
+                        onChange={state => loadMapping(field, state.value)} points={finPoints} results={validation?.blocks[field]?.items} />
+                    )}
+                  </section>
+                )
+              })}
             </section>
           )}
           {/* Keep edits when switching tabs or opening a KPI's inputs. */}
