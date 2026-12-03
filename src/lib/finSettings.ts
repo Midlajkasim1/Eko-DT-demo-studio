@@ -436,11 +436,14 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (energyRef && !historyRef) {
     out.finEndpoints = { ...(out.finEndpoints || {}), Hourly_Energy_Consumption_his: historyExpression(energyRef) }
   }
-  // ADNOC reads the history of the Carbon point it maps as live (the mapping itself is unchanged), for the reports' CO₂ today
-  // (data-map.js co2TodayKg). Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
-  if (adnocDashboard(s)) {
+  // Every project reads the history of the Carbon point it maps as live (the mapping itself is unchanged): the Energy strip's Carbon
+  // emission (client, 3 Dec) and, on ADNOC, the reports' CO₂ today (data-map.js co2TodayKg). A history mapped by hand wins.
+  {
     const carbon = pointRefOf(out.finLivePoints?.carbon || '')
     if (carbon && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbon) }
+  }
+  // Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
+  if (adnocDashboard(s)) {
     // The Cumulative water meter (a totalizer) read again with each hour's LAST reading (fin_client.py "_last_his"), for the
     // Utilities: Water report's hourly table; the mapped key keeps its hourly means for the dashboard as before
     const totalizer = out.finEndpoints?.Total_Water_Consumption_his

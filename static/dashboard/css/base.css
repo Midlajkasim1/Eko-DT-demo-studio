@@ -500,3 +500,19 @@
 /* the strip's metric menu: each metric's name, then its unit at the end (the reference's parameter menu) */
 .dashboard-native-container .tlmi .grow{ flex:1 1 auto }
 .dashboard-native-container .tlmu{ color:var(--t3); font-size:12px; margin-inline-start:16px }
+.dashboard-native-container .tlrsel .tlmu{ margin-inline-start:0 }
+
+/* the info popover (the reference's K6, js/shell/tooltip.js info()): a card keeps its figure and state, its explanation lives behind this small (i) */
+.dashboard-native-container .ipop{ display:inline-flex; align-items:center; justify-content:center; inline-size:24px; block-size:24px; margin:-5px 0; padding:0;
+  border:0; border-radius:50%; background:transparent; color:var(--t3); cursor:pointer; vertical-align:middle; flex:0 0 auto }
+.dashboard-native-container .ipop svg{ fill:none; stroke:currentColor; stroke-width:1.4 }
+.dashboard-native-container .ipop svg .f{ fill:currentColor; stroke:none }
+.dashboard-native-container .ipop:hover, .dashboard-native-container .ipop[aria-expanded="true"]{ color:var(--t1); background:var(--s3) }
+.dashboard-native-container .ipop:focus-visible{ outline:2px solid var(--focus, var(--acc)); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container .ipop{ inline-size:32px; block-size:32px; margin:-9px -4px } }
+.dashboard-native-container #ekoinfo{ position:fixed; left:0; top:0; z-index:251; width:max-content; max-width:min(340px, calc(100vw - 16px)); box-sizing:border-box;
+  background:var(--tlbg, var(--s1)); border:1px solid var(--bd2); box-shadow:var(--shadowPop, 0 8px 24px rgba(0,0,0,.18)); color:var(--t1, #111);
+  font-family:var(--fB), sans-serif; font-size:var(--txCapSz, 12px); line-height:1.4; padding:8px 11px; border-radius:var(--radPop, 10px); pointer-events:auto }
+.dashboard-native-container #ekoinfo[hidden]{ display:none }
+.dashboard-native-container #ekoinfo p{ margin:0 }
+.dashboard-native-container #ekoinfo p + p{ margin-block-start:5px }

@@ -433,12 +433,13 @@ window.EKO_V = (function(){
     const b = E.data.basis || {};
     /* client, 3 Dec: the strip's metrics are Power (kW) and Carbon emission, picked in a menu. Carbon is the Carbon point's own
        history; a site without it but with an emission factor derives it from the energy, as before */
-    const carbonOwn = kgAt.size > 0, carbonByFactor = !carbonOwn && b.co2KgPerKwh > 0 && !!b.co2FactorId;
+    const carbonOwn = kgAt.size > 0, carbonByFactor = !carbonOwn && b.co2KgPerKwh > 0 && !!b.co2FactorId;   /* the point's own hours first */
     const MODES = {
       kwh: { lbl: t('tlSeg.kwh'), name: t('tlMetricPower'), rate: 1 },
-      co2: carbonOwn ? { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: 1, own: true }
-        : carbonByFactor ? { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: b.co2KgPerKwh, prov: b.co2FactorStatus === 'provisional',
-          basis: t('basisEmission', { r: fmt(b.co2KgPerKwh, 2), id: b.co2FactorId }) } : null
+      /* always in the menu, as the reference's: with no reading from the Carbon point and no emission factor it shows "No meter reading" */
+      co2: carbonByFactor ? { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: b.co2KgPerKwh, prov: b.co2FactorStatus === 'provisional',
+          basis: t('basisEmission', { r: fmt(b.co2KgPerKwh, 2), id: b.co2FactorId }) }
+        : { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: 1, own: true }
     };
     const mk = MODES[E.state.tlMetric] ? E.state.tlMetric : 'kwh', M = MODES[mk];
     const hourly = M.own ? [...kgAt].map(([k, v]) => ({ t: k, v })).sort((a, c) => a.t - c.t) : energyHourly;
@@ -552,7 +553,7 @@ window.EKO_V = (function(){
     const t = E.t.bind(E), esc = C().esc, open = !!E.state.tlMetricMenu;
     const keys = Object.keys(MODES).filter(k => MODES[k]);
     const items = keys.map(k => `<button type="button" role="menuitemradio" class="tlmi" data-act="tlMetric" data-v="${k}" aria-checked="${k === mk}"><span class="tlck" aria-hidden="true">${k === mk ? C().icon('check', 14) : ''}</span><span class="grow">${esc(MODES[k].name)}</span><span class="tlmu tMonoS">${esc(t('tlUnit.' + k))}</span></button>`).join('');
-    return `<span class="tlrng tlmet"><button type="button" class="tlrsel" data-act="tlMetricMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}"><span>${esc(MODES[mk].lbl)}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}">${items}</span>` : ''}</span>`;
+    return `<span class="tlrng tlmet"><button type="button" class="tlrsel" data-act="tlMetricMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}"><span>${esc(MODES[mk].name)}</span><span class="tlmu tMonoS">${esc(t('tlUnitS.' + mk))}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}">${items}</span>` : ''}</span>`;
   }
 
   /* the strip's range: the themed menu (the reference's K42b range menu), with the client's ranges; a Custom range shows its two dates */

@@ -370,5 +370,58 @@ window.EKO_TIP = (function(){
     document.addEventListener('keydown', ev => { if(mode !== 'focus' || ev.key === 'Escape') hide(); }, true);
   }
 
-  return { init, show, hide, place, current: () => cur, mode: () => mode, el: () => box };
+  /* K6: THE INFO POPOVER. A tile keeps its figure and state; its explanation, basis, standard reference or "assumed" note lives
+     behind a small info button ([data-info], lines split by "\n"). Hover shows it, a click pins it (a second click, Escape, an
+     outside click or a page change closes it). One popover at a time, on <body>, placed like the tooltip and themed with it.
+     A re-render keeps it on the button with the same data-ik. */
+  let ip = null, ipCur = null, ipKey = '', ipPin = false, ipRaf = 0, ipTimer = null;
+  const IPSEL = '[data-info]';
+  const ipLayer = () => { if(ip) return ip; ip = document.createElement('div'); ip.id = 'ekoinfo'; ip.className = 'ekoinfo'; ip.setAttribute('role', 'note'); ip.hidden = true; (window.DASHBOARD_ROOT || document.body).appendChild(ip); return ip; };   /* in the dashboard root, so it takes the theme */
+  const ipFind = () => ipKey ? document.querySelector('[data-info][data-ik="' + (window.CSS && CSS.escape ? CSS.escape(ipKey) : ipKey) + '"]') : null;
+  function ipPlace(){
+    if(!ipCur || !ipCur.isConnected){ ipCur = ipFind(); if(!ipCur) return false; ipCur.setAttribute('aria-expanded', 'true'); }
+    const r = ipCur.getBoundingClientRect(); if(!r.width && !r.height) return false;
+    const L = ipLayer(), vw = innerWidth, vh = innerHeight, w = L.offsetWidth, h = L.offsetHeight;
+    let y = r.bottom + GAP, x = r.left + r.width / 2 - w / 2, pos = 'below';
+    if(y + h > vh - PAD){ y = r.top - GAP - h; pos = 'above'; }
+    x = Math.max(PAD, Math.min(x, vw - w - PAD)); y = Math.max(PAD, Math.min(y, vh - h - PAD));
+    L.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; L.dataset.pos = pos; return true;
+  }
+  function ipLoop(){ ipRaf = 0; if(!ipCur && !ipKey) return; if(!ipPlace()){ infoHide(); return; } ipRaf = requestAnimationFrame(ipLoop); }
+  function infoShow(el, pin){
+    clearTimeout(ipTimer); ipTimer = null;
+    if(ipCur && ipCur !== el) ipCur.setAttribute('aria-expanded', 'false');
+    hide(); const L = ipLayer(); ipCur = el; ipKey = el.dataset.ik || ''; ipPin = !!pin;
+    L.textContent = ''; String(el.dataset.info).split('\n').forEach(s => { const p = document.createElement('p'), m = /^\*\*(.+?)\*\*\s*/.exec(s);   /* K28d: a line that starts "**Word:**" shows its word in bold (the MTTR What, How, Counts, Source lines); every other line as before */
+      if(m){ const b = document.createElement('b'); b.textContent = m[1]; p.append(b, ' ' + s.slice(m[0].length)); } else p.textContent = s; L.appendChild(p); });
+    L.dataset.pin = ipPin ? '1' : '0'; L.hidden = false; el.setAttribute('aria-expanded', 'true');
+    if(!ipPlace()){ infoHide(); return; } if(!ipRaf) ipRaf = requestAnimationFrame(ipLoop);
+  }
+  function infoHide(){
+    clearTimeout(ipTimer); ipTimer = null; if(ipRaf){ cancelAnimationFrame(ipRaf); ipRaf = 0; }
+    if(ipCur) ipCur.setAttribute('aria-expanded', 'false'); ipCur = null; ipKey = ''; ipPin = false; if(ip) ip.hidden = true;
+  }
+  /* the button: info(text, key, label); text may hold several lines split by "\n" */
+  const escA = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function info(text, key, label){
+    if(!text) return '';
+    const lb = label || (E && E.t ? E.t('k6.info') : 'About this figure');
+    return `<button type="button" class="ipop" data-info="${escA(text)}" data-ik="${escA(key || text.slice(0, 40))}" aria-label="${escA(lb)}" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".9" class="f"/></svg></button>`;
+  }
+  function initInfo(){
+    document.addEventListener('pointerover', ev => { if(ev.pointerType === 'touch' || ipPin) return; const t = ev.target.closest && ev.target.closest(IPSEL); if(!t || t === ipCur) return;
+      clearTimeout(ipTimer); ipTimer = setTimeout(() => infoShow(t, false), 180); }, true);
+    document.addEventListener('pointerout', ev => { if(ev.pointerType === 'touch') return; const t = ev.target.closest && ev.target.closest(IPSEL); if(!t) return;
+      if(ev.relatedTarget && (t.contains(ev.relatedTarget) || (ip && ip.contains(ev.relatedTarget)))) return; clearTimeout(ipTimer); ipTimer = null; if(t === ipCur && !ipPin) infoHide(); }, true);
+    document.addEventListener('click', ev => { const t = ev.target.closest && ev.target.closest(IPSEL);
+      if(t){ ev.preventDefault(); ev.stopPropagation(); if(t === ipCur && ipPin) infoHide(); else infoShow(t, true); return; }
+      if(ipCur && ip && !ip.contains(ev.target)) infoHide(); }, true);
+    document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && ipCur){ ev.preventDefault(); ev.stopPropagation(); const k = ipCur; infoHide(); if(k.isConnected) k.focus(); } }, true);
+    window.addEventListener('resize', infoHide);
+  }
+
+  const init0 = init;
+  function initAll(app){ init0(app); initInfo(); }
+
+  return { init: initAll, show, hide, place, current: () => cur, mode: () => mode, el: () => box, info, infoHide, infoOpen: () => ipCur };
 })();

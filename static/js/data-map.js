@@ -1135,7 +1135,8 @@
       var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
       /* the strip's Carbon emission series (client, 3 Dec): each hour's kg from the Carbon point's history (a kg/h rate's hour
          value is that hour's kg, as above); any other unit is not known to be a rate, so no series rather than a wrong one */
-      site.medicalCarbonHours = co2Rate ? flattenHist(p.power_history.Carbon_Emissions_his).map(function (pt) {
+      var co2Unit = pointUnit(p, 'Carbon_Emissions_his');
+      site.medicalCarbonHours = co2Rate || !co2Unit || /^kg(co2|co₂)?$/.test(co2Unit) ? flattenHist(p.power_history.Carbon_Emissions_his).map(function (pt) {
         return { day: ymd(new Date(pt.y, pt.m, pt.d)), hour: pt.h, kg: pt.val };
       }) : [];
       m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap

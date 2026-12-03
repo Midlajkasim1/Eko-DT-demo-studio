@@ -766,6 +766,11 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
       assert.match(await page.$eval('.tlcapE', e => e.textContent), /^Energy consumption /)
       /* client, 3 Dec: the Energy peak (not Peak Demand), and the metric in a menu like the range; Carbon emission from its own point */
       assert.doesNotMatch(await page.$eval('.tlcapP', e => e.textContent), /Peak [\d,.]+ kW/)
+      /* Power and Carbon emission are both in the menu whatever the site has: with no Carbon reading it says so */
+      await page.click('.tlmet .tlrsel')
+      assert.deepEqual(await page.$$eval('.tlmet .tlmi', x => x.map(y => y.dataset.v)), ['kwh', 'co2'])
+      assert.equal(await page.$eval('.tlmet .tlrsel', b => [...b.querySelectorAll('span')].map(s => s.textContent.trim()).join(' ')), 'Power kW')
+      await page.click('.tlmet .tlmi[data-v="kwh"]')
       await page.evaluate(() => { const s = (window.EKO_DATA && window.EKO_DATA.marsa) || window.EKO.data, now = Date.now()
         s.medicalCarbonHours = Array.from({ length: 30 }, (_, i) => { const d = new Date(now - i * 36e5); return { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hour: d.getHours(), kg: 50 + i % 7 } })
         window.EKO.set({}) })
@@ -795,6 +800,27 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
       await page.$eval('.hmtrack input', i => { i.value = '2'; i.dispatchEvent(new Event('change', { bubbles: true })) })
       assert.equal(await page.evaluate(() => window.EKO.state.hmStep), 2)
       assert.deepEqual(await at(['systems', 'systems', null]), { strip: false, oldBar: 0, heatMenu: false, panel: false })
+      assert.deepEqual(page.errors, [])
+    } finally { await ctx.close() }
+  })
+}
+
+// Client, 3 Dec: the reference's info (i) button. The Energy panel's note and card texts are behind it, on every project; a hover
+// shows the text in the popover (inside the dashboard, so it is themed), a click pins it, Escape closes it
+for (const [name, cfg] of [['Marsa', { projectId: 'p-marsa', site: { name: 'Marsa Al Arab', timezone: 'Asia/Dubai' }, basis: {} }], ['Hospital', HOSPITAL]]) {
+  test(`${name}: the Energy panel's explanations are behind info (i) buttons`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage(); page.errors = []; page.on('pageerror', e => page.errors.push(String(e)))
+    try {
+      await page.addInitScript(c => { window.INJECTED_PROJECT_CONFIG = { ...c } }, cfg)
+      await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+      await page.evaluate(() => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go('energy', 'energy', null) }); await page.waitForTimeout(900)
+      assert.equal(await page.$$eval('.optcard2 .opttip, .opthead .alcardm', x => x.length), 0, 'no paragraphs left on the panel')
+      const keys = await page.$$eval('.ipop', x => x.map(y => y.dataset.ik)); assert.ok(keys.includes('optnote') && keys.some(k => /^optc/.test(k)), keys.join())
+      await page.hover('.ipop[data-ik="optnote"]'); await page.waitForTimeout(450)
+      assert.match(await page.$eval('#ekoinfo', e => e.textContent), /action to be taken/)
+      assert.ok(await page.$eval('#ekoinfo', e => !!e.closest('.dashboard-native-container')), 'inside the dashboard: themed')
+      await page.click('.ipop[data-ik="optnote"]'); assert.equal(await page.$eval('#ekoinfo', e => e.dataset.pin), '1')
+      await page.keyboard.press('Escape'); assert.equal(await page.$eval('#ekoinfo', e => e.hidden), true)
       assert.deepEqual(page.errors, [])
     } finally { await ctx.close() }
   })
