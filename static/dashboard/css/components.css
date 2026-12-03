@@ -5308,11 +5308,12 @@
   color:var(--t3)
 }
 
-.dashboard-native-container .angrid39 {
-  display:grid;
-  grid-template-columns:2fr 1fr;
-  gap:10px;
-  align-items:stretch
+.dashboard-native-container .pwhero.anom-tiles {
+  grid-template-columns:repeat(auto-fit, minmax(min(150px, 100%), 1fr))
+}
+
+.dashboard-native-container .anom-details > .col {
+  min-width:0
 }
 
 .dashboard-native-container .pmchip {
@@ -5528,12 +5529,6 @@
 
 .dashboard-native-container .pwarea[data-pg="anom"] .pwtile .ovknum {
   font-size:var(--txXlSz)
-}
-
-@media (max-width:1200px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:1fr
-  }
 }
 
 @media (max-width:1024px) {
@@ -11555,12 +11550,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   unicode-bidi:isolate
 }
 
-@media (max-width:1300px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:minmax(0, 1fr)
-  }
-}
-
 .dashboard-native-container .syscard .ovklbl {
   letter-spacing:0;
   overflow-wrap:normal;
@@ -11672,10 +11661,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 @media (max-width:1023px) {
-  .dashboard-native-container .angrid39,.dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
+  .dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
     grid-template-columns:minmax(0, 1fr)
   }
-  .dashboard-native-container .angrid39 > .col,.dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
+  .dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
     min-width:0
   }
   .dashboard-native-container .pwwh .segbox.msA {
@@ -12637,7 +12626,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   border-radius:0
 }
 
-.dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget {
+.dashboard-native-container .anom-details > .pwwidget {
   min-height:0;
   max-height:min(62vh, 640px);
   overflow:hidden;
@@ -15011,7 +15000,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
     padding:14px 16px 16px;
     gap:14px
   }
-  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .angrid39,.dashboard-native-container .pwarea > .wt3grid {
+  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .wt3grid {
     flex:1 1 auto;
     min-height:0;
     align-items:stretch;
@@ -15020,10 +15009,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   .dashboard-native-container .pwarea > .pwgrid.pg39 {
     grid-auto-rows:minmax(min-content, 1fr)
   }
-  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .angrid39 > .col,.dashboard-native-container .pwarea .pwgrid > .col {
+  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .pwgrid > .col {
     min-height:0
   }
-  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child,.dashboard-native-container .pwarea .angrid39 > .col > .pwwidget:first-child {
+  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child {
     flex:1 1 auto;
     min-height:0
   }

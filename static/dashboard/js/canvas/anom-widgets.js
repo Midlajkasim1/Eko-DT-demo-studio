@@ -32,13 +32,13 @@
   widgets.push(
     { id: 'aev', kind: 'card', cat: 'chart', title: 'cv.w.aev.t', desc: 'cv.w.aev.d', source: src, size: { w: 8, h: 8 }, min: { w: 5, h: 6 }, max: CMAX, variants: { s: 4, l: 9 }, render: E => parts(E).evidence },
     { id: 'atod', kind: 'card', cat: 'chart', title: 'cv.w.atod.t', desc: 'cv.w.atod.d', source: src, size: { w: 8, h: 7 }, min: { w: 5, h: 5 }, max: CMAX, variants: { s: 4, l: 9 }, render: E => parts(E).tod },
-    { id: 'arail', kind: 'card', cat: 'list', title: 'cv.w.arail.t', desc: 'cv.w.arail.d', source: src, size: { w: 4, h: 15 }, min: CMIN, max: { w: 12, h: 20 }, variants: { s: 4, l: 9 }, render: E => parts(E).rail });
+    { id: 'arail', kind: 'card', cat: 'list', title: 'cv.w.arail.t', desc: 'cv.w.arail.d', source: src, size: { w: 12, h: 6 }, min: CMIN, max: { w: 12, h: 20 }, variants: { s: 4, l: 9 }, render: E => parts(E).rail });
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
     pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets,
-    /* the page as it was before the canvas: six meter tiles, then the evidence and the time of day beside the meter table */
+    /* A full-width table follows the meter tiles. Without tiles it settles into the first row. */
     defaults: { '*': L([['at1', 0, 0, 2, 4], ['at2', 2, 0, 2, 4], ['at3', 4, 0, 2, 4], ['at4', 6, 0, 2, 4], ['at5', 8, 0, 2, 4], ['at6', 10, 0, 2, 4],
-      ['aev', 0, 4, 8, 8], ['arail', 8, 4, 4, 15], ['atod', 0, 12, 8, 7]]) },
+      ['arail', 0, 4, 12, 6], ['aev', 0, 10, 12, 8], ['atod', 0, 18, 12, 7]]) },
     head: E => `<span class="alcardt pgtitle">${esc(E.t('cv.anom.title'))}</span><span class="alcardm"> ${esc(E.t('cv.anom.sub'))}</span>`
   });
 })();

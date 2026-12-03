@@ -671,8 +671,8 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t('anomPmuFoot',{mw:nd(totKwh,1)}))}</span></article>`;
     if(partsOnly) return { tiles: heroes, evidence, tod, rail };   /* the widget canvas places each (js/canvas/anom-widgets.js) */
     return `<div class="pwarea" data-pg="anom">
-      <div class="pwhero cols6">${heroes.join('')}</div>
-      <div class="angrid39"><div class="col gap10">${evidence}${tod}</div>${rail}</div></div>`;
+      ${heroes.length ? `<div class="pwhero anom-tiles">${heroes.join('')}</div>` : ''}
+      <div class="col gap10 anom-details">${rail}<div class="col gap10">${evidence}${tod}</div></div></div>`;
   }
 
   /* E2: fit statistics of the backtest (ASHRAE Guideline 14 style measures; the guide values are shown, never "compliant") */
