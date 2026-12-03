@@ -479,8 +479,8 @@
 .dashboard-native-container .tlmi:hover{ background:var(--s3) }
 .dashboard-native-container .tlmi[aria-checked="true"]{ color:var(--acc) }
 .dashboard-native-container .tlck{ inline-size:14px; display:inline-grid; place-items:center; flex:none }
-.dashboard-native-container .tldates{ flex:none }
-.dashboard-native-container .tldates .rpfld{ flex-direction:row; align-items:center; gap:4px }
+.dashboard-native-container .tldates{ display:flex; flex-direction:column; gap:6px; margin-top:4px; padding:8px 10px 4px; border-top:1px solid var(--bd2) }
+.dashboard-native-container .tldates .rpfld{ flex-direction:row; align-items:center; justify-content:space-between; gap:8px }
 .dashboard-native-container .tldates .dgfin{ height:28px; padding:2px 6px; font-size:12px }
 .dashboard-native-container .scrubbar:has(.tlmenu){ z-index:46 }
 .dashboard-native-container .tlcapE{ color:var(--t1); font-weight:600 }

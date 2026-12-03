@@ -2100,10 +2100,12 @@
     setAlerts(el){ E.state.dock.alerts = el.dataset.v === 'none' ? 'none' : el.dataset.v;
       E.state.dock.bloom = null; render(); },
 
-    tlRange(el){ E.set({ tlRange: el.dataset.v, tlMenu: false, histAge: null }); },
+    tlRange(el){ E.set({ tlRange: el.dataset.v, tlMenu: el.dataset.v === 'custom', histAge: null }); },   /* Custom keeps the menu open for its dates */
     tlRangeSel(el){ E.set({ tlRange: el.value }); },
     tlMenu(){ E.set({ tlMenu: !E.state.tlMenu }); },
-    tlDate(el){ if(el.validity && el.validity.badInput) return; E.set(el.dataset.f === 'from' ? { tlFrom: el.value, histAge: null } : { tlTo: el.value, histAge: null }); },
+    tlDate(el){ if(el.validity && el.validity.badInput) return;
+      const next = el.dataset.f === 'from' ? { tlFrom: el.value } : { tlTo: el.value }, f = next.tlFrom ?? E.state.tlFrom, to = next.tlTo ?? E.state.tlTo;
+      E.set(Object.assign(next, { histAge: null, tlMenu: !(f && to && f <= to) })); },   /* both dates picked, in order: the menu closes */
     /* D128 (restores the two-step over D69): a marker click opens the popup
        anchored to the marker; "Details" in the popup opens the panel. Clicking
        the open popup's own marker closes it. A cluster shows its worst alarm

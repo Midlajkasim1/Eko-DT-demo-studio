@@ -146,7 +146,7 @@ window.EKO_V = (function(){
   let projRaf = 0;
   function schedulePosition(E){
     cancelAnimationFrame(projRaf);
-    projRaf = requestAnimationFrame(() => { projRaf = requestAnimationFrame(() => position(E)); });
+    projRaf = requestAnimationFrame(() => { projRaf = requestAnimationFrame(() => { watchLift(); position(E); }); });
   }
   function position(E){
     if (window.EKO !== E) return;
@@ -483,7 +483,11 @@ window.EKO_V = (function(){
       const x = (tk.getTime() - start) / (end - start) * 100;
       ticks.push(`<i style="left:${x.toFixed(2)}%"${x < 4 ? ' data-edge="s"' : x > 96 ? ' data-edge="e"' : ''}>${String(tk.getHours()).padStart(2, '0')}:00</i>`);
     }
-    const axis = `<span class="tlaxis" aria-hidden="true">${ticks.join('')}</span>`;
+    /* labels never meet: on a narrow track (the last drawn width) a label closer than 44 px to the one kept before it is left out */
+    const trackW = (document.querySelector('#vpmain > .scrubbar .scrubtrack') || {}).clientWidth || 480, minGap = 44 / trackW * 100;
+    let lastX = -Infinity;
+    const kept = ticks.filter(tk => { const x = parseFloat(tk.slice(tk.indexOf('left:') + 5)); if(x - lastX < minGap) return false; lastX = x; return true; });
+    const axis = `<span class="tlaxis" aria-hidden="true">${kept.join('')}</span>`;
 
     /* a marker is when an alarm was RAISED, not a point on the curve */
     const evSrc = E.state.module === 'utilities'
@@ -561,8 +565,12 @@ window.EKO_V = (function(){
     const { tlFrom = '', tlTo = '' } = E.state;
     const first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '', last = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '';
     const date = (f, v) => `<label class="rpfld"><span class="tCap">${esc(t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="tlDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${first}"` : ''}${last ? ` max="${last}"` : ''}></label>`;
-    const dates = key === 'custom' ? `<span class="row gap6 tldates" data-keep="tldates">${date('from', tlFrom)}${date('to', tlTo)}</span>` : '';
-    return `<span class="tlrng"><button type="button" class="tlrsel" data-act="tlMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlRangeA', { r: t(long[key]) }))}"><span>${esc(t(short[key]))}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('history'))}">${items}</span>` : ''}</span>${dates}`;
+    /* a Custom range's two dates sit inside the menu (it stays open on Custom until they are picked), so the strip never grows sideways;
+       the button then names the dates */
+    const dates = key === 'custom' ? `<span class="tldates" data-keep="tldates">${date('from', tlFrom)}${date('to', tlTo)}${tlFrom && tlTo && tlFrom > tlTo ? `<span class="alcardm">${esc(t('ewBadRange'))}</span>` : ''}</span>` : '';
+    const dm = v => { const p = String(v).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : v; };
+    const lbl = key === 'custom' && tlFrom && tlTo ? dm(tlFrom) + ' – ' + dm(tlTo) : t(short[key]);
+    return `<span class="tlrng"><button type="button" class="tlrsel" data-act="tlMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlRangeA', { r: t(long[key]) }))}"><span>${esc(lbl)}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('history'))}">${items}${dates}</span>` : ''}</span>`;
   }
 
   /* The loaded Studio model. 3D is the orbit camera. Plan looks down on that
@@ -660,6 +668,25 @@ window.EKO_V = (function(){
       if (E.state.dock.minimap && root) HE.attachMiniMap(root);
       else if (typeof HE.setMiniMap === 'function') HE.setMiniMap(false);
     }
+  }
+
+  /* the model's toolbar (#vbottom) always clears the LIVE / HISTORY strip, whatever the strip's height (its rows wrap on a narrow model)
+     and wherever the host puts it (the Studio lifts both above its own toolbar): 12 px above the strip's top, measured */
+  let liftObs = null;
+  function liftBar(){
+    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    if(!bar) return;
+    if(!strip || vp.dataset.tl !== '1'){ bar.style.removeProperty('bottom'); return; }
+    const gap = vp.getBoundingClientRect().bottom - strip.getBoundingClientRect().top + 12;
+    if(gap > 12) bar.style.setProperty('bottom', Math.round(gap) + 'px', 'important');
+  }
+  function watchLift(){
+    liftBar();
+    if(typeof ResizeObserver === 'undefined') return;
+    if(liftObs) liftObs.disconnect();
+    liftObs = new ResizeObserver(() => liftBar());
+    const vp = document.getElementById('vpmain'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
   }
 
   return { viewer, dock, timeline, tlWin, markers, position, schedulePosition, mountEngine };
