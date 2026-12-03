@@ -551,7 +551,8 @@ window.EKO_A = (function(){
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
   }
-  function anomPage(E){
+  function anomParts(E){ return anomPage(E, true); }
+  function anomPage(E, partsOnly){
     const d = E.data.anom || {}, ar = E.lang === 'ar';
     const pmus = E.data.power.pmus || [];
     /* anomIds comes from data-map.js; the standalone prototype keeps Marsa Al Arab's six */
@@ -668,6 +669,7 @@ window.EKO_A = (function(){
         </table>
       </div>
       <span class="ovkcap">${esc(E.t('anomPmuFoot',{mw:nd(totKwh,1)}))}</span></article>`;
+    if(partsOnly) return { tiles: heroes, evidence, tod, rail };   /* the widget canvas places each (js/canvas/anom-widgets.js) */
     return `<div class="pwarea" data-pg="anom">
       <div class="pwhero cols6">${heroes.join('')}</div>
       <div class="angrid39"><div class="col gap10">${evidence}${tod}</div>${rail}</div></div>`;
@@ -1397,13 +1399,13 @@ window.EKO_A = (function(){
               .map(([k, c]) => `<span><i style="background:${c}"></i>${esc(E.t(k))}</span>`).join('')}</span>`
           : `<span class="tMonoS cT3">${esc(legend)}</span>
         <span class="hmgrad" data-mode="${mode}"${heatGrad(legendSpec)}></span>
-        <span class="tCap">${esc(E.t(E.medicalLiveUi ? 'hmZoneCap' : 'hmLegendCap'))}</span>`}
-        ${E.medicalLiveUi ? C().medicalTimeControls(E, locked ? rangeLabel : '') : locked
+        <span class="tCap">${esc(E.t('hmZoneCap'))}</span>`}
+        ${true ? C().medicalTimeControls(E, locked ? rangeLabel : '') : locked
           ? `<span class="tMonoS msA">${esc(rangeLabel)}</span>`
           : `<span class="segbox row msA">${seg(E.t('rangeToday'),'today')}${seg(E.t('rangeWeekly'),'week')}${seg(E.t('rangeMonthly'),'month')}</span>`}
         ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}
-        ${locked || E.medicalLiveUi ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
-        ${locked || E.medicalLiveUi ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
+        ${true ? '' : `<button class="chip" data-on="${s.hmPlay?'true':'false'}" data-act="hmPlay">${esc(s.hmPlay?E.t('pauseW'):E.t('playW'))}</button>`}
+        ${true ? '' : `<span class="tMonoS" style="color:var(--posTx)">${esc(s.hmPlay && s.hmStepLabel ? s.hmStepLabel : rangeLabel)}</span>`}
       </div>`;
   }
 
@@ -1438,7 +1440,7 @@ window.EKO_A = (function(){
     }
   }
 
-  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, fcstPage, redrawEvidence,
+  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
            heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

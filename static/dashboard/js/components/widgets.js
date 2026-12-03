@@ -131,7 +131,22 @@ window.EKO_C = (function(){
   };
   /* On the model these stay the bright hues. Light theme darkens --sevHigh and --sevMed for text chips. */
   const MARK = { critical:'var(--sevCrit)', high:'#F08A3C', medium:'#C4B03A' };
+  /* The new alert standard's icons (Ref 1.0 WP-BASE-01A, tokens in css/base.css): a solid circle, triangle or rounded square with a white
+     exclamation mark in the standard hues (High #F97316, Medium #F5B800); acknowledged keeps the shape in outline. Inline SVG, so
+     it prints and needs no stylesheet. Every project, in the alarm lists and on the building markers (client, 3 Dec: it is Core, not
+     behind the new UI switch). No number on it: a marker that stands for several alarms is the same icon. */
+  const NEW_SEV = {
+    critical: { c: '#EF3348', shape: '<circle cx="9" cy="9" r="8"', mark: '<rect x="8.1" y="4.3" width="1.8" height="6" rx=".9" fill="#fff"/><circle cx="9" cy="13" r="1.1" fill="#fff"/>' },
+    high: { c: '#F97316', shape: '<path d="M9 1.8 16.8 15.8H1.2z" stroke-linejoin="round"', mark: '<rect x="8.1" y="6.6" width="1.8" height="4.6" rx=".9" fill="#fff"/><circle cx="9" cy="13.3" r="1" fill="#fff"/>' },
+    medium: { c: '#F5B800', shape: '<rect x="1.5" y="1.5" width="15" height="15" rx="4"', mark: '<rect x="8.1" y="4.6" width="1.8" height="5.6" rx=".9" fill="#fff"/><circle cx="9" cy="12.9" r="1" fill="#fff"/>' }
+  };
+  function newSevGlyph(sev, acked, px){
+    const g = NEW_SEV[sev] || NEW_SEV.medium;
+    const body = acked ? `${g.shape} fill="none" stroke="${g.c}" stroke-width="1.8"/>` : `${g.shape} fill="${g.c}" stroke="${g.c}" stroke-width="${sev === 'high' ? 1.4 : 0}"/>${g.mark}`;
+    return `<span class="ekGl" data-sev="${sev in NEW_SEV ? sev : 'medium'}" data-ack="${acked ? 1 : 0}" style="--gl:${px}px"><svg width="${px}" height="${px}" viewBox="0 0 18 18" aria-hidden="true">${body}</svg></span>`;
+  }
   function sevGlyph(sev, acked, px=13, marker=false, count){
+    if(px > 0) return newSevGlyph(sev, acked, px);   /* px 0 is the wall, sized by its own CSS */
     const s = SEV[sev] || SEV.medium, c = marker ? (MARK[sev] || MARK.medium) : s.c;
     const n = (count != null && count > 1) ? Number(count) : 0;
     const fill = acked ? 'none' : c;
@@ -659,29 +674,11 @@ window.EKO_C = (function(){
     const picker = hmRange === 'custom' ? `<div class="row gap8" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}</div>
       ${hmFrom && hmTo && hmFrom > hmTo ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}` : '';
     return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
-      <div class="segbox row">${Object.entries(labels).map(([value, key]) => `<button type="button" class="seg" data-act="hmRange" data-v="${value}" data-on="${hmRange === value}" aria-pressed="${hmRange === value}">${esc(E.t(key))}</button>`).join('')}</div>
+      ${/* client, 3 Dec: the same range menu as the LIVE / HISTORY strip (viewer.js rangeMenu), not a row of buttons */ ''}<span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${!!E.state.hmMenu}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[hmRange] || 'tlLive') }))}"><span>${esc(E.t(labels[hmRange] || 'tlLive'))}</span>${icon('chevD', 12, 2)}</button>${E.state.hmMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${hmRange === value}"><span class="tlck" aria-hidden="true">${hmRange === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}</span>` : ''}</span>
       ${picker}
       ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
       ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
     </div>`;
-  }
-
-  function medicalEnergyHistory(E){
-    const reading = window.EKO_HEAT?.energy();
-    const value = reading?.kwh;
-    const status = value == null ? E.t('apNoHist')
-      : E.t('energyHistoryCoverage', { n: reading.hours, total: reading.expected });
-    return `<section class="alcard"${kpiAttrs('energy.history')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('energyHistoryTitle'))}</span></div>
-      <div class="optcells">
-        <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>
-        <span class="tCap">${esc(status)}</span></div></section>`;
-  }
-  /* the time filter of the Energy page in a bar at the bottom of the model, as the Heat map's and the reference's time bar
-     (WP-MED-11), not at the top of the side panel; the panel card keeps the reading for the range picked here */
-  function medicalEnergyBar(E){
-    const reading = window.EKO_HEAT?.energy(), value = reading?.kwh;
-    return `<div class="heatbar mzglass ekEnergyBar"><span class="tCap">${esc(E.t('energyHistoryTitle'))}</span>
-      <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>${medicalTimeControls(E)}</div>`;
   }
 
   /* Energy landing module panel: optimization cards. */
@@ -768,7 +765,7 @@ window.EKO_C = (function(){
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `${E.medicalLiveUi ? medicalEnergyHistory(E) : ''}<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>
+      `<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>
         <span class="alcardm">${esc(E.t('optNote'))}</span></div>
       ${picker}<div class="optgrid"${kpiAttrs('widget.energy.optimization')}${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
@@ -2216,7 +2213,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, medicalEnergyBar, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();
