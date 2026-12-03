@@ -745,34 +745,31 @@ test('priority icons: the standard icon on every project, no count on a marker, 
   } finally { await page.close() }
 })
 
-// Client, 3 Dec: the Energy consumption reading is the bar at the bottom of the model (just above the toolbar), not a card in the side panel;
-// it shows on Energy and Spaces, the Heat map keeps its own bar of the same design, and no page has two
-test('Energy consumption: the bottom bar on Energy and Spaces, none in the side panel, one bar on the Heat map, none elsewhere', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage()
-  try {
-    await page.addInitScript(cfg => { window.INJECTED_PROJECT_CONFIG = { ...cfg }
-      new MutationObserver(() => { const r = document.querySelector('.dashboard-native-container'); if (r && !r.dataset.ui) r.dataset.ui = 'v2' }).observe(document, { childList: true, subtree: true }) }, HOSPITAL)
-    await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
-    const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
-      return page.evaluate(() => ({ bars: document.querySelectorAll('.heatbar').length, energy: document.querySelectorAll('.ekEnergyBar').length, panel: /Energy consumption/.test((document.querySelector('#modpanel, #assetpanel') || {}).innerText || '') })) }
-    assert.deepEqual(await at(['energy', 'energy', null]), { bars: 1, energy: 1, panel: false })
-    assert.deepEqual(await at(['spaces', 'spaces', null]), { bars: 1, energy: 1, panel: false })
-    assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { bars: 1, energy: 0, panel: false })
-    assert.equal((await at(['systems', 'systems', null])).bars, 0)
-  } finally { await ctx.close() }
-})
-
-// Client, 3 Dec (Core): the same bottom bar on every project; the old LIVE / HISTORY strip with kW, CO2 and 24 h is hidden
-test('every project (Marsa, new design off): the new bottom bar on Energy and Spaces, no old LIVE / HISTORY strip', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage()
-  try {
-    await page.addInitScript(() => { window.INJECTED_PROJECT_CONFIG = { projectId: 'p-marsa', site: { name: 'Marsa Al Arab', timezone: 'Asia/Dubai' }, basis: {} } })
-    await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
-    const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
-      return page.evaluate(() => ({ old: !!document.querySelector('#vpmain[data-tl="1"], .scrubbar'), energy: document.querySelectorAll('.ekEnergyBar .ekTime').length, bars: document.querySelectorAll('.heatbar').length })) }
-    assert.deepEqual(await at(['energy', 'energy', null]), { old: false, energy: 1, bars: 1 })
-    assert.deepEqual(await at(['spaces', 'spaces', null]), { old: false, energy: 1, bars: 1 })
-    assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { old: false, energy: 0, bars: 1 })
-    assert.deepEqual(await at(['systems', 'systems', null]), { old: false, energy: 0, bars: 0 })
-  } finally { await ctx.close() }
-})
+// Client, 3 Dec (Core): on every project the LIVE / HISTORY strip on Energy and Spaces, its 24 h control a menu of the client's ranges,
+// the window's Energy consumption on the Peak line; the Heat map's bar has the same menu; no reading card in the side panel; no strip elsewhere
+for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: 'Marsa Al Arab', timezone: 'Asia/Dubai' }, basis: {} }, false], ['Hospital, new design', HOSPITAL, true]]) {
+  test(`${name}: the strip with the range menu on Energy and Spaces, the same menu on the Heat map, none elsewhere`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage(); page.errors = []; page.on('pageerror', e => page.errors.push(String(e)))
+    try {
+      await page.addInitScript(([c, on]) => { window.INJECTED_PROJECT_CONFIG = { ...c }
+        if (on) new MutationObserver(() => { const r = document.querySelector('.dashboard-native-container'); if (r && !r.dataset.ui) r.dataset.ui = 'v2' }).observe(document, { childList: true, subtree: true }) }, [cfg, v2])
+      await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+      const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
+        return page.evaluate(() => ({ strip: !!document.querySelector('.scrubbar .tlrsel'), oldBar: document.querySelectorAll('.ekEnergyBar').length, heatMenu: !!document.querySelector('.heatbar .tlrsel'),
+          panel: /Energy consumption/.test((document.querySelector('#modpanel, #assetpanel') || {}).innerText || '') })) }
+      assert.deepEqual(await at(['energy', 'energy', null]), { strip: true, oldBar: 0, heatMenu: false, panel: false })
+      await page.click('.scrubbar .tlrsel')
+      assert.deepEqual(await page.$$eval('.tlmenu .tlmi', x => x.map(y => y.dataset.v)), ['6h', 'day', 'today', 'week', 'month', 'custom'])
+      await page.click('.tlmi[data-v="week"]')
+      assert.equal(await page.$('.tlmenu'), null, 'a pick closes the menu')
+      assert.equal(await page.$eval('.scrubbar .tlrsel', b => b.textContent.trim()), 'Week')
+      assert.match(await page.$eval('.tlcapE', e => e.textContent), /^Energy consumption /)
+      await page.click('.scrubbar .tlrsel'); await page.click('.tlmi[data-v="custom"]')
+      assert.equal(await page.$$eval('.tldates input[type="date"]', x => x.length), 2, 'Custom range shows its two dates')
+      assert.deepEqual(await at(['spaces', 'spaces', null]), { strip: true, oldBar: 0, heatMenu: false, panel: false })
+      assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { strip: false, oldBar: 0, heatMenu: true, panel: false })
+      assert.deepEqual(await at(['systems', 'systems', null]), { strip: false, oldBar: 0, heatMenu: false, panel: false })
+      assert.deepEqual(page.errors, [])
+    } finally { await ctx.close() }
+  })
+}

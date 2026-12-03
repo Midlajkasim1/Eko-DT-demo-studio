@@ -674,19 +674,11 @@ window.EKO_C = (function(){
     const picker = hmRange === 'custom' ? `<div class="row gap8" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}</div>
       ${hmFrom && hmTo && hmFrom > hmTo ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}` : '';
     return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}">
-      <div class="segbox row">${Object.entries(labels).map(([value, key]) => `<button type="button" class="seg" data-act="hmRange" data-v="${value}" data-on="${hmRange === value}" aria-pressed="${hmRange === value}">${esc(E.t(key))}</button>`).join('')}</div>
+      ${/* client, 3 Dec: the same range menu as the LIVE / HISTORY strip (viewer.js rangeMenu), not a row of buttons */ ''}<span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${!!E.state.hmMenu}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[hmRange] || 'tlLive') }))}"><span>${esc(E.t(labels[hmRange] || 'tlLive'))}</span>${icon('chevD', 12, 2)}</button>${E.state.hmMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${hmRange === value}"><span class="tlck" aria-hidden="true">${hmRange === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}</span>` : ''}</span>
       ${picker}
       ${hmRange === 'live' ? '' : `<button type="button" class="chip" data-act="hmPlay" data-on="${hmPlay}">${esc(E.t(hmPlay ? 'pauseW' : 'playW'))}</button>`}
       ${hmStepLabel ? `<span class="tMonoS">${esc(hmStepLabel)}</span>` : ''}
     </div>`;
-  }
-
-  /* the time filter of the Energy page in a bar at the bottom of the model, as the Heat map's and the reference's time bar
-     (WP-MED-11), not at the top of the side panel; the panel card keeps the reading for the range picked here */
-  function medicalEnergyBar(E){
-    const reading = window.EKO_HEAT?.energy(), value = reading?.kwh;
-    return `<div class="heatbar mzglass ekEnergyBar"><span class="tCap">${esc(E.t('energyHistoryTitle'))}</span>
-      <span class="tMonoS">${value == null ? '—' : esc(fmt(value, 1)) + ' kWh'}</span>${medicalTimeControls(E)}</div>`;
   }
 
   /* Energy landing module panel: optimization cards. */
@@ -2221,7 +2213,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, medicalEnergyBar, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, energyModPanel,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

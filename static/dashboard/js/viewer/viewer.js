@@ -391,20 +391,44 @@ window.EKO_V = (function(){
      AED/h); a mode whose record is missing (rate not above zero, or no record
      id) is not offered, and a remembered choice of it falls back to kW. The
      window rolls and ends now; 3 d and Custom need the history feed (D31). */
+  /* the strip's window (client, 3 Dec): Last 6 hours, Last 24 hours, Today, Weekly (7 days), Monthly (30 days) or a Custom range of dates.
+     hours: its length; back: how far its end is before now (a Custom range that ends before today) */
+  const TL_RANGES = ['6h', 'day', 'today', 'week', 'month', 'custom'];
+  function tlWin(E){
+    const H = 36e5, now = Date.now(), s = E.state;
+    let key = TL_RANGES.indexOf(s.tlRange) >= 0 ? s.tlRange : 'day', end = now, start;
+    const day = v => { const p = String(v || '').split('-').map(Number); return p.length === 3 && p.every(isFinite) ? new Date(p[0], p[1] - 1, p[2]).getTime() : null; };
+    if(key === 'custom'){
+      const f = day(s.tlFrom), to = day(s.tlTo);
+      if(f != null && to != null && f <= to){ start = f; end = Math.min(now, to + 24 * H); }
+      else start = now - 24 * H;   /* the dates are not picked yet: the last 24 hours meanwhile */
+    }
+    else if(key === 'today'){ const d = new Date(now); d.setHours(0, 0, 0, 0); start = d.getTime(); }
+    else start = now - ({ '6h': 6, day: 24, week: 168, month: 720 })[key] * H;
+    if(end - start < H) start = end - H;
+    return { key, start, end, hours: (end - start) / H, back: (now - end) / H };
+  }
   function timeline(E){
     const t = E.t.bind(E), esc = C().esc, fmt = C().fmt;
-    const range = E.state.tlRange === '6h' ? 6 : 24;
+    const W = tlWin(E), range = W.hours;
     const cur = E.state.histAge;
-    const H = 36e5, end = Date.now(), start = end - range * H;
+    const H = 36e5, end = W.end, start = W.start;
     const live = E.data.timeline24;
     const liveHas = !!(live && Array.isArray(live.kw) && live.kw.some(v => v != null));
-    const fromLoad = (E.data.load24hMw || []).map((mw, i, a) => ({ t: Math.floor(end / H) * H - (a.length - 1 - i) * H, v: mw * 1000 }));
+    const fromLoad = (E.data.load24hMw || []).map((mw, i, a) => ({ t: Math.floor(Date.now() / H) * H - (a.length - 1 - i) * H, v: mw * 1000 }));
     /* A live site with no history yet draws no stand-in. A sample site whose clock series is empty uses the engine's hourly load. */
-    const hourly = liveHas
+    const hourly0 = liveHas
       ? live.kw.map((v, i) => ({ t: live.start + i * live.stepMs, v }))
       : (window.DASHBOARD_OVERLAY && !E.sim) ? [] : fromLoad;
+    /* the hourly energy the site meters (Hourly_Energy_Consumption, 31 days, data-map.js): each hour's kWh is that hour's average kW.
+       It fills the hours the 24 h power series has not got (Weekly, Monthly, a Custom range) and gives the window's consumption */
+    const site = (window.EKO_DATA && window.EKO_DATA.marsa) || E.data;
+    const kwhAt = new Map();
+    (site.medicalEnergyHours || []).forEach(p => { const d = String(p.day).split('-').map(Number); kwhAt.set(new Date(d[0], d[1] - 1, d[2], p.hour).getTime(), p.kwh); });
+    const have = new Set(hourly0.map(p => Math.floor(p.t / H) * H));
+    const hourly = hourly0.concat([...kwhAt].filter(([k]) => !have.has(k)).map(([k, v]) => ({ t: k, v }))).sort((a, b) => a.t - b.t);
     /* each hour drawn at its middle (never past now); hours wholly before the window are left out */
-    const pts = hourly.filter(p => p.t + H > start)
+    const pts = hourly.filter(p => p.t + H > start && p.t < end)
       .map(p => ({ x: (Math.max(start, Math.min(p.t + H / 2, end)) - start) / (end - start), v: p.v }));
     const vals = pts.filter(p => p.v != null).map(p => p.v);
     /* today's peak (the highest hour of Peak_Demand_his): a point above the
@@ -442,7 +466,16 @@ window.EKO_V = (function(){
 
     /* the axis: the clock hours inside the window at their true positions,
        every 6 h on Day and every 2 h on 6 h */
-    const every = range === 24 ? 6 : 2, ticks = [];
+    const every = range > 12 ? 6 : 2, ticks = [];
+    if(range > 30){   /* Weekly, Monthly, a Custom range: the days, as many as fit */
+      const step = Math.max(1, Math.ceil(range / 24 / 7));
+      for(const tk = new Date(start); ; ){
+        tk.setHours(24, 0, 0, 0); if(tk.getTime() > end) break;
+        if(Math.round((tk.getTime() - start) / 864e5) % step) continue;
+        const x = (tk.getTime() - start) / (end - start) * 100;
+        ticks.push(`<i style="left:${x.toFixed(2)}%"${x < 4 ? ' data-edge="s"' : x > 96 ? ' data-edge="e"' : ''}>${String(tk.getDate()).padStart(2, '0')}/${String(tk.getMonth() + 1).padStart(2, '0')}</i>`);
+      }
+    } else
     for(const tk = new Date(start - start % 6e4); ; ){
       tk.setMinutes(60, 0, 0);                         /* the next whole hour */
       if(tk.getTime() > end) break;
@@ -460,9 +493,9 @@ window.EKO_V = (function(){
           return E.state.sub === 'water' || E.state.sub === 'gas' ? d === E.state.sub : true;
         })
       : E.events();
-    const evs = evSrc.filter(a => a.ageH <= range).map(a => {
+    const evs = evSrc.filter(a => a.ageH >= W.back && a.ageH <= W.back + range).map(a => {
       const when = a.raisedAt ? clockLabel(E, a.raisedAt) : E.ph(a.raised);
-      return `<button class="scrubev tipU" style="left:${(1-a.ageH/range)*100}%"
+      return `<button class="scrubev tipU" style="left:${(1-(a.ageH-W.back)/range)*100}%"
         data-act="tlEvent" data-age="${a.ageH}"
         data-tip="${esc(t('tlEventTip',{time:when,what:eqName(E, a.asset)}))}"
         aria-label="${esc(a.asset)}">${C().sevGlyph(a.sev, !!a.ack, 9, true)}</button>`;
@@ -474,14 +507,18 @@ window.EKO_V = (function(){
     const capL = t('tlHourly') + (M.basis ? ' · ' + M.basis + (M.prov ? ' · ' + t('basisProv') : '') : '');
     const capR = vals.length ? t('tlScale', { lo: sc0(Math.min(...vals)), hi: sc0(Math.max(...vals)), u: unit }) : t('tlNoReading');
     const hh = ms => String(new Date(ms).getHours()).padStart(2, '0') + ':00';
-    const capP = peak ? (E.sim
+    const capP = peak && peakIn ? (E.sim
       ? t('tlPeakHour', { v: sc0(peak.v), u: unit, h: hh(peak.t) })
       : t('tlPeak', { v: sc(peak.v), u: unit, from: hh(peak.t), to: hh(peak.t + H) })) : '';
     const peakAt = peak ? (peak.instant ? peak.t : Math.max(start, Math.min(peak.t + H / 2, end))) : 0;
     const peakDot = peakIn ? `<span class="tlpeak tipU" style="left:${((peakAt - start) / (end - start) * 100).toFixed(2)}%;top:${(4 + Y(peak.v) / 26 * 24).toFixed(1)}px" data-tip="${esc(capP)}" aria-label="${esc(capP)}"></span>` : '';
-    const cap = `<span class="tlcap"><span class="tlcapL">${esc(capL)}</span><span class="tlcapR">${esc(capR)}</span>${capP ? `<span class="tlcapP">${esc(capP)}</span>` : ''}</span>`;
+    /* client, 3 Dec: the window's Energy consumption on the Peak line, in its format (the metered hours, else the hourly average kW) */
+    let eSum = 0, eN = 0;
+    hourly.forEach(p => { if(p.t >= start - H / 2 && p.t + H / 2 <= end + H){ const v = kwhAt.has(p.t) ? kwhAt.get(p.t) : p.v; if(v != null && isFinite(v)){ eSum += v; eN++; } } });
+    const capE = t('tlEnergy', { v: eN ? fmt(eSum * (mk === 'kwh' ? 1 : M.rate), 1) : '--', u: mk === 'kwh' ? t('tlUnitKwh') : mk === 'co2' ? 'kg CO₂' : 'AED' });
+    const cap = `<span class="tlcap"><span class="tlcapL">${esc(capL)}</span><span class="tlcapR">${esc(capR)}</span><span class="tlcapP"><span class="tlcapE">${esc(capE)}</span>${capP ? ' · ' + esc(capP) : ''}</span></span>`;
     let curVal = '';                                   /* in history: that hour's value when it has one */
-    if(cur != null){ const ct = end - cur * H, hp = hourly.find(p => ct >= p.t && ct < p.t + H);
+    if(cur != null){ const ct = Date.now() - cur * H, hp = hourly.find(p => ct >= p.t && ct < p.t + H);
       if(hp && hp.v != null) curVal = ' · ' + sc(hp.v) + ' ' + unit;
       /* an empty hour inside a window that does have readings; the caption already
          says so when the whole window is empty */
@@ -490,7 +527,7 @@ window.EKO_V = (function(){
     const seg = (lbl, on, act, v, extra) =>
       `<button class="seg" data-on="${on}" data-act="${act}" ${v?`data-v="${v}"`:''}>${extra||''}${esc(lbl)}</button>`;
     const stale = !!E.state.stale && cur == null;   /* D121: the timeline shows its last-known window, marked stale */
-    return `<div class="scrubbar" role="group" aria-label="${esc(t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="${capP ? 2 : 1}">
+    return `<div class="scrubbar" role="group" aria-label="${esc(t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="2">
       <div class="row gap8 flexnone">
         <div class="segbox row" role="group">
           ${seg(t(E.state.offline ? 'liveOffline' : E.state.degraded ? 'liveDegraded' : 'segLive'), cur==null, 'tlLive', '', '<span class="livedot"></span>')}
@@ -501,23 +538,31 @@ window.EKO_V = (function(){
         <div class="segbox row" role="group" aria-label="${esc(t('tlMetricKwh'))}">
           ${Object.keys(MODES).filter(k => MODES[k]).map(k => seg(MODES[k].lbl, mk === k, 'tlMetric', k)).join('')}
         </div>
-        <select class="tlsel" data-chg="tlRangeSel" aria-label="${esc(t('history'))}" data-tip="${esc(t('tlNeedsHist'))}">
-          <option value="6h" ${range===6?'selected':''}>${esc(t('tlR6h'))}</option>
-          <option value="day" ${range===24?'selected':''}>${esc(t('tlRDay'))}</option>
-          <option disabled>${esc(t('tlR3d'))}</option>
-          <option disabled>${esc(t('tlRCustom'))}</option>
-        </select>
+        ${rangeMenu(E, W.key)}
       </div>
       <div class="scrubtrack" data-act="tlScrub" role="slider" aria-label="${esc(t('history'))}"
-        aria-valuemin="0" aria-valuemax="${range}" aria-valuenow="${cur==null?0:Math.round(cur)}" tabindex="0">
+        aria-valuemin="0" aria-valuemax="${Math.round(range)}" aria-valuenow="${cur==null?0:Math.round(cur)}" tabindex="0">
         <svg viewBox="0 0 480 26" preserveAspectRatio="none">
           <path d="${line}" fill="none" stroke="var(--acc)" stroke-width="1.2" opacity=".8"/></svg>
         ${peakDot}${evs}${axis}
-        ${cur!=null?`<span class="scrubcur" style="left:${(1-Math.min(cur,range)/range)*100}%"></span>`:''}
+        ${cur!=null && cur >= W.back && cur <= W.back + range ?`<span class="scrubcur" style="left:${(1-(cur-W.back)/range)*100}%"></span>`:''}
       </div>
       <span class="tMonoS flexnone${stale ? ' tlstale' : ''}" style="color:${cur==null && !stale?'var(--posTx)':'var(--warnTx)'}" ${stale ? `data-tip="${esc(E.state.offline ? t('pwaOffline',{t:E.state.offlineSince||''}) : t('pwaDegraded',{t:E.state.degradedSince||'', src:E.state.degradedSrc||''}))}"` : ''}>${esc(cur==null ? (stale ? t('tlLastKnown',{t:E.state.offlineSince||E.state.degradedSince||E.hhmmAgo(0)}) : t('tlLiveAt',{t:E.hhmmAgo(0)})) : E.hhmmAgo(cur) + curVal)}</span>
       ${cap}
     </div>`;
+  }
+
+  /* the strip's range: the themed menu (the reference's K42b range menu), with the client's ranges; a Custom range shows its two dates */
+  function rangeMenu(E, key){
+    const t = E.t.bind(E), esc = C().esc, open = !!E.state.tlMenu;
+    const long = { '6h': 'rangeH6', day: 'tlR24', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const short = { '6h': 'tlR6h', day: 'tlR24s', today: 'rangeToday', week: 'tlRWeek', month: 'tlRMonth', custom: 'tlRCustom' };
+    const items = TL_RANGES.map(v => `<button type="button" role="menuitemradio" class="tlmi" data-act="tlRange" data-v="${v}" aria-checked="${v === key}"><span class="tlck" aria-hidden="true">${v === key ? C().icon('check', 14) : ''}</span><span>${esc(t(long[v]))}</span></button>`).join('');
+    const { tlFrom = '', tlTo = '' } = E.state;
+    const first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '', last = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '';
+    const date = (f, v) => `<label class="rpfld"><span class="tCap">${esc(t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="tlDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${first}"` : ''}${last ? ` max="${last}"` : ''}></label>`;
+    const dates = key === 'custom' ? `<span class="row gap6 tldates" data-keep="tldates">${date('from', tlFrom)}${date('to', tlTo)}</span>` : '';
+    return `<span class="tlrng"><button type="button" class="tlrsel" data-act="tlMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlRangeA', { r: t(long[key]) }))}"><span>${esc(t(short[key]))}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('history'))}">${items}</span>` : ''}</span>${dates}`;
   }
 
   /* The loaded Studio model. 3D is the orbit camera. Plan looks down on that
@@ -533,9 +578,8 @@ window.EKO_V = (function(){
   }
   /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
   function timelineWanted(E, config){
-    return false;   /* client, 3 Dec (Core): every project has the new bottom bar on Energy and Spaces; the old LIVE / HISTORY strip is hidden, not removed */
+    /* client, 3 Dec (Core): every project, the LIVE / HISTORY strip on Energy and Spaces (the Heat map is in Spaces) and hidden elsewhere */
     if(!config.timeline) return false;
-    if((window.INJECTED_PROJECT_CONFIG || {}).hospitalHvac !== true) return true;
     const mod = E.state && E.state.module;
     return mod === 'energy' || mod === 'spaces';
   }
@@ -567,7 +611,6 @@ window.EKO_V = (function(){
       ${config.dock === 'none' ? '' : (E.state.dock.minimap ? minimap(E) : '') + window.EKO_VT.extras(E)}
       ${config.pills === false ? '' : `<div id="vcap">${config.dock === 'none' ? '' : window.EKO_VT.chip(E)}${caption(E)}</div>`}
       ${tl ? timeline(E) : ''}
-      ${!tl && config.timeline && !config.heat && (E.state.module === 'energy' || E.state.module === 'spaces') && C().medicalEnergyBar ? C().medicalEnergyBar(E) : ''}
       ${tl && E.state.histAge!=null?`<div class="histbanner">${C().icon('clock',12,2)} <span>${C().esc(t('viewingHist'))}: <b class="tMonoS">${C().esc(E.hhmmAgo(E.state.histAge))}</b></span> <span aria-hidden="true">·</span> <button class="histback" data-act="tlLive">${C().esc(t('backToLive'))}</button></div>`:''}
     </main>`;
   }
@@ -619,5 +662,5 @@ window.EKO_V = (function(){
     }
   }
 
-  return { viewer, dock, timeline, markers, position, schedulePosition, mountEngine };
+  return { viewer, dock, timeline, tlWin, markers, position, schedulePosition, mountEngine };
 })();

@@ -2100,8 +2100,10 @@
     setAlerts(el){ E.state.dock.alerts = el.dataset.v === 'none' ? 'none' : el.dataset.v;
       E.state.dock.bloom = null; render(); },
 
-    tlRange(el){ E.set({ tlRange: el.dataset.v }); },
+    tlRange(el){ E.set({ tlRange: el.dataset.v, tlMenu: false, histAge: null }); },
     tlRangeSel(el){ E.set({ tlRange: el.value }); },
+    tlMenu(){ E.set({ tlMenu: !E.state.tlMenu }); },
+    tlDate(el){ if(el.validity && el.validity.badInput) return; E.set(el.dataset.f === 'from' ? { tlFrom: el.value, histAge: null } : { tlTo: el.value, histAge: null }); },
     /* D128 (restores the two-step over D69): a marker click opens the popup
        anchored to the marker; "Details" in the popup opens the panel. Clicking
        the open popup's own marker closes it. A cluster shows its worst alarm
@@ -2156,7 +2158,7 @@
     tlScrub(el, ev){ const r = el.getBoundingClientRect();
       let f = (ev.clientX - r.left) / r.width;
       if((window.DASHBOARD_ROOT||document.documentElement).dir === 'rtl') f = 1 - f;
-      const age = (1 - Math.max(0, Math.min(1, f))) * (E.state.tlRange === '6h' ? 6 : 24);
+      const W = window.EKO_V.tlWin(E), age = W.back + (1 - Math.max(0, Math.min(1, f))) * W.hours;
       E.set({ histAge: age < 0.5 ? null : age }); },
     tlEvent(el, ev){ ev.stopPropagation(); E.set({ histAge: Number(el.dataset.age) }); },
     tlLive(){ E.set({ histAge: null }); },
@@ -2185,8 +2187,9 @@
       /* A13: Custom range shows its two dates; the range applies once both are picked (hmDate) */
       if (el.dataset.v === 'custom') { const { hmFrom, hmTo } = E.state; if (window.EKO_HEAT && hmFrom && hmTo && hmFrom <= hmTo) window.EKO_HEAT.apply('custom', { from: hmFrom, to: hmTo }); }
       else if (window.EKO_HEAT) window.EKO_HEAT.apply(el.dataset.v);
-      E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '' });
+      E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: false });
     },
+    hmMenu(){ E.set({ hmMenu: !E.state.hmMenu }); },
     hmDate(el){
       if (el.validity && el.validity.badInput) return;   /* a half-typed date: keep the last full one */
       const next = el.dataset.f === 'from' ? { hmFrom: el.value } : { hmTo: el.value };
@@ -2340,6 +2343,7 @@
 
   listen(document, 'click', ev => {
     if (window.EKO !== E) return;
+    if ((E.state.tlMenu || E.state.hmMenu) && !(ev.target.closest && ev.target.closest('.tlrng'))) E.set({ tlMenu: false, hmMenu: false });   /* the range menu closes on a click outside it */
     const el = ev.target.closest('[data-act]');
     if(!el) return;
     if(window.EKO_SURF) window.EKO_SURF.noteClick(el);           /* R5: remember the opener */

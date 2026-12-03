@@ -462,3 +462,25 @@
 /* the alert standard's icon wherever the dashboard shows a priority (js/components/widgets.js sevGlyph), on every project */
 .dashboard-native-container .ekGl{ position:relative; display:inline-flex; flex:none; width:var(--gl); height:var(--gl); vertical-align:middle }
 .dashboard-native-container .ekGl svg{ display:block; overflow:visible }
+/* the LIVE / HISTORY strip's range menu (client, 3 Dec; the reference's K42b themed menu): a button like the strip's controls,
+   its menu opening above the strip; a Custom range shows its two dates beside it */
+.dashboard-native-container .tlrng{ position:relative; display:inline-flex; flex:none }
+.dashboard-native-container .tlrsel{ display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 9px; box-sizing:border-box; cursor:pointer;
+  border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1);
+  font:500 var(--txCapSz)/1 var(--fB), sans-serif; white-space:nowrap }
+.dashboard-native-container .tlrsel:hover{ background:var(--chrome-hover, var(--s3)) }
+.dashboard-native-container .tlrsel[aria-expanded="true"]{ background:var(--chrome-sel, var(--s3)); color:var(--acc) }
+.dashboard-native-container .tlrsel svg{ flex:none; color:var(--t3) }
+.dashboard-native-container .tlrsel:focus-visible, .dashboard-native-container .tlmi:focus-visible{ outline:2px solid var(--acc); outline-offset:1px }
+.dashboard-native-container .tlmenu{ position:absolute; bottom:calc(100% + 6px); inset-inline-start:0; z-index:60; min-width:200px; display:flex; flex-direction:column; gap:1px;
+  padding:4px; border-radius:10px; border:1px solid var(--bd2); background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.18) }
+.dashboard-native-container .tlmi{ display:flex; align-items:center; gap:8px; min-height:32px; padding:5px 10px; border:0; border-radius:6px; background:none; color:var(--t1);
+  font:400 13px/1.2 var(--fB), sans-serif; text-align:start; white-space:nowrap; cursor:pointer }
+.dashboard-native-container .tlmi:hover{ background:var(--s3) }
+.dashboard-native-container .tlmi[aria-checked="true"]{ color:var(--acc) }
+.dashboard-native-container .tlck{ inline-size:14px; display:inline-grid; place-items:center; flex:none }
+.dashboard-native-container .tldates{ flex:none }
+.dashboard-native-container .tldates .rpfld{ flex-direction:row; align-items:center; gap:4px }
+.dashboard-native-container .tldates .dgfin{ height:28px; padding:2px 6px; font-size:12px }
+.dashboard-native-container .scrubbar:has(.tlmenu){ z-index:46 }
+.dashboard-native-container .tlcapE{ color:var(--t1); font-weight:600 }
