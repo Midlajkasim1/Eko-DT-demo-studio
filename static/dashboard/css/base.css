@@ -417,3 +417,45 @@
 /* the bottom time bar (Heat map, Energy) with the A13 filter: grows to two rows when Custom range shows its dates, never spills */
 .dashboard-native-container[data-ui="v2"] .heatbar:has(.ekTime){ height:auto; min-height:44px; flex-wrap:wrap; row-gap:6px; padding-block:6px }
 .dashboard-native-container[data-ui="v2"] .heatbar .ekTime{ margin-inline-start:auto }
+/* the Control tab as the reference's controller card (K41a, design F): one card, the set point dial first, then a section per point
+   separated by a line; a switch for on/off, a segmented row for choices with a dot on the value the unit has now */
+.dashboard-native-container[data-ui="v2"] .ekCtl{ gap:0; margin:12px 14px 16px; padding:14px 16px 12px; border:1px solid var(--bd1); border-radius:12px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop .apsec{ margin:0; border:0; padding:0 }
+.dashboard-native-container[data-ui="v2"] .ekCtlLive{ display:inline-flex; align-items:center; gap:6px; color:var(--t2); font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlLive i{ width:6px; height:6px; border-radius:50%; background:var(--pos, #34d399) }
+.dashboard-native-container[data-ui="v2"] .ekCtl > .ekCtlSub{ margin-top:2px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow{ gap:6px; padding:12px 0 0; margin-top:12px; border:0; border-top:1px solid var(--bd1); border-radius:0; background:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow:first-of-type{ border-top:0; margin-top:6px }
+.dashboard-native-container[data-ui="v2"] .ekCtlSp{ justify-items:center; text-align:center }
+.dashboard-native-container[data-ui="v2"] .ekCtlSp .ekCtlHead, .dashboard-native-container[data-ui="v2"] .ekCtlSp .ekCtlState{ justify-self:stretch; text-align:start }
+.dashboard-native-container[data-ui="v2"] .ekCtlDial{ display:flex; align-items:center; justify-content:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRing{ position:relative; width:156px; height:156px; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlG{ display:block; width:100%; height:100%; overflow:visible }
+.dashboard-native-container[data-ui="v2"] .ekCtlWell{ fill:var(--s2); stroke:var(--bd1); stroke-width:1 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk{ stroke:var(--t3); stroke-width:1.5; stroke-linecap:round; opacity:.55 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk.mj{ stroke-width:2.2 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk.on{ stroke:var(--acc); opacity:1 }
+.dashboard-native-container[data-ui="v2"] .ekCtlRm{ fill:var(--pos, #0f766e) }
+.dashboard-native-container[data-ui="v2"] .ekCtlKnob{ fill:var(--s1); stroke:var(--bd2); stroke-width:1; filter:drop-shadow(0 3px 4px rgba(0,0,0,.28)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlInd{ stroke:var(--acc); stroke-width:3.2; stroke-linecap:round }
+.dashboard-native-container[data-ui="v2"] .ekCtlEnd{ font-size:14px; fill:var(--t2); font-family:var(--fB),sans-serif }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; line-height:1.15 }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen b{ font-size:24px; font-weight:600; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen b.pv{ color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCtlU{ font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCtlCap{ font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt{ width:32px; height:32px; min-width:32px; min-height:32px; flex:none; border-radius:50%; border:1px solid var(--bd2); background:var(--s2); color:var(--t1); font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt:hover:not(:disabled){ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt:disabled{ opacity:.5; cursor:default }
+.dashboard-native-container[data-ui="v2"] .ekCtlRoom{ color:var(--t1); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSwTop{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlSwTop .ekCtlHead{ flex:1 1 auto; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCtlOn{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw{ position:relative; width:44px; height:24px; min-width:44px; min-height:24px; border-radius:999px; border:1px solid var(--bd2); background:var(--s3); padding:0; cursor:pointer; pointer-events:auto; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw span{ position:absolute; top:2px; inset-inline-start:2px; width:18px; height:18px; border-radius:50%; background:var(--t2); transition:inset-inline-start .15s }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"]{ background:var(--acc); border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"] span{ inset-inline-start:22px; background:#fff }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw:disabled{ opacity:.5; cursor:default }
+.dashboard-native-container[data-ui="v2"] .ekCtlSeg .seg[data-live="true"]::before{ content:""; display:inline-block; width:6px; height:6px; margin-inline-end:6px; border-radius:50%; background:var(--pos, #34d399); vertical-align:middle }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtlSt{ min-width:44px; min-height:44px; width:44px; height:44px } .dashboard-native-container[data-ui="v2"] .ekCtlSw{ min-height:32px; height:32px; min-width:56px; width:56px } .dashboard-native-container[data-ui="v2"] .ekCtlSw span{ width:26px; height:26px } .dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"] span{ inset-inline-start:28px } }
