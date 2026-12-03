@@ -794,6 +794,8 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
       /* the Heat map's own bar (client, 3 Dec): the measure is chosen in a menu at its start (Temperature, Occupancy ...), the panel's tabs' state */
       await page.click('.heatbar .hmpar .tlrsel')
       const ids = await page.$$eval('.hmpar .tlmi', x => x.map(y => y.dataset.v)); assert.ok(ids.includes('temp') && ids.includes('occ'), ids.join())
+      /* the open menu lies over the model's toolbar, not behind it: every item is what a click on it would hit */
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.hmpar .tlmi')].every(i => { const r = i.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(e && e.closest('.tlmi')) })), 'the menu is on top of the toolbar')
       await page.click('.hmpar .tlmi[data-v="occ"]')
       assert.equal(await page.evaluate(() => window.EKO.state.hmMode), 'occ'); assert.equal(await page.$('.hmpar .tlmenu'), null, 'a pick closes the menu')
       await page.click('.hmpar .tlrsel'); await page.click('.hmpar .tlmi[data-v="temp"]')
