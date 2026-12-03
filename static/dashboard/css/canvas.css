@@ -323,12 +323,8 @@ body:has(#cvsheet) .cvask{ background:rgba(0,0,0,.66) }   /* K38c review #15: ov
   :root:root #alarmribbon .ribseg.ribone .ribu, :root:root #estateribbon .ribseg.ribone .ribu{ display:none !important }
 }
 
-/* ---- CV-27: the breadcrumb at 1367 to 1599 px (1440 x 900). The desktop density there writes the alarm words ("critical",
-   "high", "medium") and a search box of 180 px at the least (css/components.css), so the crumb had about 170 px: the site's name folded away and the page name was
-   cut to "Cor". At these widths the ribbon keeps its counts and icons (as at 1366 and below) and the search box its word at
-   132 px; the crumb gets the room back. 1600 px and wider is unchanged. ---- */
+/* CV-27: keep the search field compact so the breadcrumb has room at laptop widths. */
 @media (min-width:1367px) and (max-width:1599px){
-  :root:root #alarmribbon .ribseg:not(.ribone) .ribu{ display:none }
   .dashboard-native-container #topbar .srchbtn{ width:132px; min-width:132px; max-width:132px }
 }
 
