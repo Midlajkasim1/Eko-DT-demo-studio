@@ -63,6 +63,7 @@ interface FinPointMappingProps {
   /** history block: no Energy Saving group here (ADNOC shows it in the live editor; other projects do not use it).
    *  Its rows stay, so they are still saved. */
   hideSaving?: boolean
+  focusKeys?: readonly string[]
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
@@ -207,7 +208,7 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving }: FinPointMappingProps) {
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys }: FinPointMappingProps) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(block, value, suggestedKeys))
   const [open, setOpen] = useState<number | null>(null)
   const [filter, setFilter] = useState('')
@@ -373,6 +374,12 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
   }
 
   const ownRows = rows.filter(r => !catalogEntry(block, r.key) || r.own)
+  if (focusKeys) return (
+    <div className="fpm">
+      {focusKeys.map(key => rows.find(r => r.key === key)).filter((r): r is Row => !!r).map(row)}
+    </div>
+  )
+
   return (
     <div className="fpm" data-testid={`fpm-${block}`}>
       <div className="fpm-top">

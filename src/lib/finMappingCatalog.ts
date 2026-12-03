@@ -1,5 +1,6 @@
 import type { FinResource } from '@/lib/finProjects'
 import type { JsonObject } from '@/lib/mappingRows'
+import { OPTIONAL_ENERGY_WASTE_KPIS } from '@/lib/dashboard/energyKpis'
 
 /** live = FIN Live Points (one point per key), history = FIN Historical Endpoints (a hisRead query per key) */
 export type MappingBlock = 'live' | 'history'
@@ -76,6 +77,12 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('cost_impact_pf', WASTE_RISK, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
   live('energy_loss_imbalance', WASTE_RISK, 'Load imbalance waste', 'Energy · kWh', ['savingloadimbkpi', 'energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
   live('cost_impact_imbalance', WASTE_RISK, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
+  ...OPTIONAL_ENERGY_WASTE_KPIS.flatMap(({ label, unit, readingLabel, points: [reading, status, waste, cost] }) => [
+    live(reading, WASTE_RISK, readingLabel, `Energy · ${unit}`, [reading.replace(/_/g, ''), readingLabel.toLowerCase().replace(/[^a-z0-9]/g, '')], [unit]),
+    live(status, WASTE_RISK, `${label} status`, 'Energy', [status.replace(/_/g, '')], undefined, 'Str'),
+    live(waste, WASTE_RISK, `${label} energy waste`, 'Energy · kWh', [waste.replace(/_/g, '')], ['kWh', 'MWh']),
+    live(cost, WASTE_RISK, `${label} cost impact`, 'Energy · project currency', [cost.replace(/_/g, '')]),
+  ]),
   live('total_waste_energy', WASTE_RISK, 'Total waste energy', 'Energy · kWh', ['totalwasteenergy', 'totalenergywaste'], ['kWh']),
   live('total_waste_cost', WASTE_RISK, 'Total waste cost', 'Energy', ['totalwastecost', 'totalcostimpact']),
   live('waste_risk_month_energy', WASTE_RISK, 'Monthly energy for risk bars', 'Energy · month-to-date kWh or MWh', ['currentmonthenergyconsumption', 'monthtodate', 'monthlyenergy'], ['kWh', 'MWh']),

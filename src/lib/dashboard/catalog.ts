@@ -1,4 +1,5 @@
 import type { DashboardModuleId } from './contracts'
+import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
 
 interface DashboardSubpage {
   id: string
@@ -81,6 +82,7 @@ interface DashboardKpiCard extends DashboardKpiAvailability {
   id: string
   label: string
   availability?: string
+  optInLive?: boolean
 }
 
 interface DashboardKpiGroup extends DashboardKpiAvailability {
@@ -110,12 +112,16 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'energy.history', label: 'Energy History' },
   ] },
   { module: 'energy', label: 'Energy Waste', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [
+    ...OPTIONAL_ENERGY_WASTE_KPIS.map(({ id, label }) => ({ id, label, optInLive: true })),
     { id: 'waste.staging', label: "Chiller Staging", profiles: ['medicalDemo'] },
     { id: 'waste.fight', label: "CRAH Units Fighting", profiles: ['medicalDemo'] },
     { id: 'waste.overnight', label: "Overnight / Idle Load", profiles: ['standard', 'medicalLive'] },
     { id: 'waste.epr', label: "HVAC / EPR", profiles: ['standard', 'medicalLive'] },
     { id: 'waste.pf', label: "Power Factor" },
     { id: 'waste.imbalance', label: "Load Imbalance", profiles: ['standard', 'medicalLive'] },
+  ] },
+  { module: 'energy', label: 'Energy Waste Risk', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [
+    { id: 'waste.risk', label: 'Energy Waste & Risk from KPIs' },
   ] },
   { module: 'energy', label: 'Energy Waste Totals', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [
     { id: 'waste.totalEnergy', label: 'Total Energy Waste' },
