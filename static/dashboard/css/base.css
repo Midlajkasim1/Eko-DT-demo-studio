@@ -497,3 +497,6 @@
 .dashboard-native-container .hmlive{ display:inline-flex; align-items:center; gap:6px; color:var(--posTx); white-space:nowrap }
 /* a menu at the bar's end opens toward the start, never past the model's edge */
 .dashboard-native-container .heatbar .tlmenu{ inset-inline-start:auto; inset-inline-end:0 }
+/* the strip's metric menu: each metric's name, then its unit at the end (the reference's parameter menu) */
+.dashboard-native-container .tlmi .grow{ flex:1 1 auto }
+.dashboard-native-container .tlmu{ color:var(--t3); font-size:12px; margin-inline-start:16px }

@@ -2102,7 +2102,7 @@
 
     tlRange(el){ E.set({ tlRange: el.dataset.v, tlMenu: el.dataset.v === 'custom', histAge: null }); },   /* Custom keeps the menu open for its dates */
     tlRangeSel(el){ E.set({ tlRange: el.value }); },
-    tlMenu(){ E.set({ tlMenu: !E.state.tlMenu }); },
+    tlMenu(){ E.set({ tlMenu: !E.state.tlMenu, tlMetricMenu: false }); },
     tlDate(el){ if(el.validity && el.validity.badInput) return;
       const next = el.dataset.f === 'from' ? { tlFrom: el.value } : { tlTo: el.value }, f = next.tlFrom ?? E.state.tlFrom, to = next.tlTo ?? E.state.tlTo;
       E.set(Object.assign(next, { histAge: null, tlMenu: !(f && to && f <= to) })); },   /* both dates picked, in order: the menu closes */
@@ -2141,7 +2141,8 @@
     dgQuick(el){ const s = window.EKO_DG.st(E, window.EKO_DG.specs.assets); const f = s.filters[el.dataset.k]; s.filters[el.dataset.k] = (f && f.in && f.in.length === 1 && f.in[0] === el.dataset.v) ? {} : { in:[el.dataset.v] }; s.dirty = true; render(); },
     regSevClear(){ E.set({ regSevF:null }); },
     tlHist(){ if(E.state.histAge==null) E.set({ histAge: 2 }); },
-    tlMetric(el){ E.set({ tlMetric: el.dataset.v }); },
+    tlMetric(el){ E.set({ tlMetric: el.dataset.v, tlMetricMenu: false }); },
+    tlMetricMenu(){ E.set({ tlMetricMenu: !E.state.tlMetricMenu, tlMenu: false }); },
     /* Timeline stepping walks the SAME derived event list the timeline draws
        (E.events(), ageH in hours) — D56 fix: it read a data field that does
        not exist and threw on every click. */
@@ -2351,7 +2352,7 @@
 
   listen(document, 'click', ev => {
     if (window.EKO !== E) return;
-    if ((E.state.tlMenu || E.state.hmMenu) && !(ev.target.closest && ev.target.closest('.tlrng'))) E.set({ tlMenu: false, hmMenu: false });   /* the range menu closes on a click outside it */
+    if ((E.state.tlMenu || E.state.hmMenu || E.state.tlMetricMenu) && !(ev.target.closest && ev.target.closest('.tlrng'))) E.set({ tlMenu: false, hmMenu: false, tlMetricMenu: false });   /* the range menu closes on a click outside it */
     const el = ev.target.closest('[data-act]');
     if(!el) return;
     if(window.EKO_SURF) window.EKO_SURF.noteClick(el);           /* R5: remember the opener */
