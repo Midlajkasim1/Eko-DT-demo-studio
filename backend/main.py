@@ -2623,7 +2623,8 @@ ControlApprovalRole = Literal["technician", "engineer", "facility_manager", "fin
 
 
 class PointApprovalRequest(BaseModel):
-    point_id: str
+    point_id: Optional[str] = None
+    point_ids: Optional[list[str]] = None
     risk: Literal["low", "medium"]
     roles: list[ControlApprovalRole]
 
@@ -2677,6 +2678,17 @@ def _eligible_control_point(eq: dict, point: dict) -> bool:
     return not CONTROL_EXCLUDED.search(label)
 
 
+def _control_equipment(eq: dict) -> dict:
+    name, floor = eq.get("name") or "", eq.get("floor") or ""
+    return {"id": eq.get("finId") or json.dumps([name, floor]), "name": name, "floor": floor}
+
+
+def _control_point_details(eq: dict, point: dict) -> dict:
+    equipment = _control_equipment(eq)
+    return {"equipment_id": equipment["id"], "equipment": equipment["name"], "floor": equipment["floor"],
+            "name": point.get("navName") or "", "unit": point.get("unit") or ""}
+
+
 def _point_control_rights(user: dict) -> set[str]:
     scope = _control_scope(user)
     if not scope:
@@ -2712,50 +2724,79 @@ async def list_point_approvals(request: Request, response: Response):
     _stamp(response)
     if not can_manage:
         return {"can_manage": False}
-    equipments = (cached_equip_data or {}).get("equipment") or []
-    candidates = [
-        {"id": point["id"], "equipment": eq["name"], "name": point["navName"], "unit": point.get("unit") or ""}
-        for eq in equipments for point in eq.get("points") or [] if _eligible_control_point(eq, point)
-    ]
+    live = cached_equip_data or {}
+    equipment = live.get("equipment") or []
     approvals = _notif_call(lambda store: _point_approvals(store, scope))
+    candidates = []
+    eligible_equipment = {}
+    approved_details = {}
+    for eq in equipment:
+        for point in eq.get("points") or []:
+            point_id = point.get("id")
+            eligible = _eligible_control_point(eq, point)
+            if eligible or point_id in approvals:
+                details = _control_point_details(eq, point)
+                if eligible:
+                    candidates.append({"id": point_id, **details})
+                    eligible_equipment[details["equipment_id"]] = _control_equipment(eq)
+                if point_id in approvals:
+                    approved_details[point_id] = details
     return {
         "can_manage": True, "scope": scope_token, "site": scope[1],
-        "points_ready": bool((cached_equip_data or {}).get("pointsReady")),
+        "points_ready": bool(live.get("pointsReady")),
+        "equipment": list(eligible_equipment.values()),
         "candidates": candidates,
-        "approvals": [{"id": point_id, **approval} for point_id, approval in approvals.items()],
+        "approvals": [{"id": point_id, **approval, **approved_details.get(point_id, {})}
+                      for point_id, approval in approvals.items()],
     }
 
 
-def _save_point_approval(request: Request, point_id: str, approval: Optional[dict]) -> None:
+def _save_point_approvals(request: Request, point_ids: list[str], approval: Optional[dict]) -> None:
     user, scope, can_manage, scope_token = _point_approval_context(request)
     if not can_manage:
         raise HTTPException(status_code=403, detail="Point approvals require a FIN Superuser or EKO Site Administrator.")
     if request.headers.get("X-Eko-Control-Scope") != scope_token:
         raise HTTPException(status_code=409, detail="The FIN connection changed. Reload point approvals.")
-    if not POINT_ID_RE.fullmatch(point_id) or _ref_project("@" + point_id) != scope[1]:
-        raise HTTPException(status_code=400, detail="Choose a FIN point from the open project.")
+    if any(not POINT_ID_RE.fullmatch(point_id) or _ref_project("@" + point_id) != scope[1] for point_id in point_ids):
+        raise HTTPException(status_code=400, detail="Choose FIN points from the open project.")
+    changes: dict[str, Optional[dict]] = dict.fromkeys(point_ids)
     if approval is not None:
-        eq, point = _controlled_point(point_id)
-        if not _eligible_control_point(eq, point):
-            raise HTTPException(status_code=422, detail="This point is unavailable under the saved control policy.")
-    _notif_call(lambda store: store.save_point_control_approval(
-        scope, user["user_id"], point_id, approval, _legacy_point_approvals(scope[1])))
+        found = {}
+        for eq in (cached_equip_data or {}).get("equipment") or []:
+            for point in eq.get("points") or []:
+                point_id = point.get("id")
+                if point_id in changes:
+                    found.setdefault(point_id, (eq, point))
+        for point_id in changes:
+            if point_id not in found:
+                raise HTTPException(status_code=404, detail="A selected point is no longer in the live equipment list.")
+            eq, point = found[point_id]
+            if not _eligible_control_point(eq, point):
+                raise HTTPException(status_code=422, detail=f"{eq['name']} · {point['navName']} is unavailable under the saved control policy.")
+            changes[point_id] = {**approval, **_control_point_details(eq, point)}
+    _notif_call(lambda store: store.save_point_control_approvals(
+        scope, user["user_id"], changes, _legacy_point_approvals(scope[1])))
 
 
 @app.put("/api/fin/point-approvals", status_code=204)
 async def approve_point(req: PointApprovalRequest, request: Request):
+    if req.point_id is not None and req.point_ids is not None:
+        raise HTTPException(status_code=422, detail="Send either one FIN point or a list of FIN points.")
+    point_ids = req.point_ids if req.point_ids is not None else [req.point_id] if req.point_id else []
+    if not point_ids:
+        raise HTTPException(status_code=422, detail="Select at least one FIN point.")
     if not req.roles or len(req.roles) > len(CONTROL_APPROVAL_ROLES):
         raise HTTPException(status_code=422, detail="Select at least one role for control access.")
     roles = [role for role in CONTROL_APPROVAL_ROLES if role in req.roles]
     async with _fin_lock():
-        _save_point_approval(request, req.point_id, {"risk": req.risk, "roles": roles})
+        _save_point_approvals(request, point_ids, {"risk": req.risk, "roles": roles})
     return Response(status_code=204)
 
 
 @app.delete("/api/fin/point-approvals", status_code=204)
 async def revoke_point_approval(point_id: str, request: Request):
     async with _fin_lock():
-        _save_point_approval(request, point_id, None)
+        _save_point_approvals(request, [point_id], None)
     return Response(status_code=204)
 
 
