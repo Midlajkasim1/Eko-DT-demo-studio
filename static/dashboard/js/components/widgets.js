@@ -2102,7 +2102,7 @@ window.EKO_C = (function(){
     if(tab === 'control'){
       /* the Medical card: the controller card (js/ui/control-ui.js); other cards: B's rows; both on the points B's policy matched */
       body = controlPoints.length ? (medicalCard && window.EKO_CTLUI
-          ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, name: p => trP(p.navName), lang: E.lang })
+          ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, readings: r.points, name: p => trP(p.navName), lang: E.lang })
           : rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join('')))
         : window.EKO_CTL.controlTab(E, r);
     }

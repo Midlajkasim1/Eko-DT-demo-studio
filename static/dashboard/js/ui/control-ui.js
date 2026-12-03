@@ -22,14 +22,16 @@
           notApplied: 'Not applied · BMS did not confirm', notReason: 'Not applied · {reason}', noAnswer: 'Not applied · No answer from the server',
           undo: 'Undo', release: 'Release', released: 'Released {time} · back to {source}', notReleased: 'Not released · BMS did not confirm',
           source: 'the BMS program', range: 'Allowed {min} to {max} {unit}', stop: 'Turn {equip} off? {effect}', ok: 'Confirm',
-          down: 'Lower {name} by {step}', up: 'Raise {name} by {step}', live: 'Live · BMS', none: 'Not set up for control' },
+          down: 'Lower {name} by {step}', up: 'Raise {name} by {step}', live: 'Live · BMS', none: 'Not set up for control',
+          sp: 'Set point', spLow: 'set point', auto: 'Auto', room: 'Room', above: '{name} {value} · {diff} above set point', below: '{name} {value} · {diff} below set point', at: '{name} {value} · at set point' },
     ar: { title: 'التحكم', allAuto: 'الكل تلقائي', allAutoSub: 'برنامج نظام إدارة المبنى هو المتحكم', nManual: 'يدوي: {n}', manual: 'يدوي',
           pendingNew: 'جديد {value}، لم يُطبّق · الآن {now}', sendingNew: 'جارٍ إرسال {value} · المعمول به {now} حتى يؤكّد نظام إدارة المبنى',
           one: 'تغيير واحد', many: '{n} تغييرات', apply: 'تطبيق', cancel: 'إلغاء', sending: 'جارٍ الإرسال', applied: 'طُبّق {time} · أكّد نظام إدارة المبنى',
           notApplied: 'لم يُطبّق · لم يؤكّد نظام إدارة المبنى', notReason: 'لم يُطبّق · {reason}', noAnswer: 'لم يُطبّق · لا رد من الخادم',
           undo: 'تراجع', release: 'إعادة إلى التلقائي', released: 'أُعيد إلى التلقائي {time} · {source}', notReleased: 'لم تتم الإعادة · لم يؤكّد نظام إدارة المبنى',
           source: 'برنامج نظام إدارة المبنى', range: 'المسموح من {min} إلى {max} {unit}', stop: 'إيقاف {equip}؟ {effect}', ok: 'تأكيد',
-          down: 'خفض {name} بمقدار {step}', up: 'رفع {name} بمقدار {step}', live: 'مباشر · نظام إدارة المبنى', none: 'لم يُجهّز للتحكم' }
+          down: 'خفض {name} بمقدار {step}', up: 'رفع {name} بمقدار {step}', live: 'مباشر · نظام إدارة المبنى', none: 'لم يُجهّز للتحكم',
+          sp: 'نقطة الضبط', spLow: 'نقطة الضبط', auto: 'تلقائي', room: 'الغرفة', above: '{name} {value} · أعلى من نقطة الضبط بمقدار {diff}', below: '{name} {value} · أقل من نقطة الضبط بمقدار {diff}', at: '{name} {value} · عند نقطة الضبط' }
   };
   function w(lang, k, v) {
     var s = (WORDS[lang] || WORDS.en)[k];
@@ -59,42 +61,81 @@
   var S = { asset: null, points: {}, pending: {}, result: {}, busy: false, ask: null, lang: 'en', tag: '' };
   function reset(asset) { S.asset = asset; S.pending = {}; S.result = {}; S.busy = false; S.ask = null; }
 
-  /* o: { assetId, tag (shown name), points: the unit's points with `control`, name(p) (the point's shown name), lang, now } */
+  /* "FanRunStatus" -> "Fan Run Status": a point's own name, spaced */
+  function nice(n) { return String(n || '').replace(/[_/]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim(); }
+  /* the room temperature the unit reads (Zone temp, Room temp, Space temp), to say how far it is from the set point */
+  function roomOf(points) {
+    var hit = (points || []).filter(function (p) { return !(p.control) && /^(zone|room|space)temp(erature)?$/.test(String(p.navName || '').toLowerCase().replace(/[^a-z]/g, '')) && num(p.currentValue) != null; })[0];
+    return hit ? num(hit.currentValue) : null;
+  }
+  /* the round set point dial (the reference's design F, simplified): well, ticks lit up to the value, the knob, a mark on its rim, the room's marker */
+  function dialSvg(c, v, room) {
+    var lo = c.min, hi = c.max, rg = hi - lo || 1, n = Math.round(rg / c.step), every = Math.max(1, Math.ceil(n / 60)), cnt = Math.floor(n / every), major = Math.max(1, Math.round(cnt / 7));
+    var ang = function (x) { return -135 + 270 * (Math.min(hi, Math.max(lo, x)) - lo) / rg; };
+    var xy = function (a, r) { var q = a * Math.PI / 180; return [100 + r * Math.sin(q), 100 - r * Math.cos(q)]; };
+    var ln = function (a, r1, r2, cls) { var p = xy(a, r1), q = xy(a, r2); return '<line class="' + cls + '" x1="' + p[0].toFixed(1) + '" y1="' + p[1].toFixed(1) + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '"/>'; };
+    var out = ['<circle class="ekCtlWell" cx="100" cy="100" r="92"/>'];
+    for (var i = 0; i <= cnt; i++) {
+      var tv = lo + i * every * c.step, mj = i % major === 0;
+      out.push(ln(ang(tv), mj ? 74 : 77, 84, 'ekCtlTk' + (tv <= v + 1e-9 ? ' on' : '') + (mj ? ' mj' : '')));
+    }
+    if (room != null && isFinite(room)) { var ra = ang(room), rp = xy(ra, 90); out.push('<path class="ekCtlRm" transform="translate(' + rp[0].toFixed(1) + ' ' + rp[1].toFixed(1) + ') rotate(' + ra.toFixed(1) + ')" d="M0 3.7 L-3.6 -2.8 L3.6 -2.8 Z"/>'); }
+    out.push('<circle class="ekCtlKnob" cx="100" cy="100" r="54"/>', ln(ang(v), 55, 60.5, 'ekCtlInd'));
+    var d = dec(c.step), lab = function (x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(d); };
+    out.push('<text class="ekCtlEnd" x="23.6" y="181" text-anchor="middle">' + lab(lo) + '</text><text class="ekCtlEnd" x="176.4" y="181" text-anchor="middle">' + lab(hi) + '</text>');
+    return '<svg viewBox="0 0 200 200" class="ekCtlG" aria-hidden="true" focusable="false">' + out.join('') + '</svg>';
+  }
+
+  /* o: { assetId, tag (shown name), points: the unit's points with `control`, readings: all the unit's points (for the room temperature),
+          name(p) (the point's shown name), lang } */
   function html(o) {
     if (o.assetId !== S.asset) reset(o.assetId);
     var lang = S.lang = o.lang || 'en', name = o.name || function (p) { return p.navName || p.id; }, pts = (o.points || []).filter(function (p) { return p && p.control && p.id; });
     S.tag = o.tag || o.assetId || ''; S.points = {}; pts.forEach(function (p) { S.points[p.id] = p; });
     if (!pts.length) return '<div class="ekCtl"><p class="ekCtlNone">' + esc(w(lang, 'none')) + '</p></div>';
-    var manual = pts.filter(function (p) { return p.control.manual; }).length;
-    var rows = pts.map(function (p) {
-      var c = p.control, nm = name(p), now = current(p), has = Object.prototype.hasOwnProperty.call(S.pending, p.id), v = has ? S.pending[p.id] : now, r = S.result[p.id];
-      var input;
+    var room = roomOf(o.readings || o.points), dis = S.busy ? ' disabled' : '';
+    var sections = pts.map(function (p) {
+      var c = p.control, nm = name(p), now = current(p), has = Object.prototype.hasOwnProperty.call(S.pending, p.id), v = has ? S.pending[p.id] : now, r = S.result[p.id], id = esc(p.id);
+      var head = function (title) {
+        return '<div class="ekCtlHead"><span class="ekCtlName">' + esc(title) + '</span>' +
+          (c.manual ? '<span class="ekPri ekCtlMan">' + esc(w(lang, 'manual')) + '</span><button type="button" class="btnG btnSm" data-ekctl="release" data-pt="' + id + '"' + dis + '>' + esc(w(lang, 'release')) + '</button>' : '') + '</div>';
+      };
+      var note = has ? '<span class="ekCtlSub" data-tone="warn">' + esc(w(lang, 'pendingNew', { value: ltr(label(p, v)), now: ltr(label(p, now)) })) + '</span>'
+        : r ? '<span class="ekCtlSub" data-tone="' + r.tone + '">' + esc(r.text) + '</span>' + (r.undo != null ? '<button type="button" class="btnG btnSm" data-ekctl="undo" data-pt="' + id + '">' + esc(w(lang, 'undo')) + '</button>' : '')
+        : '<span class="ekCtlSub">' + esc(c.manual ? w(lang, 'manual') : w(lang, 'auto')) + '</span>';
+      var state = '<div class="ekCtlState">' + note + '</div>', body;
       if (c.role === 'setpoint') {
-        var stepTx = ltr(label(p, c.step).replace(/^(-?[\d.]+)\s*/, '$1 ').trim());
-        input = '<div class="ekCtlNum"><button type="button" class="iconbtn" data-ekctl="step" data-pt="' + esc(p.id) + '" data-v="-1" aria-label="' + esc(w(lang, 'down', { name: nm, step: stepTx })) + '"' + (S.busy ? ' disabled' : '') + '>−</button>' +
-          '<b class="tMono ekCtlVal">' + esc(ltr(label(p, v))) + '</b>' +
-          '<button type="button" class="iconbtn" data-ekctl="step" data-pt="' + esc(p.id) + '" data-v="1" aria-label="' + esc(w(lang, 'up', { name: nm, step: stepTx })) + '"' + (S.busy ? ' disabled' : '') + '>+</button></div>' +
+        var stepTx = ltr(label(p, c.step).replace(/^(-?[\d.]+)\s*/, '$1 ').trim()), shown = v == null ? c.min : v, rl = '';
+        if (room != null && v != null) {
+          var diff = Math.abs(room - v), dtx = ltr(diff.toFixed(dec(c.step))), rv = ltr(room.toFixed(dec(c.step)) + (c.unit ? ' ' + c.unit : ''));
+          rl = '<div class="ekCtlRoom">' + (diff < c.step / 2 ? '' : room > v ? '▲ ' : '▼ ') + esc(w(lang, diff < c.step / 2 ? 'at' : room > v ? 'above' : 'below', { name: w(lang, 'room'), value: rv, diff: dtx })) + '</div>';
+        }
+        body = '<div class="ekCtlDial" dir="ltr"><button type="button" class="ekCtlSt" data-ekctl="step" data-pt="' + id + '" data-v="-1" aria-label="' + esc(w(lang, 'down', { name: nm, step: stepTx })) + '"' + dis + '>−</button>' +
+          '<div class="ekCtlRing">' + dialSvg(c, shown, room) + '<div class="ekCtlCen"><b class="tMono' + (has ? ' pv' : '') + '">' + esc(Number(shown).toFixed(dec(c.step))) + '</b><span class="ekCtlU">' + esc(c.unit || '') + '</span><span class="ekCtlCap">' + esc(w(lang, 'spLow')) + '</span></div></div>' +
+          '<button type="button" class="ekCtlSt" data-ekctl="step" data-pt="' + id + '" data-v="1" aria-label="' + esc(w(lang, 'up', { name: nm, step: stepTx })) + '"' + dis + '>+</button></div>' + rl +
           '<span class="ekCtlSub">' + esc(w(lang, 'range', { min: ltr(Number(c.min).toFixed(dec(c.step))), max: ltr((Number(c.max).toFixed(dec(c.step)) + ' ' + (c.unit || '')).trim()), unit: '' }).trim()) + '</span>';
-      } else {
-        input = '<div class="segbox row ekCtlSeg" role="radiogroup" aria-label="' + esc(nm) + '">' + (c.options || []).map(function (op) {
-          return '<button type="button" class="seg" role="radio" data-ekctl="choose" data-pt="' + esc(p.id) + '" data-v="' + esc(JSON.stringify(op.value)) + '" data-on="' + (v === op.value) + '" aria-checked="' + (v === op.value) + '"' + (S.busy ? ' disabled' : '') + '>' + esc(op.label) + '</button>';
-        }).join('') + '</div>';
+        return '<div class="ekCtlRow ekCtlSp" data-pt="' + id + '">' + body + head(w(lang, 'sp')) + state + '</div>';
       }
-      var state = has ? '<span class="ekCtlSub" data-tone="warn">' + esc(w(lang, 'pendingNew', { value: ltr(label(p, v)), now: ltr(label(p, now)) })) + '</span>'
-        : r ? '<span class="ekCtlSub" data-tone="' + r.tone + '">' + esc(r.text) + '</span>' + (r.undo != null ? '<button type="button" class="btnG btnSm" data-ekctl="undo" data-pt="' + esc(p.id) + '">' + esc(w(lang, 'undo')) + '</button>' : '') : '';
-      return '<div class="ekCtlRow" data-pt="' + esc(p.id) + '"><div class="ekCtlHead"><span class="ekCtlName">' + esc(nm) + '</span>' +
-        (c.manual ? '<span class="ekPri ekCtlMan">' + esc(w(lang, 'manual')) + '</span><button type="button" class="btnG btnSm" data-ekctl="release" data-pt="' + esc(p.id) + '"' + (S.busy ? ' disabled' : '') + '>' + esc(w(lang, 'release')) + '</button>' : '') +
-        '</div>' + input + (state ? '<div class="ekCtlState">' + state + '</div>' : '') + '</div>';
+      if (c.role === 'status') {
+        var on = v === true;
+        body = '<button type="button" class="ekCtlSw" role="switch" aria-checked="' + on + '" aria-label="' + esc(nm) + '" data-on="' + on + '" data-ekctl="choose" data-pt="' + id + '" data-v="' + (on ? 'false' : 'true') + '"' + dis + '><span></span></button>';
+        return '<div class="ekCtlRow ekCtlSwRow" data-pt="' + id + '"><div class="ekCtlSwTop">' + head(nice(nm)) + '<span class="ekCtlOn">' + esc(label(p, v)) + '</span>' + body + '</div>' + state + '</div>';
+      }
+      body = '<div class="segbox row ekCtlSeg" role="radiogroup" aria-label="' + esc(nm) + '">' + (c.options || []).map(function (op) {
+        return '<button type="button" class="seg" role="radio" data-ekctl="choose" data-pt="' + id + '" data-v="' + esc(JSON.stringify(op.value)) + '" data-on="' + (v === op.value) + '" data-live="' + (now === op.value) + '" aria-checked="' + (v === op.value) + '"' + dis + '>' + esc(op.label) + '</button>';
+      }).join('') + '</div>';
+      return '<div class="ekCtlRow" data-pt="' + id + '">' + head(nice(nm)) + body + state + '</div>';
     }).join('');
-    var n = Object.keys(S.pending).length;
+    var manual = pts.filter(function (p) { return p.control.manual; }).length, n = Object.keys(S.pending).length;
     var bar = n ? '<div class="ekCtlBar"><span>' + esc(n === 1 ? w(lang, 'one') : w(lang, 'many', { n: n })) + '</span><span class="grow"></span>' +
-      '<button type="button" class="btnG" data-ekctl="cancel"' + (S.busy ? ' disabled' : '') + '>' + esc(w(lang, 'cancel')) + '</button>' +
-      '<button type="button" class="btnP" data-ekctl="apply"' + (S.busy ? ' disabled' : '') + '>' + esc(w(lang, S.busy ? 'sending' : 'apply')) + '</button></div>' : '';
+      '<button type="button" class="btnG" data-ekctl="cancel"' + dis + '>' + esc(w(lang, 'cancel')) + '</button>' +
+      '<button type="button" class="btnP" data-ekctl="apply"' + dis + '>' + esc(w(lang, S.busy ? 'sending' : 'apply')) + '</button></div>' : '';
     var ask = S.ask ? '<div class="ekCtlAsk" role="alertdialog"><p>' + esc(w(lang, 'stop', { equip: ltr(S.tag), effect: '' }).trim()) + '</p><div class="row gap8">' +
       '<button type="button" class="btnG" data-ekctl="askNo">' + esc(w(lang, 'cancel')) + '</button><button type="button" class="btnP" data-ekctl="askYes">' + esc(w(lang, 'ok')) + '</button></div></div>' : '';
     return '<div class="ekCtl"><div class="ekCtlTop"><h3 class="apsec">' + esc(w(lang, 'title') + ' · ') + '<span class="ekTag">' + esc(S.tag) + '</span></h3>' +
-      '<span class="ekCtlSub">' + esc(manual ? w(lang, 'nManual', { n: manual }) : w(lang, 'allAuto') + ' · ' + w(lang, 'allAutoSub')) + '</span></div>' +
-      rows + ask + bar + '</div>';
+      '<span class="ekCtlLive"><i></i>' + esc(w(lang, 'live')) + '</span></div>' +
+      '<span class="ekCtlSub">' + esc(manual ? w(lang, 'nManual', { n: manual }) : w(lang, 'allAuto') + ' · ' + w(lang, 'allAutoSub')) + '</span>' +
+      sections + ask + bar + '</div>';
   }
 
   /* ---- writes: B's DashboardData.writePoint; the reading FIN returns replaces the point's value until the next poll ---- */
