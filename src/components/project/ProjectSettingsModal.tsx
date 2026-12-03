@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type CSSProperties } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -779,6 +779,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   // editor when its content is replaced from outside: opening a project, a preset or Clear.
   const [mappings, setMappings] = useState<MappingStates>(() => mappingStatesFrom({}))
   const [kpiMapping, setKpiMapping] = useState<{ name: string; source: KpiDataSource; availability?: string } | null>(null)
+  const settingsBody = useRef<HTMLDivElement>(null)
+  const kpiMappingTitle = useRef<HTMLHeadingElement>(null)
+  const kpiReturn = useRef<{ opener: HTMLButtonElement; scrollTop: number } | null>(null)
   // remounts the Power boards editor when its content is replaced (opening a project, Clear)
   const [boardsRev, setBoardsRev] = useState(0)
   const [metersRev, setMetersRev] = useState(0)
@@ -859,6 +862,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   }, [visible, activeTab])
 
   useEffect(() => {
+    kpiReturn.current = null
     if (!(visible && currentProject)) {
       setDocsLoadedFor(null)
       return
@@ -898,6 +902,21 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     // must not wipe edits in progress
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, currentProject?.projectId])
+
+  useLayoutEffect(() => {
+    if (!visible || !settingsBody.current) return
+    if (activeTab === 'data' && kpiMapping) {
+      settingsBody.current.scrollTop = 0
+      kpiMappingTitle.current?.focus({ preventScroll: true })
+    } else if (activeTab === 'setup' && kpiReturn.current) {
+      const { opener, scrollTop } = kpiReturn.current
+      kpiReturn.current = null
+      if (opener.isConnected) {
+        settingsBody.current.scrollTop = scrollTop
+        opener.focus({ preventScroll: true })
+      }
+    }
+  }, [activeTab, kpiMapping, visible])
 
   if (!visible || !currentProject) return null
 
@@ -991,6 +1010,11 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const showAllMappings = () => {
     setKpiMapping(null)
     setActiveTab('data')
+  }
+
+  const showDashboardSetup = () => {
+    setKpiMapping(null)
+    setActiveTab('setup')
   }
 
   const handleSave = async () => {
@@ -1117,7 +1141,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         </div>
 
         <div className="dashboard-settings-tabs">
-          <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={() => setActiveTab('setup')}>Dashboard Setup</button>
+          <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={showDashboardSetup}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={showAllMappings}>Data Mapping</button>
           <button className={`ds-tab ${activeTab === 'control' ? 'active' : ''}`} onClick={() => setActiveTab('control')}>Control</button>
@@ -1126,13 +1150,14 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'navigation' ? 'active' : ''}`} onClick={() => setActiveTab('navigation')}>Navigation</button>
         </div>
 
-        <div className="dashboard-settings-body">
+        <div className="dashboard-settings-body" ref={settingsBody}>
           <div hidden={activeTab !== 'setup'}>
             <DashboardSetupPane
               key={currentProject.projectId}
               settings={mappingSettings}
               onChange={setup => update('dashboard', setup)}
-              onMapKpi={(name, source, availability) => {
+              onMapKpi={(opener, name, source, availability) => {
+                kpiReturn.current = { opener, scrollTop: settingsBody.current?.scrollTop ?? 0 }
                 setKpiMapping({ name, source, availability })
                 setActiveTab('data')
               }}
@@ -1258,20 +1283,25 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           )}
 
           {activeTab === 'data' && kpiMapping && (
-            <section className="ds-pane" aria-label="KPI FIN inputs">
-              <div className="ds-setup-template-heading">
-                <h3 className="ds-section-title">{kpiMapping.name} · Data source</h3>
-                <button className="ds-btn ds-btn-secondary" type="button" onClick={() => setKpiMapping(null)}>All mappings</button>
+            <section className="ds-kpi-mapping" aria-label="KPI FIN inputs">
+              <div className="ds-kpi-mapping-nav">
+                <button className="ds-btn ds-btn-secondary" type="button" onClick={showDashboardSetup}>
+                  <i className="bx bx-arrow-back" aria-hidden="true" /> Back to Dashboard Setup
+                </button>
+                <button className="ds-btn ds-btn-secondary" type="button" onClick={showAllMappings}>All mappings</button>
               </div>
-              <p>{kpiMapping.source.summary}</p>
-              {kpiMapping.availability && <p className="ds-hint">{kpiMapping.availability}</p>}
-              {(kpiMapping.source.live?.length || kpiMapping.source.history?.length) ? (
-                <p className="ds-hint">{dashboardSetup?.mode === 'demo'
-                  ? 'Demo mode uses sample data. The FIN mappings below are saved for Live mode.'
-                  : selectedFinProject
-                    ? `FIN project · ${selectedFinProject}. Click Save Settings to apply edits.`
-                    : 'Choose a FIN project in FIN Config to browse its points.'}</p>
-              ) : null}
+              <div className="ds-kpi-mapping-copy">
+                <h3 className="ds-section-title" ref={kpiMappingTitle} tabIndex={-1}>{kpiMapping.name} · Data source</h3>
+                <p>{kpiMapping.source.summary}</p>
+                {kpiMapping.availability && <p className="ds-hint">{kpiMapping.availability}</p>}
+                {(kpiMapping.source.live?.length || kpiMapping.source.history?.length) ? (
+                  <p className="ds-hint">{dashboardSetup?.mode === 'demo'
+                    ? 'These FIN mappings apply in Live mode.'
+                    : selectedFinProject
+                      ? `FIN project · ${selectedFinProject}`
+                      : 'Select a FIN project in FIN Config.'}</p>
+                ) : null}
+              </div>
               <KpiProjectSources source={kpiMapping.source} settings={mappingSettings} points={finPoints}
                 onFinConfig={() => setActiveTab('fin')} />
               {kpiMapping.source.bindings?.length ? (
@@ -1284,7 +1314,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 const keys = kpiInputKeys(kpiMapping.source, mappingSettings, block)
                 if (!keys.length) return null
                 return (
-                  <section key={block} aria-label={label}>
+                  <section className="ds-kpi-mapping-input" key={block} aria-label={label}>
                     <h4>{label}</h4>
                     {mappings[field].error ? (
                       <p className="ds-hint" role="alert">Fix the {label} error under All mappings to edit these inputs.</p>

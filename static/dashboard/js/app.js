@@ -83,6 +83,10 @@
       site.viewer = D.marsa.viewer;
       if(want === 'medical' && cfg.dashboard?.mode === 'live') {
         site.energyLanding = D.marsa.energyLanding;   /* the live Energy cards filled by Data Mapping */
+        const optionalSummary = D.marsa.summary.filter(item => item.key === 'gas' || item.key === 'comfort');
+        site.summary = site.summary.concat(optionalSummary.map(item => ({
+          ...item, optIn: true, u: item.key === 'comfort' ? '%' : item.u,
+        })));
       }
       useMockPlan(site, mockImages);   // fire, access and the other mock plans keep this drawing
       delete site.overviewPage;   // its own Overview is not ported yet

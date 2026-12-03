@@ -3904,8 +3904,44 @@ details > summary.fpm-gh { cursor: pointer; }
   padding: 5px 7px;
 }
 
+.ds-kpi-mapping,
+.ds-kpi-mapping-copy,
 .ds-kpi-project-sources {
   display: grid;
+  min-width: 0;
+}
+
+.ds-kpi-mapping {
+  gap: 16px;
+}
+
+.ds-kpi-mapping-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.ds-kpi-mapping-copy {
+  gap: 5px;
+}
+
+.ds-kpi-mapping-copy > *,
+.ds-kpi-mapping .ds-hint {
+  margin: 0;
+}
+
+.ds-kpi-mapping .ds-hint {
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.ds-kpi-mapping-input > h4,
+.ds-kpi-project-sources h4 {
+  margin: 0 0 6px;
+}
+
+.ds-kpi-project-sources {
   gap: 8px;
   overflow-wrap: anywhere;
 }

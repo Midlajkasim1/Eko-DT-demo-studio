@@ -324,7 +324,9 @@ window.EKO_C = (function(){
   }
 
   function execSummary(E){
-    const rows = E.data.summary.map(r => {
+    const enabled = window.INJECTED_PROJECT_CONFIG?.dashboard?.enabledKpis || [];
+    const visible = E.data.summary.filter(r => !r.optIn || enabled.includes('overview.' + r.key));
+    const rows = visible.map(r => {
       const deltaText = E.lang === 'ar' ? r.deltaAr : r.deltaEn;
       const capText   = E.lang === 'ar' ? r.capAr   : r.capEn;
       const hasSpark  = Array.isArray(r.spark) && r.spark.length >= 2 && r.spark.every(v => v != null && isFinite(+v));

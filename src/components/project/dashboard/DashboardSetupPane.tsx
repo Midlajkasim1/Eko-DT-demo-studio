@@ -43,7 +43,7 @@ function PositionButtons({ name, index, count, onMove }: {
 }
 
 export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSetupPaneProps & {
-  onMapKpi: (name: string, source: KpiDataSource, availability?: string) => void
+  onMapKpi: (opener: HTMLButtonElement, name: string, source: KpiDataSource, availability?: string) => void
 }) {
   const setup = settings.dashboard
   const current = resolveDashboardSetup(settings)
@@ -333,7 +333,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                 <div className="ds-setup-preset-row ds-kpi-tools">
                   <button className="ds-btn ds-btn-secondary" type="button" aria-pressed={fullCatalog}
                     onClick={() => { setFullCatalog(!fullCatalog); setJump(null) }}>
-                    {fullCatalog ? 'Show template KPIs' : 'Browse KPI catalog'}
+                    {fullCatalog ? 'Show available KPIs' : 'Browse KPI catalog'}
                   </button>
                 </div>
               )}
@@ -344,7 +344,6 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                   {kpiGroups.map(group => (
                     <fieldset key={group.label} className="ds-setup-kpis">
                       <legend>{group.label}</legend>
-                      {group.availability && <p className="ds-setup-note">{group.availability}</p>}
                       {orderedItems(group.cards, current.kpiOrder, card => card.id).map((card, index, list) => {
                         const name = kpiName(card.id, card.label)
                         const profiles = card.profiles ?? group.profiles
@@ -357,13 +356,14 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                         const mapped = inputs.filter(value => typeof value === 'string' && value.trim()).length
                         const connection = inputs.length ? `${mapped} of ${inputs.length} inputs saved` : 'Dashboard data source'
                         const selectable = card.supported || neutral
-                        const enabled = card.optInLive && setup.mode === 'live' ? setup.kpis?.[card.id] === true : setup.kpis?.[card.id] !== false
+                        const availability = card.availability ?? (!card.supported ? group.availability : undefined)
+                        const enabled = card.optIn ? setup.kpis?.[card.id] === true : setup.kpis?.[card.id] !== false
                         return (
                           <div className="ds-setup-choice" key={card.id} {...searchTarget(card.id)}>
                             {editing === card.id ? nameEditor('kpiNames', card.id, card.label) :
-                              <span>{name}<small>{card.availability ?? connection}</small></span>}
+                              <span>{name}<small>{availability ?? connection}</small></span>}
                             <button className="ds-btn ds-btn-secondary ds-setup-map" type="button" aria-label={`Map inputs for ${name}`}
-                              onClick={() => onMapKpi(name, source, !card.supported ? card.availability ?? group.availability : undefined)}>Map inputs</button>
+                              onClick={e => onMapKpi(e.currentTarget, name, source, !card.supported ? availability : undefined)}>Map inputs</button>
                             {selectable && <>
                               {editButton(card.id, name)}
                               <PositionButtons name={name} index={index} count={list.length}
