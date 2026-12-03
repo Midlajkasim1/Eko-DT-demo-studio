@@ -133,6 +133,13 @@ function mappedEnergyInputs(settings: ProjectApiSettings) {
   return { live, history }
 }
 
+// Use the mapped Carbon point's history when the site has no dedicated history query.
+function withCarbonHistory(live?: Record<string, string>, history?: Record<string, string>) {
+  const carbon = pointRefOf(live?.carbon || '')
+  if (!carbon || history?.Carbon_Emissions_his?.trim()) return history
+  return { ...history, Carbon_Emissions_his: historyExpression(carbon) }
+}
+
 /** Live points and history queries with each board's own point added, for whatever polls FIN with them */
 export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string, string>; history?: Record<string, string> } {
   let { live, history } = mappedEnergyInputs(s)
@@ -146,7 +153,7 @@ export function pointsWithBoards(s: ProjectApiSettings): { live?: Record<string,
     if (m.name && expr) history = { ...(history ?? {}), [meterHistoryKey(m.name)]: expr }
     if (m.name && m.baseline) live = { ...(live ?? {}), [meterBaselineKey(m.name)]: m.baseline }
   }
-  return { live, history }
+  return { live, history: withCarbonHistory(live, history) }
 }
 
 /** Whether the backend VERIFIED this Eko-DT project as config.json's site and so serves it config.json's standard mappings
@@ -398,9 +405,11 @@ export function finExportMappings(cfg: JsonObject, settings: ProjectApiSettings 
     if (dashboard && own !== undefined) return own
     return site && isObject(value) && Object.keys(value).length ? (value as T) : own
   }
+  const finLivePoints = pick(cfg.live_point_ids, live) || {}
+  const finEndpoints = withCarbonHistory(finLivePoints, pick(cfg.power_endpoints, history)) || {}
   return {
-    finLivePoints: pick(cfg.live_point_ids, live) || {},
-    finEndpoints: pick(cfg.power_endpoints, history) || {},
+    finLivePoints,
+    finEndpoints,
     finRealtimeEndpoints: dashboard
       ? pick(cfg.realtime_endpoints, s.finRealtimeEndpoints)
       : cfg.realtime_endpoints as ProjectApiSettings['finRealtimeEndpoints'],
@@ -436,11 +445,8 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (energyRef && !historyRef) {
     out.finEndpoints = { ...(out.finEndpoints || {}), Hourly_Energy_Consumption_his: historyExpression(energyRef) }
   }
-  // ADNOC reads the history of the Carbon point it maps as live (the mapping itself is unchanged), for the reports' CO₂ today
-  // (data-map.js co2TodayKg). Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
+  // Energy Saving is never derived here: it reads only its own four history mappings (finMappingCatalog.ts).
   if (adnocDashboard(s)) {
-    const carbon = pointRefOf(out.finLivePoints?.carbon || '')
-    if (carbon && !pointRefOf(out.finEndpoints?.Carbon_Emissions_his || '')) out.finEndpoints = { ...(out.finEndpoints || {}), Carbon_Emissions_his: historyExpression(carbon) }
     // The Cumulative water meter (a totalizer) read again with each hour's LAST reading (fin_client.py "_last_his"), for the
     // Utilities: Water report's hourly table; the mapped key keeps its hourly means for the dashboard as before
     const totalizer = out.finEndpoints?.Total_Water_Consumption_his

@@ -1125,7 +1125,7 @@
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
       }
-      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his, from the site mapping).
          The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
          for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
          integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
@@ -1133,6 +1133,12 @@
       var co2Rate = /^kg(co2|co₂)?\/h(r)?$/.test(pointUnit(p, 'Carbon_Emissions_his'));
       var co2Frac = (nowP.mi || 0) / 60;   /* the site clock's minutes: a half-hour browser offset must not shift them */
       var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
+      /* the strip's Carbon emission series (client, 3 Dec): each hour's kg from the Carbon point's history (a kg/h rate's hour
+         value is that hour's kg, as above); any other unit is not known to be a rate, so no series rather than a wrong one */
+      var co2Unit = pointUnit(p, 'Carbon_Emissions_his');
+      site.medicalCarbonHours = co2Rate || !co2Unit || /^kg(co2|co₂)?$/.test(co2Unit) ? flattenHist(p.power_history.Carbon_Emissions_his).map(function (pt) {
+        return { day: ymd(new Date(pt.y, pt.m, pt.d)), hour: pt.h, kg: pt.val };
+      }) : [];
       m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
         ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
       /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping

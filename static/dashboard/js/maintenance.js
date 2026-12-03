@@ -175,5 +175,24 @@ window.EKO_MNT = (function(){
     O.drill('mntKpi', E => ({ title: E.t('mnt.h.sla'), body: `<p>${esc(L(E, (D(E) || {}).slaBasisEn, (D(E) || {}).slaBasisAr) || '')}</p>`, method: E.t('mnt.kpi.slaF') }));
     O.drill('mntFix', (E, k) => ({ title: E.t('mnt.fix.' + k), body: O.table(E, ['mnt.c.rule', 'mnt.c.asset', 'mnt.c.wo', 'mnt.c.last'], faults(E).filter(r => r.check === k).map(r => `<tr><th scope="row">${esc(r.rule)}</th><td class="tMonoS">${esc(r.asset)}</td><td class="tMonoS">${esc(r.wo || E.t('emptyDash'))}</td><td class="tMonoS">${esc(E.fmtAge(r.lastH))}</td></tr>`).join(''), 'mnt.fw.none'), method: E.t('mnt.kpi.fixF') }));
   }
-  return { page, backlog, pmRows, faults, repeats };
+  /* client, 3 Dec (the reference's K37fixB): a tile keeps a short caption and its figure; the longer explanation and the CMMS field
+     behind it sit in an info (i) button beside its name */
+  const MK = ['open', 'pm', 'ack', 'rec', 'sla', 'ver'];
+  function withInfo(E, html) {
+    if (!window.EKO_TIP || !window.EKO_TIP.info) return html;
+    const t = E.t.bind(E), tp = document.createElement('template'); tp.innerHTML = html;
+    tp.content.querySelectorAll('.mntpage .pwhero > .pwtile').forEach(tile => {
+      const lbl = tile.querySelector('.ovklbl'), cap = tile.querySelector('.ovkcap'); if (!lbl || !cap) return;
+      const k = MK.find(x => t('mnt.h.' + x) === lbl.textContent.trim()); if (!k) return;
+      const full = cap.textContent.replace(/\s+/g, ' ').trim(), nums = full.match(/\d+(?:\.\d+)?/g) || [];
+      const short = k === 'pm' ? (nums.length >= 2 ? t('k37fb.mnt.pm', { a: nums[0], b: nums[1] }) : '') : k === 'ver' ? (nums.length ? t('k37fb.mnt.ver', { n: nums[0] }) : '') : t('k37fb.mnt.' + k);
+      if (!short) return;
+      cap.textContent = short; cap.removeAttribute('title'); tile.removeAttribute('title');
+      const ib = document.createElement('template'); ib.innerHTML = window.EKO_TIP.info(full.split(' · ').join('\n'), 'mnt-' + k, t('k6.info'));
+      lbl.after(ib.content);
+    });
+    return tp.innerHTML;
+  }
+  const pageInfo = E => { const h = page(E); try { return withInfo(E, h); } catch (e) { return h; } };
+  return { page: pageInfo, backlog, pmRows, faults, repeats };
 })();

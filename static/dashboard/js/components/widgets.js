@@ -704,6 +704,8 @@ window.EKO_C = (function(){
   }
 
   /* Energy landing module panel: optimization cards. */
+  /* the info (i) button (js/shell/tooltip.js, EKO_TIP.info): the card's explanation behind it; nothing where there is no text or no popover */
+  const info = (E, text, key) => text && window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(String(text), key, E.t('k6.info')) : '';
   function energyModPanel(E){
     const d = E.data.energyLanding, b = E.data.basis, ar = E.lang==='ar';
     /* Final mock (D37): a 2x2 optimization grid — each card tinted-bordered
@@ -743,10 +745,10 @@ window.EKO_C = (function(){
       const unit = k.liveUnit || k.unit || (k.key === 'overnight' || k.key === 'imbalance' ? '%' : '');
       const suffix = k.gaugeVal != null && unit ? (unit === '%' ? unit : ' ' + unit.trim()) : '';
       return `<article class="optcard2"${kpiAttrs(kpiPrefix + k.key)} data-tone="${k.tone}">
-        <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
+        <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>${info(E, ar ? k.tipAr : k.tipEn, 'optc' + i)}
           <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${esc(suffix)}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
-        ${(ar ? k.tipAr : k.tipEn) ? `<p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>` : ''}
+        ${/* client, 3 Dec: the card's explanation behind an info (i) button beside its name, not a paragraph (the reference's K37fixB) */ ''}
         <div class="optcells">
           ${saving ? cell('esSaving', num(pt && pt.kwh, 1), 'kWh') + cell('costLbl', num(pt && pt.cost, 2), cur)
             : cell('wasteLbl', fmt(k.wasteKwh, 1), 'kWh') + cell('costLbl', fmt(costs[i], 2), cur)}
@@ -787,8 +789,7 @@ window.EKO_C = (function(){
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>
-        <span class="alcardm">${esc(E.t('optNote'))}</span></div>
+      `<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>${info(E, E.t('optNote'), 'optnote')}</div>
       ${picker}<div class="optgrid"${kpiAttrs('widget.energy.optimization')}${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
 
