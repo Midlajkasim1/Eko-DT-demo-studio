@@ -74,6 +74,8 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
     current?.modules.includes(id) || (neutral && setup?.modules?.[id] === true)
   const kpiGroups = current ? dashboardKpiGroups(module.id, current, neutral || fullCatalog) : []
   const widgetGroups = DASHBOARD_WIDGETS.filter(group => group.module === module.id)
+  const widgetUnavailable = (widget: { excludeAdnoc?: boolean; adnocOnly?: boolean }) =>
+    current?.adnoc ? widget.excludeAdnoc === true : widget.adnocOnly === true
   const searchTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const searchResults = searchTerms.length ? pages.flatMap(page => {
     const name = pageName(page.id, page.label)
@@ -304,18 +306,20 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
               widgetGroups.length ? widgetGroups.map(group => (
                 <fieldset className="ds-setup-kpis" key={group.label}>
                   <legend>{group.label}</legend>
-                  {orderedItems(group.widgets, current.kpiOrder, widget => widget.id).map((widget, index, list) => {
+                  {orderedItems(group.widgets, current.kpiOrder, widget => widget.id).map((widget, _, list) => {
                     const name = kpiName(widget.id, widget.label)
-                    const unavailable = widget.excludeAdnoc && current.adnoc
-                    const note = unavailable ? 'Unavailable with the ADNOC profile.' : widget.availability
+                    const unavailable = widgetUnavailable(widget)
+                    const note = unavailable ? (widget.adnocOnly ? 'Requires the ADNOC profile.' : 'Unavailable with the ADNOC profile.') : widget.availability
+                    const movable = list.filter(item => !item.fixedPosition && (neutral || !widgetUnavailable(item)))
+                    const position = movable.indexOf(widget)
                     return (
                       <div key={widget.id} className="ds-setup-choice" {...searchTarget(widget.id)}>
                         {editing === widget.id ? nameEditor('kpiNames', widget.id, widget.label) :
                           <span>{name}{note && <small>{note}</small>}</span>}
-                        {!unavailable && <>
+                        {(!unavailable || neutral) && <>
                           {editButton(widget.id, name)}
-                          {list.length > 1 && <PositionButtons name={name} index={index} count={list.length}
-                            onMove={step => move('kpiOrder', list.map(item => item.id), index, step)} />}
+                          {position >= 0 && movable.length > 1 && <PositionButtons name={name} index={position} count={movable.length}
+                            onMove={step => move('kpiOrder', movable.map(item => item.id), position, step)} />}
                           <input type="checkbox" aria-label={name} checked={setup.kpis?.[widget.id] !== false} onChange={e =>
                             change({ ...setup, kpis: { ...setup.kpis, [widget.id]: e.target.checked } })} />
                         </>}

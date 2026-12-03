@@ -66,13 +66,13 @@ window.EKO_EP = (function(){
     const gapMap = {}; Object.keys(gm).forEach(k => { gapMap[k] = gm[k].c; });
     const show3d = E.engine && E.engine.setGapColors ? `<div class="row gap8 bn3d"><button class="btnG btnSm" data-act="bnGap" data-v="${esc(JSON.stringify(gapMap))}">${esc(t('bn.show3d'))}</button><span class="tCap">${esc(t('bn.show3dCap'))}</span></div>` : '';
     const pv = (E.data.bench || {}).design ? E.data.bench.design.provenance : null;
-    const prov = A().widget(E, t('bn.provT'), t('bn.provCap'), `<dl class="secdl bnprov"><dt>${esc(t('bn.prov.design'))}</dt><dd>${esc(pv ? L(E, pv.designEn, pv.designAr) : t('emptyDash'))}</dd>
+    const prov = A().configuredWidget(E, 'bn.provT', t('bn.provT'), t('bn.provCap'), `<dl class="secdl bnprov"><dt>${esc(t('bn.prov.design'))}</dt><dd>${esc(pv ? L(E, pv.designEn, pv.designAr) : t('emptyDash'))}</dd>
       <dt>${esc(t('bn.prov.norm'))}</dt><dd>${esc(em.model.engine ? t('ep.bn.normE') : t('ep.bn.norm', { c: fmt(em.model.climate.designCdd, 1) }))}</dd>
       <dt>${esc(t('bn.prov.fit'))}</dt><dd class="tMonoS">${pv && pv.fit ? esc(t('bn.prov.fitV', { r2: fmt(pv.fit.r2, 2), cv: fmt(pv.fit.cv, 1), n: pv.fit.n })) : esc(t('emptyDash'))}</dd>
       <dt>${esc(t('bn.prov.eui'))}</dt><dd class="tMonoS">${esc(fmt(eui(E), 0))} kWh/m²/yr <span class="tCap">${esc(t('ep.bn.euiNoRef'))}</span></dd></dl>`, t('bn.provFoot'));
     return `<div class="pwarea" data-pg="bench">${hl}<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>
-      ${A().widget(E, t('ep.bn.tableT'), t('ep.bn.tableCap', { p: period }), table, t('ep.bn.tableFoot'))}
-      ${A().widget(E, t('ep.bn.chartT'), t('ep.bn.chartCap', { p: period }), chart + show3d)}${prov}</div>`;
+      ${A().configuredWidget(E, 'ep.bn.tableT', t('ep.bn.tableT'), t('ep.bn.tableCap', { p: period }), table, t('ep.bn.tableFoot'))}
+      ${A().configuredWidget(E, 'ep.bn.chartT', t('ep.bn.chartT'), t('ep.bn.chartCap', { p: period }), chart + show3d)}${prov}</div>`;
   }
   const eui = E => { const em = EM().of(E), area = (E.data.energyModel || {}).floorAreaM2 || 1; let s = 0; for(let i = 1; i <= 365; i++) s += em.day(E, i).total; return s * 1000 / area; };
 
@@ -157,10 +157,10 @@ window.EKO_EP = (function(){
     const trust = `<p class="fcmethod"><span class="fcmchip">${esc(t('fc.methodLbl'))}</span><span>${esc(t('ep.fc.method'))}</span></p>${ft ? window.EKO_A.fcstFitTiles(E, ft) : ''}${btChart}`;
     const bRule = budgetRule(E) ? `<p class="tCap fcbudget" data-frame="top">${esc(budgetRule(E))}</p>` : '';
     return `<div class="pwarea" data-pg="fcst">${hl}${peakHl}${bRule}<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>
-      ${A().widget(E, t('ep.fc.mainT'), t('ep.fc.mainCap', { m: kwh(M.total, 0) }), pass ? main : `<p class="alempty">${esc(t('fc.noFcLong'))}</p>` + main, t('ep.fc.mainFoot') + (budgetRule(E) ? ' ' + budgetRule(E) : ''))}
+      ${A().configuredWidget(E, 'ep.fc.mainT', t('ep.fc.mainT'), t('ep.fc.mainCap', { m: kwh(M.total, 0) }), pass ? main : `<p class="alempty">${esc(t('fc.noFcLong'))}</p>` + main, t('ep.fc.mainFoot') + (budgetRule(E) ? ' ' + budgetRule(E) : ''))}
       ${pass ? whyWidget(E) : ''}
-      ${pass ? A().widget(E, t('ep.fc.sysT', { m: mLbl(E, new Date(d0.getFullYear(), d0.getMonth() + 1, 1).getTime()) }), t('ep.fc.sysCap'), O().table(E, ['ep.c.sys', 'ep.c.fcNext', 'ep.c.lastYear', 'ep.c.chgMwh', 'ep.c.chgPct'], sysT)) : ''}
-      ${A().widget(E, t('ep.fc.trustT'), t('fc.fitCap', { n: bt.actual.length }), trust, t('fc.fitFoot'))}</div>`;
+      ${pass ? A().configuredWidget(E, 'ep.fc.sysT', t('ep.fc.sysT', { m: mLbl(E, new Date(d0.getFullYear(), d0.getMonth() + 1, 1).getTime()) }), t('ep.fc.sysCap'), O().table(E, ['ep.c.sys', 'ep.c.fcNext', 'ep.c.lastYear', 'ep.c.chgMwh', 'ep.c.chgPct'], sysT)) : ''}
+      ${A().configuredWidget(E, 'ep.fc.trustT', t('ep.fc.trustT'), t('fc.fitCap', { n: bt.actual.length }), trust, t('fc.fitFoot'))}</div>`;
   }
 
   /* E10: why each forecast month is over its budget, from the engine's own what-if runs, one cause at a time in this order:
@@ -209,7 +209,7 @@ window.EKO_EP = (function(){
     const body = ROWS.map(r => `<tr><th scope="row">${esc(r[1])}</th>${W.months.map(M => `<td class="tMonoS">${sg(pv(M, r[0]))}</td>`).join('')}</tr>`).join('')
       + `<tr class="whytot"><th scope="row">${esc(t('ep.why.gap'))}</th>${W.months.map(M => `<td class="tMonoS"><b>${sg(Math.round(M.gap * 1000))}</b></td>`).join('')}</tr>`;
     const head = `<thead><tr><th scope="col">${esc(t('ep.why.c.cause'))}</th>${W.months.map(M => `<th scope="col">${esc(mFull(E, M.ms))}, kWh</th>`).join('')}</tr></thead>`;
-    return A().widget(E, t('ep.why.T'), t('ep.why.cap'), `<p class="tCap fcbudget">${esc(budgetRule(E))}</p>` + bars + leg + `<div class="tblwrap"><table class="otbl">${head}<tbody>${body}</tbody></table></div>`, t('ep.why.foot', { p: W.pct }));
+    return A().configuredWidget(E, 'ep.why.T', t('ep.why.T'), t('ep.why.cap'), `<p class="tCap fcbudget">${esc(budgetRule(E))}</p>` + bars + leg + `<div class="tblwrap"><table class="otbl">${head}<tbody>${body}</tbody></table></div>`, t('ep.why.foot', { p: W.pct }));
   }
 
   /* E11: the budget rule, said wherever a budget figure appears (Forecasting, Why over budget, the Brief, Ask EKO) */

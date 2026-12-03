@@ -47,7 +47,7 @@ window.EKO_BVA = (function(){
   const label = (E, r, i) => r.labelKeys ? E.t(r.labels[i]) : r.labels[i];
   const gapList = (E, s) => s.gaps.map(i => label(E, s.r, i)).join(', ');
 
-  function card(E){
+  function card(E, widgetId){
     const t = E.t.bind(E), s = sums(E);
     const win = t('bvaWindow.' + s.key);
     const adj = s.b.adjust || {};
@@ -59,8 +59,8 @@ window.EKO_BVA = (function(){
       <span class="bvasumaed">AED <b class="tMono">${esc(fmt(Math.abs(s.aed), 0))}</b> ${esc(t('bvaAtRate', { rate:fmt(s.rate, 2) }))}${prov}</span>
       <span class="bvasumpct" data-tip="${esc(s.pct == null ? t('bvaNoBaseWhy') : t('bvaVsTip'))}">${s.pct == null ? esc(t('bvaNoBase')) : esc(t('bvaVs', { pct:(s.pct >= 0 ? '+' : '') + fmt(s.pct, 1) }))}</span>`;
     const tabs = RANGES.map(k => `<button class="seg" data-on="${s.key === k}" data-act="bvaRange" data-v="${k}">${esc(t('bvaRange.' + k))}</button>`).join('');
-    return `<article class="pwwidget bvacard" data-single="0" aria-label="${esc(t('bvaTitle'))}">
-      <div class="pwwh"><span class="alcardt">${esc(t('bvaTitle'))}</span><span class="alcardm">${esc(t('bvaSub', { u:s.unit }))}</span>
+    return `<article class="pwwidget bvacard" data-single="0"${C().kpiAttrs(widgetId)} aria-label="${esc(t('bvaTitle'))}">
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(t('bvaTitle'))}</span><span class="alcardm">${esc(t('bvaSub', { u:s.unit }))}</span>
         <span class="row segbox msA" role="tablist">${tabs}</span>${window.EKO_A.chrome(E)}</div>
       <div class="bvasum" data-avoided="${s.avoided ? 1 : 0}">${sumHtml}</div>
       <div class="bvaread" aria-live="polite"><span class="bvareadl tCap"></span><span class="bvareadv"></span></div>

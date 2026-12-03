@@ -17,7 +17,6 @@ window.EKO_P2 = (function(){
   const th = (E, ks) => ks.map(k => `<th scope="col">${esc(E.t(k))}</th>`).join('');
   const table = (E, ks, rows, empty) => `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${th(E, ks)}</tr></thead><tbody>${rows || `<tr><td colspan="${ks.length}" class="alempty">${esc(E.t(empty || 'p2.none'))}</td></tr>`}</tbody></table></div>`;
   const wrap = (pg, heroes, inner) => `<div class="pwarea secpage" data-pg="${pg}">${heroes.length ? `<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>` : ''}${inner}</div>`;
-  const widget = (E, ...a) => A().widget(E, ...a);
   const link = (E, k) => `<p class="p2link">${icon('external', 12)} <span class="statlink" aria-disabled="true">${esc(E.t(k))}</span> <span class="tCap">${esc(E.t('p2.linkNote'))}</span></p>`;
   const bars = (vals, max) => `<span class="p2spark">${vals.map(v => `<i style="height:${Math.max(4, v / Math.max(1, max) * 100).toFixed(0)}%"></i>`).join('')}</span>`;
   const sec = E => E.data.security || {};
@@ -35,8 +34,8 @@ window.EKO_P2 = (function(){
     const rows = areas.map(a => `<tr><th scope="row">${esc(zoneName(E, a.zone))}</th><td><span class="p2st" data-st="${st(a)}">${esc(t('p2.in.st.' + st(a)))}</span></td>
       <td class="tMonoS">${a.motion24h != null ? fmt(a.motion24h, 0) : t('emptyDash')}</td><td>${a.motionHourly ? bars(a.motionHourly, Math.max(...a.motionHourly)) : ''}</td></tr>`).join('');
     const byp = (ir.bypassed || []).map(b => `<tr><th scope="row" class="tMonoS">${esc(b.device)}</th><td>${esc(zoneName(E, b.zone))}</td><td>${esc(L(E, b.reasonEn, b.reasonAr))}</td><td class="tCap">${esc(L(E, b.since, b.sinceAr))}</td></tr>`).join('');
-    return wrap('sec-intr', heroes, widget(E, t('p2.in.areasT'), t('p2.in.areasCap'), table(E, ['sec.c.zone', 'sec.c.state', 'p2.in.c.motion', 'p2.in.c.hourly'], rows) + `<p class="tCap">${esc(t('p2.in.motionNote'))}</p>`)
-      + widget(E, t('p2.in.bypT'), '', table(E, ['sec.c.device', 'sec.c.zone', 'sec.c.reason', 'sec.c.since'], byp, 'p2.in.bypNone')) + link(E, 'p2.openIntr'));
+    return wrap('sec-intr', heroes, A().configuredWidget(E, 'p2.in.areasT', t('p2.in.areasT'), t('p2.in.areasCap'), table(E, ['sec.c.zone', 'sec.c.state', 'p2.in.c.motion', 'p2.in.c.hourly'], rows) + `<p class="tCap">${esc(t('p2.in.motionNote'))}</p>`)
+      + A().configuredWidget(E, 'p2.in.bypT', t('p2.in.bypT'), '', table(E, ['sec.c.device', 'sec.c.zone', 'sec.c.reason', 'sec.c.since'], byp, 'p2.in.bypNone')) + link(E, 'p2.openIntr'));
   }
 
   /* S9. HEALTH AND COMPLIANCE */
@@ -61,9 +60,9 @@ window.EKO_P2 = (function(){
     /* E9: a headline; the tables in tabs (devices, tests, reports); the scheduled reports card only when reports are configured */
     const G = window.EKO_FRAME.group;
     return `<div class="pwarea secpage" data-pg="sec-health">${hl}<div class="pwhero" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>`
-      + G('dev', t('p2.h.tab.dev'), widget(E, t('p2.h.offT'), t('p2.h.offTCap'), table(E, ['sec.c.device', 'p2.c.type', 'sec.c.zone', 'sec.c.state'], off, 'p2.h.offNone')))
-      + G('tests', t('p2.h.tab.tests'), widget(E, t('p2.h.genT'), gs ? t('p2.h.genCap', { l: gs.last, n: gs.next || t('emptyDash') }) : '', table(E, ['p2.c.date', 'p2.c.test', 'p2.c.transfer', 'p2.c.result'], gt, 'p2.h.noTests')) + widget(E, t('p2.h.fireT'), '', table(E, ['p2.c.date', 'p2.c.test', 'sec.c.devices', 'p2.c.failed', 'p2.c.result'], ft, 'p2.h.noTests')))
-      + ((s.reports || []).length ? G('rep', t('p2.h.tab.rep'), widget(E, t('p2.h.repT'), t('p2.h.repCap'), table(E, ['p2.c.report', 'p2.c.every', 'p2.c.next'], rp, 'p2.h.noReports'))) : '') + `</div>`;
+      + G('dev', t('p2.h.tab.dev'), A().configuredWidget(E, 'p2.h.offT', t('p2.h.offT'), t('p2.h.offTCap'), table(E, ['sec.c.device', 'p2.c.type', 'sec.c.zone', 'sec.c.state'], off, 'p2.h.offNone')))
+      + G('tests', t('p2.h.tab.tests'), A().configuredWidget(E, 'p2.h.genT', t('p2.h.genT'), gs ? t('p2.h.genCap', { l: gs.last, n: gs.next || t('emptyDash') }) : '', table(E, ['p2.c.date', 'p2.c.test', 'p2.c.transfer', 'p2.c.result'], gt, 'p2.h.noTests')) + A().configuredWidget(E, 'p2.h.fireT', t('p2.h.fireT'), '', table(E, ['p2.c.date', 'p2.c.test', 'sec.c.devices', 'p2.c.failed', 'p2.c.result'], ft, 'p2.h.noTests')))
+      + ((s.reports || []).length ? G('rep', t('p2.h.tab.rep'), A().configuredWidget(E, 'p2.h.repT', t('p2.h.repT'), t('p2.h.repCap'), table(E, ['p2.c.report', 'p2.c.every', 'p2.c.next'], rp, 'p2.h.noReports'))) : '') + `</div>`;
   }
 
   /* D1. DATA HEALTH (online: data within 3 times the expected interval) */
@@ -82,7 +81,7 @@ window.EKO_P2 = (function(){
     const rows = (dh.integrations || []).map(i => `<tr><th scope="row">${esc(ign(i.name))}</th><td><span class="p2st" data-st="${i.state === 'live' ? 'armed' : i.state === 'offline' ? 'alarm' : 'ready'}">${esc(t('p2.d.st.' + i.state))}</span></td>
       <td class="tMonoS">${i.lastMin != null ? esc(E.fmtAge(i.lastMin / 60)) : esc(i.hb || t('emptyDash'))}</td><td><span class="p2band" data-b="${band(i.healthPct)}">${i.healthPct != null ? fmt(i.healthPct, 0) + '%' : t('emptyDash')}</span></td>
       <td>${i.log ? `<span class="p2log">${i.log.map(v => `<i data-b="${band(v * 100)}"></i>`).join('')}</span>` : ''}</td></tr>`).join('');
-    return wrap('sys-data', heroes, widget(E, t('p2.d.intT'), t('p2.d.intCap'), table(E, ['p2.c.integration', 'sec.c.state', 'p2.c.last', 'p2.c.health', 'p2.c.log24'], rows)) + `<p class="tCap">${esc(t('p2.d.rule'))}</p>`);
+    return wrap('sys-data', heroes, A().configuredWidget(E, 'p2.d.intT', t('p2.d.intT'), t('p2.d.intCap'), table(E, ['p2.c.integration', 'sec.c.state', 'p2.c.last', 'p2.c.health', 'p2.c.log24'], rows)) + `<p class="tCap">${esc(t('p2.d.rule'))}</p>`);
   }
 
   /* D2. OTHER BUILDING SYSTEMS (equipment status only) */
@@ -123,8 +122,8 @@ window.EKO_P2 = (function(){
     const scatter = `<svg class="p2scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('p2.oc.scT'))}"><line x1="30" y1="${(H - 20 - (1000 - loC) / (hiC - loC) * (H - 30)).toFixed(1)}" x2="${W}" y2="${(H - 20 - (1000 - loC) / (hiC - loC) * (H - 30)).toFixed(1)}" class="p2ref"/>
       ${withC.map(r => `<circle cx="${(30 + r.occ / mxO * (W - 40)).toFixed(1)}" cy="${(H - 20 - (r.co2 - loC) / (hiC - loC) * (H - 30)).toFixed(1)}" r="4"><title>${esc(L(E, r.name, r.nameAr) + ' · ' + r.occ + ' · ' + r.co2 + ' ppm')}</title></circle>`).join('')}
       <text x="30" y="${H - 4}" class="nctick">${esc(t('p2.oc.axOcc'))}</text><text x="2" y="12" class="nctick">CO2</text></svg>`;
-    return wrap('spaces-occ', heroes, `<div class="secgrid2">${widget(E, t('p2.oc.carpetT'), t('p2.oc.carpetCap'), carpet)}${widget(E, t('p2.oc.scT'), t('p2.oc.scCap'), scatter)}</div>
-      <div class="secgrid2">${widget(E, t('p2.oc.bestT'), '', table(E, ['p2.c.room', 'p2.c.occCap', 'p2.c.util'], rooms.slice(0, 5).map(rrow).join('')))}${widget(E, t('p2.oc.worstT'), '', table(E, ['p2.c.room', 'p2.c.occCap', 'p2.c.util'], rooms.slice(-5).reverse().map(rrow).join('')))}</div>
+    return wrap('spaces-occ', heroes, `<div class="secgrid2">${A().configuredWidget(E, 'p2.oc.carpetT', t('p2.oc.carpetT'), t('p2.oc.carpetCap'), carpet)}${A().configuredWidget(E, 'p2.oc.scT', t('p2.oc.scT'), t('p2.oc.scCap'), scatter)}</div>
+      <div class="secgrid2">${A().configuredWidget(E, 'p2.oc.bestT', t('p2.oc.bestT'), '', table(E, ['p2.c.room', 'p2.c.occCap', 'p2.c.util'], rooms.slice(0, 5).map(rrow).join('')))}${A().configuredWidget(E, 'p2.oc.worstT', t('p2.oc.worstT'), '', table(E, ['p2.c.room', 'p2.c.occCap', 'p2.c.util'], rooms.slice(-5).reverse().map(rrow).join('')))}</div>
       <p class="tCap">${esc(t('p2.oc.privacy'))}</p>`);
   }
   /* S4 coverage (Priority 2): doors with no camera within 15 m on the same level. A geometric estimate on the plan:
@@ -134,7 +133,7 @@ window.EKO_P2 = (function(){
     if(!cams.length || !doors.length) return '';
     const m = (p, q) => Math.hypot((p.x - q.x) * 16.4, (p.y - q.y) * 12.6) / 7.115;   /* plan percent to metres (the medical plan's scale) */
     const out = doors.filter(d => !cams.some(c => c.storey === d.storey && c.online !== false && m(c, d) <= 15));
-    return widget(E, t('p2.cov.T'), t('p2.cov.cap', { n: out.length, of: doors.length }), out.length ? table(E, ['sec.c.door', 'sec.c.zone', 'p2.c.level'], out.slice(0, 12).map(d => `<tr><th scope="row" class="tMonoS">${esc(d.id)}</th><td>${esc(zoneName(E, d.zone))}</td><td>${esc(d.storey)}</td></tr>`).join('')) : `<p class="alempty">${esc(t('p2.cov.none'))}</p>`, t('p2.cov.foot'));
+    return A().configuredWidget(E, 'p2.cov.T', t('p2.cov.T'), t('p2.cov.cap', { n: out.length, of: doors.length }), out.length ? table(E, ['sec.c.door', 'sec.c.zone', 'p2.c.level'], out.slice(0, 12).map(d => `<tr><th scope="row" class="tMonoS">${esc(d.id)}</th><td>${esc(zoneName(E, d.zone))}</td><td>${esc(d.storey)}</td></tr>`).join('')) : `<p class="alempty">${esc(t('p2.cov.none'))}</p>`, t('p2.cov.foot'));
   }
   /* E9: the headline sentence of each page that had none (js/shell/frame.js reads them), from the same figures as its tiles */
   const HL = {

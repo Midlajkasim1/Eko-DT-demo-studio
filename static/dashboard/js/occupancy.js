@@ -100,12 +100,12 @@ window.EKO_OCC = (function(){
       <span class="tCap">${esc(open ? t('occ.open') : t('occ.closed'))}</span><span class="grow"></span>
       <span class="pwchip" tabindex="0" data-tip="${esc(t('how.spaces-occ.s'))}">${esc(t('occ.counts'))}</span>
       <button class="iconbtn icon26" data-act="occZoom" data-v="-1" aria-label="${esc(t('occ.zoomOut'))}" ${zoom <= 1 ? 'disabled' : ''}>−</button><button class="iconbtn icon26" data-act="occZoom" data-v="1" aria-label="${esc(t('occ.zoomIn'))}" ${zoom >= 4 ? 'disabled' : ''}>+</button></div>`;
-    const visual = `<div data-frame="visual">${A().widget(E, t('occ.planT', { l: t('lvlName', { n: lv.slice(1) }), h: hh(h) }), t('occ.legend'), plan)}</div>`;   /* the truth line heads the Rooms now tab, so the plan fills the card */
+    const visual = `<div data-frame="visual">${A().configuredWidget(E, 'occ.planT', t('occ.planT', { l: t('lvlName', { n: lv.slice(1) }), h: hh(h) }), t('occ.legend'), plan)}</div>`;   /* the truth line heads the Rooms now tab, so the plan fills the card */
     /* the rooms at this hour */
     const circ = R.filter(r => typeOf(E, r) === 'circ'), cN = circ.reduce((s2, r) => s2 + counts.get(r.gid), 0), cCap = circ.reduce((s2, r) => s2 + capacity(E, r), 0);
     const rRows = R.filter(r => counts.get(r.gid) > 0 && typeOf(E, r) !== 'circ').sort((a, b) => counts.get(b.gid) - counts.get(a.gid)).slice(0, 60).map(r => `<tr data-act="occLocate" data-v="${esc(r.gid)}" data-st="${esc(r.level)}" tabindex="0"><th scope="row">${esc(roomName(E, r))}</th><td>${esc(r.level)}</td><td class="tMonoS">${counts.get(r.gid)}</td><td class="tMonoS">${capacity(E, r)}</td></tr>`).join('')
       + (circ.length ? `<tr class="occcirc"><th scope="row">${esc(t('occ.circRow', { n: circ.length }))}</th><td>${esc(t('occ.allLevels'))}</td><td class="tMonoS">${cN}</td><td class="tMonoS">${cCap}</td></tr>` : '');
-    const roomsW = A().widget(E, t('occ.roomsT', { h: hh(h) }), t('occ.roomsCap'), O().table(E, ['occ.c.room', 'occ.c.level', 'occ.c.count', 'occ.c.cap'], rRows, 'occ.none'));
+    const roomsW = A().configuredWidget(E, 'occ.roomsT', t('occ.roomsT', { h: hh(h) }), t('occ.roomsCap'), O().table(E, ['occ.c.room', 'occ.c.level', 'occ.c.count', 'occ.c.cap'], rRows, 'occ.none'));
     /* space use, the last 7 days */
     const U = use(E), thr = V(E.sim.cfg.space.underUsePct), pct = u => u.open ? u.used / u.open * 100 : 0;
     const depts = {}; R.forEach(r => { const u = U.get(r.gid), d = depts[r.dept] || (depts[r.dept] = { open: 0, used: 0, peak: 0, cap: 0, n: 0 }); d.open += u.open; d.used += u.used; d.peak += u.peak; d.cap += capacity(E, r); d.n++; });
@@ -114,13 +114,13 @@ window.EKO_OCC = (function(){
     const roomRow = x => `<tr data-act="occLocate" data-v="${esc(x.r.gid)}" data-st="${esc(x.r.level)}" tabindex="0"><th scope="row">${esc(roomName(E, x.r))}</th><td>${esc(deptName(E, x.r.dept))}</td><td class="tMonoS">${x.u.used} / ${x.u.open}</td><td class="tMonoS">${fmt(pct(x.u), 0)}%</td><td class="tMonoS">${x.u.peak} / ${capacity(E, x.r)}</td></tr>`;
     const allRooms = R.filter(r => !['circ', 'plant', 'store'].includes(typeOf(E, r))).map(r => ({ r, u: U.get(r.gid) })).sort((a, b) => pct(b.u) - pct(a.u));
     const useW = `<p class="occpersona">${esc(t('occ.persona'))}</p>`
-      + A().widget(E, t('occ.deptT'), t('occ.deptCap'), O().table(E, ['occ.c.dept', 'occ.c.rooms', 'occ.c.use', 'occ.c.peakCap'], dRows))
-      + A().widget(E, t('occ.underT'), t('occ.under', { p: thr, n: under.length }), O().table(E, ['occ.c.room', 'occ.c.dept', 'occ.c.hours', 'occ.c.use', 'occ.c.peakCap'], under.slice(0, 40).map(roomRow).join(''), 'occ.underNone'), t('occ.useFoot'))
-      + A().widget(E, t('occ.allT'), t('occ.allCap'), O().table(E, ['occ.c.room', 'occ.c.dept', 'occ.c.hours', 'occ.c.use', 'occ.c.peakCap'], allRooms.slice(0, 80).map(roomRow).join('')));
+      + A().configuredWidget(E, 'occ.deptT', t('occ.deptT'), t('occ.deptCap'), O().table(E, ['occ.c.dept', 'occ.c.rooms', 'occ.c.use', 'occ.c.peakCap'], dRows))
+      + A().configuredWidget(E, 'occ.underT', t('occ.underT'), t('occ.under', { p: thr, n: under.length }), O().table(E, ['occ.c.room', 'occ.c.dept', 'occ.c.hours', 'occ.c.use', 'occ.c.peakCap'], under.slice(0, 40).map(roomRow).join(''), 'occ.underNone'), t('occ.useFoot'))
+      + A().configuredWidget(E, 'occ.allT', t('occ.allT'), t('occ.allCap'), O().table(E, ['occ.c.room', 'occ.c.dept', 'occ.c.hours', 'occ.c.use', 'occ.c.peakCap'], allRooms.slice(0, 80).map(roomRow).join('')));
     /* the day by the hour: the site's count */
     const byH = []; for(let q = 0; q < 24; q++){ const cq = countsAt(E, q); byH.push(R.reduce((s2, r) => s2 + cq.get(r.gid), 0)); } const mx = Math.max(1, ...byH), Wd = 520, Hd = 120, bw = Wd / 24;
     const day = `<svg class="nchours" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="${esc(t('occ.dayAria'))}">${byH.map((n, q) => `<rect x="${(q * bw + 2).toFixed(1)}" y="${(Hd - 18 - n / mx * (Hd - 26)).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${(n / mx * (Hd - 26)).toFixed(1)}" class="ncbar" data-on="${q === h ? 1 : 0}" data-act="occHourSet" data-v="${q}"><title>${esc(hh(q) + ': ' + n)}</title></rect><text x="${(q * bw + bw / 2).toFixed(1)}" y="${Hd - 4}" text-anchor="middle" class="nctick">${q % 3 ? '' : String(q).padStart(2, '0')}</text>`).join('')}</svg>`;
-    const dayW = A().widget(E, t('occ.dayT'), t('occ.dayCap'), day);
+    const dayW = A().configuredWidget(E, 'occ.dayT', t('occ.dayT'), t('occ.dayCap'), day);
     return `<div class="pwarea secpage occpage" data-pg="spaces-occ">${hl}<div class="pwhero evxstrip" style="grid-template-columns:repeat(${heroes.length},1fr)">${heroes.join('')}</div>${ctl}${visual}`
       + G('rooms', t('occ.tab.rooms'), `<p class="tCap occtruth">${esc(t('occ.truth'))}</p>` + roomsW) + G('use', t('occ.tab.use'), useW) + G('day', t('occ.tab.day'), dayW) + `</div>`;
   }

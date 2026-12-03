@@ -64,7 +64,7 @@
         '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : hhmm(al.raisedAt)) + '</span>' +
         '<span class="ekNNWhat">' + esc(what) + (r.count > 1 && !r.shelved ? ' · ' + esc(w(lang, 'nAl', { n: r.count })) : '') + '</span></button>';
     }).join('') : '<p class="ekNNNone">' + esc(w(lang, 'none')) + '</p>';
-    return '<section class="ekNN"><h3 class="ovtitle">' + esc(w(lang, 'nn')) + '</h3>' + body + '</section>';
+    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle" data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</h3>' + body + '</section>';
   }
 
   /* the site section for Medical: each system's active alarms, worst first; the systems without alarms in one "All clear" line */
@@ -83,7 +83,7 @@
         '<span class="ekSysN">' + esc(al.length === 1 ? w(lang, 'nAl1') : w(lang, 'nAl', { n: al.length })) + '</span><span class="ekSysW">' + esc(who) + '</span></div>' });
     });
     tiles.sort(function (x, y) { return y.rank - x.rank; });
-    return '<section class="ekBySys"><h3 class="ovtitle">' + esc(w(lang, 'bySys')) + '</h3><div class="ekSysGrid">' + tiles.map(function (t) { return t.html; }).join('') + '</div>' +
+    return '<section class="ekBySys"' + (o.widgetAttrs || '') + '><h3 class="ovtitle" data-dashboard-kpi-label>' + esc(w(lang, 'bySys')) + '</h3><div class="ekSysGrid">' + tiles.map(function (t) { return t.html; }).join('') + '</div>' +
       (clear.length ? '<p class="ekSysClear">' + esc(w(lang, 'allClear', { list: clear.join(', ') })) + '</p>' : '') + '</section>';
   }
 

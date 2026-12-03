@@ -50,7 +50,7 @@ window.EKO_MT = (function(){
     ['ok', 'intermittent', 'offline', 'unconfirmed'].forEach(k => { if(c[k]) parts.push(E.t('mtMeta.' + k, { n:c[k] })); });
     return parts.join(' · ');
   }
-  function panel(E){
+  function panel(E, widgetId){
     const t = E.t.bind(E), ar = E.lang === 'ar';
     const rows = meters(E).map(m => {
       const name = ar ? (m.nameAr || m.nameEn) : m.nameEn;
@@ -61,8 +61,8 @@ window.EKO_MT = (function(){
         <td class="mtr"><span data-tip="${esc(t('mtRecvTip', { t:m.lastAt }))}">${esc(recv(E, m))}</span></td>
         <td class="mtq"><span class="statchip" data-q="${esc(m.quality)}" data-tip="${esc(qualityTip(E, m))}">${esc(t('mtQ.' + m.quality))}</span></td>
         <td class="mts">${spark(E, m)}</td></tr>`; }).join('');
-    return `<article class="pwwidget mtcard" aria-label="${esc(t('mtTitle'))}">
-      <div class="pwwh"><span class="alcardt">${esc(t('mtTitle'))}</span><span class="alcardm">${esc(metaText(E))}</span>${window.EKO_A.chrome(E)}</div>
+    return `<article class="pwwidget mtcard"${C().kpiAttrs(widgetId)} aria-label="${esc(t('mtTitle'))}">
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(t('mtTitle'))}</span><span class="alcardm">${esc(metaText(E))}</span>${window.EKO_A.chrome(E)}</div>
       <div class="mtwrap"><table class="reg mtable"><thead><tr>
         <th>${esc(t('mtColMeter'))}</th><th>${esc(t('mtColType'))}</th><th>${esc(t('mtColLast'))}</th><th>${esc(t('mtColRecv'))}</th><th>${esc(t('mtColQuality'))}</th><th>${esc(t('mtColTrend'))}</th></tr></thead>
         <tbody>${rows}</tbody></table></div>

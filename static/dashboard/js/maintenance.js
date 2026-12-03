@@ -74,7 +74,7 @@ window.EKO_MNT = (function(){
   const ageBuckets = bl => BUCKETS.map(([a, b]) => bl.filter(w => { const dd = (w.openedH || 0) / 24; return dd >= (a === 0 ? 0 : a - 1) && (b === Infinity || dd < b); }).length);
 
   function page(E){
-    const t = E.t.bind(E), d = D(E), widget = A().widget, hero = A().heroTile;
+    const t = E.t.bind(E), d = D(E), hero = A().heroTile;
     if(!d) return `<div class="pwarea"><p class="alempty">${esc(t('mnt.none'))}</p></div>`;
     const bl = backlog(E), over = bl.filter(w => w.dueH < 0);
     const pms = pmRows(E), pmDone = pms.reduce((s, r) => s + r.done, 0), pmDue = pms.reduce((s, r) => s + r.due, 0);
@@ -102,12 +102,12 @@ window.EKO_MNT = (function(){
         <td>${esc(L(E, w.taskEn, w.taskAr))}</td><td class="tCap">${esc(t('mnt.type.' + (w.type || 'cm')))}</td>
         <td><span class="mntprio" data-p="${esc(w.prio || '')}">${esc(w.prio || t('emptyDash'))}</span></td><td>${st(w)}</td>
         <td class="tMonoS">${esc(E.fmtAge(w.openedH || 0))}</td><td class="tCap${w.dueH < 0 ? ' cWarn' : ''}">${esc(due(w))}</td></tr>`).join('');
-    const backlogW = widget(E, t('mnt.bl.T'), t('mnt.bl.cap', { n: bl.length, o: over.length }),
+    const backlogW = A().configuredWidget(E, 'mnt.bl.T', t('mnt.bl.T'), t('mnt.bl.cap', { n: bl.length, o: over.length }),
       `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.wo'))}</th><th scope="col">${esc(t('mnt.c.asset'))}</th><th scope="col">${esc(t('mnt.c.task'))}</th>
         <th scope="col">${esc(t('mnt.c.type'))}</th><th scope="col">${esc(t('mnt.c.prio'))}</th><th scope="col">${esc(t('mnt.c.state'))}</th><th scope="col">${esc(t('mnt.c.age'))}</th><th scope="col">${esc(t('mnt.c.due'))}</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="8" class="alempty">${esc(t('mnt.bl.none'))}</td></tr>`}</tbody></table></div>`, t('mnt.src.cmms'));
     /* 2. PM compliance */
-    const pmW = widget(E, t('mnt.pm.T'), t('mnt.pm.cap'), `<div class="col gap6">${pms.map(r => { const p = pct(r.done, r.due);
+    const pmW = A().configuredWidget(E, 'mnt.pm.T', t('mnt.pm.T'), t('mnt.pm.cap'), `<div class="col gap6">${pms.map(r => { const p = pct(r.done, r.due);
         return `<div class="mntpm"><span class="mntpmn">${esc(L(E, r.sysEn, r.sysAr))}</span><span class="mntbar"><span style="width:${p == null ? 0 : Math.min(100, p).toFixed(1)}%" data-low="${p != null && p < 90 ? 1 : 0}"></span></span>
           <span class="tMonoS">${p == null ? esc(t('mnt13.noneDue')) : fmt(p, 0) + '%'}</span><span class="tCap">${esc(t('mnt.pm.of', { a: r.done, b: r.due }))}</span></div>`; }).join('')}</div>`, t('mnt.src.cmms'));
     /* 3. verified fix per work order */
@@ -116,7 +116,7 @@ window.EKO_MNT = (function(){
         <td class="tMonoS">${esc(fmt(v.beforeMean, 2) + ' → ' + fmt(v.afterMean, 2) + ' ' + v.unit)}</td>
         <td><span class="mntout" data-o="${esc(v.outcome)}">${esc(PV.outcomeLbl(E, v))}</span></td>
         <td class="tCap">${v.kwhMo != null ? esc(t('mnt.ver.kwh', { k: fmt(v.kwhMo, 0) })) : esc(t('emptyDash'))}</td></tr>`).join('');
-    const verW = widget(E, t('mnt.ver.T'), t('mnt.ver.cap'),
+    const verW = A().configuredWidget(E, 'mnt.ver.T', t('mnt.ver.T'), t('mnt.ver.cap'),
       ver.length ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.wo'))}</th><th scope="col">${esc(t('mnt.c.asset'))}</th><th scope="col">${esc(t('mnt.c.point'))}</th>
         <th scope="col">${esc(t('mnt.c.ba'))}</th><th scope="col">${esc(t('mnt.c.outcome'))}</th><th scope="col">${esc(t('mnt.c.saving'))}</th></tr></thead><tbody>${vrows}</tbody></table></div>`
         : `<p class="alempty">${esc(t('mnt.ver.none'))}</p>`, t('mnt.ver.foot'));
@@ -124,7 +124,7 @@ window.EKO_MNT = (function(){
     const trows = resp.map(r => `<tr><th scope="row"><span class="statchip" data-sev="${esc(r.prio)}">${esc(t('ov3.sev.' + r.prio))}</span></th><td class="tMonoS">${esc(String(r.n))}</td>
         <td class="tMonoS">${esc(t('mnt.minV', { v: r.ackMedMin }))}</td><td class="tMonoS">${esc(t('mnt.minV', { v: r.ackP90Min }))}</td>
         <td class="tMonoS">${esc(t('mnt.hV', { v: fmt(r.recMedH, 1) }))}</td><td class="tMonoS">${esc(t('mnt.hV', { v: fmt(r.recP90H, 1) }))}</td></tr>`).join('');
-    const respW = widget(E, t('mnt.resp.T'), t('mnt.resp.cap'),
+    const respW = A().configuredWidget(E, 'mnt.resp.T', t('mnt.resp.T'), t('mnt.resp.cap'),
       `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.prio'))}</th><th scope="col">${esc(t('mnt.c.n'))}</th><th scope="col">${esc(t('mnt.c.ackMed'))}</th>
         <th scope="col">${esc(t('mnt.c.ackP90'))}</th><th scope="col">${esc(t('mnt.c.recMed'))}</th><th scope="col">${esc(t('mnt.c.recP90'))}</th></tr></thead><tbody>${trows}</tbody></table></div>`, t('mnt.resp.foot'));
     /* fix check tiles, the fault to work order table, the backlog by age */
@@ -136,26 +136,26 @@ window.EKO_MNT = (function(){
         <td class="tMonoS">${esc((dd => dd && dd * 24 > r.firstH + 24 ? t('mnt.firstDrift', { a: E.fmtAge(r.firstH), d: dd }) : E.fmtAge(r.firstH))(driftD(E, r.asset)))}</td><td class="tMonoS">${esc(E.fmtAge(r.lastH))}</td><td><span class="mntprio" data-p="${esc(r.prio)}">${esc(r.prio)}</span></td>
         <td class="tMonoS">${esc(r.wo || t('emptyDash'))}</td><td>${r.woState ? st({ state: r.woState }) : `<span class="tCap">${esc(t('mnt.fix.noWo'))}</span>`}</td>
         <td><span class="mntcheck" data-k="${r.check}">${esc(r.prove || t('mnt.fix.' + r.check))}</span></td></tr>`).join('');
-    const faultW = widget(E, t('mnt.fw.T'), t('mnt.fw.cap'), `<div class="mntfixes">${fixT}</div><div class="mnttblwrap"><table class="mnttbl"><thead><tr>${['mnt.c.rule', 'mnt.c.asset', 'mnt.c.first', 'mnt.c.last', 'mnt.c.prio', 'mnt.c.wo', 'mnt.c.woState', 'mnt.c.check'].map(k => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead>
+    const faultW = A().configuredWidget(E, 'mnt.fw.T', t('mnt.fw.T'), t('mnt.fw.cap'), `<div class="mntfixes">${fixT}</div><div class="mnttblwrap"><table class="mnttbl"><thead><tr>${['mnt.c.rule', 'mnt.c.asset', 'mnt.c.first', 'mnt.c.last', 'mnt.c.prio', 'mnt.c.wo', 'mnt.c.woState', 'mnt.c.check'].map(k => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead>
         <tbody>${frows || `<tr><td colspan="8" class="alempty">${esc(t('mnt.fw.none'))}</td></tr>`}</tbody></table></div>`, t('mnt.fw.foot'));
     const ab = ageBuckets(bl), abMax = Math.max(1, ...ab);
-    const ageW = widget(E, t('mnt.age.T'), t('mnt.age.cap'), `<div class="col gap6">${ab.map((n, i) => `<div class="mntpm"><span class="mntpmn">${O ? O.door(E, esc(t('mnt.age.b' + i)), 'mntWo', 'age:' + i) : esc(t('mnt.age.b' + i))}</span><span class="mntbar"><span style="width:${(n / abMax * 100).toFixed(1)}%" data-low="${i >= 2 && n ? 1 : 0}"></span></span><span class="tMonoS">${n}</span><span></span></div>`).join('')}</div>`, t('mnt.src.cmms'));
+    const ageW = A().configuredWidget(E, 'mnt.age.T', t('mnt.age.T'), t('mnt.age.cap'), `<div class="col gap6">${ab.map((n, i) => `<div class="mntpm"><span class="mntpmn">${O ? O.door(E, esc(t('mnt.age.b' + i)), 'mntWo', 'age:' + i) : esc(t('mnt.age.b' + i))}</span><span class="mntbar"><span style="width:${(n / abMax * 100).toFixed(1)}%" data-low="${i >= 2 && n ? 1 : 0}"></span></span><span class="tMonoS">${n}</span><span></span></div>`).join('')}</div>`, t('mnt.src.cmms'));
     /* Priority 2: reliability by system and month, and an asset health estimate with its contributors and weights stated */
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], cm = new Date(E.nowMs()).getMonth();
     const mlb = k => E.ph(MON[(cm - 3 + k + 12) % 12]);
-    const relW = d.reliability ? widget(E, t('mnt.rel.T'), t('mnt.rel.cap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.sys'))}</th>${[0, 1, 2].map(k => `<th scope="col">${esc(mlb(k))}</th>`).join('')}</tr></thead><tbody>${d.reliability.map(r => `<tr><th scope="row">${esc(L(E, r.sysEn, r.sysAr))}</th>${r.mtbfH.map((v, k) => `<td class="tMonoS">${esc(t('mnt.rel.v', { m: fmt(v, 0), d: fmt(r.downH[k], 1) }))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, t('mnt.rel.foot')) : '';
+    const relW = d.reliability ? A().configuredWidget(E, 'mnt.rel.T', t('mnt.rel.T'), t('mnt.rel.cap'), `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.sys'))}</th>${[0, 1, 2].map(k => `<th scope="col">${esc(mlb(k))}</th>`).join('')}</tr></thead><tbody>${d.reliability.map(r => `<tr><th scope="row">${esc(L(E, r.sysEn, r.sysAr))}</th>${r.mtbfH.map((v, k) => `<td class="tMonoS">${esc(t('mnt.rel.v', { m: fmt(v, 0), d: fmt(r.downH[k], 1) }))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, t('mnt.rel.foot')) : '';
     let healthW = '';
     if(d.health){
       const W = Object.fromEntries(d.health.weights), yrs = a => a.installed ? (E.nowMs() - Date.parse(a.installed)) / 3.156e10 : null;
       const sc = a => { const c = { alarms: Math.max(0, 100 - 40 * (a.alarms || []).length), wos: Math.max(0, 100 - 30 * (a.wos || 0)), pm: (d.wos || []).some(w => w.asset === a.id && w.type === 'pm' && w.dueH < 0) ? 40 : 100, age: yrs(a) == null ? 80 : Math.max(0, 100 - 6 * yrs(a)) };
         return { c, s: Object.keys(W).reduce((x, k) => x + c[k] * W[k], 0) }; };
       const rows = (E.data.assets || []).filter(a => a.crit === 'A' || (a.alarms || []).length).map(a => Object.assign({ a }, sc(a))).sort((x, y) => x.s - y.s).slice(0, 8);
-      healthW = widget(E, t('mnt.hl.T'), t('mnt.hl.cap', { w: d.health.weights.map(([k, v]) => t('mnt.hl.k.' + k) + ' ' + Math.round(v * 100) + '%').join(' · ') }),
+      healthW = A().configuredWidget(E, 'mnt.hl.T', t('mnt.hl.T'), t('mnt.hl.cap', { w: d.health.weights.map(([k, v]) => t('mnt.hl.k.' + k) + ' ' + Math.round(v * 100) + '%').join(' · ') }),
         `<div class="mnttblwrap"><table class="mnttbl"><thead><tr><th scope="col">${esc(t('mnt.c.asset'))}</th><th scope="col">${esc(t('mnt.hl.score'))}</th>${Object.keys(W).map(k => `<th scope="col">${esc(t('mnt.hl.k.' + k))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row"><button class="statlink tMonoS" data-act="openAsset" data-asset="${esc(r.a.id)}">${esc(r.a.id)}</button></th><td class="tMonoS"><b>${fmt(r.s, 0)}</b></td>${Object.keys(W).map(k => `<td class="tMonoS">${fmt(r.c[k], 0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, L(E, d.health.basisEn, d.health.basisAr));
     }
-    const repW = widget(E, t('mnt.rep.T'), t('mnt.rep.cap'), reps.length ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${['mnt.c.asset', 'mnt.c.rule', 'mnt.rep.n', 'mnt.c.last', 'mnt.c.wo'].map(k => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead>
+    const repW = A().configuredWidget(E, 'mnt.rep.T', t('mnt.rep.T'), t('mnt.rep.cap'), reps.length ? `<div class="mnttblwrap"><table class="mnttbl"><thead><tr>${['mnt.c.asset', 'mnt.c.rule', 'mnt.rep.n', 'mnt.c.last', 'mnt.c.wo'].map(k => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead>
       <tbody>${reps.map(r => `<tr><th scope="row"><button class="statlink tMonoS" data-act="openAsset" data-asset="${esc(r.asset)}">${esc(r.asset)}</button></th><td>${esc(r.rule)}</td><td class="tMonoS">${r.n}</td><td class="tMonoS">${esc(E.fmtAge(r.lastH))}</td><td class="tMonoS">${esc(r.wo || t('emptyDash'))}</td></tr>`).join('')}</tbody></table></div>` : `<p class="alempty">${esc(t('mnt.rep.none'))}</p>`, t('mnt.src.cmms'));
-    const kpiW = widget(E, t('mnt.kpi.T'), t('mnt.kpi.cap'), `<dl class="secdl mntkpis">${['pm', 'ack', 'rec', 'sla', 'age', 'rep', 'fix'].map(k => `<dt>${esc(t('mnt.kpi.' + k))}</dt><dd>${esc(t('mnt.kpi.' + k + 'F'))}</dd>`).join('')}</dl>`);
+    const kpiW = A().configuredWidget(E, 'mnt.kpi.T', t('mnt.kpi.T'), t('mnt.kpi.cap'), `<dl class="secdl mntkpis">${['pm', 'ack', 'rec', 'sla', 'age', 'rep', 'fix'].map(k => `<dt>${esc(t('mnt.kpi.' + k))}</dt><dd>${esc(t('mnt.kpi.' + k + 'F'))}</dd>`).join('')}</dl>`);
     const p2W = relW || healthW ? `<div class="mntgrid2">${relW}${healthW}</div>` : '';
     /* E9: the tiles stay on top (five); the detail in four tabs: work orders, faults and fixes, the PM plan, the KPIs (js/shell/frame.js) */
     const G = window.EKO_FRAME.group, h5 = heroes.slice(0, 5), hx = heroes.slice(5);

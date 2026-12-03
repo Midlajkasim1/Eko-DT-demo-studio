@@ -82,6 +82,8 @@ interface DashboardWidget {
   id: string
   label: string
   excludeAdnoc?: boolean
+  adnocOnly?: boolean
+  fixedPosition?: boolean
   availability?: string
 }
 
@@ -90,11 +92,26 @@ export const DASHBOARD_WIDGETS: readonly {
   label: string
   widgets: readonly DashboardWidget[]
 }[] = [
+  { module: 'overview', label: 'Overview', widgets: [
+    { id: 'widget.overview.alarmsPanelT', label: 'Alarm List' },
+    { id: 'widget.overview.alarmsBySys', label: 'Alarms by System' },
+  ] },
+  { module: 'systems', label: 'Systems Alarms', widgets: [
+    { id: 'widget.systems.alarms', label: 'Active Systems Alarms' },
+  ] },
+  { module: 'energy', label: 'Energy Overview', widgets: [
+    { id: 'widget.energy.optimization', label: 'Optimization and Action for Energy Saving', fixedPosition: true },
+    { id: 'widget.energy.saving', label: 'Energy Saving Breakdown', adnocOnly: true, fixedPosition: true },
+  ] },
   { module: 'energy', label: 'Consumption', widgets: [
     { id: 'widget.power.share', label: 'Distribution Board Share' },
     { id: 'widget.power.trend', label: 'Energy Trend' },
     { id: 'widget.power.boards', label: 'Distribution Boards' },
     { id: 'widget.power.peak', label: 'Peak Demand Trend', excludeAdnoc: true },
+  ] },
+  { module: 'energy', label: 'Consumption · Measurement and Verification', widgets: [
+    { id: 'widget.power.baseline', label: 'Baseline vs Actual' },
+    { id: 'widget.power.meters', label: 'Meter Status' },
   ] },
   { module: 'assets', label: 'Equipment Analytics', widgets: [
     { id: 'widget.asset.history', label: 'Equipment History', availability: 'Includes Actual vs Setpoint when both series are available.' },
@@ -103,6 +120,154 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.heat.ranking', label: 'Ranking and Rooms' },
     { id: 'widget.heat.layers', label: 'Heat Map Layers' },
     { id: 'widget.heat.details', label: 'Selected Zone or Room' },
+  ] },
+  { module: 'energy', label: 'System Benchmark', widgets: [
+    { id: 'widget.benchBySys', label: "By System", fixedPosition: true },
+    { id: 'widget.ep.bn.tableT', label: "Systems against design" },
+    { id: 'widget.ep.bn.chartT', label: "Actual against design" },
+    { id: 'widget.bn.provT', label: "Provenance" },
+  ] },
+  { module: 'energy', label: 'Forecasting', widgets: [
+    { id: 'widget.fcstNext7', label: "NEXT 7 DAYS · kWh / DAY", fixedPosition: true },
+    { id: 'widget.ep.fc.mainT', label: "This month and the next 60 days" },
+    { id: 'widget.ep.fc.sysT', label: "Forecast by System" },
+    { id: 'widget.ep.fc.trustT', label: "Can we trust it?" },
+    { id: 'widget.ep.why.T', label: "Why over budget", fixedPosition: true },
+  ] },
+  { module: 'systems', label: 'Data Health', widgets: [
+    { id: 'widget.p2.d.intT', label: "Integrations" },
+  ] },
+  { module: 'spaces', label: 'Occupancy', widgets: [
+    { id: 'widget.p2.oc.carpetT', label: "Hour by day", fixedPosition: true },
+    { id: 'widget.p2.oc.scT', label: 'Utilisation and Peak Occupancy', fixedPosition: true },
+    { id: 'widget.p2.oc.worstT', label: 'Least Used Rooms', fixedPosition: true },
+    { id: 'widget.p2.oc.bestT', label: "Busiest rooms", fixedPosition: true },
+    { id: 'widget.occ.planT', label: "Occupancy Floor Plan", fixedPosition: true },
+    { id: 'widget.occ.roomsT', label: "Room Occupancy by Hour", fixedPosition: true },
+    { id: 'widget.occ.deptT', label: "Space use by department, the last 7 days", fixedPosition: true },
+    { id: 'widget.occ.underT', label: "Under-used spaces", fixedPosition: true },
+    { id: 'widget.occ.allT', label: "Every room, the last 7 days", fixedPosition: true },
+    { id: 'widget.occ.dayT', label: "The day by the hour", fixedPosition: true },
+  ] },
+  { module: 'maintenance', label: 'Maintenance', widgets: [
+    { id: 'widget.mnt.bl.T', label: "Work order backlog", fixedPosition: true },
+    { id: 'widget.mnt.pm.T', label: "PM compliance by system", fixedPosition: true },
+    { id: 'widget.mnt.ver.T', label: "Verified fix per work order", fixedPosition: true },
+    { id: 'widget.mnt.resp.T', label: "Response times by priority", fixedPosition: true },
+    { id: 'widget.mnt.fw.T', label: "Faults and their work orders", fixedPosition: true },
+    { id: 'widget.mnt.age.T', label: "Backlog by age", fixedPosition: true },
+    { id: 'widget.mnt.rel.T', label: "Reliability", fixedPosition: true },
+    { id: 'widget.mnt.hl.T', label: "Asset health, lowest first", fixedPosition: true },
+    { id: 'widget.mnt.rep.T', label: "Repeat offenders", fixedPosition: true },
+    { id: 'widget.mnt.kpi.T', label: "How the numbers are worked out", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Security Overview', widgets: [
+    { id: 'widget.security.events', label: 'Ranked Security Events' },
+  ] },
+  { module: 'security', label: 'Cameras', widgets: [
+    { id: 'widget.sp.cam.gridT', label: "Cameras", fixedPosition: true },
+    { id: 'widget.sp.cam.mapT', label: "Level map", fixedPosition: true },
+    { id: 'widget.sp.cam.covT', label: "Coverage", fixedPosition: true },
+    { id: 'widget.sp.cam.healthT', label: "Camera health", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Access Control', widgets: [
+    { id: 'widget.p2.cov.T', label: 'Camera Coverage by Door', fixedPosition: true },
+    { id: 'widget.sec.acc.recent', label: 'Recent Door Events', fixedPosition: true },
+    { id: 'widget.sec.acc.byZone', label: 'Access Events by Zone', fixedPosition: true },
+    { id: 'widget.sp.acc.planT', label: "Doors on the plan", fixedPosition: true },
+    { id: 'widget.sp.acc.evT', label: "Flagged events", fixedPosition: true },
+    { id: 'widget.sp.acc.rdT', label: "Readers", fixedPosition: true },
+    { id: 'widget.sp.acc.exT', label: "Exceptions now", fixedPosition: true },
+    { id: 'widget.sp.acc.busyT', label: "Busiest entrances", fixedPosition: true },
+    { id: 'widget.sp.acc.statesT', label: "Door states", fixedPosition: true },
+    { id: 'widget.sp.acc.byDoorT', label: "Events by door, 24 hours", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Fire & Life Safety', widgets: [
+    { id: 'widget.sec.fire.panels', label: 'Fire Panels', fixedPosition: true },
+    { id: 'widget.sec.fire.alarmsT', label: 'Fire Alarms', fixedPosition: true },
+    { id: 'widget.sec.fire.isoT', label: 'Fire Isolations', fixedPosition: true },
+    { id: 'widget.sp.fi.planT', label: 'Fire Floor Plan', fixedPosition: true },
+    { id: 'widget.sp.fi.zonesT', label: "Fire zones", fixedPosition: true },
+    { id: 'widget.sp.fi.seqT', label: "Alarm sequence", fixedPosition: true },
+    { id: 'widget.sp.fi.ceT', label: "Cause and effect", fixedPosition: true },
+    { id: 'widget.sp.fi.fiT', label: "Faults and isolations", fixedPosition: true },
+    { id: 'widget.sp.fi.testT', label: "Detector testing", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Emergency Power', widgets: [
+    { id: 'widget.sec.pw.atsT', label: 'Automatic Transfer Switches', fixedPosition: true },
+    { id: 'widget.sp.pw.genT', label: "Generator", fixedPosition: true },
+    { id: 'widget.sp.pw.upsT', label: "UPS and transfer switch", fixedPosition: true },
+    { id: 'widget.sp.pw.testsT', label: "Generator tests", fixedPosition: true },
+    { id: 'widget.sp.pw.chainT', label: "The power chain", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Intrusion & Perimeter', widgets: [
+    { id: 'widget.p2.in.areasT', label: "Areas", fixedPosition: true },
+    { id: 'widget.p2.in.bypT', label: "Bypassed inputs", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Security Health', widgets: [
+    { id: 'widget.p2.h.offT', label: "Offline and faulted devices", fixedPosition: true },
+    { id: 'widget.p2.h.genT', label: "Generator test history", fixedPosition: true },
+    { id: 'widget.p2.h.fireT', label: 'Fire Detector Test History', fixedPosition: true },
+    { id: 'widget.p2.h.repT', label: "Scheduled reports", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Evacuation', widgets: [
+    { id: 'widget.ev.planT', label: "Evacuation Floor Plan", fixedPosition: true },
+    { id: 'widget.evac.zoneT', label: "Patients needing assistance", fixedPosition: true },
+    { id: 'widget.evac.bedsT', label: "Beds", fixedPosition: true },
+    { id: 'widget.evx.asmT', label: "Assumed links the plan still uses", fixedPosition: true },
+    { id: 'widget.evac.fzT', label: "Fire zones", fixedPosition: true },
+    { id: 'widget.evac.tlT', label: "Event timeline", fixedPosition: true },
+  ] },
+  { module: 'security', label: 'Nurse Call', widgets: [
+    { id: 'widget.nc.planT2', label: "The dialysis unit", fixedPosition: true },
+    { id: 'widget.nc.callsT', label: "Active calls", fixedPosition: true },
+    { id: 'widget.nc.last2T', label: "Calls in the last 2 hours", fixedPosition: true },
+    { id: 'widget.nc.bayT', label: "Response times by bay, 24 hours", fixedPosition: true },
+    { id: 'widget.nc.hourT', label: "Median response by hour", fixedPosition: true },
+  ] },
+  { module: 'esg', label: 'Target vs Actual', widgets: [
+    { id: 'widget.esg.t.tableT', label: "Targets against actuals" },
+  ] },
+  { module: 'esg', label: 'Net-Zero Pathway', widgets: [
+    { id: 'widget.esg.nz.s2', label: "Scope 2", fixedPosition: true },
+    { id: 'widget.esg.nz.s1', label: "Scope 1", fixedPosition: true },
+    { id: 'widget.esg.nz.contrib', label: "Scope 2 by system" },
+    { id: 'widget.esg.nz.gapT', label: "Cost of the gap to the baseline" },
+    { id: 'widget.esg.m.T', label: "Reduction measures" },
+    { id: 'widget.esg.nz.chartT', label: "Scope 1 and 2 against the pathway" },
+  ] },
+  { module: 'esg', label: 'Utility Bills', widgets: [
+    { id: 'widget.esg.b.ingT', label: "Bill capture", fixedPosition: true },
+    { id: 'widget.esg.b.tableT', label: "Bills against meters" },
+    { id: 'widget.esg.w.T', label: "Operational waste" },
+  ] },
+  { module: 'esg', label: 'Indoor Environmental Quality', widgets: [
+    { id: 'widget.esg.ieq.bandsT', label: "Bands in force" },
+    { id: 'widget.esg.ieq.oaT', label: "Outdoor air delivery" },
+    { id: 'widget.esg.ieq.tableT', label: "Zones, share of occupied hours", fixedPosition: true },
+  ] },
+  { module: 'esg', label: 'Reporting', widgets: [
+    { id: 'widget.esg.r.calT', label: "Submission calendar", fixedPosition: true },
+    { id: 'widget.esg.r.packT', label: "Evidence Pack Builder", fixedPosition: true },
+    { id: 'widget.esg.r.aiT', label: "Bespoke reports" },
+    { id: 'widget.esg.c.T', label: "Credits at risk" },
+  ] },
+  { module: 'energy', label: 'Anomalies', widgets: [
+    { id: 'widget.anomEvidence', label: "Anomaly Evidence" },
+    { id: 'widget.anomTod', label: "Time-Of-Day Deviation" },
+    { id: 'widget.anomPmuT', label: "PMU Measurements", fixedPosition: true },
+  ] },
+  { module: 'utilities', label: 'Utility Overview', widgets: [
+    { id: 'widget.utilities.alarms', label: 'Active Utility Alarms' },
+  ] },
+  { module: 'utilities', label: 'Water', widgets: [
+    { id: 'widget.wtDaily', label: "Daily Water Usage", fixedPosition: true },
+    { id: 'widget.waterAlarmsT', label: "Water Alarms", fixedPosition: true },
+  ] },
+  { module: 'utilities', label: 'Gas', widgets: [
+    { id: 'widget.gasDailyT', label: "Daily Gas Consumption", excludeAdnoc: true },
+    { id: 'widget.gasBasis', label: "Gas Meter Basis", excludeAdnoc: true },
+    { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true, fixedPosition: true },
   ] },
 ]
 

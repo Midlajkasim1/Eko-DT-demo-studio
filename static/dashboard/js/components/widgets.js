@@ -478,7 +478,7 @@ window.EKO_C = (function(){
       <span class="upfl">${esc(E.t(lblKey))}</span>
       <span class="tMonoS cT2">${esc(E.data.landing?.[key]?.[ar ? 'headAr' : 'headEn'] || '--')}</span>${icon('chevR',12)}</button>`;
     return modShell(E, E.t('modUtilities'), '', '',
-      `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.utilities.alarms')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(E.t('utilPanelMeta',{n}))}</span></div>
         <div class="upgrp">${esc(E.t('utilGrpWater'))}</div>${wa.map(i=>row(i,'water','water')).join('')}
         ${gasOn ? `<div class="upgrp">${esc(E.t('utilGrpGas'))}</div>${ga.map(i=>row(i,'gas','gas')).join('')}` : ''}</div>
@@ -559,7 +559,8 @@ window.EKO_C = (function(){
       const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
       const opts = { assets, lang: E.lang };
       const content = E.data.alarmFeedAt
-        ? U.notNormal({ ...opts, alarms: list }) + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)) })
+        ? U.notNormal({ ...opts, alarms: list, widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
+          + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') })
         : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
       return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
     }
@@ -628,14 +629,14 @@ window.EKO_C = (function(){
     const alertBtn = mkEye(E) + `<button class="alertcentre" data-act="dlg" data-v="alerts" data-tip="${esc(E.t('alertCentreTip'))}" aria-haspopup="dialog">
       ${icon('warn',13)}<span>${esc(E.t('alertCentre'))}</span></button>`   /* D134: no count — the ribbon is the one persistent count, the ALARMS meta line the detail */;
     return modShell(E, E.t('modOverview'), '', alertBtn,
-      `<div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsPanelT'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.overview.alarmsPanelT')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsPanelT'))}</span>
           <span class="alcardm" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(E.t('alarmsMeta',{n:alarms.length,a:acked}))}</span></div>
         <div class="allist">${list}</div>
         <div class="alfoot">${esc(fireFoot(E))}</div>
       </div>
-      <div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsBySys'))}</span>
+      <div class="alcard"${kpiAttrs('widget.overview.alarmsBySys')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsBySys'))}</span>
           <span class="alcardm taE">${esc(E.t('toLookAt',{n:alarms.length}))}</span></div>
         <div class="syslegend">
           <span>${sevGlyph('high',false,11)} ${esc(E.t('legSystem'))}</span>
@@ -755,7 +756,7 @@ window.EKO_C = (function(){
     const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(totalWaste, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
       : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1, 'saving.totalEnergy')}${block('esTotalCost', t && t.cost, cur, 2, 'saving.totalCost')}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
-    const wr = `<div class="alcard"${saving ? '' : kpiAttrs('waste.risk')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
+    const wr = `<div class="alcard"${kpiAttrs(saving ? 'widget.energy.saving' : 'waste.risk')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
       ${totals}
       <div class="ovkcap ewrbasis">${esc(E.t(saving ? 'esBasis' : 'ewrBasis'))}</div>
       ${kpis.map(k => {
@@ -767,9 +768,9 @@ window.EKO_C = (function(){
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `${E.medicalLiveUi ? medicalEnergyHistory(E) : ''}<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
+      `${E.medicalLiveUi ? medicalEnergyHistory(E) : ''}<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>
         <span class="alcardm">${esc(E.t('optNote'))}</span></div>
-      ${picker}<div class="optgrid"${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
+      ${picker}<div class="optgrid"${kpiAttrs('widget.energy.optimization')}${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
 
   /* ------------------------------ POWER page ------------------------------- */
@@ -1117,7 +1118,13 @@ window.EKO_C = (function(){
   function mvRow(E){
     const doc = window.EKO_LAYOUTS[E.state.pageId] || {};
     const w = (doc.widgets || []).find(x => x.type === 'powerMv'); if(!w) return '';
-    const cards = ((w.binding || {}).cards || []).map(k => k === 'baselineVsActual' ? (E.data.power.bva ? window.EKO_BVA.card(E) : `<article class="alcard"><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`) : k === 'meterStatus' ? window.EKO_MT.panel(E) : '').join('');
+    const cards = ((w.binding || {}).cards || []).map(k => {
+      if(k === 'meterStatus') return window.EKO_MT.panel(E, 'widget.power.meters');
+      if(k !== 'baselineVsActual') return '';
+      const id = 'widget.power.baseline';
+      return E.data.power.bva ? window.EKO_BVA.card(E, id)
+        : `<article class="alcard"${kpiAttrs(id)}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('bvaTitle'))}</span></div><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`;
+    }).join('');
     return `<div class="mvgrid" data-layout="${esc((w.binding || {}).layout || 'side')}">${cards}</div>`;
   }
 
