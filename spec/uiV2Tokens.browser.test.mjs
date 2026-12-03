@@ -775,6 +775,14 @@ for (const [name, cfg, v2] of [['Marsa', { projectId: 'p-marsa', site: { name: '
       assert.ok(await page.evaluate(() => document.querySelector('#vbottom').getBoundingClientRect().bottom <= document.querySelector('.scrubbar').getBoundingClientRect().top), 'the toolbar clears the strip')
       assert.deepEqual(await at(['spaces', 'spaces', null]), { strip: true, oldBar: 0, heatMenu: false, panel: false })
       assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { strip: false, oldBar: 0, heatMenu: true, panel: false })
+      /* the Heat map's bar in the strip's design: its menu stays inside the model; a window shows Play and a track of its steps */
+      await page.click('.heatbar .tlrsel')
+      assert.ok(await page.evaluate(() => { const m = document.querySelector('.heatbar .tlmenu').getBoundingClientRect(), v = document.querySelector('#vpmain').getBoundingClientRect(); return m.left >= v.left && m.right <= v.right }), 'the menu is inside the model')
+      await page.click('.heatbar .tlmi[data-v="today"]')
+      assert.equal(await page.$eval('.heatbar .tlrsel', b => b.textContent.trim()), 'Today')
+      assert.ok(await page.$('.heatbar .hmplaybtn') && await page.$('.heatbar .hmtrack input[type="range"]'), 'Play and the step track')
+      await page.$eval('.hmtrack input', i => { i.value = '2'; i.dispatchEvent(new Event('change', { bubbles: true })) })
+      assert.equal(await page.evaluate(() => window.EKO.state.hmStep), 2)
       assert.deepEqual(await at(['systems', 'systems', null]), { strip: false, oldBar: 0, heatMenu: false, panel: false })
       assert.deepEqual(page.errors, [])
     } finally { await ctx.close() }

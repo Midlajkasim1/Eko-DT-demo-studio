@@ -2192,6 +2192,12 @@
       E.set({ hmRange: el.dataset.v, hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: false });
     },
     hmMenu(){ E.set({ hmMenu: !E.state.hmMenu }); },
+    /* the Heat map's step track: a step picked by hand stops the play and shows that step */
+    hmSeek(el){
+      if(E._hmTimer){ clearInterval(E._hmTimer); E._hmTimer = null; }
+      const i = Number(el.value), label = window.EKO_HEAT ? window.EKO_HEAT.step(i) : '';
+      E.set({ hmPlay: false, hmStep: i, hmStepLabel: label || '' });
+    },
     hmDate(el){
       if (el.validity && el.validity.badInput) return;   /* a half-typed date: keep the last full one */
       const next = el.dataset.f === 'from' ? { hmFrom: el.value } : { hmTo: el.value };
