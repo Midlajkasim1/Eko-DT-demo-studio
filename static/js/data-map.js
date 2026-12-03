@@ -1112,7 +1112,7 @@
       var todayKwh = sumKnown(todayHours);
       var yestKwh = sumKnown(yestHours);
       var energyMwh = pointUnit(p, 'Hourly_Energy_Consumption_his') === 'mwh';
-      if (window.EKO?.medicalLiveUi) {
+      {   /* every project: the bottom bar's Energy consumption reading (EKO_HEAT.energy) */
         var consumptionUnit = pointUnit(p, 'Hourly_Energy_Consumption_his');
         site.medicalEnergyHours = !consumptionUnit || ['wh', 'kwh', 'mwh'].includes(consumptionUnit) ? hourlyFlat.map(function (pt) {
           return { day: ymd(new Date(pt.y, pt.m, pt.d)), hour: pt.h, kwh: pt.val * (energyMwh ? 1000 : consumptionUnit === 'wh' ? 0.001 : 1) };

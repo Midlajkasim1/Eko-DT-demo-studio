@@ -761,3 +761,18 @@ test('Energy consumption: the bottom bar on Energy and Spaces, none in the side 
     assert.equal((await at(['systems', 'systems', null])).bars, 0)
   } finally { await ctx.close() }
 })
+
+// Client, 3 Dec (Core): the same bottom bar on every project; the old LIVE / HISTORY strip with kW, CO2 and 24 h is hidden
+test('every project (Marsa, new design off): the new bottom bar on Energy and Spaces, no old LIVE / HISTORY strip', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage()
+  try {
+    await page.addInitScript(() => { window.INJECTED_PROJECT_CONFIG = { projectId: 'p-marsa', site: { name: 'Marsa Al Arab', timezone: 'Asia/Dubai' }, basis: {} } })
+    await page.goto(base + '/'); await page.waitForFunction(() => window.EKO && window.EKO.data && document.querySelector('#ekonav .nvi'))
+    const at = async a => { await page.evaluate(x => { const d = document.querySelector('[data-act="cuDismiss"]'); if (d) d.click(); window.EKO.go(...x) }, a); await page.waitForTimeout(900)
+      return page.evaluate(() => ({ old: !!document.querySelector('#vpmain[data-tl="1"], .scrubbar'), energy: document.querySelectorAll('.ekEnergyBar .ekTime').length, bars: document.querySelectorAll('.heatbar').length })) }
+    assert.deepEqual(await at(['energy', 'energy', null]), { old: false, energy: 1, bars: 1 })
+    assert.deepEqual(await at(['spaces', 'spaces', null]), { old: false, energy: 1, bars: 1 })
+    assert.deepEqual(await at(['heatmap', 'spaces', 'heat']), { old: false, energy: 0, bars: 1 })
+    assert.deepEqual(await at(['systems', 'systems', null]), { old: false, energy: 0, bars: 0 })
+  } finally { await ctx.close() }
+})
