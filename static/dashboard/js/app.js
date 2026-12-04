@@ -1313,6 +1313,12 @@
   function render(){
     if (lifetime?.aborted) return;
     if(!$('topbar') || !$('ekonav') || !$('mount') || !$('mobtabs') || !$('overlays')) return;
+    if((E.state.hmPlay || E.state.hmRange !== 'live') &&
+        configuredDashboard()?.hiddenKpis?.includes('widget.heat.playback')){
+      clearInterval(E._hmTimer); E._hmTimer = null;
+      window.EKO_HEAT?.apply('live');
+      Object.assign(E.state, { hmRange: 'live', hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: false });
+    }
     /* Locate in 3D on the register's strip lasts while the located asset's panel is open: its Back to Assets is in that
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;

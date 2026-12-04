@@ -1132,6 +1132,7 @@ window.EKO_I18N.en = {
   "hmNoCurve": "No history in this range",
   "hmTickTip": "{t}: {r} left its band",
   "hmBarHide": "Hide the time bar",
+  "hmPlayback": "Heat Map Playback",
   "hmBarShow": "Show the time bar",
   "hmCurveAll": "Curve: average of all rooms",
   "tlR6h": "6 h",

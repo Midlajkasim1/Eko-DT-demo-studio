@@ -120,6 +120,7 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.heat.ranking', label: 'Ranking and Rooms' },
     { id: 'widget.heat.layers', label: 'Heat Map Layers' },
     { id: 'widget.heat.details', label: 'Selected Zone or Room' },
+    { id: 'widget.heat.playback', label: 'Heat Map Playback', fixedPosition: true },
   ] },
   { module: 'energy', label: 'System Benchmark', widgets: [
     { id: 'widget.benchBySys', label: "By System", fixedPosition: true },
@@ -302,7 +303,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'energy.loadFactor', label: "Load Factor" },
     { id: 'energy.meters', label: "Energy Meters", availability: 'Shown when the project has energy meters.' },
   ] },
-  { module: 'energy', label: 'Historical Energy', profiles: ['medicalLive'], cards: [
+  { module: 'energy', label: 'Historical Energy', cards: [
     { id: 'energy.history', label: 'Energy History' },
   ] },
   { module: 'energy', label: 'Energy Waste', profiles: ['standard', 'medicalLive', 'medicalDemo'], cards: [

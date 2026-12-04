@@ -329,6 +329,13 @@ window.EKO_CANVAS = (function(){
   const keyOf = (E, pg) => [PREFIX, window.INJECTED_PROJECT_CONFIG?.projectId || E.data.key, persona(E), pg].join(':');
   const cfgOf = (E, pg) => { const c = PAGES[pg]; return c && (!c.sites || c.sites.indexOf(siteOf(E)) >= 0) ? c : null; };
   const money = E => !window.EKO_PERSONA || window.EKO_PERSONA.money(E);
+  const setup = () => window.INJECTED_PROJECT_CONFIG?.dashboard;
+  const hiddenBySetup = d => !!d?.setupId && !!setup()?.hiddenKpis?.includes(d.setupId);
+  const enabledBySetup = d => !!d.setupId && !!setup()?.enabledKpis?.includes(d.setupId);
+  const setupName = d => setup()?.kpiNames?.[d.setupId];
+  const setupKey = cfg => JSON.stringify(cfg.widgets.map(d => [
+    hiddenBySetup(d), enabledBySetup(d), setupName(d), setup()?.kpiOrder?.indexOf(d.setupId),
+  ]));
   /* the widgets this user may have on this page of this site (the library lists exactly these). A widget marked money is for the
      roles that may see AED (CLAUDE.md, Money) whatever its roles list says */
   function defsFor(E, cfg){
@@ -344,7 +351,27 @@ window.EKO_CANVAS = (function(){
     return out;
   }
   function defaultDoc(E, cfg, defs){
-    const D = cfg.defaults || {}, l = (D[persona(E)] || D['*'] || []).filter(i => defs[i.id]);
+    const D = cfg.defaults || {}, l = copy((D[persona(E)] || D['*'] || []).filter(i => defs[i.id])).sort(byYX);
+    for(const d of Object.values(defs)){
+      if(enabledBySetup(d) && !l.some(item => item.id === d.id))
+        l.push({ id: d.id, x: 0, y: bottomOf(l), ...pref(defs, d.id, 12) });
+    }
+    const positions = new Map(setup()?.kpiOrder?.map((id, index) => [id, index]));
+    if(positions.size){
+      // Exchange the defaults within each Setup group. Personal layouts keep their own arrangement.
+      const groups = new Map();
+      for(const slot of l){
+        const group = defs[slot.id].setupGroup;
+        if(!group) continue;
+        if(!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(slot);
+      }
+      const rank = id => positions.get(defs[id].setupId) ?? Infinity;
+      for(const slots of groups.values()){
+        const ids = slots.map(slot => slot.id).sort((a, b) => rank(a) - rank(b));
+        slots.forEach((slot, index) => { slot.id = ids[index]; });
+      }
+    }
     return { v: SCHEMA, set: cfg.version || 1, at: null, cols: { '12': normalise(l, 12, defs) }, order: null };
   }
   const shape = d => JSON.stringify({ c: d.cols, o: d.order || null });
@@ -393,7 +420,11 @@ window.EKO_CANVAS = (function(){
   const on = (E, pg) => !!cfgOf(E, pg || E.state.pageId) && !!window.GridStack && !E.state.wall;
   const editing = pg => !!(S && S.edit && (!pg || S.pageId === pg));
   const dirty = () => !!(S && S.edit && S.draft && shape(S.draft) !== S.start);
-  const titleOf = id => { const d = S && S.defs[id]; return d ? T(d.title) : id; };
+  const titleOf = id => {
+    const d = S && S.defs[id]; if(!d) return id;
+    const name = setupName(d);
+    return name ? (d.setupInstance ? name + ' · ' + d.setupInstance : name) : T(d.title);
+  };
   const toast = (text, tone, action) => { if(window.EKO_FB) window.EKO_FB.toast(Object.assign({ text, tone: tone || 'info' }, action ? { action, ms: 8000 } : {})); };
   const viewOf = id => S && id ? S.store.views.find(v => v.id === id) || null : null;
   const roleName = E => { try{ return window.EKO_PERSONA.name(E, persona(E)); }catch(e){ return persona(E); } };
@@ -446,11 +477,37 @@ window.EKO_CANVAS = (function(){
   const current = () => S.lib6 ? derive(layoutFor(present(), 12, S.defs), 12, 6, S.defs) : layoutFor(present(), S.cols, S.defs);
   /* where a change at the present column count is kept: the 12 column layout while the library holds the canvas at 6 */
   const keep = L => { if(S.lib6) S.draft.cols['12'] = derive(L, 6, 12, S.defs); else S.draft.cols[String(S.cols)] = copy(L); };
-  const docOf = id => { const v = viewOf(id); return v ? v.doc : S.def; };
+  function docOf(id){
+    const doc = viewOf(id)?.doc;
+    if(!doc) return S.def;
+    return S.hidden.size ? migrate(doc, S.defs, S.def.set, []) : doc;
+  }
+
+  // Keep entries the project has hidden so turning them back on restores them to named layouts.
+  function saveDoc(visible){
+    const doc = JSON.parse(JSON.stringify(visible));
+    if(!S.hidden.size) return doc;
+    const previous = viewOf(S.active)?.doc || S.fullDefault;
+    for(const cols of Object.keys(doc.cols)){
+      const layout = doc.cols[cols];
+      const stored = layoutFor(previous, +cols, S.allDefs);
+      for(const item of stored){
+        if(!S.hidden.has(item.id)) continue;
+        if(layout.some(visibleItem => hit(visibleItem, item))) item.y = bottomOf(layout);
+        layout.push(item);
+      }
+    }
+    if(doc.order) doc.order.push(...layoutFor(previous, 1, S.allDefs).map(i => i.id).filter(id => S.hidden.has(id)));
+    return doc;
+  }
 
   function mount(E, host, cfg){
-    const defs = defsFor(E, cfg), def = defaultDoc(E, cfg, defs), L = loadViews(E, cfg, defs, def.cols['12']), key = keyOf(E, cfg.pageId);
+    const allDefs = defsFor(E, cfg), hidden = new Set(Object.keys(allDefs).filter(id => hiddenBySetup(allDefs[id])));
+    const defs = Object.fromEntries(Object.entries(allDefs).filter(([id]) => !hidden.has(id)));
+    const fullDefault = defaultDoc(E, cfg, allDefs), def = hidden.size ? migrate(fullDefault, defs, fullDefault.set, []) : fullDefault;
+    const L = loadViews(E, cfg, allDefs, fullDefault.cols['12']), key = keyOf(E, cfg.pageId);
     S = { pageId: cfg.pageId, cfg, host, defs, key, lang: E.lang, dir: rtl(), compact: compactOf(), cols: colsFor(window.innerWidth),
+      allDefs, fullDefault, hidden, setupKey: setupKey(cfg),
       store: L.store, notices: L.notices, def, active: null, doc: def, edit: false, draft: null, start: '', drawer: false, menu: false, q: '', cat: 'all', grid: null, before: null, undo: null, lastRm: 0 };
     /* the layout shown: the one picked in this tab's session, else the one marked "Open by default", else the role default */
     const pick = ss.get(activeKey(key)), dv = S.store.views.find(v => v.isDefault);
@@ -555,7 +612,7 @@ window.EKO_CANVAS = (function(){
     const size = sizeOf(d, w, S.cols);
     c.dataset.size = size;
     let html; try{ html = d.render(E, size); }catch(e){ html = `<div class="pwwidget cverr"><span class="alcardt">${esc(T(d.title))}</span><span class="alcardm">${esc(T('cv.err'))}</span></div>`; if(window.console) console.warn('canvas widget ' + id, e); }
-    into(b, html);
+    into(b, C().customizeKpis(html || ''));
     if(d.mount) try{ d.mount(E, b); }catch(e){ if(window.console) console.warn('canvas widget ' + id, e); }   /* a chart drawn in pixels by script is drawn again in its new box */
     /* K38c (CV-15): a tile's caption keeps its full text in the tooltip when it is cut (the page frame gave it one; the canvas page has no frame) */
     b.querySelectorAll('.pwtile .ovkcap').forEach(cap => { const tx = cap.textContent.replace(/\s+/g, ' ').trim(); if(tx && cap.getAttribute('title') !== tx) cap.setAttribute('title', tx); });
@@ -626,9 +683,9 @@ window.EKO_CANVAS = (function(){
     if(save && dirty()){
       const v = viewOf(S.active);
       if(!v){ askName('done', then); return; }
-      v.doc = JSON.parse(JSON.stringify(S.draft)); v.doc.set = S.cfg.version || 1; v.updated = stamp();
+      v.doc = saveDoc(S.draft); v.doc.set = S.cfg.version || 1; v.updated = stamp();
       if(!saveStore(S.key, S.store)) toast(T('cv.saveFail'), 'warn'); else toast(T('cv.l.savedIn', { name: v.name }));
-      S.doc = v.doc;
+      S.doc = docOf(S.active);
     } else if(!save && dirty()) toast(T('cv.discarded'));
     finishEdit();
     if(then) then();
@@ -707,7 +764,7 @@ window.EKO_CANVAS = (function(){
     const E = window.EKO, t = E.t.bind(E), have = current().map(i => i.id), q = S.q.trim().toLowerCase();
     const cats = (S.cfg.cats || []).filter(c => Object.keys(S.defs).some(id => S.defs[id].cat === c));
     const list = Object.keys(S.defs).map(id => S.defs[id]).filter(d => (S.cat === 'all' || d.cat === S.cat)
-      && (!q || (t(d.title) + ' ' + t(d.desc) + ' ' + sourceOf(d)).toLowerCase().indexOf(q) >= 0));
+      && (!q || (titleOf(d.id) + ' ' + t(d.desc) + ' ' + sourceOf(d)).toLowerCase().indexOf(q) >= 0));
     /* K38c (CV-17): the widgets that can be added first, the ones already on the page after them */
     list.sort((a, b) => (have.indexOf(a.id) >= 0) - (have.indexOf(b.id) >= 0));
     const tab = (v, lbl) => `<button type="button" class="cvcat" role="tab" aria-selected="${S.cat === v}" data-cvact="cat" data-v="${esc(v)}">${esc(lbl)}</button>`;
@@ -715,13 +772,13 @@ window.EKO_CANVAS = (function(){
         <button type="button" class="cvtool" data-cvact="drawerClose" aria-label="${esc(t('cv.libClose'))}" data-tip="${esc(t('cv.libClose'))}" data-tipat="start">${icon('x', 16)}</button></header>
       <label class="cvsearch">${icon('search', 15)}<input type="search" id="cvq" autocomplete="off" placeholder="${esc(t('cv.search'))}" aria-label="${esc(t('cv.search'))}" value="${esc(S.q)}"></label>
       <div class="cvcats" role="tablist" aria-label="${esc(t('cv.cats'))}">${tab('all', t('cv.cat.all'))}${cats.map(c => tab(c, t('cv.cat.' + c))).join('')}</div>
-      <ul class="cvlist" aria-live="polite">${list.map(d => { const added = have.indexOf(d.id) >= 0;
+      <ul class="cvlist" aria-live="polite">${list.map(d => { const added = have.indexOf(d.id) >= 0, name = titleOf(d.id);
         return `<li class="cvent" data-added="${added ? '1' : '0'}" data-key="${esc(d.id)}">
-          <div class="cventx"><b class="cventt">${esc(t(d.title))}</b>
+          <div class="cventx"><b class="cventt">${esc(name)}</b>
             <p class="cventd">${esc(t(d.desc))}</p>
             <p class="cventm"><span>${esc(t('cv.source'))} ${esc(sourceOf(d))}</span><span>${esc(t('cv.size'))} ${esc(sizeWord(d))}</span></p></div>
           ${added ? `<span class="cvadded">${icon('check', 13)}${esc(t('cv.added'))}</span>`
-            : `<button type="button" class="btnG btnSm cvaddb" data-cvact="addw" data-id="${esc(d.id)}" aria-label="${esc(t('cv.addW', { w: t(d.title) }))}">${icon('plus', 13)}<span>${esc(t('cv.addShort'))}</span></button>`}
+            : `<button type="button" class="btnG btnSm cvaddb" data-cvact="addw" data-id="${esc(d.id)}" aria-label="${esc(t('cv.addW', { w: name }))}">${icon('plus', 13)}<span>${esc(t('cv.addShort'))}</span></button>`}
         </li>`; }).join('') || `<li class="cvnone">${esc(t('cv.none'))}</li>`}</ul>
       <p class="cvdfoot">${esc(t('cv.libFoot'))}</p>`;
   }
@@ -819,9 +876,9 @@ window.EKO_CANVAS = (function(){
             if(k !== 'replace' && k !== 'ok') return true;
             const v = viewOf(val); if(!v) return t('cv.l.errPick');
             const keep = { doc: v.doc, updated: v.updated };
-            v.doc = JSON.parse(JSON.stringify(S.draft)); v.doc.set = S.cfg.version || 1; v.updated = stamp();
+            v.doc = saveDoc(S.draft); v.doc.set = S.cfg.version || 1; v.updated = stamp();
             if(!saveStore(S.key, S.store)){ v.doc = keep.doc; v.updated = keep.updated; return t('cv.saveFail'); }
-            S.active = v.id; ss.set(activeKey(S.key), v.id); S.doc = v.doc; finishEdit();
+            S.active = v.id; ss.set(activeKey(S.key), v.id); S.doc = docOf(S.active); finishEdit();
             toast(t('cv.l.replaced', { name: v.name })); if(then) then(); else redraw(); return true; } });
         return;
       }
@@ -829,11 +886,11 @@ window.EKO_CANVAS = (function(){
     dialog({ title: t(mode === 'done' ? 'cv.l.doneT' : 'cv.l.saveT'), desc: t(mode === 'done' ? 'cv.l.doneD' : 'cv.l.saveD', { role: roleName(window.EKO) }), input: nextName(),
       buttons: mode === 'done' ? [['back', t('cv.l.back')], ['ok', t('cv.l.saveOk'), 1]] : [['cancel', t('cv.cancel')], ['ok', t('cv.l.saveOk'), 1]],
       answer(k, val){ if(k !== 'ok') return true; const e = nameErr(val); if(e) return e;
-        const doc = JSON.parse(JSON.stringify(mode === 'done' ? S.draft : present())); doc.set = S.cfg.version || 1;
+        const doc = saveDoc(mode === 'done' ? S.draft : present()); doc.set = S.cfg.version || 1;
         const first = !S.store.views.some(v => v.isDefault), v = { id: newId(), name: cleanName(val), created: stamp(), updated: stamp(), isDefault: first, doc };
         S.store.views.push(v);
         if(!saveStore(S.key, S.store)){ S.store.views.pop(); return t('cv.saveFail'); }
-        S.active = v.id; ss.set(activeKey(S.key), v.id); S.doc = v.doc;
+        S.active = v.id; ss.set(activeKey(S.key), v.id); S.doc = docOf(S.active);
         if(mode === 'done') finishEdit(); else build(window.EKO);
         toast(t(first ? 'cv.l.savedDef' : 'cv.l.saved', { name: v.name }));
         if(then) then(); else redraw(); return true; } });
@@ -868,7 +925,7 @@ window.EKO_CANVAS = (function(){
   /* ------------------- the phone: a list, no drag (one column) ------------------- */
   function sheetHtml(){
     const E = window.EKO, t = E.t.bind(E), shown = layoutFor(S.draft, 1, S.defs).map(i => i.id), rest = Object.keys(S.defs).filter(id => shown.indexOf(id) < 0);
-    const row = (id, k, onNow) => { const d = S.defs[id], name = t(d.title);
+    const row = (id, k, onNow) => { const d = S.defs[id], name = titleOf(id);
       return `<li class="cvrow" data-on="${onNow ? '1' : '0'}" data-key="${esc(id)}">
         <span class="cvrowt"><b>${esc(name)}</b><small>${esc(t(d.desc))}</small></span>
         ${onNow ? `<button type="button" class="cvmv" data-cvact="up" data-id="${esc(id)}" aria-label="${esc(t('cv.up', { w: name }))}"${k === 0 ? ' disabled' : ''}>${icon('chevU', 18)}</button>
@@ -1045,7 +1102,7 @@ window.EKO_CANVAS = (function(){
     if(S && (!host || !cfg || S.host !== host || !document.body.contains(S.host))) teardown();
     if(!host || !cfg) return;
     if(!S){ mount(E, host, cfg); return; }
-    if(keyOf(E, pg) !== S.key){ const was = S.edit; teardown(); mount(E, host, cfg); if(was){ toast(T('cv.dropped'), 'warn'); setTimeout(redraw, 0); } return; }
+    if(keyOf(E, pg) !== S.key || setupKey(cfg) !== S.setupKey){ const was = S.edit; teardown(); mount(E, host, cfg); if(was){ toast(T('cv.dropped'), 'warn'); setTimeout(redraw, 0); } return; }
     if(S.drawer) drawDrawer(); else { const d = document.getElementById('cvdrawer'); if(d && !d.hidden){ d.hidden = true; d.innerHTML = ''; } }
     if(S.menu) drawMenu();
     if(colsNow() !== S.cols || libSix() !== !!S.lib6){

@@ -29,12 +29,12 @@
   const parts = E => { if(!memo){ memo = window.EKO_A.anomParts(E); Promise.resolve().then(() => { memo = null; }); } return memo; };
   const T = { w: 2, h: 4 }, TMAX = { w: 12, h: 6 }, CMIN = { w: 4, h: 5 }, CMAX = { w: 12, h: 14 };
   const src = 'cv.src.anom';
-  const widgets = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'at' + n, kind: 'tile', cat: 'kpi', title: 'cv.w.at' + n + '.t', desc: 'cv.w.at' + n + '.d', source: src,
+  const widgets = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'at' + n, setupId: 'anom.meterEnergy', setupInstance: n, kind: 'tile', cat: 'kpi', title: 'cv.w.at' + n + '.t', desc: 'cv.w.at' + n + '.d', source: src,
     size: { w: 2, h: 4 }, min: T, max: TMAX, variants: { s: 2, l: 4 }, when: E => !!parts(E).tiles[n - 1], render: E => parts(E).tiles[n - 1] || '' }));
   widgets.push(
-    { id: 'aev', kind: 'card', cat: 'chart', title: 'cv.w.aev.t', desc: 'cv.w.aev.d', source: src, size: { w: 8, h: 8 }, min: { w: 5, h: 6 }, max: CMAX, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).evidence },
-    { id: 'atod', kind: 'card', cat: 'chart', title: 'cv.w.atod.t', desc: 'cv.w.atod.d', source: src, size: { w: 8, h: 7 }, min: { w: 5, h: 5 }, max: CMAX, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).tod },
-    { id: 'arail', kind: 'card', cat: 'list', title: 'cv.w.arail.t', desc: 'cv.w.arail.d', source: src, size: { w: 12, h: 6 }, min: CMIN, max: { w: 12, h: 20 }, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).rail });
+    { id: 'aev', setupId: 'widget.anomEvidence', setupGroup: 'charts', kind: 'card', cat: 'chart', title: 'cv.w.aev.t', desc: 'cv.w.aev.d', source: src, size: { w: 8, h: 8 }, min: { w: 5, h: 6 }, max: CMAX, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).evidence },
+    { id: 'atod', setupId: 'widget.anomTod', setupGroup: 'charts', kind: 'card', cat: 'chart', title: 'cv.w.atod.t', desc: 'cv.w.atod.d', source: src, size: { w: 8, h: 7 }, min: { w: 5, h: 5 }, max: CMAX, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).tod },
+    { id: 'arail', setupId: 'widget.anomPmuT', kind: 'card', cat: 'list', title: 'cv.w.arail.t', desc: 'cv.w.arail.d', source: src, size: { w: 12, h: 6 }, min: CMIN, max: { w: 12, h: 20 }, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).rail });
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
     pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets, hint: 'cv.anom.hint',

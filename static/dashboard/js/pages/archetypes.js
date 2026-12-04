@@ -10,24 +10,13 @@ window.EKO_P = (function(){
   'use strict';
   const C = () => window.EKO_C;
   const V = () => window.EKO_V;
-  const consumptionKpis = new Set(['pwCurrentCons', 'pwMtd', 'pwPrevMonth', 'pwCarbon', 'pwPeak']);
-  function canvasEnabled(E, pageId){
-    if(!window.EKO_CANVAS?.on(E, pageId)) return false;
-    const { hiddenKpis, kpiNames, kpiOrder } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
-    const overrides = [...(hiddenKpis || []), ...Object.keys(kpiNames || {}), ...(kpiOrder || [])];
-    // The page renderer applies the project's layout. The canvas keeps separate browser layouts.
-    return !overrides.some(id => pageId === 'power'
-      ? consumptionKpis.has(id) || id.startsWith('widget.power.')
-      : id === 'anom.meterEnergy' || id.startsWith('widget.anom'));
-  }
-
   /* Widget registry: layout "type" → renderer. */
   const WIDGETS = {
     executiveSummary: E => C().execSummary(E),
     energySummary:    E => C().energySummary(E),
     alarmPanel:       E => C().alarmModPanel(E),
     energyPanel:      E => C().energyModPanel(E),
-    powerPage:        E => canvasEnabled(E, 'power') ? window.EKO_CANVAS.page(E, 'power') : C().powerPage(E),
+    powerPage:        E => window.EKO_CANVAS?.on(E, 'power') ? window.EKO_CANVAS.page(E, 'power') : C().powerPage(E),
     powerMv:          () => '',   /* D96: rendered by powerPage inside its scroll area */
     consModelPanel:   E => C().consModelPanel(E),
     notifPage:        E => window.EKO_NF.page(E),
@@ -42,7 +31,7 @@ window.EKO_P = (function(){
     assetsSummary:    E => window.EKO_A.assetsSummary(E),
     modRows:          (E,w) => window.EKO_A.modRowsPanel(E, w),
     benchPage:        E => window.EKO_A.benchPage(E),
-    anomPage:         E => canvasEnabled(E, 'anom') ? window.EKO_CANVAS.page(E, 'anom') : window.EKO_A.anomPage(E),
+    anomPage:         E => window.EKO_CANVAS?.on(E, 'anom') ? window.EKO_CANVAS.page(E, 'anom') : window.EKO_A.anomPage(E),
     fcstPage:         E => window.EKO_A.fcstPage(E),
     waterPage:        E => window.EKO_A.waterPage(E),
     gasPage:          E => window.EKO_A.gasPage(E),

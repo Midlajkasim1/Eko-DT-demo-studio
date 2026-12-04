@@ -24,7 +24,7 @@
   const money = E => !window.EKO_PERSONA || window.EKO_PERSONA.money(E);
   const up = (E, s) => E.lang === 'ar' ? s : String(s).toUpperCase();   /* the page's tile labels are set in capitals in English */
   /* a tile in the page's own tile markup (hero in powerParts), for the two library tiles */
-  const tile = (E, lbl, val, unit, cap) => `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${C().ctl(E, lbl, cap)}</div>
+  const tile = (E, id, lbl, val, unit, cap) => `<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${C().ctl(E, lbl, cap)}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(unit)}</span></div>
         <span class="ovkcap">${esc(cap)}</span></div>`;
   /* the board share at its large size: the legend also states each board's load (the figures of the Distribution boards card) */
@@ -60,34 +60,34 @@
   const main = 'cv.src.main';
   const widgets = [
     /* the five tiles the page shows today (js/components/widgets.js, powerParts: tiles) */
-    { id: 'cur', kind: 'tile', cat: 'kpi', title: 'cv.w.cur.t', desc: 'cv.w.cur.d', source: main, size: { w: 3, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[0] },
-    { id: 'mtd', kind: 'tile', cat: 'kpi', title: 'cv.w.mtd.t', desc: 'cv.w.mtd.d', source: main, size: { w: 3, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[1] },
-    { id: 'prev', kind: 'tile', cat: 'kpi', title: 'cv.w.prev.t', desc: 'cv.w.prev.d', source: main, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[2] },
-    { id: 'carbon', kind: 'tile', cat: 'kpi', title: 'cv.w.carbon.t', desc: 'cv.w.carbon.d', source: E => E.t('cv.src.carbon', { id: (E.data.basis || {}).co2FactorId || '' }), size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[3] },
-    { id: 'peak', kind: 'tile', cat: 'kpi', title: 'cv.w.peak.t', desc: 'cv.w.peak.d', source: main, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[4] },
+    { id: 'cur', setupId: 'pwCurrentCons', setupGroup: 'tiles', kind: 'tile', cat: 'kpi', title: 'cv.w.cur.t', desc: 'cv.w.cur.d', source: main, size: { w: 3, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[0] },
+    { id: 'mtd', setupId: 'pwMtd', setupGroup: 'tiles', kind: 'tile', cat: 'kpi', title: 'cv.w.mtd.t', desc: 'cv.w.mtd.d', source: main, size: { w: 3, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[1] },
+    { id: 'prev', setupId: 'pwPrevMonth', setupGroup: 'tiles', kind: 'tile', cat: 'kpi', title: 'cv.w.prev.t', desc: 'cv.w.prev.d', source: main, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[2] },
+    { id: 'carbon', setupId: 'pwCarbon', setupGroup: 'tiles', kind: 'tile', cat: 'kpi', title: 'cv.w.carbon.t', desc: 'cv.w.carbon.d', source: E => E.t('cv.src.carbon', { id: (E.data.basis || {}).co2FactorId || '' }), size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[3] },
+    { id: 'peak', setupId: 'pwPeak', setupGroup: 'tiles', kind: 'tile', cat: 'kpi', title: 'cv.w.peak.t', desc: 'cv.w.peak.d', source: main, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV, render: E => parts(E).P.tiles[4] },
     /* the four cards the page shows today (powerParts: share, entrend, db, peak) */
-    { id: 'share', kind: 'card', cat: 'chart', title: 'cv.w.share.t', desc: 'cv.w.share.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: (E, size) => size === 'l' ? shareLarge(E, parts(E).P) : parts(E).P.share },
-    { id: 'trend', kind: 'card', cat: 'chart', title: 'cv.w.trend.t', desc: 'cv.w.trend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, render: E => parts(E).P.entrend },
-    { id: 'boards', kind: 'card', cat: 'list', title: 'cv.w.boards.t', desc: 'cv.w.boards.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: E => parts(E).P.db },
-    { id: 'peaktrend', kind: 'card', cat: 'chart', title: 'cv.w.peaktrend.t', desc: 'cv.w.peaktrend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, when: E => !!parts(E).P.peak, render: E => parts(E).P.peak },
+    { id: 'share', setupId: 'widget.power.share', setupGroup: 'charts', kind: 'card', cat: 'chart', title: 'cv.w.share.t', desc: 'cv.w.share.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: (E, size) => size === 'l' ? shareLarge(E, parts(E).P) : parts(E).P.share },
+    { id: 'trend', setupId: 'widget.power.trend', setupGroup: 'charts', kind: 'card', cat: 'chart', title: 'cv.w.trend.t', desc: 'cv.w.trend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, render: E => parts(E).P.entrend },
+    { id: 'boards', setupId: 'widget.power.boards', setupGroup: 'charts', kind: 'card', cat: 'list', title: 'cv.w.boards.t', desc: 'cv.w.boards.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: E => parts(E).P.db },
+    { id: 'peaktrend', setupId: 'widget.power.peak', setupGroup: 'charts', kind: 'card', cat: 'chart', title: 'cv.w.peaktrend.t', desc: 'cv.w.peaktrend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, when: E => !!parts(E).P.peak, render: E => parts(E).P.peak },
     /* the library's extra widgets, from data the site already has */
-    { id: 'bva', kind: 'card', cat: 'chart', title: 'cv.w.bva.t', desc: 'cv.w.bva.d', source: 'cv.src.bva', size: { w: 8, h: 12 }, min: WMIN, max: { w: 12, h: 14 }, variants: CV,
-      when: E => !!(window.EKO_BVA && (E.data.power || {}).bva), render: E => infoOut(E, caps(E, window.EKO_BVA.card(E)), 'p.bvacap:not(.bvagapcap):not(.bvaexcess)', 'cvbva'), mount: E => window.EKO_BVA.mount(E) },   /* its chart is drawn in pixels by js/components/bva.js */
-    { id: 'meters', kind: 'card', cat: 'list', title: 'cv.w.meters.t', desc: 'cv.w.meters.d', source: 'cv.src.meters', size: { w: 6, h: 9 }, min: WMIN, max: CMAX, variants: CV,
-      when: E => !!(window.EKO_MT && (E.data.meters || []).length), render: E => infoOut(E, caps(E, window.EKO_MT.panel(E)), 'span.ovkcap', 'cvmeters') },
-    { id: 'ewr', kind: 'card', cat: 'save', title: 'cv.w.ewr.t', desc: 'cv.w.ewr.d', source: 'cv.src.opt', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV,
+    { id: 'bva', setupId: 'widget.power.baseline', setupGroup: 'mv', kind: 'card', cat: 'chart', title: 'cv.w.bva.t', desc: 'cv.w.bva.d', source: 'cv.src.bva', size: { w: 8, h: 12 }, min: WMIN, max: { w: 12, h: 14 }, variants: CV,
+      when: E => !!(window.EKO_BVA && (E.data.power || {}).bva), render: E => infoOut(E, caps(E, window.EKO_BVA.card(E, 'widget.power.baseline')), 'p.bvacap:not(.bvagapcap):not(.bvaexcess)', 'cvbva'), mount: E => window.EKO_BVA.mount(E) },   /* its chart is drawn in pixels by js/components/bva.js */
+    { id: 'meters', setupId: 'widget.power.meters', setupGroup: 'mv', kind: 'card', cat: 'list', title: 'cv.w.meters.t', desc: 'cv.w.meters.d', source: 'cv.src.meters', size: { w: 6, h: 9 }, min: WMIN, max: CMAX, variants: CV,
+      when: E => !!(window.EKO_MT && (E.data.meters || []).length), render: E => infoOut(E, caps(E, window.EKO_MT.panel(E, 'widget.power.meters')), 'span.ovkcap', 'cvmeters') },
+    { id: 'ewr', setupId: 'waste.risk', kind: 'card', cat: 'save', title: 'cv.w.ewr.t', desc: 'cv.w.ewr.d', source: 'cv.src.opt', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV,
       when: E => !!C().energyParts && !!((E.data.energyLanding || {}).kpis || []).length, render: E => caps(E, parts(E).G.wr) },
-    { id: 'opt', kind: 'card', cat: 'save', title: 'cv.w.opt.t', desc: 'cv.w.opt.d', source: 'cv.src.opt', size: { w: 8, h: 5 }, min: WMIN, max: CMAX, variants: CV,
+    { id: 'opt', setupId: 'widget.energy.optimization', kind: 'card', cat: 'save', title: 'cv.w.opt.t', desc: 'cv.w.opt.d', source: 'cv.src.opt', size: { w: 8, h: 5 }, min: WMIN, max: CMAX, variants: CV,
       when: E => !!C().energyParts && !!((E.data.energyLanding || {}).kpis || []).length,
-      render: E => caps(E, optInfo(E, `<article class="pwwidget cvopt"><div class="pwwh"><span class="alcardt">${esc(E.t('optT'))}</span><span class="alcardm">${esc(E.t('optNote'))}</span></div><div class="optgrid">${parts(E).G.cards}</div></article>`)) },
-    { id: 'waste', kind: 'tile', cat: 'save', title: 'cv.w.waste.t', desc: 'cv.w.waste.d', source: 'cv.src.opt', size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV,
+      render: E => caps(E, optInfo(E, `<article class="pwwidget cvopt"${C().kpiAttrs('widget.energy.optimization')}><div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span><span class="alcardm">${esc(E.t('optNote'))}</span></div><div class="optgrid">${parts(E).G.cards}</div></article>`)) },
+    { id: 'waste', setupId: 'waste.totalEnergy', kind: 'tile', cat: 'save', title: 'cv.w.waste.t', desc: 'cv.w.waste.d', source: 'cv.src.opt', size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV,
       when: E => (E.data.energyLanding || {}).wasteTotalKwh != null,
-      render: E => { const d = E.data.energyLanding; return tile(E, up(E, E.t('cv.w.waste.t')), fmt(d.wasteTotalKwh, 0), 'kWh', E.t('cv.w.waste.cap', { n: (d.kpis || []).length })); } },
+      render: E => { const d = E.data.energyLanding; return tile(E, 'waste.totalEnergy', up(E, E.t('cv.w.waste.t')), fmt(d.wasteTotalKwh, 0), 'kWh', E.t('cv.w.waste.cap', { n: (d.kpis || []).length })); } },
     /* money: the executive, the managers and the facility manager alone (CLAUDE.md, Money); the same figure as the Energy landing's waste total in AED */
-    { id: 'wastecost', kind: 'tile', cat: 'save', title: 'cv.w.wastecost.t', desc: 'cv.w.wastecost.d', roles: ['executive', 'manager'], money: true, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV,
+    { id: 'wastecost', setupId: 'waste.totalCost', kind: 'tile', cat: 'save', title: 'cv.w.wastecost.t', desc: 'cv.w.wastecost.d', roles: ['executive', 'manager'], money: true, size: { w: 2, h: 4 }, min: T, max: TMAX, variants: TV,
       source: E => E.t('cv.src.cost', { id: (E.data.basis || {}).tariffId || '' }),
       when: E => money(E) && !!C().tariffBasis(E) && (E.data.energyLanding || {}).wasteTotalKwh != null,
-      render: E => { const d = E.data.energyLanding, tb = C().tariffBasis(E); return tile(E, up(E, E.t('cv.w.wastecost.t')), fmt(d.wasteTotalKwh * tb.rate, 0), 'AED', C().kwhBasis(E, d.wasteTotalKwh, tb)); } }
+      render: E => { const d = E.data.energyLanding, tb = C().tariffBasis(E); return tile(E, 'waste.totalCost', up(E, E.t('cv.w.wastecost.t')), fmt(d.wasteTotalKwh * tb.rate, 0), 'AED', C().kwhBasis(E, d.wasteTotalKwh, tb)); } }
   ];
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
@@ -112,7 +112,8 @@
           <span class="alcardm"> ${esc(E.t('pwSub'))}</span>`,
     actions: E => `<button class="btnG btnSm" data-act="goPage" data-page="power-model" data-sub="power">${esc(E.t('modelView'))}</button>`,
     /* the page's headline, by the frame's own rule (js/shell/frame.js, genericHl: the first three tiles in one sentence) */
-    headline: E => { try{ const tp = document.createElement('template'); tp.innerHTML = '<div><div class="pwhero">' + parts(E).P.tiles.slice(0, 3).join('') + '</div></div>';
+    headline: E => { try{ const tp = document.createElement('template'); tp.innerHTML = C().customizeKpis('<div><div class="pwhero">' + parts(E).P.tiles.slice(0, 3).join('') + '</div></div>');
+      tp.content.querySelectorAll('.pwtile[hidden]').forEach(tile => tile.remove());
       const h = window.EKO_FRAME.genericHl(E, tp.content.firstElementChild); return h ? window.EKO_OPS.headline(E, h.text, h.tone || 'ok') : ''; }catch(e){ return ''; } }
   });
 })();

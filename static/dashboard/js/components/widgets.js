@@ -313,7 +313,10 @@ window.EKO_C = (function(){
       const name = kpiNames?.[id];
       if(name){
         const label = card.querySelector('[data-dashboard-kpi-label], .ovklbl, .optname, .optlbl, .ewrchip, .x14tl, .esgkn');
-        if(label) label.textContent = name;
+        if(label){
+          const suffix = label.dataset.dashboardKpiLabelSuffix;
+          label.textContent = suffix ? name + ' · ' + suffix : name;
+        }
       }
       // A group occupies the existing sibling slots. Untagged tools and charts keep their positions.
       if(!positions.size) continue;
@@ -961,7 +964,7 @@ window.EKO_C = (function(){
     const shareCap = hasNegative ? E.t('pwDbShareMagnitude', { when: dbWhen, v: fmt(magnitude, 1), u: simKw ? 'kW' : 'kWh' })
       : simKw ? E.t('pwDbShareMw', { mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbShareCap', { when: dbWhen, v: dbTot });
     const dbSub = simKw ? E.t('pwDbSubMw', { n: boards.length, mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbSub', { n: boards.length, v: dbTot, when: dbWhen });
-    const chartAttrs = id => partsOnly ? '' : kpiAttrs('widget.power.' + id);
+    const chartAttrs = id => kpiAttrs('widget.power.' + id);
     const share = `<article class="pwwidget"${chartAttrs('share')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwDbShare'))}</span>
         <span class="alcardm">${esc(shareCap)}</span>${window.EKO_A.chrome(E)}</div>

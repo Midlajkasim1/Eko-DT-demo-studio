@@ -110,6 +110,8 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
 
   hist('Hourly_Energy_Consumption_his', ENERGY, 'Energy by hour', 'Energy · kWh or MWh',
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
+  hist('Carbon_Emissions_his', ENERGY, 'Carbon emissions history', 'Energy History · kg CO₂ per hour, or kg CO₂/h',
+    ['carbonemissions'], ['kg', 'kg/h', 'kgCO₂', 'kgCO₂/h']),
   hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
   // Energy Saving: four dedicated FIN points' daily history, summed for the period picked on Energy (data-map.js savingDays).
   // Client-confirmed: never the Energy Waste points (no ENERGY_LOSS words, no fallback to them) and never the month-to-date
@@ -129,7 +131,6 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   ...BOARDS.map(([k, h, name]) => hist(h, GROUP_MARSA, name, 'Power · kWh', [k], ['kWh'])),
   hist('Energy_Deviation_his', GROUP_UNUSED, 'Energy deviation history', '', ['energydeviation'], ['%']),
   hist('Energy_Use_Intensity_his', GROUP_UNUSED, 'Energy use intensity history', '', ['energyuseintensity', 'hvaceui'], ['kWh/m²']),
-  hist('Carbon_Emissions_his', GROUP_UNUSED, 'Carbon emissions history', '', ['carbonemissions'], ['kg']),
   hist('Daily_Energy_Consumption_his', GROUP_UNUSED, 'Energy by day', '', ['dailyenergyconsumption'], ['kWh']),
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]
