@@ -1582,17 +1582,25 @@ window.EKO_C = (function(){
     const hh = h => String(h).padStart(2, '0');
     const groups = [];
     for (let h = 0; h < 24; h++) groups.push({ label: h % 3 ? '' : hh(h), tip: `${dayName(day)} ${hh(h)}:00`, a: day.a ? day.a[h] : null, b: day.b ? day.b[h] : null });
-    const bars = window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), keep: true, dense: true });
+    /* A17: one graph, the reading a solid line and the set point dashed on the same hours; an hour with no reading breaks the line, and a note says so */
+    const line = E.coreUi && window.EKO_CMPUI;
+    const num = v => typeof v === 'number' && isFinite(v) ? v : null;
+    const lineHtml = line ? window.EKO_CMPUI.html({ lang: E.lang, timeZone: 'UTC',
+      comparison: { label: { en: E.ph(cmp.actName || t('apCmpActual')), ar: E.ph(cmp.actName || t('apCmpActual')) }, unit: cmp.unit || '',
+        samples: groups.map((g, h) => ({ at: new Date(day.t + h * 36e5).toISOString(), actual: num(g.a), setpoint: num(g.b) })) } }) : '';
+    const gaps = line ? groups.filter(g => num(g.a) == null).length : 0;
+    const bars = line ? null : window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), keep: true, dense: true });
     const dayAvg = d => d.aAvg != null && isFinite(d.aAvg) ? d.aAvg : d.bAvg;
     const avgs = hist.map(dayAvg).filter(v => v != null && isFinite(v));
     const lo = Math.min.apply(null, avgs), span = (Math.max.apply(null, avgs) - lo) || 1;
     const cells = hist.map((d, k) => `<i data-on="${k === i ? 1 : 0}" style="height:${dayAvg(d) == null || !isFinite(dayAvg(d)) ? 0 : (25 + (dayAvg(d) - lo) / span * 75).toFixed(1)}%"></i>`).join('');
     const step = (v, dis, lbl, ic) => `<button class="iconbtn icon26" data-act="apHistStep" data-v="${v}" aria-label="${esc(lbl)}"${dis ? ' disabled' : ''}>${icon(ic, 14)}</button>`;
-    const cap = `${esc(E.ph(cmp.actName || t('apCmpActual')))} · ${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`;
+    const cap = line ? `${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}` : `${esc(E.ph(cmp.actName || t('apCmpActual')))} · ${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`;
     return `<p class="tCap">${cap}</p>
       <div class="aphhead">${step(-1, i === 0, t('apHistPrev'), 'chevL')}<span class="aphday">${esc(dayName(day))}</span>${step(1, i === n - 1, t('apHistNext'), 'chevR')}</div>
-      <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
-      <div class="apcmpchart">${bars.html}</div>
+      ${line ? lineHtml + (gaps ? `<p class="tCap">${esc(t('apCmpMiss', { n: gaps }))}</p>` : '')
+        : `<div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
+      <div class="apcmpchart">${bars.html}</div>`}
       <div class="aphnav" role="slider" tabindex="0" data-id="${esc(r.id)}" data-n="${n}" aria-label="${esc(t('apHistNav'))}" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${i}" aria-valuetext="${esc(dayName(day))}">${cells}<span class="aphwin" style="left:${(i / n * 100).toFixed(3)}%;width:${(100 / n).toFixed(3)}%"></span></div>
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
   }
