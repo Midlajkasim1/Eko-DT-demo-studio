@@ -1247,7 +1247,7 @@ window.EKO_BRIEF = (function(){
     if(!app.medicalLiveUi || !U || !C || !app.data.alarmFeedAt) return '';
     const alarms = app.visAlarms().filter(a => !C.alarmReturned(a)).map(a => C.medicalAlarm(app, a));
     const assets = Object.fromEntries((app.data.assets || []).map(r => [r.id, C.medicalAsset(r)]));
-    return `<div class="br14nn">${U.notNormal({ alarms, assets, lang: app.lang })}</div>`;
+    return `<div class="br14nn">${U.notNormal({ alarms, assets, lang: app.lang, now: app.nowMs() })}</div>`;
   }
   const SRC14 = ['fin', 'access', 'cmms', 'ho', 'shift', 'fc'];
   /* scroll the timeline inside its own box to a range: the last 24 h to the top, the shift to its start, Now and the next hours to Now */

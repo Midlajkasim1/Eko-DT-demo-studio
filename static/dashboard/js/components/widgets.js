@@ -605,7 +605,7 @@ window.EKO_C = (function(){
       const U = window.EKO_OVUI;
       const list = E.visAlarms().filter(a => !alarmReturned(a)).map(a => medicalAlarm(E, a));
       const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
-      const opts = { assets, lang: E.lang };
+      const opts = { assets, lang: E.lang, now: E.nowMs() };
       const content = E.data.alarmFeedAt
         ? U.notNormal({ ...opts, alarms: list, widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
           + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') })
@@ -618,7 +618,7 @@ window.EKO_C = (function(){
       const toNew = a => ({ ...medicalAlarm(E, a), fam: a.fam });
       const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
       const systems = (E.data.families || []).map(f => ({ id: f.id, fams: [f.id], en: f.en, ar: f.ar || f.en }));
-      const opts = { assets, lang: E.lang };
+      const opts = { assets, lang: E.lang, now: E.nowMs() };
       const content = U.notNormal({ ...opts, alarms: E.visAlarms().map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
         + U.bySystem({ ...opts, systems, alarms: alarms.map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') });
       return modShell(E, (U.WORDS[E.lang] || U.WORDS.en).title, '', mkEye(E), content, 'alarms', true);

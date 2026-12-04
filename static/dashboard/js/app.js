@@ -1548,6 +1548,8 @@
     if (!alarm) return;
     const patch = { born: 'pop', mkPop: alarm.id, mkPopN: count };
     if (!E.coreUi) { selectEquipment(alarm.asset, patch); return; }
+    /* with the details panel open the marker switches the panel, never a popup over it */
+    if (E.state.assetSel) { focusEquipment(alarm.asset, alarm); return; }
     if (E.state.mkPop === alarm.id) {
       E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
     } else {
@@ -2159,6 +2161,7 @@
        model, camera flies to it) and opens its popup; a second tap deselects
        and goes home. */
     mkAsset(el){ const id = el.dataset.asset; if(!id) return;
+      if (E.coreUi && E.state.assetSel) { focusEquipment(id, null); return; }
       selectEquipment(id, { born:'pop', mkPop: 'asset:' + id, mkPopN: 0 }); },
     mkToggle(){ setAlarmMarkers(!E.state.markersOn); },
     /* the point labels on the selected equipment's 3D graphic (hvacLabels.ts reads EKO.state.eqLabelsOn): labels only, never the model */
