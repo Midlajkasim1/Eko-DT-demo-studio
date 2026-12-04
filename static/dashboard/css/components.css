@@ -18417,5 +18417,3 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .br14loc.br14locl:hover{background:var(--b14rowHi);border-color:var(--ai-accent)}
 .dashboard-native-container .br14loc.br14locl svg{width:15px;height:15px;flex:none}
 @media (max-width:1023.98px){.dashboard-native-container .br14loc .br14locw{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dashboard-native-container .br14loc.br14locl{padding:4px 6px}}
-.dashboard-native-container .br14nn{margin-block-end:10px}
-.dashboard-native-container .br14nn .ekNN .ovtitle{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--b14fg2)}
