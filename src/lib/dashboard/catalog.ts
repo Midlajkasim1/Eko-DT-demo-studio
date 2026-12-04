@@ -21,6 +21,8 @@ interface DashboardModule {
 
 export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'overview', label: 'Overview', tier: 'core', subpages: [] },
+  { id: 'alarm-center', label: 'Alarm Center', tier: 'add-on',
+    availability: 'One list of every alarm for the project. Off by default; not part of the Medical preset.', subpages: [] },
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
     availability: 'Appears in the sidebar in Medical Demo for the Executive and Facility Manager roles.', subpages: [] },
   { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
