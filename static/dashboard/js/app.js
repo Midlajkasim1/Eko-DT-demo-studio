@@ -1926,6 +1926,19 @@
       E.set({ born:'asset', dlg:null, assetSel: el.dataset.asset,
         apTab: E.medicalLiveUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null });
     },
+    mkDetails(el){
+      const alarm = E.alarm(el.dataset.alarm);
+      if (!alarm || E.state.mkPop !== alarm.id || E.state.signedOut) return;
+      const pageId = E.state.pageId;
+      if (E.medicalLiveUi) window.EKO_POPUI?.close(true);
+      E.set({ born: 'asset', dlg: null, assetSel: alarm.asset, apTab: 'alarms', apAlarmId: alarm.id,
+        mkPop: null, mkPopN: 0, paint: alarm.asset });
+      requestAnimationFrame(() => {
+        if (window.EKO !== E || E.state.pageId !== pageId || E.state.assetSel !== alarm.asset ||
+            E.state.apAlarmId !== alarm.id || !document.getElementById('vpmain')) return;
+        E.engine.flyTo(alarm.asset, { besidePanel: true, bimId: alarm.bimId });
+      });
+    },
     fltSys(el){ const s = E.state.alarmF.sys, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
     tgTgl(el){ const g = el.dataset.g;
@@ -2325,6 +2338,7 @@
         return;
       }
       if (action?.type === 'open-equipment') {
+        if (d.fromPopup) { ACTS.mkDetails({ dataset: { alarm: d.alarmId } }); return; }
         const alarm = E.alarm(d.alarmId);
         if (alarm?.asset === action.equipmentId || E.data.assets.some(r => r.id === action.equipmentId)) {
           ACTS.alertGo({ dataset: { asset: action.equipmentId, alarm: alarm?.id } });

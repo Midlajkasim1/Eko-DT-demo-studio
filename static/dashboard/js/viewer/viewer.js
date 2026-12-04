@@ -117,7 +117,8 @@ window.EKO_V = (function(){
       out += assetMarker(E, s, g);
       pts.push({ key: 'as:' + s.id });
     });
-    return `<div class="mklayer"${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
+    const focused = E.state.assetSel && E.state.assetSel === E.state.paint;
+    return `<div class="mklayer"${focused ? ' data-asset-focus="1"' : ''}${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
   }
   const marker = (E, a, where) =>
     `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-ack="${a.ack ? 1 : 0}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
@@ -248,7 +249,11 @@ window.EKO_V = (function(){
     }
     const anchor = { x: hostRect.left + p.x, y: hostRect.top + p.y };
     const asset = E.data.assets.find(r => r.id === record.asset) || { id: record.asset, bimId: record.bimId };
-    const html = ui.html({ asset: C().medicalAsset(asset), alarm: C().medicalAlarm(E, record), lang: E.lang, canRaise: false });
+    const { zone, zoneAr } = asset;
+    const detail = C().medicalAsset(asset);
+    const place = [...new Set(E.lang === 'ar' ? [zoneAr || zone, detail.levelAr || detail.level] : [zone, detail.level])].filter(Boolean).join(' · ');
+    const html = ui.html({ asset: detail, alarm: C().medicalAlarm(E, record), place, lang: E.lang,
+      now: E.nowMs(), person: who => E.person(who), canRaise: false });
     if (current?.assetId !== asset.id) {
       ui.close(true);
       ui.open({ assetId: asset.id, anchor, html });
@@ -291,7 +296,7 @@ window.EKO_V = (function(){
       ${a.impactAedMo ? `<span class="mkimpact tMonoS cWarn">${esc(t('mkImpact', { v: C().fmt(a.impactAedMo) }))}</span>` : ''}
       ${n > 1 ? `<span class="tCap">${esc(t('mkCluNote', { n }))}</span>` : ''}
       <div class="row gap6 mkacts">
-        <button class="btnP btnSm" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms">${esc(t('details'))}</button>
+        <button class="btnP btnSm" data-act="mkDetails" data-alarm="${esc(a.id)}">${esc(t('details'))}</button>
         ${woDone || (E.state.woPhase||{})[a.asset]
           ? C().woBtn(E, a.asset)
           : `<button class="btnG btnSm" data-act="cwo" data-asset="${esc(a.asset)}">${esc(t('cwo'))}</button>`}

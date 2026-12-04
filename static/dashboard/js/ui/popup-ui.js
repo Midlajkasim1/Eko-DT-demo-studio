@@ -29,17 +29,18 @@
   /* ---- content (pure) ---- */
   function html(o) {
     var lang = o.lang || 'en', a = o.asset || {}, al = o.alarm || {}, U = ui();
-    var place = lang === 'ar' ? (a.levelAr || a.level) : a.level, what = lang === 'ar' ? (al.plainAr || al.plainEn) : al.plainEn;
+    var place = o.place || (lang === 'ar' ? (a.levelAr || a.level) : a.level), what = lang === 'ar' ? (al.plainAr || al.plainEn) : al.plainEn;
     var note = U.pointNote(a, { lang: lang, demo: o.demo });
     var wo = al.wo && al.wo.id && !/^(done|completed|closed)$/i.test(al.wo.status || '');
     return '<div class="ekPopTop">' + U.chip(al, lang) + ' <span class="ekPri ekSrc">' + esc(U.sourceWord(al, o.site, lang)) + '</span>' +
         '<button type="button" class="iconbtn icon26 ekPopX" data-ekpop-close title="' + esc(w(lang, 'close')) + '" aria-label="' + esc(w(lang, 'close')) + '">' +
         '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>' +
-      '<div class="ekPopT">' + U.displayName(a, lang) + '</div>' +
+      '<div class="ekPopT" id="ekPopTitle">' + U.displayName(a, lang) + '</div>' +
       (note ? '<div class="ekPopSub">' + esc(note) + '</div>' : '') +
-      (what || place ? '<div class="ekPopSub">' + [what, place].filter(Boolean).map(esc).join(' · ') + '</div>' : '') +
-      '<div class="ekPopState">' + esc(U.stateLine(al, { lang: lang, now: o.now, person: o.person })) + '</div>' +
-      '<div class="ekPopActs"><button type="button" class="btnG" data-ekact="card.open" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'details')) + '</button>' +
+      (what ? '<div class="ekPopWhat">' + esc(what) + '</div>' : '') +
+      (place ? '<div class="ekPopSub">' + esc(place) + '</div>' : '') +
+      '<div class="ekPopState">' + esc(U.stateLine(al, { lang: lang, now: o.now, person: o.person, statusOnly: true })) + '</div>' +
+      '<div class="ekPopActs"><button type="button" class="btnP btnSm" data-ekact="card.open" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'details')) + '</button>' +
         (wo ? '<button type="button" class="ekPri ekWoChip" data-ekact="wo.view" data-asset="' + esc(a.id) + '" data-v="' + esc(al.wo.id) + '">' + esc(al.wo.id + (al.wo.status ? ' · ' + al.wo.status : '')) + '</button>'
             : o.canRaise === false ? '' : '<button type="button" class="btnG" data-ekact="wo.raise" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'cwo')) + '</button>') + '</div>';
   }
@@ -109,6 +110,7 @@
     close();
     var doc = root.document, el = doc.createElement('div'), sheet = phone();
     el.className = 'ekPop' + (sheet ? ' ekPopSheet' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('data-asset', o.assetId || '');
+    el.setAttribute('aria-labelledby', 'ekPopTitle');
     el.innerHTML = o.html;
     var line = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     line.setAttribute('class', 'ekLead'); line.setAttribute('aria-hidden', 'true');
@@ -116,7 +118,7 @@
     var h = host(); h.appendChild(line); h.appendChild(el);
     cur = { el: el, line: line, assetId: o.assetId, anchor: o.anchor, off: null, opts: o, sheet: sheet, moving: false };
     layout();
-    var x = el.querySelector('[data-ekpop-close]'); if (x) x.focus();
+    var x = el.querySelector('[data-ekpop-close]'); if (x) x.focus({ preventScroll: true });
     return el;
   }
   function close(silent) {
@@ -127,9 +129,12 @@
   }
   function update(html) {
     if (!cur || cur.opts.html === html) return;
+    var buttons = Array.from(cur.el.querySelectorAll('button'));
+    var focused = buttons.indexOf(root.document.activeElement);
     cur.opts.html = html;
     cur.el.innerHTML = html;
     layout();
+    if (focused !== -1) cur.el.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
   /* B calls this after the camera moved: the marker's new screen point, or null when it left the view (that closes the popup) */
   function moveAnchor(pt) { if (!cur) return; if (!pt) { close(); return; } cur.anchor = pt; layout(); }
@@ -151,6 +156,7 @@
       if (e.target.closest('[data-ekpop-close]')) { close(); return; }
       var b = e.target.closest('[data-ekact]'); if (!b) return;
       var d = { action: b.getAttribute('data-ekact'), assetId: b.getAttribute('data-asset') };
+      if (d.action === 'card.open') d.fromPopup = true;
       if (b.getAttribute('data-alarm')) d.alarmId = b.getAttribute('data-alarm');
       if (b.getAttribute('data-v')) d.value = b.getAttribute('data-v');
       send(d);
