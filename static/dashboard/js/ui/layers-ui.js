@@ -54,7 +54,7 @@
     var lang = o.lang || 'en', t = o.t || function (k) { return k; }, groups = o.groups || [], presets = o.presets || [];
     var isDef = !o.selection || o.selection.mode === 'default';
     var rows = groups.map(function (g) {
-      var name = t(g.labelKey) || g.id, holds = (HOLDS[lang] || HOLDS.en)[g.id] || '', on = !!g.visible;
+      var name = t(g.labelKey) || g.id, holds = '' /* A16: the discipline names only, no descriptions */, on = !!g.visible;
       return '<button type="button" class="ekLayRow" role="menuitemcheckbox" aria-checked="' + on + '" data-on="' + on + '" data-eklay="layer.set" data-v="' + esc(g.id) + '"' +
         ' data-q="' + esc((name + ' ' + holds).toLowerCase()) + '" aria-label="' + esc(name + (holds ? ', ' + holds : '') + ': ' + w(lang, on ? 'on' : 'off')) + '">' +
         '<span class="ekLayNm"><span class="ekLayN">' + esc(name) + '</span>' + (holds ? '<span class="ekLayD">' + esc(holds) + '</span>' : '') + '</span>' +

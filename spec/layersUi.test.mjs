@@ -14,8 +14,8 @@ const PROPS = { groups: [{ id: 'arch', labelKey: 'layArch', visible: true }, { i
 test('a switch per layer with On or Off in words, its label from the dashboard words, what it holds where the reference says so', () => {
   const h = LAY.html(PROPS)
   const rows = [...h.matchAll(/class="ekLayRow"[^>]*data-on="(\w+)" data-eklay="layer.set" data-v="(\w+)"[^]*?class="ekLayN">([^<]+)<\/span>(?:<span class="ekLayD">([^<]+))?[^]*?class="ekLaySt"[^>]*>([^<]+)/g)].map(m => m.slice(1))
-  assert.deepEqual(rows, [['true', 'arch', 'Architecture', 'Walls, floors, doors and glass', 'On'], ['false', 'mech', 'Mechanical', 'Ducts and HVAC runs', 'Off'], ['true', 'plumb', 'Plumbing', undefined, 'On']])
-  assert.match(h, /aria-label="Mechanical, Ducts and HVAC runs: Off"/)
+  assert.deepEqual(rows, [['true', 'arch', 'Architecture', undefined, 'On'], ['false', 'mech', 'Mechanical', undefined, 'Off'], ['true', 'plumb', 'Plumbing', undefined, 'On']])
+  assert.match(h, /aria-label="Mechanical: Off"/)
   assert.match(LAY.html({ groups: [] }), /No layers in this model/)
 })
 
@@ -41,7 +41,7 @@ test('a set name: trimmed and capped at 32; an empty name or the built-in name r
 
 test('Arabic: the panel words and what a layer holds; a name is escaped', () => {
   const h = LAY.html({ ...PROPS, lang: 'ar', presets: [{ id: 'x', name: '<b>' }] })
-  assert.match(h, /الطبقات.*ابحث في الطبقات/s); assert.match(h, /الجدران والأرضيات والأبواب والزجاج/); assert.match(h, /حفظ باسم\.\.\./)
+  assert.match(h, /الطبقات.*ابحث في الطبقات/s); assert.doesNotMatch(h, /الجدران والأرضيات والأبواب والزجاج/, 'no layer descriptions (A16)'); assert.match(h, /حفظ باسم\.\.\./)
   assert.match(h, /&lt;b&gt;/); assert.doesNotMatch(h, /<b>/)
 })
 
