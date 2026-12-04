@@ -796,7 +796,7 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
   /* with the old LIVE / HISTORY timeline the toolbar rests 116 px up (above its two rows); 60 px more */
   .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain[data-tl="1"] #vbottom { bottom: 176px; }
   .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .scrubbar { bottom: 72px; }
-  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .heatbar { bottom: 140px; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .heatbar { bottom: 72px; }   /* with the scrubbar: above the Studio toolbar; the model's toolbar is lifted above it (viewer.js liftBar) */
   /* the summary column keeps clear of the raised bars: it ends 60 px higher than it would, whatever its own bottom is */
   .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain > #ovp:not([data-min="1"]) { margin-block-end: 60px; }
 }

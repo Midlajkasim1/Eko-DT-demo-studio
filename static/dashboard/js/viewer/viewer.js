@@ -591,13 +591,10 @@ window.EKO_V = (function(){
       + (config && config.markToggle ? `<button class="seg" data-act="secMarksShow" data-on="${marks}" aria-pressed="${marks}">${C().esc(t('e3d.marks'))}</button>` : '')
       + `</div>`;
   }
-  /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
+  /* Heat Map has its own history bar. The Energy strip follows Dashboard Setup visibility. */
   function timelineWanted(E, config){
-    /* client, 3 Dec (Core): every project, the LIVE / HISTORY strip on Energy and Spaces (the Heat map is in Spaces) and hidden elsewhere */
-    if(!config.timeline) return false;
-    const mod = E.state && E.state.module;
-    if(mod === 'energy') return !window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes('energy.history');
-    return mod === 'spaces';
+    return !!config.timeline && E.state?.module === 'energy' &&
+      !window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes('energy.history');
   }
 
   /* Viewer surface. summaryHtml (the #ovp overlay) renders INSIDE vpmain,
@@ -682,9 +679,9 @@ window.EKO_V = (function(){
      and wherever the host puts it (the Studio lifts both above its own toolbar): 12 px above the strip's top, measured */
   let liftObs = null;
   function liftBar(){
-    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
     if(!bar) return;
-    if(!strip || vp.dataset.tl !== '1'){ bar.style.removeProperty('bottom'); return; }
+    if(!strip || (strip.classList.contains('scrubbar') && vp.dataset.tl !== '1')){ bar.style.removeProperty('bottom'); return; }
     const gap = vp.getBoundingClientRect().bottom - strip.getBoundingClientRect().top + 12;
     if(gap > 12) bar.style.setProperty('bottom', Math.round(gap) + 'px', 'important');
   }
@@ -693,7 +690,7 @@ window.EKO_V = (function(){
     if(typeof ResizeObserver === 'undefined') return;
     if(liftObs) liftObs.disconnect();
     liftObs = new ResizeObserver(() => liftBar());
-    const vp = document.getElementById('vpmain'), strip = vp && vp.querySelector(':scope > .scrubbar');
+    const vp = document.getElementById('vpmain'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
     if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
   }
 

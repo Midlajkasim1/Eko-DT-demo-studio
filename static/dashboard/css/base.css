@@ -520,3 +520,32 @@
 .dashboard-native-container #ekoinfo[hidden]{ display:none }
 .dashboard-native-container #ekoinfo p{ margin:0 }
 .dashboard-native-container #ekoinfo p + p{ margin-block-start:5px }
+/* the Heat map bar's measure menu: first in the bar, its unit beside the name (the reference's K37g parameter menu) */
+.dashboard-native-container .heatbar .hmpar{ flex:none }
+.dashboard-native-container .heatbar .hmpar .tlmenu{ inset-inline-start:0; inset-inline-end:auto }
+/* the Heat map's bar, the reference's K37g design (client, 3 Dec): one row (collapse, measure, range, play, the curve, the time, LIVE) and a
+   caption row (legend, band, curve, ticks); it sits at the model's lower edge with the model's toolbar above it */
+.dashboard-native-container .heatbar.hmk{ bottom:12px; height:auto; min-height:0; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:6px; padding:8px 12px }
+.dashboard-native-container .heatbar.hmk[data-min="1"]{ flex-direction:row; align-items:center; flex-wrap:wrap; gap:10px }
+.dashboard-native-container .hmk .hmrow{ display:flex; align-items:center; gap:8px; min-width:0 }
+.dashboard-native-container .hmk .hmrow > *{ flex:none }
+.dashboard-native-container .hmk .hmrow > .hmcurve{ flex:1 1 160px; min-width:90px }
+.dashboard-native-container .hmk .ekTime{ flex:none }
+.dashboard-native-container .hmk .hmcap{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:var(--txCapSz); color:var(--t2); min-width:0 }
+.dashboard-native-container .hmk .hmminbtn, .dashboard-native-container .hmk .hmplaybtn{ width:28px; height:28px; display:inline-grid; place-items:center; border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1); cursor:pointer }
+.dashboard-native-container .hmk .hmplaybtn[data-on="true"]{ color:var(--acc) }
+.dashboard-native-container .hmcurve{ position:relative; height:44px; display:block }
+.dashboard-native-container .hmcurve svg{ position:absolute; inset:0 0 auto 0; width:100%; height:22px; overflow:visible }
+.dashboard-native-container .hmcurve .hmline{ position:absolute; inset-inline:0; top:25px; height:2px; border-radius:1px; background:var(--bd2) }
+.dashboard-native-container .hmcurve .hmfill{ position:absolute; inset-inline-start:0; top:25px; height:2px; border-radius:1px; background:var(--acc) }
+.dashboard-native-container .hmcurve .hmdot{ position:absolute; top:21px; width:10px; height:10px; margin-inline-start:-5px; border-radius:50%; background:var(--acc); border:2px solid var(--s1) }
+.dashboard-native-container .hmcurve .hmtick{ position:absolute; top:4px; width:2px; height:16px; margin-inline-start:-1px; background:var(--t1); opacity:.8 }
+.dashboard-native-container .hmcurve .hmaxis{ position:absolute; inset-inline:0; top:30px; height:14px }
+.dashboard-native-container .hmcurve .hmaxis i{ position:absolute; transform:translateX(-50%); font-style:normal; font:500 11px/1 var(--fM, monospace); color:var(--t3); white-space:nowrap }
+.dashboard-native-container .hmcurve input[type="range"]{ position:absolute; inset:0 0 14px 0; width:100%; height:30px; margin:0; opacity:0; cursor:pointer }
+.dashboard-native-container .hmk .hmnow{ min-width:44px; text-align:end; color:var(--t2); border-bottom:1px dotted var(--t3) }
+.dashboard-native-container .hmk .hmlivebtn{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.dashboard-native-container .hmk .hmlivebtn .livedot{ width:7px; height:7px; border-radius:50%; background:var(--acc) }
+.dashboard-native-container .hmk .hmlivebtn[data-stale="1"]{ color:var(--t2) }
+.dashboard-native-container .hmk .hmlivebtn[data-stale="1"] .livedot{ background:var(--t3) }
+@media (max-width:1023px){ .dashboard-native-container .hmk .hmrow{ flex-wrap:wrap } .dashboard-native-container .hmk .hmrow > .hmcurve{ order:9; flex-basis:100% } }
