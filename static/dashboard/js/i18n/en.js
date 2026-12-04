@@ -33,6 +33,7 @@ window.EKO_I18N.en = {
   "modAssets": "Assets",
   "modSpaces": "Spaces",
   "modEsg": "ESG",
+  "modAlarmCenter": "Alarm Center",
   "modMaintenance": "Maintenance",
   "modSecurity": "Security",
 

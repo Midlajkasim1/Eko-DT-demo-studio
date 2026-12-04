@@ -24,7 +24,7 @@ window.EKO_LAYOUTS.panels = {
       "min": 320, "max": 560, "def": 380, "compactBelow": 340, "collapse": "panMin", "lsKey": "eko-pan",
       /* A03 (Ref 1.0 WP-BASE-02C), read only with the new UI switch: 340 at the laptop density; the Wide button just before the panel's
          collapse or close control; the range is then the 65 % rule in splitters.js (maxEnd), not max */
-      "defCompact": 340, "wideAt": "#modhdr .modtools .ovcollapse, .aphead [data-act=\"closeAsset\"]" },
+      "defCompact": 340, "defType": { "alarm-center": 440 }, "wideAt": "#modhdr .modtools .ovcollapse, .aphead [data-act=\"closeAsset\"]" },
     { "id": "regviewer", "labelKey": "spViewer", "varName": "--spReg", "enabled": true,
       "target": ".regmodelwrap", "side": "start",
       "min": 360, "max": 900, "def": 430, "compactBelow": 0,   "collapse": "regMin", "lsKey": "eko-reg",

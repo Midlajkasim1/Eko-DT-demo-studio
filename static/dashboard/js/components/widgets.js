@@ -596,6 +596,22 @@ window.EKO_C = (function(){
     });
   }
 
+  /* WP-CORE-07A/B/C: the Alarm Center (js/ui/alarmcenter-ui.js), the project's alarms in one list */
+  function alarmCenterAlarms(E){
+    return E.data.alarms.map(a => ({ ...medicalAlarm(E, a), fam: a.fam, cond: a.cond,
+      normal: alarmReturned(a) ? (a.normalAt || a.returnedAt || true) : undefined, normalAt: a.normalAt || a.returnedAt,
+      shelved: alarmShelved(a) ? (a.shelved || { until: null }) : undefined, wo: a.wo }));
+  }
+  function alarmCenterPanel(E){
+    const U = window.EKO_ACUI;
+    if(!U || !window.EKO_ALUI) return modShell(E, E.t('modAlarmCenter'), '', '', '', 'alarms');
+    const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+    const content = !E.data.alarmFeedAt && E.medicalLiveUi
+      ? `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`
+      : U.html({ alarms: alarmCenterAlarms(E), assets, lang: E.lang, now: E.nowMs ? E.nowMs() : Date.now() });
+    return modShell(E, E.t('modAlarmCenter'), '', mkEye(E), content, 'alarms');
+  }
+
   /* Overview module panel: ALARMS card + ALARMS BY SYSTEM card. */
   function alarmModPanel(E){
     const { active: alarms } = alarmTotals(E.data.alarms);
@@ -2275,6 +2291,6 @@ window.EKO_C = (function(){
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
   return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
-           execSummary, energySummary, alarmModPanel, energyModPanel, alarmTotals, alarmReturned, alarmShelved,
+           execSummary, energySummary, alarmModPanel, alarmCenterPanel, alarmCenterAlarms, energyModPanel, alarmTotals, alarmReturned, alarmShelved,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

@@ -20,6 +20,7 @@ window.EKO_P = (function(){
     powerMv:          () => '',   /* D96: rendered by powerPage inside its scroll area */
     consModelPanel:   E => C().consModelPanel(E),
     notifPage:        E => window.EKO_NF.page(E),
+    alarmCenterPanel: E => C().alarmCenterPanel(E),   /* WP-CORE-07: the Alarm Center add-on */
     registerTable:    (E,w) => window.EKO_DG.render(E, window.EKO_DG.specs.assets),   /* D100: the shared data grid */
     utilitiesSummary: E => C().utilitiesSummary(E),
     utilitiesPanel:   E => C().utilitiesPanel(E),

@@ -9,6 +9,8 @@ window.EKO_LAYOUTS.nav = {
   "schemaVersion": 1,
   "modules": [
     { "id": "overview",  "label": "modOverview",  "icon": "home",   "pageId": "marsa-overview", "mobile": "mobOverview" },
+    /* WP-CORE-07A: the Alarm Center, an add-on: in the menu only where the project's Dashboard Setup lists it; its count is the top bar's */
+    { "id": "alarmcenter", "label": "modAlarmCenter", "icon": "warn", "pageId": "alarm-center", "addon": true, "count": "alarms" },
     /* E15: the executive summary (js/personas.js), for the roles that see money on a site run by the simulation engine (app.js navVisible) */
     { "id": "exec",      "label": "modExec",      "icon": "gauge",  "pageId": "exec" },
     { "id": "systems",   "label": "modSystems",   "icon": "grid",   "pageId": "systems",

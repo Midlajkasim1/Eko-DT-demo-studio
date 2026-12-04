@@ -37,7 +37,8 @@ window.EKO_SPLIT = (function(){
   const v2 = () => ROOT().getAttribute('data-ui') === 'v2';
   const COMPACT = '(min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px)';
   const compact = () => { try{ return matchMedia(COMPACT).matches; }catch(e){ return false; } };
-  const defOf = s => (v2() && s.defCompact && compact()) ? s.defCompact : s.def;
+  /* a page type with its own default (the Alarm Center: 440 at 1422 wide, WP-CORE-07A); ptype is read when called */
+  const defOf = s => (v2() && s.defType && s.defType[ptype()]) || ((v2() && s.defCompact && compact()) ? s.defCompact : s.def);
   const capOf = s => Math.round(defOf(s) * 1.4);
   const ptype = () => { const r = route(); return (E.overviewId && r === E.overviewId()) ? 'overview' : r; };
   const WD = { en: { wide: 'Wide', wideOn: 'Make the panel wide', wideOff: 'Back to the standard width' },

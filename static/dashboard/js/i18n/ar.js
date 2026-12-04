@@ -31,6 +31,7 @@ window.EKO_I18N.ar = {
   "modAssets": "الأصول",
   "modSpaces": "المساحات",
   "modEsg": "الاستدامة",
+  "modAlarmCenter": "مركز الإنذارات",
   "modMaintenance": "الصيانة",
   "modSecurity": "الأمن",
 

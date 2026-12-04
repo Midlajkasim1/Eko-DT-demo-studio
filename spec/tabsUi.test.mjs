@@ -33,11 +33,11 @@ test('Alarm tab, life safety: no written steps, two rows "To be provided by the 
 test('Alarm tab: causes folded with a count, ruled out greyed with its value; readings in the number font; technical detail', () => {
   const h = T.alarmTab({ alarms: [{ id: '1', sev: 'high' }], guide: { steps: ['a'], causes: [{ text: 'Valve stuck', verdict: 'possible' }, { text: 'Chilled water warm', verdict: 'ruledOut', value: '6.8 °C' }] },
     readings: [{ label: 'Room temperature', value: 25.2, unit: '°C' }, { label: 'Supply air', value: null }], tech: { code: 'FCU-3768537', points: ['L2_FCU01_RAT'] } })
-  assert.match(h, /<details class="ekFold ekSec"><summary class="apsec">Possible causes and checks <span class="ekCount">2<\/span>/)
-  assert.match(h, /<div class="ekCause" data-out="1"><span>Chilled water warm<\/span><span class="ekPri">Ruled out · 6.8 °C<\/span>/)
-  assert.match(h, /Room temperature<\/span><span class="ekRowV"><span class="tMono">25.2 °C/)
+  assert.match(h, /<details class="ekFold ekSec[^"]*"[^>]*><summary class="apsec">Possible causes and checks <span class="ekCount">2<\/span>/)
+  assert.match(h, /<li class="ekCause" data-verdict="ruledOut"><span>Chilled water warm<\/span><span class="ekPri">Ruled out<\/span><span class="ekCauseValue">6.8 °C<\/span>/)
+  assert.match(h, /Room temperature<\/span><span class="ekRowV"><bdi class="tMono" dir="ltr">25.2 °C/)
   assert.match(h, /Supply air<\/span><span class="ekRowV"><span class="ekMiss">Not recorded/, 'a missing reading is not invented')
-  assert.match(h, /Show technical detail<\/summary><div class="tMono">FCU-3768537<br>L2_FCU01_RAT/)
+  assert.match(h, /Show technical detail<\/span><span class="ekTechHide">Hide technical detail<\/span><\/summary><div class="tMono">FCU-3768537<br>L2_FCU01_RAT/)
 })
 
 const ACT = { open: [{ id: 'WO-5127', type: 'cm', state: 'Assigned', raised: '2026-11-05' }], nextPm: { task: 'Filter change', due: '2026-11-20', src: 'interval' },

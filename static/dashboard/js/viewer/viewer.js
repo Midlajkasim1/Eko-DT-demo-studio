@@ -685,13 +685,29 @@ window.EKO_V = (function(){
     const gap = vp.getBoundingClientRect().bottom - strip.getBoundingClientRect().top + 12;
     if(gap > 12) bar.style.setProperty('bottom', Math.round(gap) + 'px', 'important');
   }
-  function watchLift(){
+  /* The strip is drawn again on every render (selecting something redraws the Heat map bar), so the ResizeObserver is pointed at the
+     strip that is on screen now, and a DOM change re-measures once a frame: the toolbar never falls back on top of the bar. */
+  let liftMut = null, liftStrip = null, liftRaf = 0;
+  const stripOf = vp => vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
+  function relift(){
+    const vp = document.getElementById('vpmain'), strip = stripOf(vp);
+    if(liftObs && (vp !== liftObs._vp || strip !== liftStrip)){
+      liftObs.disconnect(); liftObs._vp = vp; liftStrip = strip;
+      if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
+    }
     liftBar();
-    if(typeof ResizeObserver === 'undefined') return;
-    if(liftObs) liftObs.disconnect();
-    liftObs = new ResizeObserver(() => liftBar());
-    const vp = document.getElementById('vpmain'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
-    if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
+  }
+  function watchLift(){
+    if(typeof ResizeObserver === 'undefined'){ liftBar(); return; }
+    if(!liftObs) liftObs = new ResizeObserver(() => liftBar());
+    liftStrip = null; liftObs._vp = null;
+    relift();
+    if(liftMut) liftMut.disconnect();
+    const vp = document.getElementById('vpmain');
+    if(vp && typeof MutationObserver !== 'undefined'){
+      liftMut = new MutationObserver(() => { if(!liftRaf) liftRaf = requestAnimationFrame(() => { liftRaf = 0; relift(); }); });
+      liftMut.observe(vp, { childList: true, subtree: true });
+    }
   }
 
   return { viewer, dock, timeline, tlWin, markers, position, schedulePosition, mountEngine };

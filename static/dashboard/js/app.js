@@ -748,7 +748,9 @@
   };
 
   /* E15: a module the nav shows: not hidden; the partner sees Energy and ESG only; the Executive summary for a money role on a site run by the simulation engine */
-  const navVisible = m => !m.hidden && (!m.tool || !!configuredDashboard()) && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
+  /* an add-on module (nav.js "addon") is in the menu only where the project's Dashboard Setup lists it */
+  const addonOn = m => !m.addon || !!(configuredDashboard()?.modules || []).includes(m.id);
+  const navVisible = m => !m.hidden && addonOn(m) && (!m.tool || !!configuredDashboard()) && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
 
   let routeStyle;
   function updateRouteShortcuts(){
@@ -859,6 +861,7 @@
           data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
           <span class="nvib"></span><span class="nvic">${icon(m.icon,17)}</span>
           <span class="nlbl">${esc(E.navName(m.id))}</span>
+          ${m.count === 'alarms' && window.EKO_ACUI ? `<span class="nbadge tMono" data-tip="${esc(E.t('alarmsN', { n: window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E)) }))}">${window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E))}</span>` : ''}
           <span class="nlock tipU" data-tip="${esc(E.t('lockedTip'))}">${icon('lock',13)}</span>
           ${hasSubs && !m.locked ? `<span class="nchevb" data-act="navExp" data-mod="${m.id}"><span class="nchevc"><span class="nchev dirx" data-open="${open}">${icon('chevR',12)}</span></span></span>` : ''}
         </button>${subs}</div>`;
