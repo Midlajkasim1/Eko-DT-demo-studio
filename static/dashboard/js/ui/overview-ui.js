@@ -41,6 +41,13 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   function hhmm(ms) { var d = new Date(ms); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  // today: the time alone; an earlier day: "2 Dec 13:24"
+  function when(ms, lang, now) {
+    var d = new Date(ms); if (isNaN(d)) return '';
+    if (d.toDateString() === new Date(now || Date.now()).toDateString()) return hhmm(ms);
+    var day = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' }).format(d);
+    return lang === 'ar' ? '\u2067' + day + ' \u2066' + hhmm(ms) + '\u2069\u2069' : day + ' ' + hhmm(ms);
+  }
   function ui() { return root.EKO_ALUI; }
   var worse = function (a, b) { return (RANK[b.sev] || 1) - (RANK[a.sev] || 1) || (a.raisedAt || 0) - (b.raisedAt || 0); };
 
@@ -69,10 +76,11 @@
       var what = r.shelved ? w(lang, 'shelvedU', { t: hhmm(al.shelved.until) }) : ((lang === 'ar' ? al.condAr || al.plainAr : null) || al.cond || al.plainEn || w(lang, 'tyAny'));
       var ic = r.shelved ? '<span class="ekPriIc" aria-hidden="true"></span>' : '<span class="ekPriIc" data-sev="' + m.sev + '" data-ack="' + (m.ack ? 1 : 0) + '" aria-hidden="true"></span>';
       return '<button type="button" class="ekNNRow" data-ekov="card.open" data-alarm="' + esc(al.id) + '" data-asset="' + esc(r.assetId) + '"' + (r.shelved ? ' data-shelved="1"' : '') + '>' + ic +
-        '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : hhmm(al.raisedAt)) + '</span>' +
+        '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : when(al.raisedAt, lang, o.now)) + '</span>' +
         '<span class="ekNNWhat">' + esc(what) + (r.count > 1 && !r.shelved ? ' · ' + esc(w(lang, 'nAl', { n: r.count })) : '') + '</span></button>';
     }).join('') : '<p class="ekNNNone">' + esc(w(lang, 'none')) + '</p>';
-    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</span>' + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
+    var live = list.filter(function (r) { return !r.shelved; }).length;
+    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</span><b class="ekNNCount">' + live + '</b>' + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
   }
 
   /* the site section for Medical: each system's active alarms, worst first; the systems without alarms in one "All clear" line */
@@ -110,5 +118,5 @@
     }, { signal: root.EKO_DASHBOARD_LIFETIME });
   }
 
-  return { rows: rows, notNormal: notNormal, bySystem: bySystem, headerTools: headerTools, MEDICAL_SYSTEMS: MEDICAL_SYSTEMS, WORDS: WORDS };
+  return { rows: rows, when: when, notNormal: notNormal, bySystem: bySystem, headerTools: headerTools, MEDICAL_SYSTEMS: MEDICAL_SYSTEMS, WORDS: WORDS };
 });

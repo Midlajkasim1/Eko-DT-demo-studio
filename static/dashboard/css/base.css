@@ -272,8 +272,12 @@
 @media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekPopSheet{ left:0 !important; right:0; top:auto !important; bottom:0; width:auto; max-width:none; border-radius:12px 12px 0 0 }
   .dashboard-native-container[data-ui="v2"] .ekPopSheet .ekPopTop{ cursor:default } }
 /* A07 (Ref 1.0 WP-CORE-05): the Overview right panel (js/ui/overview-ui.js). One row per unit; the time in its own column, never overlapped. */
-.dashboard-native-container[data-ui="v2"] .ekNN, .dashboard-native-container[data-ui="v2"] .ekBySys{ padding:4px 0 10px }
-.dashboard-native-container[data-ui="v2"] :is(.ekNN,.ekBySys) > .ovtitle{ margin:8px 0 4px; padding:0 10px }
+.dashboard-native-container[data-ui="v2"] .ekNN, .dashboard-native-container[data-ui="v2"] .ekBySys{ margin:0 0 10px; padding:4px 0 8px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekBySys{ border-color:var(--bd1); background:var(--s2) }
+.dashboard-native-container[data-ui="v2"] :is(.ekNN,.ekBySys) > .ovtitle{ display:flex; align-items:center; gap:6px; margin:6px 0 4px; padding:0 10px }
+.dashboard-native-container[data-ui="v2"] :is(.ekNN,.ekBySys) > .ovtitle [data-info]{ margin-inline-start:auto }
+.dashboard-native-container[data-ui="v2"] .ekNNCount{ min-inline-size:18px; padding:0 5px; border-radius:9px; background:var(--s3); color:var(--t1); font:600 11px/16px 'JetBrains Mono',monospace; text-align:center }
+.dashboard-native-container[data-ui="v2"] .ekNN .ekNNRow:last-of-type{ border-block-end:0 }
 .dashboard-native-container[data-ui="v2"] .ekNNRow{ display:grid; grid-template-columns:17px minmax(0,1fr) auto; column-gap:8px; row-gap:1px; align-items:start; width:100%; padding:7px 10px;
   border:0; border-block-end:1px solid var(--bd1); background:none; color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
 .dashboard-native-container[data-ui="v2"] .ekNNRow:hover{ background:var(--elevHover) }

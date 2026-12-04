@@ -1551,6 +1551,8 @@
     if (!alarm) return;
     const patch = { born: 'pop', mkPop: alarm.id, mkPopN: count };
     if (!E.coreUi) { selectEquipment(alarm.asset, patch); return; }
+    /* with the details panel open the marker switches the panel, never a popup over it */
+    if (E.state.assetSel) { focusEquipment(alarm.asset, alarm); return; }
     if (E.state.mkPop === alarm.id) {
       E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
     } else {
@@ -1944,15 +1946,7 @@
     mkDetails(el){
       const alarm = E.alarm(el.dataset.alarm);
       if (!alarm || E.state.mkPop !== alarm.id || E.state.signedOut) return;
-      const pageId = E.state.pageId;
-      if (E.medicalLiveUi) window.EKO_POPUI?.close(true);
-      E.set({ born: 'asset', dlg: null, assetSel: alarm.asset, apTab: 'alarms', apAlarmId: alarm.id,
-        mkPop: null, mkPopN: 0, paint: alarm.asset });
-      requestAnimationFrame(() => {
-        if (window.EKO !== E || E.state.pageId !== pageId || E.state.assetSel !== alarm.asset ||
-            E.state.apAlarmId !== alarm.id || !document.getElementById('vpmain')) return;
-        E.engine.flyTo(alarm.asset, { besidePanel: true, bimId: alarm.bimId });
-      });
+      focusEquipment(alarm.asset, alarm);
     },
     fltSys(el){ const s = E.state.alarmF.sys, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
@@ -2170,6 +2164,7 @@
        model, camera flies to it) and opens its popup; a second tap deselects
        and goes home. */
     mkAsset(el){ const id = el.dataset.asset; if(!id) return;
+      if (E.coreUi && E.state.assetSel) { focusEquipment(id, null); return; }
       selectEquipment(id, { born:'pop', mkPop: 'asset:' + id, mkPopN: 0 }); },
     mkToggle(){ setAlarmMarkers(!E.state.markersOn); },
     /* the point labels on the selected equipment's 3D graphic (hvacLabels.ts reads EKO.state.eqLabelsOn): labels only, never the model */
@@ -2339,6 +2334,19 @@
     E.set(on ? { markersOn: true } : { markersOn: false, mkPop: null });
   }
 
+  /* the card opens and the camera frames the equipment beside it */
+  function focusEquipment(assetId, alarm) {
+    const pageId = E.state.pageId;
+    if (E.coreUi) window.EKO_POPUI?.close(true);
+    E.set({ born: 'asset', dlg: null, assetSel: assetId, apTab: 'alarms', apAlarmId: alarm?.id || null,
+      mkPop: null, mkPopN: 0, paint: assetId });
+    requestAnimationFrame(() => {
+      if (window.EKO !== E || E.state.pageId !== pageId || E.state.assetSel !== assetId ||
+          E.state.apAlarmId !== (alarm?.id || null) || !document.getElementById('vpmain')) return;
+      E.engine.flyTo(assetId, { besidePanel: true, bimId: alarm?.bimId });
+    });
+  }
+
   function acknowledgeAlarm(a) {
     if (window.EKO_PWA) window.EKO_PWA.haptic('ack');
     a.ack = E.makeAck(Date.now(), E.initials() || '—');
@@ -2360,7 +2368,7 @@
         if (d.fromPopup) { ACTS.mkDetails({ dataset: { alarm: d.alarmId } }); return; }
         const alarm = E.alarm(d.alarmId);
         if (alarm?.asset === action.equipmentId || E.data.assets.some(r => r.id === action.equipmentId)) {
-          ACTS.alertGo({ dataset: { asset: action.equipmentId, alarm: alarm?.id } });
+          focusEquipment(action.equipmentId, alarm?.asset === action.equipmentId ? alarm : null);
         }
         return;
       }

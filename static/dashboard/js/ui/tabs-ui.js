@@ -18,7 +18,7 @@
   var WORDS = {
     en: { todo: 'What to do', causes: 'Possible causes and checks', readings: 'Readings', tech: 'Show technical detail', hideTech: 'Hide technical detail', generic: 'Generic guidance', gSteps: ['Check the reading shown for this alarm.', 'Look at the equipment in the model.', 'Acknowledge the alarm in EKO.', 'Raise a work order if it persists.'],
           tmpl: 'Template for this equipment and alarm, to be approved by the site FM lead', proc: 'Site procedure', esc: 'Escalation contact', tbp: 'To be provided by the site',
-          possible: 'Possible', notKnown: 'Not known', ruledOut: 'Ruled out',
+          possible: 'Possible', notKnown: 'Not known', ruledOut: 'Ruled out', notChecked: 'Not checked by EKO',
           wo: 'Open work orders', woNone: 'No open work orders', next: 'Next PM', nextNone: 'No PM scheduled in CAFM', fromCafm: 'from CAFM',
           fromIv: 'Estimated from the maintenance interval', hist: 'Service history', histNone: 'No closed work orders', histUnavailable: 'Service history unavailable', allCafm: 'All in CAFM',
           cafmNot: 'CAFM is not linked on this site', spares: 'Spares on site', sparesNone: 'No spares linked', events: 'Event log', thisAlarm: 'This alarm',
@@ -31,7 +31,7 @@
     ar: { todo: 'ما العمل', causes: 'الأسباب المحتملة والفحوص', readings: 'القراءات', tech: 'إظهار التفاصيل التقنية', hideTech: 'إخفاء التفاصيل التقنية', generic: 'إرشاد عام',
           gSteps: ['تحقق من القراءة المعروضة لهذا الإنذار.', 'اطلع على المعدة في النموذج.', 'أقرّ بالإنذار في EKO.', 'أنشئ أمر عمل إذا استمر الإنذار.'],
           tmpl: 'قالب لهذه المعدة وهذا الإنذار، بانتظار اعتماد مسؤول إدارة المرافق في الموقع', proc: 'إجراء الموقع', esc: 'جهة التصعيد', tbp: 'يقدّمه الموقع',
-          possible: 'محتمل', notKnown: 'غير معروف', ruledOut: 'مستبعد',
+          possible: 'محتمل', notKnown: 'غير معروف', ruledOut: 'مستبعد', notChecked: 'لم يفحصه EKO',
           wo: 'أوامر العمل المفتوحة', woNone: 'لا توجد أوامر عمل مفتوحة', next: 'الصيانة المخططة التالية', nextNone: 'لا توجد صيانة مخططة في نظام إدارة المرافق', fromCafm: 'من نظام إدارة المرافق',
           fromIv: 'تقدير من فترة الصيانة', hist: 'سجل الخدمة', histNone: 'لا توجد أوامر عمل مغلقة', histUnavailable: 'سجل الخدمة غير متاح', allCafm: 'الكل في نظام إدارة المرافق',
           cafmNot: 'نظام إدارة المرافق غير مرتبط في هذا الموقع', spares: 'قطع الغيار في الموقع', sparesNone: 'لا توجد قطع غيار مرتبطة', events: 'سجل الأحداث', thisAlarm: 'هذا الإنذار',
@@ -83,7 +83,8 @@
         '<ul class="ekCauses">' + g.causes.map(function (c) {
           var verdict = c.verdict || 'notKnown';
           return '<li class="ekCause" data-verdict="' + esc(verdict) + '"><span>' + esc(c.text) + '</span><span class="ekPri">' + esc(w(lang, verdict)) + '</span>' +
-            (c.value != null ? '<span class="ekCauseValue">' + esc(c.value) + '</span>' : '') + '</li>';
+            (c.value != null ? '<span class="ekCauseValue">' + esc(c.value) + '</span>' : '') +
+            (c.check ? '<span class="ekCauseValue">' + esc(c.check) + '</span>' : '') + '</li>';
         }).join('') + '</ul></details>' : '';
     var readings = al.length && o.readings && o.readings.length ? sec(lang, 'readings', o.readings.map(function (r) {
       var value = esc(r.value) + (r.unit ? ' ' + esc(r.unit) : '');

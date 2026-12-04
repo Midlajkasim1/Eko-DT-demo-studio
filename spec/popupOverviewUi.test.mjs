@@ -86,7 +86,7 @@ test('Not normal now and Alarms by system carry an info (i) button beside their 
   assert.doesNotMatch(OV.notNormal({ alarms: als, assets: { O2: O2b }, lang: 'en' }), /ipop/, 'no popover module: no button')
   win.EKO_TIP = { info: (text, key, label) => `<button class="ipop" data-ik="${key}" aria-label="${label}" data-info="${text.slice(0, 20)}"></button>` }
   const nn = OV.notNormal({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'en' }), sys = OV.bySystem({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'en' })
-  assert.match(nn, /Not normal now<\/span><button class="ipop" data-ik="k42b-nn" aria-label="About this figure" data-info="Each piece of equip/)
+  assert.match(nn, /Not normal now<\/span><b class="ekNNCount">1<\/b><button class="ipop" data-ik="k42b-nn" aria-label="About this figure" data-info="Each piece of equip/)
   assert.match(sys, /Alarms by system<\/span><button class="ipop" data-ik="k42b-sys" aria-label="About this figure" data-info="Active alarm counts /)
   assert.match(OV.bySystem({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'ar' }), /aria-label="عن هذا الرقم"/)
   delete win.EKO_TIP
