@@ -88,19 +88,17 @@ window.EKO_CANVAS = (function(){
     while(c < n){ if(blocked[c]){ c++; continue; } let e = c; while(e < n && !blocked[e]) e++; out.push([c, e]); c = e; }
     return out;
   }
-  /* one row filled: while it is short of its run [a, b), one spare column at a time goes to its narrowest widget that is
-     under its maximum (the first from the start edge when two are equal; `pin`, the widget the user has just resized, is
-     passed over while another can take the column); then the row is laid out edge to edge from the start */
+  /* Fill spare columns with widgets that grow to fit, then pack the row from its start. */
   function fillRow(mem, a, b, n, defs, pin){
     let free = (b - a) - mem.reduce((s, i) => s + i.w, 0);
     while(free > 0){
-      const can = mem.filter(i => i.w < lim(defs, i.id, n).maxW); if(!can.length) break;
+      const can = mem.filter(i => defs?.[i.id]?.fillWidth !== false && i.w < lim(defs, i.id, n).maxW); if(!can.length) break;
       const pool = can.some(i => i.id !== pin) ? can.filter(i => i.id !== pin) : can;
       pool.reduce((m, i) => i.w < m.w ? i : m).w++; free--;
     }
     let x = a; mem.forEach(i => { i.x = x; x += i.w; });
   }
-  /* THE FILL-THE-ROW RULE. normalise(layout, n, defs, pin) returns the layout with no floating widget and no short row:
+  /* normalise(layout, n, defs, pin) settles the widgets and packs each row:
        1 every widget is clamped to its minimum and maximum, then settled (no floating);
        2 the rows are taken from the top. A row is the widgets that start on the same line, inside one run of free columns.
          While the row is short of its run, one spare column at a time goes to the narrowest widget in the row that is
@@ -109,7 +107,7 @@ window.EKO_CANVAS = (function(){
        3 after each row the rest is settled again, since a wider widget can push what was under it;
        4 a hole left under a widget (beside a taller neighbour) is closed by making the widget above it taller, up to
          its maximum height.
-     A gap can remain in one case: every widget in the row is at its maximum width. */
+     Widgets with fillWidth disabled keep their width when there is space left in the row. */
   function normalise(items, n, defs, pin){
     let rem = copy(items);
     const placed = [];
@@ -170,6 +168,31 @@ window.EKO_CANVAS = (function(){
     const c = dir === 'start' ? [p.x - 1, p.y] : dir === 'end' ? [p.x + p.w, p.y] : dir === 'up' ? [p.x, p.y - 1] : [p.x, p.y + p.h];
     return items.find(o => o !== p && c[0] >= o.x && c[0] < o.x + o.w && c[1] >= o.y && c[1] < o.y + o.h) || null;
   }
+  /* Fit a widget into another row, taking columns from the widest widgets first. */
+  function joinRow(items, p, target, side, n, defs, split = false){
+    const destination = rowOf(items, target, n), source = rowOf(items, p, n);
+    if(destination.mem.includes(p)) return null;
+    const limits = lim(defs, p.id, n);
+    const space = destination.b - destination.a;
+    const available = space - destination.mem.reduce((sum, item) => sum + lim(defs, item.id, n).minW, 0);
+    const height = clamp(target.h, limits.minH, limits.maxH);
+    if(available < limits.minW || (!split && (height !== target.h || !destination.mem.every(i => i.h === target.h)))) return null;
+    const desired = split ? Math.max(limits.minW, Math.min(p.w, Math.ceil(space / 2))) : pref(defs, p.id, n).w;
+    const width = Math.min(desired, available);
+    let excess = destination.mem.reduce((sum, item) => sum + item.w, width) - space;
+    while(excess > 0){
+      const resizable = destination.mem.filter(item => item.w > lim(defs, item.id, n).minW);
+      resizable.reduce((widest, item) => item.w >= widest.w ? item : widest).w--;
+      excess--;
+    }
+    fillRow(source.mem.filter(item => item !== p), source.a, source.b, n, defs);
+    const row = destination.mem.slice();
+    row.splice(row.indexOf(target) + (side === 'end' ? 1 : 0), 0, p);
+    p.y = target.y; p.h = height; p.w = width;
+    let x = destination.a;
+    row.forEach(item => { item.x = x; x += item.w; });
+    return normalise(items, n, defs);
+  }
   /* a move by the keyboard. start and end: the widget changes places with its neighbour in the row, both keep their sizes.
      up and down: the widget joins the row above or below, after the widget that was directly above or below it, at that
      row's height; the row makes room (its widest widgets first, each down to its minimum). When the row cannot make room,
@@ -191,18 +214,9 @@ window.EKO_CANVAS = (function(){
       ownRow(dir === 'up' ? p.y : Math.max.apply(null, R.mem.map(i => i.y + i.h)));
       return normalise(l0, n, defs);
     }
-    const T = rowOf(l0, o, n), lp = lim(defs, id, n);
-    const mins = T.mem.reduce((s, i) => s + lim(defs, i.id, n).minW, 0), th = clamp(o.h, lp.minH, lp.maxH);
-    if(mins + lp.minW <= T.b - T.a && T.mem.every(i => i.h === o.h) && th === o.h){
-      const w = Math.min(pref(defs, id, n).w, T.b - T.a - mins);
-      let need = T.mem.reduce((s, i) => s + i.w, 0) + w - (T.b - T.a);
-      while(need > 0){ const can = T.mem.filter(i => i.w > lim(defs, i.id, n).minW); if(!can.length) break; can.reduce((m, i) => i.w >= m.w ? i : m).w--; need--; }
-      leave();
-      const seq = T.mem.slice(); seq.splice(seq.indexOf(o) + 1, 0, p);
-      p.y = o.y; p.h = th; p.w = w;
-      let x = T.a; seq.forEach(i => { i.x = x; x += i.w; });
-      return normalise(l0, n, defs);
-    }
+    const split = defs?.[id]?.fillWidth === false && defs?.[o.id]?.fillWidth === false;
+    const joined = joinRow(l0, p, o, 'end', n, defs, split);
+    if(joined) return joined;
     if(alone) ownRow(dir === 'up' ? o.y : o.y + o.h);
     else ownRow(dir === 'up' ? p.y : Math.max.apply(null, R.mem.map(i => i.y + i.h)));
     return normalise(l0, n, defs);
@@ -408,7 +422,7 @@ window.EKO_CANVAS = (function(){
         <div id="cvmenu" class="cvmenu" data-morph="keep" hidden></div>
       </div>
       <aside id="cvdrawer" class="cvdrawer" data-morph="keep" role="dialog" aria-labelledby="cvdt" hidden></aside>
-      ${ed && !phone ? `<p class="cvhint" id="cvhint">${esc(t(touch() ? 'cv.hintTouch' : 'cv.hint'))}</p>` : ''}
+      ${ed && !phone ? `<p class="cvhint" id="cvhint">${esc(t(touch() ? 'cv.hintTouch' : cfg.hint || 'cv.hint'))}</p>` : ''}
       <div id="cvhost-${esc(pg)}" class="cvhost" data-morph="keep" data-cvpage="${esc(pg)}"></div>
     </div>`;
   }
@@ -499,7 +513,15 @@ window.EKO_CANVAS = (function(){
       g.batchUpdate(false);
       g.on('dragstart resizestart', () => { S.before = current(); S.host.dataset.busy = '1'; });
       g.on('resize', (ev, c) => { const nd = c && c.gridstackNode; if(nd) body(window.EKO, c, nd.w); });
-      g.on('dragstop', (ev, c) => later(() => { delete S.host.dataset.busy; const id = c.getAttribute('data-cvw'); commit(normalise(read(), S.cols, S.defs, id), id, 'cv.say.moved'); }));
+      g.on('dragstop', (ev, c) => {
+        if(S?.grid !== g) return;
+        const id = c.getAttribute('data-cvw'), split = splitDrop(ev, id);
+        later(() => {
+          if(S.grid !== g) return;
+          delete S.host.dataset.busy;
+          commit(split || normalise(read(), S.cols, S.defs, id), id, 'cv.say.moved');
+        });
+      });
       g.on('resizestop', (ev, c) => later(() => { delete S.host.dataset.busy; const id = c.getAttribute('data-cvw'), nd = c.gridstackNode;
         commit(resize(S.before || current(), id, nd.w, nd.h, S.cols, S.defs), id, 'cv.say.sized'); }));
     }
@@ -510,6 +532,22 @@ window.EKO_CANVAS = (function(){
   const later = f => setTimeout(() => { if(S) f(); }, 0);
   /* the grid's own places, as the library holds them after a drag */
   const read = () => S.grid.getGridItems().map(c => { const nd = c.gridstackNode; return { id: c.getAttribute('data-cvw'), x: nd.x, y: nd.y, w: nd.w, h: nd.h }; });
+  /* Dropping on the outer quarter of another resizable card places the two side by side.
+     Use the positions before the drag since GridStack moves the cards as the pointer crosses them. */
+  function splitDrop(ev, id){
+    if(S.defs[id]?.fillWidth !== false) return null;
+    const items = copy(S.before), moving = items.find(item => item.id === id);
+    if(!moving) return null;
+    const rect = S.grid.el.getBoundingClientRect();
+    const x = (S.dir ? rect.right - ev.clientX : ev.clientX - rect.left) / (rect.width / S.cols);
+    const y = (ev.clientY - rect.top) / S.grid.getCellHeight();
+    const target = items.find(item => item.id !== id && S.defs[item.id]?.fillWidth === false &&
+      x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h);
+    if(!target) return null;
+    const position = (x - target.x) / target.w;
+    if(position > .25 && position < .75) return null;
+    return joinRow(items, moving, target, position <= .25 ? 'start' : 'end', S.cols, S.defs, true);
+  }
   const MONEY_TX = /\bAED\b|درهم/;
   /* one widget's body drawn at its size; a widget that cannot draw says so in its own box and the rest of the page stays */
   function body(E, c, w){
