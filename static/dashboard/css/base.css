@@ -289,7 +289,9 @@
 .dashboard-native-container[data-ui="v2"] .ekNNRow[data-shelved="1"] .ekNNWhat{ color:var(--t3) }
 .dashboard-native-container[data-ui="v2"] .ekNNNone, .dashboard-native-container[data-ui="v2"] .ekSysClear{ margin:6px 10px; color:var(--t2); font-size:var(--txSubSz) }
 .dashboard-native-container[data-ui="v2"] .ekSysGrid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 10px }
-.dashboard-native-container[data-ui="v2"] .ekSys{ display:grid; gap:2px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekSys{ display:grid; gap:2px; width:100%; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2); color:inherit; font:inherit; font-size:var(--txSubSz); text-align:start; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekSys:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekSys:focus-visible{ outline:2px solid var(--acc); outline-offset:2px }
 .dashboard-native-container[data-ui="v2"] .ekSysT{ display:flex; align-items:center; gap:6px; color:var(--t1); font-weight:600 }
 .dashboard-native-container[data-ui="v2"] .ekSysT::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
 .dashboard-native-container[data-ui="v2"] .ekSysN{ color:var(--t1) }

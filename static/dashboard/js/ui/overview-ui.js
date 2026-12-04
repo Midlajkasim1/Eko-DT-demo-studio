@@ -15,11 +15,11 @@
   var WORDS = {
     en: { nnI: 'Each piece of equipment that is not in its normal state now, worst priority first: its priority icon (filled: not acknowledged in EKO; outline: acknowledged), its name, what is wrong and when it started. Press a row to open its alarm card; the readings are on the card.',
           sysI: 'Active alarm counts by system, with the highest priorities shown first.', about: 'About this figure',
-          title: 'Alarms', nn: 'Not normal now', bySys: 'Alarms by system', nAl: '{n} alarms', nAl1: '1 alarm', more: '{a} and {n} more',
+          title: 'Alarms', nn: 'Not normal now', bySys: 'Alarms by system', sysTip: 'Show {sys} assets', nAl: '{n} alarms', nAl1: '1 alarm', more: '{a} and {n} more',
           none: 'No equipment out of its normal state', shelvedU: 'Shelved until {t}', allClear: 'All clear: {list}', ask: 'Ask EKO', tyAny: 'Alarm' },
     ar: { nnI: 'كل معدة ليست في حالتها الطبيعية الآن، الأعلى أولوية أولًا: رمز أولويتها (ممتلئ: دون إقرار في EKO؛ مفرغ: تم الإقرار)، واسمها، وما الخلل، ومتى بدأ. اضغط السطر لفتح بطاقة إنذارها؛ القراءات في البطاقة.',
           sysI: 'أعداد الإنذارات النشطة حسب النظام، مع عرض الأعلى أولوية أولًا.', about: 'عن هذا الرقم',
-          title: 'الإنذارات', nn: 'غير طبيعي الآن', bySys: 'الإنذارات حسب النظام', nAl: '{n} إنذارات', nAl1: 'إنذار واحد', more: '{a} و{n} أخرى',
+          title: 'الإنذارات', nn: 'غير طبيعي الآن', bySys: 'الإنذارات حسب النظام', sysTip: 'عرض أصول {sys}', nAl: '{n} إنذارات', nAl1: 'إنذار واحد', more: '{a} و{n} أخرى',
           none: 'لا توجد معدات خارج حالتها الطبيعية', shelvedU: 'مؤجل حتى {t}', allClear: 'لا تنبيهات: {list}', ask: 'اسأل EKO', tyAny: 'إنذار' }
   };
   /* Medical's systems (reference k42b): which alarm families each holds */
@@ -95,8 +95,10 @@
       var units = []; al.forEach(function (a) { if (units.indexOf(a.asset) < 0) units.push(a.asset); });
       var names = units.slice(0, 2).map(function (id) { return (assets[id] && (lang === 'ar' ? assets[id].nameAr || assets[id].nameEn : assets[id].nameEn)) || id; });
       var who = units.length > 2 ? w(lang, 'more', { a: names.join(', '), n: units.length - 2 }) : names.join(', ');
-      tiles.push({ sev: U.marker(al).sev, rank: RANK[al[0].sev] || 1, html: '<div class="ekSys" data-sev="' + U.marker(al).sev + '"><span class="ekSysT">' + esc(label) + '</span>' +
-        '<span class="ekSysN">' + esc(al.length === 1 ? w(lang, 'nAl1') : w(lang, 'nAl', { n: al.length })) + '</span><span class="ekSysW">' + esc(who) + '</span></div>' });
+      // the register filters on the asset's own system, which live feeds name differently from the alarm family
+      var fam = (assets[units[0]] && assets[units[0]].sys) || al[0].fam;
+      tiles.push({ sev: U.marker(al).sev, rank: RANK[al[0].sev] || 1, html: '<button type="button" class="ekSys" data-act="fltSysGo" data-v="' + esc(fam) + '" data-tip="' + esc(w(lang, 'sysTip', { sys: label })) + '" data-sev="' + U.marker(al).sev + '"><span class="ekSysT">' + esc(label) + '</span>' +
+        '<span class="ekSysN">' + esc(al.length === 1 ? w(lang, 'nAl1') : w(lang, 'nAl', { n: al.length })) + '</span><span class="ekSysW">' + esc(who) + '</span></button>' });
     });
     tiles.sort(function (x, y) { return y.rank - x.rank; });
     return '<section class="ekBySys"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'bySys')) + '</span>' + info(lang, 'sysI', 'k42b-sys') + '</h3><div class="ekSysGrid">' + tiles.map(function (t) { return t.html; }).join('') + '</div>' +
