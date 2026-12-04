@@ -132,12 +132,12 @@
   /* ---- CORE-03: the "Show in model" markers switch, one state for two controls ---- */
   var KEY = 'eko-markers', listeners = [];
   function markersOn() {
-    if (root.EKO && root.EKO.medicalLiveUi) return root.EKO.state.markersOn;
+    if (root.EKO && root.EKO.coreUi) return root.EKO.state.markersOn;
     try { return root.localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; }
   }
   function setMarkers(on) {
     on = !!on;
-    if (!(root.EKO && root.EKO.medicalLiveUi)) {
+    if (!(root.EKO && root.EKO.coreUi)) {
       try { root.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* the state still applies to this page */ }
     }
     var host = root.DASHBOARD_ROOT || (root.document && root.document.documentElement);

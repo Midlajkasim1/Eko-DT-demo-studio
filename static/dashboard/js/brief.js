@@ -1179,11 +1179,11 @@ window.EKO_BRIEF = (function(){
     /* Act now (Detect) */
     const detect = actNow14(app).map(a => ({ key: 'al:' + a.id, sev: a.sev, tag: a.asset, asset: a.asset, text: L14(app, a.plainEn, a.plainAr) || a.asset,
       meta: [where(a), t('br14c.open', { age: app.fmtAge(a.ageH) })].filter(Boolean).join(t('cu.lblSep')), risk: a.sev === 'critical',
-      act: !a.ack && (app.medicalLiveUi ? app.canAcknowledgeAlarm(a) : canAck)
-        ? { act: app.medicalLiveUi ? 'brAck14' : 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }
-        : app.medicalLiveUi && window.EKO_BFOCUS?.locatable(app, a.asset)
+      act: !a.ack && (app.coreUi ? app.canAcknowledgeAlarm(a) : canAck)
+        ? { act: app.coreUi ? 'brAck14' : 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }
+        : app.coreUi && window.EKO_BFOCUS?.locatable(app, a.asset)
           ? null
-          : { act: 'openAsset', data: { asset: a.asset, tab: 'alarms' }, label: t(app.medicalLiveUi ? 'details' : 'br14c.inModel') } }));
+          : { act: 'openAsset', data: { asset: a.asset, tab: 'alarms' }, label: t(app.coreUi ? 'details' : 'br14c.inModel') } }));
     /* Coming up (Predict and Prevent): the forecast drifts, the demand peak, the work due in the next 8 hours */
     const coming = [];
     (PV ? PV.predictions(app).filter(x => x.state === 'drift').sort((a, b) => a.days - b.days) : []).slice(0, 1).forEach(x => { const w = openWo(x.asset);

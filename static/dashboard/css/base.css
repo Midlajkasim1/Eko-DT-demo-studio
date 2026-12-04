@@ -560,3 +560,5 @@
 .dashboard-native-container .hmk .hmlivebtn[data-stale="1"]{ color:var(--t2) }
 .dashboard-native-container .hmk .hmlivebtn[data-stale="1"] .livedot{ background:var(--t3) }
 @media (max-width:1023px){ .dashboard-native-container .hmk .hmrow{ flex-wrap:wrap } .dashboard-native-container .hmk .hmrow > .hmcurve{ order:9; flex-basis:100% } }
+/* an open menu in the Heat map bar lies over the model's toolbar (z-index 26 above the bar), as the strip's does */
+.dashboard-native-container .heatbar:has(.tlmenu){ z-index:46 }

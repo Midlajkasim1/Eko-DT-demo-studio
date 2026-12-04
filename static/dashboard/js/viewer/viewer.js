@@ -98,7 +98,7 @@ window.EKO_V = (function(){
         return;
       }
       pts.push({ key: head.id });
-      const acked = E.medicalLiveUi && buckets[sev].every(a => a.ack);
+      const acked = E.coreUi && buckets[sev].every(a => a.ack);
       out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-ack="${acked ? 1 : 0}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
         aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, acked, 20, true)}</button>`;
     });
@@ -152,7 +152,7 @@ window.EKO_V = (function(){
   function position(E){
     if (window.EKO !== E) return;
     const host = document.getElementById('enginehost');
-    if(!host) { if (E.medicalLiveUi) window.EKO_POPUI?.close(true); return; }
+    if(!host) { if (E.coreUi) window.EKO_POPUI?.close(true); return; }
     const hr = host.getBoundingClientRect();
     if(hr.width < 2 || hr.height < 2) return;   /* not laid out: stays hidden */
     const sig = hostSig(E);
@@ -198,7 +198,7 @@ window.EKO_V = (function(){
         const r = el.getBoundingClientRect();
         if(mks.some(m => r.left < m.right + 2 && r.right > m.left - 2 && r.top < m.bottom + 2 && r.bottom > m.top - 2)) el.dataset.nudge = 'up'; });
     });
-    if (E.medicalLiveUi && window.EKO_POPUI) positionMedicalPopup(E, hr);
+    if (E.coreUi && window.EKO_POPUI) positionMedicalPopup(E, hr);
     /* The marker popup anchors beside its marker's projected position on
        desktop; in the stacked layout the CSS bottom sheet owns placement,
        so no inline coordinates there. */
@@ -278,7 +278,7 @@ window.EKO_V = (function(){
     if(typeof key === 'string' && key.indexOf('el:') === 0) return elementPop(E, key.slice(3));
     const a = key && E.alarm(key);
     if(!a) return '';
-    if (E.medicalLiveUi && window.EKO_POPUI) return '';
+    if (E.coreUi && window.EKO_POPUI) return '';
     const t = E.t.bind(E), esc = C().esc, ar = E.lang === 'ar';
     const asset = (E.data.assets || []).find(x => x.id === a.asset) || {};
     const name = ar ? (asset.typeAr || asset.typeEn || a.asset) : (asset.typeEn || a.asset);
