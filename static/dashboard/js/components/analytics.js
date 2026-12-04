@@ -564,7 +564,7 @@ window.EKO_A = (function(){
     const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
     const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
-      return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
+      return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl" data-dashboard-kpi-label-suffix="${esc(u.id)}">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
         <span class="ovkcap">${esc(u.db || '')} \u00b7 ${nd(u.v,1)} V \u00b7 ${nd(u.pf,2)} PF</span>
         <div class="pmubar39"><svg><rect x="0%" y="8" width="100%" height="8" fill="var(--chTrack)"/>
@@ -1351,6 +1351,9 @@ window.EKO_A = (function(){
 
   function heatOverlay(E, pinFn){
     const d = E.data.heat, s = E.state;
+    const playbackId = 'widget.heat.playback', setup = window.INJECTED_PROJECT_CONFIG?.dashboard;
+    const playback = !setup?.hiddenKpis?.includes(playbackId);
+    const playbackName = playback && setup?.kpiNames?.[playbackId];
     const mode = heatMode(s);
     const zones = heatZones(d, s, mode);
     const tiles = zones.flatMap(z => {
@@ -1401,7 +1404,7 @@ window.EKO_A = (function(){
     const paramMenu = `<span class="tlrng hmpar"><button type="button" class="tlrsel" data-act="hmParamMenu" aria-haspopup="menu" aria-expanded="${!!s.hmParamMenu}" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}"><span>${esc(nameOfMode(mode))}</span>${unitOfMode(mode) ? `<span class="tlmu tMonoS">${esc(unitOfMode(mode))}</span>` : ''}${C().icon('chevD', 12, 2)}</button>${s.hmParamMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}">${measureIds.map(id => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmMode" data-v="${esc(id)}" aria-checked="${id === mode}"><span class="tlck" aria-hidden="true">${id === mode ? C().icon('check', 14) : ''}</span><span class="grow">${esc(nameOfMode(id))}</span>${unitOfMode(id) ? `<span class="tlmu tMonoS">${esc(unitOfMode(id))}</span>` : ''}</button>`).join('')}</span>` : ''}</span>`;
     /* ---- the bar (client, 3 Dec; the reference's K37g on the Heat map): collapse, the measure, the range, play, the curve of the picked
        measure over the window (its steps, its ticks where a room left its band), the time and LIVE; a caption row under it ---- */
-    const SE = !locked ? window.EKO_HEAT?.series?.(zones) : null;
+    const SE = playback && !locked ? window.EKO_HEAT?.series?.(zones) : null;
     const pts = SE ? SE.pts : [], nPts = pts.length;
     const okPts = pts.map((p, i) => ({ i, v: p.v })).filter(p => p.v != null);
     const lo = okPts.length ? Math.min(...okPts.map(p => p.v)) : 0, hi = okPts.length ? Math.max(...okPts.map(p => p.v)) : 1, span = (hi - lo) || 1;
@@ -1431,16 +1434,16 @@ window.EKO_A = (function(){
     const nTick = SE ? SE.ticks.length : 0;
     const tickTx = SCw && okPts.length ? (nTick ? E.t('hmTicks', { n: nTick }) : E.t('hmTicks0')) : '';
     const bandTx = SCw ? E.t('hmBand', { a: SCw.low, b: SCw.high }) : '';
-    const caption = `<div class="hmcap">${legendHtml}${bandTx ? `<span>${esc(bandTx)}</span>` : ''}${locked ? '' : `<span>${esc(curveTx)}</span>`}${tickTx ? `<span>${esc(tickTx)}</span>` : ''}
+    const caption = `<div class="hmcap">${playbackName ? `<span>${esc(playbackName)}</span>` : ''}${legendHtml}${bandTx ? `<span>${esc(bandTx)}</span>` : ''}${playback && !locked ? `<span>${esc(curveTx)}</span>` : ''}${tickTx ? `<span>${esc(tickTx)}</span>` : ''}
         ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}</div>`;
     const minBtn = `<button type="button" class="iconbtn icon26 hmminbtn" data-act="hmBarMin" aria-expanded="${!s.hmMin}" aria-label="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}" data-tip="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}">${C().icon(s.hmMin ? 'chevU' : 'chevD', 13, 2)}</button>`;
-    if(s.hmMin) return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
-      <div class="heatbar mzglass hmk" data-min="1">${minBtn}<span class="tMonoS hmnow">${esc(nowTx)}</span>${caption}</div>`;
+    if(playback && s.hmMin) return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
+      <div class="heatbar mzglass hmk" data-min="1" role="group" aria-label="${esc(playbackName || E.t('hmPlayback'))}">${minBtn}<span class="tMonoS hmnow">${esc(nowTx)}</span>${caption}</div>`;
     return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
-      <div class="heatbar mzglass hmk" data-min="0">
-        <div class="hmrow">${minBtn}${paramMenu}${C().medicalTimeControls(E, locked ? rangeLabel : '')}${locked ? '' : `${playBtn}${curve}
+      <div class="heatbar mzglass hmk" data-min="0"${playback ? ` role="group" aria-label="${esc(playbackName || E.t('hmPlayback'))}"` : ''}>
+        <div class="hmrow">${playback ? minBtn : ''}${paramMenu}${playback ? C().medicalTimeControls(E, locked ? rangeLabel : '') : ''}${playback && !locked ? `${playBtn}${curve}
           <span class="tMonoS hmnow${liveNow ? ' hmnowlive' : ''}">${esc(nowTx)}</span>
-          <button type="button" class="seg hmlivebtn" data-act="hmRange" data-v="live" data-on="${liveNow}" data-stale="${E.state.offline ? 1 : 0}"><span class="livedot"></span>${esc(liveTx)}</button>`}</div>
+          <button type="button" class="seg hmlivebtn" data-act="hmRange" data-v="live" data-on="${liveNow}" data-stale="${E.state.offline ? 1 : 0}"><span class="livedot"></span>${esc(liveTx)}</button>` : ''}</div>
         ${caption}
       </div>`;
   }

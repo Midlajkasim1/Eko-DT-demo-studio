@@ -54,7 +54,11 @@ const sources: Readonly<Record<string, KpiDataSource | undefined>> = {
   'overview.comfort': { summary: 'Shows the thermal comfort compliance reading.', live: ['comfort_compliance'] },
   'overview.iaq': { summary: 'Uses the project’s indoor air quality reading.', live: ['iaq_index'] },
   'energy.performance': { ...energyPerformance, history: ['Energy_Performance_his'] },
-  'energy.history': { summary: 'Plots the project’s hourly energy history for the selected range.', history: hourEnergy, bindings: ['energyHistory'] },
+  'energy.history': {
+    summary: 'Plots power and energy from hourly history. Carbon uses its mapped history, the history of the live carbon point, or the configured emissions factor.',
+    history: [...hourEnergy, 'Carbon_Emissions_his'],
+    live: ['carbon'], bindings: ['energyHistory'], projectSources: ['basis'],
+  },
   'energy.meters': { summary: 'Counts energy meters and their status from the equipment feed.', projectSources: ['equipment'] },
   'waste.risk': {
     summary: 'Compares each card’s waste with month-to-date energy. The monthly denominator uses the first available configured energy source.',

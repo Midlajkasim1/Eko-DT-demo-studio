@@ -317,9 +317,20 @@
 .dashboard-native-container[data-ui="v2"] .ekAll:disabled{ opacity:.5; cursor:not-allowed }
 .dashboard-native-container[data-ui="v2"] .ekFold > summary{ cursor:pointer; list-style-position:inside }
 .dashboard-native-container[data-ui="v2"] .ekCount{ color:var(--t3); font-weight:500 }
-.dashboard-native-container[data-ui="v2"] .ekCause{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0; border-block-end:1px solid var(--bd1) }
-.dashboard-native-container[data-ui="v2"] .ekCause[data-out="1"]{ color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold > summary{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold > summary::after{ content:""; margin-inline-start:auto; inline-size:6px; block-size:6px;
+  border:solid var(--t2); border-width:0 1px 1px 0; transform:rotate(45deg) }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold[open] > summary::after{ transform:rotate(225deg) }
+.dashboard-native-container[data-ui="v2"] .ekCauses{ display:grid; gap:4px; padding:0; margin:6px 0 0; list-style:none }
+.dashboard-native-container[data-ui="v2"] .ekCause{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:4px 10px;
+  padding:6px 8px; border:1px solid var(--bd1); border-radius:6px; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekCause[data-verdict="ruledOut"], .dashboard-native-container[data-ui="v2"] .ekCauseValue{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCauseValue{ grid-column:1 / -1; font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekTabAlarm .ekRow{ grid-template-columns:minmax(40%,1fr) minmax(0,auto) }
+.dashboard-native-container[data-ui="v2"] .ekTabAlarm .ekRowV{ overflow-wrap:anywhere }
 .dashboard-native-container[data-ui="v2"] .ekTech{ grid-column:1 / -1; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekTech div{ overflow-wrap:anywhere; white-space:pre-wrap }
+.dashboard-native-container[data-ui="v2"] .ekTech:not([open]) .ekTechHide, .dashboard-native-container[data-ui="v2"] .ekTech[open] .ekTechShow{ display:none }
 @media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekFold > summary.apsec{ min-height:44px; display:flex; align-items:center } }
 /* A16 (reference L2, css/layers.css): the Layers panel (js/ui/layers-ui.js). A row: the name, what it holds (wraps, never cut), On or
    Off in words, the switch. Sets as chips; Save as... dashed; the naming field under them. */

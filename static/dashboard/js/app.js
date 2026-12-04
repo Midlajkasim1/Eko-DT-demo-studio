@@ -1280,8 +1280,12 @@
   function fillMount(m, html){
     const live = m.querySelector('[data-keep]');
     const tpl = document.createElement('div'); tpl.innerHTML = html;
+    const openAlarmFolds = new Set([...m.querySelectorAll('#assetpanel details[data-alarm-fold][open]')].map(fold => fold.dataset.alarmFold));
+    if(openAlarmFolds.size) tpl.querySelectorAll('#assetpanel details[data-alarm-fold]').forEach(fold => {
+      fold.open = openAlarmFolds.has(fold.dataset.alarmFold);
+    });
     const next = live && live.contains(document.activeElement) && tpl.querySelector('[data-keep="' + live.dataset.keep + '"]');
-    if(!next){ m.innerHTML = html; return; }
+    if(!next){ m.replaceChildren(...tpl.childNodes); return; }
     for(let o = live, n = next; n !== tpl; o = o.parentNode, n = n.parentNode){
       const kids = [...n.parentNode.childNodes], at = kids.indexOf(n);
       [...o.parentNode.childNodes].forEach(c => { if(c !== o) c.remove(); });
@@ -1311,6 +1315,12 @@
   function render(){
     if (lifetime?.aborted) return;
     if(!$('topbar') || !$('ekonav') || !$('mount') || !$('mobtabs') || !$('overlays')) return;
+    if((E.state.hmPlay || E.state.hmRange !== 'live') &&
+        configuredDashboard()?.hiddenKpis?.includes('widget.heat.playback')){
+      clearInterval(E._hmTimer); E._hmTimer = null;
+      window.EKO_HEAT?.apply('live');
+      Object.assign(E.state, { hmRange: 'live', hmPlay: false, hmStep: null, hmStepLabel: '', hmMenu: false });
+    }
     /* Locate in 3D on the register's strip lasts while the located asset's panel is open: its Back to Assets is in that
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
