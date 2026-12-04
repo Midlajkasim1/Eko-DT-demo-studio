@@ -202,7 +202,7 @@ window.EKO_VT = (function(){
       }).join('') + note;
     }
     if(which === 'layers'){
-      if (E.medicalLiveUi && window.EKO_LAYUI) {
+      if (E.coreUi && window.EKO_LAYUI) {
         return back + window.EKO_LAYUI.html({ ...layersPanel(E), lang: E.lang, t });
       }
       const picked = chosenLayers(d);

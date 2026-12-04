@@ -222,7 +222,9 @@
   const listen = (target, type, handler, capture = false) => target.addEventListener(type, handler, { capture, signal: lifetime });
   const E = window.EKO = {
     data: window.EKO_DATA.marsa,
-    medicalLiveUi: dashboardRoot?.dataset.ui === 'v2' && !!(window.EKO_CARDUI && window.EKO_ALUI && window.EKO_SNAP),
+    /* Core (WP-CORE-*): the new design on every project. Medical live adds its own data rules (alarm feed, CAFM work orders, heat range, Control). */
+    coreUi: dashboardRoot?.dataset.ui === 'v2' && !!(window.EKO_CARDUI && window.EKO_ALUI && window.EKO_SNAP),
+    medicalLiveUi: dashboardRoot?.dataset.ui === 'v2' && dashboardRoot?.dataset.medicalLive === '1' && !!(window.EKO_CARDUI && window.EKO_ALUI && window.EKO_SNAP),
     nav: window.EKO_LAYOUTS.nav,
     defaultStyle: window.EKO_LAYOUTS.tools.defaultStyle,   /* what the viewer opens on and Reset returns to (layouts/tools.js) */
     systemsStyle: window.EKO_LAYOUTS.tools.systemsStyle,   /* what HVAC & Mechanical, Electrical and the Heat Map open on and Reset returns to */
@@ -453,7 +455,7 @@
     set(patch){
       const { assetSel, apTab, apAlarmId } = this.state;
       Object.assign(this.state, patch);
-      if (this.medicalLiveUi && (this.state.assetSel !== assetSel || this.state.apTab !== apTab || this.state.apAlarmId !== apAlarmId)) {
+      if (this.coreUi && (this.state.assetSel !== assetSel || this.state.apTab !== apTab || this.state.apAlarmId !== apAlarmId)) {
         window.EKO_CARDUI.clearConfirmation();
       }
       render();
@@ -1144,7 +1146,7 @@
             </select>
           </div></div>
         <div class="acfilters" role="group" aria-label="${esc(E.t('acSevT'))}" data-model="${E.state.markersOn}">
-          ${E.medicalLiveUi ? window.EKO_ALUI.markersChip(E.lang) : `<button class="acchip acmaster" data-on="${E.state.markersOn}" data-act="mkToggle" aria-pressed="${E.state.markersOn}"
+          ${E.coreUi ? window.EKO_ALUI.markersChip(E.lang) : `<button class="acchip acmaster" data-on="${E.state.markersOn}" data-act="mkToggle" aria-pressed="${E.state.markersOn}"
             data-tip="${esc(E.t(E.state.markersOn ? 'mkHideTip' : 'mkShowTip'))}">${icon(E.state.markersOn ? 'eye' : 'eyeOff', 13)}<span>${esc(E.t('acOnModel'))}</span></button>`}
           <span class="acsep" aria-hidden="true"></span>
           ${chip('critical','acCrit')}${chip('high','acHigh')}${chip('medium','acMed')}${ackChip}
@@ -1207,7 +1209,7 @@
   function paintOverlays(){
     const host = $('overlays');
     const html = overlays();
-    if (E.medicalLiveUi && E.state.dlg === 'alerts' && host.querySelector('.dlgalerts') && window.EKO_MORPH) {
+    if (E.coreUi && E.state.dlg === 'alerts' && host.querySelector('.dlgalerts') && window.EKO_MORPH) {
       window.EKO_MORPH.into(host, html);
     } else host.innerHTML = html;
     placeStatusBand();
@@ -1510,7 +1512,7 @@
   function openAlarmMarker(alarm, count){
     if (!alarm) return;
     const patch = { born: 'pop', mkPop: alarm.id, mkPopN: count };
-    if (!E.medicalLiveUi) { selectEquipment(alarm.asset, patch); return; }
+    if (!E.coreUi) { selectEquipment(alarm.asset, patch); return; }
     if (E.state.mkPop === alarm.id) {
       E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
     } else {
@@ -1895,9 +1897,9 @@
     fltReset(){ E.state.alarmF.sev.clear();
       ss.del('eko-mk'); E.set({ showAcked: true, markersOn: true }); },
     alertGo(el){
-      if (E.medicalLiveUi) window.EKO_POPUI?.close(true);
+      if (E.coreUi) window.EKO_POPUI?.close(true);
       E.set({ born:'asset', dlg:null, assetSel: el.dataset.asset,
-        apTab: E.medicalLiveUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null });
+        apTab: E.coreUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null });
     },
     fltSys(el){ const s = E.state.alarmF.sys, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
@@ -2123,7 +2125,7 @@
       ev?.stopPropagation();
       const a = E.alarm(el.dataset.alarm);
       if (!a || a.ack) return;
-      if (E.medicalLiveUi) {
+      if (E.coreUi) {
         if (E.canAcknowledgeAlarm(a)) ACTS.alertGo({ dataset: { asset: a.asset, alarm: a.id } });
         return;
       }
@@ -2290,7 +2292,7 @@
     render();
   }
 
-  if (E.medicalLiveUi) {
+  if (E.coreUi) {
     listen(window, 'eko-ui', ev => {
       if (window.EKO !== E) return;
       const d = ev.detail || {};

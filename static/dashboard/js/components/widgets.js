@@ -580,6 +580,17 @@ window.EKO_C = (function(){
         : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
       return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
     }
+    /* every other project: the same Overview slots, from the project's own alarms and system families (not Medical's five systems) */
+    if (window.EKO_OVUI && window.EKO_ALUI) {
+      const U = window.EKO_OVUI;
+      const toNew = a => ({ ...medicalAlarm(E, a), fam: a.fam });
+      const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+      const systems = (E.data.families || []).map(f => ({ id: f.id, fams: [f.id], en: f.en, ar: f.ar || f.en }));
+      const opts = { assets, lang: E.lang };
+      const content = U.notNormal({ ...opts, alarms: E.visAlarms().map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
+        + U.bySystem({ ...opts, systems, alarms: alarms.map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') });
+      return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
+    }
     const acked = alarms.filter(a=>a.ack).length;
     const byAsset = [];
     E.visAlarms().forEach(a => {               /* rows: display-filtered (D30) */
@@ -1948,7 +1959,7 @@ window.EKO_C = (function(){
       || alarmAsAsset(E, id);   /* an alarm's equipment the register does not list yet */
     if(!r) return '';
     const t = E.t.bind(E), arL = E.lang === 'ar';
-    const medicalCard = E.medicalLiveUi;
+    const medicalCard = E.coreUi;
     const als = (r.alarms||[]).map(x=>E.alarm(x)).filter(Boolean);   /* a refresh can retire an alarm id the row still lists */
     const worst = ['critical','high','medium'].map(s => als.find(a => a.sev === s)).find(Boolean) || als[0];
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
@@ -2196,7 +2207,7 @@ window.EKO_C = (function(){
      header and the Alert Centre's display section. It toggles the 3D
      markers only — never the list, the counts or the ribbon. */
   function mkEye(E){
-    if (E.medicalLiveUi) return window.EKO_ALUI.markersButton(E.lang);
+    if (E.coreUi) return window.EKO_ALUI.markersButton(E.lang);
     const on = !!E.state.markersOn, tp = E.t(on ? 'mkHideTip' : 'mkShowTip');
     return `<button class="iconbtn icon26 mkeye" data-act="mkToggle" data-on="${on}" aria-pressed="${on}"
       data-tip="${esc(tp)}" aria-label="${esc(tp)}">${icon(on ? 'eye' : 'eyeOff', 14)}</button>`;

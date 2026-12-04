@@ -3620,7 +3620,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         className="dashboard-native-container"
         data-theme="dark"
         data-nav="full"
-        data-ui={medicalLiveUi ? 'v2' : undefined}
+        data-ui="v2"
+        data-medical-live={medicalLiveUi ? '1' : undefined}
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       />
       {/* renders into its own host, which the dashboard moves into its summary panel while the Tree tool is on */}
