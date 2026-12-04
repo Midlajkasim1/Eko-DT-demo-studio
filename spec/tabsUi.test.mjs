@@ -84,13 +84,9 @@ test('Documents tab: Asset details first; Serves one room per line, "(assumed)" 
   assert.match(ph, /Show missing \(3\)<\/summary>/)
 })
 
-test('an alarm that carries no advice shows the generic guidance, marked as such; a life-safety alarm keeps its two rows', () => {
+test('an alarm that carries no advice has no empty "What to do" heading (the generic guidance is resolved before the tab, in EKO_GUIDANCE); a life-safety alarm keeps its two rows', () => {
   const none = T.alarmTab({ alarms: [{ id: '1', sev: 'high', plainEn: 'Zone temperature sensor fault' }], guide: null })
-  assert.match(none, /What to do <span class="ekCount">4<\/span>/); assert.match(none, /Zone temperature sensor fault/)
-  assert.match(none, /<li>Check the reading shown for this alarm\.<\/li><li>Look at the equipment in the model\.<\/li><li>Acknowledge the alarm in EKO\.<\/li><li>Raise a work order if it persists\.<\/li>/)
-  assert.match(none, /<p class="ekNote">Generic guidance<\/p>/)
-  assert.match(T.alarmTab({ alarms: [{ id: '1', sev: 'high' }], guide: { steps: ['Replace the filter'] } }), /<li>Replace the filter<\/li>/, 'real advice is not replaced')
-  assert.doesNotMatch(T.alarmTab({ alarms: [{ id: '1', sev: 'high' }], guide: { steps: ['Replace the filter'] } }), /Generic guidance/)
-  assert.match(T.alarmTab({ alarms: [{ id: '1', sev: 'high' }], lang: 'ar' }), /تحقق من القراءة/)
+  assert.doesNotMatch(none, /What to do/); assert.match(none, /Zone temperature sensor fault/)
+  assert.match(T.alarmTab({ alarms: [{ id: '1', sev: 'high' }], guide: { source: 'generic', steps: ['Check the reading'] } }), /<li>Check the reading<\/li>[^]*Generic guidance/)
   assert.match(T.alarmTab({ alarms: [{ id: '2', sev: 'critical', noShelve: true }] }), /What to do/)
 })
