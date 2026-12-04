@@ -72,7 +72,8 @@
         '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : hhmm(al.raisedAt)) + '</span>' +
         '<span class="ekNNWhat">' + esc(what) + (r.count > 1 && !r.shelved ? ' · ' + esc(w(lang, 'nAl', { n: r.count })) : '') + '</span></button>';
     }).join('') : '<p class="ekNNNone">' + esc(w(lang, 'none')) + '</p>';
-    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</span>' + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
+    var live = list.filter(function (r) { return !r.shelved; }).length;
+    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</span><b class="ekNNCount">' + live + '</b>' + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
   }
 
   /* the site section for Medical: each system's active alarms, worst first; the systems without alarms in one "All clear" line */

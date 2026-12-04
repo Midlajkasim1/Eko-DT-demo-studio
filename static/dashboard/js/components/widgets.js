@@ -521,13 +521,13 @@ window.EKO_C = (function(){
   /* D134: ONE header row — the title at the start (it truncates, with a tooltip, before any control is
      pushed), the controls grouped at the end 8px apart: AI, the caller's tools, collapse last. No subtitle:
      the title is enough. `lead` is an optional back control that belongs to the title (a sub-view's way up). */
-  function modShell(E, title, lead, headExtra, inner, aiTopic){
+  function modShell(E, title, lead, headExtra, inner, aiTopic, extraFirst){
     const mn = E.state.panMin;
     const ai = mn ? '' : aiBtn(E, title, '', 16, 'modai').replace('data-act="aiOpen"', `data-act="aiOpen"${aiTopic ? ` data-ai-topic="${esc(aiTopic)}"` : ''}`);
     return `<section id="modpanel" aria-label="${esc(title)}" data-min="${mn?1:0}">
       <div id="modhdr">
         ${lead||''}<div class="modtitle" data-tip="${esc(title)}" data-tipif="trunc">${esc(title)}</div>
-        <div class="modtools">${ai}${headExtra||''}<button class="ovcollapse tipU" data-act="panMin" data-tip="${esc(E.t(mn?'mpExpand':'mpCollapse'))}" aria-label="${esc(E.t(mn?'mpExpand':'mpCollapse'))}">
+        <div class="modtools">${extraFirst ? (headExtra||'') + ai : ai + (headExtra||'')}<button class="ovcollapse tipU" data-act="panMin" data-tip="${esc(E.t(mn?'mpExpand':'mpCollapse'))}" aria-label="${esc(E.t(mn?'mpExpand':'mpCollapse'))}">
           <span>${esc(E.t(mn?'mpExpand':'mpCollapse'))}</span>${icon(mn?'chevL2':'chevR2',16)}</button></div>
       </div>
       <div id="modcontent">${inner}</div></section>`;
@@ -610,7 +610,7 @@ window.EKO_C = (function(){
         ? U.notNormal({ ...opts, alarms: list, widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
           + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') })
         : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
-      return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
+      return modShell(E, (U.WORDS[E.lang] || U.WORDS.en).title, '', mkEye(E), content, 'alarms', true);
     }
     /* every other project: the same Overview slots, from the project's own alarms and system families (not Medical's five systems) */
     if (window.EKO_OVUI && window.EKO_ALUI) {
@@ -621,7 +621,7 @@ window.EKO_C = (function(){
       const opts = { assets, lang: E.lang };
       const content = U.notNormal({ ...opts, alarms: E.visAlarms().map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
         + U.bySystem({ ...opts, systems, alarms: alarms.map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') });
-      return modShell(E, E.t('modOverview'), '', mkEye(E), content, 'alarms');
+      return modShell(E, (U.WORDS[E.lang] || U.WORDS.en).title, '', mkEye(E), content, 'alarms', true);
     }
     const acked = alarms.filter(a=>a.ack).length;
     const byAsset = [];
