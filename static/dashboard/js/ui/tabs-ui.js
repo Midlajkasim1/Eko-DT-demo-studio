@@ -16,7 +16,7 @@
   'use strict';
 
   var WORDS = {
-    en: { todo: 'What to do', causes: 'Possible causes and checks', readings: 'Readings', tech: 'Show technical detail', hideTech: 'Hide technical detail', generic: 'Generic guidance', gSteps: ['Check the reading shown for this alarm.', 'Look at the equipment in the model.', 'Acknowledge the alarm in EKO.', 'Raise a work order if it persists.'],
+    en: { todo: 'What to do', causes: 'Possible causes and checks', readings: 'Readings', tech: 'Show technical detail', hideTech: 'Hide technical detail', generic: 'Generic guidance',
           tmpl: 'Template for this equipment and alarm, to be approved by the site FM lead', proc: 'Site procedure', esc: 'Escalation contact', tbp: 'To be provided by the site',
           possible: 'Possible', notKnown: 'Not known', ruledOut: 'Ruled out', notChecked: 'Not checked by EKO',
           wo: 'Open work orders', woNone: 'No open work orders', next: 'Next PM', nextNone: 'No PM scheduled in CAFM', fromCafm: 'from CAFM',
@@ -29,7 +29,6 @@
           d_cert: 'Test certificate', d_wcert: 'Warranty certificate', wProv: 'Warranty provider', wEnd: 'Warranty end', wCover: 'Cover', claims: 'Claims',
           claimsNone: 'No warranty claims', missing: 'Not in the asset record', open: 'Open', openDemo: 'Demo placeholder, no file attached', showMissing: 'Show missing ({n})' },
     ar: { todo: 'ما العمل', causes: 'الأسباب المحتملة والفحوص', readings: 'القراءات', tech: 'إظهار التفاصيل التقنية', hideTech: 'إخفاء التفاصيل التقنية', generic: 'إرشاد عام',
-          gSteps: ['تحقق من القراءة المعروضة لهذا الإنذار.', 'اطلع على المعدة في النموذج.', 'أقرّ بالإنذار في EKO.', 'أنشئ أمر عمل إذا استمر الإنذار.'],
           tmpl: 'قالب لهذه المعدة وهذا الإنذار، بانتظار اعتماد مسؤول إدارة المرافق في الموقع', proc: 'إجراء الموقع', esc: 'جهة التصعيد', tbp: 'يقدّمه الموقع',
           possible: 'محتمل', notKnown: 'غير معروف', ruledOut: 'مستبعد', notChecked: 'لم يفحصه EKO',
           wo: 'أوامر العمل المفتوحة', woNone: 'لا توجد أوامر عمل مفتوحة', next: 'الصيانة المخططة التالية', nextNone: 'لا توجد صيانة مخططة في نظام إدارة المرافق', fromCafm: 'من نظام إدارة المرافق',
@@ -66,8 +65,6 @@
   function alarmTab(o) {
     var lang = o.lang || 'en', U = ui(), al = o.alarms || [], g = o.guide || {}, life = al.some(function (a) { return a.noShelve; });
     var foldKey = esc(al[0]?.id || '');
-    /* no advice for this alarm (not life safety, which keeps its two rows): the generic guidance, marked as such */
-    if (!life && !(g.steps && g.steps.length)) g = { steps: (WORDS[lang] || WORDS.en).gSteps, causes: g.causes, source: 'generic' };
     var boxes = al.map(function (a) {
       var p = U.priority(a.sev, lang);
       return '<div class="ekAlBox" data-sev="' + p.sev + '" data-ack="' + (a.ack ? 1 : 0) + '"><div class="ekAlBoxH"><span class="ekPriTx" data-sev="' + p.sev + '">' + esc(p.label) + '</span></div>' +
