@@ -296,7 +296,7 @@
 .dashboard-native-container[data-ui="v2"] .ekSysW{ color:var(--t2); overflow-wrap:break-word }
 /* A08 (Ref 1.0 WP-CORE-06C, 06D): the card's Alarm, Activity and Documents tabs (js/ui/tabs-ui.js). Plain rows and dividers; section titles
    are the card style (.apsec, A01); the only alarm box is on the Alarm tab. Two columns once the card is 640 px wide (Wide). */
-.dashboard-native-container[data-ui="v2"] .apbody:has(> .ekTab){ container-type:inline-size }
+.dashboard-native-container[data-ui="v2"] .apbody:has(.ekTab){ container-type:inline-size }   /* the Alarm tab sits inside the list of alarm boxes: any depth */
 .dashboard-native-container[data-ui="v2"] .ekTab{ display:grid; gap:14px; padding:0 0 4px }
 @container (min-width:640px){ .dashboard-native-container[data-ui="v2"] .ekTab{ grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px } .dashboard-native-container[data-ui="v2"] .ekBoxes{ grid-column:1 / -1 } }
 .dashboard-native-container[data-ui="v2"] .ekBoxes{ display:grid; gap:8px }
