@@ -9,6 +9,7 @@ import type { RenderSettings } from '@/constants/renderSettings'
 import { useModelStore } from '@/store/useModelStore'
 import { defaultClip, defaultType, elementLabel, finRecordRef, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
 import { listModelElements } from '@/lib/modelElements'
+import { readEquipmentMetadata, type EquipmentMetadata } from '@/lib/equipmentMetadata'
 import type { AssetLink } from '@/types'
 import { frameModelFromAbove, resetCameraToHome, tiltIfVertical } from '@/lib/cameraUtils'
 import { frameSphereInView } from '@/lib/viewFraming'
@@ -3092,6 +3093,46 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       planHeld = true
     }
 
+    let metadataProject: string | undefined
+    let metadataModels: object[] = []
+    const metadataByGuid = new Map<string, { value?: EquipmentMetadata }>()
+    const equipmentMetadata = (id: string, finId?: string, bimId?: string) => {
+      const projectId = useProjectStore.getState().currentProject?.projectId
+      const guid = [equipmentLink(id, finRecordRef(finId))?.guid, bimId, toBimId(id)].find(isGuid)
+      if (!guid || useLoadingProgressStore.getState().sessionActive) return
+      const models = [...(engine.fragments.models.list?.values() ?? [])]
+      if (metadataProject !== projectId || metadataModels.length !== models.length || metadataModels.some((model, i) => model !== models[i])) {
+        metadataProject = projectId
+        metadataModels = models
+        metadataByGuid.clear()
+      }
+      const cached = metadataByGuid.get(guid)
+      if (cached || !models.length) return cached?.value
+
+      const entry: { value?: EquipmentMetadata } = {}
+      metadataByGuid.set(guid, entry)
+      const known = located.get(guid)?.model
+      const candidates = known && models.includes(known) ? [known, ...models.filter(model => model !== known)] : models
+      void (async () => {
+        let failed = false
+        for (const model of candidates) {
+          try {
+            const details = await readEquipmentMetadata(model, guid)
+            if (details) { entry.value = details; break }
+          } catch { failed = true }
+        }
+        if (metadataByGuid.get(guid) !== entry) return
+        if (!entry.value && failed) { metadataByGuid.delete(guid); return }
+        entry.value ??= {}
+        const host = (window as any).EKO_HOST_ENGINE
+        const dashboard = (window as any).EKO
+        if (entry.value && Object.keys(entry.value).length && host?.equipmentMetadata === equipmentMetadata
+          && useProjectStore.getState().currentProject?.projectId === projectId && dashboard?.state?.assetSel === id
+          && ['om', 'warranty'].includes(dashboard.state.apTab)) dashboard.set({})
+      })()
+      return undefined
+    }
+
     ;(window as any).EKO_HOST_ENGINE = {
       projectPoint,
       resolveAllAssetPositions,
@@ -3108,6 +3149,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       setViewMode,
       setDashboardOpen,
       bimIdFor,
+      equipmentMetadata,
       linkedEquipment: (id: string, finId?: string) => {
         const linked = equipmentLink(id, finRecordRef(finId))
         return linked ? { id: linked.equip, guid: linked.guid } : null
@@ -3336,6 +3378,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (justLoaded && heatReq && (window as any).EKO?.state?.pageId === 'heatmap') {
         void applySpaceHeat(heatReq.zones, heatReq.mode)
       }
+      const dashboard = (window as any).EKO
+      if ((modelsChanged || justLoaded) && dashboard?.state?.assetSel && ['om', 'warranty'].includes(dashboard.state.apTab)) dashboard.set({})
       if ((modelsChanged || justLoaded) && (window as any).EKO?.state?.pageId === 'heatmap') fadeArch(true)
     }, 3000)
     if (!useLoadingProgressStore.getState().sessionActive) {

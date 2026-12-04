@@ -557,6 +557,19 @@ window.EKO_C = (function(){
       typeEn: r.typeEn, typeAr: r.typeAr, level: r.level, levelAr: r.levelAr, modelEl: guid ? undefined : false };
   }
 
+  function medicalAlarmReadings(E, asset, inAlarmText){
+    return (asset.points || []).flatMap(p => {
+      if (!p?.navName || p.reporting === false || isFddNav(p.navName) || /warrant/i.test(p.navName)) return [];
+      if (p.alarmPoint && (p.kind === 'Bool' || typeof p.bool === 'boolean')) return [];
+      const raw = fcuClean(p.text) ?? fcuClean(p.currentValue);
+      if (raw == null || inAlarmText(raw) || /\b(?:possible faults?|recommendations?)\s*:/i.test(raw)) return [];
+      const unit = String(p.unit || '').trim();
+      const number = unit && raw.endsWith(unit) ? raw.slice(0, -unit.length).trimEnd() : raw;
+      const numeric = /^[+−-]?(?:\d[\d.,]*|\.\d+)$/.test(number);
+      return [{ label: E.ph(p.navName), value: numeric ? E.clip2(number) : raw, unit: numeric ? unit : '', numeric }];
+    });
+  }
+
   function medicalActivity(E, r, alarms){
     const state = workOrderState(E);
     const notice = state === 'ok' ? '' : E.t(state === 'error' ? 'apWoReadFail' : state === 'pending' ? 'apWoPending' : 'apWoOff');
@@ -1978,7 +1991,6 @@ window.EKO_C = (function(){
     const wtySlot = n => { const f = foldNav(n); if (f.indexOf('warrant') === -1) return null; if (f.indexOf('start') !== -1) return 'start'; if (f.indexOf('end') !== -1) return 'end'; return null; };
     const worded = alarmWorded(E, r);
     const fddRows = (r.params || []).filter(p => isFddNav(p[0]) && !wtySlot(p[0]) && p[2] && !worded(p[2]));
-    const alarmPtRows = (r.alarmPts || []).filter(p => fcuClean(p[2]) && !worded(p[2])).map(p => [p[0], fcuClean(p[2])]);
     const analogRows = analogPointRows(E, r);
     /* MAHU and ECO list every FIN point they draw, a missing one as "—"; the rest use the generic analog rows */
     const typeRows = mauPointRows(E, r) || ecoPointRows(r);
@@ -2084,18 +2096,24 @@ window.EKO_C = (function(){
     const recOf = (a, own) => recBox(a.recEn && (arL ? (a.recAr || a.recEn) : a.recEn), a.basisEn && (arL ? (a.basisAr || a.basisEn) : a.basisEn)) + recBox(own);
     let body = '';
     if(tab === 'alarms'){
+      const useMedicalTab = medicalCard && window.EKO_TABSUI && window.EKO_ALUI;
+      const readingRows = (r.alarmPts || []).filter(p => fcuClean(p[2]) && !worded(p[2]));
       const boxes = als.map(a => { const L = E.alarmParts(a);   /* the technical line stays visible, as before */
-        if (medicalCard && a === selectedAlarm && window.EKO_TABSUI) {
+        if (useMedicalTab && a === selectedAlarm) {
           const rec = arL ? a.recAr || a.recEn : a.recEn;
-          /* A11: FIN's fault rule text ("... - Possible Faults: ... Recommendation: ...") as its possible causes and numbered steps;
-             the text itself moves under the technical detail. Other alarms show as before. */
-          const adv = window.EKO_ALUI.finAdvice ? window.EKO_ALUI.finAdvice(L.sub, rec) || window.EKO_ALUI.finAdvice(rec) : null;
-          const techCode = arL ? a.techAr || a.techEn : a.techEn;
+          const detail = arL ? a.techAr || a.techEn : a.techEn;
+          const message = arL ? a.plainAr || a.plainEn : a.plainEn;
+          const advice = window.EKO_ALUI.finAdvice(detail, message, rec);
+          const readings = medicalAlarmReadings(E, r, worded);
+          const alarm = medicalAlarm(E, a);
+          if (advice.title) alarm[arL ? 'plainAr' : 'plainEn'] = advice.title;
+          const technical = detail?.trim() !== advice.title ? detail : null;
+          const originalMessage = message?.trim() !== advice.title && message?.trim() !== technical?.trim() ? message : null;
           return window.EKO_TABSUI.alarmTab({
-            lang: E.lang, alarms: [medicalAlarm(E, a)],
-            guide: adv ? { source: 'catalogue', steps: adv.steps, causes: adv.causes.map(text => ({ text })) } : rec ? { source: 'catalogue', steps: [rec] } : null,
-            readings: L.sub && !adv ? [{ label: t('ap.reading'), value: L.sub }] : [],
-            tech: adv ? { code: techCode || '', points: [L.sub || rec] } : techCode ? { code: techCode } : null,
+            lang: E.lang, alarms: [alarm],
+            guide: { steps: advice.steps, causes: advice.causes.map(text => ({ text, verdict: 'notKnown' })) },
+            readings: readings.length ? readings : readingRows.map(p => ({ label: trP(p[0]), value: fcuClean(p[2]) })),
+            tech: { code: technical, points: [originalMessage] },
             person: who => E.person(who)
           }) + histBtn(a) + histPanel(a);
         }
@@ -2110,7 +2128,7 @@ window.EKO_C = (function(){
         const healthy = /^(normal|ok|false|off|0|healthy)$/i.test(v.trim()) || /[-–:]\s*normal\s*$/i.test(v);
         const rule = foldNav(p[0]), own = rule ? als.find(a => foldNav(a.state).indexOf(rule) !== -1) : null;
         return pbox({ kind: t('apFdd'), title: trP(p[0]), value: [t(v.length < 16 ? 'dgc.status' : 'ap.reading'), v], sev: healthy ? '' : (own || worst || { sev: 'critical' }).sev }); }).join('');
-      const pts = alarmPtRows.map(p => row(trP(p[0]), esc(p[1]))).join('');
+      const pts = useMedicalTab ? '' : readingRows.map(p => row(trP(p[0]), esc(fcuClean(p[2])))).join('');
       const wo = (r.workOrders || []).length ? sec(t('apWoTab')) + workOrderBody(E, r) : '';
       body = (als.length ? '' : empty('ap.noAlarms')) + (boxes || fdd ? `<div class="pboxes">${boxes}${fdd}</div>` : '')
         + (pts ? sec(t('ap.readings')) + rows(pts) : '') + wo;
@@ -2140,13 +2158,16 @@ window.EKO_C = (function(){
         : window.EKO_CTL.controlTab(E, r);
     }
     if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab)) {
-      const value = v => v === '--' || v === '—' ? null : v;
+      const finId = r.finId || selectedAlarm?.sourceId;
+      const metadata = window.EKO_HOST_ENGINE?.equipmentMetadata?.(id, finId, r.bimId || selectedAlarm?.bimId);
       const doc = d => d && { name: arL ? d.tAr || d.tEn : d.tEn, url: d.url };
       body = window.EKO_TABSUI.docsTab({
         lang: E.lang,
         asset: {
-          tag: id, make: value(r.make), model: value(r.model), serial: value(r.serial), svc: value(r.svc), cafm: value(r.cafm),
-          serves: window.EKO_HOST_ENGINE?.servedRooms?.(id, r.finId || selectedAlarm?.sourceId),
+          tag: id, make: metadata?.make ?? fcuClean(r.make), model: metadata?.model ?? fcuClean(r.model),
+          serial: metadata?.serial ?? fcuClean(r.serial), installed: metadata?.installed ?? fcuClean(r.installed),
+          svc: metadata?.svc ?? fcuClean(r.svc), cafm: fcuClean(r.cafm),
+          serves: window.EKO_HOST_ENGINE?.servedRooms?.(id, finId),
         },
         docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
       });

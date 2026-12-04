@@ -16,7 +16,7 @@
   'use strict';
 
   var WORDS = {
-    en: { todo: 'What to do', causes: 'Possible causes and checks', readings: 'Readings', tech: 'Show technical detail', generic: 'Generic guidance',
+    en: { todo: 'What to do', causes: 'Possible causes and checks', readings: 'Readings', tech: 'Show technical detail', hideTech: 'Hide technical detail', generic: 'Generic guidance',
           tmpl: 'Template for this equipment and alarm, to be approved by the site FM lead', proc: 'Site procedure', esc: 'Escalation contact', tbp: 'To be provided by the site',
           possible: 'Possible', notKnown: 'Not known', ruledOut: 'Ruled out',
           wo: 'Open work orders', woNone: 'No open work orders', next: 'Next PM', nextNone: 'No PM scheduled in CAFM', fromCafm: 'from CAFM',
@@ -28,7 +28,7 @@
           d_om: 'O&M manual', d_data: 'Datasheet', d_wiring: 'Wiring or control diagram', d_asbuilt: 'As-built drawing', d_comm: 'Commissioning certificate',
           d_cert: 'Test certificate', d_wcert: 'Warranty certificate', wProv: 'Warranty provider', wEnd: 'Warranty end', wCover: 'Cover', claims: 'Claims',
           claimsNone: 'No warranty claims', missing: 'Not in the asset record', open: 'Open', openDemo: 'Demo placeholder, no file attached', showMissing: 'Show missing ({n})' },
-    ar: { todo: 'ما العمل', causes: 'الأسباب المحتملة والفحوص', readings: 'القراءات', tech: 'إظهار التفاصيل التقنية', generic: 'إرشاد عام',
+    ar: { todo: 'ما العمل', causes: 'الأسباب المحتملة والفحوص', readings: 'القراءات', tech: 'إظهار التفاصيل التقنية', hideTech: 'إخفاء التفاصيل التقنية', generic: 'إرشاد عام',
           tmpl: 'قالب لهذه المعدة وهذا الإنذار، بانتظار اعتماد مسؤول إدارة المرافق في الموقع', proc: 'إجراء الموقع', esc: 'جهة التصعيد', tbp: 'يقدّمه الموقع',
           possible: 'محتمل', notKnown: 'غير معروف', ruledOut: 'مستبعد',
           wo: 'أوامر العمل المفتوحة', woNone: 'لا توجد أوامر عمل مفتوحة', next: 'الصيانة المخططة التالية', nextNone: 'لا توجد صيانة مخططة في نظام إدارة المرافق', fromCafm: 'من نظام إدارة المرافق',
@@ -52,17 +52,19 @@
   function ui() { return root.EKO_ALUI; }
   function day(iso, lang) {
     var d = new Date(iso); if (!iso || isNaN(d)) return '';
-    try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(d); }
+    try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined }).format(d); }
     catch (e) { return String(iso).slice(0, 10); }
   }
   function phone(o) { if (o && o.phone != null) return !!o.phone; try { return root.matchMedia('(max-width:767px)').matches; } catch (e) { return false; } }
-  function sec(lang, key, body, extra) { return '<section class="ekSec"' + (extra || '') + '><div class="apsec">' + esc(w(lang, key)) + '</div>' + body + '</section>'; }
+  function count(n) { return ' <span class="ekCount">' + n + '</span>'; }
+  function sec(lang, key, body, extra, n) { return '<section class="ekSec"' + (extra || '') + '><h3 class="apsec">' + esc(w(lang, key)) + (n ? count(n) : '') + '</h3>' + body + '</section>'; }
   function row(label, value, cls) { return '<div class="ekRow' + (cls ? ' ' + cls : '') + '"><span class="ekRowL">' + label + '</span><span class="ekRowV">' + value + '</span></div>'; }
   function empty(lang, key) { return '<p class="ekEmpty">' + esc(w(lang, key)) + '</p>'; }
 
   /* ---- CORE-06C: the Alarm tab ---- */
   function alarmTab(o) {
     var lang = o.lang || 'en', U = ui(), al = o.alarms || [], g = o.guide || {}, life = al.some(function (a) { return a.noShelve; });
+    var foldKey = esc(al[0]?.id || '');
     var boxes = al.map(function (a) {
       var p = U.priority(a.sev, lang);
       return '<div class="ekAlBox" data-sev="' + p.sev + '" data-ack="' + (a.ack ? 1 : 0) + '"><div class="ekAlBoxH"><span class="ekPriTx" data-sev="' + p.sev + '">' + esc(p.label) + '</span></div>' +
@@ -74,17 +76,21 @@
       : (g.steps && g.steps.length ? '<ol class="ekSteps">' + g.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' : '') +
         (g.source === 'template' ? '<p class="ekNote">' + esc(w(lang, 'tmpl')) + '</p>' : g.source === 'generic' ? '<p class="ekNote">' + esc(w(lang, 'generic')) + '</p>' : '');
     var causes = g.causes && g.causes.length && !life
-      ? '<details class="ekFold ekSec"><summary class="apsec">' + esc(w(lang, 'causes')) + ' <span class="ekCount">' + g.causes.length + '</span></summary>' +
-        g.causes.map(function (c) {
-          var out = c.verdict === 'ruledOut';
-          return '<div class="ekCause"' + (out ? ' data-out="1"' : '') + '><span>' + esc(c.text) + '</span><span class="ekPri">' + esc(w(lang, c.verdict || 'notKnown')) + (out && c.value != null ? ' · ' + esc(c.value) : '') + '</span></div>';
-        }).join('') + '</details>' : '';
-    var readings = o.readings && o.readings.length ? sec(lang, 'readings', o.readings.map(function (r) {
-      return row(esc(r.label), r.value == null ? '<span class="ekMiss">' + esc(w(lang, 'nr')) + '</span>' : '<span class="tMono">' + esc(r.value) + (r.unit ? ' ' + esc(r.unit) : '') + '</span>');
+      ? '<details class="ekFold ekSec ekCauseFold" data-alarm-fold="' + foldKey + ':causes"><summary class="apsec">' + esc(w(lang, 'causes')) + count(g.causes.length) + '</summary>' +
+        '<ul class="ekCauses">' + g.causes.map(function (c) {
+          var verdict = c.verdict || 'notKnown';
+          return '<li class="ekCause" data-verdict="' + esc(verdict) + '"><span>' + esc(c.text) + '</span><span class="ekPri">' + esc(w(lang, verdict)) + '</span>' +
+            (c.value != null ? '<span class="ekCauseValue">' + esc(c.value) + '</span>' : '') + '</li>';
+        }).join('') + '</ul></details>' : '';
+    var readings = al.length && o.readings && o.readings.length ? sec(lang, 'readings', o.readings.map(function (r) {
+      var value = esc(r.value) + (r.unit ? ' ' + esc(r.unit) : '');
+      return row(esc(r.label), r.value == null ? '<span class="ekMiss">' + esc(w(lang, 'nr')) + '</span>'
+        : r.numeric === false ? value : '<bdi class="tMono" dir="ltr">' + value + '</bdi>');
     }).join('')) : '';
-    var tech = o.tech && (o.tech.code || (o.tech.points || []).length) ? '<details class="ekFold ekTech"><summary>' + esc(w(lang, 'tech')) + '</summary><div class="tMono">' +
-      [o.tech.code].concat(o.tech.points || []).filter(Boolean).map(esc).join('<br>') + '</div></details>' : '';
-    return '<div class="ekTab ekTabAlarm"><div class="ekBoxes">' + boxes + '</div>' + (todo ? sec(lang, 'todo', todo) : '') + causes + readings + tech + '</div>';
+    var technical = o.tech ? [...new Set([o.tech.code].concat(o.tech.points || []).filter(Boolean))] : [];
+    var tech = technical.length ? '<details class="ekFold ekTech" data-alarm-fold="' + foldKey + ':technical"><summary><span class="ekTechShow">' + esc(w(lang, 'tech')) +
+      '</span><span class="ekTechHide">' + esc(w(lang, 'hideTech')) + '</span></summary><div class="tMono">' + technical.map(esc).join('<br>') + '</div></details>' : '';
+    return '<div class="ekTab ekTabAlarm"><div class="ekBoxes">' + boxes + '</div>' + (todo ? sec(lang, 'todo', todo, '', g.steps?.length) : '') + causes + readings + tech + '</div>';
   }
 
   /* ---- CORE-06D: the Activity tab ---- */
@@ -126,8 +132,9 @@
     var serves = (a.serves || []).length ? a.serves.map(function (r, i) {   // one room per line, "(assumed)" once at the end
       return esc(i === a.serves.length - 1 && a.servesAssumed ? w(lang, 'assumed', { r: r }) : r);
     }).join('<br>') : null;
+    var installed = /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(a.installed || '') ? day(a.installed, lang) || a.installed : a.installed;
     var det = row(esc(w(lang, 'aid')), '<span class="ekTag">' + esc(a.tag || a.id || '') + '</span>') + row(esc(w(lang, 'make')), v(a.make)) + row(esc(w(lang, 'model')), v(a.model)) +
-      row(esc(w(lang, 'serial')), v(a.serial)) + row(esc(w(lang, 'installed')), v(day(a.installed, lang) || null)) + (serves ? row(esc(w(lang, 'serves')), serves) : '') +
+      row(esc(w(lang, 'serial')), v(a.serial)) + row(esc(w(lang, 'installed')), v(installed)) + (serves ? row(esc(w(lang, 'serves')), serves) : '') +
       row(esc(w(lang, 'svc')), v(a.svc)) + (a.cafm ? row(esc(w(lang, 'cafm')), '<span class="tMono">' + esc(a.cafm) + '</span>') : '');
     var group = function (keys) {
       var rows = keys.map(function (k) { return docRow(lang, 'd_' + k, docs[k]); });

@@ -1278,8 +1278,12 @@
   function fillMount(m, html){
     const live = m.querySelector('[data-keep]');
     const tpl = document.createElement('div'); tpl.innerHTML = html;
+    const openAlarmFolds = new Set([...m.querySelectorAll('#assetpanel details[data-alarm-fold][open]')].map(fold => fold.dataset.alarmFold));
+    if(openAlarmFolds.size) tpl.querySelectorAll('#assetpanel details[data-alarm-fold]').forEach(fold => {
+      fold.open = openAlarmFolds.has(fold.dataset.alarmFold);
+    });
     const next = live && live.contains(document.activeElement) && tpl.querySelector('[data-keep="' + live.dataset.keep + '"]');
-    if(!next){ m.innerHTML = html; return; }
+    if(!next){ m.replaceChildren(...tpl.childNodes); return; }
     for(let o = live, n = next; n !== tpl; o = o.parentNode, n = n.parentNode){
       const kids = [...n.parentNode.childNodes], at = kids.indexOf(n);
       [...o.parentNode.childNodes].forEach(c => { if(c !== o) c.remove(); });
