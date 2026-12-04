@@ -546,11 +546,13 @@ window.EKO_C = (function(){
     const text = [alarm.locEn, alarm.plainEn, alarm.techEn].filter(Boolean).join(' ');
     const fam = /medical[\s_-]+gas|med[\s_-]*gas|medgas/i.test(text) ? 'medgas'
       : ({ 'Life safety': 'fire', Security: 'sec', Electrical: 'elec', EMS: 'elec', Mechanical: 'ahu' })[alarm.sys] || alarm.fam;
+    const type = [(E.data.assets || []).find(r => r.id === alarm.asset)?.typeEn, alarm.asset].join(' ');
+    const life = fam === 'fire' || fam === 'medgas' || !!window.EKO_GUIDANCE?.lifeSafety(type, [alarm.plainEn, alarm.techEn].join(' '));
     return {
       id: alarm.id, asset: alarm.asset, sev: alarm.sev, fam, sys: alarm.sys, raisedAt: alarm.raisedAt,
       plainEn: alarm.plainEn, plainAr: alarm.plainAr, ack: alarm.ack && { at: alarm.ack.atMs, by: alarm.ack.who },
       normal: alarmReturned(alarm), shelved: alarmShelved(alarm) ? { until: alarm.shelved?.until ?? alarm.shelvedUntil } : null,
-      canAck: E.canAcknowledgeAlarm(alarm), noShelve: fam === 'fire' || fam === 'medgas',
+      canAck: E.canAcknowledgeAlarm(alarm), noShelve: life,
     };
   }
 
@@ -1589,6 +1591,12 @@ window.EKO_C = (function(){
     return cards + `<p class="apnote">${esc(t('apWoNote'))}</p>`;
   }
 
+  function spLegend(E, spNow, unit){
+    const t = E.t.bind(E);
+    if (spNow == null) return `<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}`;
+    const u = unit ? (/^[°%]/.test(unit) ? unit : ' ' + unit) : '';
+    return `<span class="apcmpdot" data-k="ref"></span>${esc(t('apCmpSpNow'))} <bdi class="tMono" dir="ltr">${esc(fmt(spNow, 1) + u)}</bdi>`;
+  }
   function histChart(E, r, cmp){
     const t = E.t.bind(E), loc = E.lang === 'ar' ? 'ar-AE' : 'en-GB';
     const hist = cmp.hist, n = hist.length;
@@ -1601,7 +1609,8 @@ window.EKO_C = (function(){
     const hh = h => String(h).padStart(2, '0');
     const groups = [];
     for (let h = 0; h < 24; h++) groups.push({ label: h % 3 ? '' : hh(h), tip: `${dayName(day)} ${hh(h)}:00`, a: day.a ? day.a[h] : null, b: day.b ? day.b[h] : null });
-    const bars = window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), keep: true, dense: true });
+    const spNow = Number.isFinite(cmp.spNow) ? cmp.spNow : null;
+    const bars = window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), ref: spNow, refLbl: t('apCmpSpNow'), keep: true, dense: true });
     const dayAvg = d => d.aAvg != null && isFinite(d.aAvg) ? d.aAvg : d.bAvg;
     const avgs = hist.map(dayAvg).filter(v => v != null && isFinite(v));
     const lo = Math.min.apply(null, avgs), span = (Math.max.apply(null, avgs) - lo) || 1;
@@ -1610,7 +1619,7 @@ window.EKO_C = (function(){
     const cap = `${esc(E.ph(cmp.actName || t('apCmpActual')))} · ${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`;
     return `<p class="tCap">${cap}</p>
       <div class="aphhead">${step(-1, i === 0, t('apHistPrev'), 'chevL')}<span class="aphday">${esc(dayName(day))}</span>${step(1, i === n - 1, t('apHistNext'), 'chevR')}</div>
-      <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
+      <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}${spLegend(E, spNow, cmp.unit)}</div>
       <div class="apcmpchart">${bars.html}</div>
       <div class="aphnav" role="slider" tabindex="0" data-id="${esc(r.id)}" data-n="${n}" aria-label="${esc(t('apHistNav'))}" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${i}" aria-valuetext="${esc(dayName(day))}">${cells}<span class="aphwin" style="left:${(i / n * 100).toFixed(3)}%;width:${(100 / n).toFixed(3)}%"></span></div>
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
@@ -2003,7 +2012,9 @@ window.EKO_C = (function(){
     const graphBlock = tab === 'analytics' ? (() => {
       if (cmp && Array.isArray(cmp.hist) && cmp.hist.length && typeof window.ekoCompareBars === 'function') return histChart(E, r, cmp);
       const dayGroups = cmp && Array.isArray(cmp.days) ? cmp.days.filter(d => d && (d.actual != null || d.sp != null)).map(d => ({ label: d.label, a: d.actual, b: d.sp })) : [];
-      const pairGroups = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.filter(p => p.actual != null || p.sp != null).map(p => ({ label: t(p.key), a: p.actual, b: p.sp, unit: p.unit })) : [];
+      const same = (x, y) => (x || '') === (y || '');
+      const pair = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.find(p => same(p.actName, cmp.actName) && same(p.spName, cmp.spName)) || cmp.pairs[0] : null;
+      const pairGroups = pair && (pair.actual != null || pair.sp != null) ? [{ label: t(pair.key), a: pair.actual, b: pair.sp, unit: pair.unit }] : [];
       const groups = dayGroups.length >= 2 ? dayGroups : pairGroups;
       if (!groups.length || typeof window.ekoCompareBars !== 'function') {
         const hs = cmp && cmp.histState;
@@ -2016,9 +2027,10 @@ window.EKO_C = (function(){
       const cap = days
         ? `${esc(trP(cmp.actName || t('apCmpActual')))} · ${esc(t('apCmpDays'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`
         : esc(t('apCmpCap'));
-      const bars = window.ekoCompareBars(groups, { unit: days ? cmp.unit : '', fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp') });
+      const spNow = days && Number.isFinite(cmp.spNow) ? cmp.spNow : null;
+      const bars = window.ekoCompareBars(groups, { unit: days ? cmp.unit : '', fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), ref: spNow, refLbl: t('apCmpSpNow') });
       return `<p class="tCap">${cap}</p>
-        <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
+        <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}${spLegend(E, spNow, cmp.unit)}</div>
         <div class="apcmpchart">${bars.html}</div>`;
     })() : '';
     const pack = docsFor(E, r);
@@ -2112,9 +2124,12 @@ window.EKO_C = (function(){
           if (advice.title) alarm[arL ? 'plainAr' : 'plainEn'] = advice.title;
           const technical = detail?.trim() !== advice.title ? detail : null;
           const originalMessage = message?.trim() !== advice.title && message?.trim() !== technical?.trim() ? message : null;
+          const guide = window.EKO_GUIDANCE
+            ? window.EKO_GUIDANCE.resolve({ lang: E.lang, type: [r.typeEn, r.id].join(' '), text: [a.plainEn, a.techEn].join(' '), advice })
+            : { steps: advice.steps, causes: advice.causes.map(text => ({ text, verdict: 'notKnown' })) };
           return window.EKO_TABSUI.alarmTab({
             lang: E.lang, alarms: [alarm],
-            guide: { steps: advice.steps, causes: advice.causes.map(text => ({ text, verdict: 'notKnown' })) },
+            guide,
             readings: readings.length ? readings : readingRows.map(p => ({ label: trP(p[0]), value: fcuClean(p[2]) })),
             tech: { code: technical, points: [originalMessage] },
             person: who => E.person(who)

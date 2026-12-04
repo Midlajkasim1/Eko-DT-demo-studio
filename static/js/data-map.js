@@ -2113,10 +2113,43 @@
     var setpoint = String(b || "").toLowerCase().replace(/[°\s]/g, "");
     return !actual || !setpoint || actual === setpoint;
   }
-  function makePair(points, key, actTest, spTest) {
-    var a = findPt(points, actTest);
-    var s = findPt(points, spTest);
-    if (a && s && !compatibleUnits(a.unit, s.unit)) s = null;
+  // Alarm and fault points (Zone_Temperature_Sensor_Fault) carry text, not a value the chart can draw.
+  function isReading(p) {
+    return !!p && p.alarmPoint !== true && p.kind !== "Bool" && (ptNumVal(p) != null || !!(p.his && p.id));
+  }
+  var SP_END = /(?:setpoint|setpt|stpt|sp)$/;
+  function tempStem(k) {
+    return k.replace(/temperature|temp/g, "");
+  }
+  // FIN names a setpoint after its reading: ZoneTemp and ZoneTempSp.
+  function ownSetpoint(actual, readings) {
+    var k = foldPtName(actual.navName), stem = tempStem(k), found = null;
+    for (var i = 0; i < readings.length; i++) {
+      var sk = foldPtName(readings[i].navName), base = sk.replace(SP_END, "");
+      if (base === sk || !compatibleUnits(actual.unit, readings[i].unit)) continue;
+      if (base === k) return readings[i];
+      if (!found && stem && tempStem(base) === stem) found = readings[i];
+    }
+    return found;
+  }
+  function sameUnit(a, b) {
+    return !!String(a || "").trim() && !!String(b || "").trim() && compatibleUnits(a, b);
+  }
+  // spWords (the project's Studio names) win; loneSp: a terminal unit's only setpoint, whatever its name.
+  function makePair(points, key, actTest, spTest, spWords, loneSp) {
+    var readings = (points || []).filter(isReading);
+    var acts = readings.filter(function (p) { return actTest(foldPtName(p.navName), p); });
+    var a = acts[0] || null, s = null;
+    if (spWords && spWords.length) s = findPt(readings, function (k, p) { return matchesWords(k, spWords) && (!a || compatibleUnits(a.unit, p.unit)); });
+    for (var i = 0; !s && i < acts.length; i++) {
+      s = ownSetpoint(acts[i], readings);
+      if (s) a = acts[i];
+    }
+    if (!s) s = findPt(readings, function (k, p) { return spTest(k, p) && (!a || compatibleUnits(a.unit, p.unit)); });
+    if (!s && a && loneSp) {
+      var spOnly = readings.filter(function (p) { var k = foldPtName(p.navName); return (p.sp === true || SP_END.test(k)) && sameUnit(a.unit, p.unit); });
+      if (spOnly.length === 1) s = spOnly[0];
+    }
     var av = ptNumVal(a);
     var sv = ptNumVal(s);
     if (av == null && sv == null && !(a && a.his && a.id) && !(s && s.his && s.id)) return null;
@@ -2154,19 +2187,21 @@
     var kind = equipKind(eq.name, eq.type);
     var names = equipPointWords();
     var specs = [];
+    var specific = function (words) { return words.filter(function (w) { return !genericSpWord(w); }); };
+    var fcuSpSet = specific(names.fcuSp), ahuSpSet = specific(names.ahuSp);
     var zoneTemps = names.fcuTemp.length ? [names.fcuTemp] : [["zonetemp"], ["spacetemp"], ["roomtemp"]];
     var zoneSpecs = zoneTemps.map(function (fcuTemp) {
-      return makePair(points, "apCmpZone", function (k, point) { return matchesWords(k, fcuTemp) && !isSpName(k, point); }, spTest(names.fcuSp, fcuTemp));
+      return makePair(points, "apCmpZone", function (k, point) { return matchesWords(k, fcuTemp) && !isSpName(k, point); }, spTest(names.fcuSp, fcuTemp), fcuSpSet, kind === "fcu" || kind === "vav");
     });
     if (kind === "fcu" || kind === "vav") {
       specs = zoneSpecs;
     } else if (kind === "ahu" && names.ahuTemp.length) {
       specs = [
-        makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, names.ahuTemp) && !isSpName(k, point); }, spTest(names.ahuSp, names.ahuTemp))
+        makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, names.ahuTemp) && !isSpName(k, point); }, spTest(names.ahuSp, names.ahuTemp), ahuSpSet)
       ];
     } else if (kind === "ahu") {
       specs = [
-        makePair(points, "apCmpSA", function (k, point) { return (k.indexOf("satemp") !== -1 || k.indexOf("supplyairtemp") !== -1) && !isSpName(k, point); }, spTest(names.ahuSp, ["satemp", "supplyairtemp"])),
+        makePair(points, "apCmpSA", function (k, point) { return (k.indexOf("satemp") !== -1 || k.indexOf("supplyairtemp") !== -1) && !isSpName(k, point); }, spTest(names.ahuSp, ["satemp", "supplyairtemp"]), ahuSpSet),
         makePair(points, "apCmpRA", function (k, point) { return (k.indexOf("ratemp") !== -1 || k.indexOf("returnairtemp") !== -1) && !isSpName(k, point); }, spTest([], ["ratemp", "returnairtemp"])),
         makePair(points, "apCmpRAHum", function (k, point) { return k.indexOf("rahum") !== -1 && !isSpName(k, point); }, function (k, point) { return k.indexOf("rahum") !== -1 && isSpName(k, point); }),
         makePair(points, "apCmpRACO2", function (k, point) { return (k.indexOf("raco2") !== -1 || k === "raco2" || (k.indexOf("co2") !== -1 && k.indexOf("ra") !== -1)) && !isSpName(k, point); }, function (k, point) { return k.indexOf("co2") !== -1 && isSpName(k, point); })
@@ -2174,7 +2209,7 @@
     } else if (kind === "fahu" || kind === "mahu") {
       var airTemps = names.ahuTemp.length ? [names.ahuTemp] : [["satemp", "supplyairtemp"], ["freshairtemp"], ["ratemp", "returnairtemp"]];
       specs = airTemps.map(function (words) {
-        return makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, words) && !isSpName(k, point); }, spTest(names.ahuSp, words));
+        return makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, words) && !isSpName(k, point); }, spTest(names.ahuSp, words), ahuSpSet);
       });
     } else {
       specs = [
@@ -2372,9 +2407,10 @@
         histState: histStateOf(primary, cached),
         days: (cached && cached.compareV === 3 && cached.compare && cached.compare.days) || [],
         hist: (cached && cached.compareV === 3 && cached.compare && cached.compare.hist) || [],
-        unit: (cached && cached.compare && cached.compare.unit) || ((pairs[0] && pairs[0].unit) || ""),
-        actName: (cached && cached.compare && cached.compare.actName) || (pairs[0] && pairs[0].actName) || "",
-        spName: (cached && cached.compare && cached.compare.spName) || (pairs[0] && pairs[0].spName) || ""
+        unit: (cached && cached.compare && cached.compare.unit) || ((primary && primary.unit) || ""),
+        actName: (cached && cached.compare && cached.compare.actName) || (primary && primary.actName) || "",
+        spName: (cached && cached.compare && cached.compare.spName) || (primary && primary.spName) || "",
+        spNow: primary && !primary.spHis ? primary.sp : null
       };
       if (cached && cached.trend7) {
         assetData.trend7 = cached.trend7;
@@ -2456,6 +2492,7 @@
                 unit: packed.compare.unit,
                 actName: packed.compare.actName,
                 spName: packed.compare.spName,
+                spNow: a.compare ? a.compare.spNow : null,
                 histState: (packed.compare.hist.length || packed.compare.days.length) ? "ok" : "empty"
               };
               a.trend7 = packed.trend7;

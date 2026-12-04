@@ -937,10 +937,12 @@ window.EKO_BRIEF = (function(){
     if(!autoHere(app)) return null;
     /* D144: a handover addressed to this site and shift, not yet received, opens the
        Brief by itself (the shift so far); it stays visible until someone receives it */
-    if(!qualifies(S.visit)) return hoAuto(app) ? shown(payload(app, windowFor('shift') || windowFor('h8'))) : null;
-    if(dismissedFor(S.visit)) return null;
-    const p = payload(app, capped(S.visit));
-    if(!p.items.some(b => b.segments.includes('visit')) && !cfg().showWhenNoChange) return null;       /* no change since your visit, no Brief */
+    if(!qualifies(S.visit) && hoAuto(app)) return shown(payload(app, windowFor('shift') || windowFor('h8')));
+    if(S.visit && (!qualifies(S.visit) || dismissedFor(S.visit))) return null;
+    /* a first sign-in has no visit on record: the shift so far */
+    const p = payload(app, S.visit ? capped(S.visit) : windowFor('shift') || windowFor('h8'));
+    const read = ((p.segments || [])[1] || {}).kind || 'visit';
+    if(!p.items.some(b => b.segments.includes(read)) && !cfg().showWhenNoChange) return null;       /* no change since your visit, no Brief */
     return shown(p);
   }
   const isOpen = app => !S.held && !!current(app || E);
@@ -1178,9 +1180,9 @@ window.EKO_BRIEF = (function(){
     const detect = actNow14(app).map(a => ({ key: 'al:' + a.id, sev: a.sev, tag: a.asset, asset: a.asset, text: L14(app, a.plainEn, a.plainAr) || a.asset,
       meta: [where(a), t('br14c.open', { age: app.fmtAge(a.ageH) })].filter(Boolean).join(t('cu.lblSep')), risk: a.sev === 'critical',
       act: !a.ack && (app.medicalLiveUi ? app.canAcknowledgeAlarm(a) : canAck)
-        ? { act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }
+        ? { act: app.medicalLiveUi ? 'brAck14' : 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }
         : app.medicalLiveUi && window.EKO_BFOCUS?.locatable(app, a.asset)
-          ? { act: 'bfLocate', data: { v: 'al:' + a.id }, label: t('br14c.inModel') }
+          ? null
           : { act: 'openAsset', data: { asset: a.asset, tab: 'alarms' }, label: t(app.medicalLiveUi ? 'details' : 'br14c.inModel') } }));
     /* Coming up (Predict and Prevent): the forecast drifts, the demand peak, the work due in the next 8 hours */
     const coming = [];
@@ -1218,13 +1220,14 @@ window.EKO_BRIEF = (function(){
     return parts.join(t('br14c.l.sep')) + t('br14c.l.rest');
   }
   /* the timeline, oldest first: the events before the shift (folded), the shift's start, its events, Now, the next 8 hours */
+  const AL14 = ['alarm', 'escalated', 'ack'];
   function events14(app, p){
     const t = (k, v) => app.t(k, v), now = Date.now(), from = now - 24 * 36e5, H = (p.lookahead && p.lookahead.hours) || cfg().lookaheadH || 8, end = now + H * 36e5;
     const sw = shiftWindow(), shiftFrom = sw.atMs, money = money14(app);
     const ev = [];
-    (p.items || []).forEach(b => { const ms = Date.parse(b.at); if(ms >= from && ms <= now && (money || !/\bAED\b|درهم/.test(b.title))) ev.push({ ms, text: b.title, kind: kind14(b), src: src14(app, b), asset: b.asset || null, key: 'tl:' + (b.key || ms) }); });
+    (p.items || []).forEach(b => { const ms = Date.parse(b.at); if(ms >= from && ms <= now && (money || !/\bAED\b|درهم/.test(b.title))) ev.push({ ms, text: b.title, kind: kind14(b), src: src14(app, b), asset: b.asset || null, key: 'tl:' + (b.key || ms), rk: AL14.includes(b.type) ? 'alarm' : b.type || 'other' }); });
     (p.lookahead ? p.lookahead.items : []).forEach(x => { const ms = Date.parse(x.dueAt); if(ms > now && ms <= end)
-      ev.push({ ms, text: x.text, kind: 'next', src: x.type === 'demand' ? 'fc' : x.type === 'tank' ? 'fin' : 'cmms', due: x.type === 'demand' || x.type === 'tank' ? 'expected' : 'due', asset: (x.link && x.link.asset) || null, key: 'tl:' + x.key }); });
+      ev.push({ ms, rk: 'la-' + (x.type || 'other'), text: x.text, kind: 'next', src: x.type === 'demand' ? 'fc' : x.type === 'tank' ? 'fin' : 'cmms', due: x.type === 'demand' || x.type === 'tank' ? 'expected' : 'due', asset: (x.link && x.link.asset) || null, key: 'tl:' + x.key }); });
     const mins = shiftStarts(app), d0 = new Date(from); d0.setHours(0, 0, 0, 0);
     for(let k = 0; k <= 2; k++) mins.forEach(m => { const x = new Date(d0); x.setDate(x.getDate() + k); x.setHours(0, m, 0, 0); const ms = x.getTime();
       if(ms >= from && ms <= end) ev.push({ ms, text: t(ms <= now ? 'br14.tl.start.' + shiftName14(ms) : 'br14.tl.next.' + shiftName14(ms)), kind: ms <= now ? 'shift' : 'next', src: 'shift', due: ms > now ? 'expected' : null }); });
@@ -1232,6 +1235,19 @@ window.EKO_BRIEF = (function(){
     ev.sort((a, b) => a.ms - b.ms);
     ev.forEach(e => { e.g = e.ms > now ? 'next' : e.ms >= shiftFrom - 6e4 ? 'shift' : 'before'; });
     return { ev, now, from, end, H, shiftFrom };
+  }
+  /* the ribbon counts events, not shift markers or handover notes */
+  const cnt14 = T => { const e = T.ev.filter(x => x.src !== 'shift' && x.kind !== 'ho'), of = g => e.filter(x => x.g === g);
+    return { before: of('before').length, shift: of('shift').length, next: of('next').length,
+      kinds: g => of(g).reduce((o, x) => { o[x.rk || 'other'] = (o[x.rk || 'other'] || 0) + 1; return o; }, {}) }; };
+  const kindsTip = (app, k) => Object.keys(k).sort((a, b) => k[b] - k[a] || a.localeCompare(b)).map(r => app.t((window.EKO_I18N.en || {})['k28i.k.' + r + '.other'] != null ? 'k28i.k.' + r : 'k28i.k.other', { n: k[r] })).join(' · ');
+  /* the same rows as the Overview panel */
+  function notNormal14(app){
+    const U = window.EKO_OVUI, C = window.EKO_C;
+    if(!app.medicalLiveUi || !U || !C || !app.data.alarmFeedAt) return '';
+    const alarms = app.visAlarms().filter(a => !C.alarmReturned(a)).map(a => C.medicalAlarm(app, a));
+    const assets = Object.fromEntries((app.data.assets || []).map(r => [r.id, C.medicalAsset(r)]));
+    return `<div class="br14nn">${U.notNormal({ alarms, assets, lang: app.lang })}</div>`;
   }
   const SRC14 = ['fin', 'access', 'cmms', 'ho', 'shift', 'fc'];
   /* scroll the timeline inside its own box to a range: the last 24 h to the top, the shift to its start, Now and the next hours to Now */
@@ -1272,8 +1288,9 @@ window.EKO_BRIEF = (function(){
     /* E15: Show in the model, only where the model has the element or room (data.assets[].gid / roomGid); nothing is placed by guess */
     const FO = window.EKO_BFOCUS, canLoc = id => !!(FO && id && FO.locatable(app, id));
     const locA = (x) => canLoc(x.asset) ? ` data-act="bfLocate" data-v="${esc(x.key)}"` : '';
-    const locB = (x) => canLoc(x.asset) ? `<button class="br14loc" data-act="bfLocate" data-v="${esc(x.key)}" data-tip="${esc(t('bf15.loc'))}" aria-label="${esc(t('bf15.loc'))}">${LOC14}</button>` : '';
-    const btn = (a, pri) => a ? `<button class="br14btn${pri ? ' pri' : ''}" data-act="${esc(a.act)}"${Object.keys(a.data || {}).map(k => ` data-${k}="${esc(a.data[k])}"`).join('')}>${esc(a.label)}</button>` : '';
+    const locB = (x) => canLoc(x.asset) ? `<button class="br14loc br14locl" data-act="bfLocate" data-v="${esc(x.key)}"${app.stacked() ? ` data-tip="${esc(t('bf15.loc'))}"` : ''}>${LOC14}<span class="br14locw">${esc(t('ux1.loc'))}</span></button>` : '';
+    const armed = a => a.act === 'brAck14' && S.ackArm && S.ackArm.id === a.data.alarm;
+    const btn = (a, pri) => a ? `<button class="br14btn${pri ? ' pri' : ''}" data-act="${esc(a.act)}"${Object.keys(a.data || {}).map(k => ` data-${k}="${esc(a.data[k])}"`).join('')}${armed(a) ? ' data-armed="1"' : ''}>${esc(armed(a) ? S.ackArm.label : a.label)}</button>` : '';
     const sec = (k, n, cls) => `<div class="br14sec">${esc(t('br14c.s.' + k))} <span class="br14ct ${cls}">${n}</span></div>`;
     const det = S14.detect.map(x => `<div class="br14r${canLoc(x.asset) ? ' loc' : ''}" data-sev="${esc(x.sev)}"${locA(x)}><span class="br14sev ${x.sev === 'critical' ? 'c' : 'h'}" aria-label="${esc(t('rpSev.' + x.sev))}"></span>
         <div><div class="br14t"><code>${esc(x.tag)}</code>${esc(x.text)}</div><div class="br14m">${esc(x.meta)}${x.risk ? ` <span class="br14risk">${esc(t('cu.lblSep') + t('br14d.risk'))}</span>` : ''}</div></div>
@@ -1283,19 +1300,21 @@ window.EKO_BRIEF = (function(){
     const done = S14.done.length ? `<div class="br14done"><span class="br14sec br14seci">${esc(t('br14c.s.done'))}</span>${S14.done.map(x => x.act ? `<button class="br14chip" data-act="${esc(x.act.act)}"${Object.keys(x.act.data || {}).map(k => ` data-${k}="${esc(x.act.data[k])}"`).join('')}>${esc(x.text)}</button>` : `<span class="br14chip">${esc(x.text)}</span>`).join('')}</div>`
       : `<div class="br14done"><span class="br14sec br14seci">${esc(t('br14c.s.done'))}</span><span class="br14none">${esc(t('br14c.none.done'))}</span></div>`;
     const ho = window.EKO_HO && p.handover ? window.EKO_HO.line14(app, p.handover) : '';
-    const left = `<div class="br14col br14main">${sec('detect', S14.detect.length, 'crit')}<div class="br14rows">${det || `<p class="br14none">${esc(t('br14c.none.detect'))}</p>`}</div>
+    const left = `<div class="br14col br14main">${notNormal14(app)}${sec('detect', S14.detect.length, 'crit')}<div class="br14rows">${det || `<p class="br14none">${esc(t('br14c.none.detect'))}</p>`}</div>
         ${sec('coming', S14.coming.length, 'pred')}<div class="br14rows">${com || `<p class="br14none">${esc(t('br14c.none.coming'))}</p>`}</div>
         ${done}${ho}${window.EKO_E14 ? window.EKO_E14.siteBox(app, 'land') : ''}</div>`;
     /* the timeline and its ribbon */
-    const cnt = { h24: T.ev.filter(e => e.g !== 'next').length, shift: T.ev.filter(e => e.g === 'shift').length, next: T.ev.filter(e => e.g === 'next').length };
-    const segB = (s, lbl, n) => `<button class="br14seg${s === 'now' ? ' now' : ''}" data-act="brSeg14" data-v="${s}" aria-pressed="${seg === s}">${esc(lbl)}${n != null ? `<b>${n}</b>` : ''}</button>`;
-    const ribbon = `<div class="br14rib" role="group" aria-label="${esc(t('cu.segLbl'))}">${segB('h24', t('br14.seg.h24'), cnt.h24)}${segB('shift', t('br14d.since', { t: hhmm(sw) }), cnt.shift)}${segB('now', t('br14.seg.now'))}${segB('next', t('br14.seg.next', { h: T.H }), cnt.next)}</div>`;
+    const cnt = cnt14(T);
+    const segB = (s, lbl) => `<button class="br14seg${s === 'now' ? ' now' : ''}" data-act="brSeg14" data-v="${s}" aria-pressed="${seg === s}">${esc(lbl)}</button>`;
+    const segK = (s, lbl, g) => { const n = cnt[g], tip = n ? kindsTip(app, cnt.kinds(g)) : '', v = n ? String(n) : t('k28i.none');
+      return `<button class="br14seg k28iseg" data-act="brSeg14" data-v="${s}" aria-pressed="${seg === s}"${tip ? ` data-tip="${esc(tip)}"` : ''} aria-label="${esc(lbl + ' · ' + v + (tip ? t('cu.lblSep') + tip : ''))}">${esc(lbl)}<span class="k28isep" aria-hidden="true"> · </span><b>${esc(v)}</b></button>`; };
+    const ribbon = `<div class="br14rib k28irib" role="group" aria-label="${esc(t('cu.segLbl'))}">${segK('h24', t('k28i.seg.before', { t: hhmm(sw) }), 'before')}${segK('shift', t('k15.b.shift'), 'shift')}${segB('now', t('br14.seg.now'))}${segK('next', t('br14.seg.next', { h: T.H }), 'next')}</div>`;
     const DOT = { crit: 'd-c', warn: 'd-h', wo: 'd-i', ok: 'd-o', next: 'd-i', ho: 'd-n', shift: 'd-n', plan: 'd-n' };
     const tlRow = e => `<div class="br14ev${e.g === 'next' ? ' fut' : ''}${canLoc(e.asset) ? ' loc' : ''}" data-g="${e.g}"${canLoc(e.asset) ? ` data-act="bfLocate" data-v="${esc(e.key)}" role="button" tabindex="0" data-tip="${esc(t('bf15.loc'))}"` : ''}><span class="br14tm">${esc(hhmm(e.ms))}</span><span class="br14dt ${DOT[e.kind] || 'd-n'}"${e.kind === 'crit' || e.kind === 'warn' ? ` aria-label="${esc(t(e.kind === 'crit' ? 'rpSev.critical' : 'rpSev.high'))}"` : ' aria-hidden="true"'}></span>
         <span class="br14tx">${esc(e.text)}${e.due ? ` <i class="br14due">${esc(t('br14c.tl.' + e.due))}</i>` : ''}<span class="br14src">${esc(t('br14d.src.' + e.src))}</span></span></div>`;
     const before = T.ev.filter(e => e.g === 'before'), inShift = T.ev.filter(e => e.g === 'shift'), next = T.ev.filter(e => e.g === 'next');
     const tl = `<div class="br14col br14tlcol">${ribbon}<div class="br14tl" tabindex="0" aria-label="${esc(t('br14.tl'))}">
-        ${before.length ? `<button class="br14fold" data-act="brBefore14" aria-expanded="${!!S.before14}"><span class="br14car">›</span>${esc(t('br14d.before', { t: hhmm(sw), n: before.length }))}</button><div class="br14early">${before.map(tlRow).join('')}</div>` : ''}
+        ${before.length ? `<button class="br14fold" data-act="brBefore14" aria-expanded="${!!S.before14}"><span class="br14car">›</span>${esc(cnt.before ? t('k28i.fold', { t: hhmm(sw), n: cnt.before }) : t('k28i.foldNone', { t: hhmm(sw) }))}</button><div class="br14early">${before.map(tlRow).join('')}</div>` : ''}
         ${inShift.map(tlRow).join('')}
         <div class="br14ev br14nowrow" data-g="now"><span class="br14tm">${esc(hhmm(now))}</span><span class="br14dt d-o" aria-hidden="true"></span><span class="br14tx">${esc(t('br14.seg.now'))}</span></div>
         ${next.map(tlRow).join('')}</div></div>`;
@@ -1348,7 +1367,7 @@ window.EKO_BRIEF = (function(){
     const t = (k, v) => app.t(k, v), n = newCount(app), open = !!current(app), held = !!S.held;
     const tip = held ? t('bf15.back') : n ? t('cu.ctlTipN', { n }) : t('cu.ctlTip');
     return `<button class="tbbrief tipU${held ? ' held' : ''}" data-act="cuToggle" aria-pressed="${open}" aria-haspopup="dialog" data-tip="${esc(tip)}" aria-label="${esc(tip)}">
-      <span class="aiglyph" aria-hidden="true">${icon('spark', 16)}</span><span class="tbbrlbl">${esc(t(held ? 'bf15.back' : 'cu.btn'))}</span>${n ? `<span class="tbbrcnt" aria-hidden="true">${n}</span>` : ''}</button>`;   /* E17b: while Show in the model is open, "Back to Brief" where the word shows, else the sparkle and the count as usual */
+      <span class="aiglyph" aria-hidden="true">${icon('spark', 16)}</span><span class="tbbrlbl">${esc(held ? t('cu.btn') + ' ' + t('bf15.backLbl') : t('cu.btn'))}</span>${n && !held ? `<span class="tbbrcnt" aria-hidden="true">${n}</span>` : ''}</button>`;   /* E17b: while Show in the model is open, "Back to Brief" where the word shows, else the sparkle and the count as usual */
   }
   let boardRO = null;
   const FEED_MIN = 360;
@@ -1690,7 +1709,28 @@ window.EKO_BRIEF = (function(){
   }
 
   /* --------------------------------- actions ------------------------------- */
+  function disarm14(){
+    if(!S.ackArm) return;
+    clearTimeout(S.ackArm.timer); S.ackArm = null;
+    document.querySelectorAll('.br14btn[data-armed="1"]').forEach(b => { b.removeAttribute('data-armed'); b.textContent = E.t('acknowledge'); });
+  }
   const ACTS = {
+    /* the first press arms, the second within 4 s acknowledges in EKO, as on the card */
+    brAck14(el){
+      const a = E.alarm(el.dataset.alarm);
+      if(!a || a.ack || !E.canAcknowledgeAlarm(a)) return;
+      if(S.ackArm && S.ackArm.id === a.id){
+        disarm14();
+        window.dispatchEvent(new CustomEvent('eko-ui', { detail: { action: 'alarm.ack', assetId: a.asset, alarmId: a.id } }));
+        if(!a.ack){ if(window.EKO_PWA) window.EKO_PWA.haptic('ack'); a.ack = E.makeAck(Date.now(), E.initials() || '—'); }
+        E.set({}); return;
+      }
+      disarm14();
+      const r = (E.data.assets || []).find(x => x.id === a.asset) || {};
+      const name = (E.lang === 'ar' ? r.nameAr || r.nameEn : r.nameEn) || a.asset;
+      S.ackArm = { id: a.id, label: E.t('br14c.ackArm', { a: name }), timer: setTimeout(disarm14, 4000) };
+      el.dataset.armed = '1'; el.textContent = S.ackArm.label;
+    },
     /* closing always records against the VISIT window, so closing an on-demand
        Brief never lets the automatic one reappear in its place */
     cuDismiss(){ shrinkThen(() => { collapse(); E.set({}); }); },
