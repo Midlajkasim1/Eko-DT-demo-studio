@@ -469,6 +469,8 @@
     stacked(){ return window.matchMedia && matchMedia('(max-width:1023px)').matches; },
 
     go(pageId, module, sub){
+      /* WP-CORE-07A: arriving on the Alarm Center by any way in shows its list, even if the right panel was collapsed elsewhere */
+      if(pageId === 'alarm-center') this.state.panMin = false;
       if(unavailablePage(this.nav, module ?? this.state.module, pageId, sub)) {
         this.go(this.overviewId(), 'overview', null);
         return;
@@ -1160,10 +1162,14 @@
         const page = module?.subs?.find(item => item.id === sub && !item.hidden && !item.locked);
         return page ? [{ mod, sub, page: page.pageId }] : [];
       })[0];
+      /* WP-CORE-04: the title is the Alarm Center's, the line reads "{n} active, {m} not acknowledged in EKO" (the one count rule), and the foot links to the page where the add-on is on */
+      const acTitle = E.coreUi ? E.t('modAlarmCenter') : E.t('alertCentre');
+      const acMeta = E.coreUi ? E.t('acActiveUn', { n: counts.active, m: counts.active - counts.acknowledged }) : E.t('acActiveN',{n:counts.active}) + (counts.acknowledged ? ' · ' + E.t('acAckN',{n:counts.acknowledged}) : '');
+      const acPage = E.coreUi && E.nav.modules.find(item => item.id === 'alarm-center' && navVisible(item));
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
-      <div class="dlg dlgdrop dropMid dlgalerts" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(E.t('alertCentre'))}">
+      <div class="dlg dlgdrop dropMid dlgalerts" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(acTitle)}">
         <div class="draghandle"></div>
-        <div class="dlghead achead"><h2>${esc(E.t('alertCentre'))}</h2><span class="acmeta" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(E.t('acActiveN',{n:counts.active}) + (counts.acknowledged ? ' \u00b7 ' + E.t('acAckN',{n:counts.acknowledged}) : ''))}</span>
+        <div class="dlghead achead"><h2>${esc(acTitle)}</h2><span class="acmeta" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(acMeta)}</span>
           <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button>
           <div class="acsnd">
             <label class="acsnd-on" data-tip="${esc(E.t('alarmSndTip'))}">
@@ -1182,7 +1188,7 @@
           ${filtered ? `<button class="statlink acreset" data-act="fltReset">${esc(E.t('acReset'))}</button>` : ''}</div>
         ${E.wording() === 'plain' ? `<div class="alldisc"><button class="statlink" data-act="alertDetails" aria-pressed="${details}">${esc(E.t(details ? 'hideTech' : 'discloseTech'))}</button></div>` : ''}
         <div class="aclist">${rows || `<p class="alempty">${esc(E.t(filtered ? 'acNoMatches' : 'allClearShort'))}</p>`}</div>
-        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}</div>
+        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}${acPage ? `<button type="button" class="statlink acpagelink" data-act="goMod" data-mod="alarm-center" data-page="alarm-center">${esc(E.t('acOpenCenter'))}</button>` : ''}</div>
       </div>`;
     } else if(d === 'switcher'){
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
@@ -2347,6 +2353,8 @@
     });
   }
 
+  /* the Alarm Center's row menu: Acknowledge in EKO for an alarm id */
+  E.acknowledge = id => { const a = E.alarm(id); if (a && !a.ack && E.canAcknowledgeAlarm(a)) acknowledgeAlarm(a); };
   function acknowledgeAlarm(a) {
     if (window.EKO_PWA) window.EKO_PWA.haptic('ack');
     a.ack = E.makeAck(Date.now(), E.initials() || '—');
@@ -2391,6 +2399,12 @@
       if (d.action === 'wo.raise' && !E.medicalLiveUi) { ACTS.cwo({ dataset: { asset: d.assetId } }); return; }
 
       if (action?.type === 'focus-asset') E.runAct('locate', { asset: action.equipmentId });
+      /* Shelve (WP-CORE-06B): 1, 4 or 8 hours, recorded on the alarm with when; End shelving clears it. Life safety never reaches here (the button is disabled). */
+      if (d.action === 'alarm.shelve' || d.action === 'alarm.unshelve') {
+        const a = E.alarm(d.alarmId);
+        if (a && E.canAcknowledgeAlarm(a)) { a.shelved = d.action === 'alarm.shelve' && Number.isFinite(d.until) ? { until: d.until, at: Date.now() } : null; render(); }
+        return;
+      }
       if (action?.type === 'acknowledge-alarm') {
         const a = E.alarm(action.alarmId);
         const asset = E.data.assets.find(item => item.id === d.assetId);

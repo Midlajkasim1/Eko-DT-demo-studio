@@ -31,15 +31,18 @@
     var lang = o.lang || 'en', a = o.asset || {}, al = o.alarm || {}, U = ui();
     var place = o.place || (lang === 'ar' ? (a.levelAr || a.level) : a.level), what = lang === 'ar' ? (al.plainAr || al.plainEn) : al.plainEn;
     var note = U.pointNote(a, { lang: lang, demo: o.demo });
+    var type = lang === 'ar' ? (a.typeAr || a.typeEn) : a.typeEn, techAll = (lang === 'ar' ? al.techAr || al.techEn : al.techEn) || '', tech = techAll && techAll !== what ? techAll : '';
     var wo = al.wo && al.wo.id && !/^(done|completed|closed)$/i.test(al.wo.status || '');
     return '<div class="ekPopTop">' + U.chip(al, lang) + ' <span class="ekPri ekSrc">' + esc(U.sourceWord(al, o.site, lang)) + '</span>' +
         '<button type="button" class="iconbtn icon26 ekPopX" data-ekpop-close title="' + esc(w(lang, 'close')) + '" aria-label="' + esc(w(lang, 'close')) + '">' +
         '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>' +
       '<div class="ekPopT" id="ekPopTitle">' + U.displayName(a, lang) + '</div>' +
+      (type ? '<div class="ekPopSub">' + esc(type) + '</div>' : '') +
       (note ? '<div class="ekPopSub">' + esc(note) + '</div>' : '') +
-      (what ? '<div class="ekPopWhat">' + esc(what) + '</div>' : '') +
       (place ? '<div class="ekPopSub">' + esc(place) + '</div>' : '') +
       '<div class="ekPopState">' + esc(U.stateLine(al, { lang: lang, now: o.now, person: o.person, statusOnly: true })) + '</div>' +
+      (what ? '<div class="ekPopWhat">' + esc(what) + '</div>' : '') +
+      (tech ? '<div class="ekPopRead tMono">' + esc(tech) + '</div>' : '') +
       '<div class="ekPopActs"><button type="button" class="btnP btnSm" data-ekact="card.open" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'details')) + '</button>' +
         (wo ? '<button type="button" class="ekPri ekWoChip" data-ekact="wo.view" data-asset="' + esc(a.id) + '" data-v="' + esc(al.wo.id) + '">' + esc(al.wo.id + (al.wo.status ? ' · ' + al.wo.status : '')) + '</button>'
             : o.canRaise === false ? '' : '<button type="button" class="btnG" data-ekact="wo.raise" data-asset="' + esc(a.id) + '" data-alarm="' + esc(al.id) + '">' + esc(w(lang, 'cwo')) + '</button>') + '</div>';

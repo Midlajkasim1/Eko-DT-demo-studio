@@ -5,7 +5,8 @@ window.EKO_LAYOUTS["alarm-center"] = {
   "schemaVersion": 1, "pageId": "alarm-center", "archetype": "categoryLanding", "site": "marsa",
   "askChips": ["chipEquip", "chipUnits", "!chipWaterwk"],
   "widgets": [
-    { "id": "model", "type": "viewer3d", "grid": { "x": 0, "y": 0, "w": 18, "h": 12 }, "config": { "markers": true, "timeline": false } },
+    { "id": "summary", "type": "alarmCenterSummary", "grid": { "x": 0, "y": 0, "w": 5, "h": 12 } },
+    { "id": "model", "type": "viewer3d", "grid": { "x": 5, "y": 0, "w": 13, "h": 12 }, "config": { "markers": true, "dock": "full", "timeline": false } },
     { "id": "panel", "type": "alarmCenterPanel", "grid": { "x": 18, "y": 0, "w": 6, "h": 12 } }
   ]
 };

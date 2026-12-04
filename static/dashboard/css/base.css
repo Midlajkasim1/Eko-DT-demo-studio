@@ -567,34 +567,59 @@
 /* an open menu in the Heat map bar lies over the model's toolbar (z-index 26 above the bar), as the strip's does */
 .dashboard-native-container .heatbar:has(.tlmenu){ z-index:46 }
 
-/* WP-CORE-07: the Alarm Center add-on (js/ui/alarmcenter-ui.js) */
-.dashboard-native-container .ekAC{ padding:6px 0 12px }
-.dashboard-native-container .ekACChips{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 10px 8px }
-.dashboard-native-container .ekACChip{ display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:3px 10px 3px 8px; border:1px solid var(--bd1); border-radius:999px; background:var(--s2); color:var(--t1); font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
-.dashboard-native-container .ekACChip[aria-pressed="false"]{ background:none; color:var(--t3); text-decoration:line-through }
-.dashboard-native-container .ekACChip[aria-pressed="false"] .ekPriIc{ opacity:.45 }
-.dashboard-native-container .ekACChipN{ font-weight:600 }
-.dashboard-native-container .ekACBar{ display:flex; padding:0 10px 6px }
-.dashboard-native-container .ekACBar .seg[aria-pressed="true"]{ background:var(--s3); color:var(--t1) }
-.dashboard-native-container .ekACHold{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 10px 6px; padding:6px 8px; border-radius:8px; background:var(--s2); color:var(--t2); font-size:var(--txSubSz) }
-.dashboard-native-container .ekACHoldT{ overflow-wrap:anywhere; min-width:0 }
+/* WP-CORE-07: the Alarm Center add-on (js/ui/alarmcenter-ui.js), the reference's layout: filters on the start side, the list on the end side */
+.dashboard-native-container .ekACLeft{ display:flex; flex-direction:column; gap:12px; padding:46px 0 8px }   /* clears the model's own 3D / Plan pills at the top */
+.dashboard-native-container .ekACFlt{ display:flex; flex-direction:column; gap:10px }
+.dashboard-native-container .ekACFg{ display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .ekACFl{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACFc{ display:flex; flex-wrap:wrap; gap:4px }
+.dashboard-native-container .ekACF{ display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px; border:0; border-radius:6px; background:none; color:var(--t2); font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container .ekACF[aria-pressed="true"]{ background:var(--accT, rgba(56,189,248,.16)); color:var(--t1); font-weight:600 }
+.dashboard-native-container .ekACF .ekPriIc{ width:14px; height:14px }
+.dashboard-native-container .ekACHs{ display:grid; gap:6px; margin:0; padding-top:8px; border-block-start:1px solid var(--bd1); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACHs > div{ display:grid; grid-template-columns:90px minmax(0,1fr); gap:8px }
+.dashboard-native-container .ekACHs dt{ color:var(--t3) } .dashboard-native-container .ekACHs dd{ margin:0; color:var(--t1); overflow-wrap:anywhere }
+.dashboard-native-container .ekAC{ padding:4px 0 12px }
+.dashboard-native-container .ekACHold{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:0 0 10px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACHoldT{ flex:1 1 220px; min-inline-size:0 }
 .dashboard-native-container .ekACHold .btnG[disabled]{ opacity:.45; pointer-events:none }
-.dashboard-native-container .ekACGrp{ border-block-end:1px solid var(--bd1) }
-.dashboard-native-container .ekACGrpH{ display:flex; flex-direction:column; gap:1px; margin:0; padding:8px 10px 2px; font:inherit }
-.dashboard-native-container .ekACGrpN{ font-weight:600; overflow-wrap:anywhere }
-.dashboard-native-container .ekACGrpL{ color:var(--t2); font-size:var(--txSubSz); font-weight:400 }
-.dashboard-native-container .ekACRow{ display:grid; grid-template-columns:17px minmax(0,1fr) auto; column-gap:8px; row-gap:1px; align-items:start; width:100%; padding:7px 10px; border:0; border-block-end:1px solid var(--bd1); background:none; color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
-.dashboard-native-container .ekACGrp .ekACRow:last-child{ border-block-end:0 }
+.dashboard-native-container .ekACCard{ border:1px solid var(--bd1); border-radius:10px; background:var(--s2); overflow:hidden }
+.dashboard-native-container .ekACSum{ display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px 0 }
+.dashboard-native-container .ekACCnt{ display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:1px 10px; border:1px solid var(--bd1); border-radius:6px; background:var(--s1); font-size:var(--txSubSz); white-space:normal }
+.dashboard-native-container .ekACCnt .ekPriIc{ width:13px; height:13px }
+.dashboard-native-container .ekACView{ display:flex; padding:10px 12px }
+.dashboard-native-container .ekACView .seg[aria-pressed="true"]{ background:var(--accT, rgba(56,189,248,.16)); color:var(--acc, var(--t1)) }
+.dashboard-native-container .ekACList{ border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .ekACRow{ position:relative; display:grid; grid-template-columns:18px 46px minmax(0,1fr) 26px; column-gap:10px; row-gap:2px; align-items:start; padding:9px 10px 9px 14px; border-block-end:1px solid var(--bd1); cursor:pointer }
+.dashboard-native-container .ekACRow::before{ content:""; position:absolute; inset-inline-start:0; inset-block:20%; inline-size:3px; border-radius:2px; background:var(--t3) }
+.dashboard-native-container .ekACRow[data-p="critical"]::before{ background:var(--sevCrit) } .dashboard-native-container .ekACRow[data-p="high"]::before{ background:var(--sevHigh) } .dashboard-native-container .ekACRow[data-p="medium"]::before{ background:var(--sevMed) }
 .dashboard-native-container .ekACRow:hover{ background:var(--elevHover) }
-.dashboard-native-container .ekACRow .ekPriIc{ width:17px; height:17px; grid-row:1 / span 3 }
-.dashboard-native-container .ekACRow .ekPriIc[data-sev]::before{ width:17px; height:17px }
-.dashboard-native-container .ekACName{ font-weight:500; overflow-wrap:anywhere }
-.dashboard-native-container .ekACTime{ color:var(--t3); font-size:var(--txSubSz); white-space:nowrap }
-.dashboard-native-container .ekACWhat{ grid-column:2 / 4; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:anywhere }
-.dashboard-native-container .ekACSrc{ grid-column:2 / 4; color:var(--t3); font-size:var(--txSubSz) }
-.dashboard-native-container .ekACRow[data-shelved="1"] .ekACName, .dashboard-native-container .ekACRow[data-shelved="1"] .ekACWhat{ color:var(--t3) }
-.dashboard-native-container .ekACNone{ margin:8px 10px; color:var(--t2); font-size:var(--txSubSz) }
-.dashboard-native-container .ekACCleared{ margin:8px 10px 0; padding-top:6px; border-block-start:1px solid var(--bd1) }
-.dashboard-native-container .ekACCleared > summary{ cursor:pointer; color:var(--t2); font-size:var(--txSubSz); padding:4px 0 }
-.dashboard-native-container .ekACCl{ display:flex; flex-direction:column; gap:1px; padding:5px 0; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .ekACRow:focus-visible{ outline:2px solid var(--acc); outline-offset:-2px }
+.dashboard-native-container .ekACRow > .ekPriIc{ grid-column:1; grid-row:1; width:16px; height:16px }
+.dashboard-native-container .ekACT{ grid-column:2; grid-row:1; color:var(--t3); white-space:nowrap }
+.dashboard-native-container .ekACW{ grid-column:3; grid-row:1; min-inline-size:0; display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .ekACD{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px }
+.dashboard-native-container .ekACName{ font-weight:600; overflow-wrap:anywhere }
+.dashboard-native-container .ekACPr{ color:var(--t3); font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container .ekACSrc{ display:inline-flex; align-items:center; min-height:20px; padding:0 6px; border:1px solid var(--bd2); border-radius:5px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--t3); white-space:nowrap }
+.dashboard-native-container .ekACS{ color:var(--t3); font-size:var(--txSubSz); overflow-wrap:anywhere } .dashboard-native-container .ekACTi{ color:var(--t2) }
+.dashboard-native-container .ekACGs{ color:var(--t2); font-size:var(--txSubSz); font-weight:600 }
+.dashboard-native-container .ekACV{ grid-column:3 / -1; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px 10px; text-align:end }
+.dashboard-native-container .ekACVs{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACWo{ display:inline-flex; align-items:center; gap:2px; min-height:24px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; background:none; color:var(--t1); font:var(--txSubSz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container .ekACMw{ grid-column:4; grid-row:1; position:relative }
+.dashboard-native-container .ekACMb{ border:1px solid var(--bd1) } .dashboard-native-container .ekACMb svg{ fill:currentColor }
+.dashboard-native-container .ekACMp{ position:absolute; inset-inline-end:0; inset-block-start:calc(100% + 4px); z-index:30; display:flex; flex-direction:column; min-inline-size:190px; padding:4px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.28) }
+.dashboard-native-container .ekACMi{ min-height:32px; padding:4px 10px; border:0; border-radius:6px; background:none; color:var(--t1); font:var(--txBodySz) var(--fB),sans-serif; text-align:start; cursor:pointer }
+.dashboard-native-container .ekACMi:hover{ background:var(--elevHover) }
+.dashboard-native-container .ekACRow[data-kid]{ padding-inline-start:40px }
+.dashboard-native-container .ekACRail{ position:absolute; inset-inline-start:22px; inset-block:0; inline-size:12px; border-inline-start:2px solid var(--bd2); pointer-events:none }
+.dashboard-native-container .ekACRow[data-kid="last"] .ekACRail{ inset-block-end:auto; block-size:18px }
+.dashboard-native-container .ekACNone{ margin:10px 12px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACCleared{ margin-top:10px; border:1px solid var(--bd1); border-radius:10px; background:var(--s2) }
+.dashboard-native-container .ekACCleared > summary{ cursor:pointer; padding:10px 14px; color:var(--t1); font-weight:600; font-size:var(--txSubSz) }
+.dashboard-native-container .ekACCl{ display:flex; flex-direction:column; gap:1px; padding:8px 14px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .ekACWhat{ color:var(--t2); font-size:var(--txSubSz) }
 .dashboard-native-container .nvi .nbadge{ margin-inline-start:auto; padding:0 6px; border-radius:999px; background:var(--s3); color:var(--t1); font-size:11px; line-height:18px }
+.dashboard-native-container[data-ui="v2"] .ekPopRead{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:anywhere }
+.dashboard-native-container .ekCardTabs .ekTabN{ margin-inline-start:6px }

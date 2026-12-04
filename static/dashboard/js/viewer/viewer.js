@@ -252,7 +252,7 @@ window.EKO_V = (function(){
     const { zone, zoneAr } = asset;
     const detail = C().medicalAsset(asset);
     const place = [...new Set(E.lang === 'ar' ? [zoneAr || zone, detail.levelAr || detail.level] : [zone, detail.level])].filter(Boolean).join(' · ');
-    const html = ui.html({ asset: detail, alarm: C().medicalAlarm(E, record), place, lang: E.lang,
+    const html = ui.html({ asset: detail, alarm: { ...C().medicalAlarm(E, record), wo: C().alarmCenterWo(E, record) }, place, lang: E.lang,
       now: E.nowMs(), person: who => E.person(who), canRaise: false });
     if (current?.assetId !== asset.id) {
       ui.close(true);

@@ -32,6 +32,9 @@ window.EKO_I18N.ar = {
   "modSpaces": "المساحات",
   "modEsg": "الاستدامة",
   "modAlarmCenter": "مركز الإنذارات",
+  "acActiveUn": "{n} نشط، {m} لم يُقرّ بها في EKO",
+  "acOpenCenter": "افتح صفحة مركز الإنذارات",
+  "apShelvedEv": "مؤجل حتى {time}",
   "modMaintenance": "الصيانة",
   "modSecurity": "الأمن",
 

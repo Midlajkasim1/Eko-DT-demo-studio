@@ -34,6 +34,9 @@ window.EKO_I18N.en = {
   "modSpaces": "Spaces",
   "modEsg": "ESG",
   "modAlarmCenter": "Alarm Center",
+  "acActiveUn": "{n} active, {m} not acknowledged in EKO",
+  "acOpenCenter": "Open the Alarm Center page",
+  "apShelvedEv": "Shelved until {time}",
   "modMaintenance": "Maintenance",
   "modSecurity": "Security",
 

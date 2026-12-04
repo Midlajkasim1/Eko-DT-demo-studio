@@ -97,7 +97,8 @@
       '<p class="ekCardSub">' + src + sub + (note ? ' · ' + esc(note) : '') + '</p>' +
       '<button type="button" class="ekWty" data-ekact="card.tab" data-v="docs">' + esc(warranty(a, lang, now)) + (a.tag ? ' · <span class="ekTag">' + esc(a.tag) + '</span>' : '') + '</button></div>';
     var tabs = '<div class="aptabs ekCardTabs" role="tablist">' + TABS.filter(function (t) { return t !== 'control' || can.control; }).map(function (t) {
-      return '<button type="button" class="aptab" role="tab" data-on="' + (t === tab) + '" aria-selected="' + (t === tab) + '" data-ekact="card.tab" data-v="' + t + '">' + esc(w(lang, t)) + '</button>';
+      var n = t === 'alarm' ? alarms.filter(function (x) { return x && !x.normal && !x.shelved; }).length : 0;   // the reference's "Alarm 1": the unit's active alarms, its colour the worst priority
+      return '<button type="button" class="aptab" role="tab" data-on="' + (t === tab) + '" aria-selected="' + (t === tab) + '" data-ekact="card.tab" data-v="' + t + '">' + esc(w(lang, t)) + (n ? '<span class="cbadge ekTabN" data-sev="' + (m ? m.sev : 'none') + '">' + n + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     return head + tabs + '<div class="apbody" data-tab="' + tab + '">' + (o.body || '') + '</div>' + footer(cur, { lang: lang, tab: tab, can: can, asset: a });
   }
