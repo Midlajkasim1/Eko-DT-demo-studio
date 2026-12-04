@@ -1966,7 +1966,7 @@ window.EKO_C = (function(){
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
     const controlPoints = (r.points || []).filter(p => p.control);
-    const ctl = controlPoints.length > 0 || (!medicalCard && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
+    const ctl = controlPoints.length > 0 || (!E.medicalLiveUi && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
     if(tab === 'control' && !ctl) tab = 'alarms';
@@ -2152,14 +2152,16 @@ window.EKO_C = (function(){
     const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
     const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
     if (medicalCard) {
-      const alarms = als.map(a => medicalAlarm(E, a));
+      /* a project that is not Medical live raises its work orders through the CMMS facade (cwo); the number it returns marks them raised */
+      const raisedWo = !E.medicalLiveUi && E.state.woRaised[id];
+      const alarms = als.map(a => raisedWo ? { ...medicalAlarm(E, a), wo: { id: String(raisedWo), status: 'open' } } : medicalAlarm(E, a));
       const asset = medicalAsset(r);
       if (endYmd) asset.wtyEnd = new Date(endYmd.y, endYmd.m - 1, endYmd.d, 23, 59, 59, 999).toISOString();
       const cardTab = { alarms: 'alarm', om: 'docs', warranty: 'docs', workorder: 'activity' }[tab] || tab;
       const sector = r.workOrders?.length ? [{ id: 'workorder', label: t('apWoTab') }] : [];
       return panel + window.EKO_CARDUI.frame({
         asset, alarms, alarm: alarms.find(a => a.id === selectedAlarm?.id),
-        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: false }, showPointNote: false,
+        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: !E.medicalLiveUi }, showPointNote: false,
         headerActions: eqLabelsEye(E, r) + wide
       }) + '</aside>';
     }

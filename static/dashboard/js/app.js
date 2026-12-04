@@ -1407,7 +1407,7 @@
         if(!opener || !ovEl) return;
         const br = opener.getBoundingClientRect();
         const ov = ovEl.getBoundingClientRect();
-        const w = Math.min(alerts ? 360 : 300, Math.max(200, ov.width - 24));
+        const w = Math.min(alerts ? 520 : 300, Math.max(200, ov.width - 24));
         drop.style.position = 'absolute';
         drop.style.inset = 'auto';
         drop.style.insetInlineEnd = 'auto';
@@ -2326,6 +2326,7 @@
         }
       }
       if (!d.assetId || d.assetId !== E.state.assetSel) return;
+      if (d.action === 'wo.raise' && !E.medicalLiveUi) { ACTS.cwo({ dataset: { asset: d.assetId } }); return; }
 
       if (action?.type === 'focus-asset') E.runAct('locate', { asset: action.equipmentId });
       if (action?.type === 'acknowledge-alarm') {
