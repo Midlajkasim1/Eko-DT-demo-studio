@@ -1241,14 +1241,6 @@ window.EKO_BRIEF = (function(){
     return { before: of('before').length, shift: of('shift').length, next: of('next').length,
       kinds: g => of(g).reduce((o, x) => { o[x.rk || 'other'] = (o[x.rk || 'other'] || 0) + 1; return o; }, {}) }; };
   const kindsTip = (app, k) => Object.keys(k).sort((a, b) => k[b] - k[a] || a.localeCompare(b)).map(r => app.t((window.EKO_I18N.en || {})['k28i.k.' + r + '.other'] != null ? 'k28i.k.' + r : 'k28i.k.other', { n: k[r] })).join(' · ');
-  /* the same rows as the Overview panel */
-  function notNormal14(app){
-    const U = window.EKO_OVUI, C = window.EKO_C;
-    if(!app.medicalLiveUi || !U || !C || !app.data.alarmFeedAt) return '';
-    const alarms = app.visAlarms().filter(a => !C.alarmReturned(a)).map(a => C.medicalAlarm(app, a));
-    const assets = Object.fromEntries((app.data.assets || []).map(r => [r.id, C.medicalAsset(r)]));
-    return `<div class="br14nn">${U.notNormal({ alarms, assets, lang: app.lang, now: app.nowMs() })}</div>`;
-  }
   const SRC14 = ['fin', 'access', 'cmms', 'ho', 'shift', 'fc'];
   /* scroll the timeline inside its own box to a range: the last 24 h to the top, the shift to its start, Now and the next hours to Now */
   function tlTo(card, v){
@@ -1300,7 +1292,7 @@ window.EKO_BRIEF = (function(){
     const done = S14.done.length ? `<div class="br14done"><span class="br14sec br14seci">${esc(t('br14c.s.done'))}</span>${S14.done.map(x => x.act ? `<button class="br14chip" data-act="${esc(x.act.act)}"${Object.keys(x.act.data || {}).map(k => ` data-${k}="${esc(x.act.data[k])}"`).join('')}>${esc(x.text)}</button>` : `<span class="br14chip">${esc(x.text)}</span>`).join('')}</div>`
       : `<div class="br14done"><span class="br14sec br14seci">${esc(t('br14c.s.done'))}</span><span class="br14none">${esc(t('br14c.none.done'))}</span></div>`;
     const ho = window.EKO_HO && p.handover ? window.EKO_HO.line14(app, p.handover) : '';
-    const left = `<div class="br14col br14main">${notNormal14(app)}${sec('detect', S14.detect.length, 'crit')}<div class="br14rows">${det || `<p class="br14none">${esc(t('br14c.none.detect'))}</p>`}</div>
+    const left = `<div class="br14col br14main">${sec('detect', S14.detect.length, 'crit')}<div class="br14rows">${det || `<p class="br14none">${esc(t('br14c.none.detect'))}</p>`}</div>
         ${sec('coming', S14.coming.length, 'pred')}<div class="br14rows">${com || `<p class="br14none">${esc(t('br14c.none.coming'))}</p>`}</div>
         ${done}${ho}${window.EKO_E14 ? window.EKO_E14.siteBox(app, 'land') : ''}</div>`;
     /* the timeline and its ribbon */

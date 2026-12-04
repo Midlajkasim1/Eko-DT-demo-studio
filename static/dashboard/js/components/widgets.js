@@ -559,7 +559,7 @@ window.EKO_C = (function(){
   function medicalAsset(r){
     const guid = r.bimId || window.EKO_HOST_ENGINE?.bimIdFor?.(r.id);
     return { id: r.id, tag: r.id, nameEn: r.nameEn || r.displayName || r.id, nameAr: r.nameAr,
-      typeEn: r.typeEn, typeAr: r.typeAr, level: r.level, levelAr: r.levelAr, modelEl: guid ? undefined : false };
+      typeEn: r.typeEn, typeAr: r.typeAr, level: r.level, levelAr: r.levelAr, sys: r.sys, modelEl: guid ? undefined : false };
   }
 
   function medicalAlarmReadings(E, asset, inAlarmText){
