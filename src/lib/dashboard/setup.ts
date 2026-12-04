@@ -87,10 +87,19 @@ export function dashboardKpiGroups(
     (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
   const availableCard = (card: DashboardKpiAvailability & { optInLive?: boolean }) =>
     available(card) && (!card.optInLive || setup.mode === 'live' || profile === 'medicalDemo')
-  const profileLabels = { standard: `${DASHBOARD_TEMPLATES.neutral} or Marsa`, adnoc: 'ADNOC', medicalLive: 'Medical Live', medicalDemo: 'Medical Demo' }
+  const profileLabels = {
+    standard: [DASHBOARD_TEMPLATES.neutral, DASHBOARD_TEMPLATES.marsa],
+    adnoc: [DASHBOARD_TEMPLATES.adnoc],
+    medicalLive: ['Medical Live'],
+    medicalDemo: ['Medical Demo'],
+  }
   const requirement = (item: DashboardKpiAvailability) => {
     if (!fullCatalog || available(item)) return undefined
-    if (item.profiles) return `Available in ${item.profiles.map(value => profileLabels[value]).join(', ')}.`
+    if (item.profiles) {
+      const labels = item.profiles.flatMap(value => profileLabels[value])
+      const primary = labels.slice(0, -1).join(', ')
+      return `Available in ${primary ? `${primary} or ` : ''}${labels[labels.length - 1]}.`
+    }
     return item.mode === 'demo' ? 'Available in Demo mode.' : 'Available in Live mode.'
   }
 
@@ -104,6 +113,7 @@ export function dashboardKpiGroups(
         .map(card => ({
           ...card,
           supported: available(group) && availableCard(card),
+          optIn: (card.optInLive === true && setup.mode === 'live') || card.optInProfiles?.includes(profile) === true,
           availability: requirement(card) ?? (card.optInLive && (!available(group) || !availableCard(card))
             ? 'Available in Medical Demo and Live projects with Energy Waste.' : card.availability),
         })),
@@ -215,6 +225,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   const startModule = setup.startModule && canOpenFirst(setup.startModule, modules) ? setup.startModule : 'overview'
   const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
   const hiddenKpis = [...kpiIds].filter(id => setup.kpis?.[id] === false)
+  const enabledKpis = [...kpiIds].filter(id => setup.kpis?.[id] === true)
   const adnoc = adnocDashboard(settings)
   const liveEnergyWasteKpis = setup.mode === 'live' && !adnoc && modules.includes('energy')
     ? OPTIONAL_ENERGY_WASTE_KPIS.filter(card => setup.kpis?.[card.id] === true)
@@ -237,6 +248,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     kpiNames: resolveNames(setup.kpiNames, kpiIds),
     kpiOrder: resolveOrder(setup.kpiOrder, kpiIds),
     hiddenKpis,
+    enabledKpis,
     liveEnergyWasteKpis,
     bindings,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),

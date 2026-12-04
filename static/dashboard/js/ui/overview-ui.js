@@ -14,11 +14,11 @@
 
   var WORDS = {
     en: { nnI: 'Each piece of equipment that is not in its normal state now, worst priority first: its priority icon (filled: not acknowledged in EKO; outline: acknowledged), its name, what is wrong and when it started. Press a row to open its alarm card; the readings are on the card.',
-          sysI: 'The active alarms by system, worst priority first. Press a system to see it on the Systems page.', about: 'About this figure',
+          sysI: 'Active alarm counts by system, with the highest priorities shown first.', about: 'About this figure',
           title: 'Alarms', nn: 'Not normal now', bySys: 'Alarms by system', nAl: '{n} alarms', nAl1: '1 alarm', more: '{a} and {n} more',
           none: 'No equipment out of its normal state', shelvedU: 'Shelved until {t}', allClear: 'All clear: {list}', ask: 'Ask EKO', tyAny: 'Alarm' },
     ar: { nnI: 'كل معدة ليست في حالتها الطبيعية الآن، الأعلى أولوية أولًا: رمز أولويتها (ممتلئ: دون إقرار في EKO؛ مفرغ: تم الإقرار)، واسمها، وما الخلل، ومتى بدأ. اضغط السطر لفتح بطاقة إنذارها؛ القراءات في البطاقة.',
-          sysI: 'الإنذارات النشطة حسب النظام، الأعلى أولوية أولًا. اضغط النظام لعرضه في صفحة الأنظمة.', about: 'عن هذا الرقم',
+          sysI: 'أعداد الإنذارات النشطة حسب النظام، مع عرض الأعلى أولوية أولًا.', about: 'عن هذا الرقم',
           title: 'الإنذارات', nn: 'غير طبيعي الآن', bySys: 'الإنذارات حسب النظام', nAl: '{n} إنذارات', nAl1: 'إنذار واحد', more: '{a} و{n} أخرى',
           none: 'لا توجد معدات خارج حالتها الطبيعية', shelvedU: 'مؤجل حتى {t}', allClear: 'لا تنبيهات: {list}', ask: 'اسأل EKO', tyAny: 'إنذار' }
   };
@@ -31,7 +31,7 @@
 
   /* the info (i) button beside a heading (the reference's K42b): the explanation behind it, nothing where the popover is not loaded */
   function info(lang, key, ik) {
-    return window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(w(lang, key), ik, w(lang, 'about')) : '';
+    return root.EKO_TIP?.info(w(lang, key), ik, w(lang, 'about')) || '';
   }
   function w(lang, key, vars) {
     var s = (WORDS[lang] || WORDS.en)[key];
@@ -72,7 +72,7 @@
         '<span class="ekNNName">' + U.displayName(a, lang) + '</span><span class="ekNNTime">' + esc(r.shelved ? '' : hhmm(al.raisedAt)) + '</span>' +
         '<span class="ekNNWhat">' + esc(what) + (r.count > 1 && !r.shelved ? ' · ' + esc(w(lang, 'nAl', { n: r.count })) : '') + '</span></button>';
     }).join('') : '<p class="ekNNNone">' + esc(w(lang, 'none')) + '</p>';
-    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle" data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
+    return '<section class="ekNN"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'nn')) + '</span>' + info(lang, 'nnI', 'k42b-nn') + '</h3>' + body + '</section>';
   }
 
   /* the site section for Medical: each system's active alarms, worst first; the systems without alarms in one "All clear" line */
@@ -91,7 +91,7 @@
         '<span class="ekSysN">' + esc(al.length === 1 ? w(lang, 'nAl1') : w(lang, 'nAl', { n: al.length })) + '</span><span class="ekSysW">' + esc(who) + '</span></div>' });
     });
     tiles.sort(function (x, y) { return y.rank - x.rank; });
-    return '<section class="ekBySys"' + (o.widgetAttrs || '') + '><h3 class="ovtitle" data-dashboard-kpi-label>' + esc(w(lang, 'bySys')) + info(lang, 'sysI', 'k42b-sys') + '</h3><div class="ekSysGrid">' + tiles.map(function (t) { return t.html; }).join('') + '</div>' +
+    return '<section class="ekBySys"' + (o.widgetAttrs || '') + '><h3 class="ovtitle"><span data-dashboard-kpi-label>' + esc(w(lang, 'bySys')) + '</span>' + info(lang, 'sysI', 'k42b-sys') + '</h3><div class="ekSysGrid">' + tiles.map(function (t) { return t.html; }).join('') + '</div>' +
       (clear.length ? '<p class="ekSysClear">' + esc(w(lang, 'allClear', { list: clear.join(', ') })) + '</p>' : '') + '</section>';
   }
 

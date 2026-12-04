@@ -943,11 +943,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     /* The canvas fills the window and the dashboard covers most of it: the part of the canvas the user sees is
        the dashboard's own model area (#vpmain: the register's strip, or the Overview's viewer beside its panel).
        null when there is no such area, or it is the whole canvas. */
-    const visibleView = () => {
+    const visibleView = (besidePanel?: boolean) => {
       const el = engine?.world?.renderer?.three?.domElement as HTMLElement | undefined
       const vp = document.getElementById('vpmain')
       if (!el || !vp || !vp.getClientRects().length) return null
-      const c = el.getBoundingClientRect(), v = vp.getBoundingClientRect()
+      const freeArea = besidePanel ? (window as any).EKO_SPLIT?.freeArea?.() : null
+      const c = el.getBoundingClientRect(), v = freeArea || vp.getBoundingClientRect()
       let x = Math.max(c.left, v.left)
       const y = Math.max(c.top, v.top)
       // Locate in 3D on the register keeps the Assets Overview (#ovp) over the model's left: what it covers is not visible
@@ -1001,9 +1002,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       eko.set({ cctvFeed: next })
     }
 
-    const flyToAsset = async (assetIdOrBimId: string) => {
+    const flyToAsset = async (assetIdOrBimId: string, options?: { besidePanel?: boolean; bimId?: string }) => {
       const saved = savedCctv(assetIdOrBimId)
-      if (saved && poseExact(saved.view)) {
+      if (!options?.besidePanel && saved && poseExact(saved.view)) {
         lensId = toBimId(assetIdOrBimId)
         noteCctv(saved.name)
         await hideCctvBody(assetIdOrBimId)
@@ -1011,12 +1012,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       }
       noteCctv(null)
       const controls = engine?.world?.camera?.controls
-      const bimId = toBimId(assetIdOrBimId)
+      const bimId = toBimId(assetIdOrBimId) || toBimId(options?.bimId)
       const entry = bimId ? await locate(bimId) : null
       if (!controls || !entry) return false
       const box = worldBoxOf(entry)
       const camera = engine?.world?.camera?.three as THREE.PerspectiveCamera | undefined
-      const view = visibleView()
+      const view = visibleView(options?.besidePanel)
       if (view && camera?.isPerspectiveCamera) {
         // fit it into what the user can see, not the whole canvas (its edge was hidden under the asset panel)
         const sphere = box.getBoundingSphere(new THREE.Sphere())

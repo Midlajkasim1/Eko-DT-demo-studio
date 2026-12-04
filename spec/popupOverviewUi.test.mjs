@@ -17,9 +17,9 @@ const o2al = { id: 'a1', asset: 'O2-LINE-1', sev: 'critical', fam: 'medgas', pla
 test('popup content: chip, source, close; name then tag; the point words and place; state line; Details and Create work order', () => {
   const h = POP.html({ asset: O2, alarm: o2al, now: NOW, site: { sourceWord: 'FIN' } })
   assert.match(h, /^<div class="ekPopTop"><span class="ekPri" data-sev="critical" data-ack="0">P1 · Critical<\/span> <span class="ekPri ekSrc">FIN<\/span><button[^>]*data-ekpop-close/)
-  assert.match(h, /<div class="ekPopT">Oxygen line, Level 1 <span class="ekTag">O2-LINE-1<\/span><\/div>/)
-  assert.match(h, /<div class="ekPopSub">Oxygen line pressure · Level 1 · OXYGEN STORE 78<\/div>/)
-  assert.match(h, /<div class="ekPopState">Active 1 h · not acknowledged in EKO<\/div>/)
+  assert.match(h, /<div class="ekPopT" id="ekPopTitle">Oxygen line, Level 1 <span class="ekTag">O2-LINE-1<\/span><\/div>/)
+  assert.match(h, /<div class="ekPopWhat">Oxygen line pressure<\/div><div class="ekPopSub">Level 1 · OXYGEN STORE 78<\/div>/)
+  assert.match(h, /<div class="ekPopState">Not acknowledged in EKO<\/div>/)
   assert.match(h, /data-ekact="card.open"[^>]*>Details<\/button><button[^>]*data-ekact="wo.raise"[^>]*>Create work order</)
   const wo = POP.html({ asset: O2, alarm: { ...o2al, wo: { id: 'WO-5125', status: 'Assigned' } }, now: NOW })
   assert.match(wo, /data-ekact="wo.view"[^>]*data-v="WO-5125">WO-5125 · Assigned</)
@@ -86,8 +86,8 @@ test('Not normal now and Alarms by system carry an info (i) button beside their 
   assert.doesNotMatch(OV.notNormal({ alarms: als, assets: { O2: O2b }, lang: 'en' }), /ipop/, 'no popover module: no button')
   win.EKO_TIP = { info: (text, key, label) => `<button class="ipop" data-ik="${key}" aria-label="${label}" data-info="${text.slice(0, 20)}"></button>` }
   const nn = OV.notNormal({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'en' }), sys = OV.bySystem({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'en' })
-  assert.match(nn, /Not normal now<button class="ipop" data-ik="k42b-nn" aria-label="About this figure" data-info="Each piece of equip/)
-  assert.match(sys, /Alarms by system<button class="ipop" data-ik="k42b-sys" aria-label="About this figure" data-info="The active alarms by/)
+  assert.match(nn, /Not normal now<\/span><button class="ipop" data-ik="k42b-nn" aria-label="About this figure" data-info="Each piece of equip/)
+  assert.match(sys, /Alarms by system<\/span><button class="ipop" data-ik="k42b-sys" aria-label="About this figure" data-info="Active alarm counts /)
   assert.match(OV.bySystem({ alarms: als, assets: { 'O2-LINE-1': O2b }, lang: 'ar' }), /aria-label="عن هذا الرقم"/)
   delete win.EKO_TIP
 })

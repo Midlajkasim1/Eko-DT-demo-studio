@@ -5031,7 +5031,7 @@
     inset-inline-start:280px
   }
   .dashboard-native-container .dlgalerts {
-    width:360px
+    width:520px
   }
   .dashboard-native-container .dlgdrop .draghandle {
     display:none
@@ -5308,11 +5308,12 @@
   color:var(--t3)
 }
 
-.dashboard-native-container .angrid39 {
-  display:grid;
-  grid-template-columns:2fr 1fr;
-  gap:10px;
-  align-items:stretch
+.dashboard-native-container .pwhero.anom-tiles {
+  grid-template-columns:repeat(auto-fit, minmax(min(150px, 100%), 1fr))
+}
+
+.dashboard-native-container .anom-details > .col {
+  min-width:0
 }
 
 .dashboard-native-container .pmchip {
@@ -5528,12 +5529,6 @@
 
 .dashboard-native-container .pwarea[data-pg="anom"] .pwtile .ovknum {
   font-size:var(--txXlSz)
-}
-
-@media (max-width:1200px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:1fr
-  }
 }
 
 @media (max-width:1024px) {
@@ -10166,8 +10161,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 .dashboard-native-container .acchip[data-on="false"] svg {
-  opacity:.35;
-  filter:grayscale(1)
+  opacity:.65
 }
 
 .dashboard-native-container .acchip .acn {
@@ -10217,11 +10211,53 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   background-clip:content-box
 }
 
+.dashboard-native-container .dlgalerts .acalr {
+  display:grid;
+  grid-template-columns:16px minmax(0, 1fr) auto;
+  align-items:start;
+  gap:3px 8px;
+  line-height:1.4
+}
+
+.dashboard-native-container .dlgalerts .acasset {
+  font-weight:600;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .dlgalerts .actag {
+  font-family:'JetBrains Mono',monospace;
+  font-weight:500
+}
+
+.dashboard-native-container .dlgalerts .actag:not(:first-child) {
+  margin-inline-start:4px
+}
+
+.dashboard-native-container .dlgalerts .acwhat {
+  grid-column:2 / -1;
+  grid-row:2;
+  white-space:normal;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .dlgalerts .acstate {
+  grid-column:3;
+  grid-row:1;
+  color:var(--t3);
+  font-size:var(--txCapSz);
+  text-align:end
+}
+
 .dashboard-native-container .dlgalerts .alfoot {
   flex:none;
   margin:0;
   padding:10px 18px;
   border-block-start:1px solid var(--bd1)
+}
+
+.dashboard-native-container .dlgalerts .alfoot .statlink {
+  padding:0;
+  color:var(--link)
 }
 
 .dashboard-native-container .dlgalerts .alempty {
@@ -10256,29 +10292,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   background:var(--bd1);
   margin-inline:2px;
   flex:none
-}
-
-.dashboard-native-container .acfilters[data-model="false"] .acchip:not(.acmaster) svg {
-  opacity:.35;
-  filter:grayscale(1)
-}
-
-.dashboard-native-container .acnote {
-  flex:none;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  margin:0;
-  padding:6px 18px;
-  font-size:var(--txCapSz);
-  color:var(--t3);
-  border-block-end:1px solid var(--bd1)
-}
-
-@media (max-width:767px) {
-  .dashboard-native-container .acnote {
-    padding:6px 16px
-  }
 }
 
 .dashboard-native-container #topbar {
@@ -11555,12 +11568,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   unicode-bidi:isolate
 }
 
-@media (max-width:1300px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:minmax(0, 1fr)
-  }
-}
-
 .dashboard-native-container .syscard .ovklbl {
   letter-spacing:0;
   overflow-wrap:normal;
@@ -11672,10 +11679,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 @media (max-width:1023px) {
-  .dashboard-native-container .angrid39,.dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
+  .dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
     grid-template-columns:minmax(0, 1fr)
   }
-  .dashboard-native-container .angrid39 > .col,.dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
+  .dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
     min-width:0
   }
   .dashboard-native-container .pwwh .segbox.msA {
@@ -11731,8 +11738,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   min-width:0
 }
 
-.dashboard-native-container #statusband .pwastale {
-  background-image:linear-gradient(var(--warnT), var(--warnT))
+.dashboard-native-container #statusband .pwastale:not(.pwaok):not(.pwadeg) {
+  background:var(--s3);
+  border-block-end:1px dashed var(--bd2);
+  color:var(--t1)
 }
 
 .dashboard-native-container #statusband .pwastale.pwadeg,
@@ -12637,7 +12646,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   border-radius:0
 }
 
-.dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget {
+.dashboard-native-container .anom-details > .pwwidget {
   min-height:0;
   max-height:min(62vh, 640px);
   overflow:hidden;
@@ -15011,7 +15020,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
     padding:14px 16px 16px;
     gap:14px
   }
-  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .angrid39,.dashboard-native-container .pwarea > .wt3grid {
+  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .wt3grid {
     flex:1 1 auto;
     min-height:0;
     align-items:stretch;
@@ -15020,10 +15029,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   .dashboard-native-container .pwarea > .pwgrid.pg39 {
     grid-auto-rows:minmax(min-content, 1fr)
   }
-  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .angrid39 > .col,.dashboard-native-container .pwarea .pwgrid > .col {
+  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .pwgrid > .col {
     min-height:0
   }
-  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child,.dashboard-native-container .pwarea .angrid39 > .col > .pwwidget:first-child {
+  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child {
     flex:1 1 auto;
     min-height:0
   }
@@ -16022,6 +16031,116 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   }
   .dashboard-native-container #topbar .connpill .conntext {
     display:none
+  }
+}
+
+.dashboard-native-container #topbar {
+  container:dashboard-topbar / inline-size
+}
+
+.dashboard-native-container #topbar .tbstatus {
+  flex:none;
+  overflow:visible
+}
+
+.dashboard-native-container #topbar :is(#alarmribbon, .connpill) {
+  box-sizing:border-box;
+  block-size:36px;
+  border:1px solid var(--chrome-ctlBd);
+  border-radius:6px;
+  background:var(--chrome-ctl);
+  color:var(--t1);
+  font-family:var(--fB),sans-serif;
+  font-size:14px
+}
+
+.dashboard-native-container #topbar #alarmribbon {
+  align-items:stretch;
+  padding:0
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribseg {
+  gap:6px;
+  padding:0 10px;
+  font:600 15px var(--fB),sans-serif;
+  line-height:1;
+  font-variant-numeric:tabular-nums
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribu {
+  font:400 14px var(--fB),sans-serif
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribstale {
+  color:var(--t2)
+}
+
+.dashboard-native-container #topbar .connpill[data-mode="offline"] .conndot {
+  background:var(--t3)
+}
+
+.dashboard-native-container #topbar #alarmribbon :is(.ribw, .ribstale .ribu) {
+  display:inline
+}
+
+.dashboard-native-container #topbar button:is(#alarmribbon, .connpill):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color:var(--acc)
+}
+
+@container dashboard-topbar (min-width:701px) and (max-width:1250px) {
+  .dashboard-native-container #topbar .srchbtn {
+    flex-basis:132px;
+    min-inline-size:132px;
+    max-inline-size:132px
+  }
+}
+
+@container dashboard-topbar (max-width:1120px) {
+  .dashboard-native-container #topbar #alarmribbon .ribseg {
+    gap:4px;
+    padding-inline:6px
+  }
+  .dashboard-native-container #topbar #alarmribbon:has(.ribseg[data-sev] ~ .ribseg[data-sev]) .ribw {
+    display:none
+  }
+}
+
+@container dashboard-topbar (max-width:700px) {
+  .dashboard-native-container #topbar .connpill {
+    inline-size:36px;
+    padding:0;
+    justify-content:center
+  }
+  .dashboard-native-container #topbar .connpill .conntext {
+    display:none
+  }
+  .dashboard-native-container #topbar #alarmribbon :is(.ribw, .ribstale .ribu) {
+    display:none
+  }
+}
+
+@container dashboard-topbar (max-width:520px) {
+  .dashboard-native-container #topbar .brandslot {
+    width:44px
+  }
+  .dashboard-native-container #topbar .tbtools {
+    gap:2px
+  }
+}
+
+@media (min-width:768px) and (max-width:900px) {
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar {
+    height:auto;
+    min-height:52px;
+    flex-wrap:wrap;
+    row-gap:4px;
+    padding-block:4px
+  }
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar > .grow {
+    display:none
+  }
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar .tbtools {
+    margin-inline-start:auto
   }
 }
 

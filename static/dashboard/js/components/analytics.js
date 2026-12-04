@@ -671,8 +671,8 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t('anomPmuFoot',{mw:nd(totKwh,1)}))}</span></article>`;
     if(partsOnly) return { tiles: heroes, evidence, tod, rail };   /* the widget canvas places each (js/canvas/anom-widgets.js) */
     return `<div class="pwarea" data-pg="anom">
-      <div class="pwhero cols6">${heroes.join('')}</div>
-      <div class="angrid39"><div class="col gap10">${evidence}${tod}</div>${rail}</div></div>`;
+      ${heroes.length ? `<div class="pwhero anom-tiles">${heroes.join('')}</div>` : ''}
+      <div class="col gap10 anom-details">${rail}<div class="col gap10">${evidence}${tod}</div></div></div>`;
   }
 
   /* E2: fit statistics of the backtest (ASHRAE Guideline 14 style measures; the guide values are shown, never "compliant") */
@@ -1352,8 +1352,9 @@ window.EKO_A = (function(){
   function heatOverlay(E, pinFn){
     const d = E.data.heat, s = E.state;
     const mode = heatMode(s);
-    const tiles = heatZones(d, s, mode).flatMap(z => {
-      const label = heatText(z, mode, heatZones(d, s, mode));
+    const zones = heatZones(d, s, mode);
+    const tiles = zones.flatMap(z => {
+      const label = heatText(z, mode, zones);
       const out = s.hmOutline && heatOver(z, mode);
       const ids = (z.bimIds && z.bimIds.length) ? z.bimIds : (z.bimId ? [z.bimId] : [null]);
       const pinIds = z.sample && ids.length > 1 ? ids.slice(0, 1) : ids;
@@ -1384,7 +1385,6 @@ window.EKO_A = (function(){
     const stillOn = ((window.INJECTED_PROJECT_CONFIG || {}).heatmap || {}).stillRooms !== false;
     const locked = legendSpec && (legendSpec.window === 'hour' || legendSpec.window === 'today' || legendSpec.window === 'week' || legendSpec.window === 'month');
     const range = s.hmRange === 'week' || s.hmRange === 'month' ? s.hmRange : 'today';
-    const seg = (lbl, v) => `<button class="seg" data-on="${range===v}" data-act="hmRange" data-v="${v}">${esc(lbl)}</button>`;
     const rangeLabel = locked
       ? (legendSpec.window === 'hour' ? E.t('hmWinHour') : legendSpec.window === 'week' ? E.t('rangeWeekly') : legendSpec.window === 'month' ? E.t('rangeMonthly') : E.t('rangeToday'))
       : range === 'week' ? E.t('rangeWeekly') : range === 'month' ? E.t('rangeMonthly') : E.t('tlLive');
@@ -1401,7 +1401,7 @@ window.EKO_A = (function(){
     const paramMenu = `<span class="tlrng hmpar"><button type="button" class="tlrsel" data-act="hmParamMenu" aria-haspopup="menu" aria-expanded="${!!s.hmParamMenu}" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}"><span>${esc(nameOfMode(mode))}</span>${unitOfMode(mode) ? `<span class="tlmu tMonoS">${esc(unitOfMode(mode))}</span>` : ''}${C().icon('chevD', 12, 2)}</button>${s.hmParamMenu ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('tlMetricA', { m: nameOfMode(mode) }))}">${measureIds.map(id => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmMode" data-v="${esc(id)}" aria-checked="${id === mode}"><span class="tlck" aria-hidden="true">${id === mode ? C().icon('check', 14) : ''}</span><span class="grow">${esc(nameOfMode(id))}</span>${unitOfMode(id) ? `<span class="tlmu tMonoS">${esc(unitOfMode(id))}</span>` : ''}</button>`).join('')}</span>` : ''}</span>`;
     /* ---- the bar (client, 3 Dec; the reference's K37g on the Heat map): collapse, the measure, the range, play, the curve of the picked
        measure over the window (its steps, its ticks where a room left its band), the time and LIVE; a caption row under it ---- */
-    const SE = window.EKO_HEAT && window.EKO_HEAT.series ? window.EKO_HEAT.series() : null;
+    const SE = !locked ? window.EKO_HEAT?.series?.(zones) : null;
     const pts = SE ? SE.pts : [], nPts = pts.length;
     const okPts = pts.map((p, i) => ({ i, v: p.v })).filter(p => p.v != null);
     const lo = okPts.length ? Math.min(...okPts.map(p => p.v)) : 0, hi = okPts.length ? Math.max(...okPts.map(p => p.v)) : 1, span = (hi - lo) || 1;
@@ -1431,16 +1431,16 @@ window.EKO_A = (function(){
     const nTick = SE ? SE.ticks.length : 0;
     const tickTx = SCw && okPts.length ? (nTick ? E.t('hmTicks', { n: nTick }) : E.t('hmTicks0')) : '';
     const bandTx = SCw ? E.t('hmBand', { a: SCw.low, b: SCw.high }) : '';
-    const caption = `<div class="hmcap">${legendHtml}${bandTx ? `<span>${esc(bandTx)}</span>` : ''}<span>${esc(curveTx)}</span>${tickTx ? `<span>${esc(tickTx)}</span>` : ''}
+    const caption = `<div class="hmcap">${legendHtml}${bandTx ? `<span>${esc(bandTx)}</span>` : ''}${locked ? '' : `<span>${esc(curveTx)}</span>`}${tickTx ? `<span>${esc(tickTx)}</span>` : ''}
         ${mode === 'occ' ? `<button class="chip" data-on="${stillOn}" data-act="hmStill">${esc(E.t(stillOn ? 'hmStillRooms' : 'hmAllWalk'))}</button>` : ''}</div>`;
     const minBtn = `<button type="button" class="iconbtn icon26 hmminbtn" data-act="hmBarMin" aria-expanded="${!s.hmMin}" aria-label="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}" data-tip="${esc(E.t(s.hmMin ? 'hmBarShow' : 'hmBarHide'))}">${C().icon(s.hmMin ? 'chevU' : 'chevD', 13, 2)}</button>`;
     if(s.hmMin) return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
       <div class="heatbar mzglass hmk" data-min="1">${minBtn}<span class="tMonoS hmnow">${esc(nowTx)}</span>${caption}</div>`;
     return `<div class="hmlayer"${projected ? ' data-proj="1"' : ''}>${tiles}</div>
       <div class="heatbar mzglass hmk" data-min="0">
-        <div class="hmrow">${minBtn}${paramMenu}${C().medicalTimeControls(E, locked ? rangeLabel : '')}${playBtn}${curve}
+        <div class="hmrow">${minBtn}${paramMenu}${C().medicalTimeControls(E, locked ? rangeLabel : '')}${locked ? '' : `${playBtn}${curve}
           <span class="tMonoS hmnow${liveNow ? ' hmnowlive' : ''}">${esc(nowTx)}</span>
-          <button type="button" class="seg hmlivebtn" data-act="hmRange" data-v="live" data-on="${liveNow}" data-stale="${E.state.offline ? 1 : 0}"><span class="livedot"></span>${esc(liveTx)}</button></div>
+          <button type="button" class="seg hmlivebtn" data-act="hmRange" data-v="live" data-on="${liveNow}" data-stale="${E.state.offline ? 1 : 0}"><span class="livedot"></span>${esc(liveTx)}</button>`}</div>
         ${caption}
       </div>`;
   }

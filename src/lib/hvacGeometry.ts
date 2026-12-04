@@ -1127,4 +1127,3 @@ export function fitToCasing<T extends { group: THREE.Group; dispose: () => void 
   }
   return schematic
 }
-

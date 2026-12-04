@@ -251,19 +251,23 @@
 /* A07 (Ref 1.0 WP-CORE-02A, 02B): the marker popup (js/ui/popup-ui.js). The top row drags it; the leader line joins it to its marker.
    It belongs to the model: above the Ask EKO button (57), under #overlays (60), where the Brief, dialogs and menus sit. The dashboard's
    body lets clicks through to the model (pointer-events:none), so the popup and the markers take them back. */
-.dashboard-native-container[data-ui="v2"] .ekPop{ position:fixed; z-index:58; pointer-events:auto; width:300px; max-width:calc(100vw - 28px); box-sizing:border-box; padding:10px 12px 12px;
-  border:1px solid var(--elevBd); border-radius:8px; background:var(--elev); box-shadow:var(--shadowPop); color:var(--t1); font-size:var(--txBodySz) }
-.dashboard-native-container[data-ui="v2"] .ekPopTop{ display:flex; align-items:center; gap:6px; margin:-2px 0 8px; cursor:move; touch-action:none; user-select:none }
-.dashboard-native-container[data-ui="v2"] .ekPopX{ margin-inline-start:auto; cursor:pointer }
-.dashboard-native-container[data-ui="v2"] .ekPopT{ font:600 var(--txTitleSz)/1.3 var(--fH),sans-serif; overflow-wrap:break-word }
-.dashboard-native-container[data-ui="v2"] .ekPopSub{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz) }
-.dashboard-native-container[data-ui="v2"] .ekPopState{ margin-top:6px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekPop{ position:fixed; z-index:58; pointer-events:auto; width:264px; max-width:calc(100vw - 28px); box-sizing:border-box; padding:12px 14px;
+  border:1px solid var(--elevBd); border-radius:10px; background:var(--elev); background:color-mix(in srgb, var(--elev) 88%, transparent);
+  backdrop-filter:blur(16px); box-shadow:var(--shadowPop); color:var(--t1); font-size:var(--txBodySz) }
+.dashboard-native-container[data-ui="v2"] .ekPopTop{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:-2px 0 8px; cursor:move; touch-action:none; user-select:none }
+.dashboard-native-container[data-ui="v2"] .ekPopTop .ekPri{ border-radius:6px; background:transparent }
+.dashboard-native-container[data-ui="v2"] .ekPopX{ margin-inline-start:auto; cursor:pointer; border:1px solid var(--bd2); border-radius:6px }
+.dashboard-native-container[data-ui="v2"] .ekPopT{ font:600 var(--txTitleSz)/1.3 var(--fH),sans-serif; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekPopT .ekTag{ white-space:normal }
+.dashboard-native-container[data-ui="v2"] .ekPopWhat{ margin-top:3px; line-height:1.35; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekPopSub, .dashboard-native-container[data-ui="v2"] .ekPopState{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:anywhere }
 .dashboard-native-container[data-ui="v2"] .ekPopActs{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
 .dashboard-native-container[data-ui="v2"] .ekWoChip{ cursor:pointer; font-family:'JetBrains Mono',monospace }
 @media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .ekPopTop{ min-height:44px } }
 .dashboard-native-container[data-ui="v2"] .ekLead{ position:fixed; inset:0; width:100vw; height:100vh; z-index:58; pointer-events:none; overflow:visible }
 .dashboard-native-container[data-ui="v2"] .ekLead path{ stroke:var(--link); stroke-width:1.8 }
 .dashboard-native-container[data-ui="v2"] .ekLead circle{ fill:var(--link) }
+.dashboard-native-container .mklayer[data-asset-focus] .mk[data-sel="0"]:not(:hover):not(:focus-visible){ opacity:.35 }
 /* the phone: a bottom sheet, no line, no drag */
 @media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekPopSheet{ left:0 !important; right:0; top:auto !important; bottom:0; width:auto; max-width:none; border-radius:12px 12px 0 0 }
   .dashboard-native-container[data-ui="v2"] .ekPopSheet .ekPopTop{ cursor:default } }

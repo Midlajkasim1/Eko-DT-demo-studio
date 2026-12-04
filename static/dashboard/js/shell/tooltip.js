@@ -409,15 +409,21 @@ window.EKO_TIP = (function(){
     return `<button type="button" class="ipop" data-info="${escA(text)}" data-ik="${escA(key || text.slice(0, 40))}" aria-label="${escA(lb)}" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".9" class="f"/></svg></button>`;
   }
   function initInfo(){
+    const signal = window.EKO_DASHBOARD_LIFETIME;
+    const capture = { capture: true, signal };
     document.addEventListener('pointerover', ev => { if(ev.pointerType === 'touch' || ipPin) return; const t = ev.target.closest && ev.target.closest(IPSEL); if(!t || t === ipCur) return;
-      clearTimeout(ipTimer); ipTimer = setTimeout(() => infoShow(t, false), 180); }, true);
+      clearTimeout(ipTimer); ipTimer = setTimeout(() => infoShow(t, false), 180); }, capture);
     document.addEventListener('pointerout', ev => { if(ev.pointerType === 'touch') return; const t = ev.target.closest && ev.target.closest(IPSEL); if(!t) return;
-      if(ev.relatedTarget && (t.contains(ev.relatedTarget) || (ip && ip.contains(ev.relatedTarget)))) return; clearTimeout(ipTimer); ipTimer = null; if(t === ipCur && !ipPin) infoHide(); }, true);
+      if(ev.relatedTarget && (t.contains(ev.relatedTarget) || (ip && ip.contains(ev.relatedTarget)))) return; clearTimeout(ipTimer); ipTimer = null; if(t === ipCur && !ipPin) infoHide(); }, capture);
     document.addEventListener('click', ev => { const t = ev.target.closest && ev.target.closest(IPSEL);
       if(t){ ev.preventDefault(); ev.stopPropagation(); if(t === ipCur && ipPin) infoHide(); else infoShow(t, true); return; }
-      if(ipCur && ip && !ip.contains(ev.target)) infoHide(); }, true);
-    document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && ipCur){ ev.preventDefault(); ev.stopPropagation(); const k = ipCur; infoHide(); if(k.isConnected) k.focus(); } }, true);
-    window.addEventListener('resize', infoHide);
+      if(ipCur && ip && !ip.contains(ev.target)) infoHide(); }, capture);
+    document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && ipCur){ ev.preventDefault(); ev.stopPropagation(); const k = ipCur; infoHide(); if(k.isConnected) k.focus(); } }, capture);
+    window.addEventListener('resize', infoHide, { signal });
+    signal?.addEventListener('abort', () => {
+      infoHide();
+      ip?.remove();
+    }, { once: true });
   }
 
   const init0 = init;

@@ -215,6 +215,20 @@ window.EKO_C = (function(){
   /* ------------------------------ alarm ribbon -----------------------------
      Spec addition (D2): THE one place counts are stated, on every page,
      never filtered, never green. */
+  const alarmReturned = a => !!a.normal || a.state === 'returned';
+  const alarmShelved = a => !!a.shelved || a.state === 'shelved';
+  function alarmTotals(alarms){
+    const active = [], bySeverity = { critical:0, high:0, medium:0 };
+    let acknowledged = 0;
+    for(const alarm of alarms){
+      if(alarmReturned(alarm) || alarmShelved(alarm)) continue;
+      active.push(alarm);
+      if(alarm.sev in bySeverity) bySeverity[alarm.sev]++;
+      if(alarm.ack) acknowledged++;
+    }
+    return { active, bySeverity, acknowledged };
+  }
+
   function ribbon(E, list, opts){
     /* D103: the same ribbon, estate-scoped when given a list — never filtered, never hidden */
     opts = opts || {};
@@ -222,22 +236,19 @@ window.EKO_C = (function(){
     if (!list && E.medicalLiveUi && !E.data.alarmFeedAt) {
       return `<div id="${rid}" class="tipU" role="status"><span class="ribseg ribstale">${esc(E.t('alarmFeedUnavailable'))}</span></div>`;
     }
-    const n = { critical:0, high:0, medium:0 };
-    alarms.forEach(a => n[a.sev]++);
-    const unackedCrit = alarms.some(a => a.sev === 'critical' && !a.ack);
-    if(!alarms.length){
-      return `<div id="${rid}" class="tipU" data-tone="ok" data-tip="${esc(tip)}" role="status">
-        <span class="ribseg ribzero">${icon('check',12)} ${esc(E.t('ribAllNormal'))} · <span class="tMonoS">0</span></span></div>`;
-    }
-    const seg = (sev, count, word) => count === 0 ? '' :
-      `<span class="ribseg">
-        <span class="${sev==='critical'&&unackedCrit?'ribflash':''}">${sevGlyph(sev,false,12)}</span>
-        <span>${count}</span><span class="ribu ribw">${esc(word)}</span></span>`;
+    const { active, bySeverity } = alarmTotals(alarms);
+    const priorityKeys = { critical:'ribCritical', high:'ribHigh', medium:'ribMedium' };
+    const segments = Object.entries(bySeverity).filter(([, count]) => count > 0);
+    const priorityText = (sev, count) => E.t('ribPriorityCount', { n: count, severity: E.t(priorityKeys[sev]) });
+    const unackedCrit = active.some(a => a.sev === 'critical' && !a.ack);
+    const seg = (sev, count) => `<span class="ribseg" data-sev="${sev}" data-tip="${esc(priorityText(sev, count))}">
+        <span class="${sev==='critical'&&unackedCrit?'ribflash':''}">${sevGlyph(sev,false,18)}</span>
+        <span>${count}</span><span class="ribu ribw">${esc(E.t(priorityKeys[sev]))}</span></span>`;
     /* Phone chip (D55): ONE chip — the worst UNACKNOWLEDGED severity plus the
        total unacknowledged count, derived from the same canonical list; the
        full per-severity breakdown returns at 768 and above (CSS switches
        between .ribseg and .ribone). Still never filtered, never hidden. */
-    const unack = alarms.filter(a => !a.ack);
+    const unack = active.filter(a => !a.ack);
     const worst = ['critical','high','medium'].find(s => unack.some(a => a.sev === s));
     const one = worst
       ? `<span class="ribseg ribone"><span class="${worst==='critical'?'ribflash':''}">${sevGlyph(worst,false,12)}</span>
@@ -247,12 +258,12 @@ window.EKO_C = (function(){
     const whyStale = opts.note || (E.state.degraded ? E.t('pwaDegraded',{t:E.state.degradedSince||'', src:E.state.degradedSrc||''})
                    : E.t('pwaOffline',{t:E.state.offlineSince||''}));
     const staleOn = opts.note ? true : (!list && E.state.stale);
-    const stale = staleOn ? `<span class="ribseg ribstale" data-tip="${esc(whyStale)}">${icon(opts.note ? 'clock' : (E.state.degraded?'tools':'clock'),11,2)}<span class="ribu">${esc(opts.note ? E.t('pfUnknownWord') : E.t('pwaStale'))}</span></span>` : '';
-    return `<button id="${rid}" class="tipU" data-act="${act}" data-v="${actV}" aria-haspopup="${act === 'dlg' ? 'dialog' : 'false'}" data-stale="${staleOn?1:0}" data-tip="${esc(staleOn ? whyStale : tip)}" aria-label="${esc(E.t('alarms'))}: ${alarms.length}">${stale}
-      ${seg('critical', n.critical, E.t('ribCritical'))}
-      ${seg('high', n.high, E.t('ribHigh'))}
-      ${seg('medium', n.medium, E.t('ribMedium'))}
-      ${one}
+    const stale = staleOn ? `<span class="ribseg ribstale" data-tip="${esc(whyStale)}">${icon(opts.note ? 'clock' : (E.state.degraded?'tools':'clock'),18,2)}<span class="ribu">${esc(opts.note ? E.t('pfUnknownWord') : E.t('pwaStale'))}</span></span>` : '';
+    const zero = `<span class="ribseg ribzero">${icon('check',18)} ${esc(E.t('ribAllNormal'))} · <span>0</span></span>`;
+    const label = [E.t('alarms') + ': ' + active.length, ...segments.map(([sev, count]) => priorityText(sev, count)), staleOn ? whyStale : '']
+      .filter(Boolean).join(' · ');
+    return `<button id="${rid}" class="tipU" data-act="${act}" data-v="${actV}" aria-haspopup="${act === 'dlg' ? 'dialog' : 'false'}"${act === 'dlg' ? ` aria-expanded="${E.state.dlg === actV}"` : ''} data-stale="${staleOn?1:0}"${active.length ? '' : ' data-tone="ok"'} data-tip="${esc(staleOn ? whyStale : tip)}" aria-label="${esc(label)}">${stale}
+      ${active.length ? segments.map(([sev, count]) => seg(sev, count)).join('') + one : zero}
     </button>`;
   }
 
@@ -325,7 +336,9 @@ window.EKO_C = (function(){
   }
 
   function execSummary(E){
-    const rows = E.data.summary.map(r => {
+    const enabled = window.INJECTED_PROJECT_CONFIG?.dashboard?.enabledKpis || [];
+    const visible = E.data.summary.filter(r => !r.optIn || enabled.includes('overview.' + r.key));
+    const rows = visible.map(r => {
       const deltaText = E.lang === 'ar' ? r.deltaAr : r.deltaEn;
       const capText   = E.lang === 'ar' ? r.capAr   : r.capEn;
       const hasSpark  = Array.isArray(r.spark) && r.spark.length >= 2 && r.spark.every(v => v != null && isFinite(+v));
@@ -533,6 +546,7 @@ window.EKO_C = (function(){
     return {
       id: alarm.id, asset: alarm.asset, sev: alarm.sev, fam, sys: alarm.sys, raisedAt: alarm.raisedAt,
       plainEn: alarm.plainEn, plainAr: alarm.plainAr, ack: alarm.ack && { at: alarm.ack.atMs, by: alarm.ack.who },
+      normal: alarmReturned(alarm), shelved: alarmShelved(alarm) ? { until: alarm.shelved?.until ?? alarm.shelvedUntil } : null,
       canAck: E.canAcknowledgeAlarm(alarm), noShelve: fam === 'fire' || fam === 'medgas',
     };
   }
@@ -568,10 +582,10 @@ window.EKO_C = (function(){
 
   /* Overview module panel: ALARMS card + ALARMS BY SYSTEM card. */
   function alarmModPanel(E){
-    const alarms = E.data.alarms;              /* counts: always the full list */
+    const { active: alarms } = alarmTotals(E.data.alarms);
     if (E.medicalLiveUi && window.EKO_OVUI) {
       const U = window.EKO_OVUI;
-      const list = E.visAlarms().map(a => medicalAlarm(E, a));
+      const list = E.visAlarms().filter(a => !alarmReturned(a)).map(a => medicalAlarm(E, a));
       const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
       const opts = { assets, lang: E.lang };
       const content = E.data.alarmFeedAt
@@ -593,7 +607,7 @@ window.EKO_C = (function(){
     }
     const acked = alarms.filter(a=>a.ack).length;
     const byAsset = [];
-    E.visAlarms().forEach(a => {               /* rows: display-filtered (D30) */
+    E.visAlarms().filter(a => !alarmReturned(a) && !alarmShelved(a)).forEach(a => {
       const g = byAsset.find(x => x.asset === a.asset);
       g ? g.rows.push(a) : byAsset.push({ asset: a.asset, rows: [a] });
     });
@@ -2237,6 +2251,6 @@ window.EKO_C = (function(){
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
   return { esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
-           execSummary, energySummary, alarmModPanel, energyModPanel,
+           execSummary, energySummary, alarmModPanel, energyModPanel, alarmTotals, alarmReturned, alarmShelved,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

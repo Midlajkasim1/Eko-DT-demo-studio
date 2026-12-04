@@ -276,6 +276,7 @@ interface DashboardKpiCard extends DashboardKpiAvailability {
   label: string
   availability?: string
   optInLive?: boolean
+  optInProfiles?: readonly DashboardKpiProfile[]
 }
 
 interface DashboardKpiGroup extends DashboardKpiAvailability {
@@ -289,8 +290,8 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'overview.energy', label: "Energy Today" },
     { id: 'overview.facility', label: "Facility Load", profiles: ['medicalLive', 'medicalDemo'] },
     { id: 'overview.water', label: "Water Today" },
-    { id: 'overview.gas', label: "Gas Today", profiles: ['standard'] },
-    { id: 'overview.comfort', label: "Comfort Energy Index", profiles: ['standard', 'adnoc'] },
+    { id: 'overview.gas', label: "Gas Today", profiles: ['standard', 'medicalLive'], optInProfiles: ['medicalLive'] },
+    { id: 'overview.comfort', label: "Comfort Energy Index", profiles: ['standard', 'adnoc', 'medicalLive'], optInProfiles: ['medicalLive'] },
     { id: 'overview.iaq', label: "IAQ Index", profiles: ['standard', 'medicalLive', 'medicalDemo'] },
   ] },
   { module: 'energy', label: 'Energy Summary', cards: [

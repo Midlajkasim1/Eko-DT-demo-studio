@@ -15,11 +15,11 @@
   'use strict';
 
   var WORDS = {
-    en: { critical: 'Critical', high: 'High', medium: 'Medium', active: 'Active {t}', unack: 'not acknowledged in EKO',
+    en: { critical: 'Critical', high: 'High', medium: 'Medium', active: 'Active {t}', unack: 'not acknowledged in EKO', unackAlone: 'Not acknowledged in EKO',
           ack: 'Acknowledged in EKO {t} by {who}', shelved: 'shelved until {t}', normal: 'Back to normal {t}',
           fire: 'Fire panel', access: 'Access control', ptSensor: 'Sensor point, shown at its room', ptDemo: 'Demo value, shown at its room',
           show: 'Show in model', hidden: 'Markers hidden on the model', min: '{n} min', h: '{n} h', d: '{n} d' },
-    ar: { critical: 'حرج', high: 'مرتفع', medium: 'متوسط', active: 'نشط {t}', unack: 'دون إقرار في EKO',
+    ar: { critical: 'حرج', high: 'مرتفع', medium: 'متوسط', active: 'نشط {t}', unack: 'دون إقرار في EKO', unackAlone: 'دون إقرار في EKO',
           ack: 'تم الإقرار في EKO {t} بواسطة {who}', shelved: 'مؤجل حتى {t}', normal: 'عاد إلى الطبيعي {t}',
           fire: 'لوحة الحريق', access: 'التحكم في الدخول', ptSensor: 'نقطة استشعار، تظهر عند غرفتها', ptDemo: 'قيمة تجريبية، تظهر عند غرفتها',
           show: 'إظهار في النموذج', hidden: 'العلامات مخفية على النموذج', min: '{n} د', h: '{n} س', d: '{n} يوم' }
@@ -97,8 +97,9 @@
       var ackT = w(lang, 'ack', { t: hhmm(alarm.ack.at != null ? alarm.ack.at : alarm.ack.time), who: who && o.person ? o.person(who) : who });
       parts.push(ackT.replace(/\s+(by|بواسطة)\s*$/, '').replace(/\s{2,}/g, ' ').trim());   // no person or time sent: drop the empty parts
     } else {
-      parts.push(alarm.normal ? w(lang, 'normal', { t: hhmm(alarm.normal) }).trim() : w(lang, 'active', { t: age(now - (alarm.raisedAt || now), lang) }));
-      parts.push(w(lang, 'unack'));
+      if (alarm.normal) parts.push(w(lang, 'normal', { t: hhmm(alarm.normal) }).trim());
+      else if (!o.statusOnly) parts.push(w(lang, 'active', { t: age(now - (alarm.raisedAt || now), lang) }));
+      parts.push(w(lang, parts.length ? 'unack' : 'unackAlone'));
     }
     if (alarm.shelved && alarm.shelved.until != null) parts.push(w(lang, 'shelved', { t: hhmm(alarm.shelved.until) }));
     if (alarm.wo && alarm.wo.id) parts.push(alarm.wo.status ? alarm.wo.id + ' ' + alarm.wo.status : alarm.wo.id);

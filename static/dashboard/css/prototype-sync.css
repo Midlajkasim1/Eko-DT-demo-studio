@@ -2272,8 +2272,6 @@
 /* Paired cards share a bottom edge. A shorter list was ending above the chart beside it. */
 .dashboard-native-container .pwgrid.pg39{align-items:stretch}
 .dashboard-native-container .pwgrid.pg39 > .pwwidget{height:100%}
-.dashboard-native-container .angrid39{align-items:stretch}
-.dashboard-native-container .angrid39 > .col{min-height:100%; min-width:0}
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget:has(.anch39){overflow:visible}
 .dashboard-native-container .anch39 .chplot39{overflow:visible}
@@ -2286,8 +2284,6 @@
 .dashboard-native-container .anomslide input[type=range]::-moz-range-track{height:4px; background:transparent; border-radius:2px}
 .dashboard-native-container .anomslide input[type=range]::-moz-range-thumb{pointer-events:auto; position:relative; z-index:5; width:14px; height:14px; border:0; border-radius:50%; background:var(--acc); cursor:ew-resize}
 .dashboard-native-container .anomfill{position:absolute; z-index:1; top:9px; height:4px; background:var(--acc); opacity:.45; border-radius:2px; pointer-events:none}
-.dashboard-native-container .angrid39 > .col > .pwwidget:last-child{flex:1 1 auto}
-.dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget{max-height:none; height:100%}
 /* Three rows stay in view. The fourth and the rest scroll. */
 .dashboard-native-container .pwarea .dblist{flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; justify-content:flex-start; scrollbar-width:thin}
 .dashboard-native-container .pwarea .dblist .dbrow{flex:none; height:38px; min-height:38px; max-height:38px}

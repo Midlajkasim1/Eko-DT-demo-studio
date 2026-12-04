@@ -1125,7 +1125,7 @@
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
       }
-      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his, from the site mapping).
          The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
          for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
          integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
@@ -3400,9 +3400,8 @@
       return playLabel();
     },
     /* The Heat map bar's curve (client, 3 Dec; the reference's K37g): the picked measure over the window, one point per play step,
-       averaged over the rooms (summed for Occupancy), and the steps at which a room left its band. LIVE draws the last 24 hours. */
-    series: function () {
-      var site = window.EKO_DATA && window.EKO_DATA.marsa, zones = site && site.heat && site.heat.zones;
+       across the visible rooms, with ticks where readings leave their band. LIVE draws the last 24 hours. */
+    series: function (zones) {
       if (!zones || !window.EKO_HEAT_SPEC) return null;
       var mode = EKO_HEAT_SPEC.mode(), spec = EKO_HEAT_SPEC.measure(mode), sum = !!(spec && spec.reduce === 'sum');
       var how = sum ? 'sum' : 'avg', clock = siteClock(), steps = [];
@@ -3414,13 +3413,15 @@
       var band = spec && spec.method === 'scale' && mode !== 'occ' ? [spec.low, spec.high] : null;
       var per = steps.map(function () { return []; });
       zones.forEach(function (z) {
-        var id = shownId(z), days = id && heatHist[id] && heatHist[id].days;
+        // Occupancy has no measured history here. Energy requires the zone's own meter.
+        var id = mode === 'occ' ? null : mode === 'energy' ? z.kwhId : shownId(z);
+        var days = id && heatHist[id] && heatHist[id].days;
         if (!days) return;
         steps.forEach(function (st, i) { var v = st.at(days); if (v != null && isFinite(v)) per[i].push({ z: z.nameEn, v: v }); });
       });
       var pts = steps.map(function (st, i) {
         var xs = per[i], tot = xs.reduce(function (n, x) { return n + x.v; }, 0);
-        return { label: st.label, v: xs.length ? (mode === 'occ' || sum ? tot : tot / xs.length) : null,
+        return { label: st.label, v: xs.length ? (sum ? tot : tot / xs.length) : null,
           out: band ? xs.filter(function (x) { return x.v < band[0] || x.v > band[1]; }).map(function (x) { return x.z; }) : [] };
       });
       var ticks = [];

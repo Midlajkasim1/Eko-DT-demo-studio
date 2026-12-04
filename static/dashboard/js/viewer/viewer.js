@@ -117,7 +117,8 @@ window.EKO_V = (function(){
       out += assetMarker(E, s, g);
       pts.push({ key: 'as:' + s.id });
     });
-    return `<div class="mklayer"${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
+    const focused = E.state.assetSel && E.state.assetSel === E.state.paint;
+    return `<div class="mklayer"${focused ? ' data-asset-focus="1"' : ''}${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
   }
   const marker = (E, a, where) =>
     `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-ack="${a.ack ? 1 : 0}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
@@ -248,7 +249,11 @@ window.EKO_V = (function(){
     }
     const anchor = { x: hostRect.left + p.x, y: hostRect.top + p.y };
     const asset = E.data.assets.find(r => r.id === record.asset) || { id: record.asset, bimId: record.bimId };
-    const html = ui.html({ asset: C().medicalAsset(asset), alarm: C().medicalAlarm(E, record), lang: E.lang, canRaise: false });
+    const { zone, zoneAr } = asset;
+    const detail = C().medicalAsset(asset);
+    const place = [...new Set(E.lang === 'ar' ? [zoneAr || zone, detail.levelAr || detail.level] : [zone, detail.level])].filter(Boolean).join(' · ');
+    const html = ui.html({ asset: detail, alarm: C().medicalAlarm(E, record), place, lang: E.lang,
+      now: E.nowMs(), person: who => E.person(who), canRaise: false });
     if (current?.assetId !== asset.id) {
       ui.close(true);
       ui.open({ assetId: asset.id, anchor, html });
@@ -291,7 +296,7 @@ window.EKO_V = (function(){
       ${a.impactAedMo ? `<span class="mkimpact tMonoS cWarn">${esc(t('mkImpact', { v: C().fmt(a.impactAedMo) }))}</span>` : ''}
       ${n > 1 ? `<span class="tCap">${esc(t('mkCluNote', { n }))}</span>` : ''}
       <div class="row gap6 mkacts">
-        <button class="btnP btnSm" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms">${esc(t('details'))}</button>
+        <button class="btnP btnSm" data-act="mkDetails" data-alarm="${esc(a.id)}">${esc(t('details'))}</button>
         ${woDone || (E.state.woPhase||{})[a.asset]
           ? C().woBtn(E, a.asset)
           : `<button class="btnG btnSm" data-act="cwo" data-asset="${esc(a.asset)}">${esc(t('cwo'))}</button>`}
@@ -513,7 +518,9 @@ window.EKO_V = (function(){
     /* client, 3 Dec: the window's Energy consumption on the Peak line, in its format (the metered hours, else the hourly average kW) */
     let eSum = 0, eN = 0;
     hourly.forEach(p => { if(p.t >= start - H / 2 && p.t + H / 2 <= end + H){ const v = !M.own && kwhAt.has(p.t) ? kwhAt.get(p.t) : p.v; if(v != null && isFinite(v)){ eSum += v; eN++; } } });
-    const capE = t(mk === 'co2' ? 'tlCarbon' : 'tlEnergy', { v: eN ? fmt(eSum * M.rate, 1) : '--', u: totU });
+    const total = eN ? fmt(eSum * M.rate, 1) : '--';
+    const historyName = E.state.module === 'energy' && window.INJECTED_PROJECT_CONFIG?.dashboard?.kpiNames?.['energy.history'];
+    const capE = historyName ? `${historyName} · ${total} ${totU}` : t(mk === 'co2' ? 'tlCarbon' : 'tlEnergy', { v: total, u: totU });
     const cap = `<span class="tlcap"><span class="tlcapL">${esc(capL)}</span><span class="tlcapR">${esc(capR)}</span><span class="tlcapP"><span class="tlcapE">${esc(capE)}</span>${capP ? ' · ' + esc(capP) : ''}</span></span>`;
     let curVal = '';                                   /* in history: that hour's value when it has one */
     if(cur != null){ const ct = Date.now() - cur * H, hp = hourly.find(p => ct >= p.t && ct < p.t + H);
@@ -525,7 +532,7 @@ window.EKO_V = (function(){
     const seg = (lbl, on, act, v, extra) =>
       `<button class="seg" data-on="${on}" data-act="${act}" ${v?`data-v="${v}"`:''}>${extra||''}${esc(lbl)}</button>`;
     const stale = !!E.state.stale && cur == null;   /* D121: the timeline shows its last-known window, marked stale */
-    return `<div class="scrubbar" role="group" aria-label="${esc(t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="2">
+    return `<div class="scrubbar"${E.state.module === 'energy' ? C().kpiAttrs('energy.history') : ''} role="group" aria-label="${esc(historyName || t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="2">
       <div class="row gap8 flexnone">
         <div class="segbox row" role="group">
           ${seg(t(E.state.offline ? 'liveOffline' : E.state.degraded ? 'liveDegraded' : 'segLive'), cur==null, 'tlLive', '', '<span class="livedot"></span>')}
@@ -584,11 +591,10 @@ window.EKO_V = (function(){
       + (config && config.markToggle ? `<button class="seg" data-act="secMarksShow" data-on="${marks}" aria-pressed="${marks}">${C().esc(t('e3d.marks'))}</button>` : '')
       + `</div>`;
   }
-  /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
+  /* Heat Map has its own history bar. The Energy strip follows Dashboard Setup visibility. */
   function timelineWanted(E, config){
-    /* client, 3 Dec (Core): every project, the LIVE / HISTORY strip on Energy only; Spaces and its Heat map have their own bar; hidden elsewhere */
-    if(!config.timeline) return false;
-    return !!E.state && E.state.module === 'energy';
+    return !!config.timeline && E.state?.module === 'energy' &&
+      !window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes('energy.history');
   }
 
   /* Viewer surface. summaryHtml (the #ovp overlay) renders INSIDE vpmain,

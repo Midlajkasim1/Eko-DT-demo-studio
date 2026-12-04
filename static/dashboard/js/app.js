@@ -83,6 +83,10 @@
       site.viewer = D.marsa.viewer;
       if(want === 'medical' && cfg.dashboard?.mode === 'live') {
         site.energyLanding = D.marsa.energyLanding;   /* the live Energy cards filled by Data Mapping */
+        const optionalSummary = D.marsa.summary.filter(item => item.key === 'gas' || item.key === 'comfort');
+        site.summary = site.summary.concat(optionalSummary.map(item => ({
+          ...item, optIn: true, u: item.key === 'comfort' ? '%' : item.u,
+        })));
       }
       useMockPlan(site, mockImages);   // fire, access and the other mock plans keep this drawing
       delete site.overviewPage;   // its own Overview is not ported yet
@@ -415,19 +419,20 @@
       const extra = { hvac: ['hvac', 'mechanical'], electrical: ['electrical', 'elec', 'ems'], life: ['life safety', 'fire'], security: ['security'], medgas: ['medical gas', 'refrigeration'] };
       return (extra[g.id] || []).includes(sys);
     },
-    /* The one definition of the site's alarm counts (Alert Centre, Assets Overview, reports). An ACTIVE alert is a record in
-       data.alarms, which is FIN's open list: the backend has already dropped cleared and "Return to normal" records and merged
-       re-issued ones, and acknowledging an alert does not end it. An ASSET IN ALARM is an asset with at least one active alert,
+    /* The one definition of the site's alarm counts (Alert Centre, Assets Overview, reports). The open FIN feed drops cleared
+       records and merges re-issued ones. Display counts also exclude returned and shelved records if present in the model.
+       Acknowledged records still count as active. An ASSET IN ALARM is an asset with at least one active alert,
        counted once however many it has: linked by the alert's own source name, or flagged by FIN's equipment record (inAlarm,
        matched there by FIN's id). Display filters never change either count. data defaults to the live site data. */
     alarmCounts(data){
-      const d = data || this.data, alarms = d.alarms || [];
-      const live = new Set(alarms.map(a => a.id));
+      const d = data || this.data;
+      const { active, bySeverity, acknowledged } = C.alarmTotals(d.alarms || []);
+      const live = new Set(active.map(a => a.id));
       const byId = new Map();
       (d.assets || []).forEach(a => {
         if(!byId.has(a.id) && (a.inAlarm === true || (a.alarms || []).some(id => live.has(id)))) byId.set(a.id, a);
       });
-      return { active: alarms.length, acknowledged: alarms.filter(a => a.ack).length, assets: [...byId.values()] };
+      return { active: active.length, bySeverity, acknowledged, assets: [...byId.values()] };
     },
     /* Water or gas utility alarm. Same split as the meter counter: a Utilities
        asset is gas only when its name says gas, otherwise water. Chilled-water
@@ -1119,18 +1124,39 @@
     } else if(d === 'alerts'){
       /* D81: head · filter bar · scrolling list · footer. Chips carry the
          SITE counts (the canonical-12 law: filters never change counts). */
-      const hid = E.state.alarmF.sev, all = E.data.alarms;
-      const vis = E.visAlarms(), counts = E.alarmCounts();
-      const cnt = sev => all.filter(a => a.sev === sev).length;
+      const hid = E.state.alarmF.sev, counts = E.alarmCounts();
+      const details = E.state.alertDetails !== false;
+      const severityOrder = { critical:0, high:1, medium:2 };
+      const age = a => Number.isFinite(a.ageH) ? a.ageH : Infinity;
+      const vis = E.visAlarms().filter(a => !C.alarmReturned(a)).sort((a, b) =>
+        Number(C.alarmShelved(a)) - Number(C.alarmShelved(b)) ||
+        (severityOrder[a.sev] ?? 2) - (severityOrder[b.sev] ?? 2) || age(a) - age(b));
       const chip = (sev, key) => `<button class="acchip" data-on="${!hid.has(sev)}" data-act="fltSev" data-v="${sev}" aria-pressed="${!hid.has(sev)}"
-        data-tip="${esc(E.t(hid.has(sev) ? 'acChipShow' : 'acChipHide', { s: E.t(key) }))}">${C.sevGlyph(sev,false,12)}<span>${esc(E.t(key))}</span><span class="acn">${cnt(sev)}</span></button>`;
+        data-tip="${esc(E.t(hid.has(sev) ? 'acChipShow' : 'acChipHide', { s: E.t(key) }))}">${C.sevGlyph(sev,false,14)}<span>${esc(E.t(key))}</span><span class="acn">${counts.bySeverity[sev]}</span></button>`;
       const ackChip = `<button class="acchip" data-on="${E.state.showAcked}" data-act="ackTgl" aria-pressed="${E.state.showAcked}"
-        data-tip="${esc(E.t(E.state.showAcked ? 'acAckHide' : 'acAckShow'))}">${C.sevGlyph('medium',true,12)}<span>${esc(E.t('acAckShort'))}</span><span class="acn">${all.filter(a=>a.ack).length}</span></button>`;
+        data-tip="${esc(E.t(E.state.showAcked ? 'acAckHide' : 'acAckShow'))}">${C.sevGlyph('medium',true,14)}<span>${esc(E.t('acAckShort'))}</span><span class="acn">${counts.acknowledged}</span></button>`;
       const filtered = hid.size > 0 || !E.state.showAcked;
-      const rows = vis.map(a => `<button class="acalr" data-key="${esc(a.id)}" data-act="alertGo" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}">
-        <span data-tip="${esc(C.sevTipFor(E, a))}">${C.sevGlyph(a.sev, !!a.ack, 13)}</span><span class="tMonoS fw6 flexnone">${esc(a.asset)}</span>
-        ${(l => `<span class="acwhat grow taS" data-tip="${esc(l.main + (l.sub ? ' · ' + l.sub : ''))}" data-tipif="trunc">${esc(l.main)}${l.sub ? `<span class="alrtech acsub">${esc(l.sub)}</span>` : ''}</span>`)(E.alarmLines(a, true))}
-        <span class="tMonoS cT3 flexnone">${esc(E.fmtAge(a.ageH))}</span></button>`).join('');
+      const assets = new Map(E.data.assets.map(asset => [asset.id, asset]));
+      const rows = vis.map(a => {
+        const shelved = C.alarmShelved(a), parts = E.alarmParts(a, false);
+        const main = parts.main || E.loc(a, 'plain'), sub = details && parts.sub && parts.sub !== main ? parts.sub : '';
+        const asset = assets.get(a.asset);
+        const name = (E.lang === 'ar' && asset?.nameAr) || asset?.nameEn || asset?.displayName || '';
+        const tag = !name || !name.includes(a.asset) ? `<bdi class="actag">${esc(a.asset)}</bdi>` : '';
+        return `<button class="acalr" data-key="${esc(a.id)}" data-act="alertGo" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}">
+          <span data-tip="${esc(C.sevTipFor(E, a))}">${C.sevGlyph(a.sev, !!a.ack || shelved, 16)}</span><span class="acasset">${name ? `<span>${esc(name)}</span>` : ''}${tag}</span>
+          <span class="acwhat">${esc(main)}${sub ? `<span class="alrtech acsub">${esc(sub)}</span>` : ''}</span>
+          <span class="acstate">${esc(shelved ? E.t('acShelved') : Number.isFinite(a.ageH) ? E.fmtAge(a.ageH) : '')}</span></button>`;
+      }).join('');
+      const safetyCount = C.alarmTotals(E.data.alarms).active.filter(a =>
+        E.alarmInGroup(a, { id: 'life', sysKey: ['Fire'] })).length;
+      const safetyLabel = esc(E.t('fireLS', { n: safetyCount }));
+      const safetyRoutes = [['security', 'fire'], ['systems', 'life']];
+      const safetyRoute = safetyRoutes.flatMap(([mod, sub]) => {
+        const module = E.nav.modules.find(item => item.id === mod && navVisible(item) && !item.locked);
+        const page = module?.subs?.find(item => item.id === sub && !item.hidden && !item.locked);
+        return page ? [{ mod, sub, page: page.pageId }] : [];
+      })[0];
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
       <div class="dlg dlgdrop dropMid dlgalerts" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(E.t('alertCentre'))}">
         <div class="draghandle"></div>
@@ -1145,16 +1171,15 @@
               ${ALARM_SOUNDS.map(s => `<option value="${s.id}"${s.id === alarmSoundId() ? ' selected' : ''}>${esc(E.t(s.key))}</option>`).join('')}
             </select>
           </div></div>
-        <div class="acfilters" role="group" aria-label="${esc(E.t('acSevT'))}" data-model="${E.state.markersOn}">
+        <div class="acfilters" role="group" aria-label="${esc(E.t('acSevT'))}">
           ${E.coreUi ? window.EKO_ALUI.markersChip(E.lang) : `<button class="acchip acmaster" data-on="${E.state.markersOn}" data-act="mkToggle" aria-pressed="${E.state.markersOn}"
-            data-tip="${esc(E.t(E.state.markersOn ? 'mkHideTip' : 'mkShowTip'))}">${icon(E.state.markersOn ? 'eye' : 'eyeOff', 13)}<span>${esc(E.t('acOnModel'))}</span></button>`}
+            data-tip="${esc(E.t(E.state.markersOn ? 'mkHideTip' : 'acMarkersOff'))}">${icon(E.state.markersOn ? 'eye' : 'eyeOff', 13)}<span>${esc(E.t('acOnModel'))}</span></button>`}
           <span class="acsep" aria-hidden="true"></span>
           ${chip('critical','acCrit')}${chip('high','acHigh')}${chip('medium','acMed')}${ackChip}
-          ${(filtered || !E.state.markersOn) ? `<button class="statlink acreset" data-act="fltReset">${esc(E.t('acReset'))}</button>` : ''}</div>
-        ${E.state.markersOn ? '' : `<p class="acnote">${icon('eyeOff', 12)}<span>${esc(E.t('acHiddenNote'))}</span></p>`}
-        ${E.wording() === 'plain' ? `<div class="alldisc"><button class="statlink" data-act="disclose" data-k="tech" aria-pressed="${E.disclose('tech')}">${esc(E.t(E.disclose('tech') ? 'hideTech' : 'discloseTech'))}</button></div>` : ''}
-        <div class="aclist">${rows || `<p class="alempty">${esc(E.t('allClearShort'))}</p>`}</div>
-        <div class="alfoot">${esc(E.t('fireLS',{n:E.data.lifeSafetyActive}))}</div>
+          ${filtered ? `<button class="statlink acreset" data-act="fltReset">${esc(E.t('acReset'))}</button>` : ''}</div>
+        ${E.wording() === 'plain' ? `<div class="alldisc"><button class="statlink" data-act="alertDetails" aria-pressed="${details}">${esc(E.t(details ? 'hideTech' : 'discloseTech'))}</button></div>` : ''}
+        <div class="aclist">${rows || `<p class="alempty">${esc(E.t(filtered ? 'acNoMatches' : 'allClearShort'))}</p>`}</div>
+        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}</div>
       </div>`;
     } else if(d === 'switcher'){
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
@@ -1407,7 +1432,7 @@
         if(!opener || !ovEl) return;
         const br = opener.getBoundingClientRect();
         const ov = ovEl.getBoundingClientRect();
-        const w = Math.min(alerts ? 520 : 300, Math.max(200, ov.width - 24));
+        const w = Math.min(alerts ? 520 : 300, Math.max(0, ov.width - 24));
         drop.style.position = 'absolute';
         drop.style.inset = 'auto';
         drop.style.insetInlineEnd = 'auto';
@@ -1883,6 +1908,7 @@
     dlg(el){ const r = el.getBoundingClientRect();
       E.state.dlgAnchor = (r.left + r.right) / 2;
       E.state.dlgAnchorBottom = r.bottom;
+      if(el.dataset.v === 'alerts') E.state.alertDetails = true;
       E.set({ born:'dlg', dlg: el.dataset.v, palQ:'', palSel:0, mobMore:false, helpTab: el.dataset.tab || 'legend', settingsTab: el.dataset.stab || E.state.settingsTab }); },   /* a menu closes on selection (R1) */
     helpTab(el){ E.set({ helpTab: el.dataset.v }); },
     closeDlg(){ E.state.rlAsk = false; E.set({ dlg:null, mobMore:false }); },
@@ -1896,10 +1922,24 @@
     ackTgl(){ E.set({ showAcked: !E.state.showAcked }); },
     fltReset(){ E.state.alarmF.sev.clear();
       ss.del('eko-mk'); E.set({ showAcked: true, markersOn: true }); },
+    alertDetails(){ E.set({ alertDetails: E.state.alertDetails === false }); },
     alertGo(el){
       if (E.coreUi) window.EKO_POPUI?.close(true);
       E.set({ born:'asset', dlg:null, assetSel: el.dataset.asset,
         apTab: E.coreUi ? 'alarms' : E.state.apTab || 'alarms', apAlarmId: el.dataset.alarm || null, mkPop: null });
+    },
+    mkDetails(el){
+      const alarm = E.alarm(el.dataset.alarm);
+      if (!alarm || E.state.mkPop !== alarm.id || E.state.signedOut) return;
+      const pageId = E.state.pageId;
+      if (E.medicalLiveUi) window.EKO_POPUI?.close(true);
+      E.set({ born: 'asset', dlg: null, assetSel: alarm.asset, apTab: 'alarms', apAlarmId: alarm.id,
+        mkPop: null, mkPopN: 0, paint: alarm.asset });
+      requestAnimationFrame(() => {
+        if (window.EKO !== E || E.state.pageId !== pageId || E.state.assetSel !== alarm.asset ||
+            E.state.apAlarmId !== alarm.id || !document.getElementById('vpmain')) return;
+        E.engine.flyTo(alarm.asset, { besidePanel: true, bimId: alarm.bimId });
+      });
     },
     fltSys(el){ const s = E.state.alarmF.sys, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
@@ -2304,6 +2344,7 @@
         return;
       }
       if (action?.type === 'open-equipment') {
+        if (d.fromPopup) { ACTS.mkDetails({ dataset: { alarm: d.alarmId } }); return; }
         const alarm = E.alarm(d.alarmId);
         if (alarm?.asset === action.equipmentId || E.data.assets.some(r => r.id === action.equipmentId)) {
           ACTS.alertGo({ dataset: { asset: action.equipmentId, alarm: alarm?.id } });

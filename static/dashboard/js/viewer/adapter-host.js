@@ -50,9 +50,9 @@
 
       fireCameraChange: function () { fire('camera'); },
 
-      flyTo: function (assetId) {
+      flyTo: function (assetId, options) {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.flyToAsset) {
-          window.EKO_HOST_ENGINE.flyToAsset(assetId);
+          window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
         }
       },
       resetView: function () {

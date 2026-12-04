@@ -69,7 +69,7 @@
     { id: 'share', kind: 'card', cat: 'chart', title: 'cv.w.share.t', desc: 'cv.w.share.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: (E, size) => size === 'l' ? shareLarge(E, parts(E).P) : parts(E).P.share },
     { id: 'trend', kind: 'card', cat: 'chart', title: 'cv.w.trend.t', desc: 'cv.w.trend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, render: E => parts(E).P.entrend },
     { id: 'boards', kind: 'card', cat: 'list', title: 'cv.w.boards.t', desc: 'cv.w.boards.d', source: 'cv.src.boards', size: { w: 4, h: 5 }, min: CMIN, max: CMAX, variants: CV, render: E => parts(E).P.db },
-    { id: 'peaktrend', kind: 'card', cat: 'chart', title: 'cv.w.peaktrend.t', desc: 'cv.w.peaktrend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, render: E => parts(E).P.peak },
+    { id: 'peaktrend', kind: 'card', cat: 'chart', title: 'cv.w.peaktrend.t', desc: 'cv.w.peaktrend.d', source: main, size: { w: 8, h: 5 }, min: CHART, max: CMAX, variants: CV, when: E => !!parts(E).P.peak, render: E => parts(E).P.peak },
     /* the library's extra widgets, from data the site already has */
     { id: 'bva', kind: 'card', cat: 'chart', title: 'cv.w.bva.t', desc: 'cv.w.bva.d', source: 'cv.src.bva', size: { w: 8, h: 12 }, min: WMIN, max: { w: 12, h: 14 }, variants: CV,
       when: E => !!(window.EKO_BVA && (E.data.power || {}).bva), render: E => infoOut(E, caps(E, window.EKO_BVA.card(E)), 'p.bvacap:not(.bvagapcap):not(.bvaexcess)', 'cvbva'), mount: E => window.EKO_BVA.mount(E) },   /* its chart is drawn in pixels by js/components/bva.js */
