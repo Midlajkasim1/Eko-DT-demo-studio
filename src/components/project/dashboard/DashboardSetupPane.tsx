@@ -3,11 +3,12 @@ import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dash
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable, defaultDashboardSetup,
-  orderedItems, resolveDashboardSetup,
+  orderedItems, resolveDashboardSetup, dashboardModuleListed,
   type DashboardInputId, type DashboardMode, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
+import { pluginModule } from '../../../modules/registry'
 import type { ProjectApiSettings } from '@/types'
 import { DashboardPresetLibrary } from './DashboardPresetLibrary'
 
@@ -59,10 +60,13 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
     jumpRow.current?.focus({ preventScroll: true })
     jumpRow.current?.scrollIntoView({ block: 'nearest' })
   }, [jump])
-  const module = DASHBOARD_MODULES.find(page => page.id === moduleId) ?? DASHBOARD_MODULES[0]
   const pageName = (id: string, label: string) => current?.pageNames[id] || label
   const kpiName = (id: string, label: string) => current?.kpiNames[id] || label
   const pages = orderedItems(DASHBOARD_MODULES, current?.pageOrder, page => page.id)
+    .filter(page => dashboardModuleListed(page.id, current?.template))
+  // A page of another template's plug-in may still be picked after the template changes
+  const module = pages.find(page => page.id === moduleId) ?? pages[0]
+  const noDemoData = pluginModule(current?.template)?.demoData === false
   const subpages = (page: typeof module) =>
     orderedItems(page.subpages, current?.pageOrder, sub => `${page.id}.${sub.id}`)
   const hospital = hospitalHvacEnabled({ apiSettings: settings })
@@ -186,10 +190,10 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
         {current && setup && <>
           <div className="ds-setup-field">
             <label htmlFor="ds-dashboard-mode">Data mode</label>
-            <select id="ds-dashboard-mode" value={setup.mode} onChange={e =>
+            <select id="ds-dashboard-mode" value={noDemoData ? current.mode : setup.mode} onChange={e =>
               change({ ...setup, mode: e.target.value as DashboardMode })}>
               <option value="live">Live</option>
-              <option value="demo">Demo</option>
+              {!noDemoData && <option value="demo">Demo</option>}
               {setup.template === 'medical' && <option value="hybrid">Live + Demo</option>}
             </select>
           </div>
@@ -243,11 +247,11 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
           <div className="ds-setup-page-list" aria-label="Dashboard pages">
             <div className="ds-setup-list-title">
               <h3>Pages</h3>
-              <span>{pages.filter(page => pageSelected(page.id)).length} of {DASHBOARD_MODULES.length} {neutral ? 'selected' : 'enabled'}</span>
+              <span>{pages.filter(page => pageSelected(page.id)).length} of {pages.length} {neutral ? 'selected' : 'enabled'}</span>
             </div>
             {pages.map((page, index) => (
-              <div key={page.id} className="ds-setup-page-row" {...searchTarget(page.id)} data-selected={page.id === moduleId}>
-                <button type="button" className="ds-setup-page-name" aria-pressed={page.id === moduleId} onClick={() => setModuleId(page.id)}>
+              <div key={page.id} className="ds-setup-page-row" {...searchTarget(page.id)} data-selected={page.id === module.id}>
+                <button type="button" className="ds-setup-page-name" aria-pressed={page.id === module.id} onClick={() => setModuleId(page.id)}>
                   {pageName(page.id, page.label)}
                 </button>
                 <PositionButtons name={pageName(page.id, page.label)} index={index} count={pages.length}

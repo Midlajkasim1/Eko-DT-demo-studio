@@ -34,6 +34,7 @@ import type { ProjectApiSettings } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
 import type { LayerSelection } from '@/lib/dashboard/contracts'
 import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
+import { pluginModule } from '../../modules/registry'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
@@ -3576,6 +3577,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
           return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
         })
+        // A plug-in template's scripts add themselves to the dashboard, so they run before app.js starts it
+        const plugin = pluginModule(injected.dashboard?.template)
+        if (plugin) {
+          const start = scripts.findIndex(s => s.getAttribute('src')?.endsWith('/js/app.js'))
+          scripts.splice(start < 0 ? scripts.length : start, 0, ...plugin.scripts.map(src =>
+            Object.assign(doc.createElement('script'), { src })))
+        }
         return loadScripts(scripts, signal)
       })
 

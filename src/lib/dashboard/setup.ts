@@ -1,5 +1,6 @@
 import type { ProjectApiSettings } from '@/types'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
+import { PLUGIN_TEMPLATES, pluginModule } from '../../modules/registry'
 import type { DashboardModuleId } from './contracts'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, type DashboardKpiAvailability } from './catalog'
 import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
@@ -9,6 +10,7 @@ export const DASHBOARD_TEMPLATES = {
   medical: 'Medical',
   adnoc: 'ADNOC',
   marsa: 'Marsa Al Arab',
+  ...PLUGIN_TEMPLATES,
 } as const
 
 export type DashboardTemplate = keyof typeof DASHBOARD_TEMPLATES
@@ -17,6 +19,8 @@ export type DashboardMode = 'live' | 'demo' | 'hybrid'
 
 /** Another template has no hybrid mode; a setup that carries it over (a template change, a preset) reads as Live. */
 export function dashboardDataMode(setup: Pick<DashboardSetup, 'template' | 'mode'>): DashboardMode {
+  // A plug-in template without sample data is Live only: Demo would show another site's figures
+  if (pluginModule(setup.template)?.demoData === false) return 'live'
   return setup.mode === 'hybrid' && setup.template !== 'medical' ? 'live' : setup.mode
 }
 
@@ -52,6 +56,7 @@ function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
     const override = setup.modules?.[module.id]
     if (module.tier === 'core') return true
     if (typeof override === 'boolean') return override
+    if (pluginModule(setup.template)) return (module.id as string) === setup.template
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
@@ -61,7 +66,14 @@ export function dashboardModuleAvailable(
   id: DashboardModuleId,
   setup: Pick<DashboardSetup, 'template' | 'mode'>,
 ): boolean {
+  if (!dashboardModuleListed(id, setup.template)) return false
   return id !== 'exec' || (setup.template === 'medical' && setup.mode !== 'live')
+}
+
+/** A plug-in module belongs to its own template: no other one lists it, Custom included. */
+export function dashboardModuleListed(id: DashboardModuleId, template: DashboardTemplate | undefined): boolean {
+  // as string: with no plug-in left in the registry, a module id and a template have no value in common
+  return !pluginModule(id) || (id as string) === template
 }
 
 export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
@@ -134,7 +146,7 @@ export function dashboardKpiGroups(
 export function adnocDashboard(settings: ProjectApiSettings): boolean {
   const template = supportedSetup(settings.dashboard) ? settings.dashboard.template : undefined
   if (template === 'adnoc') return true
-  if (template === 'medical' || template === 'marsa') return false
+  if (template === 'medical' || template === 'marsa' || pluginModule(template)) return false
   return settings.dashboardSampleData === 'adnoc' ||
     (template === 'neutral' && finPointLabelsEnabled({ apiSettings: settings }))
 }
@@ -154,9 +166,10 @@ function enabledSubpages(settings: ProjectApiSettings, setup: DashboardSetup, mo
     }).map(page => `${module.id}.${page.id}`))
 }
 
-function validVisibility(choices: Record<string, boolean> | undefined, ids: Set<string>) {
+// A choice for an id this build does not have (a removed module) is ignored, as its saved name and order are
+function validVisibility(choices: Record<string, boolean> | undefined) {
   return choices === undefined || (choices && typeof choices === 'object' && !Array.isArray(choices) &&
-    Object.entries(choices).every(([id, enabled]) => ids.has(id) && typeof enabled === 'boolean'))
+    Object.values(choices).every(enabled => typeof enabled === 'boolean'))
 }
 
 function supportedSetup(setup: DashboardSetup | undefined): setup is DashboardSetup {
@@ -179,24 +192,29 @@ function resolveOrder(order: string[] | undefined, ids: Set<string>) {
 export function dashboardSetupProblem(settings: ProjectApiSettings): string | null {
   const setup = settings.dashboard
   if (setup === undefined) return null
+  // A template this build does not have (a removed module) keeps the existing project path and can be saved
+  if (setup?.version === 1 && typeof setup.template === 'string' &&
+    !Object.prototype.hasOwnProperty.call(DASHBOARD_TEMPLATES, setup.template) &&
+    (setup.mode === 'live' || setup.mode === 'demo' || setup.mode === 'hybrid')) return null
   if (!supportedSetup(setup)) return 'Choose a supported dashboard template and data mode.'
   if (setup.modules !== undefined && (!setup.modules || typeof setup.modules !== 'object' || Array.isArray(setup.modules))) {
     return 'Dashboard Setup needs a valid set of page choices.'
   }
   for (const [id, enabled] of Object.entries(setup.modules ?? {})) {
     const module = DASHBOARD_MODULES.find(module => module.id === id)
-    if (!module || typeof enabled !== 'boolean' || (module.tier === 'core' && !enabled)) {
+    if (typeof enabled !== 'boolean' || (module?.tier === 'core' && !enabled)) {
       return `Dashboard Setup cannot change the ${id} module.`
     }
   }
-  if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
-  if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI and widget choices.'
+  if (!validVisibility(setup.subpages)) return 'Dashboard Setup needs valid subpage choices.'
+  if (!validVisibility(setup.kpis)) return 'Dashboard Setup needs valid KPI and widget choices.'
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
-  if (setup.startModule && !canOpenFirst(setup.startModule, modules)) {
+  const removedStart = setup.startModule !== undefined && !DASHBOARD_MODULES.some(page => page.id === setup.startModule)
+  if (setup.startModule && !removedStart && !canOpenFirst(setup.startModule, modules)) {
     return 'Choose an enabled page to open first.'
   }
-  if (setup.startSubpage !== undefined &&
+  if (setup.startSubpage !== undefined && !removedStart &&
     !enabledSubpages(settings, setup, modules).includes(`${setup.startModule}.${setup.startSubpage}`)) {
     return 'Choose an enabled subpage to open first.'
   }
