@@ -109,9 +109,9 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain is a Data Centre subpage that is on by default and can be switched off', () => {
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power'])
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, [])
+test('Power chain and Thermal are Data Centre subpages that is on by default and can be switched off', () => {
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power', 'datacentre.thermal'])
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, ['datacentre.thermal'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -137,11 +137,16 @@ function overview(mode, lang = 'en') {
   for (const script of M.pluginModule('datacentre').scripts) run(script.slice(1))
   const data = window.EKO_DATA.marsa
   if (mode === 'live') Object.assign(data, { alarms: [], assets: [], metrics: {} })   // what app.js does for Live
-  const E = { data, lang, nowMs: () => Date.now(), t: key => window.EKO_I18N[lang][key] ?? key }
+  const E = { data, lang, state: {}, nowMs: () => Date.now(), t: key => window.EKO_I18N[lang][key] ?? key }
   const layout = window.EKO_LAYOUTS['marsa-overview']
   const html = type => window.EKO_P.WIDGETS[layout.widgets.find(w => w.id === type).type](E)
-  const power = window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-power'].widgets[0].type]({ ...E, navName: () => 'Power chain' })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power }
+  const powerAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-power'].widgets[0].type]({ ...E, state, navName: () => 'Power chain' })
+  const power = powerAt({})
+  const thermal = state => {
+    const doc = window.EKO_LAYOUTS['dc-thermal'], at = { ...E, state }
+    return ['summary', 'panel'].map(id => window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)).join('\n')
+  }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -178,8 +183,83 @@ test('Demo: Power chain shows the banner, the four redundancy tiles and every un
   for (const [, id] of power.matchAll(/data-act="openAsset" data-asset="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
 })
 
+test('Demo: Power chain has its three tabs, a rack trace on both drawings and the power events ladder', () => {
+  const { power, powerAt, data } = overview('demo')
+  assert.deepEqual([...power.matchAll(/class="pftab" role="tab" aria-selected="(\w+)" data-act="dcPcTab" data-v="(\w+)"/g)].map(m => m[2] + ':' + m[1]),
+    ['chain:true', 'single:false', 'events:false'])
+  assert.match(power, /Trace a rack/)
+  assert.match(power, /data-chg="dcTrRow" aria-label="Row" disabled/, 'Row waits for a room')
+  for (const v of ['fit', 'out', 'in', 'reset']) assert.match(power, new RegExp(`data-act="dcZoom" data-v="${v}"`))
+  assert.doesNotMatch(power, /data-trace=|Rack feed trace/)
+
+  // a rack on one feed in a work window: path A lit and available, path B isolated under its work order
+  const trace = powerAt({ dcTrace: 'RK-DC-H1-D01' })
+  assert.match(trace, /data-trace="1"/)
+  assert.match(trace, /Rack feed trace/)
+  assert.match(trace, /One path only \(B open: maintenance window\)/)
+  assert.match(trace, /Path A\s*<span>available<\/span>/)
+  assert.match(trace, /Path B\s*<span>isolated \(planned, WO-7299\)<\/span>/)
+  assert.match(trace, /UPS-1A<\/bdi> › <bdi class="dcId">PDU-H1E-A<\/bdi><\/span><b>closed · 544 kW · 49%/)
+  assert.match(trace, /B feed isolated \d\d:\d\d to \d\d:\d\d \(WO-7299\)/)
+  assert.match(trace, /<option value="H1E" selected>/)
+  assert.match(trace, /<option value="RK-DC-H1-D01" selected>/)
+  assert.match(trace, /data-asset="UTIL-01"[^>]*data-path="AB"/, 'the utility feeds both paths')
+  for (const id of ['ATS-A', 'UPS-1A', 'PDU-H1E-A']) assert.match(trace, new RegExp(`data-asset="${id}"[^>]*data-path="A"`), id)
+  assert.match(trace, /data-asset="PDU-H1E-B"[^>]*data-path="B"/)
+  assert.doesNotMatch(trace, /data-asset="UPS-2A"[^>]*data-path/, 'a unit off the paths is not lit')
+  // the rack's two strips add up to the rack, and the racks of a hall to the hall's IT load
+  const racks = data.dataCentre.thermal.halls.find(h => h.hall === 'H2W').rows.flatMap(r => r.racks)
+  assert.ok(Math.abs(racks.reduce((a, k) => a + k.kw, 0) - 577) < 3)
+  assert.match(powerAt({ dcTrace: 'RK-DC-H2-E15' }), /Both paths available/)
+
+  // the single line: the assumed MV side, the transformers, the breakers as read, the same trace
+  const single = powerAt({ dcPcTab: 'single', dcTrace: 'RK-DC-H1-D01' })
+  assert.match(single, /Simplified single line; ratings assumed/)
+  for (const text of ['3,454 kW, sum of LV boards (MV not metered)', 'TX-A 11 kV / 400 V', 'BC-LV', 'CB-GEN', 'inferred from ATS-A, ATS-B',
+    'Main LV board, 400 V', 'Generator bus', '906 kW, mechanical board meters', 'Rack feed trace']) assert.ok(single.includes(text), text)
+  assert.equal((single.match(/class="dcBrk"/g) || []).length, 7)
+  assert.equal((single.match(/class="dcBrk dcBrkOpen"/g) || []).length, 1)
+  assert.match(single, /data-trace="1"/)
+
+  // the events tab: one event, its ladder of ten steps, and what EKO showed at each read
+  const events = powerAt({ dcPcTab: 'events', dcTrace: 'RK-DC-H1-D01' })
+  assert.doesNotMatch(events, /Rack feed trace|Trace a rack/)
+  assert.match(events, /1 event in the last 24 hours/)
+  assert.match(events, /Utility lost at UTIL-01 for 2 min 26 s; generators carried the site \d\d:\d\d to \d\d:\d\d; no PDU alarm recorded/)
+  assert.equal((events.match(/<tr><td>\d+<\/td>/g) || []).length, 10)
+  assert.doesNotMatch(events, /dcEvGrp/)
+  const showed = powerAt({ dcPcTab: 'events', dcEvShowed: true })
+  assert.match(showed, /EKO showed steps 1 to 7 at once/)
+  assert.doesNotMatch(powerAt({ dcPcTab: 'events', dcEvShut: true }), /dcLadder/)
+})
+
+test('Demo: Thermal lists the halls, the hot row and the racks of a row, and agrees with the Overview', () => {
+  const { thermal, data, panel } = overview('demo')
+  const site = thermal({})
+  assert.match(site, /Data Hall 2 East<\/span><b>31\.1 °C<\/b>/)
+  assert.match(site, /15 racks above the envelope/)
+  assert.equal((site.match(/within the envelope/g) || []).length, 3)
+  assert.match(site, /Data Hall 2 East, Row E<\/span><b>31\.1 °C<\/b>/)
+  assert.match(site, /RK-DC-H2-E15 · 5 rose more than 5 K in 15 min/)
+  // every hall's hottest rack is the figure its Overview card shows (a hall on one planned feed shows that line instead)
+  for (const hall of data.dataCentre.halls.filter(h => h.feeds.length > 1)) assert.ok(panel.includes(`Hottest inlet ${hall.inletC.toFixed(1)} °C`), hall.id)
+
+  const hall = thermal({ dcHall: 'H2E' })
+  assert.match(hall, /Choose a row/)
+  assert.match(hall, /21\.8 °C · limit 21\.0 °C · above its limit/)
+  assert.match(hall, /Chillers running<\/span><b>4 of 6/)
+  const row = thermal({ dcHall: 'H2E', dcRow: 'E' })
+  assert.equal((row.match(/class="dcRack"/g) || []).length, 30)
+  assert.equal((row.match(/class="dcRack" data-band="(high|crit)"/g) || []).length, 15)
+  assert.equal((row.match(/data-rose="1"/g) || []).length, 5)
+  for (const [, id] of row.matchAll(/data-act="openAsset" data-asset="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
+  assert.match(thermal({ dcHall: 'H2W', dcRow: 'B' }), /data-band="stale"[^>]*data-asset="RK-DC-H2-B12"/)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { data, summary, panel, power } = overview('live')
+  const { data, summary, panel, power, thermal } = overview('live')
+  assert.match(thermal({}), /Not configured/)
+  assert.doesNotMatch(thermal({}), /Data Hall|RK-DC/)
   assert.match(power, /Not configured/)
   assert.doesNotMatch(power, /UTIL|UPS-|Data Hall/)
   assert.equal(data.dataCentre, undefined)

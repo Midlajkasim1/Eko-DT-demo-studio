@@ -2342,6 +2342,8 @@
   };
   /* E15: the Brief's and its focus card's actions join the app's (no name is shared) */
   [window.EKO_BRIEF, window.EKO_BFOCUS, window.EKO_E14, window.EKO_HO].forEach(m => { if(m && m.ACTS) Object.keys(m.ACTS).forEach(k => { if(!ACTS[k]) ACTS[k] = m.ACTS[k]; }); });
+  /* a plug-in module's own actions (src/modules/registry.ts); never one of the app's names */
+  if(window.EKO_PLUGIN_ACTS) Object.keys(window.EKO_PLUGIN_ACTS).forEach(k => { if(!ACTS[k]) ACTS[k] = window.EKO_PLUGIN_ACTS[k]; });
   /* E15, demo builds only: preview as another person on the site (data.demoUsers), to show a handover received by the next shift */
   ACTS.previewUser = el => { if(!(window.EKO_BUILD && window.EKO_BUILD.demo)) return;
     const p = (E.data.demoUsers || []).find(x => x.name === el.dataset.v); if(!p) return;

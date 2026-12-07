@@ -19,6 +19,7 @@ window.EKO_DC_DEMO = (function(){
     util: ['Utility incomer', 'مدخل المرافق'], gen: ['Generator set', 'مولد'], ats: ['Automatic transfer switch', 'مفتاح تحويل تلقائي'],
     board: ['Mechanical board', 'لوحة الميكانيكا']
   };
+  const LEVEL_HALL = 'hall';
 
   const halls = [
     { id: 'H1W', en: 'Data Hall 1 West', ar: 'قاعة البيانات 1 الغربية', itKw: 515, capKw: 1000, inletC: 22.6, feeds: 'AB', powerHeadKw: 485, coolHeadKw: 514 },
@@ -70,11 +71,16 @@ window.EKO_DC_DEMO = (function(){
     const listed = new Set(RECORDS.concat(work).map(r => r.asset));
     const chain = power.nodes.filter(n => n.type && !listed.has(n.id)).map(n => ({ asset: n.id, type: n.type, level: n.level || 'ground', fam: 'power' }))
       .concat(power.gens.units.map(u => ({ asset: u.id, type: 'gen', level: 'ground', fam: 'power' })));
-    const assets = RECORDS.concat(work, chain).map(r => {
+    const racks = [].concat(...thermal.halls.map(h => [].concat(...h.rows.map(row => row.racks.map(k => ({ asset: k.id, type: 'rack', level: LEVEL_HALL, fam: 'it', hall: h.hall, inletC: k.inletC }))))))
+      .filter(k => !listed.has(k.asset));
+    const inlet = {};
+    thermal.halls.forEach(h => h.rows.forEach(row => row.racks.forEach(k => { inlet[k.id] = k; })));
+    const assets = RECORDS.concat(work, chain, racks).map(r => {
       const own = alarms.filter(a => a.asset === r.asset);
       return { id: r.asset, sys: r.fam || 'power', hall: r.hall || null, st: own.some(a => !a.shelved) ? 'alarm' : 'ok',
         alarms: own.map(a => a.id), typeEn: TYPE[r.type][0], typeAr: TYPE[r.type][1],
-        level: LEVEL[r.level][0], levelAr: LEVEL[r.level][1], zone: '', zoneAr: '', tags: [], params: [], activity: [] };
+        level: LEVEL[r.level][0], levelAr: LEVEL[r.level][1], zone: '', zoneAr: '', tags: [], activity: [],
+        params: inlet[r.asset] ? [['Top inlet', 'DCIM', inlet[r.asset].stale ? 'not reporting' : inlet[r.asset].inletC.toFixed(1) + ' °C']] : [] };
     });
     return { alarms, assets };
   }
@@ -114,7 +120,80 @@ window.EKO_DC_DEMO = (function(){
       ['UPS-1B', 'PDU-H1W-B'], ['UPS-1B', 'PDU-H1E-B', 'off'], ['UPS-2B', 'PDU-H2W-B'], ['UPS-2B', 'PDU-H2E-B'],
       ['PDU-H1W-A', 'hall:H1W'], ['PDU-H1W-B', 'hall:H1W'], ['PDU-H1E-A', 'hall:H1E'], ['PDU-H1E-B', 'hall:H1E', 'off'],
       ['PDU-H2W-A', 'hall:H2W'], ['PDU-H2W-B', 'hall:H2W'], ['PDU-H2E-A', 'hall:H2E'], ['PDU-H2E-B', 'hall:H2E']
-    ]
+    ],
+    /* the single line's own elements, none of them read from the site (assumed), and the battery's three stages */
+    single: { mvKv: 11, lvV: 400, mvBreakerEn: 'MV incoming breaker', mvBreakerAr: 'قاطع دخل الجهد المتوسط', tx: ['TX-A', 'TX-B'],
+      incomersEn: ['LV incomer A', 'LV incomer B'], incomersAr: ['قاطع دخل الجهد المنخفض A', 'قاطع دخل الجهد المنخفض B'],
+      coupler: 'BC-LV', genBreaker: 'CB-GEN' },
+    /* power events of the last 24 h, from the device logs. agoMin: the first step, minutes before now. Each step: seconds
+       after the first (at), seconds to FIN (fin), the device that logged it, and the source of path A, path B and the
+       mechanical board (util, batt, genBatt, gen, none). sec: the first step's second within its minute. */
+    events: [ { id: 'EV-1', agoMin: 168, sec: 4, asset: 'UTIL-01', steps: [
+      { key: 'lost', at: 0, fin: 2, by: 'ats', devices: 'UTIL-01', paths: ['batt', 'batt', 'none'],
+        en: 'Utility lost at UTIL-01 (undervoltage)', ar: 'انقطاع المرافق عند UTIL-01 (انخفاض الجهد)',
+        srcEn: 'The time the transfer switch saw the utility undervoltage.', srcAr: 'الوقت الذي رصد فيه مفتاح التحويل انخفاض جهد المرافق.' },
+      { key: 'onBattery', at: 0, fin: 2, by: 'ups', devices: 'UPS-1A, UPS-1B, UPS-2A, UPS-2B', paths: ['batt', 'batt', 'none'],
+        en: 'UPS-1A, 1B, 2A, 2B on battery', ar: 'UPS-1A و1B و2A و2B على البطارية',
+        srcEn: 'IEC 62040-3: double conversion, no output transfer time on mains loss; the UPS data sheet governs.', srcAr: 'IEC 62040-3: تحويل مزدوج، لا زمن تحويل للخرج عند فقد الشبكة؛ ورقة بيانات UPS هي المرجع.' },
+      { key: 'startSignal', at: 1, fin: 2, by: 'ats', devices: 'ATS-A, ATS-B, ATS-M (ATS-M inferred from ATS-A and ATS-B)', devicesAr: 'ATS-A وATS-B وATS-M (ATS-M مستنتج من ATS-A وATS-B)', paths: ['batt', 'batt', 'none'],
+        en: 'Engine start signal: ATS-A, ATS-B, ATS-M start contacts to the paralleling controller', ar: 'إشارة تشغيل المحركات: ملامسات التشغيل في ATS-A وATS-B وATS-M إلى وحدة التزامن',
+        srcEn: 'NFPA 110 A.6.2.5: a nominal 1 s delay, as set here. Source: the ATS-A and ATS-B controllers.', srcAr: 'NFPA 110 A.6.2.5: تأخير اسمي 1 ث كما هو مضبوط هنا. المصدر: وحدتا تحكم ATS-A وATS-B.' },
+      { key: 'genReady', at: 8, fin: 8, by: 'gen', devices: 'GEN-DC-GF-01 … 12', paths: ['batt', 'batt', 'none'],
+        en: 'Generator bus ready: one set closed to the dead bus, the others synchronised after it', ar: 'قضيب المولدات جاهز: مولد واحد أغلق على القضيب الميت، ثم تزامنت البقية بعده',
+        srcEn: 'The paralleling controller closes the set ready soonest onto the dead bus; the others synchronise after it (assumed sequence).', srcAr: 'تغلق وحدة التزامن المولد الأسرع جاهزية على القضيب الميت؛ وتتزامن البقية بعده (تسلسل مفترض).' },
+      { key: 'transfer', at: 10, fin: 2, by: 'ats', devices: 'ATS-A, ATS-B, ATS-M (ATS-M inferred from ATS-A and ATS-B)', devicesAr: 'ATS-A وATS-B وATS-M (ATS-M مستنتج من ATS-A وATS-B)', paths: ['genBatt', 'genBatt', 'gen'],
+        en: 'ATS-A, ATS-B, ATS-M transferred to the generators (open transition)', ar: 'تحويل ATS-A وATS-B وATS-M إلى المولدات (تحويل مفتوح)',
+        srcEn: 'NFPA 110 Type 10: 10 seconds to restore power at the transfer switch load terminals. Open transition: the mechanical loads were off from the loss until the transfer.', srcAr: 'NFPA 110 النوع 10: عشر ثوان لاستعادة الطاقة عند أطراف حمل مفتاح التحويل. تحويل مفتوح: الأحمال الميكانيكية كانت مفصولة من الانقطاع حتى التحويل.' },
+      { key: 'stable', at: 14, fin: 2, by: 'ats', devices: 'ATS-A, ATS-B, ATS-M (ATS-M inferred from ATS-A and ATS-B)', devicesAr: 'ATS-A وATS-B وATS-M (ATS-M مستنتج من ATS-A وATS-B)', paths: ['genBatt', 'genBatt', 'gen'],
+        en: 'Generators accepted the load (from the transfer switch state)', ar: 'المولدات قبلت الحمل (من حالة مفتاح التحويل)',
+        srcEn: 'Read from the transfer switch state; the frequency and voltage recovery needs a power quality meter (not on this site).', srcAr: 'مقروءة من حالة مفتاح التحويل؛ استعادة التردد والجهد تحتاج عداد جودة طاقة (غير موجود في هذا الموقع).' },
+      { key: 'upsMains', at: 30, fin: 2, by: 'ups', devices: 'UPS-1A, UPS-1B, UPS-2A, UPS-2B', paths: ['gen', 'gen', 'gen'],
+        en: 'UPS no longer on battery, rectifier walk in complete', ar: 'UPS لم تعد على البطارية، اكتمل التحميل التدريجي للمقوم',
+        srcEn: 'Rectifier walk in: 15 to 20 s to full input current.', srcAr: 'التحميل التدريجي للمقوم: من 15 إلى 20 ث حتى تيار الدخل الكامل.' },
+      { key: 'utilBack', at: 146, fin: 2, by: 'ats', devices: 'UTIL-01', paths: ['gen', 'gen', 'gen'],
+        en: 'Utility returns at UTIL-01', ar: 'عودة المرافق عند UTIL-01',
+        srcEn: 'Pickup at about 95 percent of nominal voltage.', srcAr: 'الالتقاط عند نحو 95 بالمئة من الجهد الاسمي.' },
+      { key: 'retransfer', at: 746, fin: 2, by: 'ats', devices: 'ATS-A, ATS-B, ATS-M (ATS-M inferred from ATS-A and ATS-B)', devicesAr: 'ATS-A وATS-B وATS-M (ATS-M مستنتج من ATS-A وATS-B)', paths: ['util', 'util', 'util'],
+        en: 'Retransfer to the utility (closed transition, utility permission assumed)', ar: 'إعادة التحويل إلى المرافق (تحويل مغلق، بإذن المرافق المفترض)',
+        srcEn: 'Retransfer and cool down are site settings, 10 min each here.', srcAr: 'إعادة التحويل والتبريد إعدادات للموقع، 10 دقائق لكل منهما هنا.' },
+      { key: 'stopped', at: 1346, fin: 9, by: 'gen', devices: 'GEN-DC-GF-01 … 12', paths: ['util', 'util', 'util'],
+        en: 'Generators cool down complete, stopped', ar: 'اكتمل تبريد المولدات وتوقفت',
+        srcEn: 'Cool down 10 min as set here (NFPA 110 6.2.10: at least 5 min unloaded).', srcAr: 'تبريد 10 دقائق كما هو مضبوط هنا (NFPA 110 6.2.10: 5 دقائق على الأقل دون حمل).' }
+    ] } ]
+  };
+
+  /* rack inlets (top sensor): three rows of 30 racks a hall. The normal racks take a fixed spread inside the hall's
+     range; the racks the demo story needs are set by name. rose: up more than 5 K in 15 min. */
+  const RACKS_PER_ROW = 30;
+  const thermalHalls = [
+    { hall: 'H1W', prefix: 'RK-DC-H1-', rows: ['A', 'B', 'C'], lowC: 20.0, spanC: 2.0, supplyC: 18.4 },
+    { hall: 'H1E', prefix: 'RK-DC-H1-', rows: ['D', 'E', 'F'], lowC: 20.1, spanC: 2.0, supplyC: 18.6 },
+    { hall: 'H2W', prefix: 'RK-DC-H2-', rows: ['A', 'B', 'C'], lowC: 20.6, spanC: 1.6, supplyC: 18.5 },
+    { hall: 'H2E', prefix: 'RK-DC-H2-', rows: ['D', 'E', 'F'], lowC: 23.2, spanC: 1.8, supplyC: 21.8,
+      noteEn: 'Why cooling bound: after the chiller trip this hall, with the least margin, takes warmer supply air (SA-H2E above its limit) and its densest row, E, crosses 27 °C. The plant kept its capacity; the mechanism is modelled (assumed). Headroom reads 0 by rule until the alarm clears.',
+      noteAr: 'سبب تقييد التبريد: بعد فصل المبرد تتلقى هذه القاعة، وهي الأقل هامشا، هواء إمداد أدفأ (SA-H2E فوق حده) ويتجاوز صفها الأكثر كثافة، E، 27 °م. حافظت المحطة على سعتها؛ والآلية نموذجية (مفترضة). يقرأ الهامش 0 بحكم القاعدة حتى يزول الإنذار.' }
+  ];
+  const SET = { 'RK-DC-H1-C01': 22.6, 'RK-DC-H1-D01': 22.8, 'RK-DC-H2-C01': 22.4,
+    'RK-DC-H2-E09': 27.5, 'RK-DC-H2-E10': 28.6, 'RK-DC-H2-E11': 29.3, 'RK-DC-H2-E12': 29.6, 'RK-DC-H2-E13': 28.9, 'RK-DC-H2-E14': 30.5,
+    'RK-DC-H2-E15': 31.1, 'RK-DC-H2-E16': 30.7, 'RK-DC-H2-E17': 29.5, 'RK-DC-H2-E18': 30.9, 'RK-DC-H2-E19': 30.0, 'RK-DC-H2-E20': 29.4,
+    'RK-DC-H2-E21': 28.9, 'RK-DC-H2-E22': 28.7, 'RK-DC-H2-E23': 27.3 };
+  const ROSE = ['RK-DC-H2-E14', 'RK-DC-H2-E15', 'RK-DC-H2-E16', 'RK-DC-H2-E18', 'RK-DC-H2-E19'];
+  const STALE = ['RK-DC-H2-B12'];
+  /* rack power (strip A plus strip B, kW): a fixed spread that adds up to the hall's IT load */
+  const share = (i, r) => 0.7 + ((i * 29 + r * 7) % 25) / 25 * 0.6;
+  const thermal = {
+    supplyLimitC: 21.0, chillers: { running: 4, total: 6 },
+    halls: thermalHalls.map(h => {
+      const itKw = halls.find(x => x.id === h.hall).itKw;
+      const total = h.rows.reduce((sum, row, r) => sum + Array.from({ length: RACKS_PER_ROW }, (_, i) => share(i, r)).reduce((a, b) => a + b, 0), 0);
+      return { hall: h.hall, supplyC: h.supplyC, noteEn: h.noteEn, noteAr: h.noteAr,
+        rows: h.rows.map((row, r) => ({ id: row, racks: Array.from({ length: RACKS_PER_ROW }, (_, i) => {
+          const id = h.prefix + row + String(i + 1).padStart(2, '0');
+          const inletC = SET[id] != null ? SET[id] : +(h.lowC + ((i * 37 + r * 11) % 20) / 20 * h.spanC).toFixed(1);
+          const kw = +(itKw * share(i, r) / total).toFixed(1);
+          return Object.assign({ id, inletC, kw }, ROSE.includes(id) ? { rose: true } : null, STALE.includes(id) ? { stale: true } : null);
+        }) })) };
+    })
   };
 
   const wave = (base, swing, n) => Array.from({ length: n }, (_, i) => +(base + swing * Math.sin(i / n * Math.PI * 2)).toFixed(3));
@@ -122,6 +201,7 @@ window.EKO_DC_DEMO = (function(){
   const site = {
     halls,
     power,
+    thermal,
     band: { recommendedC: [18, 27], allowableC: 32 },
     work,
     redundancy: [
