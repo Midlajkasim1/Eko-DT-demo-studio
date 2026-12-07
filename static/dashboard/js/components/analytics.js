@@ -1059,7 +1059,7 @@ window.EKO_A = (function(){
     return d.zones.filter(z => {
       if(s.hmFloor !== 'All' && z.floor !== s.hmFloor) return false;
       if(mode === 'occ') return !!(z.bimId || z.gid || (z.bimIds && z.bimIds.length));   /* the sample engine's zones name their room gid */
-      return z.sample || z.kind === kind;
+      return z.sample || z.unit || z.kind === kind;   /* unit: a room zone read from its FIN unit or AHU (data-map.js) */
     });
   }
   function heatValue(z, mode, zones){

@@ -561,7 +561,10 @@
   if((!setupAtStart || (setupAtStart.mode !== 'live' && setupAtStart.template === 'medical')) && window.EKO_SIM && window.EKO_SIM.boot) {
     window.EKO_SIM.boot(E);
     /* Live + Demo: the demo alarms show until FIN's feed replaces them, not as "waiting for the feed" */
-    if(setupAtStart?.mode === 'hybrid') E.data.alarmFeedAt = E.nowMs();
+    if(setupAtStart?.mode === 'hybrid') {
+      E.data.alarmFeedAt = E.nowMs();
+      window.EKO_SIM.utilities?.(E.data, E.nowMs());   /* water, gas and ESG demo figures the demo site has none of */
+    }
   }
   if(E.data.entitlements && E.data.entitlements.modules) Object.assign(E.data.entitlements.modules, MODULE_STATES);   /* the module set wins over the engine */
   /* Extended module set, Demo off: ESG and Security & life safety still show the medical mocks.
@@ -798,7 +801,8 @@
     const dm = (E.data.demo || {}).modules, m = E.state.module, sb = E.state.sub;
     const on = E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' && (dm === 'all' || (Array.isArray(dm) && (dm.includes(m) || (sb && dm.includes(m + '.' + sb)))));
     /* Live + Demo: a page with no live source at all is demo data, and says so */
-    const noLiveSource = ['esg', 'exec'].includes(m) || ['spaces.occ', 'energy.bench', 'energy.fcst'].includes(m + '.' + sb);
+    const noLiveSource = ['esg', 'exec'].includes(m) || ['spaces.occ', 'energy.bench', 'energy.fcst'].includes(m + '.' + sb) ||
+      (m === 'maintenance' && !window.INJECTED_PROJECT_CONFIG?.fin?.workorderExpr) || (m === 'security' && sb !== 'cams');
     const key = configuredDashboard()?.mode === 'hybrid' && !noLiveSource ? 'demoChipHybrid' : 'demoChip';
     return on ? `<span class="demochip${cls ? ' ' + cls : ''}" data-tip="${esc(E.t(key + 'Tip'))}">${esc(E.t(key))}</span>` : '';
   }

@@ -616,7 +616,8 @@
   }
 
   /* Dashboard Setup "Live + Demo": every FIN update is applied over the demo values, never over the last update.
-     Where FIN has no reading (not mapped, empty, or stopped since) the demo value stands; a reading replaces it. */
+     The client's rule: a point FIN has (mapped) shows FIN's reading, and "--" where that reading is empty; only a
+     figure with no FIN point at all shows the demo value. */
   var liveOverDemo = !!dashboard && dashboard.mode === 'hybrid';
   var demoUndo = [];
   var NO_READING = { '': 1, '--': 1, unmapped: 1, unavailable: 1 };
@@ -648,6 +649,139 @@
     Object.keys(values).forEach(function (k) { holdValues(values[k], out, seen); });
   }
 
+  /* each Energy waste card's points: reading, status, energy, cost (energyKpis.ts) */
+  var KPI_POINTS = {
+    chiller: ['chiller_efficiency_loss', 'kpi_chiller_efficiency', 'energy_loss_chiller', 'cost_impact_chiller'],
+    filter: ['ahu1_filter_dp', 'kpi_ahu1_filter', 'energy_loss_ahu1_filter', 'cost_impact_ahu1_filter'],
+    overnight: ['after_hours_deviation', 'kpi_after_hours_ratio', 'energy_loss_idle', 'cost_impact_idle'],
+    epr: ['hvac_epr', 'kpi_hvac_epr', 'energy_loss_hvac', 'cost_impact_hvac'],
+    pf: ['power_factor', 'kpi_power_factor', 'energy_loss_pf', 'cost_impact_pf'],
+    imbalance: ['load_imbalance', 'kpi_load_imbalance', 'energy_loss_imbalance', 'cost_impact_imbalance']
+  };
+  /* the Systems cards writePower fills: reading, status */
+  var SYSTEM_POINTS = {
+    'TEMPERATURE DEVIATION INDEX': ['temp_deviation', 'kpi_temp_deviation'], 'ENERGY PERFORMANCE': ['energy_performance', 'kpi_energy_performance'],
+    'COMFORT ENERGY INDEX': ['comfort_compliance', 'kpi_comfort_compliance'], 'ENERGY DEVIATION': ['energy_deviation', 'kpi_energy_deviation'],
+    'LOAD FACTOR': ['load_factor', 'kpi_load_factor'], 'LOAD IMBALANCE INDEX': ['load_imbalance', 'kpi_load_imbalance'],
+    'PEAK DEMAND': ['peak_demand', 'kpi_peak_demand']
+  };
+  var GAS_HISTORY = 'Total_Gas_Consumption_his';
+
+  /* mapped: the poll carries the point, or Data Mapping names it */
+  function finMapped(p, key) {
+    var fin = (window.INJECTED_PROJECT_CONFIG || {}).fin || {};
+    return mapsKey(p, key) || historyHas(p, key) || !!(fin.livePoints && fin.livePoints[key]) || !!(fin.endpoints && fin.endpoints[key]);
+  }
+
+  function energyHistories(p) {
+    return ['Hourly_Energy_Consumption_his'].concat(mappedBoards(p).map(function (b) { return b.his; }).filter(Boolean));
+  }
+
+  /* The fields FIN answers for under this mapping. owned: never given the demo value back. clear: emptied when the
+     update left the demo value in place ('stale'), or whatever it wrote ('always'). */
+  function finFields(site, p) {
+    var owned = new Map(), clear = [];
+    var mapped = function (points) { return points.some(function (k) { return finMapped(p, k); }); };
+    var own = function (obj, keys, points) {
+      if (!obj || !mapped(points)) return;
+      var set = owned.get(obj) || owned.set(obj, new Set()).get(obj);
+      keys.forEach(function (k) { set.add(k); });
+    };
+    var empty = function (obj, keys, how) { keys.forEach(function (k) { if (k in obj) clear.push({ obj: obj, key: k, always: how === 'always' }); }); };
+    var drop = function (obj, keys, points) {
+      if (!obj || !mapped(points)) return;
+      own(obj, keys, points);
+      empty(obj, keys);
+    };
+    var value = function (obj, keys, points, how) {
+      if (!obj || !mapped(points)) return;
+      own(obj, keys, points);
+      if (!points.some(function (k) { return asNum(p[k]) != null; })) empty(obj, keys, how);
+    };
+
+    var m = site.metrics, el = site.energyLanding, pw = site.power, w = site.water, gas = site.gas, sp = site.spaces;
+    var energy = energyHistories(p);
+    var boardPoints = mappedBoards(p).map(function (b) { return b.live; }).filter(Boolean);
+    var waterHis = [HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY];
+    var water = ['total_water'].concat(waterHis);
+    var gasPoints = ['total_gas', GAS_HISTORY];
+
+    value(m, ['loadNowKw', 'loadNowMw'], ['hourly_energy', 'current_month']);
+    value(el, ['currentKw'], ['hourly_energy', 'current_month']);
+    value(m, ['peakTodayKw', 'peakTodayMw'], ['peak_demand']);
+    value(pw && pw.subview, ['peakKw'], ['peak_demand']);
+    value(m, ['iaq'], ['iaq_index']);
+    value(sp, ['ieq'], ['iaq_index']);
+    value(m, ['comfortIndex'], ['comfort_compliance']);
+    value(sp, ['comfortPct'], ['comfort_compliance']);
+    value(m, ['waterTodayM3'], water);
+    value(w, ['todayM3'], water);
+    value(m, ['gasTodayM3'], gasPoints);
+    value(gas, ['todayM3'], gasPoints);
+    value(el, ['carbonKgH'], ['carbon']);
+    value(m, ['energyTodayKwh', 'energyTodayMwh'], energy);
+    value(el, ['mtdKwh'], ['current_month', 'Hourly_Energy_Consumption_his']);
+
+    value(el, ['performancePct'], ['energy_performance']);
+    drop(el, ['perfSpark', 'perfDeltaEn', 'perfDeltaAr'], ['energy_performance']);
+    own(el, ['perfState', 'perfStatus', 'perfCmp', 'perfWordEn', 'perfWordAr'], ['energy_performance']);
+    value(el, ['overnightDeviationPct'], ['after_hours_deviation']);
+    own(el, ['overnightWordEn', 'overnightWordAr', 'overnightTone'], ['kpi_after_hours_ratio']);
+    ((el && el.sumGauges) || []).forEach(function (g) {
+      var point = g.key === 'enDev' ? 'energy_deviation' : g.key === 'loadFactor' || g.labelEn === 'LOAD FACTOR' ? 'load_factor' : null;
+      if (!point) return;
+      value(g, ['val'], [point]);
+      own(g, ['wordEn', 'wordAr', 'tone'], ['kpi_' + point]);
+    });
+    ((el && el.kpis) || []).forEach(function (k) {
+      var src = KPI_POINTS[k.key];
+      if (!src) return;
+      value(k, ['gaugeVal'], [src[0]]);
+      own(k, ['stateEn', 'stateAr', 'tone'], [src[1]]);
+      value(k, ['wasteKwh'], [src[2]]);
+      value(k, ['costAed'], [src[3]]);
+    });
+    // writePower sums the cards where the total's own point is empty: that sum would be demo figures
+    value(el, ['wasteTotalKwh'], ['total_waste_energy'], 'always');
+    value(el, ['wasteTotalAed'], ['total_waste_cost'], 'always');
+
+    own(pw, ZONE_KEYS.concat(['energyFromFin', 'prevMonthKwh']), energy.concat(boardPoints));
+    drop(pw, ['zoneHourly', 'zoneLast24', 'zoneWeekly', 'zoneMonthly'], energy);
+    drop(pw, ['peakSeries', 'peakLast24', 'peakWeekly', 'peakMonthly', 'peakAvgKw'], ['Peak_Demand_his']);
+    own(pw, ['peakFromFin'], ['Peak_Demand_his', 'peak_demand']);
+    own(pw, ['peakStatus'], ['kpi_peak_demand']);
+
+    drop(summaryRow(site, 'energy'), ['spark', 'sparkCompare', 'deltaEn', 'deltaAr'], energy);
+    [['water', water], ['gas', gasPoints]].forEach(function (u) {
+      var row = summaryRow(site, u[0]);
+      drop(row, ['spark', 'deltaEn', 'deltaAr'], u[1]);
+      own(row, ['capEn', 'capAr', 'notConfigured'], u[1]);
+      own(site.landing && site.landing[u[0]], ['headEn', 'headAr'], u[1]);
+    });
+
+    value(w, ['tankFillPct'], ['water_tank_fill']);
+    value(w, ['tankCapacityM3'], ['water_tank_capacity']);
+    value(w, ['tankVolumeM3'], ['water_tank_fill', 'water_tank_capacity']);
+    value(w, ['autonomyDays'], ['water_autonomy_days']);
+    value(w, ['refillFrequency'], ['water_refill_frequency']);
+    own(w, ['refillFrequencyUnit'], ['water_refill_frequency']);
+    own(w && w.leak, ['active'], ['water_leak_status']);
+    drop(w && w.leak, ['events30Days'], ['Water_Leakage_his']);
+    drop(w, ['avgDrawM3Day', 'latestReadingHour', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange'], waterHis);
+    own(w, ['historyHourly'], waterHis);
+    drop(gas, ['avg7M3', 'mtdM3', 'daily14', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange'], [GAS_HISTORY]);
+
+    ((site.systems && site.systems.groups) || []).forEach(function (g) {
+      (g.cards || []).forEach(function (c) {
+        var src = SYSTEM_POINTS[c.labelEn];
+        if (!src) return;
+        value(c, ['v'], [src[0]]);
+        own(c, ['capEn', 'capAr', 'tone', 'u'], src);
+      });
+    });
+    return { owned: owned, clear: clear };
+  }
+
   function overDemo(write) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
     if (!site) return;
@@ -662,6 +796,12 @@
     paintHeld++;
     try {
       write();
+      var fin = lastPower ? finFields(site, lastPower) : null;
+      var before = new Map(held);
+      if (fin) fin.clear.forEach(function (c) {
+        var was = before.get(c.obj);
+        if (c.always || (was && c.obj[c.key] === was[c.key])) c.obj[c.key] = Array.isArray(c.obj[c.key]) ? [] : null;
+      });
       var changes = [];
       held.forEach(function (h) {
         var obj = h[0], values = h[1];
@@ -680,6 +820,8 @@
       var energyLive = boardsLive || isLive(el, ['mtdKwh', 'currentKw']);
       var peakLive = isLive(pw, ['peakSeries']) || isLive(m, ['peakTodayKw']);
       var kept = changes.filter(function (c) {
+        var ofFin = fin && fin.owned.get(c.obj);
+        if (ofFin && ofFin.has(c.key)) return true;   // FIN's field: its reading, or the blank
         var back = false;
         if (c.obj === pw && !boardsLive && ZONE_KEYS.indexOf(c.key) >= 0) back = true;
         else if (c.obj === pw && c.key === 'energyFromFin') back = !energyLive;
@@ -695,26 +837,27 @@
         return false;
       });
       demoUndo = kept;
-      site.liveCards = cardSources(site, lastPower || {}, isLive);
+      site.liveCards = cardSources(site, lastPower || {});
     } finally {
       paintHeld--;
       if (!paintHeld && paintAsked) { paintAsked = false; paint(); }
     }
   }
 
-  /* Which cards show FIN's own figure, for the "Demo" tag (widgets.js): 'live', or 'mixed' where some of the card's
-     figures are still demo. A card not listed shows demo figures. */
-  function cardSources(site, p, isLive) {
-    var out = {}, m = site.metrics || {}, el = site.energyLanding || {}, pw = site.power || {};
-    var has = function (k) { return mapsKey(p, k) && asNum(p[k]) != null; };
+  /* Which cards show FIN's own figure (or its blank), for the "Demo" tag (widgets.js): 'live', or 'mixed' where some of
+     the card's figures are still demo. A card not listed shows demo figures. */
+  function cardSources(site, p) {
+    var out = {}, el = site.energyLanding || {};
+    var has = function () { return Array.prototype.some.call(arguments, function (k) { return finMapped(p, k); }); };
     var mark = function (id, yes) { if (yes) out[id] = 'live'; };
-    var load = has('hourly_energy') || isLive(m, ['loadNowKw', 'loadNowMw']);
-    var boards = isLive(pw, ['boards', 'zoneHourly', 'zoneLast24', 'zoneWeekly', 'zoneMonthly']);
-    var peak = has('peak_demand') || isLive(pw, ['peakSeries']);
+    var energy = energyHistories(p).some(function (k) { return finMapped(p, k); });
+    var load = has('hourly_energy', 'current_month');
+    var water = has('total_water', HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY);
+    var waterHis = has(HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY);
     mark('overview.facility', load);
-    mark('overview.energy', isLive(m, ['energyTodayKwh', 'energyTodayMwh']));
-    mark('overview.water', has('total_water') || isLive(m, ['waterTodayM3']));
-    mark('overview.gas', has('total_gas') || isLive(m, ['gasTodayM3']));
+    mark('overview.energy', energy);
+    mark('overview.water', water);
+    mark('overview.gas', has('total_gas', GAS_HISTORY));
     mark('overview.iaq', has('iaq_index'));
     mark('overview.comfort', has('comfort_compliance'));
     mark('energy.performance', has('energy_performance'));
@@ -722,20 +865,27 @@
     mark('energy.enDev', has('energy_deviation'));
     mark('energy.loadFactor', has('load_factor'));
     mark('pwCurrentCons', load);
-    mark('pwMtd', boards || isLive(el, ['mtdKwh']));
-    mark('pwPrevMonth', boards || isLive(pw, ['prevMonthKwh']));
+    mark('pwMtd', energy || has('current_month'));
+    mark('pwPrevMonth', energy);
     mark('pwCarbon', has('carbon'));
-    mark('pwPeak', peak);
-    var points = {
-      chiller: ['chiller_efficiency_loss', 'energy_loss_chiller'], filter: ['ahu1_filter_dp', 'energy_loss_ahu1_filter'],
-      overnight: ['after_hours_deviation', 'energy_loss_idle'], epr: ['hvac_epr', 'energy_loss_hvac'],
-      pf: ['power_factor', 'energy_loss_pf'], imbalance: ['load_imbalance', 'energy_loss_imbalance']
-    };
+    mark('pwPeak', has('peak_demand', 'Peak_Demand_his'));
+    mark('wtToday', water);
+    mark('wtAvg', waterHis);
+    mark('wtTank', has('water_tank_fill'));
+    mark('wtAutonomy', has('water_autonomy_days'));
+    mark('wtCap', has('water_tank_capacity'));
+    mark('wtVol', has('water_tank_fill', 'water_tank_capacity'));
+    mark('wtRefillFrequency', has('water_refill_frequency'));
+    mark('wtLeakStatus', has('water_leak_status'));
+    mark('wtLeakEvents', has('Water_Leakage_his'));
+    mark('kGasToday', has('total_gas', GAS_HISTORY));
+    mark('gasAvg7', has(GAS_HISTORY));
+    mark('gasMtd', has(GAS_HISTORY));
     var anyWaste = false;
     (el.kpis || []).forEach(function (k) {
-      var src = points[k.key];
+      var src = KPI_POINTS[k.key];
       if (!src) return;
-      var value = has(src[0]), waste = has(src[1]);
+      var value = has(src[0]), waste = has(src[2]);
       anyWaste = anyWaste || waste;
       // a card only the live layout has holds no demo figure: its blanks are blanks
       var liveOnly = k.key === 'overnight' || k.key === 'epr' || k.key === 'imbalance';
@@ -750,14 +900,14 @@
   }
 
   /* The Energy cards only the live layout has (app.js keeps them in liveEnergyLanding): each joins the demo
-     cards once FIN sends its reading, so none of them is ever an empty card. */
+     cards once its FIN point is mapped, so none of them is ever shown without a source. */
   function addLiveEnergyCards(site, p) {
     var el = site.energyLanding, from = site.liveEnergyLanding;
     if (!el || !from) return;
     var join = function (list, extra, point) {
       var own = el[list] || [];
       var add = (from[list] || []).filter(function (card) {
-        return card.key === extra && asNum(p[point]) != null && !own.some(function (c) { return c.key === extra; });
+        return card.key === extra && finMapped(p, point) && !own.some(function (c) { return c.key === extra; });
       });
       if (add.length) el[list] = own.concat(add.map(function (card) { return Object.assign({}, card); }));
     };
@@ -775,11 +925,11 @@
     });
   }
 
-  /* Live + Demo: a live number whose status point is not mapped does not keep the demo's words about the demo number */
+  /* Live + Demo: a FIN number (or its blank) whose status point is not mapped does not keep the demo's words about the demo number */
   function dropDemoWords(site, p) {
     var el = site.energyLanding;
     if (!el) return;
-    var unjudged = function (value, status) { return mapsKey(p, value) && asNum(p[value]) != null && !mapsKey(p, status); };
+    var unjudged = function (value, status) { return finMapped(p, value) && !finMapped(p, status); };
     if (unjudged('after_hours_deviation', 'kpi_after_hours_ratio')) {
       Object.assign(el, { overnightWordEn: null, overnightWordAr: null, overnightTone: 'ok' });
     }
@@ -788,10 +938,8 @@
         Object.assign(g, { wordEn: null, wordAr: null, tone: 'ok' });
       }
     });
-    var points = { chiller: ['chiller_efficiency_loss', 'kpi_chiller_efficiency'], filter: ['ahu1_filter_dp', 'kpi_ahu1_filter'],
-      pf: ['power_factor', 'kpi_power_factor'] };
     (el.kpis || []).forEach(function (k) {
-      if (points[k.key] && unjudged(points[k.key][0], points[k.key][1])) {
+      if (KPI_POINTS[k.key] && unjudged(KPI_POINTS[k.key][0], KPI_POINTS[k.key][1])) {
         Object.assign(k, { stateEn: null, stateAr: null, tipEn: null, tipAr: null, tone: 'ok' });
       }
     });
@@ -2985,12 +3133,17 @@
     };
   }
 
+  /* a fault or alarm flag can carry the sensor's words ("Zone_Temperature_Sensor_Fault", "CO2_Level_High") */
+  function numberPoint(pt) {
+    return !pt.kind || /^number$/i.test(pt.kind);
+  }
+
   function pointRef(eq, test) {
     var pts = eq.points || [];
     for (var i = 0; i < pts.length; i++) {
-      if (!test(String(pts[i].navName || ''))) continue;
+      if (!numberPoint(pts[i]) || !test(String(pts[i].navName || ''))) continue;
       var n = parseFloat(String(pts[i].currentValue == null ? '' : pts[i].currentValue).replace(/[^0-9.\-]/g, ''));
-      return { id: pts[i].id || '', value: isFinite(n) ? n : null };
+      return { id: pts[i].id || '', value: isFinite(n) ? n : null, found: true };
     }
     return { id: '', value: null };
   }
@@ -3009,9 +3162,9 @@
     for (var t = 0; t < tests.length; t++) {
       for (var i = 0; i < pts.length; i++) {
         var nav = String(pts[i].navName || '');
-        if (spName(nav) || !tests[t](navFold(nav))) continue;
+        if (!numberPoint(pts[i]) || spName(nav) || !tests[t](navFold(nav))) continue;
         var n = parseFloat(String(pts[i].currentValue == null ? '' : pts[i].currentValue).replace(/[^0-9.\-]/g, ''));
-        return { id: pts[i].id || '', value: isFinite(n) ? n : null };
+        return { id: pts[i].id || '', value: isFinite(n) ? n : null, found: true };
       }
     }
     return { id: '', value: null };
@@ -3019,17 +3172,20 @@
 
   /* A room named after a FIN unit, not an IS/IAQ sensor, shows that unit's air reading. */
   function equipAir(eq) {
+    // Live + Demo: an air handling unit's return air is the air of the rooms it serves, before its supply air
+    var back = function (test) { return liveOverDemo ? [test] : []; };
     return {
       temp: bestPoint(eq, [
-        function (f) { return f.indexOf('zonetemp') >= 0 || f.indexOf('spacetemp') >= 0 || f.indexOf('roomtemp') >= 0; },
+        function (f) { return f.indexOf('zonetemp') >= 0 || f.indexOf('spacetemp') >= 0 || f.indexOf('roomtemp') >= 0; }
+      ].concat(back(function (f) { return f === 'ratemp' || f.indexOf('returnairtemp') >= 0; }), [
         function (f) { return f === 'satemp' || f.indexOf('supplyairtemp') >= 0; }
-      ]),
+      ])),
       rh: bestPoint(eq, [
         function (f) { return f.indexOf('zonehumid') >= 0 || f.indexOf('spacehumid') >= 0 || f.indexOf('roomhumid') >= 0; }
-      ]),
-      co2: bestPoint(eq, [
+      ].concat(back(function (f) { return f === 'rahumidity' || f.indexOf('returnairhumid') >= 0; }))),
+      co2: bestPoint(eq, back(function (f) { return f === 'raco2' || f.indexOf('returnairco2') >= 0; }).concat([
         function (f) { return f.indexOf('co2') >= 0; }
-      ])
+      ]))
     };
   }
 
@@ -3438,27 +3594,29 @@
       var ids = z.bimIds && z.bimIds.length ? z.bimIds : (z.bimId ? [z.bimId] : []);
       var linked = false;
       for (var i = 0; i < ids.length; i++) if (guids[ids[i]]) linked = true;
-      if (!linked || z.kwhId) return;
+      if (!linked || z.kwhId || z.unit) return;
+      // Live + Demo: a sensor point FIN has stays empty when it has no value
+      var open = function (value, id) { return !finiteNum(value) && !(liveOverDemo && id); };
       var key = sensorKey(z.nameEn);
       var n = key ? sampleIndex(key) : sampleIndexFromGuid(z.nameEn || z.bimId || ids[0]);
       var tag = key || z.nameEn || String(z.bimId || ids[0]);
       /* One reading for every room on this sensor. */
       z.sample = true;
-      if (!finiteNum(z.liveTemp)) {
+      if (open(z.liveTemp, z.tempId)) {
         z.liveTemp = sampleTemp(n);
         if (!z.tempId) {
           z.tempId = 'sample:' + tag + ':temp';
           seedSampleHistory(z.tempId, z.liveTemp);
         }
       }
-      if (!finiteNum(z.liveRh)) {
+      if (open(z.liveRh, z.rhId)) {
         z.liveRh = sampleRh(n);
         if (!z.rhId) {
           z.rhId = 'sample:' + tag + ':rh';
           seedSampleHistory(z.rhId, z.liveRh);
         }
       }
-      if (!finiteNum(z.liveCo2)) {
+      if (open(z.liveCo2, z.co2Id)) {
         z.liveCo2 = sampleCo2(n);
         if (!z.co2Id) {
           z.co2Id = 'sample:' + tag + ':co2';
@@ -3481,6 +3639,54 @@
       }
     }
     return null;
+  }
+
+  /* Live + Demo: a linked room's air readings come from the FIN unit it is linked to, then from the air handling unit
+     that lists it under "Rooms served". A reading neither has a point for is demo; a point with no value stays empty. */
+  function addUnitZones(zones, list, links, usedGuid) {
+    var byName = {};
+    list.forEach(function (eq) { if (eq && eq.name) byName[foldId(eq.name)] = eq; });
+    var host = window.EKO_HOST_ENGINE;
+    var serving = {};
+    ((host && host.servedLinks && host.servedLinks()) || []).forEach(function (l) {
+      var eq = byName[foldId(l.equip)];
+      if (eq) (l.rooms || []).forEach(function (guid) { serving[guid] = serving[guid] || eq; });
+    });
+    var groups = {};
+    links.forEach(function (l) {
+      if (!l || !l.guid || usedGuid[l.guid] || sensorKey(l.name) || kpiReading(l.name)) return;
+      var own = byName[foldId(l.name)] || null, air = serving[l.guid] || null;
+      if (!own && !air) return;
+      usedGuid[l.guid] = true;
+      var first = own || air, second = own && air && air !== own ? air : null;
+      var name = second ? first.name + ' · ' + second.name : first.name;
+      var z = groups[name];
+      if (!z) {
+        z = groups[name] = unitZone(name, first, second);
+        zones.push(z);
+      }
+      z.bimIds.push(l.guid);
+      if (!z.bimId) z.bimId = l.guid;
+      if (!z.floor && l.level) z.floor = floorToken(l.level);
+    });
+  }
+
+  /* a demo CO2 beside a real unit stays under the 800 ppm target: it must not read as a fault on that unit */
+  function quietCo2(n) { return 560 + (n % 6) * 40; }
+
+  function unitZone(name, first, second) {
+    var a = equipAir(first), b = second ? equipAir(second) : null;
+    var z = { nameEn: name, nameAr: name, floor: first.floor ? floorToken(first.floor) : '', kind: 'is', unit: true,
+      tempC: null, rh: null, co2: null, hours: [], bimId: '', bimIds: [], spaceName: name };
+    [['temp', 'liveTemp', 'tempId', sampleTemp], ['rh', 'liveRh', 'rhId', sampleRh], ['co2', 'liveCo2', 'co2Id', quietCo2]].forEach(function (m) {
+      var ref = a[m[0]].found ? a[m[0]] : b && b[m[0]].found ? b[m[0]] : null;
+      if (ref) { z[m[2]] = ref.id; z[m[1]] = ref.value; return; }
+      if (!sampleSpacesOn()) return;
+      z[m[2]] = 'sample:' + name + ':' + m[0];
+      z[m[1]] = m[3](sampleIndexFromGuid(name));
+      seedSampleHistory(z[m[2]], z[m[1]]);
+    });
+    return z;
   }
 
   function applyHeat(list) {
@@ -3520,6 +3726,7 @@
     zones.forEach(function (z) {
       (z.bimIds || []).forEach(function (id) { if (id) usedGuid[id] = true; });
     });
+    if (liveOverDemo) addUnitZones(zones, list, linkedSpaces, usedGuid);
     /* Unnamed rooms share S-01..S-07. A room already named IS-01 or IAQ-02 stays on that sensor. */
     linkedSpaces.forEach(function (l) {
       if (!l || !l.guid || usedGuid[l.guid]) return;
@@ -3593,7 +3800,8 @@
     });
     site.heat.rooms = linkedSpaces.map(function (l) {
       var z = byGuidZone[l.guid];
-      var named = sensorKey(l.name) ? null : equipByFold[foldId(l.name)];
+      // Live + Demo rooms read their zone, which already holds the unit's and its air handling unit's readings
+      var named = liveOverDemo || sensorKey(l.name) ? null : equipByFold[foldId(l.name)];
       var air = named ? equipAir(named) : null;
       var own = !!(air && (air.temp.id || finiteNum(air.temp.value) || air.rh.id || finiteNum(air.rh.value) || air.co2.id || finiteNum(air.co2.value)));
       var room = {
@@ -3748,6 +3956,21 @@
       if (!paintHeld && paintAsked) { paintAsked = false; paint(); }
     }
   }, { signal: lifetime });
+
+  /* Live + Demo with no linked room: the demo's rooms name their readings tempC, rhPct and co2Ppm, which the Heat Map
+     does not list. Give them the names it reads. */
+  (function showDemoRooms() {
+    var site = window.EKO_DATA && window.EKO_DATA.marsa;
+    if (!liveOverDemo || !site || !site.heat) return;
+    (site.heat.zones || []).forEach(function (z) {
+      if (z.kind || z.sample) return;
+      z.sample = true;
+      z.liveTemp = z.tempC;
+      z.rh = z.liveRh = z.rh != null ? z.rh : z.rhPct;
+      z.co2 = z.liveCo2 = z.co2 != null ? z.co2 : z.co2Ppm;
+      if (!z.bimId && z.gid) z.bimId = z.gid;
+    });
+  })();
 
   if (window.DashboardData && window.DashboardData.alarms) applyAlarms(window.DashboardData.alarms);
   if (window.DashboardData && window.DashboardData.power) applyPower(window.DashboardData.power);

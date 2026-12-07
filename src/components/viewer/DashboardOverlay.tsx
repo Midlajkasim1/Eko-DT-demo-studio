@@ -3171,6 +3171,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       isAlarmed,
       listMapped: () => links().list.map(m => ({ id: m.equip, bimId: m.guid })),
       spaceLinks: () => indexSpaceLinks(useProjectStore.getState().currentProject?.assetLinks),
+      // each unit with rooms ticked under "Rooms served"; the heat map reads those rooms from it
+      servedLinks: () => (useProjectStore.getState().currentProject?.assetLinks ?? [])
+        .flatMap(l => !l.kind && l.servedRoomGuids?.length ? [{ equip: l.equip, rooms: l.servedRoomGuids }] : []),
       listLevels: () => levels.map(l => ({ id: l.id, name: l.name, rank: l.rank })),
       listStoreys: () => [...storeyNames.values()],
       rebuildFloors: async () => {

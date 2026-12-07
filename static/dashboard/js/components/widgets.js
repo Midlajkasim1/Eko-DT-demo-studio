@@ -298,12 +298,12 @@ window.EKO_C = (function(){
   /* D135: a summary row's value is read from metrics.* (one data layer); unmeasured = the dash */
   const sumVal = (E, r) => { const m = (E.data.metrics || {})[r.metric]; return m == null ? '--' : fmt(m, r.d == null ? 1 : r.d); };
   /* Live + Demo: a figure card says when its figures are demo (data-map.js liveCards; tag styled in components.css) */
-  const SOURCED = /^(overview\.(energy|facility|water|gas|iaq|comfort)|energy\.(performance|overnight|enDev|loadFactor|hvacShare)|waste\.(chiller|filter|pf|overnight|epr|imbalance|staging|fight|totalEnergy|totalCost)|pw(CurrentCons|Mtd|PrevMonth|Carbon|Peak))$/;
+  const SOURCED = /^(overview\.(energy|facility|water|gas|iaq|comfort)|energy\.(performance|overnight|enDev|loadFactor|hvacShare)|waste\.(chiller|filter|pf|overnight|epr|imbalance|staging|fight|totalEnergy|totalCost)|pw(CurrentCons|Mtd|PrevMonth|Carbon|Peak)|wt(Today|Avg|Tank|Autonomy|Cap|Vol|RefillFrequency|LeakStatus|LeakEvents)|kGasToday|gas(Avg7|Mtd))$/;
   const sourceTag = id => {
     const E = window.EKO;
     if (window.INJECTED_PROJECT_CONFIG?.dashboard?.mode !== 'hybrid' || !E || !SOURCED.test(id)) return '';
     const source = E.data.liveCards?.[id];
-    if (source === 'live' || (id === 'overview.water' && (E.data.summary || []).some(r => r.key === 'water' && r.notConfigured))) return '';
+    if (source === 'live') return '';
     return ` data-srctag="${esc(E.t(source === 'mixed' ? 'srcPartDemo' : 'srcDemo'))}"`;
   };
   const kpiAttrs = id => id ? ` data-dashboard-kpi="${esc(id)}"${
