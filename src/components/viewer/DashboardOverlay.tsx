@@ -3580,6 +3580,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         // A plug-in template's scripts add themselves to the dashboard, so they run before app.js starts it
         const plugin = pluginModule(injected.dashboard?.template)
         if (plugin) {
+          injected.pluginSite = true // its sample data is its own: the fixture site's samples stay out
           const start = scripts.findIndex(s => s.getAttribute('src')?.endsWith('/js/app.js'))
           scripts.splice(start < 0 ? scripts.length : start, 0, ...plugin.scripts.map(src =>
             Object.assign(doc.createElement('script'), { src })))

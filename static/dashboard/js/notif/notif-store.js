@@ -24,13 +24,15 @@ window.EKO_NOTIF = (function(){
   const PROJECT_ID = INJ && typeof INJ.projectId === 'string' && INJ.projectId ? INJ.projectId : null;
   /* a real project's notifications carry its id; 'marsa' is the demo fixture's own site key */
   const SITE = REAL ? PROJECT_ID : 'marsa';
+  /* a plug-in template brings its own sample site: the fixture's rows are another building's */
+  const OWN_SITE = !!(INJ && INJ.pluginSite);
   /* seed only an explicitly demo build outside a real project: an unknown build never seeds */
-  const SEEDS = !REAL && !!(window.EKO_BUILD && window.EKO_BUILD.demo === true);
+  const SEEDS = !REAL && !OWN_SITE && !!(window.EKO_BUILD && window.EKO_BUILD.demo === true);
   /* v3: one key per mode and project, so demo-seeded rows can never surface in a real project
      (not even the same project with Demo figures turned off). The shared v2 key is left as it
      was and never read: its rows were stamped 'marsa' whatever project made them. A real project
      with no id stores nothing rather than guess. */
-  const LS = SITE ? 'eko-notifs-v3:' + (REAL ? 'real' : 'demo') + ':' + (PROJECT_ID || 'prototype') : null;
+  const LS = SITE ? 'eko-notifs-v3:' + (REAL ? 'real' : OWN_SITE ? 'plugin-demo' : 'demo') + ':' + (PROJECT_ID || 'prototype') : null;
 
   let items = [];
   let seq = 0;

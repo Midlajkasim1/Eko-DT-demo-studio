@@ -5,6 +5,6 @@ export const datacentreModule = {
   id: 'datacentre',
   label: 'Data Centre',
   availability: 'Listed only with the Data Centre template.',
-  scripts: ['/static/dashboard/modules/datacentre/module.js'],
-  demoData: false,
+  scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js'],
+  demoData: true,
 } as const satisfies PluginModule

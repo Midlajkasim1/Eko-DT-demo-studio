@@ -42,9 +42,9 @@ test('the Data Centre template shows Overview and Data Centre, and Data Centre c
   assert.equal(M.resolveDashboardSetup(settings('datacentre', { startModule: 'datacentre' })).startModule, 'datacentre')
 })
 
-test('the Data Centre template is Live only and never takes the ADNOC profile', () => {
-  for (const mode of ['demo', 'hybrid']) {
-    assert.equal(M.resolveDashboardSetup(settings('datacentre', { mode })).mode, 'live', mode)
+test('the Data Centre template offers Live and Demo, not Live + Demo, and never takes the ADNOC profile', () => {
+  for (const [mode, expected] of [['live', 'live'], ['demo', 'demo'], ['hybrid', 'live']]) {
+    assert.equal(M.resolveDashboardSetup(settings('datacentre', { mode })).mode, expected, mode)
   }
   assert.equal(M.adnocDashboard(settings('datacentre', {}, { dashboardSampleData: 'adnoc' })), false)
 })
@@ -105,4 +105,74 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   const html = window.EKO_P.WIDGETS[type]({ navName: () => 'Data Centre', t: key => window.EKO_I18N.en[key] })
   assert.match(html, /Data Centre/)
   assert.match(html, /No Data Centre pages are available yet/)
+})
+
+// The Overview, rendered with the dashboard's own helpers stubbed
+function overview(mode, lang = 'en') {
+  const window = {
+    EKO_I18N: { en: {}, ar: {} },
+    EKO_P: { WIDGETS: {} },
+    EKO_C: {
+      esc: String,
+      alarmReturned: a => !!a.normal,
+      alarmShelved: a => !!a.shelved,
+      summaryShell: (E, title, inner) => title + inner,
+      modShell: (E, title, lead, head, inner) => title + inner,
+    },
+    EKO_DATA: { marsa: { alarms: [{ id: 'other-site', asset: 'OTHER-1', sev: 'high' }], assets: [], summary: [], metrics: { x: 1 } } },
+    INJECTED_PROJECT_CONFIG: { dashboard: { template: 'datacentre', mode, modules: ['overview', 'datacentre'] } },
+  }
+  window.window = window
+  const context = vm.createContext(window)
+  const run = file => vm.runInContext(fs.readFileSync(root + file, 'utf8'), context, { filename: file })
+  run('static/dashboard/js/layouts/nav.js')
+  for (const script of M.pluginModule('datacentre').scripts) run(script.slice(1))
+  const data = window.EKO_DATA.marsa
+  if (mode === 'live') Object.assign(data, { alarms: [], assets: [], metrics: {} })   // what app.js does for Live
+  const E = { data, lang, nowMs: () => Date.now(), t: key => window.EKO_I18N[lang][key] ?? key }
+  const layout = window.EKO_LAYOUTS['marsa-overview']
+  const html = type => window.EKO_P.WIDGETS[layout.widgets.find(w => w.id === type).type](E)
+  return { window, data, layout, summary: html('summary'), panel: html('panel') }
+}
+
+const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
+
+test('Demo: the Overview shows the site status, the equipment not normal, the halls and the root alarms', () => {
+  const { data, layout, summary, panel } = overview('demo')
+  assert.equal(layout.archetype, 'categoryLanding')
+  assert.ok(!data.alarms.some(a => a.asset === 'OTHER-1'), 'the other sample site is replaced')
+  const active = data.alarms.filter(a => !a.shelved)
+  assert.deepEqual(['critical', 'high', 'medium'].map(sev => active.filter(a => a.sev === sev).length), [1, 17, 4])
+  assert.equal(active.filter(a => !a.ack).length, 18)
+  assert.deepEqual(rowsOf(panel),
+    ['CH-DC-GF-03', 'FAN-DC-RF-07', 'CH-DC-GF-05', 'UPS-2B', 'RK-DC-H2-B12', 'PDU-H1E-B', 'ACU-DC-GF-01'])
+  assert.match(summary, /Data Hall 2 East: 16 not acknowledged in EKO/)
+  assert.match(summary, /data-tone="critical"[^>]*><\/span>Chillers/)
+  assert.match(summary, /data-tone="ok"[^>]*><\/span>Generators/)
+  assert.match(summary, /data-tone="neutral"[^>]*><\/span>Hall feeds/)
+  assert.match(panel, /A feed only \(planned\)/)
+  assert.match(panel, /Hottest inlet 31\.1 °C · 16 alarms/)
+  assert.match(panel, /18 critical and high: 16 raised after the CH-DC-GF-03 alarm; FAN-DC-RF-07 on its own/)
+  assert.doesNotMatch(panel, /Alarm Center,/, 'no button to a page that is switched off')
+})
+
+test('Live: nothing from the demo or another site is shown', () => {
+  const { data, summary, panel } = overview('live')
+  assert.equal(data.dataCentre, undefined)
+  assert.match(summary, /Not configured/)
+  assert.match(panel, /Not configured/)
+  assert.match(panel, /No equipment out of its normal state/)
+  assert.doesNotMatch(summary + panel, /DC-GF|Data Hall|2\.38|Demo data/)
+})
+
+test('Overview text has both languages and no dashes or exclamation marks the client rules out', () => {
+  const { window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  const folder = root + 'static/dashboard/modules/datacentre/'
+  const words = Object.values(window.EKO_I18N.en).concat(Object.values(window.EKO_I18N.ar)).join('\n')
+  assert.doesNotMatch(words, /[—–!]/)
+  const code = fs.readFileSync(folder + 'demo-data.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const texts = code.match(/'[^'\n]*'/g).join('\n')
+  assert.doesNotMatch(texts, /[—–!]/)
+  assert.doesNotMatch(fs.readFileSync(folder + 'module.js', 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js')
 })

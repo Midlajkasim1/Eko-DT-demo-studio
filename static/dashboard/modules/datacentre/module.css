@@ -1,0 +1,61 @@
+/* Data Centre plug-in module: its Overview only. Loaded by module.js, so no other template gets these rules.
+   Colours come from the dashboard's own tokens. */
+.dashboard-native-container .dcAction{ display:flex; align-items:center; gap:10px; width:100%; margin:0 0 10px; padding:10px 12px; border:1px solid var(--bd2); border-radius:8px;
+  background:var(--s1); color:var(--t1); font:inherit; font-weight:500; text-align:start; cursor:pointer }
+.dashboard-native-container .dcAction[data-sev="high"]{ background:color-mix(in srgb, #f97316 14%, var(--s1)); border-color:color-mix(in srgb, #f97316 40%, transparent) }
+.dashboard-native-container .dcAction[data-sev="critical"]{ background:color-mix(in srgb, #ef4444 14%, var(--s1)); border-color:color-mix(in srgb, #ef4444 40%, transparent) }
+.dashboard-native-container .dcAction .ekPriIc{ flex:none; width:17px; height:17px }
+
+.dashboard-native-container .dcH{ display:flex; align-items:center; gap:6px; font-weight:600 }
+.dashboard-native-container .dcH .ipop{ margin-inline-start:auto }
+.dashboard-native-container .dcNone{ margin:4px 0; color:var(--t3); font-size:var(--txSubSz); font-weight:400 }
+.dashboard-native-container .dcDot{ display:inline-block; flex:none; width:7px; height:7px; margin-inline-end:5px; border-radius:50%; background:#22a06b }
+.dashboard-native-container .dcDot[data-tone="critical"]{ background:#ef4444 }
+.dashboard-native-container .dcDot[data-tone="high"]{ background:#f97316 }
+.dashboard-native-container .dcDot[data-tone="medium"]{ background:#eab308 }
+.dashboard-native-container .dcDot[data-tone="neutral"]{ background:transparent; box-shadow:inset 0 0 0 2px var(--t3) }
+
+.dashboard-native-container .dcRed{ margin:0 0 10px; padding-block-end:8px; border-block-end:1px solid var(--bd2) }
+.dashboard-native-container .dcRed ul{ display:flex; flex-wrap:wrap; gap:4px 12px; margin:6px 0; padding:0; list-style:none; font-size:var(--txSubSz) }
+.dashboard-native-container .dcRed li{ display:flex; align-items:center }
+.dashboard-native-container .dcRacks{ margin:6px 0 0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRacks b{ color:var(--t1); font-size:16px }
+
+.dashboard-native-container .dcFigs{ display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .dcFig{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:6px; row-gap:2px; align-items:center; padding:7px 9px;
+  border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .dcFigL{ display:flex; align-items:center; min-width:0; font-size:var(--txSubSz); font-weight:500 }
+.dashboard-native-container .dcFigV{ white-space:nowrap }
+.dashboard-native-container .dcFigV b{ font-size:17px }
+.dashboard-native-container .dcFigV small{ color:var(--t2) }
+.dashboard-native-container .dcFigV.dcNone{ grid-column:2 / 4; margin:0 }
+.dashboard-native-container .dcFigC{ grid-column:1; color:var(--t3); font-size:11px }
+.dashboard-native-container .dcSpark{ grid-column:2 / 4; width:80px; height:20px; justify-self:end }
+.dashboard-native-container .dcSpark path{ fill:none; stroke:var(--accent, #0b7fd6); stroke-width:1.5; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcFig:is([data-fig="mttr"],[data-fig="wue"]) .dcFigC{ grid-column:1 / 4 }
+
+.dashboard-native-container .dcNN .ekNNRow{ grid-template-columns:auto auto minmax(0,1fr) auto; align-items:center }
+.dashboard-native-container .dcNN .ekNNRow .ekPriIc{ grid-row:auto }
+.dashboard-native-container .dcNN .ekNNName{ white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:var(--txSubSz) }
+.dashboard-native-container .dcNN .ekNNWhat{ grid-column:auto; min-width:0 }
+.dashboard-native-container .dcPlanned{ padding:1px 6px; border:1px dashed var(--bd2); border-radius:6px; color:var(--t2); font-size:11px }
+
+.dashboard-native-container .dcCard{ margin:0 0 10px }
+.dashboard-native-container .dcHall{ margin-block-start:8px; padding:8px 10px; border:1px solid var(--bd2); border-radius:8px }
+.dashboard-native-container .dcHallN{ display:flex; align-items:center; gap:2px; font-size:var(--txSubSz); font-weight:500 }
+.dashboard-native-container .dcHallN .ipop{ margin-inline-start:auto }
+.dashboard-native-container .dcFeed{ margin-inline-start:8px; padding:0 6px; border:1px solid var(--bd2); border-radius:6px; color:var(--t2); font-size:11px; font-weight:400 }
+.dashboard-native-container .dcHallV{ margin-block-start:4px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcHallV b{ color:var(--t1); font-size:15px }
+.dashboard-native-container .dcBar{ height:4px; margin:5px 0; border-radius:2px; background:var(--s3); overflow:hidden }
+.dashboard-native-container .dcBar i{ display:block; height:100%; background:var(--accent, #0b7fd6) }
+.dashboard-native-container .dcHallL{ color:var(--t3); font-size:11px }
+.dashboard-native-container .dcHallL[data-hot="1"]{ color:#c2410c }
+
+.dashboard-native-container .dcMeta{ margin:4px 0 6px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcAl{ display:grid; grid-template-columns:17px auto minmax(0,1fr) auto; gap:8px; align-items:center; width:100%; padding:7px 0; border:0;
+  border-block-start:1px solid var(--bd2); background:transparent; color:var(--t1); font:inherit; font-size:var(--txSubSz); text-align:start; cursor:pointer }
+.dashboard-native-container .dcAl .ekPriIc{ width:17px; height:17px }
+.dashboard-native-container .dcAlTag{ font-family:'JetBrains Mono',monospace; white-space:nowrap }
+.dashboard-native-container .dcAlText{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dashboard-native-container .dcMore{ width:100%; margin-block-start:6px }
