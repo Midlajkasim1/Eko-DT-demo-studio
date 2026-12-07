@@ -253,3 +253,150 @@
 .dashboard-native-container .dcKv span{ color:var(--t2) }
 .dashboard-native-container .dcKv[data-sev="high"] b{ color:#c2410c }
 .dashboard-native-container .dcSw.dcRoseSw i{ background:#facc15; box-shadow:0 0 0 1px #111 }
+
+/* ------------------------------------------------------------ Power quality
+   Event types take blue, violet, teal and grey, never an alarm colour; outside the ITIC envelope is a finding:
+   an outlined ring in the text colour. */
+.dashboard-native-container .dcPq{ --pqSag:#5B8DEF; --pqSwell:#A78BFA; --pqInt:#2BB3A3; --pqTra:#98A2B0; --pqAcc:#2BB3A3; --pqRow:rgba(148,163,184,.10);
+  --pqBand:rgba(43,179,163,.07); --pqEnv:#C9D1DC; --pqGrid:var(--bd1);
+  display:flex; flex-direction:column; gap:8px; line-height:1.45; color:var(--t1); padding-block-end:48px; container-type:inline-size }
+.dashboard-native-container[data-theme="light"] .dcPq{ --pqSag:#2F63B0; --pqSwell:#7C4DD6; --pqInt:#1F8F82; --pqTra:#667085; --pqAcc:#1F8F82; --pqRow:#F3F5F8;
+  --pqBand:rgba(31,143,130,.07); --pqEnv:#4A5564; --pqGrid:#E3E7EC }
+.dashboard-native-container .pwarea.dcPq > *{ flex:none }
+.dashboard-native-container .dcPqId{ white-space:nowrap; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcPqMut{ color:var(--t3); font-weight:400 }
+
+/* the title line: title, info, "Last 24 h", the finding and the news */
+.dashboard-native-container .dcPqTop{ display:flex; align-items:center; gap:10px; min-block-size:36px; min-inline-size:0 }
+.dashboard-native-container .dcPqTop .pgtitle{ white-space:nowrap }
+.dashboard-native-container .dcPqTop .ipop{ flex:none }
+.dashboard-native-container .dcPqLast{ display:inline-flex; align-items:center; block-size:24px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; font-size:12px; color:var(--t3); white-space:nowrap; flex:none }
+.dashboard-native-container .dcPqNews{ display:flex; align-items:center; gap:8px; margin:0; min-inline-size:0; font-size:13px }
+.dashboard-native-container .dcPqNm{ font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-inline-size:0 }
+.dashboard-native-container .dcPqFind{ display:inline-block; flex:none; inline-size:12px; block-size:12px; border-radius:50%; border:2px solid var(--t1); box-sizing:border-box; vertical-align:-1px }
+.dashboard-native-container .dcPqFnd{ display:inline-flex; align-items:center; gap:5px; flex:none; block-size:24px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; font-size:12px; font-weight:500; white-space:nowrap }
+.dashboard-native-container .dcPqRide{ margin:-4px 0 0; font-size:12.5px; line-height:1.4 }
+.dashboard-native-container .dcPqOk{ display:inline-block; flex:none; inline-size:10px; block-size:10px; border-radius:50%; border:1.5px solid var(--t3); box-sizing:border-box; vertical-align:0 }
+
+/* panels */
+.dashboard-native-container .dcPqPan{ border:1px solid var(--bd1); border-radius:8px; background:var(--s2); padding:8px 12px 10px; box-sizing:border-box; min-inline-size:0 }
+.dashboard-native-container .dcPqHd{ display:flex; align-items:center; gap:6px; margin:0 0 6px; font-size:13.5px; font-weight:500; letter-spacing:.02em; white-space:nowrap }
+.dashboard-native-container .dcPqHd .ipop{ flex:none }
+.dashboard-native-container .dcPqScroll{ overflow:auto; min-inline-size:0 }
+.dashboard-native-container .dcPqMid{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(360px, 440px); gap:8px; align-items:stretch }
+
+/* the tables */
+.dashboard-native-container .dcPqT{ inline-size:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcPqT thead th{ position:sticky; inset-block-start:0; z-index:1; background:var(--s2); font-size:12px; font-weight:500; color:var(--t3); text-align:start; padding:3px 8px 5px; border-block-end:1px solid var(--bd1); white-space:nowrap }
+.dashboard-native-container .dcPqT td, .dashboard-native-container .dcPqT tbody th{ padding:3px 8px; border-block-end:1px solid var(--bd1); text-align:start; vertical-align:middle; font-weight:400; white-space:nowrap }
+.dashboard-native-container .dcPqT tbody tr:last-child > *{ border-block-end:0 }
+.dashboard-native-container .dcPqT .dcPqNum{ text-align:end }
+.dashboard-native-container .dcPqSt{ font-size:12px }
+.dashboard-native-container .dcPqSt td, .dashboard-native-container .dcPqSt tbody th, .dashboard-native-container .dcPqSt thead th{ padding-inline:5px }
+.dashboard-native-container .dcPqSt tbody th{ font-weight:500 }
+.dashboard-native-container .dcPqSt thead th:nth-child(4){ white-space:normal; max-inline-size:72px; line-height:1.2 }
+.dashboard-native-container .dcPqCts{ display:flex; gap:1px 6px; flex-wrap:nowrap }
+.dashboard-native-container .dcPqCt{ display:inline-flex; align-items:center; gap:4px; white-space:nowrap }
+.dashboard-native-container .dcPqCt + .dcPqCt::before{ content:"·"; margin-inline-end:6px; color:var(--t3) }
+.dashboard-native-container .dcPqSw{ display:inline-block; flex:none; inline-size:9px; block-size:9px; border-radius:50%; background:var(--pqTra) }
+.dashboard-native-container .dcPqSw[data-type="sag"]{ background:var(--pqSag) }
+.dashboard-native-container .dcPqSw[data-type="swell"]{ background:var(--pqSwell) }
+.dashboard-native-container .dcPqSw[data-type="int"]{ background:var(--pqInt) }
+.dashboard-native-container .dcPqWo{ max-inline-size:200px; overflow:hidden; text-overflow:ellipsis }
+.dashboard-native-container .dcPqVd{ max-inline-size:240px; overflow:hidden; text-overflow:ellipsis }
+.dashboard-native-container .dcPqVd > span:nth-child(2){ margin-inline-start:6px }
+.dashboard-native-container .dcPqSt tr[data-out="0"] .dcPqVd{ color:var(--t3) }
+.dashboard-native-container .dcPqVu{ display:block; padding-inline-start:18px; font-size:12px; color:var(--t3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+/* the ITIC chart: the drawing keeps left to right in Arabic, as a chart axis does */
+.dashboard-native-container .dcPqChart{ display:flex; flex-direction:column }
+.dashboard-native-container .dcPqYl{ margin-inline-start:auto; font-size:12px; font-weight:400; color:var(--t3) }
+.dashboard-native-container .dcPqPlot{ direction:ltr; position:relative; inline-size:100%; aspect-ratio:380 / 240 }
+.dashboard-native-container .dcPqSvg{ position:absolute; inset:0; inline-size:100%; block-size:100%; overflow:visible }
+.dashboard-native-container .dcPqGrid{ stroke:var(--pqGrid); stroke-width:1 }
+.dashboard-native-container .dcPqTk, .dashboard-native-container .dcPqAxT, .dashboard-native-container .dcPqRg{ font-size:13px; fill:var(--t3); font-family:inherit }
+.dashboard-native-container .dcPqRg{ font-style:italic }
+.dashboard-native-container .dcPqBand{ fill:var(--pqBand); stroke:none }
+.dashboard-native-container .dcPqEnv{ fill:none; stroke:var(--pqEnv); stroke-width:1.6; stroke-linejoin:round }
+.dashboard-native-container .dcPqNom{ stroke:var(--t3); stroke-width:1; stroke-dasharray:2 3; opacity:.6 }
+.dashboard-native-container .dcPqDot{ all:unset; position:absolute; box-sizing:border-box; inline-size:24px; block-size:24px; margin:-12px 0 0 -12px; display:flex; align-items:center; justify-content:center; border-radius:50%; cursor:pointer; z-index:2 }
+.dashboard-native-container .dcPqDot > i{ display:block; inline-size:11px; block-size:11px; border-radius:50%; background:var(--pqTra); box-shadow:0 0 0 2px var(--s2) }
+.dashboard-native-container .dcPqDot[data-type="sag"] > i{ background:var(--pqSag) }
+.dashboard-native-container .dcPqDot[data-type="swell"] > i{ background:var(--pqSwell) }
+.dashboard-native-container .dcPqDot[data-type="int"] > i{ background:var(--pqInt) }
+.dashboard-native-container .dcPqDot[data-out="1"] > i{ inline-size:12px; block-size:12px; box-shadow:0 0 0 2px var(--s2), 0 0 0 4px var(--t1) }
+.dashboard-native-container .dcPqN{ position:absolute; left:21px; inset-block-start:-1px; font-size:12px; font-weight:600; color:var(--t1); white-space:nowrap; pointer-events:none; text-shadow:0 0 3px var(--s2), 0 0 3px var(--s2) }
+.dashboard-native-container .dcPqDot:hover, .dashboard-native-container .dcPqDot[data-hl], .dashboard-native-container .dcPqDot[aria-pressed="true"]{ background:rgba(127,140,160,.22) }
+.dashboard-native-container .dcPqDot:focus-visible{ outline:2px solid var(--pqAcc); outline-offset:1px }
+.dashboard-native-container .dcPqTip{ position:absolute; z-index:5; min-inline-size:220px; max-inline-size:300px; padding:8px 10px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 6px 18px rgba(0,0,0,.28); font-size:12px; line-height:1.45; color:var(--t1); pointer-events:none }
+.dashboard-native-container .dcPqTip[data-pin="1"]{ pointer-events:auto }
+.dashboard-native-container .dcPqTt{ display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:12.5px; font-weight:600; flex-wrap:wrap }
+.dashboard-native-container .dcPqTg{ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:1px 10px }
+.dashboard-native-container .dcPqK{ color:var(--t3); white-space:nowrap }
+.dashboard-native-container .dcPqTg > span:nth-child(2n){ min-inline-size:0; overflow-wrap:anywhere }
+.dashboard-native-container .dcPqLeg{ display:flex; flex-wrap:wrap; gap:4px 14px; margin-block-start:4px; font-size:12px; color:var(--t3) }
+.dashboard-native-container .dcPqLg{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+
+/* the events table */
+.dashboard-native-container .dcPqEt .dcPqC1{ inline-size:72px }
+.dashboard-native-container .dcPqEt .dcPqC2{ inline-size:74px }
+.dashboard-native-container .dcPqEt .dcPqC4{ inline-size:86px }
+.dashboard-native-container .dcPqEt .dcPqC5{ inline-size:104px }
+.dashboard-native-container .dcPqEt .dcPqC6{ inline-size:84px }
+.dashboard-native-container .dcPqDay th{ padding:6px 8px 2px; font-size:12px; font-weight:500; color:var(--t3); text-align:start; border-block-end:1px solid var(--bd1); background:transparent }
+.dashboard-native-container .dcPqTm{ font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcPqTy{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container .dcPqTy > span{ display:flex; flex-direction:column; line-height:1.3 }
+.dashboard-native-container .dcPqOn{ font-size:12px }
+.dashboard-native-container .dcPqIt .dcPqFind, .dashboard-native-container .dcPqIt .dcPqOk{ margin-inline-end:6px }
+.dashboard-native-container .dcPqEr[data-out="1"] .dcPqIt{ font-weight:600 }
+.dashboard-native-container .dcPqEr[data-hl] > td, .dashboard-native-container .dcPqEr[data-flash] > td, .dashboard-native-container .dcPqIsOpen > td{ background:var(--pqRow) }
+.dashboard-native-container .dcPqEr[data-flash] > td:first-child{ box-shadow:inset 3px 0 0 var(--pqAcc) }
+.dashboard-native-container[dir="rtl"] .dcPqEr[data-flash] > td:first-child, [dir="rtl"] .dashboard-native-container .dcPqEr[data-flash] > td:first-child{ box-shadow:inset -3px 0 0 var(--pqAcc) }
+.dashboard-native-container .dcPqGrp{ display:flex; align-items:center; gap:8px; min-inline-size:0 }
+.dashboard-native-container .dcPqGb{ all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-block-size:26px; padding:0 8px 0 4px; border:1px solid var(--bd2); border-radius:6px; cursor:pointer; font-size:12px; font-weight:500; color:var(--t1); white-space:nowrap; flex:none }
+.dashboard-native-container .dcPqGb:hover{ border-color:var(--pqAcc) }
+.dashboard-native-container .dcPqGb:focus-visible{ outline:2px solid var(--pqAcc); outline-offset:1px }
+.dashboard-native-container .dcPqCar{ inline-size:0; block-size:0; border-block:4px solid transparent; border-inline-start:6px solid var(--t3); flex:none; transition:transform .12s }
+.dashboard-native-container .dcPqGb[aria-expanded="true"] .dcPqCar{ transform:rotate(90deg) }
+.dashboard-native-container[dir="rtl"] .dcPqGb[aria-expanded="true"] .dcPqCar, [dir="rtl"] .dashboard-native-container .dcPqGb[aria-expanded="true"] .dcPqCar{ transform:rotate(-90deg) }
+.dashboard-native-container .dcPqGl{ display:block; max-inline-size:150px; font-size:12px; color:var(--t3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-inline-size:0 }
+.dashboard-native-container .dcPqGl .dcPqId{ margin-inline-end:6px }
+.dashboard-native-container .dcPqLk{ display:flex; align-items:center; gap:6px; justify-content:flex-end }
+.dashboard-native-container .dcPqWh{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+.dashboard-native-container .dcPqWh svg, .dashboard-native-container .dcPqWv svg{ fill:none; stroke:currentColor; stroke-width:1.4; stroke-linejoin:round; stroke-linecap:round }
+.dashboard-native-container .dcPqWv{ all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-block-size:26px; padding:0 8px; border:1px dashed var(--bd2); border-radius:6px; font-size:12px; color:var(--t3); white-space:nowrap; cursor:default; flex:none }
+.dashboard-native-container .dcPqWv:focus-visible{ outline:2px solid var(--pqAcc); outline-offset:1px }
+.dashboard-native-container .dcPqDet > td{ padding-block:4px 10px; padding-inline:28px 8px; background:var(--pqRow) }
+.dashboard-native-container .dcPqDt{ inline-size:100%; border-collapse:collapse; font-size:12px }
+.dashboard-native-container .dcPqDt th{ font-weight:500; color:var(--t3); text-align:start; padding:2px 6px; border-block-end:1px solid var(--bd1); white-space:nowrap; position:static; background:transparent }
+.dashboard-native-container .dcPqDt td{ padding:2px 6px; border-block-end:1px solid var(--bd1); white-space:nowrap }
+.dashboard-native-container .dcPqDt .dcPqNum{ text-align:end }
+
+/* harmonics */
+.dashboard-native-container .dcPqHt .dcPqHc1{ inline-size:230px }
+.dashboard-native-container .dcPqHt .dcPqHc3{ inline-size:120px }
+.dashboard-native-container .dcPqHt tbody th{ font-weight:500 }
+.dashboard-native-container .dcPqHt thead th{ vertical-align:bottom }
+.dashboard-native-container .dcPqFn{ margin-inline-start:8px; font-size:12px }
+.dashboard-native-container .dcPqSpc{ position:relative; padding-block:4px }
+.dashboard-native-container .dcPqSpw{ position:relative; block-size:34px; min-inline-size:160px; direction:ltr }
+.dashboard-native-container .dcPqSp{ position:absolute; inset:0; inline-size:100%; block-size:100% }
+.dashboard-native-container .dcPqLn{ fill:none; stroke:var(--pqSag); stroke-width:1.4; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcPqRef{ stroke:var(--t3); stroke-width:1; stroke-dasharray:4 3; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcPqFl{ fill:none; stroke:var(--t3); stroke-width:1; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcPqRl{ position:absolute; right:2px; transform:translateY(-100%); font-size:12px; line-height:1.2; color:var(--t3); background:var(--s2); padding:0 3px; border-radius:3px; white-space:nowrap }
+.dashboard-native-container .dcPqAxr{ display:flex; justify-content:space-between; gap:8px; font-size:12px; font-weight:400; color:var(--t3); margin-block-start:1px; direction:ltr }
+
+/* Power events: the event row with "See power quality" beside it */
+.dashboard-native-container .dcEvLine{ display:flex; align-items:center; gap:8px }
+.dashboard-native-container .dcEvLine .dcEvRow{ flex:1 1 auto; inline-size:auto; min-inline-size:0 }
+.dashboard-native-container .dcEvSee{ flex:none; white-space:nowrap }
+
+/* narrow: the chart under the synopsis; the tables scroll sideways inside their panels */
+@container (max-width: 1000px){ .dashboard-native-container .dcPqMid{ grid-template-columns:minmax(0, 1fr) } .dashboard-native-container .dcPqChart{ max-inline-size:560px }
+  /* the feeds a row reached stay in its tooltip, the feed names in the synopsis and the harmonics */
+  .dashboard-native-container .dcPqGl, .dashboard-native-container .dcPqDt td > .dcPqMut{ display:none } }
+@media (max-width: 760px){ .dashboard-native-container .dcPqTop{ flex-wrap:wrap } .dashboard-native-container .dcPqNews{ flex-basis:100%; flex-wrap:wrap } .dashboard-native-container .dcPqNm{ white-space:normal } }
+@media (pointer: coarse){ .dashboard-native-container .dcPqGb, .dashboard-native-container .dcPqWv{ min-block-size:44px } .dashboard-native-container .dcPqDot{ inline-size:44px; block-size:44px; margin:-22px 0 0 -22px } .dashboard-native-container .dcPqN{ left:34px; inset-block-start:10px } }
+@media (prefers-reduced-motion: reduce){ .dashboard-native-container .dcPqCar{ transition:none } }

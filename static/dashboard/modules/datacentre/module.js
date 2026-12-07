@@ -154,6 +154,144 @@
     'dc.ev.foot': 'Energy by source and the generator run',
     'dc.ev.footI': 'The generators carried the site from {f} to {to} ({m} min), about {g} kWh. The UPS batteries carried the IT load for {s} s before the transfer, about {b} kWh. Modelled from the loads at this minute, not metered for the event.',
     'dc.ev.dur': '{m} min {s} s',
+    'dc.ev.seePq': 'See power quality',
+    'dc.ev.seePqTip': 'The power quality meters\' view of {t}',
+    'dc.nav.pq': 'Power quality',
+    'dc.pq.t': 'Power quality',
+    'dc.pq.last': 'Last 24 h',
+    'dc.pq.i1': '**What EKO does:** reads the event list and the 10 minute values the power quality meters keep in the EPMS, groups the events that reached several feeds within 2 s into one disturbance, counts repeats of the same small event as noise, and places each against the ITIC curve and the IEEE 1159 categories.',
+    'dc.pq.i2': '**What EKO does not do:** no protection and no switching, no action within milliseconds (EKO reads the EPMS every 60 s), no waveform storage: captures stay in the power monitoring system.',
+    'dc.pq.i3': '**Source:** EPMS power quality meters on {f}. Event times are the meters\' own.',
+    'dc.pq.i4': '**Read:** {a} grouped into {b}.',
+    'dc.pq.find': 'Finding',
+    'dc.pq.findTip': 'Finding, not an alarm: the feeds are metered upstream of the double conversion UPS.',
+    'dc.pq.news1': '1 event outside the ITIC envelope: {e}, reached {f}.',
+    'dc.pq.newsN': '{c} outside the ITIC envelope: {e}.',
+    'dc.pq.newsOk': 'No event outside the ITIC envelope.',
+    'dc.pq.ride': '{u} carried the IT load on battery from {a} to {b} (UPS records). The meters are upstream of the UPS; no meter at the UPS outputs.',
+    'dc.pq.rideNo': 'UPS state at {t} not in the records. The meters are upstream of the UPS; no meter at the UPS outputs.',
+    'dc.pq.and': ' and ',
+    'dc.pq.sep': ', ',
+    'dc.pq.n.sag.1': '1 sag',
+    'dc.pq.n.sag.2': '2 sags',
+    'dc.pq.n.sag.n': '{n} sags',
+    'dc.pq.n.sag.m': '{n} sags',
+    'dc.pq.n.swell.1': '1 swell',
+    'dc.pq.n.swell.2': '2 swells',
+    'dc.pq.n.swell.n': '{n} swells',
+    'dc.pq.n.swell.m': '{n} swells',
+    'dc.pq.n.int.1': '1 interruption',
+    'dc.pq.n.int.2': '2 interruptions',
+    'dc.pq.n.int.n': '{n} interruptions',
+    'dc.pq.n.int.m': '{n} interruptions',
+    'dc.pq.n.tra.1': '1 transient',
+    'dc.pq.n.tra.2': '2 transients',
+    'dc.pq.n.tra.n': '{n} transients',
+    'dc.pq.n.tra.m': '{n} transients',
+    'dc.pq.n.ev.1': '1 event',
+    'dc.pq.n.ev.2': '2 events',
+    'dc.pq.n.ev.n': '{n} events',
+    'dc.pq.n.ev.m': '{n} events',
+    'dc.pq.n.mev.1': '1 meter event',
+    'dc.pq.n.mev.2': '2 meter events',
+    'dc.pq.n.mev.n': '{n} meter events',
+    'dc.pq.n.mev.m': '{n} meter events',
+    'dc.pq.n.row.1': '1 row',
+    'dc.pq.n.row.2': '2 rows',
+    'dc.pq.n.row.n': '{n} rows',
+    'dc.pq.n.row.m': '{n} rows',
+    'dc.pq.n.feed.1': '1 feed',
+    'dc.pq.n.feed.2': '2 feeds',
+    'dc.pq.n.feed.n': '{n} feeds',
+    'dc.pq.n.feed.m': '{n} feeds',
+    'dc.pq.n.time.1': '1 time',
+    'dc.pq.n.time.2': '2 times',
+    'dc.pq.n.time.n': '{n} times',
+    'dc.pq.n.time.m': '{n} times',
+    'dc.pq.syn': 'Synopsis, last 24 h',
+    'dc.pq.synI': 'Per feed, the meter\'s own events in the last 24 h. A disturbance that reached several feeds counts on each of them. The voltage THD maximum leaves out the 10 minute values that held an event (flagged by the meter).',
+    'dc.pq.c.feed': 'Feed',
+    'dc.pq.c.events': 'Events',
+    'dc.pq.c.worst': 'Worst event',
+    'dc.pq.c.vmax': 'Voltage THD max',
+    'dc.pq.c.verdict': 'Verdict',
+    'dc.pq.worstTip': '{t}, {d}, at {w}',
+    'dc.pq.vOk': 'No event outside the ITIC envelope',
+    'dc.pq.vOut': '{c} outside: {e}',
+    'dc.pq.vUps': 'UPS on battery, IT load carried',
+    'dc.pq.none': 'None',
+    'dc.pq.noVal': 'no value',
+    'dc.pq.itic': 'ITIC curve',
+    'dc.pq.iticI': '**ITIC (CBEMA) curve:** the voltage tolerance envelope the Information Technology Industry Council publishes for IT equipment (2000 revision). Inside the envelope, IT equipment is expected to keep working.\n**Here:** drawn as a reference for the {v} V, {hz} Hz feeds; the curve is written for 120 V, 60 Hz equipment, so durations are in seconds, not cycles.\n**Dots:** one per event, or one for several feeds or repeats with the same depth and length.',
+    'dc.pq.xAx': 'Duration (log scale)',
+    'dc.pq.yAx': 'Voltage, % of nominal',
+    'dc.pq.rProh': 'Prohibited region',
+    'dc.pq.rNoInt1': 'No interruption',
+    'dc.pq.rNoInt2': 'region',
+    'dc.pq.rNoDmg': 'No damage region',
+    'dc.pq.to500': 'Upper line rises to 500 % (below 1 ms)',
+    'dc.pq.ty.sag': 'Sag',
+    'dc.pq.ty.swell': 'Swell',
+    'dc.pq.ty.int': 'Interruption',
+    'dc.pq.ty.tra': 'Transient',
+    'dc.pq.cl.inst': 'instantaneous',
+    'dc.pq.cl.mom': 'momentary',
+    'dc.pq.cl.temp': 'temporary',
+    'dc.pq.cl.sus': 'sustained',
+    'dc.pq.cl.uv': 'undervoltage',
+    'dc.pq.cl.ov': 'overvoltage',
+    'dc.pq.cl.imp': 'impulsive',
+    'dc.pq.typeCl': '{t}, {c}',
+    'dc.pq.onsetUv': 'after an undervoltage',
+    'dc.pq.in': 'Inside',
+    'dc.pq.out': 'Outside',
+    'dc.pq.inL': 'Inside the envelope',
+    'dc.pq.outL': 'Outside the envelope',
+    'dc.pq.k.feed': 'Feed',
+    'dc.pq.k.time': 'Time',
+    'dc.pq.k.dur': 'Duration',
+    'dc.pq.k.res': 'Residual voltage',
+    'dc.pq.k.peak': 'Peak voltage',
+    'dc.pq.k.ph': 'Phases',
+    'dc.pq.k.itic': 'ITIC',
+    'dc.pq.k.src': 'Source',
+    'dc.pq.k.rep': 'Repeated {c}, {f} to {l}',
+    'dc.pq.ev': 'Events',
+    'dc.pq.evI': '**Grouped:** events that start within 2 s of each other on several feeds are one disturbance, shown once with the feeds it reached (the alarm grouping does the same).\n**Noise:** repeats of the same small event on one feed (depth within 2 points, length within 20 ms, inside the envelope) are one row with a count.\n**Type:** the IEEE 1159 category by length, at {hz} Hz.',
+    'dc.pq.e.time': 'Time',
+    'dc.pq.e.feed': 'Feed',
+    'dc.pq.e.type': 'Type',
+    'dc.pq.e.dur': 'Duration',
+    'dc.pq.e.mag': 'Magnitude',
+    'dc.pq.e.itic': 'ITIC',
+    'dc.pq.e.grp': 'Grouped with',
+    'dc.pq.e.links': 'Links',
+    'dc.pq.res': '{v} % residual',
+    'dc.pq.peak': '{v} % peak',
+    'dc.pq.grpRep': 'Repeated × {n}',
+    'dc.pq.grpOpen': 'Show the events of {t}',
+    'dc.pq.grpClose': 'Hide the events of {t}',
+    'dc.pq.wave': 'Waveform',
+    'dc.pq.waveL': 'Waveform in the EPMS',
+    'dc.pq.waveTip': 'Opens the meter\'s capture in the power monitoring system; EKO does not copy waveforms. Not connected in the demo.',
+    'dc.pq.wh': 'What happened',
+    'dc.pq.whTip': 'The Power events ladder of {t}',
+    'dc.pq.today': 'Today, {d}',
+    'dc.pq.h': 'Harmonics, 10 minute values',
+    'dc.pq.hI': '**THD:** total harmonic distortion of the voltage and of the current, 10 minute values (IEC 61000-4-30 aggregation) over 24 h. A value that held a dip, swell or interruption is flagged and left as a gap.\n**IEEE 519:** limits apply at the point of common coupling (the utility incomer {a}): voltage THD {v} % for a bus at 1 kV or less; current distortion (TDD) {i} % when the short circuit ratio is under 20. Drawn as a reference, site limit to confirm.\n**Current:** this page shows current THD, as the meters keep it. IEEE 519 sets its limit on TDD, measured against the site\'s maximum demand current; EKO will show TDD once the site gives that current.',
+    'dc.pq.hV': 'Voltage THD, 24 h',
+    'dc.pq.hC': 'Current THD, 24 h',
+    'dc.pq.hMax': 'Max',
+    'dc.pq.hAt': '{v} % at {t}',
+    'dc.pq.refV': 'IEEE 519 reference {v} %, site limit to confirm',
+    'dc.pq.refI': 'IEEE 519 TDD reference {v} % at the point of common coupling, site limit to confirm',
+    'dc.pq.refVL': 'ref. {v} %',
+    'dc.pq.refIL': 'TDD ref. {v} %',
+    'dc.pq.noPcc': 'IEEE 519 applies at {a}',
+    'dc.pq.ms': '{v} ms',
+    'dc.pq.s': '{v} s',
+    'dc.pq.mins': '{m} min {s} s',
+    'dc.pq.min': '{m} min',
     'dc.ov.summary': 'Site status',
     'dc.ov.panel': 'Halls and alarms',
     'dc.none': 'Not configured',
@@ -361,6 +499,144 @@
     'dc.ev.foot': 'الطاقة حسب المصدر وتشغيل المولدات',
     'dc.ev.footI': 'حملت المولدات الموقع من {f} إلى {to} ({m} دقيقة)، نحو {g} ك.و.س. وحملت بطاريات UPS حمل تقنية المعلومات {s} ث قبل التحويل، نحو {b} ك.و.س. محسوب من أحمال هذه الدقيقة، وغير مقاس للحدث.',
     'dc.ev.dur': '{m} دقيقة {s} ث',
+    'dc.ev.seePq': 'عرض جودة الطاقة',
+    'dc.ev.seePqTip': 'ما سجلته عدادات جودة الطاقة عند {t}',
+    'dc.nav.pq': 'جودة الطاقة',
+    'dc.pq.t': 'جودة الطاقة',
+    'dc.pq.last': 'آخر 24 ساعة',
+    'dc.pq.i1': '**ما يفعله EKO:** يقرأ قائمة الأحداث وقيم الدقائق العشر التي تحفظها عدادات جودة الطاقة في EPMS، ويجمع الأحداث التي وصلت إلى عدة مغذيات خلال ثانيتين في اضطراب واحد، ويعد تكرار الحدث الصغير نفسه ضجيجا، ويضع كل حدث على منحنى ITIC وفئات IEEE 1159.',
+    'dc.pq.i2': '**ما لا يفعله EKO:** لا حماية ولا تحويل، ولا أي إجراء خلال أجزاء من الثانية (يقرأ EKO نظام EPMS كل 60 ث)، ولا تخزين لأشكال الموجة: تبقى التسجيلات في نظام مراقبة الطاقة.',
+    'dc.pq.i3': '**المصدر:** عدادات جودة الطاقة في EPMS على {f}. أوقات الأحداث هي أوقات العدادات نفسها.',
+    'dc.pq.i4': '**القراءة:** {a}، جمعت في {b}.',
+    'dc.pq.find': 'نتيجة',
+    'dc.pq.findTip': 'نتيجة وليست إنذارا: المغذيات مقيسة قبل أجهزة UPS ذات التحويل المزدوج.',
+    'dc.pq.news1': 'حدث واحد خارج غلاف ITIC: {e}، وصل إلى {f}.',
+    'dc.pq.newsN': '{c} خارج غلاف ITIC: {e}.',
+    'dc.pq.newsOk': 'لا يوجد حدث خارج غلاف ITIC.',
+    'dc.pq.ride': 'حملت {u} حمل تقنية المعلومات على البطارية من {a} إلى {b} (سجلات UPS). العدادات قبل أجهزة UPS؛ لا عداد عند مخارج UPS.',
+    'dc.pq.rideNo': 'حالة UPS عند {t} غير موجودة في السجلات. العدادات قبل أجهزة UPS؛ لا عداد عند مخارج UPS.',
+    'dc.pq.and': ' و',
+    'dc.pq.sep': '، ',
+    'dc.pq.n.sag.1': 'انخفاض واحد',
+    'dc.pq.n.sag.2': 'انخفاضان',
+    'dc.pq.n.sag.n': '{n} انخفاضات',
+    'dc.pq.n.sag.m': '{n} انخفاضا',
+    'dc.pq.n.swell.1': 'ارتفاع واحد',
+    'dc.pq.n.swell.2': 'ارتفاعان',
+    'dc.pq.n.swell.n': '{n} ارتفاعات',
+    'dc.pq.n.swell.m': '{n} ارتفاعا',
+    'dc.pq.n.int.1': 'انقطاع واحد',
+    'dc.pq.n.int.2': 'انقطاعان',
+    'dc.pq.n.int.n': '{n} انقطاعات',
+    'dc.pq.n.int.m': '{n} انقطاعا',
+    'dc.pq.n.tra.1': 'حدث عابر واحد',
+    'dc.pq.n.tra.2': 'حدثان عابران',
+    'dc.pq.n.tra.n': '{n} أحداث عابرة',
+    'dc.pq.n.tra.m': '{n} حدثا عابرا',
+    'dc.pq.n.ev.1': 'حدث واحد',
+    'dc.pq.n.ev.2': 'حدثان',
+    'dc.pq.n.ev.n': '{n} أحداث',
+    'dc.pq.n.ev.m': '{n} حدثا',
+    'dc.pq.n.mev.1': 'حدث واحد من العدادات',
+    'dc.pq.n.mev.2': 'حدثان من العدادات',
+    'dc.pq.n.mev.n': '{n} أحداث من العدادات',
+    'dc.pq.n.mev.m': '{n} حدثا من العدادات',
+    'dc.pq.n.row.1': 'صف واحد',
+    'dc.pq.n.row.2': 'صفين',
+    'dc.pq.n.row.n': '{n} صفوف',
+    'dc.pq.n.row.m': '{n} صفا',
+    'dc.pq.n.feed.1': 'مغذ واحد',
+    'dc.pq.n.feed.2': 'مغذيين',
+    'dc.pq.n.feed.n': '{n} مغذيات',
+    'dc.pq.n.feed.m': '{n} مغذيا',
+    'dc.pq.n.time.1': 'مرة واحدة',
+    'dc.pq.n.time.2': 'مرتين',
+    'dc.pq.n.time.n': '{n} مرات',
+    'dc.pq.n.time.m': '{n} مرة',
+    'dc.pq.syn': 'الملخص، آخر 24 ساعة',
+    'dc.pq.synI': 'لكل مغذ، أحداث العداد نفسه في آخر 24 ساعة. الاضطراب الذي وصل إلى عدة مغذيات يحسب على كل منها. أعلى THD للجهد يستبعد قيم الدقائق العشر التي احتوت حدثا (يعلمها العداد).',
+    'dc.pq.c.feed': 'المغذي',
+    'dc.pq.c.events': 'الأحداث',
+    'dc.pq.c.worst': 'أسوأ حدث',
+    'dc.pq.c.vmax': 'أعلى THD للجهد',
+    'dc.pq.c.verdict': 'الحكم',
+    'dc.pq.worstTip': '{t}، {d}، عند {w}',
+    'dc.pq.vOk': 'لا يوجد حدث خارج غلاف ITIC',
+    'dc.pq.vOut': '{c} خارج الغلاف: {e}',
+    'dc.pq.vUps': 'UPS على البطارية، وحمل حمل تقنية المعلومات',
+    'dc.pq.none': 'لا شيء',
+    'dc.pq.noVal': 'لا قيمة',
+    'dc.pq.itic': 'منحنى ITIC',
+    'dc.pq.iticI': '**منحنى ITIC (CBEMA):** غلاف تحمل الجهد الذي ينشره مجلس صناعة تقنية المعلومات لأجهزة تقنية المعلومات (مراجعة 2000). داخل الغلاف يتوقع أن تستمر الأجهزة في العمل.\n**هنا:** مرسوم مرجعا لمغذيات {v} فولت و{hz} هرتز؛ المنحنى مكتوب لأجهزة 120 فولت و60 هرتز، لذلك المدد بالثواني وليس بالدورات.\n**النقاط:** نقطة لكل حدث، أو نقطة واحدة لعدة مغذيات أو تكرارات بالعمق والطول نفسيهما.',
+    'dc.pq.xAx': 'المدة (مقياس لوغاريتمي)',
+    'dc.pq.yAx': 'الجهد، % من الاسمي',
+    'dc.pq.rProh': 'المنطقة المحظورة',
+    'dc.pq.rNoInt1': 'منطقة',
+    'dc.pq.rNoInt2': 'بلا انقطاع',
+    'dc.pq.rNoDmg': 'منطقة بلا ضرر',
+    'dc.pq.to500': 'الخط الأعلى يرتفع حتى 500 % (أقل من 1 م ث)',
+    'dc.pq.ty.sag': 'انخفاض',
+    'dc.pq.ty.swell': 'ارتفاع',
+    'dc.pq.ty.int': 'انقطاع',
+    'dc.pq.ty.tra': 'عابر',
+    'dc.pq.cl.inst': 'آني',
+    'dc.pq.cl.mom': 'لحظي',
+    'dc.pq.cl.temp': 'مؤقت',
+    'dc.pq.cl.sus': 'مستمر',
+    'dc.pq.cl.uv': 'انخفاض جهد طويل',
+    'dc.pq.cl.ov': 'ارتفاع جهد طويل',
+    'dc.pq.cl.imp': 'نبضي',
+    'dc.pq.typeCl': '{t}، {c}',
+    'dc.pq.onsetUv': 'بعد انخفاض في الجهد',
+    'dc.pq.in': 'داخل',
+    'dc.pq.out': 'خارج',
+    'dc.pq.inL': 'داخل الغلاف',
+    'dc.pq.outL': 'خارج الغلاف',
+    'dc.pq.k.feed': 'المغذي',
+    'dc.pq.k.time': 'الوقت',
+    'dc.pq.k.dur': 'المدة',
+    'dc.pq.k.res': 'الجهد المتبقي',
+    'dc.pq.k.peak': 'ذروة الجهد',
+    'dc.pq.k.ph': 'الأطوار',
+    'dc.pq.k.itic': 'ITIC',
+    'dc.pq.k.src': 'المصدر',
+    'dc.pq.k.rep': 'تكرر {c}، من {f} إلى {l}',
+    'dc.pq.ev': 'الأحداث',
+    'dc.pq.evI': '**التجميع:** الأحداث التي تبدأ خلال ثانيتين من بعضها على عدة مغذيات اضطراب واحد، يظهر مرة واحدة مع المغذيات التي وصل إليها (كما يفعل تجميع الإنذارات).\n**الضجيج:** تكرار الحدث الصغير نفسه على مغذ واحد (العمق ضمن نقطتين، والطول ضمن 20 م ث، داخل الغلاف) صف واحد مع العدد.\n**النوع:** فئة IEEE 1159 حسب الطول، عند {hz} هرتز.',
+    'dc.pq.e.time': 'الوقت',
+    'dc.pq.e.feed': 'المغذي',
+    'dc.pq.e.type': 'النوع',
+    'dc.pq.e.dur': 'المدة',
+    'dc.pq.e.mag': 'المقدار',
+    'dc.pq.e.itic': 'ITIC',
+    'dc.pq.e.grp': 'مجمع مع',
+    'dc.pq.e.links': 'روابط',
+    'dc.pq.res': '{v} % متبق',
+    'dc.pq.peak': '{v} % ذروة',
+    'dc.pq.grpRep': 'تكرر × {n}',
+    'dc.pq.grpOpen': 'إظهار أحداث {t}',
+    'dc.pq.grpClose': 'إخفاء أحداث {t}',
+    'dc.pq.wave': 'شكل الموجة',
+    'dc.pq.waveL': 'شكل الموجة في EPMS',
+    'dc.pq.waveTip': 'يفتح تسجيل العداد في نظام مراقبة الطاقة؛ لا ينسخ EKO أشكال الموجة. غير متصل في العرض التجريبي.',
+    'dc.pq.wh': 'ماذا حدث',
+    'dc.pq.whTip': 'تسلسل أحداث الطاقة عند {t}',
+    'dc.pq.today': 'اليوم، {d}',
+    'dc.pq.h': 'التوافقيات، قيم الدقائق العشر',
+    'dc.pq.hI': '**THD:** التشوه التوافقي الكلي للجهد وللتيار، قيم الدقائق العشر (تجميع IEC 61000-4-30) على مدى 24 ساعة. القيمة التي احتوت انخفاضا أو ارتفاعا أو انقطاعا معلمة وتظهر فجوة.\n**IEEE 519:** الحدود تنطبق عند نقطة الربط المشتركة (مدخل الشبكة {a}): THD للجهد {v} % لقضيب بجهد 1 كيلوفولت أو أقل؛ وتشوه التيار (TDD) {i} % عندما تكون نسبة قصر الدائرة أقل من 20. مرسومة مرجعا، وحد الموقع يؤكد لاحقا.\n**التيار:** تعرض هذه الصفحة THD للتيار كما تحفظه العدادات. يضع IEEE 519 حده على TDD، مقيسا إلى أقصى تيار طلب في الموقع؛ سيعرض EKO قيمة TDD عندما يعطي الموقع ذلك التيار.',
+    'dc.pq.hV': 'THD للجهد، 24 ساعة',
+    'dc.pq.hC': 'THD للتيار، 24 ساعة',
+    'dc.pq.hMax': 'الأعلى',
+    'dc.pq.hAt': '{v} % عند {t}',
+    'dc.pq.refV': 'مرجع IEEE 519 {v} %، وحد الموقع يؤكد لاحقا',
+    'dc.pq.refI': 'مرجع TDD في IEEE 519 {v} % عند نقطة الربط المشتركة، وحد الموقع يؤكد لاحقا',
+    'dc.pq.refVL': 'مرجع {v} %',
+    'dc.pq.refIL': 'مرجع TDD {v} %',
+    'dc.pq.noPcc': 'IEEE 519 ينطبق عند {a}',
+    'dc.pq.ms': '{v} م ث',
+    'dc.pq.s': '{v} ث',
+    'dc.pq.mins': '{m} د {s} ث',
+    'dc.pq.min': '{m} د',
     'dc.ov.summary': 'حالة الموقع',
     'dc.ov.panel': 'القاعات والإنذارات',
     'dc.none': 'غير مهيأ',
@@ -426,7 +702,8 @@
     modules.splice(modules.findIndex(m => m.id === 'overview') + 1, 0,
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
-        subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' } ] });
+        subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
+          { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' } ] });
   }
 
   /* Thermal sits over the model, as the Overview does: the chooser on the start side, the halls on the end side */
@@ -450,13 +727,24 @@
     dcZoom: el => { const z = window.EKO.state.dcZoom || 1, v = el.dataset.v;
       window.EKO.set({ dcZoom: v === 'in' ? Math.min(3, z * 1.25) : v === 'out' ? Math.max(0.5, z / 1.25) : 1 }); },
     dcEvLadder: () => window.EKO.set({ dcEvShut: !window.EKO.state.dcEvShut }),
-    dcEvShowed: () => window.EKO.set({ dcEvShowed: !window.EKO.state.dcEvShowed })
+    dcEvShowed: () => window.EKO.set({ dcEvShowed: !window.EKO.state.dcEvShowed }),
+    /* Power quality: a row's events open and close, a dot's card is pinned, and the two pages open each other */
+    dcPqOpen: el => { const v = el.dataset.v || null, E = window.EKO; E.set({ dcPqOpen: E.state.dcPqOpen === v ? null : v });
+      setTimeout(() => { const b = document.querySelector(`.dcPqGb[data-v="${v}"]`); if(b) b.focus(); }, 40); },
+    dcPqDot: el => { const E = window.EKO, id = el.dataset.dot;
+      if(E.state.dcPqPin === id){ pqUnpin(); return; }
+      pqUnpin(); E.state.dcPqPin = id; el.setAttribute('aria-pressed', 'true'); pqShow(el, true); },
+    dcPqWave: () => {},
+    dcPqWhat: () => { const E = window.EKO; E.state.dcPcTab = 'events'; E.state.dcEvShut = false; E.go('dc-power', 'datacentre', 'power'); },
+    dcPqSee: el => { const E = window.EKO; E.state.dcPqPin = null; E.state.dcPqOpen = null; E.state.dcPqFlash = el.dataset.v || null; E.go('dc-pq', 'datacentre', 'pq'); }
   });
   /* they leave with this dashboard: the next project may be on another template */
   if(window.EKO_DASHBOARD_LIFETIME) window.EKO_DASHBOARD_LIFETIME.addEventListener('abort', () => { delete window.EKO_PLUGIN_ACTS; }, { once: true });
 
   L['dc-power'] = { schemaVersion: 1, pageId: 'dc-power', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcPower', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-pq'] = { schemaVersion: 1, pageId: 'dc-pq', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcPq', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
 
   /* the Overview keeps the page id every other part of the dashboard opens; only what it shows is the module's */
   L['marsa-overview'] = { schemaVersion: 1, pageId: 'marsa-overview', archetype: 'categoryLanding', site: 'marsa', askChips: [],
@@ -1044,19 +1332,28 @@
 
   /* ----------------------------------------------------------- power events */
   /* the last 24 hours' events from the device logs, the latest first; its ladder, step by step, with each source */
+  /* the logs count back from the present ten minutes, the grid the meters keep their 10 minute values on, so an event
+     always falls in the same ten minutes of the Power quality page's harmonics */
+  const tenNow = E => Math.floor(E.nowMs() / 600000) * 600000;
+  /* an event's first step */
+  const evBase = (E, ev) => tenNow(E) - ev.agoMin * 60000 + (ev.sec || 0) * 1000;
+  /* a page of this module the project has switched off is not linked to */
+  const subOn = id => { const m = L.nav.modules.find(x => x.id === 'datacentre'), s = m && (m.subs || []).find(x => x.id === id); return !!s && !s.locked; };
   function powerEvents(E){
-    const dc = E.data.dataCentre, evs = dc.power.events || [], now = E.nowMs();
+    const dc = E.data.dataCentre, evs = dc.power.events || [];
     const head = `<div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}</div>
       <p class="dcMeta">${esc(!evs.length ? E.t('dc.ev.none') : evs.length === 1 ? E.t('dc.ev.n1') : t(E, 'dc.ev.n', { n: evs.length }))}</p>`;
     if(!evs.length) return `<div class="alcard dcCard dcEv">${head}</div>`;
-    const ev = evs[0], base = Math.floor(now / 60000) * 60000 - ev.agoMin * 60000 + (ev.sec || 0) * 1000;
+    const ev = evs[0], base = evBase(E, ev);
     const at = s => base + s.at * 1000, fin = s => at(s) + s.fin * 1000, eko = s => Math.floor(fin(s) / 60000) * 60000 + 60000;
     const step = key => ev.steps.find(s => s.key === key) || ev.steps[0];
     const lost = step('lost'), back = step('utilBack'), tf = step('transfer'), rt = step('retransfer');
     const gap = back.at - lost.at, open = !E.state.dcEvShut, showed = !!E.state.dcEvShowed;
     const row = t(E, 'dc.ev.row', { a: ev.asset, d: t(E, 'dc.ev.dur', { m: Math.floor(gap / 60), s: gap % 60 }), f: hhmm(at(tf)), to: hhmm(at(rt)) });
-    const evRow = `<button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>`;
+    const pqRow = dc.pq && subOn('pq') ? pqRowOf(E, at(lost)) : null;
+    const see = pqRow ? `<button type="button" class="btnG btnSm dcEvSee" data-act="dcPqSee" data-v="${esc(pqRow.id)}" data-tip="${esc(t(E, 'dc.ev.seePqTip', { t: hhmm(at(lost)) }))}">${esc(E.t('dc.ev.seePq'))}</button>` : '';
+    const evRow = `<div class="dcEvLine"><button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${see}</div>`;
     if(!open) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
     let body = '';
     ev.steps.forEach((s, i) => {
@@ -1104,5 +1401,324 @@
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
     return `<div class="pwarea dcPower" data-pg="dc-power">${powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
+  };
+
+  /* ---------------------------------------------------------- power quality */
+  /* What the EPMS power quality meters keep: their event list and their 10 minute THD values, the last 24 h counted back from
+     the present ten minutes (as the Power events ladder does). EKO groups and explains them, and places each event
+     against the ITIC curve; the waveforms stay in the power monitoring system. Read only: no protection, no switching. */
+  const NBSP = ' ', DAY_MS = 86400000;
+  /* a time or a code inside Arabic text keeps its own order */
+  const iso = (E, s) => E.lang === 'ar' ? '⁦' + s + '⁩' : s;
+  const pqOf = E => (E.data.dataCentre || {}).pq || null;
+  const pqNow = tenNow;
+  const pct = v => v + NBSP + '%';
+  const nb = s => String(s).split(' ').join(NBSP);
+  /* counts in Arabic: one, two, three to ten, eleven and more take their own forms */
+  const count = (E, key, n) => { const r = n % 100;
+    return fill(E.t('dc.pq.n.' + key + '.' + (n === 1 ? '1' : n === 2 ? '2' : r >= 3 && r <= 10 ? 'n' : 'm')), { n }); };
+
+  /* the ITIC (CBEMA) curve, 2000 revision, duration in seconds and voltage in percent of nominal. Upper line: 500 % up to
+     1/6000 s, falling (straight on the log axis) to 200 % at 1 ms, then 140 % to 3 ms, 120 % to 0.5 s and 110 % after.
+     Lower line: 0 % up to 20 ms, then 70 % to 0.5 s, 80 % to 10 s and 90 % after. */
+  const T500 = 1 / 6000;
+  const iticHi = d => d <= T500 ? 500 : d <= 1e-3 ? 500 - 300 * Math.log10(d / T500) / Math.log10(1e-3 / T500) : d <= 3e-3 ? 140 : d <= 0.5 ? 120 : 110;
+  const iticLo = d => d <= 0.02 ? 0 : d <= 0.5 ? 70 : d <= 10 ? 80 : 90;
+  const isOut = e => e.type === 'swell' || e.type === 'tra' ? e.mag > iticHi(e.durS) : e.mag < iticLo(e.durS);
+  /* the IEEE 1159 category by length (half a cycle to 30 cycles is instantaneous); over 1 min a sag or swell is a long variation */
+  const pqClass = (e, hz) => { const d = e.durS;
+    if(e.type === 'tra') return 'imp';
+    if(e.type === 'int') return d <= 3 ? 'mom' : d <= 60 ? 'temp' : 'sus';
+    return d <= 30 / hz ? 'inst' : d <= 3 ? 'mom' : d <= 60 ? 'temp' : e.type === 'sag' ? 'uv' : 'ov'; };
+  const typeWord = (E, e) => t(E, 'dc.pq.typeCl', { t: E.t('dc.pq.ty.' + e.type), c: E.t('dc.pq.cl.' + pqClass(e, (pqOf(E).nominal || {}).hz || 50)) });
+
+  /* the feeds: the utility incomer first, then the transfer switches, then the UPS inputs */
+  const KIND_RANK = { incomer: 0, ats: 1, ups: 2 };
+  const pqFeed = (pq, id) => pq.feeds.find(f => f.id === id) || { id, kind: 'ups', en: id, ar: id };
+  const pqRank = (pq, id) => (KIND_RANK[pqFeed(pq, id).kind] || 0) * 10 + pq.feeds.findIndex(f => f.id === id);
+  /* every event of the last 24 h, with its time and its place against the envelope */
+  function pqEvents(E){ const pq = pqOf(E), A = pqNow(E);
+    return pq.events.filter(e => e.agoS >= 0 && e.agoS <= 86400).map(e => Object.assign({}, e, { t: Math.round(A - e.agoS * 1000), out: isOut(e) })); }
+  /* the table's rows, newest first: a disturbance (events on several feeds that start within 2 s, one per feed), noise (the
+     same small event repeated on one feed: same type, depth within 2 points, length within 20 ms, inside the envelope),
+     or a single event */
+  function pqRows(E, list){
+    const pq = pqOf(E), byTime = list.slice().sort((a, b) => a.t - b.t || pqRank(pq, a.feed) - pqRank(pq, b.feed)), used = new Set(), rows = [];
+    byTime.forEach(e => { if(used.has(e.id)) return;
+      const per = new Map();
+      byTime.forEach(x => { if(!used.has(x.id) && x.t >= e.t && x.t - e.t <= 2000 && !per.has(x.feed)) per.set(x.feed, x); });
+      if(per.size < 2) return;
+      const mem = [...per.values()].sort((a, b) => pqRank(pq, a.feed) - pqRank(pq, b.feed));
+      mem.forEach(x => used.add(x.id)); rows.push({ kind: 'dist', mem, head: mem[0] }); });
+    const rest = byTime.filter(e => !used.has(e.id));
+    rest.forEach(e => { if(used.has(e.id) || e.out) return;
+      const same = rest.filter(x => !used.has(x.id) && !x.out && x.feed === e.feed && x.type === e.type && Math.abs(x.mag - e.mag) <= 2 && Math.abs(x.durS - e.durS) <= 0.02 + 1e-9);
+      if(same.length < 2) return;
+      same.forEach(x => used.add(x.id)); rows.push({ kind: 'noise', mem: same, head: same[same.length - 1] }); });
+    rest.filter(e => !used.has(e.id)).forEach(e => rows.push({ kind: 'one', mem: [e], head: e }));
+    rows.forEach(r => { r.id = r.head.id; r.t = r.head.t; r.out = r.mem.some(x => x.out); });
+    return rows.sort((a, b) => b.t - a.t);
+  }
+  /* the row the meters kept for a moment (the Power events ladder opens it) */
+  const pqRowOf = (E, ms) => pqRows(E, pqEvents(E)).find(r => r.mem.some(x => Math.abs(x.t - ms) <= 2000)) || null;
+  /* the moment the latest power event began, from the device logs */
+  const lostAt = E => { const ev = ((E.data.dataCentre.power || {}).events || [])[0]; if(!ev) return null;
+    const s = ev.steps.find(x => x.key === 'lost') || ev.steps[0]; return evBase(E, ev) + s.at * 1000; };
+  /* a feed's 10 minute values, oldest first; a value is flagged when an event of the feed fell in its ten minutes */
+  function pqSeries(E, list, fid, k){
+    const pq = pqOf(E), step = pq.thd.stepS * 1000, end = Math.floor(pqNow(E) / step) * step, vals = (pq.thd[k] || {})[fid] || [], mine = list.filter(e => e.feed === fid);
+    return vals.map((v, i) => { const te = end - (vals.length - 1 - i) * step, ts = te - step;
+      return { ts, te, v, flag: mine.some(e => e.t < te && e.t + e.durS * 1000 > ts) }; });
+  }
+  const pqMax = sr => sr.reduce((m, p) => p.v != null && !p.flag && (!m || p.v > m.v) ? p : m, null);
+  /* the worst event: outside the envelope first, then the deepest and longest */
+  const pqSev = e => (e.out ? 1e6 : 0) + Math.abs(100 - e.mag) * Math.log10(e.durS * 1000 + 1);
+  function pqFeeds(E, list){ const pq = pqOf(E);
+    return pq.feeds.map(f => { const mine = list.filter(e => e.feed === f.id), by = {};
+      mine.forEach(e => { by[e.type] = (by[e.type] || 0) + 1; });
+      return { f, n: mine.length, by, worst: mine.slice().sort((a, b) => pqSev(b) - pqSev(a))[0] || null,
+        outs: mine.filter(e => e.out).sort((a, b) => a.t - b.t), vmax: pqMax(pqSeries(E, list, f.id, 'v')) }; });
+  }
+
+  /* times: "16:22" today, "6 Dec 16:22" the day before */
+  const dayLabel = (E, ms) => new Date(ms).toLocaleDateString(E.lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: E.lang === 'ar' ? 'long' : 'short' });
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  const tenth = ms => hhmmss(ms) + '.' + Math.floor(new Date(ms).getMilliseconds() / 100);
+  const pqWhen = (E, ms, A, sec) => { const tm = iso(E, sec === 2 ? tenth(ms) : sec ? hhmmss(ms) : hhmm(ms)); return sameDay(ms, A) ? tm : dayLabel(E, ms) + ' ' + tm; };
+  function pqDur(E, s){
+    if(s < 1) return t(E, 'dc.pq.ms', { v: Math.round(s * 1000) });
+    if(s < 60) return t(E, 'dc.pq.s', { v: s < 10 && s % 1 ? s.toFixed(1) : Math.round(s) });
+    const m = Math.floor(s / 60), r = Math.round(s - m * 60); return r ? t(E, 'dc.pq.mins', { m, s: r }) : t(E, 'dc.pq.min', { m });
+  }
+  const outName = (E, e, A) => pqWhen(E, e.t, A) + ' ' + (E.lang === 'ar' ? E.t('dc.pq.ty.' + e.type) : E.t('dc.pq.ty.' + e.type).toLowerCase());
+  const pqMag = (E, e) => t(E, e.type === 'swell' || e.type === 'tra' ? 'dc.pq.peak' : 'dc.pq.res', { v: e.mag });
+  const idTag = s => `<bdi class="dcPqId" dir="ltr">${esc(s)}</bdi>`;
+  /* outside the envelope is a finding: an outlined ring in the text colour, never an alarm colour */
+  const findMark = E => `<span class="dcPqFind" role="img" aria-label="${esc(E.t('dc.pq.outL'))}"></span>`;
+  const OK_MARK = '<i class="dcPqOk" aria-hidden="true"></i>';
+
+  /* the UPS ride through, from the UPS records of the latest power event (on battery, back on mains) around an event outside the
+     envelope on a UPS input; the meters are upstream of the UPS. With no record the line says so and claims nothing. */
+  function pqRide(E, rows){
+    const pq = pqOf(E), row = rows.find(r => r.out && r.mem.some(e => e.out && pqFeed(pq, e.feed).kind === 'ups'));
+    if(!row) return null;
+    const t0 = Math.min(...row.mem.map(e => e.t)), t1 = Math.max(...row.mem.map(e => e.t + e.durS * 1000));
+    const power = E.data.dataCentre.power || {}, ev = (power.events || [])[0], step = key => ev && ev.steps.find(s => s.key === key);
+    const ups = (power.nodes || []).filter(n => n.type === 'ups').map(n => n.id).sort();
+    const on = step('onBattery'), back = step('upsMains'), a = on && evBase(E, ev) + on.at * 1000, b = back && evBase(E, ev) + back.at * 1000;
+    if(!on || !back || !ups.length || a < t0 - 2000 || a > t1 + 60000) return { ok: false, t: hhmm(t0) };
+    const short = ups.every(u => u.startsWith('UPS-')) ? ups.map((u, i) => i ? u.slice(4) : u) : ups, ids = short.map(u => iso(E, u));
+    const list = ids.length === 1 ? ids[0] : ids.slice(0, -1).join(E.t('dc.pq.sep')) + E.t('dc.pq.and') + ids[ids.length - 1];
+    return { ok: true, u: list, a: hhmmss(a), b: hhmmss(b), t0, t1 };
+  }
+
+  function pqNews(E, rows, A){
+    const outs = rows.filter(r => r.out), names = outs.map(r => outName(E, r.head, A));
+    const text = !outs.length ? E.t('dc.pq.newsOk') : outs.length === 1 ? t(E, 'dc.pq.news1', { e: names[0], f: count(E, 'feed', outs[0].mem.length) })
+      : t(E, 'dc.pq.newsN', { c: count(E, 'ev', outs.length), e: names.join(E.t('dc.pq.sep')) });
+    return `<p class="dcPqNews" data-out="${outs.length}">${outs.length ? `<span class="dcPqFnd" data-tip="${esc(E.t('dc.pq.findTip'))}">${findMark(E)}${esc(E.t('dc.pq.find'))}</span>` : ''}<span class="dcPqNm" data-tip="${esc(text)}" data-tipif="trunc">${esc(text)}</span></p>`;
+  }
+
+  /* 1. the synopsis: per feed, its events by type, the worst, the voltage THD maximum and a plain verdict */
+  function pqSynopsis(E, feeds, A, rd){
+    const none = `<span class="dcPqMut">${esc(E.t('dc.pq.none'))}</span>`;
+    const counts = s => ['int', 'sag', 'swell', 'tra'].filter(k => s.by[k]).map(k => `<span class="dcPqCt" data-type="${k}">${esc(count(E, k, s.by[k]))}</span>`).join('');
+    const body = feeds.map(s => {
+      const verdict = !s.outs.length ? E.t('dc.pq.vOk') : t(E, 'dc.pq.vOut', { c: count(E, 'ev', s.outs.length), e: s.outs.map(e => outName(E, e, A)).join(E.t('dc.pq.sep')) });
+      const worst = s.worst ? `<span data-tip="${esc(t(E, 'dc.pq.worstTip', { t: typeWord(E, s.worst), d: pqDur(E, s.worst.durS), w: pqWhen(E, s.worst.t, A, true) }))}">${esc(E.t('dc.pq.ty.' + s.worst.type) + E.t('dc.pq.sep'))}${esc(nb(pqDur(E, s.worst.durS)))}</span>` : none;
+      const carried = rd && rd.ok && s.f.kind === 'ups' && s.outs.some(e => e.t >= rd.t0 - 2000 && e.t <= rd.t1);
+      return `<tr data-feed="${esc(s.f.id)}" data-out="${s.outs.length}"><th scope="row" data-tip="${esc(word(E, s.f))}">${idTag(s.f.id)}</th>
+        <td><div class="dcPqCts">${s.n ? counts(s) : none}</div></td><td class="dcPqWo">${worst}</td>
+        <td class="dcPqNum" data-c="vmax">${s.vmax ? esc(iso(E, pct(s.vmax.v.toFixed(1)))) : `<span class="dcPqMut">${esc(E.t('dc.pq.noVal'))}</span>`}</td>
+        <td class="dcPqVd" data-tip="${esc(verdict)}" data-tipif="trunc">${s.outs.length ? findMark(E) : OK_MARK}<span>${esc(verdict)}</span>${carried ? `<span class="dcPqVu">${esc(E.t('dc.pq.vUps'))}</span>` : ''}</td></tr>`;
+    }).join('');
+    const cols = ['feed', 'events', 'worst', 'vmax', 'verdict'].map(c => `<th scope="col"${c === 'vmax' ? ' class="dcPqNum"' : ''}>${esc(E.t('dc.pq.c.' + c))}</th>`).join('');
+    return `<section class="dcPqPan dcPqSyn"><h3 class="dcPqHd">${esc(E.t('dc.pq.syn'))}${info(E, [E.t('dc.pq.synI')], 'dc-pq-syn')}</h3>
+      <div class="dcPqScroll"><table class="dcPqT dcPqSt"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+  }
+
+  /* 2. the ITIC chart: log duration across, voltage up; each event a dot, or one dot for the feeds or repeats of a row that
+     share the depth and length (within 3 points and 15 %) */
+  const PQV = { w: 380, h: 240, l: 44, r: 8, t: 20, b: 36 }, PQ_X0 = -4, PQ_X1 = 3, PQ_YMIN = -12, PQ_YMAX = 200;
+  const pqX = d => PQV.l + (Math.log10(Math.min(Math.max(d, 1e-4), 1e3)) - PQ_X0) / (PQ_X1 - PQ_X0) * (PQV.w - PQV.l - PQV.r);
+  const pqY = v => PQV.t + (1 - (Math.min(v, PQ_YMAX) - PQ_YMIN) / (PQ_YMAX - PQ_YMIN)) * (PQV.h - PQV.t - PQV.b);
+  const pqPt = ([d, v]) => pqX(d).toFixed(1) + ' ' + pqY(v).toFixed(1);
+  const iticUpper = () => { const p = []; for(let k = 0; k <= 12; k++){ const d = Math.pow(10, -4 + k / 12); p.push([d, iticHi(d)]); }
+    return p.concat([[1e-3, 140], [3e-3, 140], [3e-3, 120], [0.5, 120], [0.5, 110], [1e3, 110]]); };
+  const ITIC_LOWER = [[1e-4, 0], [0.02, 0], [0.02, 70], [0.5, 70], [0.5, 80], [10, 80], [10, 90], [1e3, 90]];
+  function pqDots(rows){ const out = [];
+    rows.forEach(r => { const g = [];
+      r.mem.forEach(e => { const m = g.find(x => x.type === e.type && Math.abs(x.mag - e.mag) <= 3 && Math.abs(Math.log(x.durS / e.durS)) < 0.15);
+        if(m) m.mem.push(e); else g.push({ type: e.type, mag: e.mag, durS: e.durS, mem: [e], row: r }); });
+      g.forEach((x, i) => { x.id = r.id + '-' + i; x.out = x.mem.some(e => e.out); out.push(x); }); });
+    return out; }
+  function pqChart(E, rows){
+    const dots = pqDots(rows), up = iticUpper();
+    const xt = [[1e-4, 0.1, 'ms'], [1e-3, 1, 'ms'], [1e-2, 10, 'ms'], [0.1, 0.1, 's'], [1, 1, 's'], [10, 10, 's'], [100, 100, 's'], [1000, 1000, 's']];
+    const band = 'M' + up.map(pqPt).join(' L') + ' L' + ITIC_LOWER.slice().reverse().map(pqPt).join(' L') + ' Z';
+    const label = (x, y, anchor, key, cls) => `<text class="dcPqRg${cls || ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}">${esc(rtl(E, E.t(key)))}</text>`;
+    const right = PQV.w - PQV.r, floor = pqY(PQ_YMIN);
+    const svg = `<svg class="dcPqSvg" dir="ltr" viewBox="0 0 ${PQV.w} ${PQV.h}" role="img" aria-label="${esc(E.t('dc.pq.itic'))}">
+      ${[0, 50, 100, 150, 200].map(v => `<line class="dcPqGrid" x1="${PQV.l}" x2="${right}" y1="${pqY(v).toFixed(1)}" y2="${pqY(v).toFixed(1)}"/><text class="dcPqTk" x="${PQV.l - 6}" y="${(pqY(v) + 4).toFixed(1)}" text-anchor="end">${pct(v)}</text>`).join('')}
+      ${xt.map(([d, v, u]) => `<line class="dcPqGrid" x1="${pqX(d).toFixed(1)}" x2="${pqX(d).toFixed(1)}" y1="${PQV.t}" y2="${floor.toFixed(1)}"/><text class="dcPqTk" x="${pqX(d).toFixed(1)}" y="${PQV.h - PQV.b + 15}" text-anchor="middle">${esc(rtl(E, t(E, 'dc.pq.' + u, { v })))}</text>`).join('')}
+      <line class="dcPqGrid" x1="${PQV.l}" x2="${right}" y1="${floor.toFixed(1)}" y2="${floor.toFixed(1)}"/>
+      <path class="dcPqBand" d="${band}"/><path class="dcPqEnv" d="M${up.map(pqPt).join(' L')}"/><path class="dcPqEnv" d="M${ITIC_LOWER.map(pqPt).join(' L')}"/>
+      <line class="dcPqNom" x1="${PQV.l}" x2="${right}" y1="${pqY(100).toFixed(1)}" y2="${pqY(100).toFixed(1)}"/>
+      ${label(pqX(3), pqY(160), 'middle', 'dc.pq.rProh')}${label(pqX(1.3e-4), pqY(66), 'start', 'dc.pq.rNoInt1')}${label(pqX(1.3e-4), pqY(53), 'start', 'dc.pq.rNoInt2')}
+      ${label(pqX(2.2), pqY(40), 'middle', 'dc.pq.rNoDmg')}${label(pqX(1e-4) + 2, PQV.t - 5, 'start', 'dc.pq.to500', ' dcPqTo')}
+      <text class="dcPqAxT" x="${((PQV.l + right) / 2).toFixed(1)}" y="${PQV.h - 4}" text-anchor="middle">${esc(rtl(E, E.t('dc.pq.xAx')))}</text></svg>`;
+    const btns = dots.map(x => { const n = x.mem.length, e0 = x.mem[0];
+      const who = n < 2 ? e0.feed : x.row.kind === 'noise' ? e0.feed + ' ×' + n : count(E, 'feed', n);
+      return `<button type="button" class="dcPqDot" data-act="dcPqDot" data-dot="${esc(x.id)}" data-row="${esc(x.row.id)}" data-type="${x.type}" data-out="${x.out ? 1 : 0}"
+        style="left:${(pqX(x.durS) / PQV.w * 100).toFixed(2)}%;top:${(pqY(x.mag) / PQV.h * 100).toFixed(2)}%" aria-label="${esc([E.t('dc.pq.ty.' + x.type), who, hhmmss(e0.t)].join(E.t('dc.pq.sep')))}"
+        aria-pressed="${E.state.dcPqPin === x.id}"><i aria-hidden="true"></i>${n > 1 ? `<span class="dcPqN">×${n}</span>` : ''}</button>`; }).join('');
+    const legend = ['sag', 'swell', 'int', 'tra'].filter(k => dots.some(x => x.type === k)).map(k => `<span class="dcPqLg"><i class="dcPqSw" data-type="${k}" aria-hidden="true"></i>${esc(E.t('dc.pq.ty.' + k))}</span>`).join('')
+      + (dots.some(x => x.out) ? `<span class="dcPqLg">${findMark(E)}${esc(E.t('dc.pq.outL'))}</span>` : '');
+    const pq = pqOf(E), nom = pq.nominal || {};
+    return `<section class="dcPqPan dcPqChart"><h3 class="dcPqHd">${esc(E.t('dc.pq.itic'))}${info(E, [t(E, 'dc.pq.iticI', { v: nom.v, hz: nom.hz })], 'dc-pq-itic')}<span class="dcPqYl">${esc(E.t('dc.pq.yAx'))}</span></h3>
+      <div class="dcPqPlot">${svg}${btns}<div class="dcPqTip" role="tooltip" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" hidden></div></div><div class="dcPqLeg">${legend}</div></section>`;
+  }
+  /* the card of a dot, on hover, focus or press */
+  function pqCard(E, x){
+    const pq = pqOf(E), A = pqNow(E), e0 = x.mem[0], n = x.mem.length, rep = x.row.kind === 'noise', peak = x.type === 'swell' || x.type === 'tra';
+    const feeds = rep ? idTag(e0.feed) : n > 1 ? esc(count(E, 'feed', n)) + ' ' + x.mem.map(e => idTag(e.feed)).join(' ')
+      : idTag(e0.feed) + ` <span class="dcPqMut">${esc(word(E, pqFeed(pq, e0.feed)))}</span>`;
+    const when = rep ? t(E, 'dc.pq.k.rep', { c: count(E, 'time', n), f: pqWhen(E, x.mem[0].t, A, true), l: pqWhen(E, x.mem[n - 1].t, A, true) }) : pqWhen(E, e0.t, A, true);
+    const mag = peak ? Math.max(...x.mem.map(e => e.mag)) : Math.min(...x.mem.map(e => e.mag));
+    const durs = [...new Set(x.mem.map(e => pqDur(E, e.durS)))].join(E.t('dc.pq.sep'));
+    const line = (k, v) => `<span class="dcPqK">${esc(E.t('dc.pq.k.' + k))}</span><span>${v}</span>`;
+    return `<p class="dcPqTt">${x.out ? findMark(E) : `<i class="dcPqSw" data-type="${x.type}" aria-hidden="true"></i>`}${esc(typeWord(E, e0))}${e0.onset === 'uv' ? `<span class="dcPqMut"> ${esc(E.t('dc.pq.onsetUv'))}</span>` : ''}</p>
+      <div class="dcPqTg">${line('feed', feeds)}${line('time', esc(when))}${line('dur', esc(durs))}${line(peak ? 'peak' : 'res', esc(iso(E, pct(mag))))}${line('ph', esc(iso(E, e0.ph)))}${line('itic', esc(E.t(x.out ? 'dc.pq.outL' : 'dc.pq.inL')))}${line('src', esc(word(E, pq, 'source')))}</div>`;
+  }
+
+  /* 3. the events, newest first under their day; a row that grouped several feeds or repeats opens to its events */
+  function pqTable(E, rows, A){
+    const pq = pqOf(E), open = E.state.dcPqOpen, flash = E.state.dcPqFlash, lost = subOn('power') ? lostAt(E) : null;
+    const wave = full => `<button type="button" class="dcPqWv" data-act="dcPqWave" aria-disabled="true" data-tip="${esc(E.t('dc.pq.waveTip'))}" aria-label="${esc(E.t('dc.pq.waveL') + '. ' + E.t('dc.pq.waveTip'))}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 8h2l2-5 3 10 3-9 2 4h2"/></svg>${esc(E.t(full ? 'dc.pq.waveL' : 'dc.pq.wave'))}</button>`;
+    let lastDay = null;
+    const body = rows.map(r => {
+      const e = r.head, isOpen = open === r.id, day = new Date(e.t).toDateString();
+      const dayRow = day !== lastDay ? `<tr class="dcPqDay"><th colspan="8" scope="colgroup">${esc(sameDay(e.t, A) ? t(E, 'dc.pq.today', { d: dayLabel(E, e.t) }) : dayLabel(E, e.t))}</th></tr>` : '';
+      lastDay = day;
+      const grp = r.kind === 'dist' ? count(E, 'feed', r.mem.length - 1) : r.kind === 'noise' ? t(E, 'dc.pq.grpRep', { n: r.mem.length }) : null;
+      const grpCell = !grp ? `<span class="dcPqMut">${esc(E.t('dc.pq.none'))}</span>`
+        : `<button type="button" class="dcPqGb" data-act="dcPqOpen" data-v="${esc(r.id)}" aria-expanded="${isOpen}"${r.kind === 'dist' ? ` data-tip="${esc(r.mem.slice(1).map(x => x.feed).join(', '))}"` : ''} aria-label="${esc(t(E, isOpen ? 'dc.pq.grpClose' : 'dc.pq.grpOpen', { t: hhmm(e.t) }))}"><span class="dcPqCar" aria-hidden="true"></span>${esc(grp)}</button>`
+          + (r.kind === 'dist' ? `<span class="dcPqGl" data-tip="${esc(r.mem.slice(1).map(x => x.feed).join(', '))}">${r.mem.slice(1).map(x => idTag(x.feed)).join(' ')}</span>` : '');
+      const what = lost != null && r.mem.some(x => Math.abs(x.t - lost) <= 2000)
+        ? `<button type="button" class="btnG btnSm dcPqWh" data-act="dcPqWhat" data-tip="${esc(t(E, 'dc.pq.whTip', { t: hhmm(lost) }))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/></svg>${esc(E.t('dc.pq.wh'))}</button>` : '';
+      const main = `<tr class="dcPqEr${isOpen ? ' dcPqIsOpen' : ''}" data-row="${esc(r.id)}" data-kind="${r.kind}" data-out="${r.out ? 1 : 0}" data-n="${r.mem.length}"${flash === r.id ? ' data-flash="1"' : ''}>
+        <td class="dcPqTm">${esc(iso(E, hhmmss(e.t)))}</td><td>${idTag(e.feed)}</td>
+        <td><div class="dcPqTy"><i class="dcPqSw" data-type="${e.type}" aria-hidden="true"></i><span>${esc(typeWord(E, e))}${e.onset === 'uv' ? `<span class="dcPqMut dcPqOn">${esc(E.t('dc.pq.onsetUv'))}</span>` : ''}</span></div></td>
+        <td class="dcPqNum" data-c="dur">${esc(nb(pqDur(E, e.durS)))}</td><td class="dcPqNum">${esc(pqMag(E, e))}</td>
+        <td class="dcPqIt" data-c="itic">${r.out ? findMark(E) + esc(E.t('dc.pq.out')) : OK_MARK + esc(E.t('dc.pq.in'))}</td>
+        <td><div class="dcPqGrp">${grpCell}</div></td><td><div class="dcPqLk">${what}${wave(false)}</div></td></tr>`;
+      const head = ['e.feed', 'e.time', 'e.type', 'e.dur', 'e.mag', 'k.ph', 'e.itic', 'e.links'].map(k => `<th${k === 'e.dur' || k === 'e.mag' ? ' class="dcPqNum"' : ''}>${esc(E.t('dc.pq.' + k))}</th>`).join('');
+      const detail = !isOpen ? '' : `<tr class="dcPqDet"><td colspan="8"><table class="dcPqDt"><thead><tr>${head}</tr></thead><tbody>${r.mem.map(x =>
+        `<tr data-ev="${esc(x.id)}"><td>${idTag(x.feed)} <span class="dcPqMut">${esc(word(E, pqFeed(pq, x.feed)))}</span></td><td class="dcPqTm">${esc(pqWhen(E, x.t, A, 2))}</td><td>${esc(typeWord(E, x))}</td>
+          <td class="dcPqNum">${esc(nb(pqDur(E, x.durS)))}</td><td class="dcPqNum">${esc(pqMag(E, x))}</td><td>${esc(iso(E, x.ph))}</td><td>${esc(E.t(x.out ? 'dc.pq.out' : 'dc.pq.in'))}</td><td>${wave(true)}</td></tr>`).join('')}</tbody></table></td></tr>`;
+      return dayRow + main + detail;
+    }).join('');
+    const cols = ['time', 'feed', 'type', 'dur', 'mag', 'itic', 'grp', 'links'].map(k => `<th scope="col"${k === 'dur' || k === 'mag' ? ' class="dcPqNum"' : ''}>${esc(E.t('dc.pq.e.' + k))}</th>`).join('');
+    return `<section class="dcPqPan dcPqEv"><h3 class="dcPqHd">${esc(E.t('dc.pq.ev'))}${info(E, [t(E, 'dc.pq.evI', { hz: (pq.nominal || {}).hz || 50 })], 'dc-pq-ev')}</h3>
+      <div class="dcPqScroll"><table class="dcPqT dcPqEt"><colgroup>${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<col class="dcPqC${i}">`).join('')}</colgroup>
+      <thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+  }
+
+  /* 4. harmonics: per feed, the voltage and current THD over 24 h; the IEEE 519 reference applies at the point of common
+     coupling (the utility incomer), so it is drawn on that feed's row and the others say where it applies */
+  function pqSpark(sr, ref, label){
+    const W2 = 240, H2 = 34, vals = sr.filter(p => p.v != null).map(p => p.v), top = Math.max(ref || 0, ...vals) * 1.15 || 1, n = sr.length;
+    const x = i => (i / Math.max(1, n - 1) * (W2 - 2) + 1).toFixed(1), y = v => (H2 - 2 - v / top * (H2 - 6)).toFixed(1);
+    let d = '', pen = false;
+    sr.forEach((p, i) => { if(p.v == null || p.flag){ pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ' ' + y(p.v); pen = true; });
+    const rings = sr.map((p, i) => p.v != null && p.flag ? `<circle class="dcPqFl" cx="${x(i)}" cy="${y(p.v)}" r="1.6"/>` : '').join('');
+    return `<svg class="dcPqSp" viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none" aria-hidden="true">${ref != null ? `<line class="dcPqRef" x1="0" x2="${W2}" y1="${y(ref)}" y2="${y(ref)}"/>` : ''}<path class="dcPqLn" d="${d}"/>${rings}</svg>`
+      + (ref != null ? `<span class="dcPqRl" style="top:${(y(ref) / H2 * 100).toFixed(1)}%">${esc(label)}</span>` : '');
+  }
+  function pqHarm(E, list, A){
+    const pq = pqOf(E), rv = pq.refs.vThd, ri = pq.refs.iTdd, pcc = pq.feeds.find(f => f.kind === 'incomer'), noPcc = pcc ? t(E, 'dc.pq.noPcc', { a: pcc.id }) : '';
+    const at = p => p ? esc(t(E, 'dc.pq.hAt', { v: p.v.toFixed(1), t: pqWhen(E, p.ts, A) })) : '';
+    const body = pq.feeds.map(f => { const sv = pqSeries(E, list, f.id, 'v'), si = pqSeries(E, list, f.id, 'i'), on = f === pcc;
+      return `<tr data-feed="${esc(f.id)}"><th scope="row">${idTag(f.id)}<span class="dcPqMut dcPqFn">${esc(word(E, f))}</span></th>
+        <td class="dcPqSpc" data-tip="${esc(on ? t(E, 'dc.pq.refV', { v: rv }) : noPcc)}"><div class="dcPqSpw">${pqSpark(sv, on ? rv : null, t(E, 'dc.pq.refVL', { v: rv }))}</div></td><td class="dcPqNum" data-c="vmax">${at(pqMax(sv))}</td>
+        <td class="dcPqSpc" data-tip="${esc(on ? t(E, 'dc.pq.refI', { v: ri }) : noPcc)}"><div class="dcPqSpw">${pqSpark(si, on ? ri : null, t(E, 'dc.pq.refIL', { v: ri }))}</div></td><td class="dcPqNum" data-c="imax">${at(pqMax(si))}</td></tr>`; }).join('');
+    const step = pq.thd.stepS * 1000, from = Math.floor((A - DAY_MS) / step) * step;
+    /* the axis runs left to right as the trend does; each label reads in its own language */
+    const axis = `<span class="dcPqAxr">${[pqWhen(E, from, A), pqWhen(E, A - DAY_MS / 2, A), iso(E, hhmm(A))].map(s => `<span dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}">${esc(s)}</span>`).join('')}</span>`;
+    const cols = `<th scope="col">${esc(E.t('dc.pq.c.feed'))}</th><th scope="col">${esc(E.t('dc.pq.hV'))}${axis}</th><th scope="col" class="dcPqNum">${esc(E.t('dc.pq.hMax'))}</th>
+      <th scope="col">${esc(E.t('dc.pq.hC'))}${axis}</th><th scope="col" class="dcPqNum">${esc(E.t('dc.pq.hMax'))}</th>`;
+    return `<section class="dcPqPan dcPqHarm"><h3 class="dcPqHd">${esc(E.t('dc.pq.h'))}${info(E, [t(E, 'dc.pq.hI', { a: pcc ? pcc.id : '', v: rv, i: ri })], 'dc-pq-thd')}</h3>
+      <div class="dcPqScroll"><table class="dcPqT dcPqHt"><colgroup><col class="dcPqHc1"><col><col class="dcPqHc3"><col><col class="dcPqHc3"></colgroup><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+  }
+
+  /* the dot card and the row it belongs to, shown together */
+  function pqMark(row){
+    document.querySelectorAll('.dcPq [data-hl]').forEach(x => x.removeAttribute('data-hl'));
+    if(row) document.querySelectorAll('.dcPq [data-row]').forEach(x => { if(x.dataset.row === row) x.setAttribute('data-hl', '1'); });
+  }
+  function pqShow(btn, pin){
+    const E = window.EKO, plot = btn && btn.closest('.dcPqPlot'), card = plot && plot.querySelector('.dcPqTip');
+    if(!card || !E || !pqOf(E)) return;
+    const x = pqDots(pqRows(E, pqEvents(E))).find(d => d.id === btn.dataset.dot);
+    if(!x) return;
+    card.innerHTML = pqCard(E, x); card.hidden = false; card.dataset.pin = pin ? '1' : '';
+    const pr = plot.getBoundingClientRect(), br = btn.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+    const cx = br.left + br.width / 2 - pr.left, cy = br.top + br.height / 2 - pr.top;
+    let left = cx + 14; if(left + w > pr.width - 2) left = cx - 14 - w;
+    card.style.left = Math.max(2, Math.min(left, pr.width - w - 2)) + 'px';
+    card.style.top = Math.max(2, Math.min(cy - h / 2, pr.height - h - 2)) + 'px';
+    pqMark(btn.dataset.row);
+  }
+  function pqHide(force){
+    const card = document.querySelector('.dcPq .dcPqTip');
+    if(!card || card.hidden || (card.dataset.pin === '1' && !force)) return;
+    card.hidden = true; card.dataset.pin = ''; pqMark(null);
+  }
+  function pqUnpin(){ window.EKO.state.dcPqPin = null; pqHide(true); document.querySelectorAll('.dcPqDot[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  /* after a render: a pinned card comes back, and the row the Power events ladder opened is in view for a moment */
+  let pqFlashTimer = null;
+  function pqAfter(){
+    const E = window.EKO;
+    if(!E || !document.querySelector('.dcPq')) return;
+    if(E.state.dcPqPin){ const b = document.querySelector(`.dcPqDot[data-dot="${E.state.dcPqPin}"]`); if(b) pqShow(b, true); }
+    const f = E.state.dcPqFlash, tr = f && document.querySelector(`.dcPqEr[data-row="${f}"]`);
+    if(tr && !pqFlashTimer){
+      tr.scrollIntoView({ block: 'nearest' });
+      pqFlashTimer = setTimeout(() => { pqFlashTimer = null; if(E.state.dcPqFlash !== f) return; E.state.dcPqFlash = null;
+        const x = document.querySelector(`.dcPqEr[data-row="${f}"]`); if(x) x.removeAttribute('data-flash'); }, 2400);
+    }
+  }
+  /* hover and focus on the chart and the table; they leave with this dashboard */
+  if(window.document && window.document.addEventListener){
+    const opt = { capture: true, signal: window.EKO_DASHBOARD_LIFETIME || undefined };
+    const pinned = () => { const c = document.querySelector('.dcPq .dcPqTip'); return !!(c && c.dataset.pin === '1'); };
+    document.addEventListener('pointerover', ev => { const n = ev.target; if(!n || !n.closest) return;
+      const dot = n.closest('.dcPqDot'); if(dot){ if(!pinned()) pqShow(dot, false); return; }
+      const row = n.closest('.dcPqEr'); if(row && !pinned()) pqMark(row.dataset.row); }, opt);
+    document.addEventListener('pointerout', ev => { const n = ev.target; if(!n || !n.closest) return;
+      const dot = n.closest('.dcPqDot'), row = n.closest('.dcPqEr'), into = ev.relatedTarget;
+      if(dot && !(into && dot.contains(into))) pqHide(false);
+      else if(row && !(into && row.contains(into)) && !pinned()) pqMark(null); }, opt);
+    document.addEventListener('focusin', ev => { const dot = ev.target.closest && ev.target.closest('.dcPqDot'); if(dot && !pinned()) pqShow(dot, false); }, opt);
+    document.addEventListener('focusout', ev => { const dot = ev.target.closest && ev.target.closest('.dcPqDot'); if(dot) pqHide(false); }, opt);
+    document.addEventListener('pointerdown', ev => { const E = window.EKO;
+      if(!E || !E.state.dcPqPin || (ev.target.closest && ev.target.closest('.dcPqDot, .dcPqTip'))) return; pqUnpin(); }, opt);
+    document.addEventListener('keydown', ev => { const E = window.EKO;
+      if(ev.key !== 'Escape' || !E || ev.defaultPrevented || !document.querySelector('.dcPq') || document.querySelector('.ipop[aria-expanded="true"]')) return;
+      if(E.state.dcPqPin){ const id = E.state.dcPqPin; pqUnpin(); const b = document.querySelector(`.dcPqDot[data-dot="${id}"]`); if(b) b.focus(); return; }
+      if(E.state.dcPqOpen){ const id = E.state.dcPqOpen; E.set({ dcPqOpen: null }); setTimeout(() => { const b = document.querySelector(`.dcPqGb[data-v="${id}"]`); if(b) b.focus(); }, 60); } }, opt);
+  }
+
+  P.WIDGETS.dcPq = E => {
+    const pq = pqOf(E), title = `<span class="alcardt pgtitle">${esc(E.navName ? E.navName('datacentre', 'pq') : E.t('dc.nav.pq'))}</span>`;
+    if(!pq) return `<div class="pwarea dcPq" data-pg="dc-pq"><div class="pwheadrow dcPqTop">${title}</div><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
+    if(window.requestAnimationFrame) window.requestAnimationFrame(pqAfter);
+    const A = pqNow(E), list = pqEvents(E), rows = pqRows(E, list), rd = pqRide(E, rows);
+    const about = info(E, [E.t('dc.pq.i1'), E.t('dc.pq.i2'), t(E, 'dc.pq.i3', { f: count(E, 'feed', pq.feeds.length) }),
+      t(E, 'dc.pq.i4', { a: count(E, 'mev', list.length), b: count(E, 'row', rows.length) })], 'dc-pq');
+    const ride = !rd ? '' : `<p class="dcPqRide" data-ride="${rd.ok ? 1 : 0}">${esc(rd.ok ? t(E, 'dc.pq.ride', { u: rd.u, a: iso(E, rd.a), b: iso(E, rd.b) }) : t(E, 'dc.pq.rideNo', { t: iso(E, rd.t) }))}</p>`;
+    return `<div class="pwarea dcPq" data-pg="dc-pq">
+      <div class="pwheadrow dcPqTop">${title}${about}<span class="dcPqLast">${esc(E.t('dc.pq.last'))}</span>${pqNews(E, rows, A)}</div>
+      ${ride}<div class="dcPqMid">${pqSynopsis(E, pqFeeds(E, list), A, rd)}${pqChart(E, rows)}</div>${pqTable(E, rows, A)}${pqHarm(E, list, A)}</div>`;
   };
 })();

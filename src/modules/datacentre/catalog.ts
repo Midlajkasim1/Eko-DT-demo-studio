@@ -10,6 +10,7 @@ export const datacentreModule = {
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },
+    { id: 'pq', label: 'Power quality' },
     { id: 'thermal', label: 'Thermal' },
   ],
 } as const satisfies PluginModule

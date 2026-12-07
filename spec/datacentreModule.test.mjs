@@ -109,9 +109,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain and Thermal are Data Centre subpages that is on by default and can be switched off', () => {
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power', 'datacentre.thermal'])
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, ['datacentre.thermal'])
+test('Power chain, Power quality and Thermal are Data Centre subpages that are on by default and can be switched off', () => {
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power', 'datacentre.pq', 'datacentre.thermal'])
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, ['datacentre.pq', 'datacentre.thermal'])
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.pq': false } })).subpages, ['datacentre.power', 'datacentre.thermal'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -146,7 +147,8 @@ function overview(mode, lang = 'en') {
     const doc = window.EKO_LAYOUTS['dc-thermal'], at = { ...E, state }
     return ['summary', 'panel'].map(id => window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)).join('\n')
   }
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal }
+  const pqAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-pq'].widgets[0].type]({ ...E, state })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -256,8 +258,68 @@ test('Demo: Thermal lists the halls, the hot row and the racks of a row, and agr
   assert.match(thermal({ dcHall: 'H2W', dcRow: 'B' }), /data-band="stale"[^>]*data-asset="RK-DC-H2-B12"/)
 })
 
+const textOf = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+test('Demo: Power quality groups the meter events, places them on the ITIC curve and shows the harmonics', () => {
+  const { pqAt, powerAt, window } = overview('demo')
+  const pq = pqAt({})
+  assert.equal(window.EKO_LAYOUTS['dc-pq'].archetype, 'detailPage')
+  // the title line and the UPS ride through, from the UPS records of the power event
+  assert.match(textOf(pq), /Finding 1 event outside the ITIC envelope: \d\d:\d\d interruption, reached 8 feeds\./)
+  const ride = textOf(pq).match(/UPS-1A, 1B, 2A and 2B carried the IT load on battery from (\d\d):(\d\d):(\d\d) to (\d\d):(\d\d):(\d\d) \(UPS records\)/)
+  assert.ok(ride, 'ride through line')
+  const sec = (h, m, s) => (+h * 3600 + +m * 60 + +s)
+  assert.equal((sec(ride[4], ride[5], ride[6]) - sec(ride[1], ride[2], ride[3]) + 86400) % 86400, 30)
+  // the synopsis: one row a feed, the UPS inputs carried
+  assert.equal((pq.match(/<tr data-feed="[^"]+" data-out=/g) || []).length, 8)
+  assert.equal((pq.match(/UPS on battery, IT load carried/g) || []).length, 4)
+  assert.match(textOf(pq), /UTIL-01 1 interruption 1 sag Interruption, 2 min 26 s 2\.4 %/)
+  assert.match(textOf(pq), /ATS-M 1 interruption 6 sags/)
+  // the events: a disturbance on several feeds is one row, repeats on one feed are one row, the newest first
+  const rows = [...pq.matchAll(/class="dcPqEr[^"]*" data-row="([^"]+)" data-kind="(\w+)" data-out="(\d)" data-n="(\d+)"/g)].map(m => m.slice(1).join(':'))
+  assert.deepEqual(rows, ['pq-m5:noise:0:5', 'pq-d1:dist:1:8', 'pq-u1:one:0:1', 'pq-b1:dist:0:3', 'pq-s1:one:0:1', 'pq-a1:dist:0:8'])
+  assert.match(textOf(pq), /Interruption, sustained after an undervoltage 2 min 26 s 0 % residual Outside 7 feeds/)
+  assert.match(textOf(pq), /Repeated × 5/)
+  assert.equal((pq.match(/data-act="dcPqWhat"/g) || []).length, 1, 'What happened on the row of the power event only')
+  assert.equal((pq.match(/data-act="dcPqWave" aria-disabled="true"/g) || []).length, 6)
+  // the ITIC chart: one dot for the feeds or repeats with the same depth and length; outside is a finding ring
+  const dots = [...pq.matchAll(/data-dot="([^"]+)"[^>]*data-out="(\d)"/g)].map(m => m[1] + ':' + m[2])
+  assert.deepEqual(dots, ['pq-m5-0:0', 'pq-d1-0:1', 'pq-d1-1:1', 'pq-u1-0:0', 'pq-b1-0:0', 'pq-s1-0:0', 'pq-a1-0:0'])
+  assert.deepEqual([...pq.matchAll(/class="dcPqN">×(\d+)</g)].map(m => +m[1]), [5, 7, 3, 8])
+  // harmonics: the IEEE 519 references at the point of common coupling (UTIL-01) only
+  assert.equal((pq.match(/class="dcPqRl"/g) || []).length, 2)
+  assert.match(pq, /ref\. 8 %/)
+  assert.match(pq, /TDD ref\. 5 %/)
+  assert.equal((pq.match(/IEEE 519 applies at UTIL-01/g) || []).length, 14)
+  // a grouped row opens to its events
+  const open = pqAt({ dcPqOpen: 'pq-b1' })
+  assert.equal((open.match(/<tr data-ev=/g) || []).length, 3)
+  assert.match(open, /aria-expanded="true" data-tip="UPS-1B, UPS-2B" aria-label="Hide the events of/)
+  // the two pages open each other
+  assert.match(powerAt({ dcPcTab: 'events' }), /data-act="dcPqSee" data-v="pq-d1"[^>]*>See power quality</)
+  const entry = window.EKO_LAYOUTS.nav.modules.find(m => m.id === 'datacentre')
+  entry.subs.find(s => s.id === 'pq').locked = true
+  assert.doesNotMatch(powerAt({ dcPcTab: 'events' }), /See power quality/, 'no link to a page that is switched off')
+  entry.subs.find(s => s.id === 'power').locked = true
+  assert.doesNotMatch(pqAt({}), /dcPqWhat/)
+})
+
+test('Demo: Power quality in Arabic counts one, two and several with their own words', () => {
+  const pq = overview('demo', 'ar').pqAt({})
+  const text = textOf(pq).replace(/[⁦⁩]/g, '')
+  assert.match(text, /وصل إلى 8 مغذيات/)
+  assert.match(text, /انقطاع واحد/)
+  assert.match(text, /انخفاضان/)
+  assert.match(text, /6 انخفاضات/)
+  assert.match(text, /مغذيين/)
+  assert.match(pq, /IEEE 519 ينطبق عند UTIL-01/)
+  assert.doesNotMatch(text, /undefined|NaN|dc\.pq\./)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { data, summary, panel, power, thermal } = overview('live')
+  const { data, summary, panel, power, thermal, pqAt } = overview('live')
+  assert.match(pqAt({}), /Not configured/)
+  assert.doesNotMatch(pqAt({}), /UTIL|UPS-|ITIC/)
   assert.match(thermal({}), /Not configured/)
   assert.doesNotMatch(thermal({}), /Data Hall|RK-DC/)
   assert.match(power, /Not configured/)
