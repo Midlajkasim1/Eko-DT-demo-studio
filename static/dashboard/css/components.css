@@ -18417,3 +18417,11 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .br14loc.br14locl:hover{background:var(--b14rowHi);border-color:var(--ai-accent)}
 .dashboard-native-container .br14loc.br14locl svg{width:15px;height:15px;flex:none}
 @media (max-width:1023.98px){.dashboard-native-container .br14loc .br14locw{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dashboard-native-container .br14loc.br14locl{padding:4px 6px}}
+
+/* Live + Demo: the "Demo" / "Part demo" tag of a figure card (widgets.js sourceTag) */
+.dashboard-native-container [data-srctag]:not(.ewrrow) { position: relative; }
+.dashboard-native-container [data-srctag]:not(.ewrrow)::after {
+  content: attr(data-srctag); position: absolute; top: 0; inset-inline-end: 8px; transform: translateY(-50%);
+  padding: 0 5px; border: 1px dashed var(--bd1); border-radius: 4px; background: var(--s2);
+  color: var(--t3); font-size: 10px; line-height: 14px; pointer-events: none; z-index: 1;
+}

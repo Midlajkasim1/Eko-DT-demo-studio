@@ -89,8 +89,11 @@ export function dashboardKpiGroups(
   const profile = setup.adnoc ? 'adnoc'
     : setup.template === 'medical' ? (setup.mode === 'live' ? 'medicalLive' : 'medicalDemo')
     : 'standard'
+  // Live + Demo offers the cards of both Medical dashboards
+  const hybrid = profile === 'medicalDemo' && setup.mode === 'hybrid'
+  const matches = (list: readonly string[]) => list.includes(profile) || (hybrid && list.includes('medicalLive'))
   const available = ({ profiles, mode }: DashboardKpiAvailability) =>
-    (!mode || mode === (setup.mode === 'hybrid' ? 'demo' : setup.mode)) && (!profiles || profiles.includes(profile))
+    (!mode || mode === (setup.mode === 'hybrid' ? 'demo' : setup.mode)) && (!profiles || matches(profiles))
   const availableCard = (card: DashboardKpiAvailability & { optInLive?: boolean }) =>
     available(card) && (!card.optInLive || setup.mode === 'live' || profile === 'medicalDemo')
   const profileLabels = {
@@ -119,7 +122,8 @@ export function dashboardKpiGroups(
         .map(card => ({
           ...card,
           supported: available(group) && availableCard(card),
-          optIn: (card.optInLive === true && setup.mode === 'live') || card.optInProfiles?.includes(profile) === true,
+          optIn: (card.optInLive === true && setup.mode === 'live') ||
+            (card.optInProfiles !== undefined && matches(card.optInProfiles)),
           availability: requirement(card) ?? (card.optInLive && (!available(group) || !availableCard(card))
             ? 'Available in Medical Demo and Live projects with Energy Waste.' : card.availability),
         })),

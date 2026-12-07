@@ -81,11 +81,18 @@
       const site = D[want], row = (D.portfolio || []).find(p => p.key === 'marsa');
       const mockImages = site.viewer && site.viewer.scene && site.viewer.scene.images;
       site.viewer = D.marsa.viewer;
-      if(want === 'medical' && cfg.dashboard?.mode === 'live') {
-        site.energyLanding = D.marsa.energyLanding;   /* the live Energy cards filled by Data Mapping */
+      const dataMode = want === 'medical' ? cfg.dashboard?.mode : null;
+      if(dataMode === 'live' || dataMode === 'hybrid') {
+        if(dataMode === 'live') site.energyLanding = D.marsa.energyLanding;   /* the live Energy cards filled by Data Mapping */
+        else {   /* Live + Demo keeps the demo cards; data-map.js adds a live-only card when FIN sends its reading */
+          site.liveEnergyLanding = D.marsa.energyLanding;
+          site.gas ||= {};
+        }
         const optionalSummary = D.marsa.summary.filter(item => item.key === 'gas' || item.key === 'comfort');
         site.summary = site.summary.concat(optionalSummary.map(item => ({
           ...item, optIn: true, u: item.key === 'comfort' ? '%' : item.u,
+          /* the other site's trend is never this one's */
+          spark: null, sparkCompare: null, deltaEn: '', deltaAr: '',
         })));
       }
       useMockPlan(site, mockImages);   // fire, access and the other mock plans keep this drawing
@@ -790,7 +797,9 @@
   function demoChip(cls){
     const dm = (E.data.demo || {}).modules, m = E.state.module, sb = E.state.sub;
     const on = E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' && (dm === 'all' || (Array.isArray(dm) && (dm.includes(m) || (sb && dm.includes(m + '.' + sb)))));
-    const key = configuredDashboard()?.mode === 'hybrid' ? 'demoChipHybrid' : 'demoChip';
+    /* Live + Demo: a page with no live source at all is demo data, and says so */
+    const noLiveSource = ['esg', 'exec'].includes(m) || ['spaces.occ', 'energy.bench', 'energy.fcst'].includes(m + '.' + sb);
+    const key = configuredDashboard()?.mode === 'hybrid' && !noLiveSource ? 'demoChipHybrid' : 'demoChip';
     return on ? `<span class="demochip${cls ? ' ' + cls : ''}" data-tip="${esc(E.t(key + 'Tip'))}">${esc(E.t(key))}</span>` : '';
   }
   function topbar(){

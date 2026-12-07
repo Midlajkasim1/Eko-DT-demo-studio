@@ -297,8 +297,17 @@ window.EKO_C = (function(){
   /* Overview executive summary: KPI rows with domain hue wash + sparkline. */
   /* D135: a summary row's value is read from metrics.* (one data layer); unmeasured = the dash */
   const sumVal = (E, r) => { const m = (E.data.metrics || {})[r.metric]; return m == null ? '--' : fmt(m, r.d == null ? 1 : r.d); };
+  /* Live + Demo: a figure card says when its figures are demo (data-map.js liveCards; tag styled in components.css) */
+  const SOURCED = /^(overview\.(energy|facility|water|gas|iaq|comfort)|energy\.(performance|overnight|enDev|loadFactor|hvacShare)|waste\.(chiller|filter|pf|overnight|epr|imbalance|staging|fight|totalEnergy|totalCost)|pw(CurrentCons|Mtd|PrevMonth|Carbon|Peak))$/;
+  const sourceTag = id => {
+    const E = window.EKO;
+    if (window.INJECTED_PROJECT_CONFIG?.dashboard?.mode !== 'hybrid' || !E || !SOURCED.test(id)) return '';
+    const source = E.data.liveCards?.[id];
+    if (source === 'live' || (id === 'overview.water' && (E.data.summary || []).some(r => r.key === 'water' && r.notConfigured))) return '';
+    return ` data-srctag="${esc(E.t(source === 'mixed' ? 'srcPartDemo' : 'srcDemo'))}"`;
+  };
   const kpiAttrs = id => id ? ` data-dashboard-kpi="${esc(id)}"${
-    window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(id) ? ' hidden' : ''}` : '';
+    window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(id) ? ' hidden' : ''}${sourceTag(id)}` : '';
 
   function customizeKpis(html){
     const { kpiNames, kpiOrder } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
@@ -961,7 +970,7 @@ window.EKO_C = (function(){
     /* A15: the five tiles one by one, so the widget canvas can place each (powerParts); the page joins them as before */
     const heroTiles = simPower ? [
       hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : ''),
-      hero('pwMtd', E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : ''),
+      hero('pwMtd', E.t('pwMtd'), window.INJECTED_PROJECT_CONFIG?.dashboard?.mode === 'hybrid' && !E.data.liveCards?.pwMtd ? '' : E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : ''),
       hero('pwPrevMonth', E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap')),
       hero('pwCarbon', E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : '')),
       hero('pwPeak', E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus),
