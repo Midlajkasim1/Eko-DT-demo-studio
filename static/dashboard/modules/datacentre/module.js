@@ -9,7 +9,33 @@
 
   Object.assign(I.en, {
     'dc.mod': 'Data Centre',
-    'dc.home.empty': 'No Data Centre pages are available yet.',
+    'dc.nav.power': 'Power chain',
+    'dc.pc.normal': 'Normal · Redundancy state now: {s}',
+    'dc.pc.planned': 'Planned',
+    'dc.pc.title': 'Power chain',
+    'dc.pc.i': 'What feeds each hall now, from the utility and the generators through the transfer switches, the UPS systems and the PDUs. Press a unit to open it.',
+    'dc.pc.col.sources': 'Sources',
+    'dc.pc.col.transfer': 'Transfer',
+    'dc.pc.col.ups': 'UPS',
+    'dc.pc.col.pdu': 'PDU',
+    'dc.pc.col.halls': 'Halls',
+    'dc.pc.gens': 'Generators {r} of {n}',
+    'dc.pc.gensState': 'standing by, N+{s}',
+    'dc.pc.of': '{v} of {c} kW',
+    'dc.pc.in': 'feed {f} · {v} kW in',
+    'dc.pc.load': '{v} kW, {p}% · feed {f}',
+    'dc.pc.battery': 'battery {m} min',
+    'dc.pc.work': 'Planned · {wo}',
+    'dc.pc.board': 'Mechanical board',
+    'dc.pc.boardIn': 'utility and generator',
+    'dc.pc.boardKw': '{v} kW, not UPS backed',
+    'dc.pc.hallOne': '{v} kW · {f} feed only',
+    'dc.pc.leg.on': 'Solid: energised',
+    'dc.pc.leg.standby': 'Dashed: standby',
+    'dc.pc.leg.off': 'Grey: de energised',
+    'dc.pc.hallsT': 'Hall feeds',
+    'dc.pc.hallsAll': 'Every hall on feeds A and B',
+    'dc.pc.hallWin': '{hall} on {f} only, {a} to {b} ({wo})',
     'dc.ov.summary': 'Site status',
     'dc.ov.panel': 'Halls and alarms',
     'dc.none': 'Not configured',
@@ -72,7 +98,33 @@
   });
   Object.assign(I.ar, {
     'dc.mod': 'مركز البيانات',
-    'dc.home.empty': 'لا تتوفر صفحات لمركز البيانات بعد.',
+    'dc.nav.power': 'سلسلة الطاقة',
+    'dc.pc.normal': 'طبيعي · حالة التكرار الاحتياطي الآن: {s}',
+    'dc.pc.planned': 'مخطط',
+    'dc.pc.title': 'سلسلة الطاقة',
+    'dc.pc.i': 'ما يغذي كل قاعة الآن، من المرافق والمولدات عبر مفاتيح التحويل ووحدات UPS ووحدات توزيع الطاقة. اضغط وحدة لفتحها.',
+    'dc.pc.col.sources': 'المصادر',
+    'dc.pc.col.transfer': 'التحويل',
+    'dc.pc.col.ups': 'UPS',
+    'dc.pc.col.pdu': 'PDU',
+    'dc.pc.col.halls': 'القاعات',
+    'dc.pc.gens': 'المولدات {r} من {n}',
+    'dc.pc.gensState': 'في الاستعداد، N+{s}',
+    'dc.pc.of': '{v} من {c} ك.و',
+    'dc.pc.in': 'التغذية {f} · {v} ك.و داخلة',
+    'dc.pc.load': '{v} ك.و، {p}% · التغذية {f}',
+    'dc.pc.battery': 'البطارية {m} دقيقة',
+    'dc.pc.work': 'مخطط · {wo}',
+    'dc.pc.board': 'لوحة الميكانيكا',
+    'dc.pc.boardIn': 'المرافق والمولد',
+    'dc.pc.boardKw': '{v} ك.و، دون دعم UPS',
+    'dc.pc.hallOne': '{v} ك.و · التغذية {f} فقط',
+    'dc.pc.leg.on': 'متصل: موصول بالطاقة',
+    'dc.pc.leg.standby': 'متقطع: في الاستعداد',
+    'dc.pc.leg.off': 'رمادي: مفصول عن الطاقة',
+    'dc.pc.hallsT': 'تغذيات القاعات',
+    'dc.pc.hallsAll': 'كل القاعات على التغذيتين A وB',
+    'dc.pc.hallWin': '{hall} على {f} فقط، من {a} إلى {b} ({wo})',
     'dc.ov.summary': 'حالة الموقع',
     'dc.ov.panel': 'القاعات والإنذارات',
     'dc.none': 'غير مهيأ',
@@ -136,11 +188,13 @@
   const modules = L.nav.modules;
   if(!modules.some(m => m.id === 'datacentre')){
     modules.splice(modules.findIndex(m => m.id === 'overview') + 1, 0,
-      { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'dc-home', addon: true });
+      /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
+      { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
+        subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' } ] });
   }
 
-  L['dc-home'] = { schemaVersion: 1, pageId: 'dc-home', archetype: 'detailPage', site: 'marsa', askChips: [],
-    widgets: [ { id: 'page', type: 'dcHome', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-power'] = { schemaVersion: 1, pageId: 'dc-power', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcPower', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
 
   /* the Overview keeps the page id every other part of the dashboard opens; only what it shows is the module's */
   L['marsa-overview'] = { schemaVersion: 1, pageId: 'marsa-overview', archetype: 'categoryLanding', site: 'marsa', askChips: [],
@@ -342,8 +396,120 @@
   P.WIDGETS.dcPanel = E => C().modShell(E, E.t('dc.ov.panel'), '', C().mkEye ? C().mkEye(E) : '',
     notNormal(E) + halls(E) + siteAlarms(E), 'alarms', true);
 
-  /* ------------------------------------------------------- Data Centre page */
-  P.WIDGETS.dcHome = E => `<div class="pwarea" data-pg="dc-home">
-      <div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre'))}</span></div>
-      <p class="alempty">${esc(E.t('dc.home.empty'))}</p></div>`;
+  /* ------------------------------------------------------------ power chain */
+  const nowText = (E, group) => {
+    const since = group.sinceAgo != null ? clock(E, E.nowMs() - group.sinceAgo * 60000) : '';
+    return fill(word(E, group, 'now') || word(E, group), { t: since });
+  };
+  /* the halls tile: a hall on one feed, with its planned window when there is one */
+  function hallFeeds(E){
+    const dc = E.data.dataCentre, now = E.nowMs();
+    const single = dc.halls.filter(h => h.feeds.length < 2);
+    if(!single.length) return E.t('dc.pc.hallsAll');
+    return single.map(h => {
+      const w = (dc.work || []).find(x => x.hall === h.id);
+      return w ? t(E, 'dc.pc.hallWin', { hall: word(E, h), f: h.feeds, a: clock(E, now - w.startedAgo * 60000), b: clock(E, now + w.endsIn * 60000), wo: w.wo })
+        : t(E, 'dc.red.single', { hall: word(E, h), feed: h.feeds });
+    }).join(', ');
+  }
+
+  /* the banner, worst first: every active alarm on a unit of the chain; on a unit of a redundancy group (a chiller) only
+     an alarm that takes it out of service (tripped, stopped, degraded), or one that does not say; then the open work windows */
+  const OUT = ['tripped', 'stopped', 'degraded'];
+  function powerBanner(E){
+    const dc = E.data.dataCentre;
+    const chain = new Set(dc.power.nodes.map(n => n.id).concat(dc.power.gens.units.map(u => u.id)));
+    const groups = new Set([].concat(...dc.redundancy.map(g => g.assets)));
+    const alarms = active(E).filter(a => chain.has(a.asset) || (groups.has(a.asset) && (!a.kind || OUT.includes(a.kind)))).sort(worstFirst);
+    const items = alarms.map(a => `<button type="button" class="dcBanItem" ${openAsset(a.asset)}>${priority(a)}<span dir="ltr">${esc(a.asset)}</span> <span>${esc((E.lang === 'ar' ? a.shortAr || a.plainAr : a.shortEn || a.plainEn) || '')}</span></button>`)
+      .concat((dc.work || []).map(w => `<button type="button" class="dcBanItem" ${openAsset(w.asset)}><span class="dcPlanned">${esc(E.t('dc.pc.planned'))}</span><span dir="ltr">${esc(w.asset)} ${esc(w.wo)}</span></button>`));
+    if(!items.length){
+      const state = dc.redundancy.map(g => E.t('dc.red.' + g.id) + ' ' + nowText(E, g)).concat(E.t('dc.pc.hallsT') + ' ' + hallFeeds(E)).join('; ');
+      return `<div class="dcBanner" data-sev="ok">${esc(t(E, 'dc.pc.normal', { s: state }))}</div>`;
+    }
+    return `<div class="dcBanner" data-sev="${alarms.length ? esc(alarms[0].sev) : 'planned'}">${items.join('')}</div>`;
+  }
+
+  /* one tile per redundancy group: neutral with its words; coloured, and opening the record, while an alarm stands on it */
+  function powerTiles(E){
+    const dc = E.data.dataCentre;
+    const tile = (id, text, note, alarm) => `<div class="dcTile"${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}>
+      <div class="dcH"><span>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}</div>
+      ${alarm ? `<button type="button" class="dcTileV" ${openAsset(alarm.asset)}>${esc(text)}</button>` : `<p class="dcTileV">${esc(text)}</p>`}</div>`;
+    return `<div class="dcTiles">${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset)))))
+      .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null)}</div>`;
+  }
+
+  /* the drawing: five columns left to right in both languages (a power flow drawing), in one SVG */
+  const COLS = ['sources', 'transfer', 'ups', 'pdu', 'halls'];
+  const W = 1040, TOP = 34, NODE_W = 184, LINE = 15, GAP = (W - NODE_W) / (COLS.length - 1);
+  function nodeLines(E, n){
+    const dc = E.data.dataCentre, work = (dc.work || []).find(w => w.asset === n.id);
+    if(n.kind === 'gens'){
+      const g = dc.power.gens;
+      return [t(E, 'dc.pc.gens', { r: g.ready, n: g.total }), t(E, 'dc.pc.gensState', { s: g.spare })];
+    }
+    if(n.kind === 'hall'){
+      const h = dc.halls.find(x => x.id === n.hall);
+      return [word(E, h), h.feeds.length < 2 ? t(E, 'dc.pc.hallOne', { v: num(h.itKw), f: h.feeds }) : t(E, 'dc.pc.of', { v: num(h.itKw), c: num(h.capKw) })];
+    }
+    if(n.kind === 'board') return [E.t('dc.pc.board'), n.id + ': ' + E.t('dc.pc.boardIn'), t(E, 'dc.pc.boardKw', { v: num(n.kw) })];
+    if(work) return [n.id, t(E, 'dc.pc.work', { wo: work.wo })];
+    const lines = [n.id];
+    if(n.capKw) lines.push(t(E, 'dc.pc.of', { v: num(n.kw), c: num(n.capKw) }));
+    else if(n.kwIn != null) lines.push(t(E, 'dc.pc.in', { f: n.feed, v: num(n.kwIn) }));
+    else if(n.kw != null) lines.push(t(E, 'dc.pc.load', { v: num(n.kw), p: n.pct, f: n.feed }));
+    if(n.batteryMin != null) lines.push(t(E, 'dc.pc.battery', { m: n.batteryMin }));
+    return lines;
+  }
+  function powerDrawing(E){
+    const dc = E.data.dataCentre, P0 = dc.power;
+    const g = P0.gens, gensExtra = 2 * 22 + g.notes.length * 2 * LINE + 6;
+    const box = {}, height = [];
+    COLS.forEach((c, col) => {
+      const nodes = P0.nodes.filter(n => n.col === col);
+      const sizes = nodes.map(n => 12 + nodeLines(E, n).length * LINE + (n.kind === 'gens' ? gensExtra : 0));
+      height[col] = sizes.reduce((a, b) => a + b, 0) + (nodes.length - 1) * 14;
+      box[col] = { nodes, sizes };
+    });
+    const H = Math.max(560, ...height.map(h => h + 40)) + TOP;
+    const pos = {};
+    COLS.forEach((c, col) => {
+      const { nodes, sizes } = box[col], free = (H - TOP - height[col]) / (nodes.length + 1);
+      let y = TOP + free;
+      nodes.forEach((n, i) => { pos[n.id] = { x: col * GAP, y, h: sizes[i], n }; y += sizes[i] + 14 + free; });
+    });
+    const links = P0.links.map(([from, to, state]) => {
+      const a = pos[from], b = pos[to]; if(!a || !b) return '';
+      const x1 = a.x + NODE_W, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mx = (x1 + x2) / 2;
+      return `<path class="dcLink" data-state="${state || 'on'}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+    }).join('');
+    const nodes = Object.values(pos).map(({ x, y, h, n }) => {
+      const alarm = worst(active(E).filter(a => a.asset === n.id));
+      const work = (dc.work || []).find(w => w.asset === n.id);
+      const lines = nodeLines(E, n);
+      const text = lines.map((l, i) => `<text x="${x + 10}" y="${y + 20 + i * LINE}" class="${i === 0 ? 'dcNodeT' : 'dcNodeS'}"${i === 0 && !n.kind ? ' data-tag="1"' : ''}>${esc(l)}</text>`).join('');
+      let extra = '';
+      if(n.kind === 'gens'){
+        const top = y + 14 + lines.length * LINE;
+        extra = g.units.map((u, i) => `<rect class="dcGen" ${openAsset(u.id)} x="${x + 10 + (i % 6) * 24}" y="${top + Math.floor(i / 6) * 22}" width="18" height="16" rx="2"><title>${esc(u.id)}</title></rect>`).join('')
+          + g.notes.map((note, i) => `<text x="${x + 14}" y="${top + 58 + i * 2 * LINE}" class="dcNodeS" dir="ltr">• ${esc(note.asset)}</text><text x="${x + 22}" y="${top + 58 + LINE + i * 2 * LINE}" class="dcNodeS">${esc(word(E, note))}</text>`).join('');
+      }
+      const act = n.kind === 'gens' || n.kind === 'board' ? '' : n.kind === 'hall' ? '' : ` ${openAsset(n.id)}`;
+      const mark = alarm ? `<g transform="translate(${x + NODE_W - 10},${y - 6})"><circle r="9" class="dcNodeMark" data-sev="${esc(alarm.sev)}"/><text y="4" text-anchor="middle" class="dcNodeMarkT">!</text></g>` : '';
+      return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}>
+        <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${mark}</g>`;
+    }).join('');
+    const heads = COLS.map((c, col) => `<text x="${col * GAP}" y="14" class="dcColT">${esc(E.t('dc.pc.col.' + c).toLocaleUpperCase())}</text>`).join('');
+    return `<svg class="dcChain" dir="ltr" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="${esc(E.t('dc.pc.title'))}">${heads}${links}${nodes}</svg>
+      <div class="dcLegend"><span data-state="on">${esc(E.t('dc.pc.leg.on'))}</span><span data-state="standby">${esc(E.t('dc.pc.leg.standby'))}</span><span data-state="off">${esc(E.t('dc.pc.leg.off'))}</span></div>`;
+  }
+
+  P.WIDGETS.dcPower = E => {
+    const dc = E.data.dataCentre;
+    const head = `<div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'power'))}</span></div>`;
+    if(!dc || !dc.power) return `<div class="pwarea dcPower" data-pg="dc-power">${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
+    return `<div class="pwarea dcPower" data-pg="dc-power">${powerBanner(E)}${powerTiles(E)}
+      <div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.pc.title'))}</span>${info(E, [E.t('dc.pc.i')], 'dc-pc')}</div>${powerDrawing(E)}</div></div>`;
+  };
 })();

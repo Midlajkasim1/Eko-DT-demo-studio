@@ -7,4 +7,8 @@ export const datacentreModule = {
   availability: 'Listed only with the Data Centre template.',
   scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js'],
   demoData: true,
+  // Each also in module.js: its nav "subs" entry, page and words
+  subpages: [
+    { id: 'power', label: 'Power chain' },
+  ],
 } as const satisfies PluginModule

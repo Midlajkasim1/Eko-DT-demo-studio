@@ -22,8 +22,8 @@ interface DashboardModule {
 
 export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'overview', label: 'Overview', tier: 'core', subpages: [] },
-  ...PLUGIN_MODULES.map(({ id, label, availability }) =>
-    ({ id, label, availability, tier: 'add-on' as const, subpages: [] })),
+  ...PLUGIN_MODULES.map(({ id, label, availability, subpages }) =>
+    ({ id, label, availability, tier: 'add-on' as const, subpages })),
   { id: 'alarm-center', label: 'Alarm Center', tier: 'add-on',
     availability: 'One list of every alarm for the project. Off by default; not part of the Medical preset.', subpages: [] },
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,

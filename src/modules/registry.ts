@@ -18,6 +18,8 @@ export interface PluginModule {
   scripts: readonly string[]
   /** false: the module has no sample data yet, so its template offers Live only */
   demoData: boolean
+  /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
+  subpages: readonly { id: string; label: string }[]
 }
 
 export const PLUGIN_MODULES: readonly (PluginModule & { id: PluginModuleId })[] = MODULES

@@ -59,3 +59,54 @@
 .dashboard-native-container .dcAlTag{ font-family:'JetBrains Mono',monospace; white-space:nowrap }
 .dashboard-native-container .dcAlText{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .dashboard-native-container .dcMore{ width:100%; margin-block-start:6px }
+
+/* Power chain */
+.dashboard-native-container .dcPower{ display:flex; flex-direction:column; gap:12px }
+.dashboard-native-container .dcBanner{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 22px; padding:10px 14px; border:1px solid var(--bd2); border-radius:8px;
+  background:var(--s1); box-shadow:inset 3px 0 0 var(--dcBar, var(--t3)) }
+[dir="rtl"] .dashboard-native-container .dcBanner, .dashboard-native-container[dir="rtl"] .dcBanner{ box-shadow:inset -3px 0 0 var(--dcBar, var(--t3)) }
+.dashboard-native-container .dcBanner[data-sev="critical"]{ --dcBar:#ef4444 }
+.dashboard-native-container .dcBanner[data-sev="high"]{ --dcBar:#f97316 }
+.dashboard-native-container .dcBanner[data-sev="medium"]{ --dcBar:#eab308 }
+.dashboard-native-container .dcBanner[data-sev="ok"]{ --dcBar:#22a06b; color:var(--t2) }
+.dashboard-native-container .dcBanItem{ display:flex; align-items:center; gap:8px; padding:0; border:0; background:none; color:var(--t1); font:inherit; font-weight:500; cursor:pointer }
+.dashboard-native-container .dcBanItem .ekPriIc{ width:17px; height:17px }
+.dashboard-native-container .dcBanItem:hover span:last-child{ text-decoration:underline }
+
+.dashboard-native-container .dcTiles{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px }
+.dashboard-native-container .dcTile{ padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .dcTile[data-sev="critical"]{ border-color:color-mix(in srgb, #ef4444 50%, transparent) }
+.dashboard-native-container .dcTile[data-sev="high"]{ border-color:color-mix(in srgb, #f97316 50%, transparent) }
+.dashboard-native-container .dcTile[data-sev="medium"]{ border-color:color-mix(in srgb, #eab308 60%, transparent) }
+.dashboard-native-container .dcTileV{ margin:6px 0 0; padding:0; border:0; background:none; color:var(--t1); font:inherit; text-align:start }
+.dashboard-native-container button.dcTileV{ cursor:pointer; text-decoration:underline dotted }
+@media (max-width: 1100px){ .dashboard-native-container .dcTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+
+/* a power flow drawing reads left to right in both languages: every text starts at the left edge of its box */
+.dashboard-native-container .dcChain{ display:block; width:100%; min-width:900px; height:auto; margin-block-start:8px; overflow:visible; direction:ltr }
+.dashboard-native-container .dcPower > .dcCard{ overflow-x:auto }
+.dashboard-native-container .dcChain text{ direction:ltr; unicode-bidi:embed }
+.dashboard-native-container .dcColT{ fill:var(--t3); font-size:12px; letter-spacing:.06em }
+.dashboard-native-container .dcLink{ fill:none; stroke:var(--t2); stroke-width:1.4 }
+.dashboard-native-container .dcLink[data-state="standby"]{ stroke-dasharray:5 4; stroke:var(--t3) }
+.dashboard-native-container .dcLink[data-state="off"]{ stroke:var(--bd2); stroke-dasharray:2 3 }
+.dashboard-native-container .dcNode rect:first-child{ fill:var(--s1); stroke:var(--bd2); stroke-width:1.2 }
+.dashboard-native-container .dcNode[data-kind="unit"]{ cursor:pointer }
+.dashboard-native-container .dcNode[data-kind="unit"]:hover rect:first-child{ stroke:var(--t2) }
+.dashboard-native-container .dcNode[data-work="1"] rect:first-child{ stroke-dasharray:4 3; stroke:var(--t3) }
+.dashboard-native-container .dcNode[data-sev="critical"] rect:first-child{ stroke:#ef4444 }
+.dashboard-native-container .dcNode[data-sev="high"] rect:first-child{ stroke:#f97316 }
+.dashboard-native-container .dcNode[data-sev="medium"] rect:first-child{ stroke:#eab308 }
+.dashboard-native-container .dcNodeT{ fill:var(--t1); font-size:12.5px; font-weight:600 }
+.dashboard-native-container .dcNodeT[data-tag="1"]{ font-family:'JetBrains Mono',monospace; font-weight:500 }
+.dashboard-native-container .dcNodeS{ fill:var(--t2); font-size:11.5px }
+.dashboard-native-container .dcGen{ fill:var(--s1); stroke:var(--t3); cursor:pointer }
+.dashboard-native-container .dcGen:hover{ stroke:var(--t1) }
+.dashboard-native-container .dcNodeMark{ fill:#eab308 }
+.dashboard-native-container .dcNodeMark[data-sev="critical"]{ fill:#ef4444 }
+.dashboard-native-container .dcNodeMark[data-sev="high"]{ fill:#f97316 }
+.dashboard-native-container .dcNodeMarkT{ fill:#111; font-size:12px; font-weight:700 }
+.dashboard-native-container .dcLegend{ display:flex; gap:22px; margin-block-start:10px; color:var(--t3); font-size:11px }
+.dashboard-native-container .dcLegend span::before{ content:''; display:inline-block; width:22px; margin-inline-end:6px; vertical-align:middle; border-block-start:1.5px solid var(--t2) }
+.dashboard-native-container .dcLegend span[data-state="standby"]::before{ border-block-start-style:dashed }
+.dashboard-native-container .dcLegend span[data-state="off"]::before{ border-color:var(--bd2) }

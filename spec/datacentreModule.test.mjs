@@ -97,14 +97,22 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   assert.equal(ids[ids.indexOf('overview') + 1], 'datacentre')
   const entry = window.EKO_LAYOUTS.nav.modules.find(m => m.id === 'datacentre')
   assert.equal(entry.addon, true)
-  assert.equal(window.EKO_LAYOUTS[entry.pageId].pageId, entry.pageId)
+  assert.equal(entry.pageId, 'marsa-overview', 'the entry opens the Overview, as in the reference')
   assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
   assert.equal(window.EKO_I18N.en[entry.label], M.DASHBOARD_TEMPLATES.datacentre)
+  // every subpage Dashboard Setup lists has its menu item, page and name, and no other
+  const catalog = M.DASHBOARD_MODULES.find(m => m.id === 'datacentre').subpages
+  assert.deepEqual(JSON.parse(JSON.stringify(entry.subs.map(s => s.id))), catalog.map(s => s.id))
+  for (const sub of entry.subs) {
+    assert.equal(window.EKO_LAYOUTS[sub.pageId].pageId, sub.pageId)
+    assert.equal(window.EKO_I18N.en[sub.label], catalog.find(s => s.id === sub.id).label)
+  }
+})
 
-  const type = window.EKO_LAYOUTS[entry.pageId].widgets[0].type
-  const html = window.EKO_P.WIDGETS[type]({ navName: () => 'Data Centre', t: key => window.EKO_I18N.en[key] })
-  assert.match(html, /Data Centre/)
-  assert.match(html, /No Data Centre pages are available yet/)
+test('Power chain is a Data Centre subpage that is on by default and can be switched off', () => {
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power'])
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, [])
+  assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
 // The Overview, rendered with the dashboard's own helpers stubbed
@@ -132,7 +140,8 @@ function overview(mode, lang = 'en') {
   const E = { data, lang, nowMs: () => Date.now(), t: key => window.EKO_I18N[lang][key] ?? key }
   const layout = window.EKO_LAYOUTS['marsa-overview']
   const html = type => window.EKO_P.WIDGETS[layout.widgets.find(w => w.id === type).type](E)
-  return { window, data, layout, summary: html('summary'), panel: html('panel') }
+  const power = window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-power'].widgets[0].type]({ ...E, navName: () => 'Power chain' })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -156,8 +165,23 @@ test('Demo: the Overview shows the site status, the equipment not normal, the ha
   assert.doesNotMatch(panel, /Alarm Center,/, 'no button to a page that is switched off')
 })
 
+test('Demo: Power chain shows the banner, the four redundancy tiles and every unit of the chain', () => {
+  const { power, data } = overview('demo')
+  const banner = power.slice(power.indexOf('dcBanner'), power.indexOf('dcTiles'))
+  assert.match(banner, /data-sev="critical"/)
+  assert.deepEqual([...banner.matchAll(/data-asset="([^"]+)"/g)].map(m => m[1]), ['CH-DC-GF-03', 'UPS-2B', 'PDU-H1E-B'])
+  assert.match(power, /N\+1 since \d\d:\d\d \(CH-DC-GF-03 tripped\), was N\+2/)
+  assert.match(power, /Data Hall 1 East on A only, \d\d:\d\d to \d\d:\d\d \(WO-7299\)/)
+  for (const text of ['UTIL-01', '3,454 of 6,500 kW', 'Generators 12 of 12', 'feed A · 1,552 kW in', '805 kW, 37% · feed A', 'battery 25 min',
+    'Planned · WO-7299', '536 kW · A feed only', '748 of 1,000 kW']) assert.ok(power.includes(text), text)
+  // a unit in the drawing opens a record the asset panel knows
+  for (const [, id] of power.matchAll(/data-act="openAsset" data-asset="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { data, summary, panel } = overview('live')
+  const { data, summary, panel, power } = overview('live')
+  assert.match(power, /Not configured/)
+  assert.doesNotMatch(power, /UTIL|UPS-|Data Hall/)
   assert.equal(data.dataCentre, undefined)
   assert.match(summary, /Not configured/)
   assert.match(panel, /Not configured/)
