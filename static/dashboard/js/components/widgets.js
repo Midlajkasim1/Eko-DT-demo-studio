@@ -1271,7 +1271,7 @@ window.EKO_C = (function(){
       const chips = ['critical','high','medium'].filter(s => c[s]).map(s => `<span class="statchip" data-sev="${s}">${c[s]} ${esc(t('rib'+s[0].toUpperCase()+s.slice(1)))}</span>`).join('');
       if (chips) return `<span class="regsevs">${chips}</span>`;
       if (r.st === 'stale') return `<span class="statchip" data-sev="stale">${esc(t('chipStale',{h:r.staleH}))}</span>`;
-      if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(t('chipAlarm',{sev:t('ribHigh')}))}</span>`;
+      if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(t('dgv.alarm'))}</span>`;
       return `<span class="tCap">${esc(t('stNormal'))}</span>`;
     };
     const woCell = r => !r.wost ? `<span class="tCap">${esc(t('emptyDash'))}</span>`
