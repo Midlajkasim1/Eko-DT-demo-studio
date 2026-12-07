@@ -421,7 +421,7 @@
   async function start() {
     stop();
     const dashboard = (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
-    if (dashboard && (dashboard.mode !== 'live' || !dashboard.hasLiveSource)) return;
+    if (dashboard && (dashboard.mode === 'demo' || !dashboard.hasLiveSource)) return;
     const generation = state.generation;
     const config = await resolveConfig();
     if (generation !== state.generation) return;

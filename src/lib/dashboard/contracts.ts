@@ -110,7 +110,7 @@ export interface DashboardSnapshot {
     id: ProjectId
     name: LocalizedText
     revision: number
-    mode: 'demo' | 'live'
+    mode: 'demo' | 'live' | 'hybrid'
   }
   connection: 'unconfigured' | 'demo' | 'connecting' | 'connected' | 'unavailable'
   // Enabled routes only. Sidebar Alarm Center is identified by its module ID.

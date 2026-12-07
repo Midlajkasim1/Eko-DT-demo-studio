@@ -77,7 +77,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
   const savedSettings = useRef<object | undefined>(undefined)
   const currentProject = useProjectStore(s => s.currentProject)
   const dashboardSetup = currentProject?.apiSettings?.dashboard
-  const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode === 'live'
+  const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode !== 'demo'
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
   const templateId = useAppStore(s => s.templateId)
   const xrayColor = useAppStore(s => s.xrayColor)

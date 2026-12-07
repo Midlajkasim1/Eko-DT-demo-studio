@@ -130,7 +130,7 @@
           comfortPct: null, occupiedPct: null, occPeakEn: '', occPeakAr: '', ieq: null, ieqCapEn: '', ieqCapAr: '',
         });
       }
-      site.demo = Object.assign({}, site.demo, { modules: cfg.dashboard.mode === 'demo' ? 'all' : [] });
+      site.demo = Object.assign({}, site.demo, { modules: cfg.dashboard.mode === 'live' ? [] : 'all' });
     }
     const states = extended
       ? { esg: 'active', maintenance: 'active', security: 'active', 'systems.life': 'hidden', 'systems.security': 'hidden' }
@@ -551,8 +551,10 @@
   /* 3D engine: ONE config line in the site data picks the adapter; the shell
      only ever talks to the viewer-api surface. */
   const setupAtStart = configuredDashboard();
-  if((!setupAtStart || (setupAtStart.mode === 'demo' && setupAtStart.template === 'medical')) && window.EKO_SIM && window.EKO_SIM.boot) {
+  if((!setupAtStart || (setupAtStart.mode !== 'live' && setupAtStart.template === 'medical')) && window.EKO_SIM && window.EKO_SIM.boot) {
     window.EKO_SIM.boot(E);
+    /* Live + Demo: the demo alarms show until FIN's feed replaces them, not as "waiting for the feed" */
+    if(setupAtStart?.mode === 'hybrid') E.data.alarmFeedAt = E.nowMs();
   }
   if(E.data.entitlements && E.data.entitlements.modules) Object.assign(E.data.entitlements.modules, MODULE_STATES);   /* the module set wins over the engine */
   /* Extended module set, Demo off: ESG and Security & life safety still show the medical mocks.
@@ -788,7 +790,8 @@
   function demoChip(cls){
     const dm = (E.data.demo || {}).modules, m = E.state.module, sb = E.state.sub;
     const on = E.state.pageId !== 'portfolio' && E.state.pageId !== 'pfsite' && (dm === 'all' || (Array.isArray(dm) && (dm.includes(m) || (sb && dm.includes(m + '.' + sb)))));
-    return on ? `<span class="demochip${cls ? ' ' + cls : ''}" data-tip="${esc(E.t('demoChipTip'))}">${esc(E.t('demoChip'))}</span>` : '';
+    const key = configuredDashboard()?.mode === 'hybrid' ? 'demoChipHybrid' : 'demoChip';
+    return on ? `<span class="demochip${cls ? ' ' + cls : ''}" data-tip="${esc(E.t(key + 'Tip'))}">${esc(E.t(key))}</span>` : '';
   }
   function topbar(){
     const site = window.EKO_DATA.portfolio.find(p => p.key === 'marsa');

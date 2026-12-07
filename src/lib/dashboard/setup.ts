@@ -12,7 +12,13 @@ export const DASHBOARD_TEMPLATES = {
 } as const
 
 export type DashboardTemplate = keyof typeof DASHBOARD_TEMPLATES
-export type DashboardMode = 'live' | 'demo'
+/** hybrid = "Live + Demo" (Medical only): FIN readings where there are any, the sample data everywhere else */
+export type DashboardMode = 'live' | 'demo' | 'hybrid'
+
+/** Another template has no hybrid mode; a setup that carries it over (a template change, a preset) reads as Live. */
+export function dashboardDataMode(setup: Pick<DashboardSetup, 'template' | 'mode'>): DashboardMode {
+  return setup.mode === 'hybrid' && setup.template !== 'medical' ? 'live' : setup.mode
+}
 
 export const DASHBOARD_INPUTS = {
   energyTotal: { label: 'Energy total', mapping: 'finLivePoints', defaultKey: 'current_month' },
@@ -55,7 +61,7 @@ export function dashboardModuleAvailable(
   id: DashboardModuleId,
   setup: Pick<DashboardSetup, 'template' | 'mode'>,
 ): boolean {
-  return id !== 'exec' || (setup.template === 'medical' && setup.mode === 'demo')
+  return id !== 'exec' || (setup.template === 'medical' && setup.mode !== 'live')
 }
 
 export function enabledDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
@@ -84,7 +90,7 @@ export function dashboardKpiGroups(
     : setup.template === 'medical' ? (setup.mode === 'live' ? 'medicalLive' : 'medicalDemo')
     : 'standard'
   const available = ({ profiles, mode }: DashboardKpiAvailability) =>
-    (!mode || mode === setup.mode) && (!profiles || profiles.includes(profile))
+    (!mode || mode === (setup.mode === 'hybrid' ? 'demo' : setup.mode)) && (!profiles || profiles.includes(profile))
   const availableCard = (card: DashboardKpiAvailability & { optInLive?: boolean }) =>
     available(card) && (!card.optInLive || setup.mode === 'live' || profile === 'medicalDemo')
   const profileLabels = {
@@ -151,7 +157,7 @@ function validVisibility(choices: Record<string, boolean> | undefined, ids: Set<
 
 function supportedSetup(setup: DashboardSetup | undefined): setup is DashboardSetup {
   return setup?.version === 1 && Object.prototype.hasOwnProperty.call(DASHBOARD_TEMPLATES, setup.template) &&
-    (setup.mode === 'live' || setup.mode === 'demo')
+    (setup.mode === 'live' || setup.mode === 'demo' || setup.mode === 'hybrid')
 }
 
 export const DASHBOARD_NAME_LENGTH = 64
@@ -237,7 +243,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   }
   return {
     template: setup.template,
-    mode: setup.mode,
+    mode: dashboardDataMode(setup),
     modules,
     subpages,
     startModule,

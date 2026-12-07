@@ -1572,7 +1572,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               models={loadedModels.map(m => m.originalFileName).filter(Boolean)}
               storeys={heatStoreys}
               sample={adnocDashboard(settings) ? 'adnoc' : (dashboardSetup?.template ?? settings.dashboardSampleData)}
-              allowSampleReadings={!dashboardSetup || (dashboardSetup.mode === 'demo' && dashboardSetup.template !== 'neutral')}
+              allowSampleReadings={!dashboardSetup || (dashboardSetup.mode !== 'live' && dashboardSetup.template !== 'neutral')}
               onChange={next => update('heatmap', next)}
             />
           )}

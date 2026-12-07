@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import {
-  DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardKpiGroups, dashboardModuleAvailable, defaultDashboardSetup,
+  DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable, defaultDashboardSetup,
   orderedItems, resolveDashboardSetup,
-  type DashboardInputId, type DashboardSetup, type DashboardTemplate,
+  type DashboardInputId, type DashboardMode, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
@@ -174,7 +174,8 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
             const template = e.target.value as DashboardTemplate | ''
             if (template) {
               const base = current && setup ? setup : defaultDashboardSetup(template)
-              change({ ...base, template, mode: !current && settings.dashboardDemo === true ? 'demo' : base.mode })
+              const mode = !current && settings.dashboardDemo === true ? 'demo' : base.mode
+              change({ ...base, template, mode: dashboardDataMode({ template, mode }) })
             }
             else onChange(undefined)
           }}>
@@ -186,9 +187,10 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
           <div className="ds-setup-field">
             <label htmlFor="ds-dashboard-mode">Data mode</label>
             <select id="ds-dashboard-mode" value={setup.mode} onChange={e =>
-              change({ ...setup, mode: e.target.value === 'demo' ? 'demo' : 'live' })}>
+              change({ ...setup, mode: e.target.value as DashboardMode })}>
               <option value="live">Live</option>
               <option value="demo">Demo</option>
+              {setup.template === 'medical' && <option value="hybrid">Live + Demo</option>}
             </select>
           </div>
           <div className="ds-setup-field">
@@ -382,8 +384,10 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
           </div>
         </div>
       )}
-      {current?.mode === 'live' && !current.hasLiveSource &&
+      {current && current.mode !== 'demo' && !current.hasLiveSource &&
         <p className="ds-setup-note">Select a FIN project in FIN Config to show live readings.</p>}
+      {current?.mode === 'hybrid' &&
+        <p className="ds-setup-note">Live readings show where FIN provides them. Other areas show demo data.</p>}
     </div>
   )
 }

@@ -4622,6 +4622,8 @@ window.EKO_I18N.en = {
   "evac.privacy": "Bed IDs only. No patient names or medical details are shown or stored.",
   "demoChip": "Demo data",
   "demoChipTip": "The values in this module are demo data, not live readings.",
+  "demoChipHybrid": "Live + Demo",
+  "demoChipHybridTip": "Live readings where available. Other values are demo data.",
   "e3d.aria": "Model view",
   "e3d.3d": "3D",
   "e3d.plan": "Plan",

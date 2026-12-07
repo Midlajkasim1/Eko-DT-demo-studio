@@ -68,10 +68,11 @@
   var injected = window.INJECTED_PROJECT_CONFIG || null;
   var dashboard = injected && injected.dashboard;
   var realMode = !!(injected && injected.site) && (dashboard
-    ? dashboard.mode === 'live' || dashboard.template === 'neutral'
+    ? dashboard.mode !== 'demo' || dashboard.template === 'neutral'
     : injected.demo !== true);
   // a sample data set with demo figures off: FIN where it reports, the sample everywhere else
-  var sampleFill = realMode && !dashboard && !!injected.sampleData;
+  // Dashboard Setup's "Live + Demo" is the same rule
+  var sampleFill = realMode && (dashboard ? dashboard.mode === 'hybrid' : !!injected.sampleData);
   /* Set only by a project's own saved setting (DashboardOverlay injects it); absent is off */
   var hospitalHvac = !!(injected && injected.hospitalHvac === true);
   var fixtureSite = (function () {
@@ -2952,16 +2953,21 @@
     return n ? (how === 'sum' ? s : s / n) : null;
   }
 
+  /* Medical live shows no value without history; a Live + Demo room with no sensor keeps its demo value */
+  function noHistoryValue(id, live) {
+    return window.EKO?.medicalLiveUi && !(sampleFill && !id) ? null : live;
+  }
+
   function reduced(id, live, range, how) {
     var days = id && heatHist[id] && heatHist[id].days;
     if (range === 'hour') {
-      if (!days) return window.EKO?.medicalLiveUi ? null : live;
+      if (!days) return noHistoryValue(id, live);
       var clock = siteClock();
       var today = days[clock.ymd];
       if (!today || !today.hourN || !today.hourN[clock.hour]) return window.EKO?.medicalLiveUi ? null : live;
       return how === 'sum' ? today.hourSum[clock.hour] : today.hourSum[clock.hour] / today.hourN[clock.hour];
     }
-    if (!days) return window.EKO?.medicalLiveUi ? null : live;
+    if (!days) return noHistoryValue(id, live);
     if (range === 'h6') return lastHoursValue(days, how);
     var b = boundsFor(range);
     var keys = Object.keys(days).filter(function (k) {
@@ -2980,7 +2986,7 @@
   function windowed(id, live, range) {
     var pack = id && heatHist[id];
     var days = pack && pack.days;
-    if (!days) return window.EKO?.medicalLiveUi ? null : live;
+    if (!days) return noHistoryValue(id, live);
     if (range === 'h6') return lastHoursValue(days, 'avg');
     var keys = rangeKeys(days, range).filter(function (k) { return days[k] && isFinite(days[k].v); });
     if (!keys.length) return range === 'today' && !window.EKO?.medicalLiveUi ? live : null;
@@ -3128,7 +3134,8 @@
 
   function ensureHistory(id) {
     var old = id && heatHist[id];
-    if (!id || (old && (old.pending || !window.EKO?.medicalLiveUi || Date.now() - (old.at || 0) < 300000))) return;
+    // a demo room's history is seeded here (seedSampleHistory); FIN has none to replace it with
+    if (!id || String(id).indexOf('sample:') === 0 || (old && (old.pending || !window.EKO?.medicalLiveUi || Date.now() - (old.at || 0) < 300000))) return;
     var pending = heatHist[id] = { pending: true, days: old?.days || null };
     var rev = revision();
     var api = window.DashboardData;
@@ -3165,7 +3172,7 @@
   }
 
   function sampleSpacesOn() {
-    if (dashboard && realMode) return false;
+    if (dashboard && realMode && !sampleFill) return false;
     var h = window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.heatmap;
     return !h || h.sampleSpaces !== false;
   }
