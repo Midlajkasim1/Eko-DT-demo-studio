@@ -69,7 +69,7 @@ interface FinPointMappingProps {
 }
 
 const ENERGY_PERFORMANCE_LIMIT_LABELS = [
-  'Warning (Investigate) below (%)', 'Good below (%)', 'On Target below (%)', 'Acceptable up to (%)',
+  'Warning (Investigate) below (%)', 'Good below (%)', 'On Target below (%)', 'Problem (Action needed) above (%)',
 ]
 
 function EnergyPerformanceBandsEditor({ value, onChange }: NonNullable<FinPointMappingProps['energyPerformanceBands']>) {
@@ -78,7 +78,7 @@ function EnergyPerformanceBandsEditor({ value, onChange }: NonNullable<FinPointM
   return (
     <details className="fmt-measurements">
       <summary>Manual status bands</summary>
-      <p className="fpm-sub">Used when no FIN status point is mapped. Each band starts at the preceding limit.</p>
+      <p className="fpm-sub">Used when no FIN status point is mapped.</p>
       <div className="fmt-sources">
         {ENERGY_PERFORMANCE_LIMIT_LABELS.map((label, i) => (
           <label key={label}>{label}
@@ -88,7 +88,7 @@ function EnergyPerformanceBandsEditor({ value, onChange }: NonNullable<FinPointM
           </label>
         ))}
       </div>
-      {Number.isFinite(bands[3]) && <p className="fpm-sub">Problem (Action needed) above {bands[3]}%.</p>}
+      {!problem && <p className="fpm-sub">Acceptable from {bands[2]}% through {bands[3]}%.</p>}
       {problem && <p className="fpm-warn" role="alert">{problem}</p>}
     </details>
   )
