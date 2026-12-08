@@ -109,10 +109,11 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain, Power quality and Thermal are Data Centre subpages that are on by default and can be switched off', () => {
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre')).subpages, ['datacentre.power', 'datacentre.pq', 'datacentre.thermal'])
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.power': false } })).subpages, ['datacentre.pq', 'datacentre.thermal'])
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { subpages: { 'datacentre.pq': false } })).subpages, ['datacentre.power', 'datacentre.thermal'])
+test('Power chain, Power quality, Thermal and Alarm Center are Data Centre subpages that are on by default and can be switched off', () => {
+  const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -148,7 +149,11 @@ function overview(mode, lang = 'en') {
     return ['summary', 'panel'].map(id => window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)).join('\n')
   }
   const pqAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-pq'].widgets[0].type]({ ...E, state })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt }
+  const triageAt = state => {
+    const doc = window.EKO_LAYOUTS['dc-triage'], at = { ...E, state }
+    return Object.fromEntries(['summary', 'panel'].map(id => [id, window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)]))
+  }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -169,11 +174,11 @@ test('Demo: the Overview shows the site status, the equipment not normal, the ha
   assert.match(panel, /A feed only \(planned\)/)
   assert.match(panel, /Hottest inlet 31\.1 °C · 16 alarms/)
   assert.match(panel, /18 critical and high: 16 raised after the CH-DC-GF-03 alarm; FAN-DC-RF-07 on its own/)
-  assert.doesNotMatch(panel, /Alarm Center,/, 'no button to a page that is switched off')
+  assert.match(panel, /data-sub="triage" data-page="dc-triage">Alarm Center, 22 active/)
 })
 
 test('Demo: Power chain shows the banner, the four redundancy tiles and every unit of the chain', () => {
-  const { power, data } = overview('demo')
+  const { power, powerAt, data } = overview('demo')
   const banner = power.slice(power.indexOf('dcBanner'), power.indexOf('dcTiles'))
   assert.match(banner, /data-sev="critical"/)
   assert.deepEqual([...banner.matchAll(/data-asset="([^"]+)"/g)].map(m => m[1]), ['CH-DC-GF-03', 'UPS-2B', 'PDU-H1E-B'])
@@ -183,6 +188,24 @@ test('Demo: Power chain shows the banner, the four redundancy tiles and every un
     'Planned · WO-7299', '536 kW · A feed only', '748 of 1,000 kW']) assert.ok(power.includes(text), text)
   // a unit in the drawing opens a record the asset panel knows
   for (const [, id] of power.matchAll(/data-act="openAsset" data-asset="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
+  // a box opens its card, a hall box its own: each names something the data knows
+  for (const [, id] of power.matchAll(/data-act="dcNode" data-v="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
+  assert.equal((power.match(/data-act="dcNode"/g) || []).length, 28)
+  assert.equal((power.match(/data-act="dcHallCard"/g) || []).length, 4)
+  const card = state => /<aside class="dcNc[\s\S]*?<\/aside>/.exec(powerAt(state))[0]
+  const words = state => card(state).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  assert.doesNotMatch(power, /class="dcNc /, 'no card until a box is pressed')
+  assert.equal(words({ dcNd: 'UTIL-01' }), 'Node × UTIL-01 Utility incomer (sensor point, not a model element) 3,454 of 6,500 kW No alarm on this node Details Open in schematic No model object What if this node is out')
+  assert.match(card({ dcNd: 'UTIL-01' }), /data-act="openAsset" data-asset="UTIL-01"/)
+  assert.match(words({ dcNd: 'UPS-2B' }), /UPS system, feed B \(assumed\) 672 kW, 31% · feed B battery 25 min UPS battery string out of service/)
+  assert.match(words({ dcNd: 'PDU-H1E-B' }), /PDU for Data Hall 1 East, feed B \(assumed\) Planned · WO-7299/)
+  assert.match(words({ dcNd: 'GEN-DC-GF-04' }), /Standby generator \(assumed\) Standing by 80% · 1,592 L .* Generators /)
+  assert.doesNotMatch(card({ dcNd: 'ATS-M' }), /openAsset|Details/, 'the assumed switch has no record to open')
+  assert.match(words({ dcHc: 'H1E' }), /Hall × Data Hall 1 East Feed A only 536 of 1,000 kW · Hottest rack inlet 22\.8 °C, band 18 to 27 Open in Thermal/)
+  assert.match(words({ dcHc: 'H2E' }), /Feeds A and B available/)
+  assert.match(powerAt({ dcNd: 'UPS-2B' }), /data-act="dcNode" data-v="UPS-2B" data-sel="1"/)
+  assert.match(powerAt({ dcPcTab: 'single', dcNd: 'UTIL-01' }), /class="dcNc /)
+  assert.doesNotMatch(powerAt({ dcPcTab: 'events', dcNd: 'UTIL-01' }), /class="dcNc /)
 })
 
 test('Demo: Power chain has its three tabs, a rack trace on both drawings and the power events ladder', () => {
@@ -205,10 +228,10 @@ test('Demo: Power chain has its three tabs, a rack trace on both drawings and th
   assert.match(trace, /B feed isolated \d\d:\d\d to \d\d:\d\d \(WO-7299\)/)
   assert.match(trace, /<option value="H1E" selected>/)
   assert.match(trace, /<option value="RK-DC-H1-D01" selected>/)
-  assert.match(trace, /data-asset="UTIL-01"[^>]*data-path="AB"/, 'the utility feeds both paths')
-  for (const id of ['ATS-A', 'UPS-1A', 'PDU-H1E-A']) assert.match(trace, new RegExp(`data-asset="${id}"[^>]*data-path="A"`), id)
-  assert.match(trace, /data-asset="PDU-H1E-B"[^>]*data-path="B"/)
-  assert.doesNotMatch(trace, /data-asset="UPS-2A"[^>]*data-path/, 'a unit off the paths is not lit')
+  assert.match(trace, /data-v="UTIL-01"[^>]*data-path="AB"/, 'the utility feeds both paths')
+  for (const id of ['ATS-A', 'UPS-1A', 'PDU-H1E-A']) assert.match(trace, new RegExp(`data-v="${id}"[^>]*data-path="A"`), id)
+  assert.match(trace, /data-v="PDU-H1E-B"[^>]*data-path="B"/)
+  assert.doesNotMatch(trace, /data-v="UPS-2A"[^>]*data-path/, 'a unit off the paths is not lit')
   // the rack's two strips add up to the rack, and the racks of a hall to the hall's IT load
   const racks = data.dataCentre.thermal.halls.find(h => h.hall === 'H2W').rows.flatMap(r => r.racks)
   assert.ok(Math.abs(racks.reduce((a, k) => a + k.kw, 0) - 577) < 3)
@@ -316,8 +339,37 @@ test('Demo: Power quality in Arabic counts one, two and several with their own w
   assert.doesNotMatch(text, /undefined|NaN|dc\.pq\./)
 })
 
+test('Demo: Alarm Center puts the alarms raised after a trip under it, and lists the others on their own', () => {
+  const { window, data, triageAt } = overview('demo')
+  assert.ok(!window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'one Alarm Center in the menu')
+  const { summary, panel } = triageAt({})
+  assert.deepEqual([...panel.matchAll(/class="dcTgCnt" data-k="(\w+)">.*?<b>(\d+)<\/b>/g)].map(m => m[1] + ':' + m[2]),
+    ['cActive:22', 'cUnack:18', 'cCrit:1', 'cHigh:17', 'cMed:4'])
+  assert.match(panel, /16 alarms in Data Hall 2 East raised after this chiller's trip · 16 not acknowledged in EKO/)
+  assert.match(panel, /Show the other 13 · 12 racks in row E and the hall supply air SA-H2E \(\d\d:\d\d\)/)
+  const tags = html => [...html.matchAll(/class="dcTgTag"[^>]*>([^<]*)</g)].map(m => m[1])
+  assert.deepEqual(tags(panel), ['CH-DC-GF-03', 'RK-DC-H2-E15', 'RK-DC-H2-E14', 'RK-DC-H2-E16',
+    'FAN-DC-RF-07', 'CH-DC-GF-05', 'UPS-2B', 'RK-DC-H1-B10', 'RK-DC-H2-B12'])
+  assert.match(panel, /Not linked to a trip · 5/)
+  assert.match(panel, /31\.1 \/ 27 °C/)
+  assert.doesNotMatch(panel, /ACU-DC-GF-01/, 'a shelved alarm is in no list')
+  assert.match(summary, /data-k="dcAlHall" data-v="H2E"/)
+  const root = data.alarms.find(a => a.asset === 'CH-DC-GF-03')
+  assert.equal(tags(triageAt({ dcAlOpen: { [root.id]: true } }).panel).length, 22)
+  assert.equal(tags(triageAt({ dcAlView: 'flat' }).panel).length, 22)
+  // a filter narrows the list and leaves the counts
+  const west = triageAt({ dcAlHall: 'H1W' }).panel
+  assert.deepEqual(tags(west), ['RK-DC-H1-B10'])
+  assert.match(west, /<b>22<\/b> active/)
+  assert.match(triageAt({ dcAlSev: 'critical', dcAlAck: 'un' }).panel, /No alarm matches these filters/)
+  assert.match(triageAt({ dcAlArm: root.id }).panel, /Press again to acknowledge 16/)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { data, summary, panel, power, thermal, pqAt } = overview('live')
+  const { window, data, summary, panel, power, thermal, pqAt, triageAt } = overview('live')
+  assert.ok(window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'the standalone Alarm Center stays in Live')
+  assert.match(triageAt({}).panel, /Not configured/)
+  assert.doesNotMatch(triageAt({}).panel, /DC-GF|Data Hall/)
   assert.match(pqAt({}), /Not configured/)
   assert.doesNotMatch(pqAt({}), /UTIL|UPS-|ITIC/)
   assert.match(thermal({}), /Not configured/)

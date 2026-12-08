@@ -44,7 +44,7 @@
     'dc.pc.normal': 'Normal · Redundancy state now: {s}',
     'dc.pc.planned': 'Planned',
     'dc.pc.title': 'Power chain',
-    'dc.pc.i': 'What feeds each hall now, from the utility and the generators through the transfer switches, the UPS systems and the PDUs. Press a unit to open it.',
+    'dc.pc.i': 'What feeds each hall now, from the utility and the generators through the transfer switches, the UPS systems and the PDUs. Press a unit or a hall to open its card.',
     'dc.pc.col.sources': 'Sources',
     'dc.pc.col.transfer': 'Transfer',
     'dc.pc.col.ups': 'UPS',
@@ -70,6 +70,26 @@
     'dc.pc.tab.chain': 'Power chain',
     'dc.pc.tab.single': 'Single line',
     'dc.pc.tab.events': 'Power events',
+    'dc.nd.t': 'Node',
+    'dc.nd.x': 'Close the node card',
+    'dc.nd.none': 'No alarm on this node',
+    'dc.nd.show': 'Show in model',
+    'dc.nd.noObj': 'No model object',
+    'dc.nd.details': 'Details',
+    'dc.nd.schem': 'Open in schematic',
+    'dc.nd.gens': 'Generators',
+    'dc.nd.wi': 'What if this node is out',
+    'dc.nd.later': 'Not built yet',
+    'dc.nd.standby': 'Standing by',
+    'dc.nd.fuel': '{p}% · {l} L',
+    'dc.hc.t': 'Hall',
+    'dc.hc.x': 'Close the hall card',
+    'dc.hc.two': 'Feeds A and B available',
+    'dc.hc.one': 'Feed {f} only',
+    'dc.hc.load': '{v} of {c} kW · Hottest rack inlet {t} °C, band 18 to 27',
+    'dc.hc.thermal': 'Open in Thermal',
+    'dc.hc.plan': 'Show on plan',
+    'dc.hc.trace': 'Trace a rack here',
     'dc.pc.leg.a': 'Path A',
     'dc.pc.leg.b': 'Path B',
     'dc.z.fit': 'Fit',
@@ -157,6 +177,61 @@
     'dc.ev.seePq': 'See power quality',
     'dc.ev.seePqTip': 'The power quality meters\' view of {t}',
     'dc.nav.pq': 'Power quality',
+    'dc.nav.triage': 'Alarm Center',
+    'dc.tg.t': 'Alarms raised after an upstream trip, same hall',
+    'dc.tg.i': 'Every active alarm on the site. Grouped puts the alarms raised after an upstream trip, in the same hall, under that trip; the others are listed on their own. Order: priority, then the time raised, oldest first. A row opens the equipment card.',
+    'dc.tg.left': 'Alarm Center',
+    'dc.tg.leftI': 'EKO groups and ranks the alarms the site systems raise. A filter narrows the list; it does not change the counts. An acknowledgement here is recorded in EKO; the BMS, EPMS and DCIM keep their own.',
+    'dc.tg.fSev': 'Priority',
+    'dc.tg.fHall': 'Hall',
+    'dc.tg.fAck': 'Acknowledged in EKO',
+    'dc.tg.all': 'All',
+    'dc.tg.unack': 'Not acknowledged in EKO',
+    'dc.tg.acked': 'Acknowledged in EKO',
+    'dc.tg.crit': 'Critical',
+    'dc.tg.high': 'High',
+    'dc.tg.med': 'Medium',
+    'dc.tg.cActive': 'active',
+    'dc.tg.cUnack': 'not acknowledged in EKO',
+    'dc.tg.cCrit': 'critical',
+    'dc.tg.cHigh': 'high',
+    'dc.tg.cMed': 'medium',
+    'dc.tg.view': 'List view',
+    'dc.tg.grouped': 'Grouped',
+    'dc.tg.flat': 'All alarms',
+    'dc.tg.sent': '{n} alarms in {hall} raised after this {type}\'s trip · {u} not acknowledged in EKO',
+    'dc.tg.sentAll': '{n} alarms in {hall} raised after this {type}\'s trip · all acknowledged in EKO',
+    'dc.tg.sent1': '1 alarm in {hall} raised after this {type}\'s trip',
+    'dc.tg.showAll': 'Show all',
+    'dc.tg.showFew': 'Show fewer',
+    'dc.tg.other': 'Show the other {n} · {list}',
+    'dc.tg.hideOther': 'Hide the other {n}',
+    'dc.tg.racks': '{n} racks in row {r}',
+    'dc.tg.racks1': '1 rack in row {r}',
+    'dc.tg.and': ' and ',
+    'dc.tg.one': 'the {type} {a} ({t})',
+    'dc.tg.alone': 'Not linked to a trip · {n}',
+    'dc.tg.active': 'Active {d}, not acknowledged in EKO',
+    'dc.tg.activeAck': 'Active {d}, acknowledged in EKO {t}',
+    'dc.tg.min': '{m} min',
+    'dc.tg.hour': '{h} h {m} min',
+    'dc.tg.day': '{d} d {h} h',
+    'dc.tg.tripped': 'Tripped',
+    'dc.tg.stopped': 'Stopped',
+    'dc.tg.nodata': 'No data since {t}',
+    'dc.tg.pri': 'P{p} · {w}',
+    'dc.tg.wo.prog': 'In progress',
+    'dc.tg.wo.asgn': 'Assigned',
+    'dc.tg.wo.pend': 'Pending',
+    'dc.tg.menu': 'Actions for {a}',
+    'dc.tg.show': 'Show in model',
+    'dc.tg.details': 'Details',
+    'dc.tg.ack': 'Acknowledge in EKO',
+    'dc.tg.ackN': 'Acknowledge in EKO ({n})',
+    'dc.tg.ackConfirm': 'Press again to acknowledge {n}',
+    'dc.tg.openWo': 'Open {w}',
+    'dc.tg.none': 'No active alarms',
+    'dc.tg.noMatch': 'No alarm matches these filters',
     'dc.pq.t': 'Power quality',
     'dc.pq.last': 'Last 24 h',
     'dc.pq.i1': '**What EKO does:** reads the event list and the 10 minute values the power quality meters keep in the EPMS, groups the events that reached several feeds within 2 s into one disturbance, counts repeats of the same small event as noise, and places each against the ITIC curve and the IEEE 1159 categories.',
@@ -389,7 +464,7 @@
     'dc.pc.normal': 'طبيعي · حالة التكرار الاحتياطي الآن: {s}',
     'dc.pc.planned': 'مخطط',
     'dc.pc.title': 'سلسلة الطاقة',
-    'dc.pc.i': 'ما يغذي كل قاعة الآن، من المرافق والمولدات عبر مفاتيح التحويل ووحدات UPS ووحدات توزيع الطاقة. اضغط وحدة لفتحها.',
+    'dc.pc.i': 'ما يغذي كل قاعة الآن، من المرافق والمولدات عبر مفاتيح التحويل ووحدات UPS ووحدات توزيع الطاقة. اضغط وحدة أو قاعة لفتح بطاقتها.',
     'dc.pc.col.sources': 'المصادر',
     'dc.pc.col.transfer': 'التحويل',
     'dc.pc.col.ups': 'UPS',
@@ -415,6 +490,26 @@
     'dc.pc.tab.chain': 'سلسلة الطاقة',
     'dc.pc.tab.single': 'المخطط الأحادي',
     'dc.pc.tab.events': 'أحداث الطاقة',
+    'dc.nd.t': 'عقدة',
+    'dc.nd.x': 'إغلاق بطاقة العقدة',
+    'dc.nd.none': 'لا إنذار على هذه العقدة',
+    'dc.nd.show': 'إظهار في النموذج',
+    'dc.nd.noObj': 'لا عنصر في النموذج',
+    'dc.nd.details': 'التفاصيل',
+    'dc.nd.schem': 'فتح في المخطط',
+    'dc.nd.gens': 'المولدات',
+    'dc.nd.wi': 'ماذا لو توقفت هذه العقدة',
+    'dc.nd.later': 'لم يُبنَ بعد',
+    'dc.nd.standby': 'في الاستعداد',
+    'dc.nd.fuel': '{p}% · {l} لتر',
+    'dc.hc.t': 'القاعة',
+    'dc.hc.x': 'إغلاق بطاقة القاعة',
+    'dc.hc.two': 'التغذيتان A وB متاحتان',
+    'dc.hc.one': 'التغذية {f} فقط',
+    'dc.hc.load': '{v} من {c} ك.و · أعلى مدخل خزانة {t} °م، النطاق 18 إلى 27',
+    'dc.hc.thermal': 'افتح في الحرارة',
+    'dc.hc.plan': 'عرض على المخطط',
+    'dc.hc.trace': 'تتبّع خزانة هنا',
     'dc.pc.leg.a': 'المسار A',
     'dc.pc.leg.b': 'المسار B',
     'dc.z.fit': 'ملاءمة',
@@ -502,6 +597,61 @@
     'dc.ev.seePq': 'عرض جودة الطاقة',
     'dc.ev.seePqTip': 'ما سجلته عدادات جودة الطاقة عند {t}',
     'dc.nav.pq': 'جودة الطاقة',
+    'dc.nav.triage': 'مركز الإنذارات',
+    'dc.tg.t': 'إنذارات أُطلقت بعد فصل في المصدر، القاعة نفسها',
+    'dc.tg.i': 'كل إنذار نشط في الموقع. عرض "مجمعة" يضع الإنذارات التي أُطلقت بعد فصل في المصدر، في القاعة نفسها، تحت ذلك الفصل؛ والباقي يظهر منفردا. الترتيب: الأولوية ثم وقت الإطلاق، الأقدم أولا. الضغط على صف يفتح بطاقة المعدة.',
+    'dc.tg.left': 'مركز الإنذارات',
+    'dc.tg.leftI': 'يجمع EKO الإنذارات التي تطلقها أنظمة الموقع ويرتبها. التصفية تضيق القائمة ولا تغير الأعداد. الإقرار هنا يُسجل في EKO؛ وتحتفظ أنظمة BMS وEPMS وDCIM بإقرارها.',
+    'dc.tg.fSev': 'الأولوية',
+    'dc.tg.fHall': 'القاعة',
+    'dc.tg.fAck': 'الإقرار في EKO',
+    'dc.tg.all': 'الكل',
+    'dc.tg.unack': 'لم يُقر بها في EKO',
+    'dc.tg.acked': 'مقر بها في EKO',
+    'dc.tg.crit': 'حرج',
+    'dc.tg.high': 'عال',
+    'dc.tg.med': 'متوسط',
+    'dc.tg.cActive': 'نشط',
+    'dc.tg.cUnack': 'لم يُقر بها في EKO',
+    'dc.tg.cCrit': 'حرج',
+    'dc.tg.cHigh': 'عال',
+    'dc.tg.cMed': 'متوسط',
+    'dc.tg.view': 'طريقة العرض',
+    'dc.tg.grouped': 'مجمعة',
+    'dc.tg.flat': 'كل الإنذارات',
+    'dc.tg.sent': '{n} إنذارات في {hall} بعد فصل {type} · {u} لم يُقر بها في EKO',
+    'dc.tg.sentAll': '{n} إنذارات في {hall} بعد فصل {type} · كلها مقر بها في EKO',
+    'dc.tg.sent1': 'إنذار واحد في {hall} بعد فصل {type}',
+    'dc.tg.showAll': 'عرض الكل',
+    'dc.tg.showFew': 'عرض أقل',
+    'dc.tg.other': 'عرض الباقي {n} · {list}',
+    'dc.tg.hideOther': 'إخفاء الباقي {n}',
+    'dc.tg.racks': '{n} خزائن في الصف {r}',
+    'dc.tg.racks1': 'خزانة واحدة في الصف {r}',
+    'dc.tg.and': ' و',
+    'dc.tg.one': '{type} {a} ({t})',
+    'dc.tg.alone': 'غير مرتبطة بفصل · {n}',
+    'dc.tg.active': 'نشط منذ {d}، لم يُقر به في EKO',
+    'dc.tg.activeAck': 'نشط منذ {d}، أُقر به في EKO {t}',
+    'dc.tg.min': '{m} د',
+    'dc.tg.hour': '{h} س {m} د',
+    'dc.tg.day': '{d} ي {h} س',
+    'dc.tg.tripped': 'مفصول',
+    'dc.tg.stopped': 'متوقف',
+    'dc.tg.nodata': 'لا بيانات منذ {t}',
+    'dc.tg.pri': 'P{p} · {w}',
+    'dc.tg.wo.prog': 'قيد التنفيذ',
+    'dc.tg.wo.asgn': 'مسند',
+    'dc.tg.wo.pend': 'معلق',
+    'dc.tg.menu': 'إجراءات {a}',
+    'dc.tg.show': 'إظهار في النموذج',
+    'dc.tg.details': 'التفاصيل',
+    'dc.tg.ack': 'إقرار في EKO',
+    'dc.tg.ackN': 'إقرار في EKO ({n})',
+    'dc.tg.ackConfirm': 'اضغط مرة أخرى للإقرار بعدد {n}',
+    'dc.tg.openWo': 'فتح {w}',
+    'dc.tg.none': 'لا توجد إنذارات نشطة',
+    'dc.tg.noMatch': 'لا يوجد إنذار يطابق هذه التصفية',
     'dc.pq.t': 'جودة الطاقة',
     'dc.pq.last': 'آخر 24 ساعة',
     'dc.pq.i1': '**ما يفعله EKO:** يقرأ قائمة الأحداث وقيم الدقائق العشر التي تحفظها عدادات جودة الطاقة في EPMS، ويجمع الأحداث التي وصلت إلى عدة مغذيات خلال ثانيتين في اضطراب واحد، ويعد تكرار الحدث الصغير نفسه ضجيجا، ويضع كل حدث على منحنى ITIC وفئات IEEE 1159.',
@@ -703,8 +853,19 @@
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
-          { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' } ] });
+          { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' } ] });
   }
+  L['dc-triage'] = { schemaVersion: 1, pageId: 'dc-triage', archetype: 'categoryLanding', site: 'marsa', askChips: [],
+    widgets: [
+      { id: 'summary', type: 'dcTriageSummary', grid: { x: 0, y: 0, w: 5, h: 12 } },
+      { id: 'model', type: 'viewer3d', grid: { x: 5, y: 0, w: 13, h: 12 }, config: { markers: true, dock: 'full', timeline: false } },
+      { id: 'panel', type: 'dcTriagePanel', grid: { x: 18, y: 0, w: 6, h: 12 } } ] };
+
+  /* this module has its own Alarm Center page: while it is on, the standalone one leaves the menu, so there is one.
+     Demo only: in Live the page is not configured yet, so the standalone list stays. */
+  const chosen = ((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {});
+  const ownCentre = chosen.mode === 'demo' && (chosen.modules || []).includes('datacentre') && (!chosen.subpages || chosen.subpages.includes('datacentre.triage'));
+  if(ownCentre){ const at = modules.findIndex(m => m.id === 'alarm-center'); if(at >= 0) modules.splice(at, 1); }
 
   /* Thermal sits over the model, as the Overview does: the chooser on the start side, the halls on the end side */
   L['dc-thermal'] = { schemaVersion: 1, pageId: 'dc-thermal', archetype: 'categoryLanding', site: 'marsa', askChips: [],
@@ -726,6 +887,16 @@
     dcOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcZoom: el => { const z = window.EKO.state.dcZoom || 1, v = el.dataset.v;
       window.EKO.set({ dcZoom: v === 'in' ? Math.min(3, z * 1.25) : v === 'out' ? Math.max(0.5, z / 1.25) : 1 }); },
+    /* the drawing's side card: a node's or a hall's, one at a time */
+    dcNode: el => window.EKO.set({ dcNd: el.dataset.v, dcHc: null }),
+    dcHallCard: el => window.EKO.set({ dcHc: el.dataset.v, dcNd: null }),
+    dcCardClose: () => window.EKO.set({ dcNd: null, dcHc: null }),
+    /* the page has no model of its own: the Overview opens, then the camera moves */
+    dcShow: el => { const E = window.EKO, id = el.dataset.asset;
+      E.go(E.overviewId(), 'overview', null);
+      setTimeout(() => { if(window.EKO !== E) return; E.set({ assetSel: id, paint: id }); E.engine.flyTo(id); }, 700); },
+    dcHcThermal: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcHcTrace: el => window.EKO.set({ dcTrHall: el.dataset.v, dcTrRow: null, dcTrace: null, dcHc: null }),
     dcEvLadder: () => window.EKO.set({ dcEvShut: !window.EKO.state.dcEvShut }),
     dcEvShowed: () => window.EKO.set({ dcEvShowed: !window.EKO.state.dcEvShowed }),
     /* Power quality: a row's events open and close, a dot's card is pinned, and the two pages open each other */
@@ -736,7 +907,20 @@
       pqUnpin(); E.state.dcPqPin = id; el.setAttribute('aria-pressed', 'true'); pqShow(el, true); },
     dcPqWave: () => {},
     dcPqWhat: () => { const E = window.EKO; E.state.dcPcTab = 'events'; E.state.dcEvShut = false; E.go('dc-power', 'datacentre', 'power'); },
-    dcPqSee: el => { const E = window.EKO; E.state.dcPqPin = null; E.state.dcPqOpen = null; E.state.dcPqFlash = el.dataset.v || null; E.go('dc-pq', 'datacentre', 'pq'); }
+    dcPqSee: el => { const E = window.EKO; E.state.dcPqPin = null; E.state.dcPqOpen = null; E.state.dcPqFlash = el.dataset.v || null; E.go('dc-pq', 'datacentre', 'pq'); },
+    /* Alarm Center: its filters, list view, open groups, row menu and acknowledging */
+    dcAlF: el => window.EKO.set({ [el.dataset.k]: el.dataset.v || null, dcAlMenu: null }),
+    dcAlView: el => window.EKO.set({ dcAlView: el.dataset.v, dcAlMenu: null }),
+    dcAlOpen: el => { const E = window.EKO, open = Object.assign({}, E.state.dcAlOpen); open[el.dataset.v] = !open[el.dataset.v]; E.set({ dcAlOpen: open }); },
+    dcAlMenu: el => { const E = window.EKO; E.set({ dcAlMenu: E.state.dcAlMenu === el.dataset.v ? null : el.dataset.v }); },
+    dcAlAck: el => { const E = window.EKO; E.state.dcAlMenu = null; E.acknowledge(el.dataset.alarm); E.set({}); },
+    /* the whole group takes two presses */
+    dcAlAckGroup: el => { const E = window.EKO, id = el.dataset.v;
+      if(E.state.dcAlArm !== id){ E.set({ dcAlArm: id }); setTimeout(() => { if(window.EKO === E && E.state.dcAlArm === id) E.set({ dcAlArm: null }); }, 8000); return; }
+      const root = (E.data.alarms || []).find(a => a.id === id);
+      E.state.dcAlArm = null;
+      if(root) E.data.alarms.filter(a => a.causedBy === root.asset && !a.shelved).forEach(a => E.acknowledge(a.id));
+      E.set({}); }
   });
   /* they leave with this dashboard: the next project may be on another template */
   if(window.EKO_DASHBOARD_LIFETIME) window.EKO_DASHBOARD_LIFETIME.addEventListener('abort', () => { delete window.EKO_PLUGIN_ACTS; }, { once: true });
@@ -794,8 +978,10 @@
   const hallOf = (E, assetId) => ((E.data.assets || []).find(a => a.id === assetId) || {}).hall || null;
   const info = (E, lines, key) => window.EKO_TIP && window.EKO_TIP.info
     ? window.EKO_TIP.info(lines.filter(Boolean).concat(E.data.dataCentre ? [E.t('dc.demo')] : []).join('\n'), key, E.t('dc.mod')) : '';
-  const alarmCenterOn = () => (((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}).modules || []).includes('alarm-center');
-  const goAlarms = 'data-act="goMod" data-mod="alarm-center" data-page="alarm-center"';
+  /* the Overview's alarm buttons open this module's Alarm Center, or the standalone one where that page is switched off */
+  const alarmCenterOn = () => subOn('triage') || (((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}).modules || []).includes('alarm-center');
+  const goAlarms = () => subOn('triage') ? 'data-act="goSub" data-mod="datacentre" data-sub="triage" data-page="dc-triage"'
+    : 'data-act="goMod" data-mod="alarm-center" data-page="alarm-center"';
   const openAsset = id => `data-act="openAsset" data-asset="${esc(id)}" data-tab="alarms"`;
   const clock = (E, ms) => window.EKO_OVUI ? window.EKO_OVUI.when(ms, E.lang, E.nowMs()) : new Date(ms).toTimeString().slice(0, 5);
   const priority = a => `<span class="ekPriIc" data-sev="${esc(a.sev)}" data-ack="${a.ack ? 1 : 0}" aria-hidden="true"></span>`;
@@ -811,7 +997,7 @@
     if(!hall) return '';
     const first = worst(byHall[top]);
     const text = t(E, 'dc.action', { hall: word(E, hall), n: byHall[top].length });
-    return `<button type="button" class="dcAction" data-sev="${esc(first.sev)}" ${alarmCenterOn() ? goAlarms : openAsset(first.asset)}>${priority(first)}<span>${esc(text)}</span></button>`;
+    return `<button type="button" class="dcAction" data-sev="${esc(first.sev)}" ${alarmCenterOn() ? goAlarms() : openAsset(first.asset)}>${priority(first)}<span>${esc(text)}</span></button>`;
   }
 
   function redundancy(E){
@@ -940,7 +1126,7 @@
       <span class="dcAlTag" dir="ltr">${esc(a.asset)}</span><span class="dcAlText">${esc((E.lang === 'ar' ? a.plainAr : a.plainEn) || '')}</span><span class="ekNNTime">${esc(clock(E, raisedMs(a)))}</span></button>`).join('');
     return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.al.t'))}</span></div>
       ${meta ? `<p class="dcMeta">${esc(meta)}</p>` : ''}${rows || `<p class="alempty">${esc(E.t('dc.al.none'))}</p>`}
-      ${alarmCenterOn() ? `<button type="button" class="btnG btnSm dcMore" ${goAlarms}>${esc(t(E, 'dc.al.center', { n: all.length }))}</button>` : ''}</div>`;
+      ${alarmCenterOn() ? `<button type="button" class="btnG btnSm dcMore" ${goAlarms()}>${esc(t(E, 'dc.al.center', { n: all.length }))}</button>` : ''}</div>`;
   }
 
   P.WIDGETS.dcPanel = E => C().modShell(E, E.t('dc.ov.panel'), '', C().mkEye ? C().mkEye(E) : '',
@@ -1020,6 +1206,8 @@
   /* a drawing's width at the present zoom: 1 fits the card */
   const zoomStyle = (E, minPx) => { const z = E.state.dcZoom || 1; return `style="inline-size:${(z * 100).toFixed(0)}%;min-inline-size:${Math.round(minPx * z)}px"`; };
   const pathAttr = (tr, key) => tr && tr.on[key] ? ` data-path="${tr.on[key]}"` : '';
+  /* what a press on a box opens, and the mark on the box whose card is open */
+  const press = (E, act, v) => ` data-act="${act}" data-v="${esc(v)}"${(act === 'dcNode' ? E.state.dcNd : E.state.dcHc) === v ? ' data-sel="1"' : ''}`;
   function powerDrawing(E, tr){
     const dc = E.data.dataCentre, P0 = dc.power;
     const g = P0.gens, gensExtra = 2 * 22 + g.notes.length * 2 * LINE + 6;
@@ -1050,10 +1238,10 @@
       let extra = '';
       if(n.kind === 'gens'){
         const top = y + 14 + lines.length * LINE;
-        extra = g.units.map((u, i) => `<rect class="dcGen" ${openAsset(u.id)} x="${x + 10 + (i % 6) * 24}" y="${top + Math.floor(i / 6) * 22}" width="18" height="16" rx="2"><title>${esc(u.id)}</title></rect>`).join('')
+        extra = g.units.map((u, i) => `<rect class="dcGen" data-act="dcNode" data-v="${esc(u.id)}"${E.state.dcNd === u.id ? ' data-sel="1"' : ''} x="${x + 10 + (i % 6) * 24}" y="${top + Math.floor(i / 6) * 22}" width="18" height="16" rx="2"><title>${esc(u.id)}</title></rect>`).join('')
           + g.notes.map((note, i) => `<text x="${x + 14}" y="${top + 58 + i * 2 * LINE}" class="dcNodeS" dir="ltr">• ${esc(note.asset)}</text><text x="${x + 22}" y="${top + 58 + LINE + i * 2 * LINE}" class="dcNodeS">${rtl(E, esc(word(E, note)))}</text>`).join('');
       }
-      const act = n.kind === 'gens' || n.kind === 'board' ? '' : n.kind === 'hall' ? '' : ` ${openAsset(n.id)}`;
+      const act = n.kind === 'gens' ? '' : n.kind === 'hall' ? press(E, 'dcHallCard', n.hall) : press(E, 'dcNode', n.id);
       return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
         <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${markAt(alarm, x + NODE_W - 10, y - 6)}</g>`;
     }).join('');
@@ -1222,6 +1410,42 @@
     return C().modShell(E, E.t(sel ? 'dc.th.hall' : 'dc.h.t'), '', C().mkEye ? C().mkEye(E) : '', body, 'alarms', true);
   };
 
+  /* ------------------------------------------------------------ side cards */
+  const later = (E, key) => `<button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t(key))}</button>`;
+  const cardOf = (E, kind, body) => `<aside class="dcNc alcard" data-card="${kind}" aria-label="${esc(E.t('dc.' + kind + '.t'))}"><div class="dcNcH"><span class="alcardt">${esc(E.t('dc.' + kind + '.t'))}</span>
+    <button type="button" class="dcNcX" data-act="dcCardClose" aria-label="${esc(E.t('dc.' + kind + '.x'))}">×</button></div>${body}</aside>`;
+  /* a node: what it is, its figures, its alarm and what can be opened from it */
+  function nodeCard(E, id){
+    const dc = E.data.dataCentre, P0 = dc.power;
+    const gen = P0.gens.units.find(u => u.id === id), n = gen ? null : P0.nodes.find(x => x.id === id && x.type);
+    if(!gen && !n) return '';
+    const type = gen ? 'gen' : n.type, hall = n && n.hall ? dc.halls.find(h => h.id === n.hall) : null;
+    const about = (P0.about || {})[type];
+    const what = about ? fill(word(E, about), { f: n && n.feed, hall: hall ? word(E, hall) : '' }) : '';
+    const lines = gen ? [E.t('dc.nd.standby'), t(E, 'dc.nd.fuel', { p: gen.fuelPct, l: num(gen.fuelL) })]
+      : type === 'board' ? [t(E, 'dc.sl.board', { v: num(n.kw) })] : nodeLines(E, n, null).slice(1);
+    const alarm = worst(active(E).filter(a => a.asset === id));
+    /* the mechanical board's switch is assumed: there is no record of it to open */
+    const record = type !== 'board';
+    const FO = window.EKO_BFOCUS, shown = record && !!(FO && FO.locatable(window.EKO, id));
+    const menu = !record ? '' : `<div class="dcNcBtns">${shown ? `<button type="button" class="btnG btnSm" data-act="dcShow" data-asset="${esc(id)}">${esc(E.t('dc.nd.show'))}</button>` : ''}
+      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.nd.details'))}</button>${later(E, 'dc.nd.schem')}${gen ? later(E, 'dc.nd.gens') : ''}
+      ${shown ? '' : `<span class="dcNcNo">${esc(E.t('dc.nd.noObj'))}</span>`}</div>`;
+    return cardOf(E, 'nd', `<p class="dcNcWho">${record ? `<button type="button" class="dcNcTag" dir="ltr" ${openAsset(id)}>${esc(id)}</button>` : `<b class="dcMono" dir="ltr">${esc(id)}</b>`} <span>${esc(what)}</span></p>
+      ${lines.map(l => `<p class="dcNcLine">${esc(l)}</p>`).join('')}
+      <p class="dcNcAl" data-sev="${esc(alarm ? alarm.sev : 'ok')}"><i aria-hidden="true"></i><span>${esc(alarm ? word(E, alarm, 'title') || word(E, alarm, 'plain') : E.t('dc.nd.none'))}</span></p>
+      ${menu}<div class="dcNcBtns">${later(E, 'dc.nd.wi')}</div>`);
+  }
+  /* a hall: how it is fed, its load and its warmest rack inlet */
+  function hallSide(E, id){
+    const h = E.data.dataCentre.halls.find(x => x.id === id);
+    if(!h) return '';
+    const go = (act, key) => `<button type="button" class="btnG btnSm" data-act="${act}" data-v="${esc(id)}">${esc(E.t(key))}</button>`;
+    return cardOf(E, 'hc', `<p class="dcNcWho"><b>${esc(word(E, h))}</b> <span>${esc(h.feeds.length < 2 ? t(E, 'dc.hc.one', { f: h.feeds }) : E.t('dc.hc.two'))}</span></p>
+      <p class="dcNcLine">${esc(t(E, 'dc.hc.load', { v: num(h.itKw), c: num(h.capKw), t: num(h.inletC, 1) }))}</p>
+      <div class="dcNcBtns">${subOn('thermal') ? go('dcHcThermal', 'dc.hc.thermal') : ''}${later(E, 'dc.nd.show')}${later(E, 'dc.hc.plan')}${go('dcHcTrace', 'dc.hc.trace')}</div>`);
+  }
+
   /* ------------------------------------------------------------ single line */
   /* the same chain as an electrical single line, top to bottom: the utility, the MV breaker and bus, the transformers,
      the LV board in two sections with its coupler, the generator bus, the transfer switches, the UPS systems
@@ -1245,7 +1469,7 @@
     /* a box: its lines (already escaped), the first one the name; units open their record */
     const box = (n, x, y, w, lines, opts) => {
       const o = opts || {}, alarm = n.id && alarmOf(n.id), h = 10 + lines.length * 15;
-      return `<g class="dcNode" data-kind="${o.kind || 'unit'}"${o.kind ? '' : ' ' + openAsset(n.id)}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${o.dashed ? ' data-work="1"' : ''}${pathAttr(tr, o.key || n.id)}>
+      return `<g class="dcNode" data-kind="${o.kind || 'unit'}"${o.kind === 'hall' ? press(E, 'dcHallCard', o.hall) : press(E, 'dcNode', n.id)}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${o.dashed ? ' data-work="1"' : ''}${pathAttr(tr, o.key || n.id)}>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>${lines.map((l, i) => T(x + 8, y + 16 + i * 15, l, i === 0 ? 'dcNodeT' : 'dcNodeS')).join('')}${markAt(alarm, x + w - 8, y - 4)}</g>`;
     };
     const out = [];
@@ -1320,7 +1544,7 @@
       if(!mine.length) return;
       const x1 = pduX[mine[0].id] - pduSlot / 2 + 8, x2 = pduX[mine[mine.length - 1].id] + pduSlot / 2 - 8;
       const line = h.feeds.length < 2 ? t(E, 'dc.pc.hallOne', { v: num(h.itKw), f: h.feeds }) : t(E, 'dc.pc.of', { v: num(h.itKw), c: num(h.capKw) });
-      out.push(box({ id: '' }, x1, Y.hall, x2 - x1, [esc(word(E, h)), esc(line)].concat(tr && tr.hall === h.id ? [esc(tr.rack.id)] : []), { kind: 'hall', key: 'hall:' + h.id }));
+      out.push(box({ id: '' }, x1, Y.hall, x2 - x1, [esc(word(E, h)), esc(line)].concat(tr && tr.hall === h.id ? [esc(tr.rack.id)] : []), { kind: 'hall', hall: h.id, key: 'hall:' + h.id }));
     });
     const defs = '<defs><pattern id="dcHatchP" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V4" class="dcHatchL"/></pattern></defs>';
     return `<svg class="dcChain dcSl" dir="ltr"${tr ? ' data-trace="1"' : ''} ${zoomStyle(E, 900)} viewBox="0 0 ${W} ${Y.hall + 64}" role="img" aria-label="${esc(E.t('dc.sl.t'))}">${defs}${out.join('')}</svg>`;
@@ -1393,11 +1617,12 @@
     if(tab === 'events') card = powerEvents(E);
     else {
       const single = tab === 'single';
+      const side = E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
       const chip = tr ? `<span class="dcTrChip"><b>${esc(E.t('dc.tr.chip'))}</b> <span dir="ltr">${esc(tr.rack.id)}</span>
         <button type="button" class="btnG btnSm" data-act="dcTrClear">${esc(E.t('dc.tr.clear'))}</button></span>` : '';
       card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}
           <span class="dcGrow"></span>${tracePicker(E, tr)}${zoomBar(E)}</div>
-        <div class="dcPcBody"><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${tr ? traceCard(E, tr) : ''}</div>
+        <div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
     return `<div class="pwarea dcPower" data-pg="dc-power">${powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
@@ -1720,5 +1945,128 @@
     return `<div class="pwarea dcPq" data-pg="dc-pq">
       <div class="pwheadrow dcPqTop">${title}${about}<span class="dcPqLast">${esc(E.t('dc.pq.last'))}</span>${pqNews(E, rows, A)}</div>
       ${ride}<div class="dcPqMid">${pqSynopsis(E, pqFeeds(E, list), A, rd)}${pqChart(E, rows)}</div>${pqTable(E, rows, A)}${pqHarm(E, list, A)}</div>`;
+  };
+  /* ----------------------------------------------------------- Alarm Center */
+  /* Step 1: the active alarms, those raised after an upstream trip in the same hall under that trip, and the filters.
+     Rows are the project's own alarm records; acknowledging, the equipment card and "show in model" are the dashboard's. */
+  const TG_FIRST = 3, TG_SEV = { critical: 'crit', high: 'high', medium: 'med' };
+  const tgSev = a => a.sev === 'critical' || a.sev === 'high' ? a.sev : 'medium';
+  const tgOrder = (a, b) => (RANK[tgSev(b)] || 1) - (RANK[tgSev(a)] || 1) || raisedMs(a) - raisedMs(b);
+  const byRaised = (a, b) => raisedMs(a) - raisedMs(b);
+  const tgDay = (E, ms) => new Date(ms).toLocaleDateString(E.lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: E.lang === 'ar' ? 'long' : 'short' });
+  /* a time today, the date before today */
+  const tgTime = (E, ms) => sameDay(ms, E.nowMs()) ? iso(E, hhmm(ms)) : tgDay(E, ms);
+  const tgDur = (E, ms) => { const m = Math.max(0, Math.floor((E.nowMs() - ms) / 60000)), h = Math.floor(m / 60);
+    return m < 60 ? t(E, 'dc.tg.min', { m }) : h < 24 ? t(E, 'dc.tg.hour', { h, m: m % 60 }) : t(E, 'dc.tg.day', { d: Math.floor(h / 24), h: h % 24 }); };
+  const tgAckAt = (E, ack) => { const ms = Date.parse(ack.at); return Number.isFinite(ms) ? tgTime(E, ms) : iso(E, ack.time || ''); };
+  const canAck = (E, a) => !a.ack && (E.canAcknowledgeAlarm ? E.canAcknowledgeAlarm(a) : true);
+  const assetOf = (E, id) => (E.data.assets || []).find(x => x.id === id) || { id };
+  const typeOf = (E, id) => { const a = assetOf(E, id), s = (E.lang === 'ar' ? a.typeAr : a.typeEn) || id; return E.lang === 'ar' ? s : s.toLowerCase(); };
+  const hallName = (E, id) => { const h = (((E.data.dataCentre || {}).halls) || []).find(x => x.id === id); return h ? word(E, h) : ''; };
+
+  /* an alarm is an effect of a root when it says it was raised after that equipment's alarm, and not before it */
+  function tgGroups(list){
+    const roots = list.filter(r => !r.causedBy), used = new Set(), groups = [];
+    roots.sort(tgOrder).forEach(root => {
+      const kids = list.filter(a => a.causedBy === root.asset && raisedMs(a) >= raisedMs(root) && !used.has(a.id)).sort(byRaised);
+      if(!kids.length) return;
+      used.add(root.id); kids.forEach(k => used.add(k.id)); groups.push({ root, kids });
+    });
+    return { groups, alone: list.filter(a => !used.has(a.id)).sort(tgOrder) };
+  }
+  function tgPasses(E, a){
+    const s = E.state;
+    if(s.dcAlSev && tgSev(a) !== s.dcAlSev) return false;
+    if(s.dcAlHall && hallOf(E, a.asset) !== s.dcAlHall) return false;
+    if(s.dcAlAck === 'un' && a.ack) return false;
+    if(s.dcAlAck === 'ack' && !a.ack) return false;
+    return true;
+  }
+
+  P.WIDGETS.dcTriageSummary = E => {
+    const dc = E.data.dataCentre, s = E.state;
+    const chips = (key, cur, list) => list.map(([v, label, sev]) =>
+      `<button type="button" class="dcTgF" data-act="dcAlF" data-k="${key}" data-v="${esc(v)}" aria-pressed="${(cur || '') === v}">${sev ? `<span class="ekPriIc" data-sev="${sev}" data-ack="0" aria-hidden="true"></span>` : ''}${esc(label)}</button>`).join('');
+    const group = (label, body) => `<div class="dcTgFg"><span class="dcTgFl">${esc(label)}</span><div class="dcTgFc" role="group" aria-label="${esc(label)}">${body}</div></div>`;
+    const inner = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>` : `<div class="dcTgLeft">${info(E, [E.t('dc.tg.leftI')], 'dc-tg-left')}`
+      + group(E.t('dc.tg.fSev'), chips('dcAlSev', s.dcAlSev, [['', E.t('dc.tg.all')], ['critical', E.t('dc.tg.crit'), 'critical'], ['high', E.t('dc.tg.high'), 'high'], ['medium', E.t('dc.tg.med'), 'medium']]))
+      + group(E.t('dc.tg.fHall'), chips('dcAlHall', s.dcAlHall, [['', E.t('dc.tg.all')]].concat(dc.halls.map(h => [h.id, word(E, h, 'short') || word(E, h)]))))
+      + group(E.t('dc.tg.fAck'), chips('dcAlAck', s.dcAlAck, [['', E.t('dc.tg.all')], ['un', E.t('dc.tg.unack')], ['ack', E.t('dc.tg.acked')]])) + '</div>';
+    return C().summaryShell(E, E.t('dc.tg.left'), inner);
+  };
+
+  const tgBtn = (act, a, label, extra) => `<button type="button" class="btnG btnSm" data-act="${act}" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}"${extra || ''}>${esc(label)}</button>`;
+  function tgValue(E, a){
+    if(a.kind === 'tripped') return `<span class="dcTgChip" data-sev="${esc(tgSev(a))}">${esc(E.t('dc.tg.tripped'))}</span>`;
+    if(a.kind === 'stopped') return `<span class="dcTgChip">${esc(E.t('dc.tg.stopped'))}</span>`;
+    if(a.kind === 'stale') return `<span class="dcTgChip">${esc(t(E, 'dc.tg.nodata', { t: tgTime(E, Date.parse(a.silentSince) || raisedMs(a)) }))}</span>`;
+    const v = word(E, a, 'value');
+    return v ? `<b class="dcTgVal">${esc(iso(E, v))}</b>` : '';
+  }
+  function tgRow(E, a, o){
+    o = o || {};
+    const title = word(E, a, 'title') || word(E, a, 'plain'), detail = word(E, a, 'detail'), menu = E.state.dcAlMenu === a.id;
+    const state = a.ack ? t(E, 'dc.tg.activeAck', { d: tgDur(E, raisedMs(a)), t: tgAckAt(E, a.ack) }) : t(E, 'dc.tg.active', { d: tgDur(E, raisedMs(a)) });
+    const wo = a.wo && a.wo.id ? `<button type="button" class="dcTgWo" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms"><span class="dcMono">${esc(a.wo.id)}</span>${a.wo.status ? ' · ' + esc(E.t('dc.tg.wo.' + a.wo.status)) : ''}</button>` : '';
+    const pop = !menu ? '' : `<div class="dcTgPop" role="menu">${tgBtn('locate', a, E.t('dc.tg.show'))}${tgBtn('openAsset', a, E.t('dc.tg.details'), ' data-tab="alarms"')}${canAck(E, a) ? tgBtn('dcAlAck', a, E.t('dc.tg.ack')) : ''}${a.wo && a.wo.id ? tgBtn('openAsset', a, t(E, 'dc.tg.openWo', { w: a.wo.id }), ' data-tab="alarms"') : ''}</div>`;
+    return `<div class="dcTgRow${o.root ? ' dcTgRoot' : ''}${o.kid ? ' dcTgKid' : ''}" data-sev="${esc(tgSev(a))}" data-al="${esc(a.id)}" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms" role="listitem">
+      <span class="ekPriIc" data-sev="${esc(tgSev(a))}" data-ack="${a.ack ? 1 : 0}" role="img" aria-label="${esc(E.t('dc.tg.' + TG_SEV[tgSev(a)]))}"></span>
+      <span class="dcTgTime">${esc(tgTime(E, raisedMs(a)))}</span>
+      <div class="dcTgMain">
+        <div class="dcTgHead"><button type="button" class="dcTgTag" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms" dir="ltr">${esc(a.asset)}</button>
+          <span class="dcTgPri">${esc(a.priorityNo ? t(E, 'dc.tg.pri', { p: a.priorityNo, w: E.t('dc.tg.' + TG_SEV[tgSev(a)]) }) : E.t('dc.tg.' + TG_SEV[tgSev(a)]))}</span>
+          ${a.source ? `<span class="dcTgSrc">${esc(a.source)}</span>` : ''}</div>
+        <div class="dcTgWhat">${esc(title)}${detail ? `<span class="dcTgDe"> · ${esc(detail)}</span>` : ''}</div>
+        ${o.sentence || ''}
+        <div class="dcTgSt">${tgValue(E, a)}<span>${esc(state)}</span>${wo}</div>
+        ${o.actions || ''}
+      </div>
+      <div class="dcTgMw"><button type="button" class="dcTgMb" data-act="dcAlMenu" data-v="${esc(a.id)}" aria-haspopup="menu" aria-expanded="${menu}" aria-label="${esc(t(E, 'dc.tg.menu', { a: a.asset }))}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg></button>${pop}</div>
+    </div>`;
+  }
+  /* what the folded effects are: the racks by their row, anything else by its kind, tag and time */
+  function tgRest(E, rest){
+    const rows = {}, others = [];
+    rest.forEach(a => { const m = /^RK-.*-([A-Z])\d+$/.exec(a.asset); if(m) rows[m[1]] = (rows[m[1]] || 0) + 1; else others.push(a); });
+    return Object.keys(rows).sort().map(r => t(E, rows[r] === 1 ? 'dc.tg.racks1' : 'dc.tg.racks', { n: rows[r], r: iso(E, r) }))
+      .concat(others.map(a => t(E, 'dc.tg.one', { type: typeOf(E, a.asset), a: iso(E, a.asset), t: tgTime(E, raisedMs(a)) }))).join(E.t('dc.tg.and'));
+  }
+  function tgGroup(E, g){
+    const root = g.root, open = !!(E.state.dcAlOpen || {})[root.id], filtered = !!(E.state.dcAlSev || E.state.dcAlHall || E.state.dcAlAck);
+    const kids = g.kids.filter(a => tgPasses(E, a)), un = g.kids.filter(a => !a.ack).length;
+    const key = g.kids.length === 1 ? 'dc.tg.sent1' : un ? 'dc.tg.sent' : 'dc.tg.sentAll';
+    const hall = hallName(E, hallOf(E, g.kids[0].asset));
+    const toggle = `<button type="button" class="dcTgAll" data-act="dcAlOpen" data-v="${esc(root.id)}" aria-expanded="${open}">`;
+    const sentence = `<p class="dcTgSent">${esc(t(E, key, { n: g.kids.length, u: un, hall, type: word(E, root, 'unit') || typeOf(E, root.asset) }))}</p>
+      ${g.kids.length > TG_FIRST ? `<p class="dcTgCount"><b>${g.kids.length}</b> ${toggle}${esc(E.t(open ? 'dc.tg.showFew' : 'dc.tg.showAll'))}</button></p>` : ''}`;
+    const todo = g.kids.filter(a => canAck(E, a)), armed = E.state.dcAlArm === root.id;
+    const actions = `<div class="dcTgActs">${todo.length ? `<button type="button" class="btnG btnSm" data-act="dcAlAckGroup" data-v="${esc(root.id)}" aria-pressed="${armed}">${esc(t(E, armed ? 'dc.tg.ackConfirm' : 'dc.tg.ackN', { n: todo.length }))}</button>` : ''}${tgBtn('locate', root, E.t('dc.tg.show'))}</div>`;
+    const shown = open || filtered ? kids : kids.slice(0, TG_FIRST), rest = kids.slice(TG_FIRST);
+    const more = filtered || !rest.length ? '' : `${toggle.replace('dcTgAll', 'dcTgMore')}${esc(open ? t(E, 'dc.tg.hideOther', { n: rest.length }) : t(E, 'dc.tg.other', { n: rest.length, list: tgRest(E, rest) }))}</button>`;
+    return `<div class="dcTgGroup" data-root="${esc(root.asset)}">${tgRow(E, root, { root: true, sentence, actions })}
+      <div class="dcTgKids">${shown.map(a => tgRow(E, a, { kid: true })).join('')}${more}</div></div>`;
+  }
+
+  P.WIDGETS.dcTriagePanel = E => {
+    const dc = E.data.dataCentre, head = info(E, [E.t('dc.tg.i')], 'dc-tg');
+    if(!dc) return C().modShell(E, E.t('dc.nav.triage'), '', head, `<p class="dcNone">${esc(E.t('dc.none'))}</p>`);
+    const live = active(E), n = sev => live.filter(a => tgSev(a) === sev).length;
+    const count = (v, key, sev) => `<span class="dcTgCnt" data-k="${key}">${sev ? `<span class="ekPriIc" data-sev="${sev}" data-ack="0" aria-hidden="true"></span>` : ''}<b>${v}</b> ${esc(E.t('dc.tg.' + key))}</span>`;
+    const flat = E.state.dcAlView === 'flat';
+    const view = `<div class="dcTgView" role="group" aria-label="${esc(E.t('dc.tg.view'))}">${['grouped', 'flat'].map(v =>
+      `<button type="button" class="dcTgF" data-act="dcAlView" data-v="${v}" aria-pressed="${(v === 'flat') === flat}">${esc(E.t('dc.tg.' + v))}</button>`).join('')}</div>`;
+    let body;
+    if(!live.length) body = `<p class="dcNone">${esc(E.t('dc.tg.none'))}</p>`;
+    else if(!live.some(a => tgPasses(E, a))) body = `<p class="dcNone">${esc(E.t('dc.tg.noMatch'))}</p>`;
+    else if(flat) body = live.filter(a => tgPasses(E, a)).sort(tgOrder).map(a => tgRow(E, a)).join('');
+    else {
+      const g = tgGroups(live.slice());
+      const groups = g.groups.filter(x => [x.root].concat(x.kids).some(a => tgPasses(E, a))), alone = g.alone.filter(a => tgPasses(E, a));
+      body = groups.map(x => tgGroup(E, x)).join('')
+        + (alone.length ? `${g.groups.length ? `<p class="dcTgAlone">${esc(t(E, 'dc.tg.alone', { n: alone.length }))}</p>` : ''}${alone.map(a => tgRow(E, a)).join('')}` : '');
+    }
+    const counts = `<div class="dcTgCounts">${count(live.length, 'cActive')}${count(live.filter(a => !a.ack).length, 'cUnack')}</div>
+      <div class="dcTgCounts">${count(n('critical'), 'cCrit', 'critical')}${count(n('high'), 'cHigh', 'high')}${count(n('medium'), 'cMed', 'medium')}</div>`;
+    return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${counts}${view}<div class="dcTgList" role="list">${body}</div></div>`);
   };
 })();

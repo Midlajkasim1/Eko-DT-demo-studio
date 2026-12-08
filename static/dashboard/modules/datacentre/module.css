@@ -121,7 +121,7 @@
 /* too narrow for the drawing and the card side by side: the card goes above the drawing, its two paths side by side */
 @container (max-width: 1240px){
   .dashboard-native-container .dcPcBody{ flex-direction:column-reverse; align-items:stretch }
-  .dashboard-native-container .dcDraw{ flex:none }
+  .dashboard-native-container .dcDrawWrap, .dashboard-native-container .dcDraw{ flex:none }
   .dashboard-native-container .dcSide{ inline-size:auto; max-block-size:none }
   .dashboard-native-container .dcTrPaths{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 28px }
 }
@@ -400,3 +400,78 @@
 @media (max-width: 760px){ .dashboard-native-container .dcPqTop{ flex-wrap:wrap } .dashboard-native-container .dcPqNews{ flex-basis:100%; flex-wrap:wrap } .dashboard-native-container .dcPqNm{ white-space:normal } }
 @media (pointer: coarse){ .dashboard-native-container .dcPqGb, .dashboard-native-container .dcPqWv{ min-block-size:44px } .dashboard-native-container .dcPqDot{ inline-size:44px; block-size:44px; margin:-22px 0 0 -22px } .dashboard-native-container .dcPqN{ left:34px; inset-block-start:10px } }
 @media (prefers-reduced-motion: reduce){ .dashboard-native-container .dcPqCar{ transition:none } }
+
+/* ------------------------------------------------------------- Alarm Center */
+.dashboard-native-container .dcTgLeft{ display:flex; flex-direction:column; gap:8px; align-items:stretch }
+.dashboard-native-container .dcTgLeft > .ipop{ align-self:flex-start }
+.dashboard-native-container #modpanel:has(.dcTg) .modtitle{ white-space:normal; line-height:1.3 }
+.dashboard-native-container .dcTgFg{ display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .dcTgFl{ font-size:var(--txSubSz); color:var(--t3) }
+.dashboard-native-container .dcTgFc, .dashboard-native-container .dcTgView{ display:flex; flex-wrap:wrap; gap:4px }
+.dashboard-native-container .dcTgF{ display:inline-flex; align-items:center; gap:5px; min-block-size:28px; padding:0 8px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--t2); font:inherit; font-size:var(--txSubSz); font-weight:600; cursor:pointer }
+.dashboard-native-container .dcTgF:hover{ border-color:var(--bd2) }
+.dashboard-native-container .dcTgF[aria-pressed="true"]{ background:var(--s3); color:var(--link) }
+.dashboard-native-container .dcTg{ display:flex; flex-direction:column; gap:8px }
+.dashboard-native-container .dcTgCounts{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcTgCnt{ display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--bd2); border-radius:6px; font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container .dcTgList{ display:flex; flex-direction:column; border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
+.dashboard-native-container .dcTgRow{ display:grid; grid-template-columns:16px auto minmax(0, 1fr) 24px; gap:8px; align-items:start; padding:9px 8px; border-block-end:1px solid var(--bd1); font-size:var(--txSubSz); cursor:pointer }
+.dashboard-native-container .dcTgRoot{ background:var(--s1); box-shadow:inset 3px 0 0 var(--dcTgBar, #f97316) }
+.dashboard-native-container .dcTgRoot[data-sev="critical"]{ --dcTgBar:#ef4444 }
+.dashboard-native-container .dcTgRoot[data-sev="medium"]{ --dcTgBar:#eab308 }
+.dashboard-native-container[dir="rtl"] .dcTgRoot, [dir="rtl"] .dashboard-native-container .dcTgRoot{ box-shadow:inset -3px 0 0 var(--dcTgBar, #f97316) }
+.dashboard-native-container .dcTgKid{ padding-inline-start:22px; border-inline-start:2px solid var(--bd2); margin-inline-start:8px }
+.dashboard-native-container .dcTgTime{ color:var(--t3); font-variant-numeric:tabular-nums; white-space:nowrap }
+.dashboard-native-container .dcTgMain{ display:flex; flex-direction:column; gap:3px; min-inline-size:0 }
+.dashboard-native-container .dcTgHead{ display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.dashboard-native-container .dcTgTag{ padding:0; border:0; background:transparent; color:var(--t1); font-family:'JetBrains Mono',monospace; font-size:var(--txSubSz); font-weight:600; cursor:pointer }
+.dashboard-native-container .dcTgTag:hover{ color:var(--link); text-decoration:underline }
+.dashboard-native-container .dcTgPri{ color:var(--t3) }
+.dashboard-native-container .dcTgSrc{ padding:0 5px; border:1px solid var(--bd2); border-radius:4px; font-size:11px; color:var(--t3) }
+.dashboard-native-container .dcTgWhat{ overflow-wrap:anywhere }
+.dashboard-native-container .dcTgDe, .dashboard-native-container .dcTgSt > span:not(.dcTgChip){ color:var(--t3) }
+.dashboard-native-container .dcTgSt{ display:flex; flex-direction:column; align-items:flex-start; gap:3px }
+.dashboard-native-container .dcTgVal{ font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcTgChip{ padding:0 7px; border:1px solid var(--bd2); border-radius:5px; font-weight:600 }
+.dashboard-native-container .dcTgChip[data-sev="critical"]{ border-color:#dc2626; background:#dc2626; color:#fff }
+.dashboard-native-container .dcTgChip[data-sev="high"]{ border-color:#c2410c; background:#c2410c; color:#fff }
+.dashboard-native-container .dcTgWo{ padding:1px 7px; border:1px solid var(--bd2); border-radius:5px; background:transparent; color:var(--t2); font:inherit; cursor:pointer }
+.dashboard-native-container .dcTgSent, .dashboard-native-container .dcTgCount{ margin:3px 0 0 }
+.dashboard-native-container .dcTgAll{ margin-inline-start:6px; padding:0; border:0; background:transparent; color:var(--link); font:inherit; cursor:pointer }
+.dashboard-native-container .dcTgActs{ display:flex; flex-wrap:wrap; gap:6px; margin-block-start:5px }
+.dashboard-native-container .dcTgActs button[aria-pressed="true"]{ border-color:var(--link); color:var(--link) }
+.dashboard-native-container .dcTgKids{ display:flex; flex-direction:column }
+.dashboard-native-container .dcTgMore{ padding:8px 10px 8px 22px; border:0; border-block-end:1px solid var(--bd1); background:transparent; color:var(--link); font:inherit; font-size:var(--txSubSz); text-align:start; cursor:pointer }
+.dashboard-native-container .dcTgAlone{ margin:0; padding:8px 10px; border-block-end:1px solid var(--bd1); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t3) }
+.dashboard-native-container .dcTgMw{ position:relative }
+.dashboard-native-container .dcTgMb{ display:inline-flex; align-items:center; justify-content:center; inline-size:24px; block-size:24px; padding:0; border:1px solid var(--bd2); border-radius:5px; background:transparent; color:var(--t2); cursor:pointer }
+.dashboard-native-container .dcTgMb svg{ fill:currentColor }
+.dashboard-native-container .dcTgPop{ position:absolute; inset-inline-end:0; inset-block-start:28px; z-index:6; display:flex; flex-direction:column; gap:4px; min-inline-size:170px; padding:6px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 8px 24px rgba(0,0,0,.28) }
+.dashboard-native-container .dcTgPop button{ white-space:nowrap; text-align:start }
+
+/* a node's or hall's card stands beside the drawing; where the page is too narrow for both it floats on the drawing's
+   end side, and the drawing can be scrolled out from under it */
+.dashboard-native-container .dcDrawWrap{ position:relative; flex:1 1 0; min-width:0; display:flex; gap:12px }
+.dashboard-native-container .dcFloat{ flex:none; inline-size:300px }
+.dashboard-native-container .dcNc{ position:sticky; inset-block-start:8px; margin:0; padding:12px 14px; display:flex; flex-direction:column; gap:8px; font-size:var(--txSubSz); pointer-events:auto; box-shadow:0 8px 24px rgba(0,0,0,.22) }
+.dashboard-native-container .dcNc p{ margin:0 }
+.dashboard-native-container .dcNcH{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container .dcNcX{ inline-size:26px; block-size:26px; padding:0; border:1px solid var(--bd2); border-radius:6px; background:transparent; color:var(--t2); font:inherit; cursor:pointer }
+.dashboard-native-container .dcNcTag{ padding:0; border:0; border-block-end:1px dotted var(--t3); background:transparent; color:var(--t2); font-family:'JetBrains Mono',monospace; font-size:var(--txSubSz); cursor:pointer }
+.dashboard-native-container .dcNcTag:hover{ color:var(--link) }
+.dashboard-native-container .dcNcWho span, .dashboard-native-container .dcNcLine, .dashboard-native-container .dcNcNo{ color:var(--t3) }
+.dashboard-native-container .dcNcAl{ display:flex; gap:8px; align-items:baseline }
+.dashboard-native-container .dcNcAl i{ flex:none; inline-size:7px; block-size:7px; border-radius:50%; background:#22c55e }
+.dashboard-native-container .dcNcAl[data-sev="critical"] i{ background:#ef4444 }
+.dashboard-native-container .dcNcAl[data-sev="high"] i{ background:#f97316 }
+.dashboard-native-container .dcNcAl[data-sev="medium"] i{ background:#eab308 }
+.dashboard-native-container .dcNcBtns{ display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.dashboard-native-container .dcNcBtns button:disabled{ opacity:.5; cursor:default }
+.dashboard-native-container .dcNode[data-act]{ cursor:pointer }
+.dashboard-native-container .dcNode[data-act]:hover rect:first-child{ stroke:var(--t2) }
+.dashboard-native-container .dcNode[data-sel] rect:first-child, .dashboard-native-container .dcGen[data-sel]{ stroke:var(--link); stroke-width:2.4 }
+@container (max-width: 1240px){
+  .dashboard-native-container .dcDrawWrap{ display:block }
+  .dashboard-native-container .dcDrawWrap[data-card] .dcDraw{ padding-inline-end:312px }
+  .dashboard-native-container .dcFloat{ position:absolute; inset-block:0; inset-inline-end:0; z-index:3; inline-size:min(300px, 85%); pointer-events:none }
+}
