@@ -109,11 +109,12 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain, Power quality, Thermal and Alarm Center are Data Centre subpages that are on by default and can be switched off', () => {
+test('Power chain, Power quality, Thermal, Alarm Center and Generators are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -154,7 +155,8 @@ function overview(mode, lang = 'en', document) {
     const doc = window.EKO_LAYOUTS['dc-triage'], at = { ...E, state }
     return Object.fromEntries(['summary', 'panel'].map(id => [id, window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)]))
   }
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt }
+  const gensAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-gens'].widgets[0].type]({ ...E, state, navName: () => 'Generators' })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -764,8 +766,61 @@ test('Demo: What happened for a unit with one alarm, and in Arabic', () => {
   assert.doesNotMatch(ar.text(), /dc\.wh\.|Alarm raised|Window/)
 })
 
+test('Demo: Generators gives the four figures, the twelve sets, the outage run and the monthly tests', () => {
+  const { gensAt, data, powerAt, window } = overview('demo')
+  const tips = {}
+  window.EKO_TIP = { info: (words, key) => { tips[key] = words; return '' } }
+  const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  const all = gensAt({})
+  for (const words of ['12 of 12 generators standing by; first set dry 19.3 h', '12 / 12', 'N+2, not out of service: 10 carry the design load (6,200 kW, assumed), 2 spare',
+    'GEN-DC-GF-08 first; tanks and load assumed', 'in 6 h', '319', 'All 12 generators', 'Monthly tests', 'Standing by']) assert.ok(text(all).includes(words), words)
+  assert.match(tips['dc-gn-dry'], /about 11 h at the design load, set by set \(after 3 sets run dry, 9 remain, below N = 10\)/)
+  assert.match(tips['dc-gn-dry'], /19,882 litres in the 12 base tanks/)
+  assert.match(tips['dc-gn-dry'], /All 12 base tanks together hold 21 h/)
+  assert.equal((all.match(/class="dcGnSet"/g) || []).length, 12)
+  assert.match(text(all), /GEN-DC-GF-01 Standing by 88% · 1,769 L 22\.8 h 269\.4 h \d\d:\d\d · 44% · 16 L \d+ \w+ · 38 min · 33% \d+ \w+ 164 days ago/)
+  assert.deepEqual([...all.matchAll(/class="dcGnSet" data-ok="0"[\s\S]*?dir="ltr">([^<]+)</g)].map(m => m[1]), ['GF-09'])
+  assert.doesNotMatch(all, /role="menu"/, 'no menu until its button is pressed')
+  assert.doesNotMatch(all, /dc\.gen\./, 'no word is missing')
+
+  const menu = /<div class="dcGnPop"[\s\S]*?<\/div>/.exec(gensAt({ dcGnMenu: 'row:GEN-DC-GF-01' }))[0]
+  assert.match(menu, /data-act="openAsset" data-asset="GEN-DC-GF-01"/)
+  assert.match(text(menu), /Details Open in schematic What if GEN-DC-GF-01 is lost \(Power chain\)/)
+  assert.ok(data.assets.some(a => a.id === 'GEN-DC-GF-01'))
+
+  const run = gensAt({ dcGnTab: 'run' })
+  assert.match(text(run), /All 12 sets shared the load equally: 44% each \(287 kW\) while they carried it, 12 min 16 s; 22 min run with the cool-down; about 16 L each, 190 L in all \(modelled\)/)
+  assert.match(text(run), /Show the 12 sets Open the \d\d:\d\d sequence in Power events/)
+  assert.match(run, /data-act="dcPqWhat"/)
+  assert.doesNotMatch(run, /<table/)
+  assert.match(text(gensAt({ dcGnTab: 'run', dcGnSets: true })), /Load, % of 650 kW continuous Minutes run Litres GEN-DC-GF-01 44 22 16/)
+
+  const tests = gensAt({ dcGnTab: 'tests' })
+  assert.match(text(tests), /GEN-DC-GF-09 · 1\.6 h below 30 percent load in 90 days · load bank run suggested/)
+  assert.equal((tests.match(/>Pass</g) || []).length, 11)
+  assert.match(text(tests), /GEN-DC-GF-09 \d+ \w+ 24 38 Review/)
+
+  gensAt({ dcGnTab: 'run' })
+  assert.match(tips['dc-gn-run'], /12 sets ran \d\d:\d\d to \d\d:\d\d \(22 min\); 44% of the 650 kW continuous rating a set \(287 kW, shared equally\); fuel used 190 L at 0\.27 L per kWh; run hours up 0\.4 h/)
+  assert.match(tips['dc-gn-run'], /GEN-DC-GF-09 ran this event at 44% [\s\S]*monthly tests ran at 24%/)
+  assert.deepEqual(Object.keys(tips).sort(), ['dc-gn-all', 'dc-gn-av', 'dc-gn-bank', 'dc-gn-dry', 'dc-gn-lead', 'dc-gn-low', 'dc-gn-next', 'dc-gn-run', 'dc-gn-tests'])
+  assert.doesNotMatch(Object.values(tips).join(' '), /dc\.gen\.|\{\w+\}|undefined|NaN/)
+
+  // the generator's card on the Power chain leads here
+  assert.match(powerAt({ dcNd: 'GEN-DC-GF-04' }), /data-act="goSub" data-mod="datacentre" data-sub="gens" data-page="dc-gens">Generators</)
+
+  const ar = overview('demo', 'ar')
+  for (const tab of ['all', 'run', 'tests']) {
+    const html = ar.gensAt({ dcGnTab: tab, dcGnSets: true, dcGnMenu: 'card:GEN-DC-GF-02' })
+    assert.match(html, /مولد/)
+    assert.doesNotMatch(html, /dc\.gen\./, 'no word is missing')
+  }
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { window, data, summary, panel, power, thermal, pqAt, triageAt } = overview('live')
+  const { window, data, summary, panel, power, thermal, pqAt, triageAt, gensAt } = overview('live')
+  assert.match(gensAt({}), /Not configured/)
+  assert.doesNotMatch(gensAt({}), /GEN-|UTIL/)
   assert.ok(window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'the standalone Alarm Center stays in Live')
   assert.match(triageAt({}).panel, /Not configured/)
   assert.doesNotMatch(triageAt({}).panel, /DC-GF|Data Hall/)

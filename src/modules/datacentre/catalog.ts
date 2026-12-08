@@ -13,5 +13,6 @@ export const datacentreModule = {
     { id: 'pq', label: 'Power quality' },
     { id: 'thermal', label: 'Thermal' },
     { id: 'triage', label: 'Alarm Center' },
+    { id: 'gens', label: 'Generators' },
   ],
 } as const satisfies PluginModule

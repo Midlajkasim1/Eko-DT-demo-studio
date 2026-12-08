@@ -675,3 +675,37 @@
 }
 .dashboard-native-container .dcEvLine{ flex-wrap:wrap }
 .dashboard-native-container .dcEvLine .dcEvRow{ flex:1 1 340px }
+
+/* Generators: the four figures, the twelve sets and their records */
+.dashboard-native-container .dcGens .dcBanner{ gap:8px 12px; color:var(--t1) }
+.dashboard-native-container .dcGnDot{ inline-size:8px; block-size:8px; border-radius:50%; background:var(--dcBar, #22a06b) }
+.dashboard-native-container .dcGnV{ margin:6px 0 0 }
+.dashboard-native-container .dcGnV b{ font-size:26px; font-weight:600 }
+.dashboard-native-container .dcGnV small{ color:var(--t2); font-size:12px }
+.dashboard-native-container .dcGnSub{ margin:4px 0 0; color:var(--t2); font-size:12px }
+.dashboard-native-container .dcGnCard{ position:relative; display:flex; flex-direction:column; gap:10px; min-inline-size:0 }
+.dashboard-native-container .dcGnGrid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:8px; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcGnSet{ display:flex; flex-direction:column; gap:3px; padding:8px; border:1px solid var(--bd2); border-radius:8px; font-size:12px }
+.dashboard-native-container .dcGnSet p{ margin:0 }
+.dashboard-native-container .dcGnSetH{ display:flex; align-items:center; justify-content:space-between; gap:6px }
+.dashboard-native-container .dcGnSt{ color:var(--t2) }
+.dashboard-native-container .dcGnL{ display:flex; justify-content:space-between; gap:8px }
+.dashboard-native-container .dcGnBar{ position:relative; display:block; block-size:5px; border-radius:3px; background:var(--bd1) }
+.dashboard-native-container .dcGnBar i{ position:absolute; inset-block:0; inset-inline-start:0; border-radius:3px; background:var(--t3) }
+.dashboard-native-container .dcGnSet[data-ok="0"] .dcGnBar i{ background:#f97316 }
+.dashboard-native-container .dcGnBar b{ position:absolute; inset-block:-3px; inline-size:1px; background:var(--t1) }
+.dashboard-native-container .dcGnMw{ display:inline-block }
+/* placed by the page, against the card */
+.dashboard-native-container .dcGnPop{ position:absolute; left:0; top:0; z-index:8; display:flex; flex-direction:column; gap:4px; inline-size:max-content; max-inline-size:240px; padding:6px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.22) }
+.dashboard-native-container .dcGnPop button{ text-align:start; white-space:normal }
+.dashboard-native-container .dcGnWrap{ overflow-x:auto }
+.dashboard-native-container .dcGnT{ inline-size:100%; border-collapse:collapse; font-size:12px }
+.dashboard-native-container .dcGnT th, .dashboard-native-container .dcGnT td{ padding:6px 5px; border-block-end:1px solid var(--bd1); text-align:start }
+.dashboard-native-container .dcGnT thead th{ color:var(--t2); font-weight:500 }
+.dashboard-native-container .dcGnT tbody th{ font-weight:500; white-space:nowrap }
+.dashboard-native-container .dcGnT tr[data-ok="0"] .dcGnRes{ color:#c2410c; font-weight:600 }
+.dashboard-native-container .dcGnLead, .dashboard-native-container .dcGnCard p{ margin:0 }
+.dashboard-native-container .dcGnFold button{ display:inline-flex; align-items:center; gap:6px; padding:2px 0; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer }
+.dashboard-native-container .dcGnFold svg{ fill:none; stroke:currentColor; stroke-width:1.5 }
+.dashboard-native-container .dcGnFind{ display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.dashboard-native-container .dcGnFind i{ inline-size:8px; block-size:8px; border-radius:50%; background:#f97316 }

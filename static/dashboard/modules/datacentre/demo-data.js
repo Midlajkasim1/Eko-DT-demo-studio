@@ -132,9 +132,21 @@ window.EKO_DC_DEMO = (function(){
       gen: { en: 'Standby generator (assumed)', ar: 'مولد احتياطي (مفترض)' }
     },
     gens: { id: 'GEN', total: 12, ready: 12, spare: 2,
-      /* each set: fuel in its tank, percent and litres */
-      units: [[88, 1769], [90, 1798], [76, 1520], [80, 1592], [84, 1684], [77, 1547], [87, 1732], [75, 1495], [87, 1746], [85, 1709], [77, 1541], [87, 1749]]
-        .map(([fuelPct, fuelL], i) => ({ id: 'GEN-DC-GF-' + String(i + 1).padStart(2, '0'), fuelPct, fuelL })),
+      /* one set's continuous rating and the design facility load (both assumed), the facility load the fuel hours are
+         read against, a base tank and the burn per kWh (assumed) */
+      ratingKw: 650, designKw: 6200, loadKw: 3444, tankL: 2000, burnLPerKwh: 0.27,
+      /* the monthly test the site holds its sets to, how often it is due, and how often the readings arrive */
+      test: { minutes: 30, loadPct: 30, everyDays: 30 },
+      read: { ctrlS: 13, ekoS: 60, bmsMin: 5 },
+      lowLoad: { asset: 'GEN-DC-GF-09', hours: 1.6, days: 90 },
+      /* each set: fuel percent and litres, run hours, its last monthly test (hours before the dashboard opened, minutes,
+         percent load) and days since its last load bank test. The fourth is due again in six hours */
+      units: [[88, 1769, 269.4, 18 * 24, 38, 33, 164], [90, 1798, 304.4, 11 * 24, 39, 36, 319], [76, 1520, 332.4, 10 * 24, 31, 33, 44],
+        [80, 1592, 251.4, 30 * 24 - 6, 33, 33, 199], [84, 1684, 404.4, 21 * 24, 37, 36, 168], [77, 1547, 150.4, 9 * 24, 32, 43, 131],
+        [87, 1732, 147.4, 26 * 24, 36, 45, 47], [75, 1495, 301.4, 4 * 24, 30, 45, 202], [87, 1746, 176.4, 17 * 24, 38, 24, 195],
+        [85, 1709, 333.4, 18 * 24, 34, 43, 283], [77, 1541, 187.4, 13 * 24, 36, 43, 292], [87, 1749, 232.4, 3 * 24, 38, 33, 189]]
+        .map(([fuelPct, fuelL, runH, testAgoH, testMin, testPct, bankAgoDays], i) =>
+          ({ id: 'GEN-DC-GF-' + String(i + 1).padStart(2, '0'), fuelPct, fuelL, runH, testAgoH, testMin, testPct, bankAgoDays })),
       notes: [ { asset: 'GEN-DC-GF-04', en: 'test due in 6 h', ar: 'اختبار مستحق خلال 6 ساعات' },
         { asset: 'GEN-DC-GF-09', en: 'low load in tests', ar: 'حمل منخفض في الاختبارات' } ] },
     nodes: [

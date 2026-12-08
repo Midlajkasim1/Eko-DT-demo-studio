@@ -178,6 +178,84 @@
     'dc.ev.seePqTip': 'The power quality meters\' view of {t}',
     'dc.nav.pq': 'Power quality',
     'dc.nav.triage': 'Alarm Center',
+    'dc.nav.gens': 'Generators',
+    'dc.gen.range': '{a} to {b}',
+    'dc.gen.banner': '{r} of {n} generators standing by; first set dry {h} h',
+    'dc.gen.av': 'Available',
+    'dc.gen.avSub': 'N+{x}, not out of service: {need} carry the design load ({d} kW, assumed), {x} spare',
+    'dc.gen.dry': 'First set dry',
+    'dc.gen.drySub': '{a} first; tanks and load assumed',
+    'dc.gen.next': 'Next monthly test',
+    'dc.gen.bank': 'Oldest load bank test',
+    'dc.gen.daysAgoU': 'days ago',
+    'dc.gen.daysAgo': '{n} days ago',
+    'dc.gen.inH': 'in {h} h',
+    'dc.gen.overdue': 'overdue',
+    'dc.gen.h': '{v} h',
+    'dc.gen.l': '{v} L',
+    'dc.gen.min': '{v} min',
+    'dc.gen.tab.all': 'All {n} generators',
+    'dc.gen.tab.run': 'During the {t} outage',
+    'dc.gen.tab.tests': 'Monthly tests',
+    'dc.gen.standby': 'Standing by',
+    'dc.gen.lastTest': 'Last test',
+    'dc.gen.fuel': 'Fuel',
+    'dc.gen.run': 'Run',
+    'dc.gen.c.set': 'Set',
+    'dc.gen.c.state': 'State',
+    'dc.gen.c.fuel': 'Fuel',
+    'dc.gen.c.auto': 'Autonomy',
+    'dc.gen.c.runH': 'Run hours',
+    'dc.gen.c.lastRun': 'Last run',
+    'dc.gen.c.lastTest': 'Last monthly test',
+    'dc.gen.c.due': 'Next due',
+    'dc.gen.c.bank': 'Last load bank',
+    'dc.gen.c.acts': 'Actions',
+    'dc.gen.c.load': 'Load, % of {kw} kW continuous',
+    'dc.gen.c.mins': 'Minutes',
+    'dc.gen.c.minsRun': 'Minutes run',
+    'dc.gen.c.litres': 'Litres',
+    'dc.gen.c.against': 'Against {p} percent for {m} minutes',
+    'dc.gen.pass': 'Pass',
+    'dc.gen.review': 'Review',
+    'dc.gen.menu': 'Actions for {a}',
+    'dc.gen.show': 'Show in model',
+    'dc.gen.details': 'Details',
+    'dc.gen.schem': 'Open in schematic',
+    'dc.gen.wi': 'What if {a} is lost (Power chain)',
+    'dc.gen.lead': 'All {n} sets shared the load equally: {p}% each ({kw} kW) while they carried it, {d}; {m} min run with the cool-down; about {l} L each, {sum} L in all (modelled)',
+    'dc.gen.showSets': 'Show the {n} sets',
+    'dc.gen.openSeq': 'Open the {t} sequence in Power events',
+    'dc.gen.finding': '{a} · {h} h below {p} percent load in {d} days · load bank run suggested',
+    'dc.gen.i.av1': '{r} of {n} standing by, the design load needs {need} (configured N; {kw} kW a set, continuous at the site design ambient, assumed)',
+    'dc.gen.i.av2': 'N is {need}: the design facility load ({d} kW) over one set\'s continuous rating at the site design ambient ({kw} kW, assumed), rounded up; both are assumptions in the site config, to confirm with the operator. Available: not out of service',
+    'dc.gen.i.srcCtrl': 'Source: {r} controllers (Modbus TCP via the EPMS gateway) via EPMS',
+    'dc.gen.i.readCtrl': 'Read: {t}; generator controllers every {s} s (assumed)',
+    'dc.gen.i.dry1': '{a} runs dry first, at {h} h: its tank at its share of the present load. All {n} base tanks together hold {p} h at the present load.',
+    'dc.gen.i.dry2': '({a}); usable volume, transfer and load assumed; no bulk tank modelled',
+    'dc.gen.i.dry3': '{l} litres in the {n} base tanks, at the present load with all {n} sets sharing it; about {d} h at the design load, set by set (after {x} sets run dry, {y} remain, below N = {need}); base tanks only, no bulk tank in the model',
+    'dc.gen.i.srcFuel': 'Source: {r} fuel level via BMS',
+    'dc.gen.i.readBms': 'Read: {t}; BMS every {m} min (EKO reads FIN every {s} s)',
+    'dc.gen.i.rule': 'Monthly test: {m} minutes at {p} percent load or more',
+    'dc.gen.i.srcTest': 'Source: test records of {r} via CAFM',
+    'dc.gen.i.record': 'Record: {r}, synced {t}',
+    'dc.gen.i.bank': '{a}; an annual load bank test is this site\'s practice (NFPA 110 asks for one when the monthly runs stay under {p} percent)',
+    'dc.gen.i.all1': 'Last test: the monthly test\'s load, percent of the set\'s {kw} kW continuous rating (the standby nameplate is not in the site data)',
+    'dc.gen.i.all2': 'The yard enclosures are standby generators: an assumption from the model. Autonomy per set: its tank at its share of the present load.',
+    'dc.gen.i.all3': 'Generator controllers via EPMS (Modbus TCP) into FIN every {s} s (assumed); fuel level via the BMS every {m} min; tests from CAFM (demo feeds).',
+    'dc.gen.i.run1': '{n} sets ran {f} to {t} ({m} min); {p}% of the {kw} kW continuous rating a set ({e} kW, shared equally); fuel used {l} L at {b} L per kWh; run hours up {h} h',
+    'dc.gen.i.run2': 'The burn is the energy the generators carried at the configuration\'s litres per kWh; the cool down at no load is not counted (the configuration has no idle burn). The present fuel is the level before the event less that burn.',
+    'dc.gen.i.run3': '{a} ran this event at {p}% of its {kw} kW continuous rating, above {min} percent; its monthly tests ran at {low}%, under the {min} percent of NFPA 110 8.4.2',
+    'dc.gen.i.run4': 'NFPA 110 8.4.2: monthly, {m} minutes at not less than {min} percent of the standby nameplate kW (or the manufacturer\'s minimum exhaust temperature). The site\'s own standard governs. The percentages here are of each set\'s {kw} kW continuous rating: the standby nameplate is not in the site data, so the {min} percent line is read against the continuous rating (assumed). Each set\'s share of the load in this event is the site load shared equally by the sets running (the engine has no load sharing of its own).',
+    'dc.gen.i.run5': 'The {t} run does not replace a monthly test: it was {m} minutes under load.',
+    'dc.gen.i.srcRun': 'Source: {r} controllers via EPMS',
+    'dc.gen.i.recRun': 'Record: the {t} event, synced {s}',
+    'dc.gen.i.lead1': 'Fuel modelled: {b} L per kWh times {e} kW for the {d} the sets carried the load; the unloaded running before and after is not counted. No fuel meter in the model.',
+    'dc.gen.i.srcLead': 'Source: derived from {r} controllers, the run record and the litres per kWh basis (EPMS)',
+    'dc.gen.i.tests1': 'Each set\'s last monthly test against NFPA 110 8.4.2: {p} percent of nameplate for {m} minutes. The site\'s standard governs.',
+    'dc.gen.i.tests2': 'Review means the record falls short of that line; the remedy in 8.4.2.3 is the annual supplemental load test.',
+    'dc.gen.i.low1': '{a} ran {h} hours below {p} percent load in the last {d} days (its monthly tests). Low load running is associated with wet stacking (manufacturer guidance); a load bank run is the usual practice.',
+    'dc.gen.i.low2': 'Advice only; the test plan stays with the operator.',
     'dc.tg.t': 'Alarms raised after an upstream trip, same hall',
     'dc.tg.i': 'Every active alarm on the site. Grouped puts the alarms raised after an upstream trip, in the same hall, under that trip; the others are listed on their own. Order: priority, then the time raised, oldest first. A press on a row selects its equipment and shows it in the model; Details is in the row\'s menu.',
     'dc.tg.left': 'Alarm Center',
@@ -1073,6 +1151,84 @@
     'dc.ev.seePqTip': 'ما سجلته عدادات جودة الطاقة عند {t}',
     'dc.nav.pq': 'جودة الطاقة',
     'dc.nav.triage': 'مركز الإنذارات',
+    'dc.nav.gens': 'المولدات',
+    'dc.gen.range': 'من {a} إلى {b}',
+    'dc.gen.banner': '{r} من {n} مولدات في الاحتياط؛ أول مجموعة تجف خلال {h} س',
+    'dc.gen.av': 'المتاحة',
+    'dc.gen.avSub': 'N+{x}، غير خارجة عن الخدمة: {need} تحمل حمل التصميم ({d} ك.و، مفترض)، و{x} احتياط',
+    'dc.gen.dry': 'أول مولد ينفد',
+    'dc.gen.drySub': '{a} أولًا؛ الخزانات والحمل مفترضة',
+    'dc.gen.next': 'الاختبار الشهري التالي',
+    'dc.gen.bank': 'أقدم اختبار بنك أحمال',
+    'dc.gen.daysAgoU': 'يومًا مضت',
+    'dc.gen.daysAgo': 'قبل {n} يوما',
+    'dc.gen.inH': 'خلال {h} س',
+    'dc.gen.overdue': 'متأخر',
+    'dc.gen.h': '{v} س',
+    'dc.gen.l': '{v} لتر',
+    'dc.gen.min': '{v} د',
+    'dc.gen.tab.all': 'جميع المولدات الـ{n}',
+    'dc.gen.tab.run': 'أثناء انقطاع {t}',
+    'dc.gen.tab.tests': 'الاختبارات الشهرية',
+    'dc.gen.standby': 'في الاستعداد',
+    'dc.gen.lastTest': 'آخر اختبار',
+    'dc.gen.fuel': 'الوقود',
+    'dc.gen.run': 'التشغيل',
+    'dc.gen.c.set': 'المجموعة',
+    'dc.gen.c.state': 'الحالة',
+    'dc.gen.c.fuel': 'الوقود',
+    'dc.gen.c.auto': 'الاستقلالية',
+    'dc.gen.c.runH': 'ساعات التشغيل',
+    'dc.gen.c.lastRun': 'آخر تشغيل',
+    'dc.gen.c.lastTest': 'آخر اختبار شهري',
+    'dc.gen.c.due': 'الاستحقاق التالي',
+    'dc.gen.c.bank': 'آخر بنك أحمال',
+    'dc.gen.c.acts': 'الإجراءات',
+    'dc.gen.c.load': 'الحمل، % من {kw} ك.و مستمر',
+    'dc.gen.c.mins': 'الدقائق',
+    'dc.gen.c.minsRun': 'دقائق التشغيل',
+    'dc.gen.c.litres': 'اللترات',
+    'dc.gen.c.against': 'مقابل {p} بالمئة لمدة {m} دقيقة',
+    'dc.gen.pass': 'ناجح',
+    'dc.gen.review': 'مراجعة',
+    'dc.gen.menu': 'إجراءات {a}',
+    'dc.gen.show': 'إظهار في النموذج',
+    'dc.gen.details': 'التفاصيل',
+    'dc.gen.schem': 'فتح في المخطط',
+    'dc.gen.wi': 'ماذا لو فُقد {a} (سلسلة الطاقة)',
+    'dc.gen.lead': 'تقاسمت المولدات الـ{n} الحمل بالتساوي: {p}% لكل منها ({kw} كيلوواط) أثناء حملها له، {d}؛ {m} د تشغيل مع التبريد؛ نحو {l} لتر لكل منها، {sum} لتر إجمالًا (محسوب بالنموذج)',
+    'dc.gen.showSets': 'إظهار المولدات الـ{n}',
+    'dc.gen.openSeq': 'افتح تسلسل {t} في أحداث الطاقة',
+    'dc.gen.finding': '{a} · {h} ساعة تحت {p} بالمئة من الحمل خلال {d} يوما · يقترح تشغيل على حمل اختباري',
+    'dc.gen.i.av1': '{r} من {n} في وضع الاستعداد، ويحتاج الحمل التصميمي إلى {need} (N المضبوط؛ {kw} ك.و للمولد، مستمر عند حرارة التصميم المحيطة للموقع، مفترض)',
+    'dc.gen.i.av2': 'N هو {need}: حمل المنشأة التصميمي ({d} كيلوواط) مقسومًا على التصنيف المستمر للمولد الواحد عند حرارة التصميم المحيطة للموقع ({kw} كيلوواط، مفترض)، مقربًا للأعلى؛ وكلاهما افتراض في إعدادات الموقع، للتأكيد مع المشغّل. المتاحة: غير خارجة عن الخدمة',
+    'dc.gen.i.srcCtrl': 'المصدر: وحدات تحكم {r} (Modbus TCP عبر بوابة EPMS) عبر EPMS',
+    'dc.gen.i.readCtrl': 'القراءة: {t}؛ وحدات تحكم المولدات كل {s} ث (مفترض)',
+    'dc.gen.i.dry1': 'ينفد {a} أولًا عند {h} س: خزانه بحصته من الحمل الحالي. تكفي الخزانات الأساسية الـ{n} معًا {p} س عند الحمل الحالي.',
+    'dc.gen.i.dry2': '({a})؛ الحجم القابل للاستخدام والنقل والحمل افتراض؛ لا خزان رئيسي في النموذج',
+    'dc.gen.i.dry3': '{l} لتر في الخزانات الأساسية الـ{n}، عند الحمل الحالي مع تقاسم المولدات الـ{n} له؛ نحو {d} س عند حمل التصميم، مولدًا بمولد (بعد نفاد {x} مولدات يبقى {y}، أقل من N = {need})؛ الخزانات الأساسية فقط، لا خزان رئيسي في النموذج',
+    'dc.gen.i.srcFuel': 'المصدر: مستوى وقود {r} عبر BMS',
+    'dc.gen.i.readBms': 'القراءة: {t}؛ نظام إدارة المبنى كل {m} د (يقرأ EKO من FIN كل {s} ث)',
+    'dc.gen.i.rule': 'الاختبار الشهري: {m} دقيقة عند {p} بالمئة من الحمل أو أكثر',
+    'dc.gen.i.srcTest': 'المصدر: سجلات اختبار {r} عبر CAFM',
+    'dc.gen.i.record': 'السجل: {r}، مزامنة {t}',
+    'dc.gen.i.bank': '{a}؛ اختبار حمل البنك السنوي ممارسة هذا الموقع (يطلبه NFPA 110 عندما تبقى التشغيلات الشهرية دون {p} بالمئة)',
+    'dc.gen.i.all1': 'آخر اختبار: حمل الاختبار الشهري، بالمئة من التصنيف المستمر للمولد {kw} ك.و (قدرة لوحة التشغيل الاحتياطي ليست في بيانات الموقع)',
+    'dc.gen.i.all2': 'حاويات الساحة مولدات احتياطية: افتراض من النموذج. الاستقلالية لكل مجموعة: خزانها عند حصتها من الحمل الحالي.',
+    'dc.gen.i.all3': 'وحدات تحكم المولدات عبر EPMS (Modbus TCP) إلى FIN كل {s} ث (مفترض)؛ مستوى الوقود عبر نظام إدارة المبنى كل {m} د؛ الاختبارات من CAFM (تغذيات تجريبية).',
+    'dc.gen.i.run1': 'عملت {n} مجموعات من {f} إلى {t} ({m} د)؛ {p}% من التصنيف المستمر {kw} ك.و لكل مجموعة ({e} ك.و، بالتساوي)؛ وقود مستهلك {l} لتر عند {b} لتر لكل ك.و.س؛ ساعات التشغيل زادت {h} س',
+    'dc.gen.i.run2': 'الاستهلاك هو الطاقة التي حملتها المولدات بعدد اللترات لكل ك.و.س في الإعداد؛ لا يُحسب التبريد دون حمل (لا استهلاك خامل في الإعداد). الوقود الحالي هو المستوى قبل الحدث ناقص ذلك الاستهلاك.',
+    'dc.gen.i.run3': 'عمل {a} في هذا الحدث عند {p}% من تصنيفه المستمر {kw} ك.و، فوق {min} بالمئة؛ وجرت اختباراته الشهرية عند {low}%، دون {min} بالمئة في NFPA 110 8.4.2',
+    'dc.gen.i.run4': 'NFPA 110 8.4.2: شهريًا، {m} دقيقة عند ما لا يقل عن {min} بالمئة من قدرة لوحة التشغيل الاحتياطي (أو الحد الأدنى لحرارة العادم لدى المصنّع). المعيار الخاص بالموقع هو الحاكم. النسب هنا من التصنيف المستمر لكل مجموعة {kw} ك.و: قدرة لوحة التشغيل الاحتياطي ليست في بيانات الموقع، لذا يُقرأ خط {min} بالمئة مقابل التصنيف المستمر (مفترض). حصة كل مجموعة من الحمل في هذا الحدث هي حمل الموقع مقسومًا بالتساوي على المجموعات العاملة (لا تقاسم للحمل في المحرك).',
+    'dc.gen.i.run5': 'تشغيل {t} لا يحل محل الاختبار الشهري: كان {m} دقيقة تحت الحمل.',
+    'dc.gen.i.srcRun': 'المصدر: وحدات تحكم {r} عبر EPMS',
+    'dc.gen.i.recRun': 'السجل: حدث {t}، مزامنة {s}',
+    'dc.gen.i.lead1': 'الوقود محسوب بالنموذج: {b} لتر لكل كيلوواط ساعة مضروبًا في {e} كيلوواط طوال {d} حملت فيها المولدات الحمل؛ التشغيل بلا حمل قبلها وبعدها غير محسوب. لا عداد وقود في النموذج.',
+    'dc.gen.i.srcLead': 'المصدر: مشتق من وحدات تحكم {r} وسجل التشغيل وأساس اللترات لكل ك.و.س (EPMS)',
+    'dc.gen.i.tests1': 'آخر اختبار شهري لكل مجموعة مقابل NFPA 110 8.4.2: {p} بالمئة من القدرة الاسمية لمدة {m} دقيقة. يسري معيار الموقع.',
+    'dc.gen.i.tests2': 'المراجعة تعني أن السجل دون ذلك الخط؛ والعلاج في 8.4.2.3 هو اختبار الحمل التكميلي السنوي.',
+    'dc.gen.i.low1': 'عمل {a} {h} ساعة دون {p} بالمئة من الحمل في آخر {d} يومًا (اختباراته الشهرية). يرتبط التشغيل بحمل منخفض بتراكم الوقود غير المحترق (إرشادات المصنّع)؛ والتشغيل على بنك الأحمال هو الممارسة المعتادة.',
+    'dc.gen.i.low2': 'نصيحة فقط؛ تبقى خطة الاختبار للمشغل.',
     'dc.tg.t': 'إنذارات أُطلقت بعد فصل في المصدر، القاعة نفسها',
     'dc.tg.i': 'كل إنذار نشط في الموقع. عرض "مجمعة" يضع الإنذارات التي أُطلقت بعد فصل في المصدر، في القاعة نفسها، تحت ذلك الفصل؛ والباقي يظهر منفردا. الترتيب: الأولوية ثم وقت الإطلاق، الأقدم أولا. الضغط على صف يحدد معدته ويظهرها في النموذج؛ و"التفاصيل" في قائمة الصف.',
     'dc.tg.left': 'مركز الإنذارات',
@@ -1803,7 +1959,8 @@
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
-          { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' } ] });
+          { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
+          { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' } ] });
   }
   L['dc-triage'] = { schemaVersion: 1, pageId: 'dc-triage', archetype: 'categoryLanding', site: 'marsa', askChips: [],
     widgets: [
@@ -1830,6 +1987,10 @@
     dcRow: el => window.EKO.set({ dcHall: el.dataset.hall || window.EKO.state.dcHall, dcRow: el.dataset.v || null }),
     /* Power chain: its tab, the rack trace (a select's change) and the drawing's zoom */
     dcPcTab: el => window.EKO.set({ dcPcTab: el.dataset.v }),
+    /* Generators: its tabs, one set's menu and the fold under the outage */
+    dcGnTab: el => window.EKO.set({ dcGnTab: el.dataset.v, dcGnMenu: null }),
+    dcGnMenu: el => { const E = window.EKO; E.set({ dcGnMenu: E.state.dcGnMenu === el.dataset.v ? null : el.dataset.v }); },
+    dcGnSets: () => window.EKO.set({ dcGnSets: !window.EKO.state.dcGnSets }),
     dcTrHall: el => window.EKO.set({ dcTrHall: el.value || null, dcTrRow: null, dcTrace: null }),
     dcTrRow: el => window.EKO.set({ dcTrRow: el.value || null, dcTrace: null }),
     dcTrRack: el => window.EKO.set({ dcTrace: el.value || null }),
@@ -1941,6 +2102,8 @@
     widgets: [ { id: 'page', type: 'dcPower', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-pq'] = { schemaVersion: 1, pageId: 'dc-pq', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcPq', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
 
   /* the Overview keeps the page id every other part of the dashboard opens; only what it shows is the module's */
   L['marsa-overview'] = { schemaVersion: 1, pageId: 'marsa-overview', archetype: 'categoryLanding', site: 'marsa', askChips: [],
@@ -2452,7 +2615,7 @@
     const record = type !== 'board';
     const shown = record && inModel(id);
     const menu = !record ? '' : `<div class="dcNcBtns">${shown ? `<button type="button" class="btnG btnSm" data-act="dcShow" data-asset="${esc(id)}">${esc(E.t('dc.nd.show'))}</button>` : ''}
-      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.nd.details'))}</button>${later(E, 'dc.nd.schem')}${gen ? later(E, 'dc.nd.gens') : ''}
+      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.nd.details'))}</button>${later(E, 'dc.nd.schem')}${gen && subOn('gens') ? `<button type="button" class="btnG btnSm" data-act="goSub" data-mod="datacentre" data-sub="gens" data-page="dc-gens">${esc(E.t('dc.nd.gens'))}</button>` : ''}
       ${shown ? '' : `<span class="dcNcNo">${esc(E.t('dc.nd.noObj'))}</span>`}</div>`;
     return cardOf(E, 'nd', `<p class="dcNcWho">${record ? `<button type="button" class="dcNcTag" dir="ltr" ${openAsset(id)}>${esc(id)}</button>` : `<b class="dcMono" dir="ltr">${esc(id)}</b>`} <span>${esc(what)}</span></p>
       ${lines.map(l => `<p class="dcNcLine">${esc(l)}</p>`).join('')}
@@ -3139,6 +3302,180 @@
     return `<div class="dcTgFoot">${foot}</div>${tgShelfCard(E, shelf, w)}${tgClearedCard(E, c)}`;
   }
 
+  /* ------------------------------------------------------------- generators */
+  const GN_TABS = ['all', 'run', 'tests'];
+  const gnShort = id => id.split('-').slice(-2).join('-');
+  const gnRange = (E, g) => t(E, 'dc.gen.range', { a: g.units[0].id, b: g.units[g.units.length - 1].id.split('-').pop() });
+  /* hours the base tanks last at the design load: the sets share it, a dry set drops out, until fewer are left than the
+     load needs */
+  function gnDesign(g, need){
+    const tanks = g.units.map(u => u.fuelL).sort((a, b) => a - b);
+    let hours = 0, used = 0, dry = 0;
+    while(tanks.length - dry >= need){
+      hours += (tanks[dry] - used) / (g.designKw / (tanks.length - dry) * g.burnLPerKwh);
+      used = tanks[dry++];
+    }
+    return { hours, dry, left: tanks.length - dry };
+  }
+  function gnFacts(E, g){
+    const share = g.loadKw / g.ready, hours = u => u.fuelL / (share * g.burnLPerKwh);
+    const litres = g.units.reduce((sum, u) => sum + u.fuelL, 0), need = Math.ceil(g.designKw / g.ratingKw);
+    const testAt = u => whShift(E, u.testAgoH * 60), dueAt = u => testAt(u) + g.test.everyDays * DAY_MS;
+    const first = g.units.reduce((a, b) => hours(b) < hours(a) ? b : a);
+    const next = g.units.reduce((a, b) => dueAt(b) < dueAt(a) ? b : a);
+    const bank = g.units.reduce((a, b) => b.bankAgoDays > a.bankAgoDays ? b : a);
+    return { hours, first, next, bank, testAt, dueAt, litres, need, spare: g.units.length - need, pooled: litres / (g.loadKw * g.burnLPerKwh), design: gnDesign(g, need) };
+  }
+  /* what each set did in the last power event: from the ladder's own times, its fuel modelled from the burn per kWh */
+  function gnRun(E, g){
+    const ev = ((E.data.dataCentre.power || {}).events || [])[0];
+    if(!ev) return null;
+    const [lost, ready, transfer, back, stopped] = ['lost', 'genReady', 'transfer', 'retransfer', 'stopped'].map(key => ev.steps.find(s => s.key === key));
+    if(!lost || !ready || !transfer || !back || !stopped) return null;
+    const base = evBase(E, ev), kw = g.loadKw / g.units.length, loadS = back.at - transfer.at, litres = kw * g.burnLPerKwh * loadS / 3600;
+    return { at: base + lost.at * 1000, from: base + ready.at * 1000, to: base + stopped.at * 1000, runS: stopped.at - ready.at, loadS,
+      kw: Math.round(kw), pct: Math.round(kw / g.ratingKw * 100), litres: Math.round(litres), total: Math.round(litres * g.units.length) };
+  }
+  const gnH = (E, v, d) => t(E, 'dc.gen.h', { v: num(v, d == null ? 1 : d) });
+  function gnDue(E, at){
+    const left = at - E.nowMs();
+    return left < 0 ? E.t('dc.gen.overdue') : left < DAY_MS ? t(E, 'dc.gen.inH', { h: Math.max(1, Math.ceil(left / 3600000)) }) : tgDay(E, at);
+  }
+  /* a card's or a row's actions. The schematic and the what if view are not built */
+  function gnMenu(E, id, key){
+    const open = E.state.dcGnMenu === key;
+    const pop = !open ? '' : `<div class="dcGnPop" role="menu">${inModel(id) ? `<button type="button" class="btnG btnSm" data-act="dcShow" data-asset="${esc(id)}">${esc(E.t('dc.gen.show'))}</button>` : ''}
+      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.gen.details'))}</button>${later(E, 'dc.gen.schem')}
+      <button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}"><span>${esc(t(E, 'dc.gen.wi', { a: id }))}</span></button></div>`;
+    return `<div class="dcGnMw"><button type="button" class="dcTgMb" data-act="dcGnMenu" data-v="${esc(key)}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t(E, 'dc.gen.menu', { a: id }))}" title="${esc(t(E, 'dc.gen.menu', { a: id }))}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg></button>${pop}</div>`;
+  }
+  const gnTable = (heads, rows) => `<div class="dcGnWrap"><table class="dcGnT"><thead><tr>${heads.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  /* a figure is held left to right; one with Arabic words in it reads right to left, in the text face */
+  const gnArabic = s => /[\u0600-\u06FF]/.test(s);
+  const gnIso = (E, s) => gnArabic(s) ? s : iso(E, s);
+  const gnCell = (E, text) => `<td${gnArabic(text) ? '' : ' class="dcMono"'}>${esc(gnIso(E, text))}</td>`;
+  const gnSet = id => `<th scope="row" class="dcMono"><bdi dir="ltr">${esc(id)}</bdi></th>`;
+
+  function gnAll(E, g, F, R){
+    const state = u => { const a = worst(active(E).filter(x => x.asset === u.id)); return a ? word(E, a, 'title') || word(E, a, 'plain') : E.t('dc.gen.standby'); };
+    /* the bar runs to 50 percent load, with a mark at the test's line */
+    const cards = g.units.map(u => {
+      const ok = u.testPct >= g.test.loadPct && u.testMin >= g.test.minutes;
+      const line = (label, value) => `<p class="dcGnL"><span>${esc(E.t(label))}</span><b>${esc(gnIso(E, value))}</b></p>`;
+      return `<li class="dcGnSet" data-ok="${ok ? 1 : 0}"><div class="dcGnSetH"><b class="dcMono" dir="ltr">${esc(gnShort(u.id))}</b>${gnMenu(E, u.id, 'card:' + u.id)}</div>
+        <p class="dcGnSt">${esc(state(u))}</p>${line('dc.gen.lastTest', u.testPct + '%')}
+        <span class="dcGnBar" aria-hidden="true"><i style="inline-size:${Math.min(100, Math.round(u.testPct / 50 * 100))}%"></i><b style="inset-inline-start:${Math.round(g.test.loadPct / 50 * 100)}%"></b></span>
+        ${line('dc.gen.fuel', u.fuelPct + '%')}${line('dc.gen.run', gnH(E, u.runH))}</li>`;
+    }).join('');
+    /* a figure with several parts may break between them, never inside one */
+    const parts = list => list.map(nb).join(NBSP + '· ');
+    /* the standing word stays on one line; an alarm's title may wrap */
+    const oneLine = s => s === E.t('dc.gen.standby') ? nb(s) : s;
+    const rows = g.units.map(u => `<tr>${gnSet(u.id)}<td>${esc(oneLine(state(u)))}</td>
+      ${gnCell(E, parts([iso(E, u.fuelPct + '%'), t(E, 'dc.gen.l', { v: num(u.fuelL) })]))}${gnCell(E, gnH(E, F.hours(u)))}${gnCell(E, gnH(E, u.runH))}
+      ${gnCell(E, R ? parts([hhmm(R.at), iso(E, R.pct + '%'), t(E, 'dc.gen.l', { v: R.litres })]) : '·')}
+      ${gnCell(E, parts([tgDay(E, F.testAt(u)), t(E, 'dc.gen.min', { v: u.testMin }), iso(E, u.testPct + '%')]))}${gnCell(E, nb(gnDue(E, F.dueAt(u))))}
+      <td title="${esc(tgDay(E, E.nowMs() - u.bankAgoDays * DAY_MS))}">${esc(t(E, 'dc.gen.daysAgo', { n: u.bankAgoDays }))}</td>
+      <td>${gnMenu(E, u.id, 'row:' + u.id)}</td></tr>`).join('');
+    const cols = ['set', 'state', 'fuel', 'auto', 'runH', 'lastRun', 'lastTest', 'due', 'bank', 'acts'].map(c => E.t('dc.gen.c.' + c));
+    return `<ul class="dcGnGrid">${cards}</ul>${gnTable(cols, rows)}`;
+  }
+  function gnOutage(E, g, R, tip){
+    const d = whDur(E, R.loadS * 1000), m = Math.round(R.runS / 60), open = !!E.state.dcGnSets;
+    const lead = t(E, 'dc.gen.lead', { n: g.units.length, p: R.pct, kw: R.kw, d, m, l: R.litres, sum: R.total });
+    const rows = g.units.map(u => `<tr>${gnSet(u.id)}${gnCell(E, String(R.pct))}${gnCell(E, String(m))}${gnCell(E, String(R.litres))}</tr>`).join('');
+    const cols = [E.t('dc.gen.c.set'), t(E, 'dc.gen.c.load', { kw: g.ratingKw }), E.t('dc.gen.c.minsRun'), E.t('dc.gen.c.litres')];
+    return `<p class="dcGnLead">${esc(lead)}${tip}</p>
+      <div class="dcGnFold"><button type="button" data-act="dcGnSets" aria-expanded="${open}"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="${open ? 'M3 6l5 5 5-5' : E.lang === 'ar' ? 'M10 3L5 8l5 5' : 'M6 3l5 5-5 5'}"/></svg>${esc(t(E, 'dc.gen.showSets', { n: g.units.length }))}</button></div>
+      ${open ? gnTable(cols, rows) : ''}
+      ${subOn('power') ? `<p><button type="button" class="btnG btnSm" data-act="dcPqWhat">${esc(t(E, 'dc.gen.openSeq', { t: iso(E, hhmm(R.at)) }))}</button></p>` : ''}`;
+  }
+  function gnTests(E, g, F, tip){
+    const low = g.lowLoad;
+    const rows = g.units.map(u => { const ok = u.testPct >= g.test.loadPct && u.testMin >= g.test.minutes;
+      return `<tr data-ok="${ok ? 1 : 0}">${gnSet(u.id)}${gnCell(E, tgDay(E, F.testAt(u)))}${gnCell(E, String(u.testPct))}${gnCell(E, String(u.testMin))}
+        <td class="dcGnRes">${esc(E.t(ok ? 'dc.gen.pass' : 'dc.gen.review'))}</td></tr>`; }).join('');
+    const cols = [E.t('dc.gen.c.set'), E.t('dc.gen.c.lastTest'), t(E, 'dc.gen.c.load', { kw: g.ratingKw }), E.t('dc.gen.c.mins'), t(E, 'dc.gen.c.against', { p: g.test.loadPct, m: g.test.minutes })];
+    return `${low ? `<p class="dcGnFind"><i aria-hidden="true"></i><span>${esc(t(E, 'dc.gen.finding', { a: iso(E, low.asset), h: low.hours, p: g.test.loadPct, d: low.days }))}</span>${tip}</p>` : ''}${gnTable(cols, rows)}`;
+  }
+
+  P.WIDGETS.dcGens = E => {
+    const dc = E.data.dataCentre, g = dc && dc.power && dc.power.gens;
+    if(!g || !g.ratingKw) return `<div class="pwarea dcGens" data-pg="dc-gens"><div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'gens'))}</span></div><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
+    const F = gnFacts(E, g), R = gnRun(E, g), now = E.nowMs(), r = gnRange(E, g), n = g.units.length;
+    const read = iso(E, hhmmss(Math.floor(now / 60000) * 60000)), synced = iso(E, hhmm(Math.floor(now / 900000) * 900000));
+    const x = (key, vars) => t(E, 'dc.gen.i.' + key, vars);
+    const rule = x('rule', { m: g.test.minutes, p: g.test.loadPct });
+    const records = [x('srcTest', { r }), x('record', { r, t: synced })], ctrl = x('readCtrl', { t: read, s: g.read.ctrlS });
+
+    const banner = (() => {
+      const own = active(E).filter(a => g.units.some(u => u.id === a.asset)).sort(worstFirst);
+      const text = t(E, 'dc.gen.banner', { r: g.ready, n: g.total, h: num(F.hours(F.first), 1) });
+      return `<div class="dcBanner" data-sev="${own.length ? esc(own[0].sev) : 'ok'}"><i class="dcGnDot" aria-hidden="true"></i><b>${esc(text)}</b>${own.map(a => `<button type="button" class="dcBanItem" ${openAsset(a.asset)}>${priority(a)}<span dir="ltr">${esc(a.asset)}</span></button>`).join('')}</div>`;
+    })();
+    const tile = (key, value, unit, sub, lines) => `<div class="dcTile"><div class="dcH"><span>${esc(E.t('dc.gen.' + key))}</span>${info(E, lines, 'dc-gn-' + key)}</div>
+      <p class="dcGnV"><b>${esc(gnIso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p><p class="dcGnSub">${esc(sub)}</p></div>`;
+    const tiles = `<div class="dcTiles">${tile('av', g.ready + ' / ' + g.total, '', t(E, 'dc.gen.avSub', { x: F.spare, need: F.need, d: num(g.designKw) }),
+        [x('av1', { r: g.ready, n: g.total, need: F.need, kw: g.ratingKw }), x('av2', { need: F.need, d: num(g.designKw), kw: g.ratingKw }), x('srcCtrl', { r }), ctrl])}
+      ${tile('dry', num(F.hours(F.first), 1), t(E, 'dc.gen.h', { v: '' }).trim(), t(E, 'dc.gen.drySub', { a: F.first.id }),
+        [x('dry1', { a: F.first.id, h: num(F.hours(F.first), 1), n, p: Math.round(F.pooled) }), x('dry2', { a: F.first.id }),
+          x('dry3', { l: num(F.litres), n, d: Math.round(F.design.hours), x: F.design.dry, y: F.design.left, need: F.need }), x('srcFuel', { r }), x('readBms', { t: read, m: g.read.bmsMin, s: g.read.ekoS })])}
+      ${tile('next', gnDue(E, F.dueAt(F.next)), '', F.next.id, [rule].concat(records))}
+      ${tile('bank', String(F.bank.bankAgoDays), E.t('dc.gen.daysAgoU'), F.bank.id, [x('bank', { a: F.bank.id, p: g.test.loadPct })].concat(records))}</div>`;
+
+    const have = GN_TABS.filter(id => id !== 'run' || R), tab = have.includes(E.state.dcGnTab) ? E.state.dcGnTab : 'all';
+    const name = id => t(E, 'dc.gen.tab.' + id, { n, t: R ? iso(E, hhmm(R.at)) : '' });
+    const tabs = `<div class="pftabs dcTabs" role="tablist">${have.map(id => `<button type="button" class="pftab" role="tab" aria-selected="${id === tab}" data-act="dcGnTab" data-v="${id}">${esc(name(id))}</button>`).join('')}</div>`;
+
+    let tip, body;
+    if(tab === 'run'){
+      const low = g.lowLoad && g.units.find(u => u.id === g.lowLoad.asset), m = Math.round(R.runS / 60), at = iso(E, hhmm(R.at));
+      tip = [x('run1', { n, f: iso(E, hhmm(R.from)), t: iso(E, hhmm(R.to)), m, p: R.pct, kw: g.ratingKw, e: R.kw, l: R.total, b: g.burnLPerKwh, h: num(R.runS / 3600, 1) }), E.t('dc.gen.i.run2'),
+        low && R.pct >= g.test.loadPct && low.testPct < g.test.loadPct ? x('run3', { a: low.id, p: R.pct, kw: g.ratingKw, min: g.test.loadPct, low: low.testPct }) : '',
+        x('run4', { m: g.test.minutes, min: g.test.loadPct, kw: g.ratingKw }), x('run5', { t: at, m: Math.round(R.loadS / 60) }), x('srcRun', { r }), x('recRun', { t: at, s: synced })];
+      body = gnOutage(E, g, R, info(E, [x('lead1', { b: g.burnLPerKwh, e: R.kw, d: whDur(E, R.loadS * 1000) }), x('srcLead', { r }), ctrl], 'dc-gn-lead'));
+    } else if(tab === 'tests'){
+      tip = [x('tests1', { p: g.test.loadPct, m: g.test.minutes }), E.t('dc.gen.i.tests2')].concat(records);
+      body = gnTests(E, g, F, g.lowLoad ? info(E, [x('low1', { a: g.lowLoad.asset, h: g.lowLoad.hours, p: g.test.loadPct, d: g.lowLoad.days }), E.t('dc.gen.i.low2')].concat(records), 'dc-gn-low') : '');
+    } else {
+      tip = [rule, x('all1', { kw: g.ratingKw }), E.t('dc.gen.i.all2'), x('all3', { s: g.read.ctrlS, m: g.read.bmsMin })].concat(records);
+      body = gnAll(E, g, F, R);
+    }
+    return `<div class="pwarea dcPower dcGens" data-pg="dc-gens">${banner}${tiles}${tabs}
+      <div class="alcard dcCard dcGnCard"><div class="dcH"><span class="alcardt">${esc(name(tab))}</span>${info(E, tip, 'dc-gn-' + tab)}</div>${body}</div></div>`;
+  };
+  /* after each draw: the table keeps its sideways scroll, and an open menu is hung from the card, inside it, so the
+     table cannot cut it off */
+  let gnX = 0;
+  function gnPlace(){
+    const doc = window.document;
+    if(!doc || !doc.querySelector) return;
+    const wrap = doc.querySelector('.dcGnWrap'), pop = doc.querySelector('.dcGnPop');
+    if(wrap){
+      wrap.scrollLeft = gnX;
+      wrap.onscroll = () => { if(Math.abs(wrap.scrollLeft - gnX) < 2) return; gnX = wrap.scrollLeft;
+        const E = window.EKO; if(E.state.dcGnMenu) E.set({ dcGnMenu: null }); };
+    }
+    if(!pop) return;
+    const card = pop.closest('.dcGnCard'), c = card.getBoundingClientRect(), b = pop.previousElementSibling.getBoundingClientRect(), p = pop.getBoundingClientRect();
+    const rtl = window.EKO.lang === 'ar', left = rtl ? b.left - c.left : b.right - c.left - p.width;
+    const under = b.bottom - c.top + 2, over = b.top - c.top - p.height - 2;
+    /* upward when it would end under the screen's lower bar */
+    const low = b.bottom + p.height > (window.innerHeight || Infinity) - 64 && b.top > p.height;
+    pop.style.left = Math.max(4, Math.min(left, c.width - p.width - 4)) - card.clientLeft + 'px';
+    pop.style.top = ((under + p.height > c.height || low) && over > 0 ? over : under) - card.clientTop + 'px';
+  }
+  /* a set's menu closes on Escape and on a press anywhere else */
+  if(window.document && window.document.addEventListener){
+    const shut = () => { const E = window.EKO; E.state.dcGnMenu = null; setTimeout(() => E.set({}), 0); };
+    window.document.addEventListener('click', ev => { const E = window.EKO;
+      if(E && E.state && E.state.dcGnMenu && !(ev.target.closest && ev.target.closest('[data-act="dcGnMenu"]'))) shut();
+    }, { signal: window.EKO_DASHBOARD_LIFETIME || undefined });
+    window.document.addEventListener('keydown', ev => { const E = window.EKO;
+      if(ev.key === 'Escape' && E && E.state && E.state.dcGnMenu && !ev.defaultPrevented){ ev.preventDefault(); shut(); }
+    }, { signal: window.EKO_DASHBOARD_LIFETIME || undefined });
+  }
+
   /* ------------------------------------------------------------ what happened */
   /* A side panel opened over a page: the records around one unit, or around the power event, in time order. It lists
      what the sources recorded and when. It decides no cause and writes nothing.
@@ -3785,7 +4122,7 @@
     dcWhDrop: () => { whRet = null; whPaint(window.EKO); }
   };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, WH_ACTS);
-  window.EKO_PLUGIN_AFTER = whPaint;
+  window.EKO_PLUGIN_AFTER = E => { whPaint(E); gnPlace(); };
   if(window.EKO_DASHBOARD_LIFETIME) window.EKO_DASHBOARD_LIFETIME.addEventListener('abort', () => {
     delete window.EKO_PLUGIN_AFTER; whState = whRet = null;
     if(window.document && window.document.querySelector){ whEl('dcWh', false); whEl('dcWhRet', false); } }, { once: true });
