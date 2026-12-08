@@ -352,7 +352,8 @@ test('Demo: Alarm Center puts the alarms raised after a trip under it, and lists
     'FAN-DC-RF-07', 'CH-DC-GF-05', 'UPS-2B', 'RK-DC-H1-B10', 'RK-DC-H2-B12'])
   assert.match(panel, /Not linked to a trip · 5/)
   assert.match(panel, /31\.1 \/ 27 °C/)
-  assert.doesNotMatch(panel, /ACU-DC-GF-01/, 'a shelved alarm is in no list')
+  const listOf = html => html.split('<div class="dcTgFoot">')[0]
+  assert.doesNotMatch(listOf(panel), /ACU-DC-GF-01/, 'a shelved alarm is in no list')
   assert.match(summary, /data-k="dcAlHall" data-v="H2E"/)
   const root = data.alarms.find(a => a.asset === 'CH-DC-GF-03')
   assert.equal(tags(triageAt({ dcAlOpen: { [root.id]: true } }).panel).length, 22)
@@ -363,6 +364,67 @@ test('Demo: Alarm Center puts the alarms raised after a trip under it, and lists
   assert.match(west, /<b>22<\/b> active/)
   assert.match(triageAt({ dcAlSev: 'critical', dcAlAck: 'un' }).panel, /No alarm matches these filters/)
   assert.match(triageAt({ dcAlArm: root.id }).panel, /Press again to acknowledge 16/)
+})
+
+test('Demo: Alarm Center reports the floods, the alarm health and what is shelved, suppressed and cleared', () => {
+  const { window, data, triageAt } = overview('demo')
+  window.EKO_TIP = { info: text => `<i title="${text}"></i>` }
+  const { summary, panel } = triageAt({})
+  const plain = html => html.replace(/<i title="[^"]*"><\/i>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  assert.match(plain(panel), /Alarm flood at \d\d:\d\d: 17 new alarms in 10 min \(flood line 10\) · Quiet now · 22 active alarms shown as 6 problems/)
+  assert.match(plain(panel), /Earlier flood at \d\d:\d\d: 20 new alarms in 10 min \(flood line 10\), cleared since/)
+  assert.match(panel, /16 of the 17 high were raised after the CH-DC-GF-03 trip · 1 on its own \(FAN-DC-RF-07\)/)
+  assert.match(plain(summary), /Last 10 min 0 alarms, flood line 10/)
+  assert.match(plain(summary), /17 alarms in the 10 min to \d\d:\d\d · earlier 20 to \d\d:\d\d/)
+  assert.match(plain(summary), /Standing CH-DC-GF-05, 11 d, UPS-2B, 31 h/)
+  assert.match(plain(summary), /Shelved ACU-DC-GF-01 until/)
+  assert.match(plain(panel), /Shelved 1 Suppressed during maintenance 2 Cleared this shift 20 \(\d\d:\d\d utility failure\)/)
+  assert.match(panel, /Shelved until [^<]*: replacement filter on order/)
+  assert.match(plain(panel), /Shelved \d[^,]*, 8 h started [^·]* · for 5 h/)
+  assert.match(panel, /Suppressed during maintenance: 2 \(PDU-H1E-B window \d\d:\d\d to \d\d:\d\d, WO-7299\)/)
+  assert.doesNotMatch(panel, /PDU output off/, 'the suppressed records wait for the button')
+  const open = triageAt({ dcAlSup: true }).panel
+  assert.match(open, /PDU output off[\s\S]*Out of service[\s\S]*for 1 h 30 min/)
+  assert.doesNotMatch(open, /Racks on one feed/)
+  assert.match(triageAt({ dcAlSup: true, dcAlSupKid: true }).panel, /Racks on one feed \(A only\)[\s\S]*Suppressed by design/)
+  assert.match(plain(panel), /Utility failure UTIL-01 \d\d:\d\d:\d\d to \d\d:\d\d:\d\d \(2 min 26 s\)/)
+  assert.match(plain(panel), /UPS-2B \d\d:\d\d:\d\d to \d\d:\d\d:\d\d \(30 s\)/)
+  assert.match(plain(panel), /ATS-M \(ATS-M inferred from ATS-A and ATS-B\)[^(]*\(12 min 16 s\)/)
+  assert.match(plain(panel), /Generator running 12 devices [^(]*\(22 min 18 s\)/)
+  assert.match(panel, /data-act="dcPqWhat">Open the ladder/)
+  // a press on a row selects its equipment; only then is the row marked and the strip shown over the model
+  assert.doesNotMatch(summary, /dcTgStrip/)
+  const rootAl = data.alarms.find(a => a.asset === 'CH-DC-GF-03')
+  assert.match(panel, new RegExp(`data-act="dcAlSel" data-v="${rootAl.id}"`))
+  const marked = new RegExp(`data-v="${rootAl.id}" data-sel="1"`)
+  const unlinked = triageAt({ dcAlSel: rootAl.id })
+  assert.match(unlinked.panel, marked)
+  assert.match(unlinked.summary, /Selected: CH-DC-GF-03 and the 16 alarms after its trip · CH-DC-GF-03: not in the model/)
+  // the press itself: a unit that is not in the model is selected without being painted or flown to
+  const sets = [], flights = []
+  window.EKO = { data, state: {}, set: patch => { sets.push(patch); Object.assign(window.EKO.state, patch) },
+    engine: { flyTo: id => flights.push(id) }, back: { save: () => 'view-before', fly: view => flights.push(view) } }
+  const press = () => window.EKO_PLUGIN_ACTS.dcAlSel({ dataset: { v: rootAl.id } })
+  press()
+  assert.equal(window.EKO.state.dcAlSel, rootAl.id)
+  assert.equal(window.EKO.state.paint, null)
+  press()
+  assert.equal(window.EKO.state.dcAlSel, null)
+  // a linked unit is painted and flown to, and the second press goes back to the view from before
+  window.EKO_BFOCUS = { locatable: () => true }
+  flights.length = 0
+  press()
+  assert.equal(window.EKO.state.paint, 'CH-DC-GF-03')
+  press()
+  assert.equal(window.EKO.state.paint, null)
+  assert.deepEqual(flights, ['CH-DC-GF-03', 'view-before'])
+  assert.match(triageAt({ dcAlSel: rootAl.id, paint: rootAl.asset }).panel, marked)
+  assert.doesNotMatch(triageAt({ dcAlSel: rootAl.id, paint: null }).summary, /dcTgStrip/, 'Back on the model clears the selection')
+  delete window.EKO_BFOCUS
+  // the model button works only for equipment linked to the model
+  assert.match(panel, /disabled title="No model object">Show in model/)
+  window.EKO_BFOCUS = { locatable: () => true }
+  assert.match(triageAt({}).panel, new RegExp(`data-act="locate" data-asset="CH-DC-GF-03"`))
 })
 
 test('Live: nothing from the demo or another site is shown', () => {

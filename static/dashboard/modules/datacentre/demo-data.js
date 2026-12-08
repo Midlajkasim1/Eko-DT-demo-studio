@@ -58,12 +58,14 @@ window.EKO_DC_DEMO = (function(){
       en: 'Strip B carries 5.8 of 7.4 kW (imbalance limit 60 %, site rule assumed)', ar: 'الشريط B يحمل 5.8 من 7.4 ك.و (حد عدم التوازن 60 %، قاعدة الموقع مفترضة)' },
     { asset: 'RK-DC-H2-B12', type: 'rack', fam: 'it', sev: 'medium', kind: 'stale', ago: 21, hall: 'H2W', level: 'hall', src: 'DCIM', p: 4, silentFor: 3,
       en: 'Rack inlet sensor not reporting', ar: 'مستشعر دخول الخزانة لا يرسل قراءات' },
-    { asset: 'ACU-DC-GF-01', type: 'acu', fam: 'cool', sev: 'medium', kind: 'condition', ago: 200, shelvedFor: 180, level: 'ground', src: 'BMS', p: 4,
+    { asset: 'ACU-DC-GF-01', type: 'acu', fam: 'cool', sev: 'medium', kind: 'condition', ago: 300, shelvedFor: 180, level: 'ground', src: 'BMS', p: 4, why: ['replacement filter on order', 'الفلتر البديل قيد الطلب'],
       en: 'Telecom shelter air conditioner filter dirty', ar: 'مرشح مكيف غرفة الاتصالات متسخ' }
   ];
 
   /* a planned maintenance window that is open now */
-  const work = [ { asset: 'PDU-H1E-B', type: 'pdu', level: 'hall', hall: 'H1E', wo: 'WO-7299', startedAgo: 90, endsIn: 150 } ];
+  const work = [ { asset: 'PDU-H1E-B', type: 'pdu', level: 'hall', hall: 'H1E', wo: 'WO-7299', startedAgo: 90, endsIn: 150,
+    /* what the window holds back: the unit's own alarm, then the one downstream of it */
+    expected: [ { en: 'PDU output off', ar: 'مخرج وحدة توزيع الطاقة مفصول' }, { en: 'Racks on one feed (A only)', ar: 'الخزائن على تغذية واحدة (A فقط)' } ] } ];
 
   /* fresh records for one dashboard session: the dashboard changes them (acknowledge, shelve) */
   function records(now){
@@ -84,7 +86,7 @@ window.EKO_DC_DEMO = (function(){
       }, r.wo ? { wo: { id: r.wo[0], status: r.wo[1] } } : null,
         r.silentFor ? { silentSince: iso(r.ago + r.silentFor) } : null,
         r.causedBy ? { causedBy: r.causedBy } : null,
-        r.shelvedFor ? { shelved: { until: now + r.shelvedFor * 60000 } } : null);
+        r.shelvedFor ? { shelved: { from: now - r.ago * 60000, until: now + r.shelvedFor * 60000, reasonEn: r.why && r.why[0], reasonAr: r.why && r.why[1] } } : null);
     });
     const listed = new Set(RECORDS.concat(work).map(r => r.asset));
     const chain = power.nodes.filter(n => n.type && !listed.has(n.id)).map(n => ({ asset: n.id, type: n.type, level: n.level || 'ground', fam: 'power' }))
@@ -155,7 +157,15 @@ window.EKO_DC_DEMO = (function(){
     /* power events of the last 24 h, from the device logs. agoMin: the first step, minutes before the present ten minutes. Each step: seconds
        after the first (at), seconds to FIN (fin), the device that logged it, and the source of path A, path B and the
        mechanical board (util, batt, genBatt, gen, none). sec: the first step's second within its minute. */
-    events: [ { id: 'EV-1', agoMin: 168, sec: 4, asset: 'UTIL-01', steps: [
+    events: [ { id: 'EV-1', agoMin: 168, sec: 4, asset: 'UTIL-01',
+      /* the alarms the event raised, all cleared since: at and to in seconds after its first step */
+      cleared: [
+        { type: 'util', sev: 'high', assets: ['UTIL-01'], at: 0, to: 146 },
+        { type: 'battery', sev: 'high', assets: ['UPS-1A', 'UPS-1B', 'UPS-2A', 'UPS-2B'], at: 0, to: 30 },
+        { type: 'ats', sev: 'medium', assets: ['ATS-A', 'ATS-B', 'ATS-M'], at: 10, to: 746, noteEn: 'ATS-M inferred from ATS-A and ATS-B', noteAr: 'ATS-M مستنتج من ATS-A وATS-B' },
+        { type: 'gen', sev: 'medium', assets: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(n => 'GEN-DC-GF-' + n), at: 8, to: 1346 }
+      ],
+      steps: [
       { key: 'lost', at: 0, fin: 2, by: 'ats', devices: 'UTIL-01', paths: ['batt', 'batt', 'none'],
         en: 'Utility lost at UTIL-01 (undervoltage)', ar: 'انقطاع المرافق عند UTIL-01 (انخفاض الجهد)',
         srcEn: 'The time the transfer switch saw the utility undervoltage.', srcAr: 'الوقت الذي رصد فيه مفتاح التحويل انخفاض جهد المرافق.' },
@@ -295,6 +305,8 @@ window.EKO_DC_DEMO = (function(){
   const wave = (base, swing, n) => Array.from({ length: n }, (_, i) => +(base + swing * Math.sin(i / n * Math.PI * 2)).toFixed(3));
 
   const site = {
+    /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
+    floodLine: 10, shiftH: 8,
     halls,
     power,
     thermal,

@@ -475,3 +475,27 @@
   .dashboard-native-container .dcDrawWrap[data-card] .dcDraw{ padding-inline-end:312px }
   .dashboard-native-container .dcFloat{ position:absolute; inset-block:0; inset-inline-end:0; z-index:3; inline-size:min(300px, 85%); pointer-events:none }
 }
+
+/* Alarm Center: the flood lines, alarm health, the selection and the cards below the list */
+.dashboard-native-container .dcTgFlood{ padding:9px 11px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcTgFlood > span{ color:var(--t3) }
+.dashboard-native-container .dcTgSwitch{ display:flex; align-items:center; gap:8px }
+.dashboard-native-container .dcTgHealth{ display:flex; flex-direction:column; gap:5px; margin:4px 0 0; padding-block-end:8px; border-block-end:1px solid var(--bd1); font-size:var(--txSubSz) }
+.dashboard-native-container .dcTgHealth > div{ display:grid; grid-template-columns:84px minmax(0, 1fr); gap:8px }
+.dashboard-native-container .dcTgHealth dt{ color:var(--t3) }
+.dashboard-native-container .dcTgHealth dd{ margin:0 }
+.dashboard-native-container .dcTgStrip{ position:absolute; inset-block-end:140px; inset-inline-end:12px; inline-size:max-content; max-inline-size:min(300px, 50%); z-index:6; padding:5px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); font-size:var(--txSubSz); font-weight:600; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.18); pointer-events:none }
+.dashboard-native-container .dcTgRow[data-sel]{ background:var(--s3) }
+.dashboard-native-container .dcTgFoot{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:var(--txSubSz) }
+.dashboard-native-container .dcTgFoot .dcTgAll{ margin:0 }
+.dashboard-native-container .dcTgCard{ display:flex; flex-direction:column; gap:8px; padding:10px 11px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcTgCard p{ margin:0 0 3px }
+.dashboard-native-container .dcTgCard .dcH{ display:flex; align-items:center; gap:8px; margin:0 }
+.dashboard-native-container .dcTgSh{ display:grid; grid-template-columns:16px minmax(0, 1fr); gap:8px; align-items:start }
+.dashboard-native-container .dcTgDim{ color:var(--t3) }
+.dashboard-native-container .dcTgSupLine{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+.dashboard-native-container .dcTgSupBox{ display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:9px; border:1px dashed var(--bd2); border-radius:8px }
+.dashboard-native-container .dcTgSupBox h5{ margin:0; font-size:var(--txSubSz); color:var(--t2) }
+.dashboard-native-container .dcTgSupBox > .dcTgAll{ margin:0; text-align:start }
+.dashboard-native-container .dcTgLadder{ align-self:flex-start }
+.dashboard-native-container .dcTg button:disabled{ opacity:.5; cursor:default }
