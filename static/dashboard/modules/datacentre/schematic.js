@@ -84,7 +84,7 @@
   /* ------------------------------------------------------------------- the view */
   /* width: the drawing is laid out as wide as the canvas, between these. zoom and pan, kept over redraws */
   const MIN_W = 880, MAX_W = 1346;
-  const S = { W: MAX_W, H: 1052, ch: 0, cw: 0, V: { k: 1, x: 0, y: 0 }, drag: null, moved: false, focus: null };
+  const S = { W: MAX_W, H: 1052, ch: 0, cw: 0, V: { k: 1, x: 0, y: 0 }, drag: null, moved: false, focus: null, listTop: 0, panelTop: 0, panelOf: null };
   const viewOf = E => ['power', 'cool'].includes(E.state.dcScView) ? E.state.dcScView : 'all';
   const assumedOn = E => E.state.dcScAss !== false;
   const legendOn = E => E.state.dcScLeg != null ? E.state.dcScLeg : (window.innerWidth || 0) >= 1680;
@@ -172,7 +172,8 @@
     return hit(E, id, o.label || id, rect(x, y, wd, h, 'dcScBox', 7, { 'data-asm': o.asm, 'data-planned': o.pri === 'planned' }) + bar(x, y, h, o.pri === 'planned' ? null : o.pri) + inner, { 'data-st': o.pri });
   }
   const zone = (x, y, wd, h, assumed) => rect(x, y, wd, h, 'dcScZone', 8, { 'data-asm': assumed });
-  const zoneTitle = (x, y, words, dashed) => rect(x + 8, y + 8, words.length * 6.4 + 12, 21, 'dcScZoneT', 4, { 'data-asm': dashed }) + text(x + 14, y + 23, words, 'dcScH');
+  /* a zone's title: pressing it lists the zone's equipment */
+  const zoneTitle = (E, z, x, y, words, dashed) => hit(E, 'z:' + z, words, rect(x + 8, y + 8, words.length * 6.4 + 12, 21, 'dcScZoneT', 4, { 'data-asm': dashed }) + text(x + 14, y + 23, words, 'dcScH'));
 
   /* ------------------------------------------------------------------ geometry */
   function columns(F, W){
@@ -192,8 +193,8 @@
     const words = w(E, 'roof', { note: word(E, F.sc.fans), a: F.running, b: F.sc.fans.total }), a = F.fans[0];
     const label = a ? a.asset + ' · ' + says(E, F, a).tag : '';
     const tagAt = Math.min(G.m + 16 + words.length * 6 + 12, S.W - 200);
-    return hit(E, 'roof', words, rect(G.m, y, S.W - 2 * G.m, 36, 'dcScRoof', 8) + text(G.m + 16, y + 23, words, 'dcScH')
-      + (a ? tag(tagAt, y + 8, a.sev, label) : ''), { 'data-st': a && a.sev });
+    return hit(E, 'z:roof', words, rect(G.m, y, S.W - 2 * G.m, 36, 'dcScRoof', 8) + text(G.m + 16, y + 23, words, 'dcScH'))
+      + (a ? hit(E, a.asset, label, tag(tagAt, y + 8, a.sev, label), { 'data-st': a.sev }) : '');
   }
   /* the headers above the halls, with the riser between the two pairs and a branch down into each hall */
   function header(E, F, G, y, downTo){
@@ -208,11 +209,12 @@
   }
 
   /* --------------------------------------------------------------------- halls */
+  const hallTitle = (E, id, name, x, y) => hit(E, 'z:h:' + id, name, rect(x - 4, y - 15, name.length * 6.4 + 12, 21, 'dcScClear', 4) + text(x, y, name, 'dcScH'));
   /* one hall with its supply air point and its rows. feeds: draw the two power lines up behind the rows */
   function hall(E, F, G, id, y, feeds){
     const x = G.x[id], h = G.h, name = hallName(E, id), th = F.dc.thermal.halls.find(q => q.hall === id), sa = F.sc.supply[id];
     const saAlarm = F.of([sa])[0], rowX = x + 16, rowW = h - 32;
-    let out = hit(E, 'hall:' + id, name, zone(x, y, h, 240) + bar(x, y, 240, F.hallTone(id)) + text(x + 16, y + 23, name, 'dcScH'));
+    let out = hit(E, 'hall:' + id, name, zone(x, y, h, 240) + bar(x, y, 240, F.hallTone(id))) + hallTitle(E, id, name, x + 16, y + 23);
     if(feeds){
       ['A', 'B'].forEach(feed => {
         const p = pduOf(F, id, feed), pw = pduWidth(G), cx = (feed === 'A' ? x + G.pad : x + h - G.pad - pw) + pw / 2;
@@ -240,8 +242,8 @@
     const x = G.x[id], name = hallName(E, id), rec = F.dc.halls.find(h => h.id === id), rows = F.rowsOf(id);
     const row = rows.find(r => F.rowAlarms(r).some(a => !a.inletLimitC && a.kind !== 'stale')), a = row && F.rowAlarms(row)[0];
     const sub = w(E, 'rows', { l: rows.map(r => r.row).join(', '), kw: num(rec.itKw) });
-    return hit(E, 'hall:' + id, name, zone(x, y, G.h, 122) + bar(x, y, 122, F.hallTone(id)) + text(x + 18, y + 26, name, 'dcScH') + text(x + 18, y + 55, sub, 'dcScDim')
-      + (a ? tag(x + 18, y + 69, a.sev, w(E, 'row', { r: row.row }) + ' · ' + says(E, F, a, row).tag) : ''));
+    return hit(E, 'hall:' + id, name, zone(x, y, G.h, 122) + bar(x, y, 122, F.hallTone(id)) + text(x + 18, y + 55, sub, 'dcScDim')
+      + (a ? tag(x + 18, y + 69, a.sev, w(E, 'row', { r: row.row }) + ' · ' + says(E, F, a, row).tag) : '')) + hallTitle(E, id, name, x + 18, y + 26);
   }
 
   /* ---------------------------------------------------------- electrical rooms */
@@ -279,7 +281,7 @@
       lines += line(`M${n1(Math.min(...centres, drop))} ${busY}H${n1(Math.max(...centres, drop))}`, 'power') + line(`M${n1(drop)} ${at.ups}V${busY}`, 'power') + dot(drop, busY);
       if(ups) boxes += upsBox(E, F, ups, ux, at.ups, upsW);
     });
-    return zone(x, at.top, wd, at.bottom - at.top, true) + lines + zoneTitle(x, at.top + 8, word(E, r), true) + boxes;
+    return zone(x, at.top, wd, at.bottom - at.top, true) + lines + zoneTitle(E, 'er' + (p + 1), x, at.top + 8, word(E, r), true) + boxes;
   }
   /* where each UPS takes its supply from the transfer switch of its feed, along two levels */
   function incomers(E, F, G, fromY, level){
@@ -325,7 +327,7 @@
       return box(E, id, at[i], y.ats, bw, 44, text(at[i] + 8, y.ats + 18, id, 'dcScId') + (n.kwIn != null ? text(at[i] + 8, y.ats + 35, w(E, 'kw', { v: num(n.kwIn) }), 'dcScDim') : ''),
         { pri: a && a.sev, asm: n.kind === 'board' });
     }).join('');
-    return { svg: out + marks, at, bw, ids, txA, txB, right, mx, title: zoneTitle(x, top, w(E, 'zMsb'), true) };
+    return { svg: out + marks, at, bw, ids, txA, txB, right, mx, title: zoneTitle(E, 'msb', x, top, w(E, 'zMsb'), true) };
   }
   function utility(E, F, x, y, wd){
     const n = F.dc.power.nodes.find(q => q.type === 'util'), a = F.of([n.id])[0];
@@ -363,7 +365,7 @@
       out += rect(x + 16, cy, 91, 44, 'dcScBox', 7) + text(x + 26, cy + 18, c.id, 'dcScId') + text(x + 26, cy + 35, w(E, c.duty ? 'duty' : 'cduStandby'), 'dcScDim');
     });
     const racks = w(E, 'podRacks', { n: p.racks, a: p.first, b: p.last });
-    return out + rect(x + 327, y + 44, 230, 100, 'dcScBox', 7) + text(x + 442, y + 98, racks, 'dcScV', 'middle');
+    return hit(E, 'aipod', word(E, p), out + rect(x + 327, y + 44, 230, 100, 'dcScBox', 7) + text(x + 442, y + 98, racks, 'dcScV', 'middle'));
   }
 
   /* ----------------------------------------------------------------- the views */
@@ -387,7 +389,7 @@
     if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 654V606H${n1(mechX + 24)}V634`, 'power', { a: true });
     out += line(`M${n1(msb.right)} 716V684H${n1(yardX + 8)}`, 'power', { off: true }) + square(msb.mx(425), 710, 11, 'dcScBkOff');
     out += line(`M${n1(msb.txB)} 804H${n1(yardX + 8)}`, 'power') + square(msb.mx(409), 798, 12) + text(msb.mx(409) + 2, 824, w(E, 'mvBreaker'), 'dcScDim', 'end');
-    out += msb.title + zoneTitle(yardX, 618, w(E, 'zYard'));
+    out += msb.title + zoneTitle(E, 'yard', yardX, 618, w(E, 'zYard'));
     out += generators(E, F, yardX + (yardW - boxW) / 2, 654, boxW) + utility(E, F, yardX + (yardW - boxW) / 2, 781, Math.min(boxW, 140));
 
     /* mechanical: the board, two rows of chillers and their pipes */
@@ -404,7 +406,7 @@
       wires += line(`M${n1(mid - 12)} ${from}V757`, 'cs', { a: true, off: c.tripped }) + line(`M${n1(mid + 12)} 772V${from}`, 'cr', { a: true, off: c.tripped });
     });
     out += wires + F.chillers.slice(0, 6).map((c, i) => chillerBox(E, F, c, cx(i), cy(i), cw, 56)).join('');
-    out += zoneTitle(right, 618, w(E, 'zMech')) + mechBoard(E, F, mechX, 634, boardW);
+    out += zoneTitle(E, 'mech', right, 618, w(E, 'zMech')) + mechBoard(E, F, mechX, 634, boardW);
     out += pod(E, F, G, 880);
     S.H = 1052;
     return out;
@@ -426,9 +428,9 @@
     if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 564V507H${n1(boardX + 30)}V540`, 'power', { a: true });
     out += line(`M${n1(msb.right)} 638V882H${n1(genX + boxW - 8)}`, 'power', { off: true }) + square(msb.right - 5, 740, 11, 'dcScBkOff');
     if(util) out += line(`M${n1(msb.txA)} 744V855`, 'power') + square(msb.txA - 6, 755, 12) + text(msb.txA + 12, 765, w(E, 'mvBreaker'), 'dcScDim');
-    out += msb.title + zoneTitle(G.pair[0], 812, w(E, 'zYard'));
+    out += msb.title + zoneTitle(E, 'yard', G.pair[0], 812, w(E, 'zYard'));
     out += utility(E, F, G.pair[0] + 18, 855, Math.min(158, boxW)) + generators(E, F, genX, 855, boxW);
-    out += zone(right, 521, pw, 75) + zoneTitle(right, 521, w(E, 'zMech')) + mechBoard(E, F, boardX, 540, boardW);
+    out += zone(right, 521, pw, 75) + zoneTitle(E, 'mech', right, 521, w(E, 'zMech')) + mechBoard(E, F, boardX, 540, boardW);
     S.H = 958;
     return out;
   }
@@ -452,7 +454,7 @@
       out += line(`M${n1(mid)} ${py}V${cy}`, 'power') + dot(mid, py);
     });
     out += list.map((c, i) => chillerBox(E, F, c, cx(i), cy, cw, 68)).join('');
-    out += zoneTitle(G.m, top, w(E, 'zMech')) + mechBoard(E, F, boardX, top + 19, boardW);
+    out += zoneTitle(E, 'mech', G.m, top, w(E, 'zMech')) + mechBoard(E, F, boardX, top + 19, boardW);
     if(board){
       out += line(`M${n1(boardX - 57)} ${top + 34}H${n1(boardX)}`, 'power', { a: true });
       out += box(E, board.id, boardX - 137, top + 19, 80, 36, text(boardX - 123, top + 42, board.id, 'dcScId'), { asm: true });
@@ -473,12 +475,11 @@
     });
     const time = ms => sameDay(ms, E.nowMs()) ? iso(E, hhmm(ms)) : tgDay(E, ms);
     const full = ms => sameDay(ms, E.nowMs()) ? hhmm(ms) : tgDay(E, ms) + ' ' + hhmm(ms);
-    const fanIds = new Set(F.fans.map(a => a.asset));
     const out = [...groups.values()].map(g => {
       const a = g.alarms.sort(worstFirst)[0], s = says(E, F, a, g.row), at = raisedMs(a);
       const label = g.row ? w(E, 'rowHall', { r: g.row.row, h: g.row.hall }) : g.key;
       const name = g.row ? w(E, 'rowHall', { r: g.row.row, h: hallName(E, g.row.hall) }) : g.key;
-      return { v: fanIds.has(g.key) ? 'roof' : g.key, pri: a.sev, at, mono: !g.row, label, short: s.short, time: time(at),
+      return { v: g.key, pri: a.sev, at, mono: !g.row, label, short: s.short, time: time(at),
         tip: [w(E, 'p.' + a.sev) + ': ' + name, s.tag, full(at)].join(', ') };
     }).sort((a, b) => worstFirst({ sev: a.pri, raisedAtMs: a.at }, { sev: b.pri, raisedAtMs: b.at }));
     const win = F.window0;
@@ -493,6 +494,10 @@
     return `<aside class="dcScSide"><button type="button" class="dcScSw" role="switch" data-act="dcScAss" aria-checked="${assumedOn(E)}"><i aria-hidden="true"></i>${esc(w(E, 'ass'))}</button>
       <h4>${esc(w(E, 'alarms'))} · ${count}</h4>${items ? `<ul>${items}</ul>` : `<p class="dcNone">${esc(w(E, 'noAlarms'))}</p>`}</aside>`;
   }
+
+  const clock = (E, ms) => sameDay(ms, E.nowMs()) ? hhmm(ms) : tgDay(E, ms) + ' ' + hhmm(ms);
+  /* what schematic-panel.js shares with the drawing */
+  const SC = window.EKO_DC_SC = { w, facts, says, mark, clock };
 
   /* ------------------------------------------------------------- bar and page */
   function legend(E, view){
@@ -524,8 +529,18 @@
     return `<div class="pwarea dcSc" data-pg="dc-schem">
       <div class="dcScHead"><h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}<span class="dcScSub">${esc(w(E, 'sub'))}</span><span class="dcGrow"></span>${later(E, 'dc.sc.replay')}</div>
       <div class="dcScBody">${list(E, F)}<div class="dcScMain">${controls(E, view)}
-        <div class="dcScCv"><svg class="dcScSvg" dir="ltr" viewBox="0 0 ${n1(S.W)} ${S.H}" preserveAspectRatio="${fitting()}" role="group" aria-label="${esc(w(E, 'title') + ': ' + w(E, 'sub'))}" data-view="${view}"${assumedOn(E) ? '' : ' data-noass="1"'}><g class="dcScVp" transform="${vp()}">${drawing}</g></svg></div></div></div></div>`;
+        <div class="dcScCv"><svg class="dcScSvg" dir="ltr" viewBox="0 0 ${n1(S.W)} ${S.H}" preserveAspectRatio="${fitting()}" role="group" aria-label="${esc(w(E, 'title') + ': ' + w(E, 'sub'))}" data-view="${view}"${assumedOn(E) ? '' : ' data-noass="1"'}><g class="dcScVp" transform="${vp()}">${drawing}</g></svg></div></div>${SC.panel ? SC.panel(E, F) : ''}</div></div>`;
   };
+
+  /* whether a view draws a mark: power, cooling, or both */
+  function shows(E, view, id){
+    if(view === 'all') return true;
+    const dc = E.data.dataCentre, P0 = dc.power, c = dc.depends.cooling, n = P0.nodes.find(q => q.id === id);
+    const power = n ? n.kind !== 'board' : P0.gens.units.some(u => u.id === id) || /^z:(er|yard|msb)/.test(id);
+    const cool = !n && (c.chillers.includes(id) || id === c.loop.id || Object.values(dc.schematic.supply).includes(id) || id.startsWith(dc.schematic.fans.prefix)
+      || id.startsWith('row:') || id === 'aipod' || id === 'z:roof');
+    return view === 'power' ? !cool : !power;
+  }
 
   /* ------------------------------------------------------------- zoom and pan */
   const svgNow = () => window.document && window.document.querySelector ? window.document.querySelector('.dcScSvg') : null;
@@ -553,6 +568,13 @@
     S.V.y += (c.top + c.height / 2 - y) / m.d;
     applyView();
   }
+  /* a redraw keeps the alarm list where it was scrolled to, and the panel too while it shows the same thing */
+  function keepScroll(sel){
+    const doc0 = window.document, list0 = doc0.querySelector('.dcScSide'), panel = doc0.querySelector('.dcScPanel');
+    if(S.panelOf !== sel){ S.panelOf = sel; S.panelTop = 0; }
+    if(list0) list0.scrollTop = S.listTop;
+    if(panel) panel.scrollTop = S.panelTop;
+  }
   /* after each draw: lay the drawing out as wide as its canvas, fit the tags to their words, show what was chosen */
   function after(E){
     const svg = svgNow();
@@ -570,12 +592,28 @@
     });
     applyView();
     if(S.focus){ const id = S.focus; S.focus = null; reveal(svg, id); }
+    dock(svg, E.state.dcScSel);
+    keepScroll(E.state.dcScSel || null);
+  }
+  /* where the panel lies over the drawing it takes the side away from the chosen mark, below the canvas bar */
+  function dock(svg, id){
+    const doc0 = window.document, panel = doc0.querySelector('.dcScPanel'), main = doc0.querySelector('.dcScMain'), canvas = doc0.querySelector('.dcScCv');
+    if(!panel || !main || !canvas) return;
+    panel.style.setProperty('--dcScTop', Math.round(canvas.getBoundingClientRect().top - main.getBoundingClientRect().top) + 'px');
+    const el = id && svg.querySelector(`.dcScHit[data-v="${String(id).replace(/"/g, '')}"]`), c = svg.getBoundingClientRect();
+    if(!el) return;
+    const r = el.getBoundingClientRect();
+    panel.dataset.side = r.left + r.width / 2 > c.left + c.width / 2 ? 'left' : 'right';
   }
   const before = window.EKO_PLUGIN_AFTER;
   window.EKO_PLUGIN_AFTER = E => { if(before) before(E); after(E); };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
-    dcScView: el => { resetZoom(); window.EKO.set({ dcScView: el.dataset.v }); },
+    dcScView: el => {
+      const E = window.EKO, v = el.dataset.v, sel = E.state.dcScSel;
+      resetZoom();
+      E.set(Object.assign({ dcScView: v }, sel && !shows(E, v, sel) ? { dcScSel: null } : null));
+    },
     dcScAss: () => { const E = window.EKO; E.set({ dcScAss: !assumedOn(E) }); },
     dcScLeg: () => { const E = window.EKO; E.set({ dcScLeg: !legendOn(E) }); },
     dcScZoom: el => { const svg = svgNow(); if(!svg) return; const r = svg.getBoundingClientRect(); zoomAt(svg, r.left + r.width / 2, r.top + r.height / 2, Number(el.dataset.v) > 0 ? 1.25 : 0.8); },
@@ -583,13 +621,13 @@
     dcScReset: () => { resetZoom(); window.EKO.set({ dcScView: 'all', dcScSel: null }); },
     /* a line in the list, or a mark in the drawing: choose it. A drag that ends on a mark is not a press */
     dcScSel: el => {
-      const E = window.EKO, v = el.dataset.v, drawn = !!(el.closest && el.closest('.dcScSvg'));
+      const E = window.EKO, v = el.dataset.v || null, drawn = !!(el.closest && el.closest('.dcScSvg'));
       if(drawn && S.moved) return;
       S.focus = drawn ? null : v;
-      /* an alarm the view on screen does not draw opens the full drawing */
-      const svg = svgNow(), hidden = !drawn && svg && !svg.querySelector(`.dcScHit[data-v="${String(v).replace(/"/g, '')}"]`);
+      /* something the view on screen does not draw opens the full drawing */
+      const hidden = !!v && !drawn && !shows(E, viewOf(E), v);
       if(hidden) resetZoom();
-      E.set(Object.assign({ dcScSel: !drawn && E.state.dcScSel === v ? null : v }, hidden ? { dcScView: 'all' } : null));
+      E.set(Object.assign({ dcScSel: v }, hidden ? { dcScView: 'all' } : null));
     }
   });
 
@@ -597,6 +635,12 @@
   if(doc && doc.addEventListener){
     const inside = ev => ev.target && ev.target.closest ? ev.target.closest('.dcScSvg') : null;
     const clear = () => { const E = window.EKO; if(E && E.state && E.state.dcScSel) E.set({ dcScSel: null }); };
+    doc.addEventListener('scroll', ev => {
+      const el = ev.target;
+      if(!el || !el.classList) return;
+      if(el.classList.contains('dcScSide')) S.listTop = el.scrollTop;
+      if(el.classList.contains('dcScPanel')) S.panelTop = el.scrollTop;
+    }, { capture: true, passive: true, signal: life });
     doc.addEventListener('wheel', ev => { const svg = inside(ev); if(!svg) return; ev.preventDefault(); zoomAt(svg, ev.clientX, ev.clientY, ev.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false, signal: life });
     doc.addEventListener('pointerdown', ev => { const svg = inside(ev); S.moved = false; if(!svg || ev.button !== 0) return; S.drag = { x: ev.clientX, y: ev.clientY, vx: S.V.x, vy: S.V.y, svg }; }, { signal: life });
     doc.addEventListener('pointermove', ev => {
@@ -614,7 +658,7 @@
     doc.addEventListener('keydown', ev => {
       const el = ev.target && ev.target.closest ? ev.target.closest('.dcScSvg [data-act="dcScSel"]') : null;
       if(el && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); window.EKO_PLUGIN_ACTS.dcScSel(el); return; }
-      if(ev.key === 'Escape' && !ev.defaultPrevented && svgNow()) clear();
+      if(ev.key === 'Escape' && !ev.defaultPrevented && svgNow() && !doc.querySelector('.dcSc [aria-expanded="true"].ipop, .dcWh')) clear();
     }, { signal: life });
     if(window.addEventListener) window.addEventListener('resize', () => { clearTimeout(S.rz); S.rz = setTimeout(() => { const E = window.EKO; if(E && svgNow()) after(E); }, 150); }, { signal: life });
   }

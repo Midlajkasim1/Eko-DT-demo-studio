@@ -4089,7 +4089,7 @@
     if(!kept) return;
     whRet = null;
     if(E.state.pageId !== kept.home){
-      const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? ['dc-triage', 'datacentre', 'triage'] : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : null;
+      const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? ['dc-triage', 'datacentre', 'triage'] : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : kept.home === 'dc-schem' ? ['dc-schem', 'datacentre', 'schem'] : null;
       if(to) E.go(to[0], to[1], to[2]);
     }
     whState = Object.assign({}, kept, { page: E.state.pageId });
@@ -4607,5 +4607,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, iso, tgDay, sameDay, hallName, later, NBSP, DAY_MS };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS };
 })();

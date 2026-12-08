@@ -825,7 +825,7 @@ test('Demo: the Schematic lists the alarms, one line a row of racks, and draws t
   const list = /<aside class="dcScSide">[\s\S]*?<\/aside>/.exec(all)[0]
   assert.match(text(list), /Show assumed links Active alarms · 22 /)
   const lines = [...list.matchAll(/data-v="([^"]+)" aria-pressed="false" aria-label="([^"]+)"/g)].map(m => [m[1], m[2].replace(/, [^,]*\d\d:\d\d.*$/, '')])
-  assert.deepEqual(lines.map(l => l[0]), ['CH-DC-GF-03', 'roof', 'row:H2E-E', 'SA-H2E', 'CH-DC-GF-05', 'UPS-2B', 'row:H1W-B', 'row:H2W-B', 'PDU-H1E-B'])
+  assert.deepEqual(lines.map(l => l[0]), ['CH-DC-GF-03', 'FAN-DC-RF-07', 'row:H2E-E', 'SA-H2E', 'CH-DC-GF-05', 'UPS-2B', 'row:H1W-B', 'row:H2W-B', 'PDU-H1E-B'])
   assert.equal(lines[0][1], 'Critical: CH-DC-GF-03, Tripped')
   assert.equal(lines[2][1], 'High: Row E, Data Hall 2 East, 15 racks above 27 °C')
   assert.match(list, /<b>Row E, H2E<\/b><span>15 racks<\/span>/)
@@ -838,9 +838,11 @@ test('Demo: the Schematic lists the alarms, one line a row of racks, and draws t
   assert.doesNotMatch(all, /dc\.sc\.|undefined|NaN/, 'no word or figure is missing')
 
   // a mark names something the site knows
-  const known = new Set(data.assets.map(a => a.id).concat(['roof', 'CHW-LOOP', 'MECH', 'GEN'], data.dataCentre.halls.map(h => 'hall:' + h.id), Object.values(data.dataCentre.schematic.supply), data.dataCentre.depends.cooling.chillers))
+  const zones = ['roof', 'er1', 'er2', 'msb', 'yard', 'mech'].concat(data.dataCentre.halls.map(h => 'h:' + h.id)).map(z => 'z:' + z)
+  const known = new Set(data.assets.map(a => a.id).concat(zones, ['aipod', 'CHW-LOOP', 'MECH', 'GEN'], data.dataCentre.halls.map(h => 'hall:' + h.id), Object.values(data.dataCentre.schematic.supply), data.dataCentre.depends.cooling.chillers))
   const marks = [...all.matchAll(/class="dcScHit" data-act="dcScSel" data-v="([^"]+)"/g)].map(m => m[1])
   for (const id of marks) assert.ok(known.has(id) || /^row:H[12][WE]-[A-F]$/.test(id), id)
+  assert.deepEqual(zones.filter(z => !marks.includes(z)), [], 'every zone title can be pressed')
   assert.equal(marks.filter(id => id.startsWith('row:')).length, 12)
   assert.equal(marks.filter(id => id.startsWith('PDU-')).length, 8)
   assert.match(schemAt({ dcScSel: 'UPS-2B' }), /data-v="UPS-2B" tabindex="0" role="button" aria-label="UPS-2B" data-sel="1"/)
@@ -861,13 +863,20 @@ test('Demo: the Schematic lists the alarms, one line a row of racks, and draws t
   assert.match(schemAt({ dcScAss: false }), /data-noass="1"/)
   assert.doesNotMatch(all, /data-noass/)
 
-  // a press chooses, a second press on the same line lets go, and Reset view puts everything back
-  window.EKO = { state: {}, set: patch => Object.assign(window.EKO.state, patch) }
+  // a press chooses and a second one keeps it, a view without the mark lets it go, and Reset view puts everything back
+  window.EKO = { state: {}, data, set: patch => Object.assign(window.EKO.state, patch) }
   const press = (act, dataset = {}) => window.EKO_PLUGIN_ACTS[act]({ dataset })
   press('dcScSel', { v: 'UPS-2B' })
   assert.equal(window.EKO.state.dcScSel, 'UPS-2B')
+  assert.equal(window.EKO.state.dcScSel, 'UPS-2B')
+  press('dcScView', { v: 'cool' })
+  assert.equal(window.EKO.state.dcScSel, null, 'the cooling view draws no UPS')
   press('dcScSel', { v: 'UPS-2B' })
-  assert.equal(window.EKO.state.dcScSel, null)
+  assert.deepEqual([window.EKO.state.dcScView, window.EKO.state.dcScSel], ['all', 'UPS-2B'], 'a line the view does not draw opens All')
+  press('dcScSel', { v: '' })
+  assert.equal(window.EKO.state.dcScSel, null, 'the close button')
+  press('dcScSel', { v: 'row:H2E-E' }); press('dcScView', { v: 'cool' })
+  assert.equal(window.EKO.state.dcScSel, 'row:H2E-E', 'a view that draws the mark keeps it')
   press('dcScView', { v: 'cool' }); press('dcScSel', { v: 'SA-H2E' }); press('dcScReset')
   assert.deepEqual([window.EKO.state.dcScView, window.EKO.state.dcScSel], ['all', null])
   press('dcScAss')
@@ -879,6 +888,80 @@ test('Demo: the Schematic lists the alarms, one line a row of racks, and draws t
     assert.match(html, /المخطط/)
     assert.doesNotMatch(html, /dc\.sc\.|undefined|NaN/, 'no word is missing')
   }
+})
+
+test('Demo: the Schematic panel says what the chosen item is, what it depends on and what it feeds', () => {
+  const { schemAt, data, window } = overview('demo')
+  const tips = {}
+  window.EKO_TIP = { info: (words, key) => { tips[key] = [].concat(words).join(' / '); return '' } }
+  const panel = (dcScSel, more = {}) => /<aside class="dcScPanel"[\s\S]*?<\/aside>/.exec(schemAt({ dcScSel, ...more }))[0]
+  const text = html => html.replace(/<[^>]+>/g, ' ').replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim()
+  const says = (id, ...words) => { const got = text(panel(id)); for (const line of words) assert.ok(got.includes(line), id + ': ' + line + ' in ' + got) }
+
+  assert.match(panel(null), /data-empty="1"[\s\S]*Select equipment to see what it depends on and what it feeds\./)
+  says('CH-DC-GF-03', 'CH-DC-GF-03 Air cooled chiller · Ground floor', 'Critical Tripped · since', 'Load 0 %', 'No flow (isolation valve closed, assumed)',
+    'Trace what depends on it', 'Depends on · 1 Mechanical board Normal', 'Feeds · 1 Chilled water loop assumed Normal This chiller supplies nothing now: tripped', 'What happened')
+  assert.match(tips['dc-sc-pi-CH-DC-GF-03'], /Source: BMS[\s\S]*Critical: [\s\S]*raised [\s\S]*acknowledged [\s\S]*feeds nothing now: tripped at[\s\S]*Data Hall 1 West, Data Hall 1 East and Data Hall 2 West on the same loop/)
+  says('CH-DC-GF-05', 'Condenser approach 13.1 K', 'Limit 15 K', 'Load 48 %')
+  says('CH-DC-GF-02', 'Standby', 'Chilled water leaving 7.1 °C', 'Condenser approach 9.2 K')
+  says('UPS-2B', 'Electrical room, Data Hall 2', 'Medium 4 of 5 strings · since', 'Mode Double conversion', 'Load 31 % (672 kW / 2,200 kW)', 'Input / output 708 kW / 672 kW',
+    'Battery strings 4 of 5', 'Autonomy 25 min', 'at design load 4 strings give 8.4 min, below the 10 min minimum', 'Depends on · 1 ATS-B On utility', 'Feeds · 2 PDU-H2W-B On PDU-H2E-B On')
+  assert.doesNotMatch(panel('UPS-1A'), /design load/)
+  says('PDU-H1E-B', 'PDU, feed B', 'Planned', 'Load 0 % (0 kW)', 'Feeds · 1 Data Hall 1 East assumed Feed A alone (window) Off in the planned window')
+  assert.match(tips['dc-sc-pi-PDU-H1E-B'], /planned window[\s\S]*WO-7299/)
+  says('ATS-A', 'On utility', 'Position Utility', 'Last transfer to the generators', 'Depends on · 2 UTIL-01 Normal Generator bus Standby', 'Feeds · 2 UPS-1A Online UPS-2A Online')
+  says('ATS-M', 'Transfer switch, mechanical board', 'Load 906 kW', 'UTIL-01 assumed', 'Feeds · 1 Mechanical board assumed')
+  says('UTIL-01', 'Last utility loss', 'Depends on · 0 Nothing in the dependency map', 'Feeds · 3 ATS-A On utility ATS-B On utility ATS-M assumed On utility')
+  says('GEN', 'Generator bus, 12 sets in parallel', 'Redundancy N+2', 'First set dry in 19.3 h · GEN-DC-GF-08', 'Units · 12', 'Depends on · 12 Generators 12 of 12 · Standby')
+  assert.equal((panel('GEN', { dcScSets: true }).match(/data-v="GEN-DC-GF-01"/g) || []).length, 2, 'the folded sets open under Depends on')
+  says('GEN-DC-GF-04', 'Standby generator · Ground floor', 'Fuel level 80 %', 'Run hours 251.4 h', 'Last monthly test 29 d ago', 'Load in the last run 44 % (287 kW)', 'Feeds · 1 Generator bus')
+  says('MECH', 'Load 906 kW', 'Feeds · 6 CH-DC-GF-01 Running CH-DC-GF-02 Standby CH-DC-GF-03 Critical')
+  says('CHW-LOOP', 'Chillers running 4 of 6', 'Redundancy N+1', 'Depends on · 6', 'Feeds · 4 Data Hall 1 West')
+  says('SA-H2E', 'Supply air above limit · since', 'Supply air 21.8 °C', 'Limit 21 °C', 'Depends on · 1 Chilled water loop assumed')
+  says('row:H2E-E', 'Row E, Data Hall 2 East 30 racks', 'High 15 racks above 27 °C · since', 'Worst inlet 31.1 °C', 'Depends on · 3 PDU-H2E-A assumed On', 'Open rack')
+  assert.doesNotMatch(panel('row:H1E-D'), /dcScRack/, 'a row with no alarm has no rack to open')
+  says('hall:H2E', 'Data hall', '1 rack above 27 °C · since', '+1 more', 'IT load 748 kW / 1,000 kW', 'Racks in use 85 of 90', 'Feeds · 3 Row D, Data Hall 2 East')
+  says('hall:H1E', 'Feed A alone (window)', 'Racks in use 70 of 90')
+  says('FAN-DC-RF-07', 'Roof fan · Roof', 'High Stopped · since', 'Not in the dependency map: no trace')
+  says('FAN-DC-RF-01', 'Running')
+
+  // a zone lists its equipment, what is not normal first
+  const listed = z => [...panel(z).matchAll(/class="dcScIt" data-act="dcScSel" data-v="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(listed('z:mech'), ['CH-DC-GF-03', 'CH-DC-GF-05', 'MECH', 'CH-DC-GF-01', 'CH-DC-GF-02', 'CH-DC-GF-04', 'CH-DC-GF-06'])
+  assert.deepEqual(listed('z:er1'), ['PDU-H1E-B', 'UPS-1A', 'UPS-1B', 'PDU-H1W-A', 'PDU-H1W-B', 'PDU-H1E-A'])
+  assert.deepEqual(listed('z:h:H2E'), ['SA-H2E', 'row:H2E-E', 'row:H2E-D', 'row:H2E-F'])
+  assert.deepEqual(listed('z:msb'), ['ATS-A', 'ATS-M', 'ATS-B'])
+  assert.equal(listed('z:yard').length, 13)
+  assert.equal(listed('z:roof')[0], 'FAN-DC-RF-07')
+  says('z:roof', 'Roof · 20 assets')
+  says('aipod', 'Liquid cooled row (illustrative)', 'CDU-AI-01 duty', 'Secondary supply / return 42 / 52 °C', 'Flow 1,224 L/min', 'Approach 4 K', 'Leak state, CDU-AI-02 No leak')
+
+  // every line of every panel can be chosen in its turn, and no word or figure is missing
+  const ids = [...schemAt({}).matchAll(/class="dcScHit" data-act="dcScSel" data-v="([^"]+)"/g)].map(m => m[1])
+  const seen = new Set()
+  while (ids.length) {
+    const id = ids.pop()
+    if (seen.has(id)) continue
+    seen.add(id)
+    const html = panel(id)
+    assert.doesNotMatch(html + Object.values(tips).join(' '), /dc\.sc\.|undefined|NaN|\[object/, id)
+    assert.doesNotMatch(html, /data-empty/, id + ' has a panel')
+    for (const m of html.matchAll(/data-act="dcScSel" data-v="([^"]+)"/g)) ids.push(m[1])
+  }
+  assert.equal(seen.size, 88, 'every row, unit and zone is reached from the drawing')
+
+  const ar = overview('demo', 'ar')
+  for (const dcScSel of seen) assert.doesNotMatch(ar.schemAt({ dcScSel }), /dc\.sc\.|undefined|NaN/, dcScSel)
+
+  // Open rack goes to the rack's row in Thermal with its card open
+  const went = []
+  window.EKO = { state: {}, data: { ...data }, nowMs: () => Date.now(), set: patch => Object.assign(window.EKO.state, patch), go: (...to) => went.push(to) }
+  const rack = /data-act="dcScRack" data-v="([^"]+)"/.exec(panel('row:H2E-E'))[1]
+  window.EKO.data = data
+  window.EKO_PLUGIN_ACTS.dcScRack({ dataset: { v: rack } })
+  assert.deepEqual(went, [['dc-thermal', 'datacentre', 'thermal']])
+  assert.deepEqual([window.EKO.state.dcHall, window.EKO.state.dcRow, window.EKO.state.assetSel], ['H2E', 'E', rack])
+  assert.ok(data.assets.some(a => a.id === rack))
 })
 
 test('Live: nothing from the demo or another site is shown', () => {
@@ -912,7 +995,7 @@ test('Overview text has both languages and no dashes or exclamation marks the cl
   const code = fs.readFileSync(folder + 'demo-data.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const texts = code.match(/'[^'\n]*'/g).join('\n')
   assert.doesNotMatch(texts, /[—–!]/)
-  for (const script of ['module.js', 'schematic.js']) {
+  for (const script of ['module.js', 'schematic.js', 'schematic-panel.js']) {
     assert.doesNotMatch(fs.readFileSync(folder + script, 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js: ' + script)
   }
 })

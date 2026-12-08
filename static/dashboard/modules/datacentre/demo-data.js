@@ -437,9 +437,27 @@ window.EKO_DC_DEMO = (function(){
       header: 'CHW-HDR',
       supply: { H1W: 'SA-H1W', H1E: 'SA-H1E', H2W: 'SA-H2W', H2E: 'SA-H2E' },
       fans: { total: 20, prefix: 'FAN-DC-RF-', en: 'duty assumed: hall ventilation', ar: 'المهمة مفترضة: تهوية القاعات' },
-      chillers: { 'CH-DC-GF-01': { loadPct: 48, leavingC: 6.9 }, 'CH-DC-GF-04': { loadPct: 48, leavingC: 7.0 }, 'CH-DC-GF-06': { loadPct: 48, leavingC: 7.1 } },
+      chillers: { 'CH-DC-GF-01': { loadPct: 48, leavingC: 6.9 }, 'CH-DC-GF-02': { loadPct: 0, leavingC: 7.1, approachK: 9.2 },
+        'CH-DC-GF-03': { loadPct: 0, noFlowEn: 'No flow (isolation valve closed, assumed)', noFlowAr: 'لا تدفق (صمام العزل مغلق، مفترض)' },
+        'CH-DC-GF-04': { loadPct: 48, leavingC: 7.0 }, 'CH-DC-GF-05': { loadPct: 48, approachK: 13.1, limitK: 15 }, 'CH-DC-GF-06': { loadPct: 48, leavingC: 7.1 } },
+      /* each UPS: its rating, input now, battery strings, and the minutes it would hold at its design load */
+      ups: { mode: { en: 'Double conversion', ar: 'تحويل مزدوج' }, ratedKw: 2200, strings: 5, minMin: 10,
+        inputKw: { 'UPS-1A': 845, 'UPS-1B': 287, 'UPS-2A': 708, 'UPS-2B': 708 }, designMin: { 'UPS-2B': 8.4 } },
+      racksUsed: { H1W: 69, H1E: 70, H2W: 79, H2E: 85 },
+      /* where each kind of value comes from, and how often */
+      sources: {
+        bms: { en: 'BMS, demo feed, every 5 min; alarms by BACnet event notification', ar: 'BMS، تغذية العرض، كل 5 د؛ الإنذارات بإشعار أحداث BACnet' },
+        epms: { en: 'EPMS, power monitoring demo feed, every 60 s', ar: 'EPMS، تغذية مراقبة الطاقة للعرض، كل 60 ث' },
+        dcim: { en: 'DCIM, rack sensors (demo engine; DCIM in production), every 60 s', ar: 'DCIM، مستشعرات الخزائن (محرك العرض؛ DCIM في الإنتاج)، كل 60 ث' },
+        gen: { en: 'EPMS, generator controllers every 13 s (assumed)', ar: 'EPMS، وحدات تحكم المولدات كل 13 ث (مفترض)' },
+        atsM: { en: 'Assumed, no point: state inferred from ATS-A and ATS-B; load from the mechanical board meters', ar: 'مفترض، بلا نقطة: الحالة مستنتجة من ATS-A وATS-B؛ الحمل من عدادات اللوحة الميكانيكية' }
+      },
       marks: { 'CH-DC-GF-05': { en: 'Approach 13.1 K', ar: 'الاقتراب 13.1 K' }, 'RK-DC-H1-B10': { stripPct: 78 } },
       aipod: { cdus: [ { id: 'CDU-AI-01', duty: true }, { id: 'CDU-AI-02', duty: false } ], racks: 8, first: 'RK-AI-01', last: 'RK-AI-08',
+        supplyC: 42, returnC: 52, flowLpm: 1224, approachK: 4,
+        about: [ { en: 'Coolant distribution, illustrative; adds no alarm and no kW to the site', ar: 'توزيع سائل التبريد، توضيحي؛ لا يضيف إنذارا ولا كيلوواط إلى الموقع' },
+          { en: 'Approach: secondary supply less facility supply; large CDUs are rated at about 4 K', ar: 'الاقتراب: الإمداد الثانوي ناقص إمداد المنشأة؛ وتُصنَّف وحدات CDU الكبيرة عند نحو 4 ك' },
+          { en: 'Illustrative configuration on demo data, to show how EKO represents this equipment. Not a production site.', ar: 'تهيئة توضيحية على بيانات العرض، لبيان كيف يعرض EKO هذه المعدات. ليست موقعا إنتاجيا.' } ],
         en: 'Liquid cooled row (illustrative)', ar: 'صف مبرد بالسائل (توضيحي)',
         noteEn: 'Illustrative · demo data · not in the power chain or the IT totals', noteAr: 'توضيحي · بيانات عرض · ليس في سلسلة الطاقة ولا في مجاميع تقنية المعلومات' },
       about: [

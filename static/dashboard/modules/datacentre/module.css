@@ -800,3 +800,53 @@
 .dashboard-native-container .dcScBkOff{ stroke:var(--t3); stroke-dasharray:2 2 }
 .dashboard-native-container .dcSc .dcScStageT{ font-size:10.5px }
 .dashboard-native-container .dcScByp{ fill:none; stroke:var(--dcPw); stroke-width:1 }
+
+/* Schematic: the item panel. In a column of its own on a very wide page; else it lies over one side of the drawing,
+   so the alarm list stays in reach */
+.dashboard-native-container .dcScClear{ fill:transparent }
+/* its height is the canvas's, so a long panel scrolls and does not push the page down */
+.dashboard-native-container .dcScPanel{ grid-column:2; grid-row:1; z-index:3; justify-self:right; align-self:start; inline-size:min(300px, 62%);
+  margin-block-start:var(--dcScTop, 48px); block-size:0; min-block-size:calc(100% - var(--dcScTop, 48px)); box-shadow:0 6px 24px rgb(0 0 0 / .22);
+  overflow:auto; display:flex; flex-direction:column; gap:8px;
+  padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); font-size:12.5px; color:var(--t1) }
+.dashboard-native-container .dcScPanel[data-side="left"]{ justify-self:left }
+.dashboard-native-container .dcScPanel > *{ flex:none; margin:0 }
+/* the viewer's own toolbar lies over the foot of the page: a long panel can be scrolled clear of it */
+.dashboard-native-container .dcScPanel:not([data-empty])::after{ content:''; flex:none; block-size:44px }
+.dashboard-native-container .dcScPanel[data-empty]{ display:none }
+.dashboard-native-container .dcScMain{ grid-column:2; grid-row:1 }
+.dashboard-native-container .dcScSide{ grid-column:1; grid-row:1 }
+.dashboard-native-container .dcScPh{ display:flex; align-items:flex-start; gap:6px }
+.dashboard-native-container .dcScPh p{ flex:1; min-inline-size:0; margin:0 }
+.dashboard-native-container .dcScPh p span{ color:var(--t2) }
+.dashboard-native-container .dcScX{ display:inline-grid; place-items:center; inline-size:24px; block-size:24px; border:1px solid var(--bd1); border-radius:6px; background:var(--s2); color:var(--t2); cursor:pointer }
+.dashboard-native-container .dcScX path{ stroke:currentColor; stroke-width:1.6; fill:none }
+.dashboard-native-container .dcScSt{ display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.dashboard-native-container .dcScPill{ display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--bd1); border-radius:6px; background:var(--s2); white-space:nowrap; font-size:12px }
+.dashboard-native-container .dcScKp{ display:flex; flex-direction:column; gap:5px }
+.dashboard-native-container .dcScKp div{ display:flex; justify-content:space-between; gap:10px }
+.dashboard-native-container .dcScKp dt{ color:var(--t2); flex:none; max-inline-size:55% }
+.dashboard-native-container .dcScKp dd{ margin:0; text-align:end; min-inline-size:0; overflow-wrap:anywhere }
+.dashboard-native-container .dcScTr{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcScPanel h4{ margin:6px 0 0; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--t3) }
+.dashboard-native-container .dcScList{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .dcScIt{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; inline-size:100%; padding:5px 6px; border:0; border-radius:6px; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcScIt:hover{ background:var(--s2) }
+.dashboard-native-container .dcScIn small{ margin-inline-start:6px; font-style:italic; font-size:11px; color:var(--t3) }
+.dashboard-native-container .dcScIt em{ flex-basis:100%; font-style:normal; font-size:11.5px; color:var(--t2) }
+.dashboard-native-container .dcScFold{ inline-size:100%; padding:5px 6px; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcScFold::before{ content:'\25B8'; display:inline-block; margin-inline-end:6px; color:var(--t3) }
+.dashboard-native-container .dcScFold[aria-expanded="true"]::before{ content:'\25BE' }
+.dashboard-native-container .dcScActs{ display:flex; flex-wrap:wrap; gap:6px; padding-block-start:8px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .dcScIll{ padding:3px 8px; border:1px dashed var(--bd2); border-radius:6px; font-size:11.5px; color:var(--t2) }
+.dashboard-native-container .dcScHint{ color:var(--t2) }
+@container (min-width:1560px){
+  .dashboard-native-container .dcScBody{ grid-template-columns:230px minmax(0,1fr) 320px }
+  .dashboard-native-container .dcScPanel,
+  .dashboard-native-container .dcScPanel[data-side]{ grid-column:3; justify-self:stretch; align-self:stretch; inline-size:auto; margin-block-start:0; block-size:auto; min-block-size:0; box-shadow:none }
+  .dashboard-native-container .dcScPanel[data-empty]{ display:flex }
+}
+@container (max-width:1149px){
+  .dashboard-native-container .dcScMain{ grid-column:1; grid-row:2 }
+  .dashboard-native-container .dcScPanel{ grid-column:1; grid-row:2 }
+}
