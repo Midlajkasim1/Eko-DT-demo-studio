@@ -2152,6 +2152,10 @@
   color:var(--warnTx)
 }
 
+.dashboard-native-container .ovkcap[data-tone="crit"] {
+  color:var(--critTx)
+}
+
 .dashboard-native-container .ovgauge {
   position:relative;
   width:124px;

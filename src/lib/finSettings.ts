@@ -254,6 +254,15 @@ export function metersProblem(meters: MeterLink[] | undefined): string | null {
 /** The currency shown with costs when a project sets none: every site so far is in the UAE */
 export const DEFAULT_CURRENCY = 'AED'
 
+export const DEFAULT_ENERGY_PERFORMANCE_BANDS = [80, 90, 110, 120] as const
+
+export function energyPerformanceBandsProblem(bands: number[] | undefined): string | null {
+  if (bands === undefined) return null
+  const valid = Array.isArray(bands) && bands.length === DEFAULT_ENERGY_PERFORMANCE_BANDS.length &&
+    bands.every((limit, i) => Number.isFinite(limit) && limit >= 0 && (i === 0 || limit > bands[i - 1]))
+  return valid ? null : 'Energy Performance status bands need four increasing, non-negative percentages.'
+}
+
 /** A rate that can be used in a calculation: a finite number above zero, else null */
 export function rateOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
@@ -281,6 +290,8 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
   return {
     projectId: meta.projectId,
     dashboard,
+    energyPerformanceBands: energyPerformanceBandsProblem(s.energyPerformanceBands)
+      ? DEFAULT_ENERGY_PERFORMANCE_BANDS : s.energyPerformanceBands ?? DEFAULT_ENERGY_PERFORMANCE_BANDS,
     demo: dashboard ? dashboard.mode === 'demo' : s.dashboardDemo === true,
     /* the sample data set: the layout, and with demo off the figures the project maps no FIN data for; null = Marsa Al Arab */
     sampleData: (dashboard?.template ?? s.dashboardSampleData) === 'medical' ? 'medical' : null,
