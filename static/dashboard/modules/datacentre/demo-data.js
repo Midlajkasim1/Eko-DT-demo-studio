@@ -428,6 +428,30 @@ window.EKO_DC_DEMO = (function(){
       notConnected: { en: 'access control, the fire panel, CCTV, the IT systems (servers and network)',
         ar: 'التحكم في الدخول، ولوحة الحريق، وCCTV، وأنظمة تقنية المعلومات (الخوادم والشبكة)' }
     },
+    /* the Schematic: what the drawing shows that no other page reads. The rooms and the halls each serves, the roof
+       fans, each chiller's load and leaving water temperature, the short figure a mark carries, the illustrative
+       liquid cooled row, and what the page says about its own sources */
+    schematic: {
+      rooms: [ { en: 'Electrical room, Data Hall 1', ar: 'غرفة كهرباء، قاعة البيانات 1', halls: ['H1W', 'H1E'] },
+        { en: 'Electrical room, Data Hall 2', ar: 'غرفة كهرباء، قاعة البيانات 2', halls: ['H2W', 'H2E'] } ],
+      header: 'CHW-HDR',
+      supply: { H1W: 'SA-H1W', H1E: 'SA-H1E', H2W: 'SA-H2W', H2E: 'SA-H2E' },
+      fans: { total: 20, prefix: 'FAN-DC-RF-', en: 'duty assumed: hall ventilation', ar: 'المهمة مفترضة: تهوية القاعات' },
+      chillers: { 'CH-DC-GF-01': { loadPct: 48, leavingC: 6.9 }, 'CH-DC-GF-04': { loadPct: 48, leavingC: 7.0 }, 'CH-DC-GF-06': { loadPct: 48, leavingC: 7.1 } },
+      marks: { 'CH-DC-GF-05': { en: 'Approach 13.1 K', ar: 'الاقتراب 13.1 K' }, 'RK-DC-H1-B10': { stripPct: 78 } },
+      aipod: { cdus: [ { id: 'CDU-AI-01', duty: true }, { id: 'CDU-AI-02', duty: false } ], racks: 8, first: 'RK-AI-01', last: 'RK-AI-08',
+        en: 'Liquid cooled row (illustrative)', ar: 'صف مبرد بالسائل (توضيحي)',
+        noteEn: 'Illustrative · demo data · not in the power chain or the IT totals', noteAr: 'توضيحي · بيانات عرض · ليس في سلسلة الطاقة ولا في مجاميع تقنية المعلومات' },
+      about: [
+        { en: "Read only. How the site's systems connect, from the dependency map, dated {date}, and the assumed single line. Status colours come from the alarm records, the same as on every page.",
+          ar: 'للقراءة فقط. كيف تتصل أنظمة الموقع، من خريطة الاعتماد المؤرخة {date} والمخطط أحادي الخط المفترض. ألوان الحالة من سجلات الإنذار، كما في كل الصفحات.' },
+        { en: 'Sources: BMS for cooling, EPMS for power, DCIM for racks and rack sensors.', ar: 'المصادر: BMS للتبريد، و EPMS للطاقة، و DCIM للخزائن ومستشعراتها.' },
+        { en: 'Not connected on this site: fire alarm, access control, CCTV.', ar: 'غير متصل في هذا الموقع: إنذار الحريق، والتحكم في الدخول، والدوائر التلفزيونية المغلقة.' },
+        { en: "Dashed: assumed, not from the site drawing. All cooling links are assumed until a site schematic is imported. The halls have in-hall cooling units (CRAH), not in the 3D model and with no points on this site: each hall's supply air point stands in for them.",
+          ar: 'متقطع: مفترض، ليس من مخطط الموقع. كل روابط التبريد مفترضة حتى يُستورد مخطط الموقع. للقاعات وحدات تبريد داخلية (CRAH) ليست في النموذج ثلاثي الأبعاد ولا نقاط لها في هذا الموقع: نقطة هواء الإمداد في كل قاعة تقوم مقامها.' },
+        { en: 'Chilled water pumps: a power figure in the site data with no equipment record, so they are not drawn.', ar: 'مضخات المياه المبردة: رقم طاقة في بيانات الموقع دون سجل معدة، لذا لا تُرسم.' }
+      ]
+    },
     redundancy: [
       { id: 'chillers', assets: ['01', '02', '03', '04', '05', '06'].map(n => 'CH-DC-GF-' + n), spare: 1,
         nowEn: 'N+1 since {t} (CH-DC-GF-03 tripped), was N+2', nowAr: 'N+1 منذ {t} (فصل CH-DC-GF-03)، كان N+2', sinceAgo: 38,

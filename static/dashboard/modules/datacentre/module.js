@@ -177,6 +177,7 @@
     'dc.ev.seePq': 'See power quality',
     'dc.ev.seePqTip': 'The power quality meters\' view of {t}',
     'dc.nav.pq': 'Power quality',
+    'dc.nav.schem': 'Schematic',
     'dc.nav.triage': 'Alarm Center',
     'dc.nav.gens': 'Generators',
     'dc.gen.range': '{a} to {b}',
@@ -1150,6 +1151,7 @@
     'dc.ev.seePq': 'عرض جودة الطاقة',
     'dc.ev.seePqTip': 'ما سجلته عدادات جودة الطاقة عند {t}',
     'dc.nav.pq': 'جودة الطاقة',
+    'dc.nav.schem': 'المخطط',
     'dc.nav.triage': 'مركز الإنذارات',
     'dc.nav.gens': 'المولدات',
     'dc.gen.range': 'من {a} إلى {b}',
@@ -1959,6 +1961,7 @@
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
+          { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
           { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' } ] });
   }
@@ -2102,6 +2105,9 @@
     widgets: [ { id: 'page', type: 'dcPower', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-pq'] = { schemaVersion: 1, pageId: 'dc-pq', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcPq', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  /* drawn by schematic.js */
+  L['dc-schem'] = { schemaVersion: 1, pageId: 'dc-schem', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcSchem', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
 
@@ -4600,4 +4606,6 @@
       <div class="dcTgCounts">${count(n('critical'), 'cCrit', 'critical')}${count(n('high'), 'cHigh', 'high')}${count(n('medium'), 'cMed', 'medium')}</div>`;
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
+  /* what schematic.js shares with the other pages */
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, iso, tgDay, sameDay, hallName, later, NBSP, DAY_MS };
 })();

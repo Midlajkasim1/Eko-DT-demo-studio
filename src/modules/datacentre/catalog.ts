@@ -5,12 +5,14 @@ export const datacentreModule = {
   id: 'datacentre',
   label: 'Data Centre',
   availability: 'Listed only with the Data Centre template.',
-  scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js'],
+  scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js',
+    '/static/dashboard/modules/datacentre/schematic.js'],
   demoData: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },
     { id: 'pq', label: 'Power quality' },
+    { id: 'schem', label: 'Schematic' },
     { id: 'thermal', label: 'Thermal' },
     { id: 'triage', label: 'Alarm Center' },
     { id: 'gens', label: 'Generators' },

@@ -109,12 +109,12 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain, Power quality, Thermal, Alarm Center and Generators are Data Centre subpages that are on by default and can be switched off', () => {
+test('Power chain, Power quality, Schematic, Thermal, Alarm Center and Generators are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.thermal', 'datacentre.triage'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -156,7 +156,8 @@ function overview(mode, lang = 'en', document) {
     return Object.fromEntries(['summary', 'panel'].map(id => [id, window.EKO_P.WIDGETS[doc.widgets.find(w => w.id === id).type](at)]))
   }
   const gensAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-gens'].widgets[0].type]({ ...E, state, navName: () => 'Generators' })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt }
+  const schemAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-schem'].widgets[0].type]({ ...E, state })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -817,8 +818,73 @@ test('Demo: Generators gives the four figures, the twelve sets, the outage run a
   }
 })
 
+test('Demo: the Schematic lists the alarms, one line a row of racks, and draws the site in three views', () => {
+  const { schemAt, data, window } = overview('demo')
+  const text = html => html.replace(/<[^>]+>/g, ' ').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+  const all = schemAt({})
+  const list = /<aside class="dcScSide">[\s\S]*?<\/aside>/.exec(all)[0]
+  assert.match(text(list), /Show assumed links Active alarms · 22 /)
+  const lines = [...list.matchAll(/data-v="([^"]+)" aria-pressed="false" aria-label="([^"]+)"/g)].map(m => [m[1], m[2].replace(/, [^,]*\d\d:\d\d.*$/, '')])
+  assert.deepEqual(lines.map(l => l[0]), ['CH-DC-GF-03', 'roof', 'row:H2E-E', 'SA-H2E', 'CH-DC-GF-05', 'UPS-2B', 'row:H1W-B', 'row:H2W-B', 'PDU-H1E-B'])
+  assert.equal(lines[0][1], 'Critical: CH-DC-GF-03, Tripped')
+  assert.equal(lines[2][1], 'High: Row E, Data Hall 2 East, 15 racks above 27 °C')
+  assert.match(list, /<b>Row E, H2E<\/b><span>15 racks<\/span>/)
+  assert.match(list, /<b class="dcMono" dir="ltr">PDU-H1E-B<\/b><span>WO-7299<\/span>/)
+
+  for (const words of ['Roof fans (duty assumed: hall ventilation) 19 of 20 running', 'FAN-DC-RF-07 · Stopped', 'Chilled water loop CHW-HDR',
+    'Row E max 31.1 °C 15 racks above 27 °C', 'Supply air above limit', 'Strip at 78 %', 'No data since', 'PDU-H1E-B WO-7299', '805 kW · 27 min', '4 of 5 strings',
+    '3,454 of 6,500 kW', 'Generators 12 of 12', 'CH-DC-GF-02 Standby', 'CH-DC-GF-03 Tripped', 'CH-DC-GF-01 48 % · 6.9 °C', 'Approach 13.1 K',
+    'Main switchboard (simplified, assumed)', '8 racks · RK-AI-01 to RK-AI-08']) assert.ok(text(all).includes(words), words)
+  assert.doesNotMatch(all, /dc\.sc\.|undefined|NaN/, 'no word or figure is missing')
+
+  // a mark names something the site knows
+  const known = new Set(data.assets.map(a => a.id).concat(['roof', 'CHW-LOOP', 'MECH', 'GEN'], data.dataCentre.halls.map(h => 'hall:' + h.id), Object.values(data.dataCentre.schematic.supply), data.dataCentre.depends.cooling.chillers))
+  const marks = [...all.matchAll(/class="dcScHit" data-act="dcScSel" data-v="([^"]+)"/g)].map(m => m[1])
+  for (const id of marks) assert.ok(known.has(id) || /^row:H[12][WE]-[A-F]$/.test(id), id)
+  assert.equal(marks.filter(id => id.startsWith('row:')).length, 12)
+  assert.equal(marks.filter(id => id.startsWith('PDU-')).length, 8)
+  assert.match(schemAt({ dcScSel: 'UPS-2B' }), /data-v="UPS-2B" tabindex="0" role="button" aria-label="UPS-2B" data-sel="1"/)
+
+  const power = schemAt({ dcScView: 'power' })
+  assert.match(text(power), /Rows A, B, C · 515 kW/)
+  assert.match(text(power), /Rows D, E, F · 748 kW/)
+  assert.doesNotMatch(power, /data-sys="c[sr]"|CH-DC-GF-01<|Roof fans/)
+  const cool = schemAt({ dcScView: 'cool' })
+  assert.match(text(cool), /ATS-M/)
+  assert.doesNotMatch(text(cool), /PDU-H1W-A|UPS-1A|Generator bus/)
+  assert.match(cool, /data-sys="cs"/)
+
+  // the legend and the assumed links follow their switches
+  assert.match(schemAt({ dcScLeg: true }), /class="dcScLeg"[\s\S]*Chilled water supply[\s\S]*Off now/)
+  assert.doesNotMatch(schemAt({ dcScLeg: false }), /class="dcScLeg"/)
+  assert.doesNotMatch(schemAt({ dcScLeg: true, dcScView: 'power' }), /Chilled water supply</)
+  assert.match(schemAt({ dcScAss: false }), /data-noass="1"/)
+  assert.doesNotMatch(all, /data-noass/)
+
+  // a press chooses, a second press on the same line lets go, and Reset view puts everything back
+  window.EKO = { state: {}, set: patch => Object.assign(window.EKO.state, patch) }
+  const press = (act, dataset = {}) => window.EKO_PLUGIN_ACTS[act]({ dataset })
+  press('dcScSel', { v: 'UPS-2B' })
+  assert.equal(window.EKO.state.dcScSel, 'UPS-2B')
+  press('dcScSel', { v: 'UPS-2B' })
+  assert.equal(window.EKO.state.dcScSel, null)
+  press('dcScView', { v: 'cool' }); press('dcScSel', { v: 'SA-H2E' }); press('dcScReset')
+  assert.deepEqual([window.EKO.state.dcScView, window.EKO.state.dcScSel], ['all', null])
+  press('dcScAss')
+  assert.equal(window.EKO.state.dcScAss, false)
+
+  const ar = overview('demo', 'ar')
+  for (const dcScView of ['all', 'power', 'cool']) {
+    const html = ar.schemAt({ dcScView, dcScLeg: true })
+    assert.match(html, /المخطط/)
+    assert.doesNotMatch(html, /dc\.sc\.|undefined|NaN/, 'no word is missing')
+  }
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
-  const { window, data, summary, panel, power, thermal, pqAt, triageAt, gensAt } = overview('live')
+  const { window, data, summary, panel, power, thermal, pqAt, triageAt, gensAt, schemAt } = overview('live')
+  assert.match(schemAt({}), /Not configured/)
+  assert.doesNotMatch(schemAt({}), /<svg|UTIL|CH-DC/)
   assert.match(gensAt({}), /Not configured/)
   assert.doesNotMatch(gensAt({}), /GEN-|UTIL/)
   assert.ok(window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'the standalone Alarm Center stays in Live')
@@ -846,7 +912,9 @@ test('Overview text has both languages and no dashes or exclamation marks the cl
   const code = fs.readFileSync(folder + 'demo-data.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const texts = code.match(/'[^'\n]*'/g).join('\n')
   assert.doesNotMatch(texts, /[—–!]/)
-  assert.doesNotMatch(fs.readFileSync(folder + 'module.js', 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js')
+  for (const script of ['module.js', 'schematic.js']) {
+    assert.doesNotMatch(fs.readFileSync(folder + script, 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js: ' + script)
+  }
 })
 
 test('Demo: the Possible chain tab sets the dependency map against the event times, and names no cause', () => {
