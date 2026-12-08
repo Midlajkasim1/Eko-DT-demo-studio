@@ -603,15 +603,13 @@ window.EKO_V = (function(){
     const t = E.t.bind(E);
     const feed = E.state.cctvFeed;
     const tl = timelineWanted(E, config);
-    const showTree = E.state.treeOpen && config.dock !== 'none' && !E.stacked();
-    const besideSummary = !!summaryHtml && !showTree && E.state.pageId === E.overviewId();
     return `<main id="vpmain" data-vst="${E.state.dock.style}" data-tl="${tl?1:0}" data-cctv="${feed ? 1 : 0}">
       <div id="enginehost"></div>
       ${planSwitch(E, config)}
       <div class="v3tint" aria-hidden="true"></div>
       <div class="v3glow" aria-hidden="true"></div>
       ${feed ? `<div class="cctvframe" aria-hidden="true"></div><div class="cctvhud"><span class="cctvrec"></span><b>${C().esc(feed)}</b><span>${C().esc(t('cctvLive'))}</span></div>` : ''}
-      ${E.back ? E.back.chip(besideSummary) : ''}
+      ${E.back ? E.back.chip() : ''}
       ${config.markers ? markers(E) : ''}
       ${config.pmuChips ? (cacheOK = lastSig !== '' && hostSig(E) === lastSig, chipLayer(E.data.power.pmuChips||[])) : ''}
       ${config.utilChips ? (cacheOK = lastSig !== '' && hostSig(E) === lastSig, chipLayer(E.data.utilLanding.chips||[])) : ''}
@@ -621,7 +619,7 @@ window.EKO_V = (function(){
         return `data-bimid="${C().esc(bimId)}" data-key="${C().esc(key)}"${st}`;
       })) : ''}
       ${mkPop(E)}
-      ${showTree ? C().treeShell(E) : (summaryHtml || '')}
+      ${E.state.treeOpen && config.dock !== 'none' && !E.stacked() ? C().treeShell(E) : (summaryHtml || '')}
       ${config.dock === 'none' ? '' : `<div id="vbottom">${window.EKO_VT.readout(E)}${dock(E)}</div>`}
       ${config.dock === 'none' ? '' : (E.state.dock.minimap ? minimap(E) : '') + window.EKO_VT.extras(E)}
       ${config.pills === false ? '' : `<div id="vcap">${config.dock === 'none' ? '' : window.EKO_VT.chip(E)}${caption(E)}</div>`}

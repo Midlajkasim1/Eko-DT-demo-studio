@@ -867,9 +867,13 @@
 
 /* The Assets Overview shown over the register's model strip (Locate in 3D) sizes to the strip: 70% of it, between its
    own 220px floor and its normal width, instead of a fixed width that overflows a 270-400px strip */
+.dashboard-native-container .regmodelwrap #vpmain {
+  --viewer-summary-width:clamp(220px, 70%, var(--summary-width))
+}
+
 .dashboard-native-container .regmodelwrap #ovp {
   min-width:0;
-  width:clamp(220px, 70%, var(--ovw,352px))
+  width:var(--viewer-summary-width)
 }
 
 /* Compact cards: the three figures (Assets Registered, Open Work Orders, Assets in Alarm) take about a quarter less height
