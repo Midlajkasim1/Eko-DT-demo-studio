@@ -35,26 +35,27 @@ window.EKO_DC_DEMO = (function(){
   /* the three racks that went above the envelope before the others, minutes ago */
   const RACK_FIRST = { '15': 27, '14': 25, '16': 25 };
   const RECORDS = [
-    { asset: 'CH-DC-GF-03', type: 'chiller', fam: 'cool', sev: 'critical', kind: 'tripped', ago: 38, ack: 36, level: 'ground', shortEn: 'tripped', shortAr: 'مفصول', unit: ['chiller', 'المبرد'], src: 'BMS', p: 1, wo: ['WO-7310', 'prog'],
+    { asset: 'CH-DC-GF-03', type: 'chiller', fam: 'cool', sev: 'critical', kind: 'tripped', ago: 38, ack: 36, level: 'ground', shortEn: 'tripped', shortAr: 'مفصول', unit: ['chiller', 'المبرد'], src: 'BMS', p: 1, wo: ['WO-7310', 'prog'], woAgo: 30,
       title: ['Chiller tripped', 'فُصل المبرد'], detail: ['compressor trip, high discharge pressure', 'فصل الضاغط، ضغط تفريغ مرتفع'],
       en: 'Chiller tripped (BMS record: compressor trip, high discharge pressure)', ar: 'فُصل المبرد (سجل BMS: فصل الضاغط، ضغط تفريغ مرتفع)' },
-    { asset: 'SA-H2E', type: 'air', fam: 'cool', sev: 'high', kind: 'condition', ago: 23, hall: 'H2E', level: 'hall', causedBy: 'CH-DC-GF-03', src: 'BMS', p: 2,
+    { asset: 'SA-H2E', type: 'air', fam: 'cool', sev: 'high', kind: 'condition', ago: 23, hall: 'H2E', level: 'hall', causedBy: 'CH-DC-GF-03', src: 'BMS', p: 2, event: ['Supply air above its limit', 'هواء الإمداد فوق حده'],
       value: ['21.8 / 21 °C', '21.8 / 21 °C'],
       en: 'Supply air above its limit in Data Hall 2 East', ar: 'هواء الإمداد فوق حده في قاعة البيانات 2 الشرقية' },
-    { asset: 'FAN-DC-RF-07', type: 'fan', fam: 'cool', sev: 'high', kind: 'stopped', ago: 95, ack: 89, level: 'roof', src: 'BMS', p: 2, wo: ['WO-7302', 'asgn'],
+    { asset: 'FAN-DC-RF-07', type: 'fan', fam: 'cool', sev: 'high', kind: 'stopped', ago: 95, ack: 89, level: 'roof', src: 'BMS', p: 2, wo: ['WO-7302', 'asgn'], woAgo: 84, event: ['Roof fan stopped', 'توقفت مروحة السطح'],
       detail: ['Motor overload tripped, no run status', 'فصلت حماية المحرك، لا إشارة تشغيل'],
       en: 'Roof fan stopped on its motor overload', ar: 'توقفت مروحة السطح عند حماية الحمل الزائد للمحرك' },
     { asset: 'CH-DC-GF-05', type: 'chiller', fam: 'cool', sev: 'medium', kind: 'condition', ago: 11 * DAY + 600, ack: 11 * DAY + 565, level: 'ground', src: 'BMS', p: 3,
       detail: ['limit 15.0 K', 'الحد 15.0 K'], value: ['13.1 / 15 K', '13.1 / 15 K'],
       en: 'Condenser approach rising toward its limit', ar: 'تقارب المكثف يرتفع نحو حده' },
-    { asset: 'UPS-2B', type: 'ups', fam: 'power', sev: 'medium', kind: 'degraded', ago: DAY + 420, ack: DAY + 400, level: 'ground', shortEn: '4 of 5 strings', shortAr: '4 من 5 سلاسل', src: 'EPMS', p: 3, wo: ['WO-7276', 'pend'],
+    { asset: 'UPS-2B', type: 'ups', fam: 'power', sev: 'medium', kind: 'degraded', ago: DAY + 420, ack: DAY + 400, level: 'ground', shortEn: '4 of 5 strings', shortAr: '4 من 5 سلاسل', src: 'EPMS', p: 3, wo: ['WO-7276', 'pend'], woAgo: DAY + 390,
       detail: ['String 3 out of service', 'السلسلة 3 خارج الخدمة'], value: ['4 of 5', '4 من 5'],
       en: 'UPS battery string out of service (high internal resistance)', ar: 'سلسلة بطاريات UPS خارج الخدمة (مقاومة داخلية مرتفعة)' },
     ...['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'].map((n, i) => (
       { asset: 'RK-DC-H2-E' + n, type: 'rack', fam: 'it', sev: 'high', kind: 'condition', ago: RACK_FIRST[n] || 20 + i % 3, hall: 'H2E', level: 'hall', causedBy: 'CH-DC-GF-03', src: 'DCIM', p: 2,
-        wo: n === '16' ? ['WO-7311', 'asgn'] : null, detail: ['recommended 18 to 27 °C', 'الموصى به 18 إلى 27 °C'], limit: 27,
+        wo: n === '16' ? ['WO-7311', 'asgn'] : null, woAgo: 13, detail: ['recommended 18 to 27 °C', 'الموصى به 18 إلى 27 °C'], limit: 27,
         en: 'Rack inlet above the recommended envelope', ar: 'دخول الخزانة فوق النطاق الموصى به' })),
     { asset: 'RK-DC-H1-B10', type: 'rack', fam: 'it', sev: 'medium', kind: 'condition', ago: 150, hall: 'H1W', level: 'hall', src: 'DCIM', p: 3, value: ['78 / 60 %', '78 / 60 %'],
+      event: ["Strip B carries 78 % of the rack's load (limit 60 %)", 'الشريط B يحمل 78 % من حمل الخزانة (الحد 60 %)'],
       en: 'Strip B carries 5.8 of 7.4 kW (imbalance limit 60 %, site rule assumed)', ar: 'الشريط B يحمل 5.8 من 7.4 ك.و (حد عدم التوازن 60 %، قاعدة الموقع مفترضة)' },
     { asset: 'RK-DC-H2-B12', type: 'rack', fam: 'it', sev: 'medium', kind: 'stale', ago: 21, hall: 'H2W', level: 'hall', src: 'DCIM', p: 4, silentFor: 3,
       en: 'Rack inlet sensor not reporting', ar: 'مستشعر دخول الخزانة لا يرسل قراءات' },
@@ -63,7 +64,7 @@ window.EKO_DC_DEMO = (function(){
   ];
 
   /* a planned maintenance window that is open now */
-  const work = [ { asset: 'PDU-H1E-B', type: 'pdu', level: 'hall', hall: 'H1E', wo: 'WO-7299', startedAgo: 90, endsIn: 150,
+  const work = [ { asset: 'PDU-H1E-B', type: 'pdu', level: 'hall', hall: 'H1E', wo: 'WO-7299', orderedAgo: 108, startedAgo: 90, endsIn: 150, feed: 'B',
     /* what the window holds back: the unit's own alarm, then the one downstream of it */
     expected: [ { en: 'PDU output off', ar: 'مخرج وحدة توزيع الطاقة مفصول' }, { en: 'Racks on one feed (A only)', ar: 'الخزائن على تغذية واحدة (A فقط)' } ] } ];
 
@@ -95,8 +96,9 @@ window.EKO_DC_DEMO = (function(){
         raisedAt: iso(r.ago), ack: r.ack ? { at: iso(r.ack), who } : null,
         lifecycle: [['Raised', '', true], ['Acknowledged', '', !!r.ack]],
         source: r.src, priorityNo: r.p, unitEn: r.unit && r.unit[0], unitAr: r.unit && r.unit[1], titleEn: r.title && r.title[0], titleAr: r.title && r.title[1],
-        detailEn: r.detail && r.detail[0], detailAr: r.detail && r.detail[1], valueEn: value && value[0], valueAr: value && value[1]
-      }, r.wo ? { wo: { id: r.wo[0], status: r.wo[1] } } : null,
+        detailEn: r.detail && r.detail[0], detailAr: r.detail && r.detail[1], valueEn: value && value[0], valueAr: value && value[1],
+        eventEn: r.event && r.event[0], eventAr: r.event && r.event[1]
+      }, r.wo ? { wo: { id: r.wo[0], status: r.wo[1], openedAt: iso(r.woAgo) } } : null,
         r.silentFor ? { silentSince: iso(r.ago + r.silentFor) } : null,
         r.limit && inlet[r.asset] ? { inletLimitC: r.limit, inletHist: inletHistory(inlet[r.asset].inletC, r.ago, r.limit), histEnd: now } : null,
         r.causedBy ? { causedBy: r.causedBy } : null,
@@ -144,7 +146,7 @@ window.EKO_DC_DEMO = (function(){
       { id: 'UPS-1A', col: 2, type: 'ups', feed: 'A', kw: 805, pct: 37, batteryMin: 27 },
       { id: 'UPS-2A', col: 2, type: 'ups', feed: 'A', kw: 672, pct: 31, batteryMin: 32 },
       { id: 'UPS-1B', col: 2, type: 'ups', feed: 'B', kw: 262, pct: 12, batteryMin: 83 },
-      { id: 'UPS-2B', col: 2, type: 'ups', feed: 'B', kw: 672, pct: 31, batteryMin: 25 },
+      { id: 'UPS-2B', col: 2, type: 'ups', feed: 'B', kw: 672, pct: 31, batteryMin: 25, strings: [4, 5] },
       { id: 'PDU-H1W-A', col: 3, type: 'pdu', level: 'hall', feed: 'A', kw: 262, pct: 24, hall: 'H1W' },
       { id: 'PDU-H1E-A', col: 3, type: 'pdu', level: 'hall', feed: 'A', kw: 544, pct: 49, hall: 'H1E' },
       { id: 'PDU-H2W-A', col: 3, type: 'pdu', level: 'hall', feed: 'A', kw: 293, pct: 27, hall: 'H2W' },
@@ -394,6 +396,26 @@ window.EKO_DC_DEMO = (function(){
     },
     priorities: { high: 'P2', critical: 'P1', first: 'P1', last: 'P5' },
     work,
+    /* open work orders on equipment with no alarm record of their own, minutes ago */
+    otherOrders: [ { id: 'WO-7288', asset: 'CH-DC-GF-05', ago: DAY + 360 }, { id: 'PM-7295', asset: 'GEN-DC-GF-04', ago: 3 * DAY } ],
+    /* What happened: the connected systems, how far apart each one's readings are (seconds), how far each kind of time
+       stamp can be out (seconds, assumed), and the name the sample acknowledgements carry */
+    records: { sources: ['BMS', 'EPMS', 'DCIM', 'CMMS'], readS: { BMS: 300, EPMS: 60, DCIM: 60, CMMS: 300 },
+      timeS: { dev: 1, trend: 13, min: 60, bms: 2, epms: 2, dcim: 60, cmms: 300, ack: 1 }, shiftWho: 'Shift engineer' },
+    /* What happened: the dependency map past the power links (cooling, every link of it assumed until a site schematic
+       is imported), what is declared about the map, and what the site does not connect. settleS: how long after a
+       path is back to normal an event can still belong to it, seconds (assumed) */
+    depends: {
+      daysOld: 37, links: 55, assumed: 21, settleS: { power: 120, cool: 900 },
+      /* a position that is not monitored: its records are read from these */
+      inferred: { 'ATS-M': ['ATS-A', 'ATS-B'] },
+      cooling: { loop: { id: 'CHW-LOOP', en: 'Chilled water loop', ar: 'حلقة المياه المبردة' },
+        chillers: ['01', '02', '03', '04', '05', '06'].map(n => 'CH-DC-GF-' + n), standby: ['CH-DC-GF-02'], halls: ['H1W', 'H1E', 'H2W', 'H2E'] },
+      unmonitored: { en: '8 devices on the single line are not monitored (MV breaker, LV incomers A and B, BC-LV, four maintenance bypasses)',
+        ar: '8 أجهزة في المخطط الأحادي غير مراقبة (قاطع الجهد المتوسط، ومدخلا الجهد المنخفض A وB، وBC-LV، وأربعة ممرات صيانة جانبية)' },
+      notConnected: { en: 'access control, the fire panel, CCTV, the IT systems (servers and network)',
+        ar: 'التحكم في الدخول، ولوحة الحريق، وCCTV، وأنظمة تقنية المعلومات (الخوادم والشبكة)' }
+    },
     redundancy: [
       { id: 'chillers', assets: ['01', '02', '03', '04', '05', '06'].map(n => 'CH-DC-GF-' + n), spare: 1,
         nowEn: 'N+1 since {t} (CH-DC-GF-03 tripped), was N+2', nowAr: 'N+1 منذ {t} (فصل CH-DC-GF-03)، كان N+2', sinceAgo: 38,

@@ -314,6 +314,250 @@
     'dc.inv.path': 'Path: {p}',
     'dc.inv.noDraw': 'The cooling drawing is not built yet.',
     'dc.inv.what': 'What happened',
+    'dc.wh.tip.a': 'What happened around {a}',
+    'dc.wh.tip.t': 'What happened around {t}',
+    'dc.wh.close': 'Close',
+    'dc.wh.trends': 'Open trends',
+    'dc.wh.replay': 'Replay this window',
+    'dc.wh.csv': 'Export CSV',
+    'dc.wh.print': 'Printable page',
+    'dc.wh.q': 'Question as understood:',
+    'dc.wh.qA': 'Events around {x}',
+    'dc.wh.sum': 'Summary',
+    'dc.wh.win': 'Window {f} to {t}',
+    'dc.wh.winA': 'default: from the last reading inside limits, {f}, to 15 min after the last related event',
+    'dc.wh.winT': 'default: 15 min each side of {t}, to the end of the recorded sequence',
+    'dc.wh.winS': 'nothing new today on this asset or a chain through it: the last 30 minutes',
+    'dc.wh.winU': 'set in 5 min steps; Default restores the default window',
+    'dc.wh.less': '5 min less',
+    'dc.wh.more': '5 min more',
+    'dc.wh.lessTip': 'The window 5 minutes shorter at each end',
+    'dc.wh.moreTip': 'The window 5 minutes longer at each end',
+    'dc.wh.default': 'Default',
+    'dc.wh.tab.tl': 'Timeline',
+    'dc.wh.tab.ch': 'Possible chain',
+    'dc.wh.tab.un': 'Not known',
+    'dc.wh.tab.sp': 'Same path',
+    'dc.wh.dup': 'The events are the table on the left; rows in this answer are marked.',
+    'dc.wh.legClose': 'too close to order',
+    'dc.wh.legCloseTip': 'The gap between the two rows is smaller than their two time uncertainties, so their order cannot be set',
+    'dc.wh.legSame': 'same second (1 s device clocks)',
+    'dc.wh.brClose': 'too close to order: {g} apart, uncertainty {u}',
+    'dc.wh.s': '{s} s',
+    'dc.wh.m': '{m} min',
+    'dc.wh.ms': '{m} min {s} s',
+    'dc.wh.person': 'person',
+    'dc.wh.plusAlarm': '+ alarm',
+    'dc.wh.anchor': 'anchor, before the narrowed window',
+    'dc.wh.showAll': 'Show all {n}',
+    'dc.wh.showFew': 'Show the first 10',
+    'dc.wh.off1': '1 other event in this window, not on this asset\'s path',
+    'dc.wh.offN': '{n} other events in this window, not on this asset\'s path',
+    'dc.wh.noOnPath': 'No event in this window on {a} or a chain through it.',
+    'dc.wh.noEvents': 'No new events from {f} to {t} in {l}.',
+    'dc.wh.stand': 'Standing in this window',
+    'dc.wh.onPath': 'on this path',
+    'dc.wh.notPath': 'not on this path',
+    'dc.wh.by': 'Written by: fixed template from the records',
+    'dc.wh.back': 'Back to answer',
+    'dc.wh.backX': 'Remove Back to answer',
+    'dc.wh.cnt': '{n} events from {f} to {t} in {l}',
+    'dc.wh.cnt1': '1 event from {f} to {t} in {l}',
+    'dc.wh.cntBr': '{n} brackets',
+    'dc.wh.cntBr1': '1 bracket',
+    'dc.wh.cntCh': '1 possible chain',
+    'dc.wh.cntCh0': 'no chain found',
+    'dc.wh.fig.trip': 'Chiller tripped',
+    'dc.wh.fig.first': 'First rack above {l} °C',
+    'dc.wh.fig.n': 'Racks above {l} °C',
+    'dc.wh.fig.util': 'Utility lost',
+    'dc.wh.fig.batt': 'On battery',
+    'dc.wh.fig.gen': 'On generators',
+    'dc.wh.fig.ev': 'Events in the window',
+    'dc.wh.fig.ev1': 'Event in the window',
+    'dc.wh.fig.ch': 'Possible chains',
+    'dc.wh.fig.st': 'Standing items',
+    'dc.wh.ev.raised': 'Alarm raised: {x}',
+    'dc.wh.ev.cleared': 'Alarm cleared: {x}',
+    'dc.wh.ev.ack': 'Acknowledged by {w}',
+    'dc.wh.ev.shift': 'the shift engineer',
+    'dc.wh.ev.woOpen': 'Work order {w} opened',
+    'dc.wh.ev.woDone': 'Work order {w} closed',
+    'dc.wh.ev.winStart': 'Maintenance window start, {f} feed ({w})',
+    'dc.wh.ev.pduState': 'PDU state: on to maintenance window',
+    'dc.wh.ev.cross': 'Inlet above {l} °C ({v} °C)',
+    'dc.wh.ev.crossR': 'Inlet above {l} °C ({v} to {w} °C)',
+    'dc.wh.ev.lost': 'Utility supply lost (undervoltage)',
+    'dc.wh.ev.onBattery': 'UPS on battery',
+    'dc.wh.ev.startSignal': 'Engine start signal from the transfer switches',
+    'dc.wh.ev.genReady': 'Generator bus ready (the leading sets on the bus)',
+    'dc.wh.ev.transfer': 'Transfer to the generators',
+    'dc.wh.ev.stable': 'Generators accepted the load (from the transfer switch state)',
+    'dc.wh.ev.upsMains': 'UPS back on input',
+    'dc.wh.ev.utilBack': 'Utility supply back',
+    'dc.wh.ev.retransfer': 'Retransfer to the utility',
+    'dc.wh.ev.stopped': 'Generators stopped after cool down',
+    'dc.wh.kind.raised': 'alarm raised',
+    'dc.wh.kind.cleared': 'alarm cleared',
+    'dc.wh.kind.ack': 'acknowledged',
+    'dc.wh.kind.woOpen': 'work order opened',
+    'dc.wh.kind.woDone': 'work order closed',
+    'dc.wh.kind.state': 'state change',
+    'dc.wh.kind.cross': 'threshold crossing',
+    'dc.wh.q.dev': 'device time, 1 s',
+    'dc.wh.q.trend': 'transfer switch state, derived',
+    'dc.wh.q.min': 'minute history, up to 60 s late',
+    'dc.wh.q.bms': 'alarm by event notification, up to {n} s',
+    'dc.wh.q.epms': 'alarm by event notification, up to {n} s',
+    'dc.wh.q.dcim': 'read time, up to {n} s late',
+    'dc.wh.q.cmms': 'entered by a person, 5 min',
+    'dc.wh.q.ack': 'server time, 1 s',
+    'dc.wh.qs.dev': 'device, 1 s',
+    'dc.wh.qs.trend': 'switch state, derived',
+    'dc.wh.qs.min': 'minute history',
+    'dc.wh.qs.bms': 'alarm, {n} s',
+    'dc.wh.qs.epms': 'alarm, {n} s',
+    'dc.wh.qs.dcim': 'read, {n} s',
+    'dc.wh.qs.cmms': 'entered, 5 min',
+    'dc.wh.qs.ack': 'server, 1 s',
+    'dc.wh.sx.trip': '{a} tripped {t}',
+    'dc.wh.sx.ack': 'acknowledged {t}',
+    'dc.wh.sx.wo': '{w} opened {t}',
+    'dc.wh.sx.row': 'row {r} of {h}',
+    'dc.wh.sx.cross': '{n} racks in {r} crossed {l} °C from {f} to {t}',
+    'dc.wh.sx.cross1': '1 rack in {r} crossed {l} °C at {f}',
+    'dc.wh.sx.rkAl': 'rack alarms {f} to {t}',
+    'dc.wh.sx.rkAl1': 'rack alarm {f}',
+    'dc.wh.sx.sa': 'supply air alarm {a} {t}',
+    'dc.wh.sx.lost': 'Utility lost {t} for {d}',
+    'dc.wh.sx.batt': 'UPS on battery {d}',
+    'dc.wh.sx.gens': 'generators carried the load {f} to {t}',
+    'dc.wh.sx.back': 'retransfer {r}, generators stopped {s}',
+    'dc.wh.sx.old': '{a}: alarm standing since {t}{k}; no new events today on its path.',
+    'dc.wh.sx.oldAck': ', acknowledged {t}',
+    'dc.wh.sx.first': '{n} events from {f} to {t} in {l}; the earliest recorded is {e}, {a} at {at}.',
+    'dc.wh.sx.first1': '1 event from {f} to {t} in {l}: {e}, {a} at {at}.',
+    'dc.wh.st.win': '{a}: in its maintenance window {f} to {t} ({w}), {h} on one feed',
+    'dc.wh.st.al': '{a}: alarm standing since {t}',
+    'dc.wh.st.trip': '{a}: tripped since {t}',
+    'dc.wh.st.deg': '{a}: {x} since {t}',
+    'dc.wh.st.stale': '{a}: no data since {t} (top inlet sensor)',
+    'dc.wh.st.shelf': '{a}: alarm raised {t}; shelved until {u}',
+    'dc.wh.st.row': '{r}: {n} rack alarms standing, raised {f} to {t}',
+    'dc.wh.st.wo': '{w} open on {a} since {t}',
+    'dc.wh.cntChN': '{n} possible chains',
+    'dc.wh.and': '{a} and {b}',
+    'dc.wh.inferred': '{n} (inferred from {l})',
+    'dc.wh.ch.label': 'A sequence from the dependency map and the event times, not a finding of cause.',
+    'dc.wh.ch.head': '{a}: {e} at {t}, earliest recorded',
+    'dc.wh.ch.head2': '{a}: {e} at {t}, first in this chain',
+    'dc.wh.ch.level': 'Evidence level: {x}',
+    'dc.wh.ch.agree': 'timing and declared links agree',
+    'dc.wh.ch.assumed': 'timing agrees, links assumed',
+    'dc.wh.ch.unclear': 'timing unclear',
+    'dc.wh.ch.f': 'followed by',
+    'dc.wh.ch.q': 'in the same second',
+    'dc.wh.ch.s': 'on the same path',
+    'dc.wh.ch.c': 'too close to order with the earliest recorded',
+    'dc.wh.ch.to': '{a} to {b}',
+    'dc.wh.ch.cross': 'Inlet above {l} °C',
+    'dc.wh.ch.resp': 'response, {f} to {t}: {e} (the standby source, started on the transfer switches\' signal; that control link is not in the map)',
+    'dc.wh.ch.sibNone': '{l}, on the same loop (assumed), show no inlet crossing in this window.',
+    'dc.wh.ch.sibSome': '{h}, on the same loop (assumed): {n} racks with an inlet crossing in this window.',
+    'dc.wh.ch.path': '{a} is upstream of {b}',
+    'dc.wh.ch.dis': 'Would not hold if: {x}',
+    'dc.wh.ch.disCool': 'an event in {h} before {t} (checked from {f}); the chilled water loop half cannot be tested here: no pump or valve points are connected',
+    'dc.wh.ch.disPower': 'an event on {l} before {t} in the device logs',
+    'dc.wh.ch.disInf': '({n} has no record of its own: inferred from {l})',
+    'dc.wh.ch.links': 'Timing per link',
+    'dc.wh.ch.assumedN': '{n} of {m} links assumed',
+    'dc.wh.ch.evidence': 'Evidence',
+    'dc.wh.ch.none': 'No chain: no upstream change on this path inside the window.',
+    'dc.wh.ch.stand': 'No chain through {a} in this window.',
+    'dc.wh.ch.before': 'No chain inside this window: {a} tripped at {t}, before it; the chain from it starts outside the window.',
+    'dc.wh.ch.stale': 'No chain: {s} is stale in this window, so no time order can be set on its path.',
+    'dc.wh.ch.ruled': 'Not shown: a chain from {a} ({e} at {t}); {b} at {tb} comes before it on its own path, its "would not hold if" condition.',
+    'dc.wh.sh.tripped': 'tripped',
+    'dc.wh.sh.air': 'supply air alarm',
+    'dc.wh.sh.inlet': 'inlet alarm',
+    'dc.wh.lk.n2': 'ordered on {o} of {m} links',
+    'dc.wh.lk.nSame': '{n} in the same second (1 s device clocks)',
+    'dc.wh.lk.nClose': '{n} too close to order',
+    'dc.wh.lk.nNone': '{n} with no event at one end',
+    'dc.wh.lk.n0': 'no link has events at both ends ({n} of {m} with no event at one end)',
+    'dc.wh.lk.e2e': 'End to end: {a} {ta} to {b} {tb}, {g} apart, {s} ({u})',
+    'dc.wh.lk.ordW': 'ordered',
+    'dc.wh.lk.sameW': 'same second',
+    'dc.wh.lk.closeW': 'too close to order',
+    'dc.wh.lk.devU': '1 s device clocks',
+    'dc.wh.lk.unc': 'uncertainty {u}',
+    'dc.wh.lk.assumed': 'link assumed',
+    'dc.wh.lk.both': 'node and link assumed',
+    'dc.wh.lk.contents': 'its racks and supply air point',
+    'dc.wh.lk.noneUp': 'no event at this end (upstream)',
+    'dc.wh.lk.noneDown': 'no event at this end (downstream)',
+    'dc.wh.lk.noneInf': 'no event at this end ({n}\'s records are inferred from {l})',
+    'dc.wh.lk.ord': 'ordered: {a} {ta}, {b} {tb}, {g} apart ({u})',
+    'dc.wh.lk.same': 'same second (1 s device clocks): {a} {ta}{v} and {b} {tb}',
+    'dc.wh.lk.rev': 'the downstream end recorded first: {b} {tb}, {a} {ta}{v}',
+    'dc.wh.lk.close': 'too close to order: {a} {ta} and {b} {tb}, {g} apart ({u})',
+    'dc.wh.lk.via': ' (through {n})',
+    'dc.wh.ung.conn': 'Not connected',
+    'dc.wh.ung.assumed': 'Assumed links',
+    'dc.wh.ung.timing': 'Timing',
+    'dc.wh.ung.plant': 'The plant response not in the records',
+    'dc.wh.ung.clocks': 'Clocks',
+    'dc.wh.ung.past': 'Past states',
+    'dc.wh.un.stale': '{s}: {a} no data since {t} (top inlet sensor)',
+    'dc.wh.un.nc': 'Not connected on this site: {l}',
+    'dc.wh.un.util': 'Why the utility was lost is outside this site\'s data',
+    'dc.wh.un.cooling': 'Cooling side events during the {d} transfer are not in this demo\'s records (no chiller, pump or cooling unit record in the BMS)',
+    'dc.wh.un.loop': 'The loop\'s supply temperature, differential pressure and flow are not connected',
+    'dc.wh.un.amb': 'Outdoor ambient temperature is not connected',
+    'dc.wh.un.src': 'Sources checked: {l}',
+    'dc.wh.un.see': 'The map cannot see: a manual action nobody recorded, an IT event, anything upstream of the utility incomer {u}',
+    'dc.wh.un.ctrl': 'Control links are not in the map: set points, sequences, the transfer switches\' engine start signal, interlocks',
+    'dc.wh.un.assumedOn': 'Assumed links on this path: {l}',
+    'dc.wh.un.assumedNone': 'No assumed link on this path',
+    'dc.wh.un.brk': 'Breaker positions: {x}; {a}\'s position is assumed',
+    'dc.wh.un.map': 'Map dated {d} ({n} days before the clock), not checked on site; {a} of {m} links assumed',
+    'dc.wh.un.fresh': 'Every source checked reported in this window (BMS alarms by event notification and trends every {bt} s, EPMS by event notification, DCIM every {d} s; the CAFM sends records when a person enters them)',
+    'dc.wh.un.qual': 'Time quality per source: {x}',
+    'dc.wh.qd.dev': 'Ladder records (transfer switches, UPS, generator controllers): device time, uncertainty {n} s (assumed)',
+    'dc.wh.qd.trend': 'The ladder\'s "accepted the load" step: derived from the transfer switches\' state (a power quality meter would time the recovery; none on this site, assumed)',
+    'dc.wh.qd.min': 'Threshold crossings: minute history, up to {n} s late (assumed)',
+    'dc.wh.qd.bms': 'BMS alarms: BACnet alarm event notification, delivered within {n} s (assumed)',
+    'dc.wh.qd.bmsT': 'BMS trend readings: every {n} s; "the last reading inside limits" is read from them (assumed)',
+    'dc.wh.qd.epms': 'EPMS alarms and states: event notification from the devices, delivered within {n} s (assumed)',
+    'dc.wh.qd.dcim': 'DCIM alarms: read time, up to {n} s late, the declared polling interval (assumed)',
+    'dc.wh.qd.ack': 'Acknowledgements: the server\'s time at the press, uncertainty {n} s (assumed)',
+    'dc.wh.qd.cmms': 'CAFM times: entered by a person, uncertainty {n} min (assumed)',
+    'dc.wh.un.mech': 'The mechanical board ({a}) had no supply from {f} to {t} (inferred from {l} on the ladder); what the chillers, pumps and cooling units did then is not in the records',
+    'dc.wh.un.air': 'The air side: the hall\'s cooling units are not in the map; a hall\'s supply air point stands in for them',
+    'dc.wh.un.chAfter': 'After the {t} trip the records at {n} hold the plant at N+{x} ({r} running: {l}; {s} on standby: {m}); the other chillers\' loads, setpoints and start times are not in the records',
+    'dc.wh.un.chFault': '{a}\'s own fault record is not connected; the BMS record gives the trip reason as: {r}',
+    'dc.wh.un.chFault0': '{a}\'s own fault record is not connected',
+    'dc.wh.un.clock': 'Clock synchronisation between devices: NTP or PTP is not known on this site.',
+    'dc.wh.un.clock2': 'Two records of one device in different seconds are ordered{x}; records of two devices in the same second read "same second"',
+    'dc.wh.un.clockX': ' (the two ordered links at {t} compare two records of the same transfer switch controller)',
+    'dc.wh.un.past': 'Past states used here: {l}',
+    'dc.wh.un.chBefore': '{a} available before {t}, tripped from {t} (from its alarm record)',
+    'dc.wh.un.hallBoth': '{h} on both feeds at {t} (the {a} window began {w})',
+    'dc.wh.un.hallOne': '{h} on the {f} feed from {w} ({a} in its window)',
+    'dc.wh.sp.head': 'Reduced redundancy and open work on this path, state at {t}, not a forecast',
+    'dc.wh.sp.headSite': 'Reduced redundancy and open work on site, state at {t}, not a forecast',
+    'dc.wh.sp.none': 'Nothing recorded on this path at {t}; sources checked: {l}.',
+    'dc.wh.pt.ch': 'Chillers: {a} of {n} available, N+{x} at {t}; {d}',
+    'dc.wh.pt.wo': '{w} open ({a})',
+    'dc.wh.pt.ats': '{l} on the utility since the retransfer at {t}',
+    'dc.wh.pt.gens': 'Generators: {a} of {n} standing by, N+{x}',
+    'dc.wh.pt.ups': '{u}: {s} of {n} battery strings, {m} min autonomy at the present load',
+    'dc.wh.pt.win': '{a} in its window until {t} ({w})',
+    'dc.wh.pt.room': '{h}: {f}',
+    'dc.wh.pt.feeds2': 'on both feeds',
+    'dc.wh.pt.feeds1': 'on the {f} feed alone',
+    'dc.wh.pt.cool0': 'no cooling headroom while its thermal alarm stands (a rule, not a measured figure)',
+    'dc.wh.pt.alarms': '{n} alarms',
     'dc.inv.r4': 'Top {t}, middle {m}, bottom {b} °C · outlet {o} °C · strips A {a}, B {bk} kW',
     'dc.inv.evT': 'Readings at {t}',
     'dc.inv.evSrc': 'rack record, DCIM',
@@ -581,7 +825,7 @@
     'dc.pq.waveL': 'Waveform in the EPMS',
     'dc.pq.waveTip': 'Opens the meter\'s capture in the power monitoring system; EKO does not copy waveforms. Not connected in the demo.',
     'dc.pq.wh': 'What happened',
-    'dc.pq.whTip': 'The Power events ladder of {t}',
+    'dc.pq.whTip': 'What happened around {t}',
     'dc.pq.today': 'Today, {d}',
     'dc.pq.h': 'Harmonics, 10 minute values',
     'dc.pq.hI': '**THD:** total harmonic distortion of the voltage and of the current, 10 minute values (IEC 61000-4-30 aggregation) over 24 h. A value that held a dip, swell or interruption is flagged and left as a gap.\n**IEEE 519:** limits apply at the point of common coupling (the utility incomer {a}): voltage THD {v} % for a bus at 1 kV or less; current distortion (TDD) {i} % when the short circuit ratio is under 20. Drawn as a reference, site limit to confirm.\n**Current:** this page shows current THD, as the meters keep it. IEEE 519 sets its limit on TDD, measured against the site\'s maximum demand current; EKO will show TDD once the site gives that current.',
@@ -965,6 +1209,250 @@
     'dc.inv.path': 'المسار: {p}',
     'dc.inv.noDraw': 'مخطط التبريد لم يُبنَ بعد.',
     'dc.inv.what': 'ماذا حدث',
+    'dc.wh.tip.a': 'ماذا حدث حول {a}',
+    'dc.wh.tip.t': 'ماذا حدث حول {t}',
+    'dc.wh.close': 'إغلاق',
+    'dc.wh.trends': 'فتح الاتجاهات',
+    'dc.wh.replay': 'إعادة تشغيل هذه النافذة',
+    'dc.wh.csv': 'تصدير CSV',
+    'dc.wh.print': 'صفحة للطباعة',
+    'dc.wh.q': 'السؤال كما فُهم:',
+    'dc.wh.qA': 'الأحداث حول {x}',
+    'dc.wh.sum': 'الملخص',
+    'dc.wh.win': 'النافذة من {f} إلى {t}',
+    'dc.wh.winA': 'الافتراضي: من آخر قراءة ضمن الحدود، {f}، إلى 15 د بعد آخر حدث مرتبط',
+    'dc.wh.winT': 'الافتراضي: 15 د على جانبي {t}، حتى نهاية التسلسل المسجل',
+    'dc.wh.winS': 'لا جديد اليوم على هذا الأصل أو على سلسلة تمر به: آخر 30 دقيقة',
+    'dc.wh.winU': 'مضبوطة بخطوات 5 د؛ الافتراضي يعيد النافذة الافتراضية',
+    'dc.wh.less': '5 د أقل',
+    'dc.wh.more': '5 د أكثر',
+    'dc.wh.lessTip': 'النافذة أقصر بخمس دقائق عند كل طرف',
+    'dc.wh.moreTip': 'النافذة أطول بخمس دقائق عند كل طرف',
+    'dc.wh.default': 'الافتراضي',
+    'dc.wh.tab.tl': 'الخط الزمني',
+    'dc.wh.tab.ch': 'السلسلة المحتملة',
+    'dc.wh.tab.un': 'غير معروف',
+    'dc.wh.tab.sp': 'المسار نفسه',
+    'dc.wh.dup': 'الأحداث هي الجدول بجانب هذه اللوحة؛ والصفوف في هذه الإجابة معلّمة.',
+    'dc.wh.legClose': 'أقرب من أن يُرتّب',
+    'dc.wh.legCloseTip': 'الفارق بين السطرين أقل من مجموع عدم اليقين في وقتيهما، فلا يمكن ترتيبهما',
+    'dc.wh.legSame': 'الثانية نفسها (ساعات أجهزة دقتها 1 ث)',
+    'dc.wh.brClose': 'أقرب من أن يُرتّب: الفارق {g}، وعدم اليقين {u}',
+    'dc.wh.s': '{s} ث',
+    'dc.wh.m': '{m} د',
+    'dc.wh.ms': '{m} د {s} ث',
+    'dc.wh.person': 'شخص',
+    'dc.wh.plusAlarm': '+ إنذار',
+    'dc.wh.anchor': 'المرساة، قبل النافذة المضيّقة',
+    'dc.wh.showAll': 'عرض الكل ({n})',
+    'dc.wh.showFew': 'عرض أول 10',
+    'dc.wh.off1': 'حدث آخر في هذه النافذة، ليس على مسار هذا الأصل',
+    'dc.wh.offN': '{n} أحداث أخرى في هذه النافذة، ليست على مسار هذا الأصل',
+    'dc.wh.noOnPath': 'لا حدث في هذه النافذة على {a} أو على سلسلة تمر به.',
+    'dc.wh.noEvents': 'لا أحداث جديدة من {f} إلى {t} في {l}.',
+    'dc.wh.stand': 'القائم في هذه النافذة',
+    'dc.wh.onPath': 'على هذا المسار',
+    'dc.wh.notPath': 'ليس على هذا المسار',
+    'dc.wh.by': 'كتبه: قالب ثابت من السجلات',
+    'dc.wh.back': 'العودة إلى الإجابة',
+    'dc.wh.backX': 'إزالة العودة إلى الإجابة',
+    'dc.wh.cnt': '{n} حدثًا من {f} إلى {t} في {l}',
+    'dc.wh.cnt1': 'حدث واحد من {f} إلى {t} في {l}',
+    'dc.wh.cntBr': '{n} أقواس',
+    'dc.wh.cntBr1': 'قوس واحد',
+    'dc.wh.cntCh': 'سلسلة محتملة واحدة',
+    'dc.wh.cntCh0': 'لم تُوجد سلسلة',
+    'dc.wh.fig.trip': 'فصل المبرد',
+    'dc.wh.fig.first': 'أول خزانة فوق {l} °C',
+    'dc.wh.fig.n': 'خزائن فوق {l} °C',
+    'dc.wh.fig.util': 'فقدان الشبكة العامة',
+    'dc.wh.fig.batt': 'على البطارية',
+    'dc.wh.fig.gen': 'على المولدات',
+    'dc.wh.fig.ev': 'أحداث في النافذة',
+    'dc.wh.fig.ev1': 'حدث في النافذة',
+    'dc.wh.fig.ch': 'سلاسل محتملة',
+    'dc.wh.fig.st': 'عناصر قائمة',
+    'dc.wh.ev.raised': 'صدر إنذار: {x}',
+    'dc.wh.ev.cleared': 'زال الإنذار: {x}',
+    'dc.wh.ev.ack': 'أقر به {w}',
+    'dc.wh.ev.shift': 'مهندس الوردية',
+    'dc.wh.ev.woOpen': 'فُتح أمر العمل {w}',
+    'dc.wh.ev.woDone': 'أُغلق أمر العمل {w}',
+    'dc.wh.ev.winStart': 'بدء نافذة الصيانة، التغذية {f} ({w})',
+    'dc.wh.ev.pduState': 'حالة وحدة التوزيع: من التشغيل إلى نافذة الصيانة',
+    'dc.wh.ev.cross': 'الدخول فوق {l} °م ({v} °م)',
+    'dc.wh.ev.crossR': 'الدخول فوق {l} °م (من {v} إلى {w} °م)',
+    'dc.wh.ev.lost': 'فقدان تغذية الشبكة العامة (انخفاض الجهد)',
+    'dc.wh.ev.onBattery': 'UPS على البطارية',
+    'dc.wh.ev.startSignal': 'إشارة تشغيل المحركات من مفاتيح التحويل',
+    'dc.wh.ev.genReady': 'ناقل المولدات جاهز (أولى المولدات على الناقل)',
+    'dc.wh.ev.transfer': 'التحويل إلى المولدات',
+    'dc.wh.ev.stable': 'تسلّمت المولدات الحمل (من حالة مفتاح التحويل)',
+    'dc.wh.ev.upsMains': 'UPS عاد إلى الدخل',
+    'dc.wh.ev.utilBack': 'عادت تغذية الشبكة العامة',
+    'dc.wh.ev.retransfer': 'إعادة التحويل إلى الشبكة العامة',
+    'dc.wh.ev.stopped': 'توقفت المولدات بعد التبريد',
+    'dc.wh.kind.raised': 'صدور إنذار',
+    'dc.wh.kind.cleared': 'زوال إنذار',
+    'dc.wh.kind.ack': 'إقرار',
+    'dc.wh.kind.woOpen': 'فتح أمر عمل',
+    'dc.wh.kind.woDone': 'إغلاق أمر عمل',
+    'dc.wh.kind.state': 'تغير حالة',
+    'dc.wh.kind.cross': 'تجاوز حد',
+    'dc.wh.q.dev': 'وقت الجهاز، 1 ث',
+    'dc.wh.q.trend': 'حالة مفتاح التحويل، مشتقة',
+    'dc.wh.q.min': 'سجل الدقائق، تأخر حتى 60 ث',
+    'dc.wh.q.bms': 'إنذار بإشعار حدث، حتى {n} ث',
+    'dc.wh.q.epms': 'إنذار بإشعار حدث، حتى {n} ث',
+    'dc.wh.q.dcim': 'وقت القراءة، تأخر حتى {n} ث',
+    'dc.wh.q.cmms': 'أدخله شخص، 5 د',
+    'dc.wh.q.ack': 'وقت الخادم، 1 ث',
+    'dc.wh.qs.dev': 'جهاز، 1 ث',
+    'dc.wh.qs.trend': 'حالة المفتاح، مشتقة',
+    'dc.wh.qs.min': 'سجل الدقائق',
+    'dc.wh.qs.bms': 'إنذار، {n} ث',
+    'dc.wh.qs.epms': 'إنذار، {n} ث',
+    'dc.wh.qs.dcim': 'قراءة، {n} ث',
+    'dc.wh.qs.cmms': 'إدخال، 5 د',
+    'dc.wh.qs.ack': 'خادم، 1 ث',
+    'dc.wh.sx.trip': '{a} فُصل عند {t}',
+    'dc.wh.sx.ack': 'أُقر به عند {t}',
+    'dc.wh.sx.wo': 'فُتح {w} عند {t}',
+    'dc.wh.sx.row': 'الصف {r} في {h}',
+    'dc.wh.sx.cross': 'تجاوزت {n} خزانة في {r} حد {l} °م من {f} إلى {t}',
+    'dc.wh.sx.cross1': 'تجاوزت خزانة واحدة في {r} حد {l} °م عند {f}',
+    'dc.wh.sx.rkAl': 'إنذارات الخزائن من {f} إلى {t}',
+    'dc.wh.sx.rkAl1': 'إنذار خزانة عند {f}',
+    'dc.wh.sx.sa': 'إنذار هواء الإمداد {a} عند {t}',
+    'dc.wh.sx.lost': 'فُقدت الشبكة العامة عند {t} لمدة {d}',
+    'dc.wh.sx.batt': 'UPS على البطارية {d}',
+    'dc.wh.sx.gens': 'حملت المولدات الحمل من {f} إلى {t}',
+    'dc.wh.sx.back': 'إعادة التحويل عند {r}، وتوقفت المولدات عند {s}',
+    'dc.wh.sx.old': '{a}: إنذار قائم منذ {t}{k}؛ لا أحداث جديدة اليوم على مساره.',
+    'dc.wh.sx.oldAck': '، أُقر به عند {t}',
+    'dc.wh.sx.first': '{n} أحداث من {f} إلى {t} في {l}؛ الأسبق تسجيلًا {e}، {a} عند {at}.',
+    'dc.wh.sx.first1': 'حدث واحد من {f} إلى {t} في {l}: {e}، {a} عند {at}.',
+    'dc.wh.st.win': '{a}: في نافذة الصيانة من {f} إلى {t} ({w})، {h} على تغذية واحدة',
+    'dc.wh.st.al': '{a}: إنذار قائم منذ {t}',
+    'dc.wh.st.trip': '{a}: مفصول منذ {t}',
+    'dc.wh.st.deg': '{a}: {x} منذ {t}',
+    'dc.wh.st.stale': '{a}: لا بيانات منذ {t} (مستشعر الدخول العلوي)',
+    'dc.wh.st.shelf': '{a}: صدر الإنذار عند {t}؛ مؤجل حتى {u}',
+    'dc.wh.st.row': '{r}: {n} إنذارات خزائن قائمة، صدرت من {f} إلى {t}',
+    'dc.wh.st.wo': '{w} مفتوح على {a} منذ {t}',
+    'dc.wh.cntChN': '{n} سلاسل محتملة',
+    'dc.wh.and': '{a} و{b}',
+    'dc.wh.inferred': '{n} (مستنتج من {l})',
+    'dc.wh.ch.label': 'تسلسل من خريطة الاعتماديات وأوقات الأحداث، وليس استنتاجًا لسبب.',
+    'dc.wh.ch.head': '{a}: {e} عند {t}، الأسبق تسجيلًا',
+    'dc.wh.ch.head2': '{a}: {e} عند {t}، الأول في هذه السلسلة',
+    'dc.wh.ch.level': 'مستوى الأدلة: {x}',
+    'dc.wh.ch.agree': 'التوقيت والروابط المعلنة متوافقة',
+    'dc.wh.ch.assumed': 'التوقيت متوافق، والروابط مفترضة',
+    'dc.wh.ch.unclear': 'التوقيت غير واضح',
+    'dc.wh.ch.f': 'تلاه',
+    'dc.wh.ch.q': 'في الثانية نفسها',
+    'dc.wh.ch.s': 'على المسار نفسه',
+    'dc.wh.ch.c': 'أقرب من أن يُرتّب مع الأسبق تسجيلًا',
+    'dc.wh.ch.to': '{a} إلى {b}',
+    'dc.wh.ch.cross': 'الدخول فوق {l} °م',
+    'dc.wh.ch.resp': 'استجابة، من {f} إلى {t}: {e} (المصدر الاحتياطي، بدأ بإشارة مفاتيح التحويل؛ ورابط التحكم هذا ليس في الخريطة)',
+    'dc.wh.ch.sibNone': '{l}، على الحلقة نفسها (مفترض)، لا تظهر أي تجاوز لحد الدخول في هذه النافذة.',
+    'dc.wh.ch.sibSome': '{h}، على الحلقة نفسها (مفترض): {n} خزائن تجاوزت حد الدخول في هذه النافذة.',
+    'dc.wh.ch.path': '{a} في المنبع من {b}',
+    'dc.wh.ch.dis': 'لا تصح إذا: {x}',
+    'dc.wh.ch.disCool': 'حدث في {h} قبل {t} (فُحص منذ {f})؛ ولا يمكن فحص نصف حلقة المياه المبردة هنا: لا توجد نقاط مضخات أو صمامات متصلة',
+    'dc.wh.ch.disPower': 'حدث على {l} قبل {t} في سجلات الأجهزة',
+    'dc.wh.ch.disInf': '(ليس لـ {n} سجل خاص به: مستنتج من {l})',
+    'dc.wh.ch.links': 'التوقيت لكل رابط',
+    'dc.wh.ch.assumedN': '{n} من {m} روابط مفترضة',
+    'dc.wh.ch.evidence': 'الأدلة',
+    'dc.wh.ch.none': 'لا سلسلة: لا تغير في المنبع على هذا المسار داخل النافذة.',
+    'dc.wh.ch.stand': 'لا سلسلة تمر بـ {a} في هذه النافذة.',
+    'dc.wh.ch.before': 'لا سلسلة داخل هذه النافذة: فُصل {a} عند {t}، قبلها؛ وتبدأ السلسلة منه خارج النافذة.',
+    'dc.wh.ch.stale': 'لا سلسلة: {s} قديم في هذه النافذة، فلا يمكن ترتيب الوقت على مساره.',
+    'dc.wh.ch.ruled': 'غير معروضة: سلسلة من {a} ({e} عند {t})؛ {b} عند {tb} يسبقها على مسارها نفسه، وهو شرط "لا تصح إذا" الخاص بها.',
+    'dc.wh.sh.tripped': 'فُصل',
+    'dc.wh.sh.air': 'إنذار هواء الإمداد',
+    'dc.wh.sh.inlet': 'إنذار الدخول',
+    'dc.wh.lk.n2': 'مرتّب في {o} من {m} روابط',
+    'dc.wh.lk.nSame': '{n} في الثانية نفسها (ساعات أجهزة دقتها 1 ث)',
+    'dc.wh.lk.nClose': '{n} أقرب من أن يُرتّب',
+    'dc.wh.lk.nNone': '{n} بلا حدث عند أحد طرفيه',
+    'dc.wh.lk.n0': 'لا رابط له أحداث عند طرفيه ({n} من {m} بلا حدث عند أحد طرفيه)',
+    'dc.wh.lk.e2e': 'من الطرف إلى الطرف: {a} {ta} إلى {b} {tb}، الفارق {g}، {s} ({u})',
+    'dc.wh.lk.ordW': 'مرتّب',
+    'dc.wh.lk.sameW': 'الثانية نفسها',
+    'dc.wh.lk.closeW': 'أقرب من أن يُرتّب',
+    'dc.wh.lk.devU': 'ساعات أجهزة دقتها 1 ث',
+    'dc.wh.lk.unc': 'عدم اليقين {u}',
+    'dc.wh.lk.assumed': 'الرابط مفترض',
+    'dc.wh.lk.both': 'العقدة والرابط مفترضان',
+    'dc.wh.lk.contents': 'خزائنها ونقطة هواء الإمداد',
+    'dc.wh.lk.noneUp': 'لا حدث عند هذا الطرف (الأعلى)',
+    'dc.wh.lk.noneDown': 'لا حدث عند هذا الطرف (الأدنى)',
+    'dc.wh.lk.noneInf': 'لا حدث عند هذا الطرف (سجلات {n} مستنتجة من {l})',
+    'dc.wh.lk.ord': 'مرتّب: {a} {ta}، {b} {tb}، الفارق {g} ({u})',
+    'dc.wh.lk.same': 'الثانية نفسها (ساعات أجهزة دقتها 1 ث): {a} {ta}{v} و{b} {tb}',
+    'dc.wh.lk.rev': 'سُجل الطرف الأدنى أولًا: {b} {tb}، {a} {ta}{v}',
+    'dc.wh.lk.close': 'أقرب من أن يُرتّب: {a} {ta} و{b} {tb}، الفارق {g} ({u})',
+    'dc.wh.lk.via': ' (عبر {n})',
+    'dc.wh.ung.conn': 'غير متصل',
+    'dc.wh.ung.assumed': 'روابط مفترضة',
+    'dc.wh.ung.timing': 'التوقيت',
+    'dc.wh.ung.plant': 'استجابة المحطة ليست في السجلات',
+    'dc.wh.ung.clocks': 'الساعات',
+    'dc.wh.ung.past': 'الحالات السابقة',
+    'dc.wh.un.stale': '{s}: {a} لا بيانات منذ {t} (مستشعر الدخول العلوي)',
+    'dc.wh.un.nc': 'غير متصل في هذا الموقع: {l}',
+    'dc.wh.un.util': 'سبب فقدان الشبكة العامة خارج بيانات هذا الموقع',
+    'dc.wh.un.cooling': 'أحداث جانب التبريد خلال النقل لمدة {d} ليست في سجلات هذا العرض (لا سجل لمبرد أو مضخة أو وحدة تبريد في BMS)',
+    'dc.wh.un.loop': 'درجة حرارة إمداد الحلقة وفرق الضغط والتدفق غير متصلة',
+    'dc.wh.un.amb': 'درجة الحرارة الخارجية غير متصلة',
+    'dc.wh.un.src': 'المصادر التي فُحصت: {l}',
+    'dc.wh.un.see': 'لا ترى الخريطة: إجراءً يدويًا لم يسجله أحد، أو حدثًا في تقنية المعلومات، أو أي شيء قبل مدخل الشبكة العامة {u}',
+    'dc.wh.un.ctrl': 'روابط التحكم ليست في الخريطة: نقاط الضبط، والتسلسلات، وإشارة تشغيل المحركات من مفاتيح التحويل، والتعشيقات',
+    'dc.wh.un.assumedOn': 'روابط مفترضة على هذا المسار: {l}',
+    'dc.wh.un.assumedNone': 'لا رابط مفترضًا على هذا المسار',
+    'dc.wh.un.brk': 'مواضع القواطع: {x}؛ وموضع {a} مفترض',
+    'dc.wh.un.map': 'خريطة بتاريخ {d} (قبل {n} يومًا من الساعة)، لم تُفحص في الموقع؛ {a} من {m} روابط مفترضة',
+    'dc.wh.un.fresh': 'كل مصدر فُحص أبلغ في هذه النافذة (إنذارات BMS بإشعار حدث واتجاهاته كل {bt} ث، وEPMS بإشعار حدث، وDCIM كل {d} ث؛ ويرسل CAFM السجلات حين يدخلها شخص)',
+    'dc.wh.un.qual': 'جودة الوقت لكل مصدر: {x}',
+    'dc.wh.qd.dev': 'سجلات السلّم (مفاتيح التحويل وUPS ووحدات تحكم المولدات): وقت الجهاز، عدم يقين {n} ث (مفترض)',
+    'dc.wh.qd.trend': 'خطوة "تسلّم الحمل" في السلّم: مشتقة من حالة مفاتيح التحويل (عداد جودة الطاقة يوقّت التعافي؛ لا يوجد في هذا الموقع، مفترض)',
+    'dc.wh.qd.min': 'تجاوزات الحدود: سجل الدقائق، تأخر حتى {n} ث (مفترض)',
+    'dc.wh.qd.bms': 'إنذارات BMS: إشعار حدث إنذار BACnet، يصل خلال {n} ث (مفترض)',
+    'dc.wh.qd.bmsT': 'قراءات اتجاه BMS: كل {n} ث؛ ومنها تُقرأ "آخر قراءة ضمن الحدود" (مفترض)',
+    'dc.wh.qd.epms': 'إنذارات EPMS وحالاته: إشعار حدث من الأجهزة، يصل خلال {n} ث (مفترض)',
+    'dc.wh.qd.dcim': 'إنذارات DCIM: وقت القراءة، تأخر حتى {n} ث، فترة الاستطلاع المعلنة (مفترض)',
+    'dc.wh.qd.ack': 'الإقرارات: وقت الخادم عند الضغط، عدم يقين {n} ث (مفترض)',
+    'dc.wh.qd.cmms': 'أوقات CAFM: يدخلها شخص، عدم يقين {n} د (مفترض)',
+    'dc.wh.un.mech': 'لم يكن للوحة الميكانيكية ({a}) تغذية من {f} إلى {t} (مستنتج من {l} في السلّم)؛ وما فعلته المبردات والمضخات ووحدات التبريد حينها ليس في السجلات',
+    'dc.wh.un.air': 'جانب الهواء: وحدات تبريد القاعة ليست في الخريطة؛ وتقوم نقطة هواء الإمداد في القاعة مقامها',
+    'dc.wh.un.chAfter': 'بعد الفصل عند {t} تحفظ السجلات عند {n} المحطة عند N+{x} ({r} قيد التشغيل: {l}؛ {s} في الاحتياط: {m})؛ وأحمال المبردات الأخرى ونقاط ضبطها وأوقات تشغيلها ليست في السجلات',
+    'dc.wh.un.chFault': 'سجل أعطال {a} نفسه غير متصل؛ ويذكر سجل BMS سبب الفصل: {r}',
+    'dc.wh.un.chFault0': 'سجل أعطال {a} نفسه غير متصل',
+    'dc.wh.un.clock': 'مزامنة الساعات بين الأجهزة: NTP أو PTP غير معروف في هذا الموقع.',
+    'dc.wh.un.clock2': 'سجلا جهاز واحد في ثانيتين مختلفتين مرتّبان{x}؛ وسجلا جهازين في الثانية نفسها يُقرآن "الثانية نفسها"',
+    'dc.wh.un.clockX': ' (الرابطان المرتّبان عند {t} يقارنان سجلين لوحدة تحكم مفتاح التحويل نفسها)',
+    'dc.wh.un.past': 'حالات سابقة استُخدمت هنا: {l}',
+    'dc.wh.un.chBefore': '{a} متاح قبل {t}، ومفصول من {t} (من سجل إنذاره)',
+    'dc.wh.un.hallBoth': '{h} على التغذيتين عند {t} (بدأت نافذة {a} عند {w})',
+    'dc.wh.un.hallOne': '{h} على التغذية {f} من {w} ({a} في نافذته)',
+    'dc.wh.sp.head': 'تراجع الاحتياطي والأعمال المفتوحة على هذا المسار، الحالة عند {t}، وليست توقعًا',
+    'dc.wh.sp.headSite': 'تراجع الاحتياطي والأعمال المفتوحة في الموقع، الحالة عند {t}، وليست توقعًا',
+    'dc.wh.sp.none': 'لا شيء مسجل على هذا المسار عند {t}؛ المصادر التي فُحصت: {l}.',
+    'dc.wh.pt.ch': 'المبردات: {a} من {n} متاحة، N+{x} عند {t}؛ {d}',
+    'dc.wh.pt.wo': '{w} مفتوح ({a})',
+    'dc.wh.pt.ats': '{l} على الشبكة العامة منذ إعادة التحويل عند {t}',
+    'dc.wh.pt.gens': 'المولدات: {a} من {n} في وضع الاستعداد، N+{x}',
+    'dc.wh.pt.ups': '{u}: \u200f{s} من {n} سلاسل بطاريات، استقلالية {m} د عند الحمل الحالي',
+    'dc.wh.pt.win': '{a} في نافذته حتى {t} ({w})',
+    'dc.wh.pt.room': '{h}: {f}',
+    'dc.wh.pt.feeds2': 'على التغذيتين',
+    'dc.wh.pt.feeds1': 'على التغذية {f} وحدها',
+    'dc.wh.pt.cool0': 'لا هامش تبريد ما دام إنذارها الحراري قائمًا (قاعدة، وليس رقمًا مقيسًا)',
+    'dc.wh.pt.alarms': '{n} إنذارات',
     'dc.inv.r4': 'العلوي {t}، الأوسط {m}، السفلي {b} °م · الخروج {o} °م · الشريطان A {a}، B {bk} ك.و',
     'dc.inv.evT': 'القراءات عند {t}',
     'dc.inv.evSrc': 'سجل الخزانة، DCIM',
@@ -1232,7 +1720,7 @@
     'dc.pq.waveL': 'شكل الموجة في EPMS',
     'dc.pq.waveTip': 'يفتح تسجيل العداد في نظام مراقبة الطاقة؛ لا ينسخ EKO أشكال الموجة. غير متصل في العرض التجريبي.',
     'dc.pq.wh': 'ماذا حدث',
-    'dc.pq.whTip': 'تسلسل أحداث الطاقة عند {t}',
+    'dc.pq.whTip': 'ماذا حدث حول {t}',
     'dc.pq.today': 'اليوم، {d}',
     'dc.pq.h': 'التوافقيات، قيم الدقائق العشر',
     'dc.pq.hI': '**THD:** التشوه التوافقي الكلي للجهد وللتيار، قيم الدقائق العشر (تجميع IEC 61000-4-30) على مدى 24 ساعة. القيمة التي احتوت انخفاضا أو ارتفاعا أو انقطاعا معلمة وتظهر فجوة.\n**IEEE 519:** الحدود تنطبق عند نقطة الربط المشتركة (مدخل الشبكة {a}): THD للجهد {v} % لقضيب بجهد 1 كيلوفولت أو أقل؛ وتشوه التيار (TDD) {i} % عندما تكون نسبة قصر الدائرة أقل من 20. مرسومة مرجعا، وحد الموقع يؤكد لاحقا.\n**التيار:** تعرض هذه الصفحة THD للتيار كما تحفظه العدادات. يضع IEEE 519 حده على TDD، مقيسا إلى أقصى تيار طلب في الموقع؛ سيعرض EKO قيمة TDD عندما يعطي الموقع ذلك التيار.',
@@ -2112,7 +2600,7 @@
     const pqRow = dc.pq && subOn('pq') ? pqRowOf(E, at(lost)) : null;
     const see = pqRow ? `<button type="button" class="btnG btnSm dcEvSee" data-act="dcPqSee" data-v="${esc(pqRow.id)}" data-tip="${esc(t(E, 'dc.ev.seePqTip', { t: hhmm(at(lost)) }))}">${esc(E.t('dc.ev.seePq'))}</button>` : '';
     const evRow = `<div class="dcEvLine"><button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${see}</div>`;
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${whEvBtn(E, at(lost), 'events', 'dcEvWh')}${see}</div>`;
     if(!open) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
     let body = '';
     ev.steps.forEach((s, i) => {
@@ -2364,8 +2852,7 @@
       const grpCell = !grp ? `<span class="dcPqMut">${esc(E.t('dc.pq.none'))}</span>`
         : `<button type="button" class="dcPqGb" data-act="dcPqOpen" data-v="${esc(r.id)}" aria-expanded="${isOpen}"${r.kind === 'dist' ? ` data-tip="${esc(r.mem.slice(1).map(x => x.feed).join(', '))}"` : ''} aria-label="${esc(t(E, isOpen ? 'dc.pq.grpClose' : 'dc.pq.grpOpen', { t: hhmm(e.t) }))}"><span class="dcPqCar" aria-hidden="true"></span>${esc(grp)}</button>`
           + (r.kind === 'dist' ? `<span class="dcPqGl" data-tip="${esc(r.mem.slice(1).map(x => x.feed).join(', '))}">${r.mem.slice(1).map(x => idTag(x.feed)).join(' ')}</span>` : '');
-      const what = lost != null && r.mem.some(x => Math.abs(x.t - lost) <= 2000)
-        ? `<button type="button" class="btnG btnSm dcPqWh" data-act="dcPqWhat" data-tip="${esc(t(E, 'dc.pq.whTip', { t: hhmm(lost) }))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/></svg>${esc(E.t('dc.pq.wh'))}</button>` : '';
+      const what = lost != null && r.mem.some(x => Math.abs(x.t - lost) <= 2000) ? whEvBtn(E, lost, '', 'dcPqWh') : '';
       const main = `<tr class="dcPqEr${isOpen ? ' dcPqIsOpen' : ''}" data-row="${esc(r.id)}" data-kind="${r.kind}" data-out="${r.out ? 1 : 0}" data-n="${r.mem.length}"${flash === r.id ? ' data-flash="1"' : ''}>
         <td class="dcPqTm">${esc(iso(E, hhmmss(e.t)))}</td><td>${idTag(e.feed)}</td>
         <td><div class="dcPqTy"><i class="dcPqSw" data-type="${e.type}" aria-hidden="true"></i><span>${esc(typeWord(E, e))}${e.onset === 'uv' ? `<span class="dcPqMut dcPqOn">${esc(E.t('dc.pq.onsetUv'))}</span>` : ''}</span></div></td>
@@ -2652,6 +3139,664 @@
     return `<div class="dcTgFoot">${foot}</div>${tgShelfCard(E, shelf, w)}${tgClearedCard(E, c)}`;
   }
 
+  /* ------------------------------------------------------------ what happened */
+  /* A side panel opened over a page: the records around one unit, or around the power event, in time order. It lists
+     what the sources recorded and when. It decides no cause and writes nothing.
+     whState: the answer on show; whRet: the answer kept while the reader looks at one of its records. */
+  let whState = null, whRet = null;
+  const whIcon = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/></svg>';
+  const WH_KIND = { raised: 'M8 2.5 14 13H2z', cleared: 'M3 8.5l3 3 7-7', ack: 'M8 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 14c0-3 2-4.5 5-4.5s5 1.500 5 4.500', woOpen: 'M10.500 2.500a3 3 0 0 0-3 4L2.500 11.500l2 2 5-5a3 3 0 0 0 4-3l-2 2-2-2z', woDone: 'M3 8.500l3 3 7-7', state: 'M3 8h10M9 4l4 4-4 4', cross: 'M2 12l4-4 3 2 5-6M10.500 4H14v3.500' };
+  const whBtn = (E, asset) => `<button type="button" class="btnG btnSm dcWhEntry" data-act="dcWhOpen" data-asset="${esc(asset)}" title="${esc(t(E, 'dc.wh.tip.a', { a: asset }))}">${whIcon}${esc(E.t('dc.inv.what'))}</button>`;
+  /* the power event's own button; from says the ladder is already on the page */
+  const whEvBtn = (E, at, from, cls) => `<button type="button" class="btnG btnSm dcWhEntry ${cls}" data-act="dcWhOpen"${from ? ` data-from="${from}"` : ''} data-tip="${esc(t(E, 'dc.wh.tip.t', { t: hhmm(at) }))}">${whIcon}${esc(E.t('dc.inv.what'))}</button>`;
+  /* the dashboard keeps an acknowledgement's time as atMs once it has read it */
+  const whAckMs = ack => ack.atMs != null ? ack.atMs : msOf(ack.at);
+  const whIds = text => String(text).match(/[A-Z]+(?:-[A-Z0-9]+)+/g) || [];
+  /* a time in the panel: seconds only where the record has them, the date where it is not today */
+  const whT = (E, ms) => { const s = iso(E, ms % 60000 ? hhmmss(ms) : hhmm(ms)); return sameDay(ms, E.nowMs()) ? s : tgDay(E, ms) + ' ' + s; };
+  const whDur = (E, ms) => { const s = Math.round(Math.abs(ms) / 1000); return s < 60 ? t(E, 'dc.wh.s', { s }) : s % 60 ? t(E, 'dc.wh.ms', { m: Math.floor(s / 60), s: s % 60 }) : t(E, 'dc.wh.m', { m: s / 60 }); };
+  const whAlarmName = (E, a) => E.lang === 'ar' ? a.eventAr || a.titleAr || a.plainAr : a.eventEn || a.titleEn || a.plainEn;
+  const whAlarms = E => (E.data.alarms || []).concat(E.data.shelvedAlarms || []);
+
+  /* every record the connected sources hold, in time order */
+  function whStore(E){
+    const dc = E.data.dataCentre, rec = dc.records, out = [];
+    const add = (id, at, kind, key, vars, assets, src, q, more) => { if(Number.isFinite(at)) out.push(Object.assign({ id, t: at, kind, key, vars, assets, src, q, u: rec.timeS[q] }, more)); };
+    whAlarms(E).forEach(a => {
+      const src = a.source || 'BMS', q = src.toLowerCase(), x = () => ({ x: whAlarmName(E, a) });
+      add('r-' + a.id, raisedMs(a), 'raised', 'raised', x(), [a.asset], src, q, { al: a });
+      if(a.ack) add('k-' + a.id, whAckMs(a.ack), 'ack', 'ack', { w: a.ack.who === rec.shiftWho ? E.t('dc.wh.ev.shift') : a.ack.who || '' }, [a.asset], src, 'ack', { human: true });
+      if(a.wo && a.wo.openedAt) add('w-' + a.wo.id, msOf(a.wo.openedAt), 'woOpen', 'woOpen', { w: a.wo.id }, [a.asset], 'CMMS', 'cmms', { human: true, wo: true });
+      if(a.dcWo) add('w-' + a.dcWo.id, a.dcWo.at, 'woOpen', 'woOpen', { w: a.dcWo.id }, [a.asset], 'CMMS', 'cmms', { human: true, wo: true });
+      if(a.normal) add('c-' + a.id, a.normalAt, 'cleared', 'cleared', x(), [a.asset], src, q);
+      if(a.dcWo && a.dcWo.closedAt) add('d-' + a.dcWo.id, a.dcWo.closedAt, 'woDone', 'woDone', { w: a.dcWo.id }, [a.asset], 'CMMS', 'cmms', { human: true, wo: true });
+      /* the first reading of the rack's history above its limit */
+      const hist = a.inletHist, i = hist ? hist.findIndex(v => v > a.inletLimitC) : -1;
+      if(i >= 0) add('x-' + a.id, a.histEnd - (hist.length - 1 - i) * 60000, 'cross', 'cross', { l: a.inletLimitC, v: hist[i].toFixed(1) }, [a.asset], 'DCIM', 'min', { al: a, value: hist[i], limit: a.inletLimitC });
+    });
+    (dc.work || []).forEach(w => {
+      const from = whShift(E, w.startedAgo);
+      add('w-' + w.wo, whShift(E, w.orderedAgo), 'woOpen', 'woOpen', { w: w.wo }, [w.asset], 'CMMS', 'cmms', { human: true, wo: true });
+      add('m-' + w.wo, from, 'state', 'winStart', { f: w.feed, w: w.wo }, [w.asset], 'CMMS', 'cmms', { human: true });
+      add('p-' + w.wo, from, 'state', 'pduState', {}, [w.asset], 'EPMS', 'epms');
+    });
+    const ev = ((dc.power || {}).events || [])[0];
+    if(ev){
+      const base = evBase(E, ev), gens = ((dc.power.gens || {}).units || []).map(u => u.id);
+      ev.steps.forEach(s => {
+        const assets = s.by === 'gen' ? gens : [...new Set(whIds(s.devices))];
+        add('l-' + s.key, base + s.at * 1000, 'state', s.key, {}, assets, 'EPMS', s.key === 'stable' ? 'trend' : 'dev',
+          { step: s.key, plus: (ev.cleared || []).some(c => (c.at === s.at || c.to === s.at) && c.assets.some(x => assets.includes(x))) });
+      });
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+  /* a sample time given in minutes before the dashboard opened */
+  const whShift = (E, ago) => (whAlarms(E).find(a => a.histEnd) || { histEnd: E.nowMs() }).histEnd - ago * 60000;
+
+  /* the units on one unit's path: itself, what its alarm was raised after and that trip's supply air, everything raised
+     after it, and for a unit of the power event the whole sequence */
+  function whPath(E, id, all){
+    const alarms = whAlarms(E), own = alarms.find(a => a.asset === id), set = new Set([id]);
+    const after = root => alarms.filter(a => a.causedBy === root);
+    const root = own && own.causedBy ? own.causedBy : after(id).length ? id : null;
+    if(root){
+      set.add(root);
+      const air = after(root).filter(a => !rackOf(E, a.asset));
+      air.forEach(a => set.add(a.asset));
+      if(id === root || air.some(a => a.asset === id)) after(root).forEach(a => set.add(a.asset));
+    }
+    const ladder = all.some(e => e.step && e.assets.includes(id));
+    if(ladder) all.filter(e => e.step).forEach(e => e.assets.forEach(x => set.add(x)));
+    return { set, root, ladder };
+  }
+
+  /* identical records of the same minute on several units are one line */
+  function whLines(events){
+    const lines = [], by = new Map();
+    events.forEach(e => {
+      const k = [e.t, e.kind, e.key, e.src, e.kind === 'cross' ? '' : JSON.stringify(e.vars)].join('|');
+      if(by.has(k)) by.get(k).ev.push(e);
+      else { const line = { ev: [e] }; by.set(k, line); lines.push(line); }
+    });
+    lines.forEach(l => { l.assets = [...new Set([].concat(...l.ev.map(e => e.assets)))].sort(); });
+    return lines;
+  }
+  /* two neighbouring lines whose time stamps cannot set their order */
+  function whPair(a, b){
+    if(a.assets.some(x => b.assets.includes(x))) return null;
+    const x = a.ev[0], y = b.ev[0], gap = Math.abs(y.t - x.t);
+    if(x.q === 'dev' && y.q === 'dev') return gap < 1000 ? { same: true } : null;
+    return gap < (x.u + y.u) * 1000 ? { gap, u: (x.u + y.u) * 1000 } : null;
+  }
+
+  /* the answer to the question: its window, the lines on the path and off it */
+  function whAnswer(E){
+    const S = whState, dc = E.data.dataCentre, rec = dc.records, now = E.nowMs();
+    const all = whStore(E), MIN = 60000;
+    const path = S.asset ? whPath(E, S.asset, all) : null;
+    const onPath = e => !path || e.assets.some(x => path.set.has(x));
+    let from, to, rule, lead = null;
+    const ladder = all.filter(e => e.step);
+    if(!S.asset){
+      const t0 = ladder.length ? ladder[0].t : now;
+      from = Math.floor(t0 / MIN) * MIN - 15 * MIN;
+      to = Math.max(t0 + 15 * MIN, ...ladder.map(e => e.t));
+      rule = t(E, 'dc.wh.winT', { t: whT(E, Math.floor(t0 / MIN) * MIN) });
+    } else {
+      const recent = all.filter(e => onPath(e) && e.t > now - DAY_MS);
+      const first = recent.find(e => e.kind === 'raised' || e.step) || recent[0];
+      if(first){
+        lead = first;
+        const read = (rec.readS[first.src] || 60) * 1000;
+        from = Math.floor((first.t - 1000) / read) * read;
+        to = Math.max(from + 5 * MIN, Math.min(Math.max(recent[recent.length - 1].t + 15 * MIN, from), Math.max(now, recent[recent.length - 1].t)));
+        rule = t(E, 'dc.wh.winA', { f: whT(E, from) });
+      } else {
+        to = Math.floor(now / MIN) * MIN;
+        from = to - 30 * MIN;
+        rule = E.t('dc.wh.winS');
+      }
+    }
+    const adj = S.adj * 5 * MIN;
+    if(adj){ rule = E.t('dc.wh.winU'); }
+    from -= adj; to += adj;
+    const inside = all.filter(e => e.t >= from && e.t <= to);
+    const on = inside.filter(onPath);
+    /* a narrowed window keeps the record the answer starts from */
+    const anchor = lead && lead.t < from ? lead : null;
+    const lines = whLines(anchor ? [anchor].concat(on) : on), off = whLines(inside.filter(e => !onPath(e)));
+    const brackets = lines.reduce((n, l, i) => n + (i && whPair(lines[i - 1], l) ? 1 : 0), 0);
+    const answer = { all, path, from, to, rule, lines, off, anchor, lead, brackets, onPath, shrink: to - from > 10 * MIN };
+    answer.inside = anchor ? [anchor].concat(inside) : inside;
+    Object.assign(answer, whChains(E, answer));
+    answer.standing = whStanding(E, answer);
+    return answer;
+  }
+
+  /* ---- the dependency map and the possible chains ---- */
+  /* what feeds what: the power links, then each chiller to the loop and the loop to each hall */
+  function whLinks(E){
+    const dc = E.data.dataCentre, dep = dc.depends, co = dep.cooling, guessed = Object.keys(dep.inferred);
+    return (dc.power.links || []).map(l => ({ from: l[0], to: l[1], dom: 'power', assumed: guessed.includes(l[0]) || guessed.includes(l[1]) }))
+      .concat(co.chillers.map(c => ({ from: c, to: co.loop.id, dom: 'cool', assumed: true })), co.halls.map(h => ({ from: co.loop.id, to: 'hall:' + h, dom: 'cool', assumed: true })));
+  }
+  /* every node below (or above) one node */
+  function whReach(links, id, up){
+    const seen = new Set(), todo = [id];
+    while(todo.length){
+      const n = todo.pop();
+      links.forEach(l => { const next = up ? l.from : l.to; if((up ? l.to : l.from) === n && !seen.has(next)){ seen.add(next); todo.push(next); } });
+    }
+    return seen;
+  }
+  const whJoin = (E, list) => list.join(E.lang === 'ar' ? '، ' : ', ');
+  const whAnd = (E, list) => list.length > 1 ? t(E, 'dc.wh.and', { a: whJoin(E, list.slice(0, -1)), b: list[list.length - 1] }) : list[0] || '';
+  const whGuess = (E, id) => { const from = E.data.dataCentre.depends.inferred[id]; return from ? t(E, 'dc.wh.inferred', { n: id, l: whAnd(E, from) }) : id; };
+  /* the units of one line: a long run is its first, its last and the count */
+  const whWho = (E, ids) => { const list = [...new Set(ids)].sort(); return list.length > 4 ? list[0] + ' … ' + list[list.length - 1] + ' (' + list.length + ')' : whJoin(E, list.map(id => whGuess(E, id))); };
+  const whNode = (E, n) => { const loop = E.data.dataCentre.depends.cooling.loop; return n === loop.id ? word(E, loop) : n.startsWith('hall:') ? hallName(E, n.slice(5)) : n; };
+  /* how two records stand in time: ordered, in the same second, or too close for their stamps */
+  const whRel = (a, b) => { const gap = Math.abs(b.t - a.t); return a.q === 'dev' && b.q === 'dev' ? (gap < 1000 ? 'same' : 'ord') : gap < (a.u + b.u) * 1000 ? 'close' : 'ord'; };
+  const whOrdered = (a, b) => b.t > a.t && whRel(a, b) === 'ord';
+  /* a record that says something about temperature */
+  const whThermal = e => !!e.al && !e.human && e.al.kind !== 'stale' && !!(e.al.inletHist || e.al.fam === 'cool');
+  const whName = (E, e) => e.kind === 'cross' ? t(E, 'dc.wh.ch.cross', { l: e.limit }) : whText(E, { ev: [e] }).replace(/\s*\([^)]*\)\s*$/, '');
+  const whShort = (E, e) => { const a = e.kind === 'raised' && e.al;
+    return a && a.kind === 'tripped' ? E.t('dc.wh.sh.tripped') : a && a.inletHist ? E.t('dc.wh.sh.inlet') : a && a.fam === 'cool' && a.causedBy ? E.t('dc.wh.sh.air') : whName(E, e); };
+  const whUnc = (E, a, b) => a.q === 'dev' && b.q === 'dev' ? E.t('dc.wh.lk.devU') : t(E, 'dc.wh.lk.unc', { u: whDur(E, (a.u + b.u) * 1000) });
+
+  /* a chain starts at a chiller trip or at the loss of the utility, and holds what the map puts below it. It is not
+     shown when a record below its head comes before it */
+  function whChains(E, A){
+    const dc = E.data.dataCentre, dep = dc.depends, links = whLinks(E), S = whState;
+    const gens = new Set((((dc.power || {}).gens || {}).units || []).map(u => u.id));
+    const chains = [], ruled = [];
+    const heads = A.inside.filter(e => (e.step === 'lost') || (e.kind === 'raised' && e.al && e.al.kind === 'tripped' && dep.cooling.chillers.includes(e.assets[0])));
+    heads.forEach(head => {
+      const dom = head.step ? 'power' : 'cool', root = head.assets[0], below = whReach(links.filter(l => l.dom === dom), root);
+      const under = e => dom === 'power' ? !!e.step && e.assets.some(x => below.has(x)) : whThermal(e) && below.has('hall:' + hallOf(E, e.assets[0]));
+      const back = dom === 'cool' && head.al.normal ? head.al.normalAt + dep.settleS.cool * 1000 : Infinity;
+      const members = A.inside.filter(e => e !== head && under(e) && e.t <= back && !whOrdered(e, head));
+      if(!members.some(e => whOrdered(head, e) || (dom === 'power' && whRel(head, e) === 'same'))) return;
+      const reached = new Set(members.map(e => hallOf(E, e.assets[0])));
+      const early = A.all.find(e => e.t >= Math.min(A.from, head.t) && under(e) && (dom === 'power' || reached.has(hallOf(E, e.assets[0]))) && whOrdered(e, head));
+      const resp = dom === 'power' ? A.inside.filter(e => e.step && e.t >= head.t && e.assets.every(x => gens.has(x))) : [];
+      const same = A.inside.filter(e => e !== head && !e.human && e.t >= head.t && e.assets.includes(root) && !members.includes(e) && !!e.step === !!head.step && e.kind !== 'raised');
+      if(S.asset && ![head].concat(same, members, resp).some(e => e.assets.includes(S.asset))) return;
+      if(early){ ruled.push({ head, early }); return; }
+      chains.push(whChain(E, { head, dom, root, members, same, resp, links }));
+    });
+    let none = '';
+    if(!chains.length){
+      const stale = S.asset && whAlarms(E).find(a => a.asset === S.asset && a.kind === 'stale' && msOf(a.silentSince) < A.to);
+      const trip = S.asset && dep.cooling.chillers.includes(S.asset) && whAlarms(E).find(a => a.kind === 'tripped' && !C().alarmReturned(a) && raisedMs(a) < A.from && dep.cooling.chillers.includes(a.asset));
+      none = stale ? t(E, 'dc.wh.ch.stale', { s: stale.source + ' ' + S.asset }) : ruled.length ? '' : trip ? t(E, 'dc.wh.ch.before', { a: trip.asset, t: whT(E, raisedMs(trip)) })
+        : S.asset && !A.lead ? t(E, 'dc.wh.ch.stand', { a: S.asset }) : E.t('dc.wh.ch.none');
+    }
+    return { chains, ruled, noChain: none };
+  }
+  /* one chain: its links, each judged on its own two ends, and the level that follows */
+  function whChain(E, c){
+    const dep = E.data.dataCentre.depends, inChain = new Map(), all = [c.head].concat(c.same, c.members, c.resp);
+    const records = all.slice().sort((a, b) => a.t - b.t);
+    const below = whReach(c.links.filter(l => l.dom === c.dom), c.root);
+    const parent = n => c.links.find(l => l.dom === c.dom && l.to === n && (l.from === c.root || below.has(l.from)));
+    const walk = n => { const l = parent(n); if(!l) return; if(l.from !== c.root) walk(l.from); inChain.set(l.from + '>' + l.to, l); };
+    c.members.forEach(e => {
+      if(c.dom === 'power') e.assets.filter(x => below.has(x)).forEach(walk);
+      else { const hall = 'hall:' + hallOf(E, e.assets[0]); walk(hall); inChain.set(hall + '>', { from: hall, to: null, dom: 'cool', assumed: false }); }
+    });
+    const links = [...inChain.values()];
+    /* the record at a node: its own. A position read from others has none */
+    const ownAt = n => n.startsWith('hall:') || dep.inferred[n] ? null : records.find(e => e.assets.includes(n)) || null;
+    /* a switch closed on its supply passes that supply's loss through at once, so a power link's upstream end is the
+       earlier of the node's own record and the one that reached it */
+    const upAt = n => {
+      if(n === c.root) return { e: c.head };
+      const own = ownAt(n), p = parent(n);
+      if(p && p.dom === 'power'){ const up = upAt(p.from); if(up && (!own || up.e.t <= own.t)) return { e: up.e, via: n }; }
+      return own ? { e: own } : null;
+    };
+    const timed = links.map(l => {
+      const up = upAt(l.from), down = l.to ? ownAt(l.to) : c.members.find(e => 'hall:' + hallOf(E, e.assets[0]) === l.from);
+      if(!up || !down) return { l, state: 'none', miss: up ? 'down' : 'up', inf: up && l.to && dep.inferred[l.to] ? l.to : null };
+      const rel = whRel(up.e, down);
+      return { l, up: up.e, via: up.via, e: down, state: down.t < up.e.t && rel === 'ord' ? 'rev' : rel };
+    });
+    const count = state => timed.filter(x => x.state === state).length;
+    const judged = timed.filter(x => x.state !== 'none'), first = c.members[0];
+    const e2e = first ? { e: first, state: whOrdered(c.head, first) ? 'ord' : whRel(c.head, first) } : null;
+    const assumed = links.filter(l => l.assumed).length;
+    const level = judged.length ? (judged.some(x => x.state === 'close' || x.state === 'rev') ? 'unclear' : judged.some(x => x.l.assumed) ? 'assumed' : 'agree')
+      : e2e && e2e.state !== 'close' ? (assumed ? 'assumed' : 'agree') : 'unclear';
+    return Object.assign(c, { all, links, timed, judged: judged.length, e2e, assumed, level, ordered: count('ord'), same2: count('same'), close: count('close') + count('rev'), missing: count('none') });
+  }
+
+  /* ---- the Possible chain tab ---- */
+  const whFold = (E, key, head, inner) => `<div class="dcWhFold"><button type="button" data-act="dcWhFold" data-v="${key}" aria-expanded="${!!whState[key]}"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="${whState[key] ? 'M3 6l5 5 5-5' : E.lang === 'ar' ? 'M10 3L5 8l5 5' : 'M6 3l5 5-5 5'}"/></svg>${head}</button>${whState[key] ? inner : ''}</div>`;
+  function whLinkLine(E, x){
+    const l = x.l, guessed = E.data.dataCentre.depends.inferred, loop = E.data.dataCentre.depends.cooling.loop.id;
+    const name = whNode(E, l.from) + ' > ' + (l.to ? whNode(E, l.to) : E.t('dc.wh.lk.contents'));
+    const mark = l.assumed ? ' (' + E.t([l.from, l.to].some(n => n === loop || guessed[n]) ? 'dc.wh.lk.both' : 'dc.wh.lk.assumed') + ')' : '';
+    let text;
+    if(x.state === 'none') text = x.inf ? t(E, 'dc.wh.lk.noneInf', { n: x.inf, l: whAnd(E, guessed[x.inf]) }) : E.t(x.miss === 'up' ? 'dc.wh.lk.noneUp' : 'dc.wh.lk.noneDown');
+    else text = t(E, 'dc.wh.lk.' + x.state, { a: whName(E, x.up), ta: whT(E, x.up.t), b: whName(E, x.e), tb: whT(E, x.e.t), g: whDur(E, x.e.t - x.up.t), u: whUnc(E, x.up, x.e), v: x.via ? t(E, 'dc.wh.lk.via', { n: x.via }) : '' });
+    return `<li data-t="${x.state}">${whMarkIds(name + mark)}: ${whMarkIds(text)}</li>`;
+  }
+  function whOneChain(E, A, c, i){
+    const dc = E.data.dataCentre, head = c.head;
+    const count = c.judged ? [t(E, 'dc.wh.lk.n2', { o: c.ordered, m: c.links.length }), c.same2 ? t(E, 'dc.wh.lk.nSame', { n: c.same2 }) : '', c.close ? t(E, 'dc.wh.lk.nClose', { n: c.close }) : '', c.missing ? t(E, 'dc.wh.lk.nNone', { n: c.missing }) : ''].filter(Boolean).join(E.lang === 'ar' ? '، ' : ', ')
+      : t(E, 'dc.wh.lk.n0', { n: c.missing, m: c.links.length });
+    const e2e = c.e2e && (!c.judged || c.dom === 'cool') ? t(E, 'dc.wh.lk.e2e', { a: head.assets[0] + ' ' + whShort(E, head), ta: whT(E, head.t), b: c.e2e.e.assets[0] + ' ' + whShort(E, c.e2e.e), tb: whT(E, c.e2e.e.t),
+      g: whDur(E, c.e2e.e.t - head.t), s: E.t('dc.wh.lk.' + c.e2e.state + 'W'), u: whUnc(E, head, c.e2e.e) }) : '';
+    /* records of one kind, source and relation to the head are one line */
+    const groups = [], by = new Map();
+    c.same.concat(c.members).filter(e => !c.resp.includes(e)).sort((a, b) => a.t - b.t).forEach(e => {
+      const rel = c.same.includes(e) ? 's' : whOrdered(head, e) ? 'f' : whRel(head, e) === 'same' ? 'q' : 'c';
+      const k = [rel, e.kind, e.key, e.src, e.kind === 'cross' ? e.limit : JSON.stringify(e.vars)].join('|');
+      if(!by.has(k)){ by.set(k, { rel, ev: [] }); groups.push(by.get(k)); }
+      by.get(k).ev.push(e);
+    });
+    const line = (rel, when, text, who) => `<li data-rel="${rel}"><b>${esc(E.t('dc.wh.ch.' + rel))}</b> <span class="dcWhTm">${esc(when)}</span> ${whMarkIds(text)}${who ? ` <bdi class="dcWhTag" dir="ltr">${esc(who)}</bdi>` : ''}</li>`;
+    const rows = groups.map(g => { const a = g.ev[0], b = g.ev[g.ev.length - 1];
+      return line(g.rel, b.t !== a.t ? t(E, 'dc.wh.ch.to', { a: whT(E, a.t), b: whT(E, b.t) }) : whT(E, a.t), a.kind === 'cross' ? t(E, 'dc.wh.ch.cross', { l: a.limit }) : whText(E, { ev: [a] }), whWho(E, [].concat(...g.ev.map(e => e.assets)))); }).join('');
+    const resp = c.resp.length ? `<li data-rel="r">${whMarkIds(t(E, 'dc.wh.ch.resp', { f: whT(E, c.resp[0].t), t: whT(E, c.resp[c.resp.length - 1].t), e: whJoin(E, c.resp.map(e => whName(E, e) + ' ' + whT(E, e.t))) }))}</li>` : '';
+    let sib = '';
+    if(c.dom === 'cool'){
+      const hit = new Set(c.links.filter(l => l.from === dc.depends.cooling.loop.id).map(l => l.to.slice(5)));
+      const others = dc.depends.cooling.halls.filter(h => !hit.has(h)).map(h => ({ h, n: new Set(A.inside.filter(e => e.kind === 'cross' && hallOf(E, e.assets[0]) === h).map(e => e.assets[0])).size }));
+      const quiet = others.filter(o => !o.n).map((o, k) => { const hall = dc.halls.find(h => h.id === o.h) || {}; return k && E.lang !== 'ar' ? hall.shortEn : hallName(E, o.h); });
+      sib = (quiet.length ? [t(E, 'dc.wh.ch.sibNone', { l: whAnd(E, quiet) })] : []).concat(others.filter(o => o.n).map(o => t(E, 'dc.wh.ch.sibSome', { h: hallName(E, o.h), n: o.n }))).join(' ');
+    }
+    const downTo = [...new Set(c.links.filter(l => l.to).map(l => whNode(E, l.to)))];
+    const firstDown = [...new Set(c.links.filter(l => l.from === c.root).map(l => l.to))];
+    const inferred = firstDown.filter(n => dc.depends.inferred[n]);
+    const dis = c.dom === 'cool' ? t(E, 'dc.wh.ch.disCool', { h: whAnd(E, [...new Set(c.members.map(e => hallName(E, hallOf(E, e.assets[0]))))]), t: whT(E, head.t), f: whT(E, Math.min(A.from, head.t)) })
+      : [t(E, 'dc.wh.ch.disPower', { l: whJoin(E, firstDown.filter(n => !dc.depends.inferred[n])), t: whT(E, head.t) })].concat(inferred.map(n => t(E, 'dc.wh.ch.disInf', { n, l: whAnd(E, dc.depends.inferred[n]) }))).join(' ');
+    const seen = new Set(), evidence = [head].concat(c.members, c.same).filter(e => { const k = e.kind + '|' + e.key + '|' + (e.al ? whShort(E, e) : ''); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+    return `<div class="dcWhCh" data-level="${c.level}"><p class="dcWhChH"><b>${whMarkIds(t(E, i ? 'dc.wh.ch.head2' : 'dc.wh.ch.head', { a: whWho(E, head.assets), e: whText(E, { ev: [head] }), t: whT(E, head.t) }))}</b></p>
+      <p><span class="dcWhLvl" data-level="${c.level}">${esc(t(E, 'dc.wh.ch.level', { x: E.t('dc.wh.ch.' + c.level) }))}</span></p>
+      <p class="dcTgDim">${esc(count)}</p>${e2e ? `<p>${whMarkIds(e2e)}</p>` : ''}
+      <ul class="dcWhChL">${rows}${resp}</ul>${sib ? `<p>${esc(sib)}</p>` : ''}
+      <p>${whMarkIds(t(E, 'dc.wh.ch.path', { a: c.root, b: whJoin(E, downTo) }))}</p>
+      <p>${whMarkIds(t(E, 'dc.wh.ch.dis', { x: dis }))}</p>
+      ${whFold(E, 'links' + i, `${esc(E.t('dc.wh.ch.links'))} <span class="dcTgDim">${esc(t(E, 'dc.wh.ch.assumedN', { n: c.assumed, m: c.links.length }))}</span>`, `<ul class="dcWhSt">${c.timed.map(x => whLinkLine(E, x)).join('')}</ul>`)}
+      <p class="dcWhEvd"><span class="dcTgDim">${esc(E.t('dc.wh.ch.evidence'))}:</span> ${evidence.map(e => `<button type="button" class="dcWhId2" data-act="dcWhFind" data-v="${esc(e.id)}"><span class="dcWhTm">${esc(whT(E, e.t))}</span> <bdi dir="ltr">${esc(whWho(E, e.assets))}</bdi> ${esc(whShort(E, e))}</button>`).join('')}</p></div>`;
+  }
+  function whChainTab(E, A){
+    const ruled = A.ruled.map(r => `<p>${whMarkIds(t(E, 'dc.wh.ch.ruled', { a: r.head.assets[0], e: whName(E, r.head), t: whT(E, r.head.t), b: whName(E, r.early) + ' ' + r.early.assets[0], tb: whT(E, r.early.t) }))}</p>`).join('');
+    return `<p class="dcWhLbl">${esc(E.t('dc.wh.ch.label'))}</p>${A.chains.map((c, i) => whOneChain(E, A, c, i)).join('')}${A.noChain ? `<p>${whMarkIds(A.noChain)}</p>` : ''}${ruled}`;
+  }
+
+  /* which of power and cooling a question is about */
+  function whDoms(E){
+    const id = whState.asset, a = id ? assetOf(E, id) : {}, chiller = id && E.data.dataCentre.depends.cooling.chillers.includes(id);
+    if(chiller || (a.sys === 'cool' && a.hall)) return { cool: true, power: false };
+    return { cool: a.sys !== 'power', power: true };
+  }
+  /* open work orders, from the alarms, the sample orders without one and the maintenance windows */
+  const whOrders = E => whAlarms(E).filter(a => a.wo && a.wo.openedAt && a.wo.status !== 'done' && !C().alarmReturned(a)).map(a => ({ id: a.wo.id, asset: a.asset, at: msOf(a.wo.openedAt) }))
+    .concat(whAlarms(E).filter(a => a.dcWo && !a.dcWo.closedAt).map(a => ({ id: a.dcWo.id, asset: a.asset, at: a.dcWo.at })),
+      (E.data.dataCentre.otherOrders || []).map(o => ({ id: o.id, asset: o.asset, at: whShift(E, o.ago) })), (E.data.dataCentre.work || []).map(w => ({ id: w.wo, asset: w.asset, at: whShift(E, w.orderedAgo) })));
+
+  /* ---- the Not known tab ---- */
+  /* what the answer cannot tell, in up to six groups. It is never empty */
+  function whUnknown(E, A){
+    const S = whState, dc = E.data.dataCentre, dep = dc.depends, rec = dc.records, now = E.nowMs(), doms = whDoms(E);
+    const out = { conn: [], assumed: [], timing: [A.rule], plant: [], clocks: [], past: [] };
+    const step = key => A.all.find(e => e.step === key), lost = step('lost'), tf = step('transfer');
+    const dip = !!lost && A.from <= lost.t && A.to >= lost.t && A.chains.concat(A.lines.map(l => l.ev[0])).some(x => x.step || x.dom === 'power');
+    const cool = doms.cool || A.chains.some(c => c.dom === 'cool');
+    const guessed = Object.keys(dep.inferred);
+    const stale = whAlarms(E).filter(a => a.kind === 'stale' && !C().alarmReturned(a) && msOf(a.silentSince) < A.to);
+    stale.forEach(a => out.conn.push(t(E, 'dc.wh.un.stale', { s: a.source, a: a.asset, t: whT(E, msOf(a.silentSince)) })));
+    out.conn.push(t(E, 'dc.wh.un.nc', { l: word(E, dep.notConnected) }));
+    if(dip) out.conn.push(E.t('dc.wh.un.util'));
+    if(dip && tf && !A.all.some(e => e.src === 'BMS' && e.t >= lost.t && e.t <= A.to)) out.conn.push(t(E, 'dc.wh.un.cooling', { d: whDur(E, tf.t - lost.t) }));
+    out.conn.push(E.t('dc.wh.un.loop'), E.t('dc.wh.un.amb'), t(E, 'dc.wh.un.src', { l: whJoin(E, rec.sources) }));
+
+    const links = whLinks(E), util = dc.power.nodes.find(n => n.type === 'util') || { id: '' };
+    let guessedLinks = [].concat(...A.chains.map(c => c.links.filter(l => l.assumed)));
+    if(!A.chains.length && S.asset){ const up = whReach(links, S.asset, true).add(S.asset); guessedLinks = links.filter(l => l.assumed && up.has(l.to)); }
+    const names = [...new Set(guessedLinks.map(l => whNode(E, l.from) + ' > ' + whGuess(E, whNode(E, l.to))))];
+    out.assumed.push(t(E, 'dc.wh.un.see', { u: util.id }), E.t('dc.wh.un.ctrl'),
+      names.length ? t(E, 'dc.wh.un.assumedOn', { l: whJoin(E, names.slice(0, 6)) + (names.length > 6 ? ' (+' + (names.length - 6) + ')' : '') }) : E.t('dc.wh.un.assumedNone'));
+    if(doms.power || A.chains.length) out.assumed.push(t(E, 'dc.wh.un.brk', { x: word(E, dep.unmonitored), a: whJoin(E, guessed.map(n => whGuess(E, n))) }));
+    out.assumed.push(t(E, 'dc.wh.un.map', { d: tgDay(E, now - dep.daysOld * DAY_MS), n: dep.daysOld, a: dep.assumed, m: dep.links }));
+
+    if(!stale.length) out.timing.push(t(E, 'dc.wh.un.fresh', { bt: rec.readS.BMS, d: rec.readS.DCIM }));
+    ['dev', 'trend', 'min', 'bms', 'bmsT', 'epms', 'dcim', 'ack', 'cmms'].forEach(q => out.timing.push(t(E, 'dc.wh.un.qual', { x: t(E, 'dc.wh.qd.' + q, { n: q === 'bmsT' ? rec.readS.BMS : q === 'cmms' ? rec.timeS.cmms / 60 : rec.timeS[q] }) })));
+
+    if(dip && tf) guessed.forEach(n => out.plant.push(t(E, 'dc.wh.un.mech', { a: n, f: whT(E, lost.t), t: whT(E, tf.t), l: whAnd(E, dep.inferred[n]) })));
+    if(cool) out.plant.push(E.t('dc.wh.un.air'));
+    const trip = A.inside.find(e => e.kind === 'raised' && e.al && e.al.kind === 'tripped' && dep.cooling.chillers.includes(e.assets[0]) && (doms.cool || A.onPath(e)));
+    if(trip){
+      const tripped = new Set(whAlarms(E).filter(a => a.kind === 'tripped' && !C().alarmReturned(a)).map(a => a.asset));
+      const standby = dep.cooling.standby.filter(c => !tripped.has(c)), run = dep.cooling.chillers.filter(c => !tripped.has(c) && !standby.includes(c));
+      const red = (dc.redundancy || []).find(r => r.id === 'chillers') || { spare: 0 }, why = word(E, trip.al, 'detail') || '';
+      out.plant.push(t(E, 'dc.wh.un.chAfter', { t: whT(E, trip.t), n: whT(E, now), x: red.spare, r: run.length, l: whJoin(E, run), s: standby.length, m: whJoin(E, standby) || '0' }),
+        t(E, why ? 'dc.wh.un.chFault' : 'dc.wh.un.chFault0', { a: trip.assets[0], r: why.charAt(0).toUpperCase() + why.slice(1) }));
+    }
+
+    out.clocks.push(E.t('dc.wh.un.clock') + ' ' + t(E, 'dc.wh.un.clock2', { x: lost ? t(E, 'dc.wh.un.clockX', { t: whT(E, Math.floor(lost.t / 60000) * 60000) }) : '' }));
+
+    const past = [], reach = id => !S.asset || A.path.set.has(id) || A.chains.some(c => c.all.some(e => e.assets.includes(id)));
+    (dc.work || []).forEach(w => {
+      const from = whShift(E, w.startedAgo);
+      if(!reach(w.asset)) return;
+      if(lost && A.from < from && A.from <= lost.t && A.to >= lost.t) past.push(t(E, 'dc.wh.un.hallBoth', { h: hallName(E, w.hall), t: whT(E, lost.t), a: w.asset, w: whT(E, from) }));
+      else if(A.to >= from) past.push(t(E, 'dc.wh.un.hallOne', { h: hallName(E, w.hall), f: (dc.halls.find(h => h.id === w.hall) || {}).feeds, w: whT(E, from), a: w.asset }));
+    });
+    whAlarms(E).filter(a => a.kind === 'tripped' && dep.cooling.chillers.includes(a.asset)).forEach(a => {
+      const at = raisedMs(a);
+      if(A.from < at && A.to >= at && (reach(a.asset) || doms.cool)) past.push(t(E, 'dc.wh.un.chBefore', { a: a.asset, t: whT(E, at) }));
+    });
+    if(past.length) out.past.push(t(E, 'dc.wh.un.past', { l: whJoin(E, past) }));
+    return Object.keys(out).filter(k => out[k].length).map(k => ({ k, items: out[k] }));
+  }
+  /* a long line is split at its sentences and clauses */
+  const whClauses = text => text.length <= 150 ? [text] : text.split(/(?<=[;.؛])\s+(?=[A-Z\u0600-\u06FF(])/);
+  const whUnknownTab = (E, A) => `<div class="dcWhUn">${whUnknown(E, A).map(g => whFold(E, 'g_' + g.k, `${esc(E.t('dc.wh.ung.' + g.k))} <span class="dcTgDim">${g.items.length}</span>`,
+    `<ul class="dcWhSt">${[].concat(...g.items.map(whClauses)).map(x => `<li>${whMarkIds(x)}</li>`).join('')}</ul>`)).join('')}</div>`;
+
+  /* ---- the Same path tab ---- */
+  /* the state now of what is on the path: reduced redundancy and open work. Not a forecast */
+  function whSame(E, A){
+    const S = whState, dc = E.data.dataCentre, dep = dc.depends, co = dep.cooling, now = E.nowMs(), doms = whDoms(E);
+    const links = whLinks(E), on = new Set();
+    if(!S.asset) links.forEach(l => { on.add(l.from); on.add(l.to); });
+    else {
+      const own = hallOf(E, S.asset);
+      if(doms.cool && !doms.power){ co.chillers.forEach(c => on.add(c)); (own ? [own] : co.halls).forEach(h => on.add('hall:' + h)); }
+      else if(own && assetOf(E, S.asset).sys === 'it'){ on.add('hall:' + own); whReach(links, 'hall:' + own, true).forEach(n => on.add(n)); }
+      else if(!doms.cool){ [S.asset].concat([...whReach(links, S.asset)], [...whReach(links, S.asset, true)]).forEach(n => on.add(n)); }
+    }
+    const open = (E.data.alarms || []).filter(a => !C().alarmReturned(a) && !C().alarmShelved(a));
+    const orders = whOrders(E), out = [];
+    const onWork = ids => orders.filter(o => ids.includes(o.asset)).map(o => t(E, 'dc.wh.pt.wo', { w: o.id, a: o.asset }));
+    const spare = id => ((dc.redundancy || []).find(r => r.id === id) || { spare: 0 }).spare;
+    if(co.chillers.some(c => on.has(c))){
+      const own = open.filter(a => co.chillers.includes(a.asset)).sort(byRaised), tripped = own.filter(a => a.kind === 'tripped');
+      const said = tripped.concat(own.filter(a => a.kind !== 'tripped')).map(a => t(E, a.kind === 'tripped' ? 'dc.wh.st.trip' : 'dc.wh.st.al', { a: a.asset, t: whT(E, raisedMs(a)) }));
+      out.push(t(E, 'dc.wh.pt.ch', { a: co.chillers.length - tripped.length, n: co.chillers.length, x: spare('chillers'), t: whT(E, Math.floor(now / 60000) * 60000), d: whJoin(E, said.concat(onWork(co.chillers))) }));
+    }
+    const rt = A.all.find(e => e.step === 'retransfer');
+    if(rt && rt.t <= now && dc.power.nodes.some(n => (n.type === 'util' || n.type === 'ats') && on.has(n.id)))
+      out.push(t(E, 'dc.wh.pt.ats', { l: whAnd(E, rt.assets.slice().sort((a, b) => (dep.inferred[a] ? 1 : 0) - (dep.inferred[b] ? 1 : 0) || a.localeCompare(b)).map(a => whGuess(E, a))), t: whT(E, Math.floor(rt.t / 60000) * 60000) }));
+    const gens = dc.power.gens;
+    if(gens && on.has(gens.id)){ const work = onWork(gens.units.map(u => u.id)); out.push([t(E, 'dc.wh.pt.gens', { a: gens.ready, n: gens.total, x: gens.spare })].concat(work.length ? [whJoin(E, work)] : []).join(E.lang === 'ar' ? '؛ ' : '; ')); }
+    dc.power.nodes.filter(n => n.type === 'ups' && on.has(n.id)).forEach(n => {
+      const work = onWork([n.id]), strings = n.strings;
+      if((strings && strings[0] < strings[1]) || work.length)
+        out.push([strings ? t(E, 'dc.wh.pt.ups', { u: n.id, s: strings[0], n: strings[1], m: n.batteryMin }) : n.id].concat(work.length ? [whJoin(E, work)] : []).join(E.lang === 'ar' ? '؛ ' : '; '));
+    });
+    (dc.work || []).forEach(w => { if(on.has(w.asset) && whShift(E, w.startedAgo) <= now && whShift(E, -w.endsIn) > now) out.push(t(E, 'dc.wh.pt.win', { a: w.asset, t: whT(E, whShift(E, -w.endsIn)), w: w.wo })); });
+    const unit = new Set(dc.power.nodes.map(n => n.id));
+    dc.halls.filter(h => on.has('hall:' + h.id)).forEach(h => {
+      const here = id => hallOf(E, id) === h.id && !unit.has(id), own = open.filter(a => here(a.asset));
+      const bits = doms.power ? [t(E, h.feeds.length > 1 ? 'dc.wh.pt.feeds2' : 'dc.wh.pt.feeds1', { f: h.feeds })] : [];
+      const thermal = own.filter(a => a.inletHist || a.fam === 'cool');
+      if(thermal.length) bits.push(E.t('dc.wh.pt.cool0'));
+      const said = doms.cool && doms.power ? own : doms.cool ? thermal : own.filter(a => !a.inletHist && a.fam !== 'cool' && a.kind !== 'stale');
+      if(said.length) bits.push(t(E, 'dc.wh.st.al', { a: said.length === 1 ? said[0].asset : t(E, 'dc.wh.pt.alarms', { n: said.length }), t: whT(E, Math.min(...said.map(raisedMs))) }));
+      bits.push(...orders.filter(o => here(o.asset)).map(o => t(E, 'dc.wh.pt.wo', { w: o.id, a: o.asset })));
+      if(bits.length) out.push(t(E, 'dc.wh.pt.room', { h: hallName(E, h.id), f: whJoin(E, bits) }));
+    });
+    return out;
+  }
+  function whSameTab(E, A){
+    const now = whT(E, Math.floor(E.nowMs() / 60000) * 60000), list = whSame(E, A);
+    return `<h4 class="dcWhH4">${esc(t(E, whState.asset ? 'dc.wh.sp.head' : 'dc.wh.sp.headSite', { t: now }))}</h4>${list.length ? `<ul class="dcWhPt">${list.map(x => `<li>${whMarkIds(x)}</li>`).join('')}</ul>`
+      : `<p>${esc(t(E, 'dc.wh.sp.none', { t: now, l: whJoin(E, E.data.dataCentre.records.sources) }))}</p>`}`;
+  }
+
+  /* what was already standing when the window ended and is not one of its lines */
+  function whStanding(E, A){
+    const dc = E.data.dataCentre, out = [], shown = new Set([].concat(...A.lines.concat(A.off).map(l => l.ev.map(e => e.id))));
+    const mark = ids => A.path ? ids.some(x => A.path.set.has(x)) : null;
+    const push = (text, ids, human) => out.push({ text, on: mark(ids), human });
+    (dc.work || []).forEach(w => { const from = whShift(E, w.startedAgo);
+      if(from <= A.to) push(t(E, 'dc.wh.st.win', { a: w.asset, f: whT(E, from), t: whT(E, whShift(E, -w.endsIn)), w: w.wo, h: hallName(E, w.hall) }), [w.asset]); });
+    const open = whAlarms(E).filter(a => !C().alarmReturned(a) && raisedMs(a) <= A.to && (a.kind === 'stale' || !shown.has('r-' + a.id)));
+    const rows = {};
+    open.forEach(a => {
+      const at = rackOf(E, a.asset);
+      if(a.causedBy && at){ (rows[at.hall + '|' + at.row] = rows[at.hall + '|' + at.row] || []).push(a); return; }
+      const v = { a: a.asset, t: whT(E, raisedMs(a)) };
+      if(a.kind === 'stale') push(t(E, 'dc.wh.st.stale', { a: a.asset, t: whT(E, msOf(a.silentSince) || raisedMs(a)) }), [a.asset]);
+      else if(C().alarmShelved(a)) push(t(E, 'dc.wh.st.shelf', Object.assign(v, { u: whT(E, a.shelved.until) })), [a.asset]);
+      else if(a.kind === 'tripped') push(t(E, 'dc.wh.st.trip', v), [a.asset]);
+      else if(a.kind === 'degraded') push(t(E, 'dc.wh.st.deg', Object.assign(v, { x: word(E, a, 'short') || whAlarmName(E, a) })), [a.asset]);
+      else push(t(E, 'dc.wh.st.al', v), [a.asset]);
+    });
+    Object.keys(rows).forEach(k => { const list = rows[k].sort(byRaised), [hall, row] = k.split('|');
+      push(t(E, 'dc.wh.st.row', { r: t(E, 'dc.wh.sx.row', { r: row, h: hallName(E, hall) }), n: list.length, f: whT(E, raisedMs(list[0])), t: whT(E, raisedMs(list[list.length - 1])) }), list.map(a => a.asset)); });
+    whOrders(E).filter(o => o.at < A.from).forEach(o => push(t(E, 'dc.wh.st.wo', { w: o.id, a: o.asset, t: whT(E, o.at) }), [o.asset], true));
+    return out;
+  }
+
+  /* the summary and its three figures, from all the records of the story, not only those inside the window */
+  function whStory(E, A){
+    const S = whState, dc = E.data.dataCentre, root = A.path && A.path.root;
+    const trip = root ? whAlarms(E).find(a => a.asset === root && a.kind === 'tripped') : null;
+    const ladder = A.all.filter(e => e.step);
+    const sep = E.lang === 'ar' ? '؛ ' : '; ', comma = E.lang === 'ar' ? '، ' : ', ';
+    if(trip){
+      const kids = whAlarms(E).filter(a => a.causedBy === root), racks = kids.filter(a => rackOf(E, a.asset)).sort(byRaised);
+      const crossed = A.all.filter(e => e.kind === 'cross' && racks.some(a => a.asset === e.assets[0]));
+      const air = kids.find(a => !rackOf(E, a.asset)), limit = dc.band.recommendedC[1];
+      const wo = trip.wo && trip.wo.openedAt ? t(E, 'dc.wh.sx.wo', { w: trip.wo.id, t: whT(E, msOf(trip.wo.openedAt)) }) : '';
+      const extra = [trip.ack ? t(E, 'dc.wh.sx.ack', { t: whT(E, whAckMs(trip.ack)) }) : '', wo].filter(Boolean).join(comma);
+      const parts = [t(E, 'dc.wh.sx.trip', { a: root, t: whT(E, raisedMs(trip)) }) + (extra ? ' (' + extra + ')' : '')];
+      const at = racks.length ? rackOf(E, racks[0].asset) : null;
+      if(crossed.length && at) parts.push(t(E, crossed.length === 1 ? 'dc.wh.sx.cross1' : 'dc.wh.sx.cross', { n: crossed.length, r: t(E, 'dc.wh.sx.row', { r: at.row, h: hallName(E, at.hall) }), l: limit, f: whT(E, crossed[0].t), t: whT(E, crossed[crossed.length - 1].t) }));
+      if(racks.length) parts.push(t(E, racks.length === 1 ? 'dc.wh.sx.rkAl1' : 'dc.wh.sx.rkAl', { f: whT(E, raisedMs(racks[0])), t: whT(E, raisedMs(racks[racks.length - 1])) }));
+      if(air) parts.push(t(E, 'dc.wh.sx.sa', { a: air.asset, t: whT(E, raisedMs(air)) }));
+      return { text: parts.join(sep) + '.', figures: [[E.t('dc.wh.fig.trip'), whT(E, raisedMs(trip))], [t(E, 'dc.wh.fig.first', { l: limit }), crossed.length ? whT(E, crossed[0].t) : '·'], [t(E, 'dc.wh.fig.n', { l: limit }), String(crossed.length)]] };
+    }
+    const by = key => ladder.find(e => e.step === key);
+    if((!S.asset || A.path.ladder) && by('lost') && by('utilBack') && by('transfer') && by('retransfer') && by('stopped') && by('upsMains')){
+      const lost = by('lost').t, back = by('utilBack').t - lost, batt = by('upsMains').t - lost, tf = by('transfer').t, rt = by('retransfer').t;
+      const text = [t(E, 'dc.wh.sx.lost', { t: whT(E, lost), d: whDur(E, back) }), t(E, 'dc.wh.sx.batt', { d: whDur(E, batt) }),
+        t(E, 'dc.wh.sx.gens', { f: whT(E, tf), t: whT(E, rt) }), t(E, 'dc.wh.sx.back', { r: whT(E, rt), s: whT(E, by('stopped').t) })].join(sep) + '.';
+      return { text, figures: [[E.t('dc.wh.fig.util'), whDur(E, back)], [E.t('dc.wh.fig.batt'), whDur(E, batt)], [E.t('dc.wh.fig.gen'), whDur(E, rt - tf)]] };
+    }
+    const n = A.lines.length;
+    const figures = [[E.t(n === 1 ? 'dc.wh.fig.ev1' : 'dc.wh.fig.ev'), String(n)], [E.t('dc.wh.fig.ch'), String(A.chains.length)], [E.t('dc.wh.fig.st'), String(A.standing.length)]];
+    const old = whAlarms(E).find(a => a.asset === S.asset && !C().alarmReturned(a));
+    if(old && raisedMs(old) < E.nowMs() - DAY_MS)
+      return { text: t(E, 'dc.wh.sx.old', { a: old.asset, t: whT(E, raisedMs(old)), k: old.ack ? t(E, 'dc.wh.sx.oldAck', { t: whT(E, whAckMs(old.ack)) }) : '' }), figures };
+    if(!n) return { text: t(E, 'dc.wh.noEvents', { f: whT(E, A.from), t: whT(E, A.to), l: dc.records.sources.join(comma) }), figures };
+    const first = A.lines[0], e = first.ev[0];
+    return { text: t(E, n === 1 ? 'dc.wh.sx.first1' : 'dc.wh.sx.first', { n, f: whT(E, A.from), t: whT(E, A.to), l: whSources(E, A), e: whText(E, first), a: first.assets[0], at: whT(E, e.t) }), figures };
+  }
+  const whSources = (E, A) => [...new Set([].concat(...A.lines.map(l => l.ev.map(e => e.src))))].join(E.lang === 'ar' ? '، ' : ', ');
+  function whText(E, line){
+    const e = line.ev[0];
+    if(e.kind === 'cross' && line.ev.length > 1){
+      const v = line.ev.map(x => x.value), a = Math.min(...v).toFixed(1), b = Math.max(...v).toFixed(1);
+      if(a !== b) return t(E, 'dc.wh.ev.crossR', { l: e.limit, v: a, w: b });
+    }
+    return t(E, 'dc.wh.ev.' + e.key, e.vars);
+  }
+
+  /* identifiers keep their own order inside the sentence */
+  const whMarkIds = text => esc(text).replace(/[A-Z]+(?:-[A-Z0-9]+)+/g, m => `<bdi class="dcWhId" dir="ltr">${m}</bdi>`);
+  function whRow(E, A, line, before, after){
+    const e = line.ev[0], ids = line.assets, rec = E.data.dataCentre.records;
+    const tags = ids.length > 2 ? ids[0] + '+' + (ids.length - 1) : ids.join(', ');
+    const src = [e.src + ' · ' + t(E, 'dc.wh.qs.' + e.q, { n: rec.timeS[e.q] }), e.human ? E.t('dc.wh.person') : '', line.ev.some(x => x.plus) ? E.t('dc.wh.plusAlarm') : '',
+      A.anchor && line.ev.includes(A.anchor) ? E.t('dc.wh.anchor') : ''].filter(Boolean).join(' · ');
+    const tip = [E.t('dc.wh.kind.' + e.kind), t(E, 'dc.wh.q.' + e.q, { n: rec.timeS[e.q] }), ids.length > 2 ? ids.join(', ') : ''].filter(Boolean).join(' · ');
+    const pair = before || after;
+    const mark = !pair ? '' : `<span class="dcWhBr" data-top="${before ? 1 : 0}" data-bot="${after ? 1 : 0}"${before ? ` title="${esc(before.same ? E.t('dc.wh.legSame') : t(E, 'dc.wh.brClose', { g: whDur(E, before.gap), u: whDur(E, before.u) }))}"` : ''}>${before ? `<b>${before.same ? '=' : '≈'}</b>` : ''}</span>`;
+    return `<li class="dcWhLn" data-id="${esc(e.id)}"${whState.mark === e.id ? ' data-mark="1"' : ''}>${mark}<button type="button" data-act="dcWhRow" data-v="${esc(e.id)}" data-asset="${esc(ids[0])}" title="${esc(tip)}">
+      <span class="dcWhTm">${esc(whT(E, e.t))}</span><svg class="dcWhKi" data-k="${e.human ? 'person' : e.kind}" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${WH_KIND[e.human && !e.wo ? 'ack' : e.kind] || WH_KIND.state}"/></svg>
+      <span class="dcWhTx">${whMarkIds(whText(E, line))} <bdi class="dcWhTag" dir="ltr">${esc(tags)}</bdi></span><span class="dcWhSrc">${esc(src)}</span></button></li>`;
+  }
+  function whList(E, A, lines){
+    return `<ol class="dcWhTl">${lines.map((l, i) => whRow(E, A, l, i ? whPair(lines[i - 1], l) : null, i + 1 < lines.length ? whPair(l, lines[i + 1]) : null)).join('')}</ol>`;
+  }
+  function whTimeline(E, A){
+    const S = whState, pairs = [];
+    [A.lines, S.off ? A.off : []].forEach(list => list.forEach((l, i) => { const p = i ? whPair(list[i - 1], l) : null; if(p) pairs.push(p); }));
+    const legend = [pairs.some(p => !p.same) ? `<span title="${esc(E.t('dc.wh.legCloseTip'))}"><b aria-hidden="true">≈</b> ${esc(E.t('dc.wh.legClose'))}</span>` : '',
+      pairs.some(p => p.same) ? `<span><b aria-hidden="true">=</b> ${esc(E.t('dc.wh.legSame'))}</span>` : ''].filter(Boolean).join(' · ');
+    const shown = S.all ? A.lines : A.lines.slice(0, 10);
+    const body = A.lines.length ? whList(E, A, shown)
+      : `<p class="dcWhQuiet">${esc(S.asset ? t(E, 'dc.wh.noOnPath', { a: S.asset }) : t(E, 'dc.wh.noEvents', { f: whT(E, A.from), t: whT(E, A.to), l: E.data.dataCentre.records.sources.join(', ') }))}</p>`;
+    const more = A.lines.length > 10 ? `<button type="button" class="btnG btnSm dcWhMore" data-act="dcWhFold" data-v="all">${esc(S.all ? E.t('dc.wh.showFew') : t(E, 'dc.wh.showAll', { n: A.lines.length }))}</button>` : '';
+    const fold = (key, text, inner) => whFold(E, key, text, inner);
+    const off = A.off.length ? fold('off', esc(A.off.length === 1 ? E.t('dc.wh.off1') : t(E, 'dc.wh.offN', { n: A.off.length })), whList(E, A, A.off)) : '';
+    const standing = A.standing.length ? fold('stand', `${esc(E.t('dc.wh.stand'))} <span class="dcTgDim">${A.standing.length}</span>`,
+      `<ul class="dcWhSt">${A.standing.map(s => `<li${s.on === false ? ' data-off="1"' : ''}>${whMarkIds(s.text)}${s.human ? ' · ' + esc(E.t('dc.wh.person')) : ''}${s.on == null ? '' : ' · <i>' + esc(E.t(s.on ? 'dc.wh.onPath' : 'dc.wh.notPath')) + '</i>'}</li>`).join('')}</ul>`) : '';
+    return `${legend ? `<p class="dcWhLeg">${legend}</p>` : ''}${body}${more}${off}${standing}`;
+  }
+
+  /* opened from the Power events ladder, the events are already on the page */
+  const whDup = E => !!whState && whState.from === 'events' && !whState.asset && E.state.pageId === 'dc-power' && E.state.dcPcTab === 'events';
+  function whHtml(E){
+    const S = whState, A = whAnswer(E), dc = E.data.dataCentre, story = whStory(E, A), dup = whDup(E);
+    const q = S.asset ? t(E, 'dc.wh.qA', { x: S.asset }) : t(E, 'dc.wh.qA', { x: whT(E, Math.floor((A.all.find(e => e.step) || { t: E.nowMs() }).t / 60000) * 60000) });
+    const off = key => `<button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t(key))}</button>`;
+    const n = A.lines.length;
+    const counts = [t(E, n === 1 ? 'dc.wh.cnt1' : 'dc.wh.cnt', { n, f: whT(E, A.from), t: whT(E, A.to), l: whSources(E, A) || dc.records.sources.join(', ') }),
+      A.brackets ? (A.brackets === 1 ? E.t('dc.wh.cntBr1') : t(E, 'dc.wh.cntBr', { n: A.brackets })) : '', A.chains.length > 1 ? t(E, 'dc.wh.cntChN', { n: A.chains.length }) : E.t(A.chains.length ? 'dc.wh.cntCh' : 'dc.wh.cntCh0')].filter(Boolean).join(' · ');
+    const winBtn = (v, key, tip, can) => `<button type="button" class="btnG btnSm" data-act="dcWhWin" data-v="${v}"${tip ? ` title="${esc(E.t(tip))}"` : ''}${can ? '' : ' disabled'}>${esc(E.t(key))}</button>`;
+    const tabs = dup ? ['ch', 'un', 'sp'] : ['tl', 'ch', 'un', 'sp'], cur = tabs.includes(S.tab) ? S.tab : tabs[0];
+    const tab = key => `<button type="button" role="tab" aria-selected="${key === cur}" data-act="dcWhTab" data-v="${key}">${esc(E.t('dc.wh.tab.' + key))}</button>`;
+    const pane = { tl: whTimeline, ch: whChainTab, un: whUnknownTab, sp: whSameTab }[cur];
+    const power = !S.asset || (A.path.ladder && !A.path.root);
+    return `<div class="dcWhH"><span class="alcardt">${whIcon} ${esc(E.t('dc.inv.what'))}</span><span class="dcGrow"></span>
+        <button type="button" class="dcWhX" data-act="dcWhClose" aria-label="${esc(E.t('dc.wh.close'))}" title="${esc(E.t('dc.wh.close'))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        <div class="dcWhActs">${off(power ? 'dc.wh.replay' : 'dc.wh.trends')}${off('dc.wh.csv')}${off('dc.wh.print')}</div></div>
+      <div class="dcWhB">
+        <p class="dcWhQ"><span class="dcTgDim">${esc(E.t('dc.wh.q'))}</span> <b>${whMarkIds(q)}</b></p>
+        <section aria-label="${esc(E.t('dc.wh.sum'))}"><p class="dcWhStory">${whMarkIds(story.text)}</p>
+          <div class="dcWhFigs">${story.figures.map(f => `<div class="dcWhFig"><span class="dcTgDim">${esc(f[0])}</span><b>${esc(f[1])}</b></div>`).join('')}</div>
+          <p class="dcWhCnt">${esc(counts)}</p></section>
+        <div class="dcWhWin"><p title="${esc(A.rule)}"><b>${esc(t(E, 'dc.wh.win', { f: whT(E, A.from), t: whT(E, A.to) }))}</b> <span class="dcTgDim">· ${esc(dc.records.sources.join(', '))}</span></p>
+          <span class="dcWhWb">${winBtn(-1, 'dc.wh.less', 'dc.wh.lessTip', A.shrink)}${winBtn(1, 'dc.wh.more', 'dc.wh.moreTip', true)}${S.adj ? winBtn(0, 'dc.wh.default', '', true) : ''}</span></div>
+        ${dup ? `<p class="dcWhDup">${esc(E.t('dc.wh.dup'))}</p>` : ''}
+        <div class="pftabs dcWhTabs" role="tablist">${tabs.map(tab).join('')}</div>
+        <div role="tabpanel" data-tab="${cur}">${pane(E, A)}</div>
+        <p class="dcWhBy">${esc(E.t('dc.wh.by'))}</p></div>`;
+  }
+
+  const whHost = () => window.DASHBOARD_ROOT || document.querySelector('.dashboard-native-container') || document.body;
+  function whEl(cls, make){
+    let el = document.querySelector('.' + cls);
+    if(!make){ if(el) el.remove(); return null; }
+    if(!el){ el = document.createElement(cls === 'dcWh' ? 'aside' : 'div'); el.className = cls; whHost().appendChild(el); }
+    return el;
+  }
+  /* after each render of the dashboard: the panel, the Back to answer chip and the ladder's marked rows */
+  function whPaint(E){
+    if(!window.document || !window.document.querySelector) return;
+    if(whState && (!E.data.dataCentre || whState.page !== E.state.pageId)) whState = null;
+    if(whRet && (!E.data.dataCentre || whRet.page !== E.state.pageId)) whRet = null;
+    const bar = document.getElementById('topbar'), top = bar && bar.getBoundingClientRect ? Math.round(bar.getBoundingClientRect().bottom) + 8 : 60;
+    const p = whEl('dcWh', !!whState);
+    if(p){
+      p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', E.t('dc.inv.what')); p.dir = E.lang === 'ar' ? 'rtl' : 'ltr';
+      p.style.insetBlockStart = top + 'px';
+      if(whDup(E)) p.dataset.narrow = '1'; else delete p.dataset.narrow;
+      const html = whHtml(E);
+      if(p.dcHtml !== html){
+        const body = p.querySelector('.dcWhB'), at = body ? body.scrollTop : 0;
+        const held = p.contains(document.activeElement) ? document.activeElement : null, key = held && held.dataset ? [held.dataset.act, held.dataset.v] : null;
+        p.innerHTML = html; p.dcHtml = html;
+        const next = p.querySelector('.dcWhB'); if(next) next.scrollTop = at;
+        if(key && key[0]){ const b = p.querySelector(`[data-act="${key[0]}"]${key[1] != null ? `[data-v="${key[1]}"]` : ''}`); if(b) b.focus({ preventScroll: true }); }
+      }
+    }
+    const chip = whEl('dcWhRet', !!whRet);
+    if(chip){
+      chip.dir = E.lang === 'ar' ? 'rtl' : 'ltr'; chip.style.insetBlockStart = top + 'px';
+      const html = `<button type="button" class="dcWhBack" data-act="dcWhBack">${E.lang === 'ar' ? '›' : '‹'} ${esc(E.t('dc.wh.back'))}</button><button type="button" data-act="dcWhDrop" aria-label="${esc(E.t('dc.wh.backX'))}">×</button>`;
+      if(chip.dcHtml !== html){ chip.innerHTML = html; chip.dcHtml = html; }
+    }
+    /* beside the ladder the page makes room, so the rows the answer speaks of stay in reach */
+    document.querySelectorAll('.dcPower').forEach(page => { if(whState && whDup(E)) page.dataset.wh = '1'; else delete page.dataset.wh; });
+    document.querySelectorAll('.dcLadder').forEach(table => { if(whState && !whState.asset) table.dataset.wh = '1'; else delete table.dataset.wh; });
+  }
+  function whOpen(E, asset, from){
+    whRet = null;
+    whState = { asset: asset || null, from: from || null, tab: null, adj: 0, all: false, off: false, stand: false, mark: null, page: E.state.pageId };
+    E.set({ dcAlMenu: null, assetSel: null });
+    whPaint(E);
+    const x = document.querySelector('.dcWh .dcWhX'); if(x) x.focus({ preventScroll: true });
+  }
+  const whRepaint = E => { E.set({}); whPaint(E); };
+  /* a record's own place: the equipment card, or for a step of the power event the ladder. The answer is kept */
+  function whLeave(E, id, asset){
+    const e = whStore(E).find(x => x.id === id), body = document.querySelector('.dcWh .dcWhB');
+    const kept = Object.assign({}, whState, { mark: id, top: body ? body.scrollTop : 0, home: whState.page });
+    whState = null;
+    if(e && e.step && subOn('power')){
+      E.state.dcPcTab = 'events'; E.state.dcEvShut = false;
+      if(E.state.pageId !== 'dc-power') E.go('dc-power', 'datacentre', 'power'); else E.set({});
+    } else E.set({ assetSel: asset, apTab: e && e.wo ? 'activity' : 'alarms', apAlarmId: null });
+    whRet = Object.assign(kept, { page: E.state.pageId });
+    whPaint(E);
+  }
+  function whBack(E){
+    const kept = whRet;
+    if(!kept) return;
+    whRet = null;
+    if(E.state.pageId !== kept.home){
+      const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? ['dc-triage', 'datacentre', 'triage'] : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : null;
+      if(to) E.go(to[0], to[1], to[2]);
+    }
+    whState = Object.assign({}, kept, { page: E.state.pageId });
+    E.set({ assetSel: null });
+    whPaint(E);
+    const body = document.querySelector('.dcWh .dcWhB'); if(body) body.scrollTop = kept.top || 0;
+    const row = document.querySelector('.dcWh .dcWhLn[data-mark="1"] button'); if(row) row.focus({ preventScroll: false });
+  }
+  /* an evidence line points at its row in the timeline, or beside the ladder at the ladder's own row */
+  function whFind(E, id){
+    if(!whState) return;
+    if(whDup(E)){
+      const step = (whStore(E).find(e => e.id === id) || {}).step, steps = (((E.data.dataCentre.power || {}).events || [])[0] || {}).steps || [];
+      const row = document.querySelectorAll('.dcLadder tbody tr:not(.dcEvGrp)')[steps.findIndex(s => s.key === step)];
+      if(!row) return;
+      row.scrollIntoView({ block: 'center' }); row.classList.add('dcWhHit');
+      setTimeout(() => row.classList.remove('dcWhHit'), 1600);
+      return;
+    }
+    const A = whAnswer(E), has = l => l.ev.some(e => e.id === id);
+    const at = A.lines.findIndex(has), line = at >= 0 ? A.lines[at] : A.off.find(has);
+    if(!line) return;
+    Object.assign(whState, { tab: 'tl', mark: line.ev[0].id }, at >= 10 ? { all: true } : null, at < 0 ? { off: true } : null);
+    whRepaint(E);
+    const row = document.querySelector('.dcWh .dcWhLn[data-mark="1"] button'); if(row) row.focus({ preventScroll: false });
+  }
+  const WH_ACTS = {
+    dcWhTab: el => { if(!whState) return; whState.tab = el.dataset.v; whRepaint(window.EKO); },
+    dcWhFind: el => whFind(window.EKO, el.dataset.v),
+    dcWhOpen: el => whOpen(window.EKO, el.dataset.asset, el.dataset.from),
+    dcWhClose: () => { whState = null; whPaint(window.EKO); },
+    dcWhWin: el => { const v = +el.dataset.v; if(!whState) return; whState.adj = v === 0 ? 0 : whState.adj + v; whRepaint(window.EKO); },
+    dcWhFold: el => { if(!whState) return; whState[el.dataset.v] = !whState[el.dataset.v]; whRepaint(window.EKO); },
+    dcWhRow: el => whLeave(window.EKO, el.dataset.v, el.dataset.asset),
+    dcWhBack: () => whBack(window.EKO),
+    dcWhDrop: () => { whRet = null; whPaint(window.EKO); }
+  };
+  window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, WH_ACTS);
+  window.EKO_PLUGIN_AFTER = whPaint;
+  if(window.EKO_DASHBOARD_LIFETIME) window.EKO_DASHBOARD_LIFETIME.addEventListener('abort', () => {
+    delete window.EKO_PLUGIN_AFTER; whState = whRet = null;
+    if(window.document && window.document.querySelector){ whEl('dcWh', false); whEl('dcWhRet', false); } }, { once: true });
+  if(window.document && window.document.addEventListener){
+    window.document.addEventListener('keydown', ev => { const E = window.EKO;
+      if(ev.key !== 'Escape' || !E || ev.defaultPrevented) return;
+      if(whState){ ev.preventDefault(); ev.stopPropagation(); whState = null; whPaint(E); }
+      else if(whRet){ ev.preventDefault(); ev.stopPropagation(); whBack(E); }
+    }, { capture: true, signal: window.EKO_DASHBOARD_LIFETIME || undefined });
+  }
+
   /* ----------------------------------------------------------- investigation */
   /* the rack alarm an alarm can be investigated through: itself on a rack, else the warmest rack alarm raised after it */
   function invTarget(E, a){
@@ -2842,7 +3987,7 @@
     const up = invUp(E, root);
     const names = up.map(x => iso(E, x.asset)).concat(t(E, 'dc.inv.pcRow', invRow(E, a)), iso(E, a.asset));
     return `<p>${esc(invResult(E, a, 3))}</p>${up.length ? `<p>${esc(t(E, 'dc.inv.path', { p: names.join(E.lang === 'ar' ? ' ← ' : ' → ') }))}</p>` : ''}
-      <p class="dcTgDim">${esc(E.t('dc.inv.noDraw'))}</p><div class="dcTgActs"><button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t('dc.inv.what'))}</button></div>`;
+      <p class="dcTgDim">${esc(E.t('dc.inv.noDraw'))}</p><div class="dcTgActs">${whBtn(E, a.asset)}</div>`;
   }
   function invEvidenceStep(E, a){
     const dc = E.data.dataCentre, at = rackOf(E, a.asset), R = invReadings(E, a), unit = unitWord(E, '°C'), hi = dc.band.recommendedC[1];
@@ -3053,7 +4198,7 @@
     const rk = menu && subOn('thermal') ? rackOf(E, a.asset) : null;
     const openRack = rk ? `<button type="button" class="btnG btnSm" data-act="dcOpenRack" data-hall="${esc(rk.hall)}" data-row="${esc(rk.row)}">${esc(E.t('dc.tr.openRack'))}</button>` : '';
     const target = menu ? invTarget(E, a) : null;
-    const pop = !menu ? '' : `<div class="dcTgPop" role="menu">${target ? invBtn(E, target, 'btnG') : ''}${showBtn(E, a.asset)}${tgBtn('openAsset', a, E.t('dc.tg.details'), ' data-tab="alarms"')}${openRack}${canAck(E, a) ? tgBtn('dcAlAck', a, E.t('dc.tg.ack')) : ''}${a.wo && a.wo.id ? tgBtn('openAsset', a, t(E, 'dc.tg.openWo', { w: a.wo.id }), ' data-tab="alarms"') : ''}</div>`;
+    const pop = !menu ? '' : `<div class="dcTgPop" role="menu">${whBtn(E, a.asset)}${target ? invBtn(E, target, 'btnG') : ''}${showBtn(E, a.asset)}${tgBtn('openAsset', a, E.t('dc.tg.details'), ' data-tab="alarms"')}${openRack}${canAck(E, a) ? tgBtn('dcAlAck', a, E.t('dc.tg.ack')) : ''}${a.wo && a.wo.id ? tgBtn('openAsset', a, t(E, 'dc.tg.openWo', { w: a.wo.id }), ' data-tab="alarms"') : ''}</div>`;
     return `<div class="dcTgRow${o.root ? ' dcTgRoot' : ''}${o.kid ? ' dcTgKid' : ''}" data-sev="${esc(tgSev(a))}" data-al="${esc(a.id)}" data-act="dcAlSel" data-v="${esc(a.id)}"${selected(E) === a ? ' data-sel="1"' : ''} role="listitem">
       <span class="ekPriIc" data-sev="${esc(tgSev(a))}" data-ack="${a.ack ? 1 : 0}" role="img" aria-label="${esc(E.t('dc.tg.' + TG_SEV[tgSev(a)]))}"></span>
       <span class="dcTgTime">${esc(tgTime(E, raisedMs(a)))}</span>

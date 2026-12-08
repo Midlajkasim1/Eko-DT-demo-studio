@@ -304,7 +304,7 @@ test('Demo: Power quality groups the meter events, places them on the ITIC curve
   assert.deepEqual(rows, ['pq-m5:noise:0:5', 'pq-d1:dist:1:8', 'pq-u1:one:0:1', 'pq-b1:dist:0:3', 'pq-s1:one:0:1', 'pq-a1:dist:0:8'])
   assert.match(textOf(pq), /Interruption, sustained after an undervoltage 2 min 26 s 0 % residual Outside 7 feeds/)
   assert.match(textOf(pq), /Repeated × 5/)
-  assert.equal((pq.match(/data-act="dcPqWhat"/g) || []).length, 1, 'What happened on the row of the power event only')
+  assert.equal((pq.match(/data-act="dcWhOpen"/g) || []).length, 1, 'What happened on the row of the power event only')
   assert.equal((pq.match(/data-act="dcPqWave" aria-disabled="true"/g) || []).length, 6)
   // the ITIC chart: one dot for the feeds or repeats with the same depth and length; outside is a finding ring
   const dots = [...pq.matchAll(/data-dot="([^"]+)"[^>]*data-out="(\d)"/g)].map(m => m[1] + ':' + m[2])
@@ -436,7 +436,7 @@ test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain,
   const ups = data.alarms.find(a => a.asset === 'UPS-2B')
   // offered on the trip's group and on a rack's row menu, not for equipment with no rack behind it
   assert.match(triageAt({}).panel, new RegExp(`data-act="dcInvGo" data-v="${rack.id}"[^>]*>Investigate</button><span class="dcTgDim">starts at the warmest: RK-DC-H2-E15`))
-  assert.match(triageAt({ dcAlMenu: root.id }).panel, new RegExp(`role="menu"><button[^>]*data-act="dcInvGo" data-v="${rack.id}"`))
+  assert.match(triageAt({ dcAlMenu: root.id }).panel, new RegExp(`role="menu"><button[^>]*data-act="dcWhOpen"[\\s\\S]*?</button><button[^>]*data-act="dcInvGo" data-v="${rack.id}"`))
   assert.doesNotMatch(triageAt({ dcAlMenu: ups.id }).panel.split('role="menu">')[1].split('</div>')[0], /dcInvGo/)
 
   const one = triageAt({ dcInv: rack.id, dcInvStep: 1 })
@@ -511,7 +511,7 @@ test('Demo: investigation steps 3 and 4 give the path, the rack evidence and the
   const three = triageAt({ dcInv: rack.id, dcInvStep: 3 }).panel
   assert.match(plain(three), /After CH-DC-GF-03 tripped at [\d:]+ · possible chain from the dependency map/)
   assert.match(plain(three), /Path: CH-DC-GF-03 → SA-H2E → Row E → RK-DC-H2-E15 The cooling drawing is not built yet\./)
-  assert.match(three, /disabled title="Not built yet">What happened/)
+  assert.match(three, /data-act="dcWhOpen" data-asset="RK-DC-H2-E15"/)
   assert.match(three, /data-act="dcInvNext">Next: Evidence/)
 
   const four = triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel
@@ -646,6 +646,124 @@ test('Demo: ending an investigation asks once while a note is typed and not sent
   assert.doesNotMatch(triageAt({ dcInv: rack.id, dcInvStep: 5 }).panel, /Bring a panel/, 'a discarded note is gone')
 })
 
+/* enough of a page for the What happened panel: the elements it adds, by their class */
+function panelPage() {
+  const els = {}, listeners = {}
+  const document = {
+    els, listeners,
+    getElementById: () => null,
+    querySelector: sel => els[sel.slice(1)] || null,
+    querySelectorAll: () => [],
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    createElement: () => ({ style: {}, dataset: {}, innerHTML: '', setAttribute() {}, querySelector: () => null, contains: () => false,
+      remove() { delete els[this.className] } }),
+  }
+  return document
+}
+function happened(lang = 'en') {
+  const document = panelPage()
+  const view = overview('demo', lang, document)
+  const { window, data } = view
+  window.DASHBOARD_ROOT = { appendChild: el => { document.els[el.className] = el } }
+  window.EKO = { data, lang, state: { pageId: 'dc-triage' }, nowMs: () => Math.floor(Date.now() / 60000) * 60000,
+    t: key => window.EKO_I18N[lang][key] ?? key,
+    set: patch => { Object.assign(window.EKO.state, patch); window.EKO_PLUGIN_AFTER(window.EKO) },
+    go: page => { window.EKO.set({ pageId: page, assetSel: null }) } }
+  const press = (act, dataset = {}) => window.EKO_PLUGIN_ACTS[act]({ dataset })
+  const html = () => document.els.dcWh?.innerHTML || ''
+  const text = () => html().replace(/<\/?bdi[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\u2066\u2069]/g, '').replace(/\s+/g, ' ')
+  return { ...view, document, press, html, text }
+}
+
+test('Demo: What happened around a rack lists its path in time order, with the rest folded', () => {
+  const { window, data, document, press, html, text } = happened()
+  // the running dashboard replaces a record's time text with a hidden number
+  const chiller = data.alarms.find(a => a.asset === 'CH-DC-GF-03')
+  chiller.ack = Object.defineProperty({ who: chiller.ack.who }, 'atMs', { value: Date.parse(chiller.ack.at) })
+  press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  assert.match(text(), /Question as understood: Events around RK-DC-H2-E15/)
+  assert.match(text(), /CH-DC-GF-03 tripped [\d:]+ \(acknowledged [\d:]+, WO-7310 opened [\d:]+\); 15 racks in row E of Data Hall 2 East crossed 27 °C from [\d:]+ to [\d:]+; rack alarms [\d:]+ to [\d:]+; supply air alarm SA-H2E [\d:]+\./)
+  assert.match(text(), /Chiller tripped [\d:]+ First rack above 27 °C [\d:]+ Racks above 27 °C 15/)
+  assert.match(text(), /6 events from [\d:]+ to [\d:]+ in BMS, CMMS, DCIM · 1 bracket · 1 possible chain/)
+  assert.match(text(), /Alarm raised: Chiller tripped CH-DC-GF-03 BMS · alarm, 2 s [\d:]+ Acknowledged by the shift engineer CH-DC-GF-03 BMS · server, 1 s · person [\d:]+ Work order WO-7310 opened CH-DC-GF-03 CMMS · entered, 5 min · person/)
+  assert.match(text(), /Inlet above 27 °C \(27\.1 °C\) RK-DC-H2-E15 DCIM · minute history [\d:]+ Alarm raised: Rack inlet above the recommended envelope RK-DC-H2-E15 DCIM · read, 60 s/)
+  assert.match(text(), /\d+ other events in this window, not on this asset's path/)
+  assert.doesNotMatch(text(), /RK-DC-H2-E14/, 'the other racks stay folded')
+  assert.match(html(), /role="tab" aria-selected="false" data-act="dcWhTab" data-v="ch">Possible chain/)
+
+  press('dcWhFold', { v: 'off' })
+  assert.match(text(), /RK-DC-H2-E14/)
+  press('dcWhFold', { v: 'stand' })
+  assert.match(text(), /UPS-2B: 4 of 5 strings since [\s\S]*not on this path/)
+  assert.match(text(), /WO-7288 open on CH-DC-GF-05 since [\s\S]*person/)
+
+  // the window moves 5 minutes at each end, and Default puts it back
+  const windowOf = () => text().match(/Window (\S+) to (\S+)/).slice(1)
+  const first = windowOf()
+  press('dcWhWin', { v: '1' })
+  assert.notDeepEqual(windowOf(), first)
+  assert.match(html(), /data-act="dcWhWin" data-v="0"/)
+  press('dcWhWin', { v: '0' })
+  assert.deepEqual(windowOf(), first)
+  press('dcWhWin', { v: '-1' })
+  // a trip on a five minute mark is the new start of the window, so nothing is left outside it
+  if (chiller.ack.atMs && Date.parse(chiller.raisedAt) % 300000) assert.match(text(), /anchor, before the narrowed window/)
+
+  // a row opens its equipment card, and Back to answer returns
+  const row = html().match(/data-act="dcWhRow" data-v="([^"]+)" data-asset="CH-DC-GF-03"/)[1]
+  press('dcWhRow', { v: row, asset: 'CH-DC-GF-03' })
+  assert.equal(document.els.dcWh, undefined)
+  assert.equal(window.EKO.state.assetSel, 'CH-DC-GF-03')
+  assert.match(document.els.dcWhRet.innerHTML, /Back to answer/)
+  press('dcWhBack')
+  assert.equal(window.EKO.state.assetSel, null)
+  assert.match(html(), new RegExp(`data-id="${row}" data-mark="1"`))
+  assert.equal(document.els.dcWhRet, undefined)
+
+  // Escape closes it, and so does another page
+  document.listeners.keydown.forEach(fn => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {} }))
+  assert.equal(document.els.dcWh, undefined)
+  press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  window.EKO.set({ pageId: 'dc-thermal' })
+  assert.equal(document.els.dcWh, undefined)
+})
+
+test('Demo: What happened around the power event gives its sequence, and leaves it to the ladder beside it', () => {
+  const { window, press, html, text } = happened()
+  press('dcWhOpen')
+  assert.match(text(), /Utility lost [\d:]+ for 2 min 26 s; UPS on battery 30 s; generators carried the load [\d:]+ to [\d:]+; retransfer [\d:]+, generators stopped [\d:]+\./)
+  assert.match(text(), /Utility lost 2 min 26 s On battery 30 s On generators 12 min 16 s/)
+  assert.match(text(), /= same second \(1 s device clocks\)/)
+  assert.match(text(), /Utility supply lost \(undervoltage\) UTIL-01 EPMS · device, 1 s · \+ alarm/)
+
+
+  if (/data-v="all"/.test(html())) press('dcWhFold', { v: 'all' })
+  assert.match(text(), /Generators stopped after cool down GEN-DC-GF-01\+11/)
+  press('dcWhClose')
+
+  window.EKO.state.pageId = 'dc-power'
+  window.EKO.state.dcPcTab = 'events'
+  press('dcWhOpen', { from: 'events' })
+  assert.match(text(), /The events are the table on the left; rows in this answer are marked\./)
+  assert.doesNotMatch(html(), /data-act="dcWhRow"|>Timeline</)
+})
+
+test('Demo: What happened for a unit with one alarm, and in Arabic', () => {
+  const fan = happened()
+  fan.press('dcWhOpen', { asset: 'FAN-DC-RF-07' })
+  assert.match(fan.text(), /3 events from [\d:]+ to [\d:]+ in BMS, CMMS; the earliest recorded is Alarm raised: Roof fan stopped, FAN-DC-RF-07 at [\d:]+\./)
+  assert.match(fan.text(), /Events in the window 3 Possible chains 0 Standing items \d+/)
+  assert.match(fan.text(), /no chain found/)
+  fan.press('dcWhOpen', { asset: 'CH-DC-GF-05' })
+  assert.match(fan.text(), /CH-DC-GF-05: alarm standing since [\s\S]*, acknowledged [\s\S]*; no new events today on its path\./)
+
+  const ar = happened('ar')
+  ar.press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  assert.match(ar.text(), /ماذا حدث/)
+  assert.match(ar.text(), /الخط الزمني/)
+  assert.doesNotMatch(ar.text(), /dc\.wh\.|Alarm raised|Window/)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
   const { window, data, summary, panel, power, thermal, pqAt, triageAt } = overview('live')
   assert.ok(window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'the standalone Alarm Center stays in Live')
@@ -675,3 +793,84 @@ test('Overview text has both languages and no dashes or exclamation marks the cl
   assert.doesNotMatch(texts, /[—–!]/)
   assert.doesNotMatch(fs.readFileSync(folder + 'module.js', 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js')
 })
+
+test('Demo: the Possible chain tab sets the dependency map against the event times, and names no cause', () => {
+  const { press, html, text } = happened()
+  press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  press('dcWhTab', { v: 'ch' })
+  assert.match(text(), /A sequence from the dependency map and the event times, not a finding of cause\./)
+  assert.match(text(), /CH-DC-GF-03: Alarm raised: Chiller tripped at [\d:]+, earliest recorded/)
+  assert.match(text(), /Evidence level: timing agrees, links assumed no link has events at both ends \(3 of 3 with no event at one end\)/)
+  assert.match(text(), /End to end: CH-DC-GF-03 tripped [\d:]+ to RK-DC-H2-E15 Inlet above 27 °C [\d:]+, 10 min apart, ordered \(uncertainty 1 min 2 s\)/)
+  assert.match(text(), /followed by [\d:]+ to [\d:]+ Inlet above 27 °C RK-DC-H2-E09 … RK-DC-H2-E23 \(15\)/)
+  assert.match(text(), /Data Hall 1 West, 1 East and 2 West, on the same loop \(assumed\), show no inlet crossing/)
+  assert.match(text(), /CH-DC-GF-03 is upstream of Chilled water loop, Data Hall 2 East Would not hold if: an event in Data Hall 2 East before/)
+  assert.match(text(), /Timing per link 2 of 3 links assumed/)
+  press('dcWhFold', { v: 'links0' })
+  assert.match(text(), /CH-DC-GF-03 > Chilled water loop \(node and link assumed\): no event at this end \(downstream\)/)
+
+  // an evidence line goes to its row in the timeline, opening the fold it sits in
+  assert.match(html(), /data-act="dcWhFind" data-v="r-dc-SA-H2E"/)
+  press('dcWhFind', { v: 'x-dc-RK-DC-H2-E15' })
+  assert.match(html(), /aria-selected="true" data-act="dcWhTab" data-v="tl"/)
+  assert.match(html(), /data-id="x-dc-RK-DC-H2-E15" data-mark="1"/)
+
+  // the utility's loss: seven links, each judged on its own two ends
+  press('dcWhOpen', { asset: 'UPS-2B' })
+  press('dcWhTab', { v: 'ch' })
+  assert.match(text(), /UTIL-01: Utility supply lost \(undervoltage\) at [\d:]+, earliest recorded Evidence level: timing and declared links agree/)
+  assert.match(text(), /ordered on 2 of 7 links, 4 in the same second \(1 s device clocks\), 1 with no event at one end/)
+  assert.match(text(), /response, [\d:]+ to [\d:]+: Generator bus ready [\d:]+, Generators stopped after cool down [\d:]+/)
+  assert.match(text(), /Would not hold if: an event on ATS-A, ATS-B before [\d:]+ in the device logs \(ATS-M has no record of its own: inferred from ATS-A and ATS-B\)/)
+
+  press('dcWhOpen', { asset: 'FAN-DC-RF-07' })
+  press('dcWhTab', { v: 'ch' })
+  assert.match(text(), /No chain: no upstream change on this path inside the window\./)
+  press('dcWhOpen', { asset: 'CH-DC-GF-05' })
+  press('dcWhTab', { v: 'ch' })
+  assert.match(text(), /No chain inside this window: CH-DC-GF-03 tripped at [\d:]+, before it/)
+  press('dcWhOpen', { asset: 'RK-DC-H2-B12' })
+  press('dcWhTab', { v: 'ch' })
+  assert.match(text(), /No chain: DCIM RK-DC-H2-B12 is stale in this window/)
+})
+
+test('Demo: the Not known tab opens its groups, and Same path states what is reduced now', () => {
+  const { press, html, text } = happened()
+  press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  press('dcWhTab', { v: 'un' })
+  assert.match(text(), /Not connected 5 Assumed links 5 Timing 10 The plant response not in the records 3 Clocks 1 Past states 1/)
+  assert.doesNotMatch(text(), /access control/, 'the groups start closed')
+  for (const g of ['conn', 'assumed', 'plant']) press('dcWhFold', { v: 'g_' + g })
+  assert.match(text(), /Not connected on this site: access control, the fire panel, CCTV, the IT systems/)
+  assert.match(text(), /Assumed links on this path: CH-DC-GF-03 > Chilled water loop, Chilled water loop > Data Hall 2 East/)
+  assert.match(text(), /Map dated \d+ \w+ \(37 days before the clock\), not checked on site; 21 of 55 links assumed/)
+  assert.match(text(), /hold the plant at N\+1 \(4 running: CH-DC-GF-01, CH-DC-GF-04, CH-DC-GF-05, CH-DC-GF-06; 1 on standby: CH-DC-GF-02\)/)
+  assert.doesNotMatch(text(), /CSV export\./, 'the export is not built, so the panel does not point to it')
+
+  press('dcWhTab', { v: 'sp' })
+  assert.match(text(), /Reduced redundancy and open work on this path, state at [\d:]+, not a forecast/)
+  assert.match(text(), /Chillers: 5 of 6 available, N\+1 at [\d:]+; CH-DC-GF-03: tripped since [\d:]+/)
+  assert.match(text(), /UPS-2B: 4 of 5 battery strings, 25 min autonomy at the present load; WO-7276 open \(UPS-2B\)/)
+  assert.match(text(), /Data Hall 2 East: on both feeds, no cooling headroom while its thermal alarm stands \(a rule, not a measured figure\), 16 alarms/)
+  assert.doesNotMatch(text(), /Data Hall 1 West/)
+
+  press('dcWhOpen', { asset: 'FAN-DC-RF-07' })
+  press('dcWhTab', { v: 'sp' })
+  assert.match(text(), /Nothing recorded on this path at [\d:]+; sources checked: BMS, EPMS, DCIM, CMMS\./)
+
+  // a question about a time speaks of the whole site
+  press('dcWhOpen', {})
+  press('dcWhTab', { v: 'sp' })
+  assert.match(text(), /Reduced redundancy and open work on site/)
+  assert.match(text(), /PDU-H1E-B in its window until [\d:]+ \(WO-7299\)/)
+  assert.match(text(), /Data Hall 1 East: on the A feed alone/)
+
+  const ar = happened('ar')
+  ar.press('dcWhOpen', { asset: 'RK-DC-H2-E15' })
+  for (const [tab, words] of [['ch', /ليس استنتاجًا لسبب/], ['un', /غير متصل 5/], ['sp', /المبردات: 5 من 6 متاحة/]]) {
+    ar.press('dcWhTab', { v: tab })
+    assert.match(ar.text(), words)
+    assert.doesNotMatch(ar.html(), /dc\.wh\./, 'no word is missing')
+  }
+})
+
