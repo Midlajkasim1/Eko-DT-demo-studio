@@ -781,10 +781,12 @@ def _meter_phase(name: str, metric: str):
     return None
 
 
-def _meter_metric(readings: list, metric: str, aliases: list, source) -> Optional[float]:
+def _meter_metric(readings: list, metric: str, aliases: list, source, require_source: bool = False) -> Optional[float]:
     units = _PMU_UNITS.get(metric)
     words = [_meter_words(alias) for alias in aliases]
     selecting = isinstance(source, str) and _BOARD_POINT.fullmatch(source)
+    if require_source and not selecting:
+        return None
     ranked = []
     for name, ref, value, unit in readings:
         if units and unit and unit not in units:
@@ -870,14 +872,24 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
                 if not (selected or is_meter or any(alias.startswith(prefixes) for alias in names)):
                     continue
                 readings = [reading for pt in points if (reading := _meter_reading(pt)) is not None]
+                shared_equipment = len({link["name"] for link in selected}) > 1
                 for link in selected or [{"name": name}]:
                     sources = link.get("measurements")
                     pf_source = safe_get(sources, "power_factor")
                     pf_readings = mapped_power_factor.get(pf_source, readings) if isinstance(pf_source, str) else readings
-                    meters[link["name"]] = {
-                        key: _meter_metric(pf_readings if key == "power_factor" else readings, key, aliases, safe_get(sources, key))
-                        for key, aliases in point_map.items() if isinstance(aliases, list)
-                    }
+                    metrics = {}
+                    for key, aliases in point_map.items():
+                        if not isinstance(aliases, list):
+                            continue
+                        source = safe_get(sources, key)
+                        # Separate meter rows on one FIN equipment need separate energy and power sources.
+                        if shared_equipment and key == "total_energy" and not source:
+                            source = link.get("point")
+                        metrics[key] = _meter_metric(
+                            pf_readings if key == "power_factor" else readings, key, aliases, source,
+                            require_source=shared_equipment and key in ("active_power", "total_energy"),
+                        )
+                    meters[link["name"]] = metrics
     return meters
 
 
