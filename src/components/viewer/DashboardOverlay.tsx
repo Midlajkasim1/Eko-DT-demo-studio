@@ -7,15 +7,16 @@ import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import { useAppStore } from '@/store/useAppStore'
 import type { RenderSettings } from '@/constants/renderSettings'
 import { useModelStore } from '@/store/useModelStore'
-import { defaultClip, defaultType, elementLabel, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
+import { defaultClip, defaultType, elementLabel, finRecordRef, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
 import { listModelElements } from '@/lib/modelElements'
+import { readEquipmentMetadata, type EquipmentMetadata } from '@/lib/equipmentMetadata'
 import type { AssetLink } from '@/types'
 import { frameModelFromAbove, resetCameraToHome, tiltIfVertical } from '@/lib/cameraUtils'
 import { frameSphereInView } from '@/lib/viewFraming'
 import { startPeekFramer } from '@/lib/peekFrame'
 import { createMiniMap } from '@/lib/miniMap'
 import {
-  classifyLoaded, classifyModel, describeModels, describeUnclassified, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
+  classifyLoaded, classifyModel, describeModels, describeUnclassified, groupModels, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
   onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile,
 } from '@/lib/layerGroups'
 import { runIfcDiagnostics } from '@/lib/ifcDiagnostics' // TEMPORARY, with EKO_IFC_DIAGNOSTICS below
@@ -24,19 +25,15 @@ import { choosePlate, plateLoops, platePrism, type XzTri } from '@/lib/floorOutl
 import { setHidden, isHidden, hiddenBy, onVisibilityApplied } from '@/lib/visibilityCoordinator'
 import { measureTool } from '@/lib/measureTool'
 import { sliceTool, unwatchClipping, watchClipping } from '@/lib/sliceTool'
-import { createFcuSchematic } from '@/lib/fcuSchematic'
-import { projectAhuSchematic } from '@/lib/ekoAhuSchematic'
-import { projectVavSchematic } from '@/lib/ekoVavSchematic'
-import { fahuSchematicFor } from '@/lib/ekoFahuSchematic'
-import { createMauSchematic } from '@/lib/mauSchematic'
-import { createEcoSchematic } from '@/lib/ecoSchematic'
-import { createEruSchematic } from '@/lib/eruSchematic'
+import { hasEquipmentGraphics, resolveEquipmentGraphics } from '@/lib/equipmentGraphics/catalog'
 import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
-import { finPointLabelsEnabled, hospitalHvacEnabled, isLiveSchematic } from '@/lib/hospitalHvac'
+import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
 import type { ProjectApiSettings } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
+import type { LayerSelection } from '@/lib/dashboard/contracts'
+import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
@@ -49,27 +46,6 @@ interface DashboardOverlayProps {
   /** Flips true once the fragments engine exists. A ref write does not re-render. */
   engineReady?: boolean
 }
-
-/* Equipment type (from the project's asset links) -> the internals drawn inside its casing on selection */
-const SCHEMATICS: Record<string, (localBox: THREE.Box3, modelMatrix: THREE.Matrix4, casing: THREE.Object3D, hospitalHvac: boolean, finPointLabels: boolean) => HvacSchematic | null> = {
-  // ADNOC Warsan (finPointLabelsEnabled): labelled with each unit's own FIN points; every other project keeps the fixed labels
-  FCU:  (box, matrix, casing, hospitalHvac, finPointLabels) => createFcuSchematic(box, matrix, casing, { hospitalHvac, finPointLabels }),
-  // The Eko Hospital's AHU has its own design; every other project keeps the original createAhuSchematic, with its original (flag-off) behaviour
-  AHU:  (box, matrix, casing, hospitalHvac) => projectAhuSchematic(hospitalHvac, box, matrix, casing),
-  MAHU: (box, matrix, casing) => createMauSchematic(box, matrix, casing),
-  ECO:  (box, matrix, casing) => createEcoSchematic(box, matrix, casing),
-  // The Eko Hospital's FAHU has its own design; every other project keeps Marsa's createFahuSchematic, called as before
-  FAHU: (box, matrix, casing, hospitalHvac) => fahuSchematicFor(hospitalHvac)(box, matrix, casing),
-  // No VAV schematic exists for any other project: its Locate in 3D shows the highlight alone, as before
-  VAV:  (box, matrix, casing, hospitalHvac) => projectVavSchematic(hospitalHvac, box, matrix, casing),
-  // Only ADNOC links an ERU today: every other project has no ERU asset and is untouched
-  ERU:  (box, matrix, casing) => createEruSchematic(box, matrix, casing),
-}
-
-/* Types whose internals are driven by live FIN points (fan, coil, damper, filter, UV state) are listed in isLiveSchematic.
-   A point FIN does not send shows the no-data grey, never a guessed off/clean. The AHU is live, and the AHU and FCU carry
-   the Hospital's extra sensors, only in a project that turned Hospital HVAC graphics on (hospitalHvacEnabled): every
-   other project draws them as it always did. */
 
 function loadScripts(scripts: HTMLScriptElement[], signal: { mounted: boolean }) {
   return scripts.reduce<Promise<void>>((prev, s) => prev.then(() => new Promise((resolve) => {
@@ -100,6 +76,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
   const labelHostRef = useRef<HTMLDivElement>(null)
   const savedSettings = useRef<object | undefined>(undefined)
   const currentProject = useProjectStore(s => s.currentProject)
+  const dashboardSetup = currentProject?.apiSettings?.dashboard
+  const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode !== 'demo'
+  const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
   const templateId = useAppStore(s => s.templateId)
   const xrayColor = useAppStore(s => s.xrayColor)
 
@@ -153,6 +132,10 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       return linkIdx
     }
     const linkFor = (assetId?: string | null) => (assetId ? links().byFold.get(fold(assetId)) : undefined)
+    const equipmentLink = (id: string, ref: string) => {
+      const linked = (ref && links().list.find(item => item.kind !== 'cctv' && finRecordRef(item.finId) === ref)) || linkFor(id)
+      return linked?.kind !== 'cctv' ? linked : undefined
+    }
 
     // The loaded model's CCTV elements and every equipment element's storey, read once per set of files
     type CameraScan = { sig: string; cams: { guid: string; name: string; storey: string }[]; storeyOf: Map<string, string> }
@@ -574,8 +557,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
        schematic, else any linked asset on the same element that has one. */
     const internalsFor = (asked: string, bimId: string): Internals | null => {
       const rec = linkFor(asked)
-      if (rec && SCHEMATICS[rec.type]) return { assetId: normAssetId(asked), type: rec.type }
-      const hit = links().list.find(m => m.guid === bimId && SCHEMATICS[m.type])
+      if (rec && hasEquipmentGraphics(rec.type)) return { assetId: normAssetId(asked), type: rec.type }
+      const hit = links().list.find(m => m.guid === bimId && hasEquipmentGraphics(m.type))
       if (hit) return { assetId: hit.equip, type: hit.type }
       if (!hospitalHvac()) return null
       /* Eko Hospital: a link saved with the type of the name's first letters ("HOSPITAL" for HOSPITAL_AHU_01) still draws the AHU or
@@ -584,7 +567,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       for (const name of names) {
         if (!name) continue
         const type = defaultType({ name: normAssetId(name) }, true)
-        if (SCHEMATICS[type]) return { assetId: normAssetId(name), type }
+        if (hasEquipmentGraphics(type)) return { assetId: normAssetId(name), type }
       }
       return null
     }
@@ -769,16 +752,16 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       stepCrowd()
     }
     const mountInternals = (group: THREE.Group, entry: Located, internals: Internals, bimId: string) => {
-      const hospital = hospitalHvac()
-      const schematic = SCHEMATICS[internals.type](entry.localBox, entry.model.object.matrixWorld, group, hospital,
-        finPointLabelsEnabled(useProjectStore.getState().currentProject))
+      const graphics = resolveEquipmentGraphics(internals.type, useProjectStore.getState().currentProject)
+      if (!graphics) return
+      const schematic = graphics.create(entry.localBox, entry.model.object.matrixWorld, group)
       if (!schematic) return
       group.add(schematic.group)
       group.traverse((o) => {
         if (o.userData?.ekoGhostDepth) o.visible = false
       })
       ghostFill.uniforms.uOpacity.value = 0.22
-      const live = isLiveSchematic(internals.type, hospital)
+      const { live } = graphics
       active = { ...internals, schematic, bimId, last: performance.now(), synced: 0, live }
       if (live) labels.show(schematic, schematic.apply(pointsFor(internals.assetId, bimId)))
     }
@@ -961,11 +944,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     /* The canvas fills the window and the dashboard covers most of it: the part of the canvas the user sees is
        the dashboard's own model area (#vpmain: the register's strip, or the Overview's viewer beside its panel).
        null when there is no such area, or it is the whole canvas. */
-    const visibleView = () => {
+    const visibleView = (besidePanel?: boolean) => {
       const el = engine?.world?.renderer?.three?.domElement as HTMLElement | undefined
       const vp = document.getElementById('vpmain')
       if (!el || !vp || !vp.getClientRects().length) return null
-      const c = el.getBoundingClientRect(), v = vp.getBoundingClientRect()
+      const freeArea = besidePanel ? (window as any).EKO_SPLIT?.freeArea?.() : null
+      const c = el.getBoundingClientRect(), v = freeArea || vp.getBoundingClientRect()
       let x = Math.max(c.left, v.left)
       const y = Math.max(c.top, v.top)
       // Locate in 3D on the register keeps the Assets Overview (#ovp) over the model's left: what it covers is not visible
@@ -1019,9 +1003,9 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       eko.set({ cctvFeed: next })
     }
 
-    const flyToAsset = async (assetIdOrBimId: string) => {
+    const flyToAsset = async (assetIdOrBimId: string, options?: { besidePanel?: boolean; bimId?: string }) => {
       const saved = savedCctv(assetIdOrBimId)
-      if (saved && poseExact(saved.view)) {
+      if (!options?.besidePanel && saved && poseExact(saved.view)) {
         lensId = toBimId(assetIdOrBimId)
         noteCctv(saved.name)
         await hideCctvBody(assetIdOrBimId)
@@ -1029,12 +1013,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       }
       noteCctv(null)
       const controls = engine?.world?.camera?.controls
-      const bimId = toBimId(assetIdOrBimId)
+      const bimId = toBimId(assetIdOrBimId) || toBimId(options?.bimId)
       const entry = bimId ? await locate(bimId) : null
       if (!controls || !entry) return false
       const box = worldBoxOf(entry)
       const camera = engine?.world?.camera?.three as THREE.PerspectiveCamera | undefined
-      const view = visibleView()
+      const view = visibleView(options?.besidePanel)
       if (view && camera?.isPerspectiveCamera) {
         // fit it into what the user can see, not the whole canvas (its edge was hidden under the asset panel)
         const sphere = box.getBoundingSphere(new THREE.Sphere())
@@ -2829,11 +2813,11 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     /* Whole models, by discipline (lib/layerGroups): a Dashboard Settings choice, else the file name.
        Every model of a chosen discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
     let lastLayerKey = ''
-    const isolateLayer = (layerId: string | string[], force?: boolean) => {
+    const isolateLayer = (layerId: string | string[] | LayerSelection, force?: boolean) => {
       const models = useModelStore.getState().models
       /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
-      const key = (Array.isArray(layerId) ? layerId.slice().sort().join('|') : String(layerId || ''))
+      const key = JSON.stringify(layerId)
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')
       if (!force && key === lastLayerKey) return
       lastLayerKey = key
@@ -3109,6 +3093,46 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       planHeld = true
     }
 
+    let metadataProject: string | undefined
+    let metadataModels: object[] = []
+    const metadataByGuid = new Map<string, { value?: EquipmentMetadata }>()
+    const equipmentMetadata = (id: string, finId?: string, bimId?: string) => {
+      const projectId = useProjectStore.getState().currentProject?.projectId
+      const guid = [equipmentLink(id, finRecordRef(finId))?.guid, bimId, toBimId(id)].find(isGuid)
+      if (!guid || useLoadingProgressStore.getState().sessionActive) return
+      const models = [...(engine.fragments.models.list?.values() ?? [])]
+      if (metadataProject !== projectId || metadataModels.length !== models.length || metadataModels.some((model, i) => model !== models[i])) {
+        metadataProject = projectId
+        metadataModels = models
+        metadataByGuid.clear()
+      }
+      const cached = metadataByGuid.get(guid)
+      if (cached || !models.length) return cached?.value
+
+      const entry: { value?: EquipmentMetadata } = {}
+      metadataByGuid.set(guid, entry)
+      const known = located.get(guid)?.model
+      const candidates = known && models.includes(known) ? [known, ...models.filter(model => model !== known)] : models
+      void (async () => {
+        let failed = false
+        for (const model of candidates) {
+          try {
+            const details = await readEquipmentMetadata(model, guid)
+            if (details) { entry.value = details; break }
+          } catch { failed = true }
+        }
+        if (metadataByGuid.get(guid) !== entry) return
+        if (!entry.value && failed) { metadataByGuid.delete(guid); return }
+        entry.value ??= {}
+        const host = (window as any).EKO_HOST_ENGINE
+        const dashboard = (window as any).EKO
+        if (entry.value && Object.keys(entry.value).length && host?.equipmentMetadata === equipmentMetadata
+          && useProjectStore.getState().currentProject?.projectId === projectId && dashboard?.state?.assetSel === id
+          && ['om', 'warranty'].includes(dashboard.state.apTab)) dashboard.set({})
+      })()
+      return undefined
+    }
+
     ;(window as any).EKO_HOST_ENGINE = {
       projectPoint,
       resolveAllAssetPositions,
@@ -3125,11 +3149,31 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       setViewMode,
       setDashboardOpen,
       bimIdFor,
+      equipmentMetadata,
+      linkedEquipment: (id: string, finId?: string) => {
+        const linked = equipmentLink(id, finRecordRef(finId))
+        return linked ? { id: linked.equip, guid: linked.guid } : null
+      },
+      servedRooms: (id: string, finId?: string) => {
+        const ref = finRecordRef(finId)
+        const linked = equipmentLink(id, ref)
+        const savedRef = finRecordRef(linked?.finId)
+        if (!linked?.servedRoomGuids?.length || (ref && savedRef && ref !== savedRef)) return []
+        const spaces = indexSpaceLinks(useProjectStore.getState().currentProject?.assetLinks)
+        const byGuid = new Map(spaces.map(room => [room.guid, room]))
+        return linked.servedRoomGuids.flatMap(guid => {
+          const room = byGuid.get(guid)
+          return room ? [room.level ? `${room.name} · ${room.level}` : room.name] : []
+        })
+      },
       inModel,
       cameraSetup,
       isAlarmed,
       listMapped: () => links().list.map(m => ({ id: m.equip, bimId: m.guid })),
       spaceLinks: () => indexSpaceLinks(useProjectStore.getState().currentProject?.assetLinks),
+      // each unit with rooms ticked under "Rooms served"; the heat map reads those rooms from it
+      servedLinks: () => (useProjectStore.getState().currentProject?.assetLinks ?? [])
+        .flatMap(l => !l.kind && l.servedRoomGuids?.length ? [{ equip: l.equip, rooms: l.servedRoomGuids }] : []),
       listLevels: () => levels.map(l => ({ id: l.id, name: l.name, rank: l.rank })),
       listStoreys: () => [...storeyNames.values()],
       rebuildFloors: async () => {
@@ -3174,7 +3218,23 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       styleDuringFocus,
       cutAboveAsset,
       outlineFloorOf,
-      listLayers: () => layerIds(useModelStore.getState().models).map(id => ({ id, name: id })),
+      listLayers: () => {
+        const { models, modelVisibility } = useModelStore.getState()
+        return [
+          { id: 'all', name: 'all', visible: true },
+          ...groupModels(models).filter(group => group.id !== 'spaces').map(group => ({
+            id: group.id, name: group.id, visible: group.modelIds.some(id => modelVisibility[id] !== false),
+          })),
+        ]
+      },
+      layerPresets: () => {
+        const projectId = useProjectStore.getState().currentProject?.projectId
+        try {
+          return projectId ? createLayerPresetStore(projectId, window.localStorage) : null
+        } catch {
+          return null
+        }
+      },
       isolateLayer,
       fadeArch,
       applySpaceHeat,
@@ -3321,6 +3381,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (justLoaded && heatReq && (window as any).EKO?.state?.pageId === 'heatmap') {
         void applySpaceHeat(heatReq.zones, heatReq.mode)
       }
+      const dashboard = (window as any).EKO
+      if ((modelsChanged || justLoaded) && dashboard?.state?.assetSel && ['om', 'warranty'].includes(dashboard.state.apTab)) dashboard.set({})
       if ((modelsChanged || justLoaded) && (window as any).EKO?.state?.pageId === 'heatmap') fadeArch(true)
     }, 3000)
     if (!useLoadingProgressStore.getState().sessionActive) {
@@ -3397,6 +3459,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
   useEffect(() => {
     if (!visible) return
     const signal = { mounted: true }
+    const lifetime = new AbortController()
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent
       if (customEvent.detail?.action === 'setTemplate') {
@@ -3468,11 +3531,14 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         containerRef.current.innerHTML = tempDiv.innerHTML
         ;(window as any).DASHBOARD_ROOT = containerRef.current
         ;(window as any).DASHBOARD_OVERLAY = true
+        ;(window as any).EKO_DASHBOARD_LIFETIME = lifetime.signal
 
         const apiSettings: ProjectApiSettings = currentProject?.apiSettings || {}
+        savedSettings.current = currentProject?.apiSettings
         // Strings go through JSON.stringify: a quote in a project setting must not end the literal
         const configScript = `
           window.INJECTED_PROJECT_CONFIG = {
+            revision: 0,
             initialTemplate: ${JSON.stringify(currentProject?.renderSettings?.templateId || 'default')},
             initialXrayColor: ${JSON.stringify(currentProject?.renderSettings?.xrayColor || 'blue')},
             fin: {
@@ -3506,12 +3572,17 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         const sampleData = injected.sampleData || null
         const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
-        const scripts = Array.from(doc.querySelectorAll('script')).filter(s => !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks))
+        const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
+          if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
+          return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
+        })
         return loadScripts(scripts, signal)
       })
 
     return () => {
       signal.mounted = false
+      lifetime.abort()
+      if ((window as any).EKO_DASHBOARD_LIFETIME === lifetime.signal) delete (window as any).EKO_DASHBOARD_LIFETIME
       window.removeEventListener('dashboard-event', handler)
       try {
         document.querySelector('.dashboard-native-container')?.removeAttribute('data-wall')
@@ -3524,11 +3595,12 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       try { (window as any).EKO_HOST_ENGINE?.clearHighlight?.() } catch {}
       try { (window as any).DashboardOverlayTeardown?.() } catch {}
       try { (window as any).DashboardData?.stop?.() } catch {}
+      delete (window as any).DashboardData
       document.querySelectorAll('.dt-dashboard-injected').forEach(el => el.remove())
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
     }
-  }, [visible, currentProject?.projectId])
+  }, [visible, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
 
   /* Saving settings must not rebuild the dashboard. A rebuild left the ceiling
      cut on and the model disappeared. The open dashboard reads this live. */
@@ -3545,8 +3617,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       fin.interval = s.finInterval || fin.interval
       fin.directMode = s.finDirectMode || false
       const polled = pointsWithBoards(s)
-      if (polled.live) fin.livePoints = polled.live
-      if (polled.history) fin.endpoints = polled.history
+      if (polled.live || dashboardSetup) fin.livePoints = polled.live
+      if (polled.history || dashboardSetup) fin.endpoints = polled.history
       fin.documents = Array.isArray(s.finDocuments) ? s.finDocuments : null
       fin.meterNames = meterEquipNames(s)
     }
@@ -3555,6 +3627,15 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     const prev = savedSettings.current as { heatmap?: { style?: string; storeyFloors?: unknown } } | undefined
     const next = currentProject.apiSettings
     savedSettings.current = next
+    if (medicalLiveUi && prev !== next) {
+      const revision = ++injected.revision
+      const provider = (window as any).DashboardData
+      void useFinStore.getState().syncProjectSettings().then(() => {
+        if ((window as any).INJECTED_PROJECT_CONFIG === injected && injected.revision === revision && (window as any).DashboardData === provider) {
+          return provider?.start()
+        }
+      })
+    }
     const prevFloors = JSON.stringify(prev?.heatmap?.storeyFloors ?? null)
     const nextFloors = JSON.stringify(next?.heatmap?.storeyFloors ?? null)
     if (prev !== undefined && prevFloors !== nextFloors) {
@@ -3571,7 +3652,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     }
     try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     /* Save Settings while Overview is open must not keep the heatmap camera. */
-    if (prev !== undefined && prev !== next && page && page !== 'heatmap') {
+    if (!dashboardSetup && prev !== undefined && prev !== next && page && page !== 'heatmap') {
       try { (window as any).EKO?.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }
     }
   }, [visible, currentProject, currentProject?.apiSettings])
@@ -3587,6 +3668,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         className="dashboard-native-container"
         data-theme="dark"
         data-nav="full"
+        data-ui="v2"
+        data-medical-live={medicalLiveUi ? '1' : undefined}
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       />
       {/* renders into its own host, which the dashboard moves into its summary panel while the Tree tool is on */}

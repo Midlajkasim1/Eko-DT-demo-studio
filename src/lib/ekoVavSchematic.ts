@@ -5,6 +5,7 @@ import {
   fractionOf, shown, stateOf, setDamper,
   resolveFrame, makeHvacCtx,
   buildCentrifugalFan, buildFanOpening, buildDamper, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 import { pick, sensor, statusOf, exact, part } from '@/lib/ekoPointRules'
 import type { PointRules } from '@/lib/ekoPointRules'
@@ -179,13 +180,13 @@ export function createEkoVavSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
     tick: dt => { if (fanRate) fan.rotor.rotation.z += fanRate * dt },
     dispose: () => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }
 
 /** The VAV schematic of a project: the Eko Hospital's where its graphics are on, none anywhere else (as before). */

@@ -46,12 +46,23 @@ window.EKO_ADDONS = (function(){
   function saveOverrides(o){ try{ localStorage.setItem(LS, JSON.stringify(o)); }catch(e){} }
   function cfg(E){
     const base = (E.data && E.data.entitlements) || {}, o = overrides();
+    const dashboard = (window.INJECTED_PROJECT_CONFIG || {}).dashboard;
     /* E15: the project's module set decides the extra modules (app.js projectSetup); a browser override cannot change them */
     const om = Object.assign({}, o.modules || {});
     if(window.EKO_MODULES) ['esg', 'maintenance', 'security'].forEach(k => { delete om[k]; });
     if(window.EKO_ADNOC) delete om['utilities.gas'];
+    const modules = Object.assign({}, base.modules || {}, om);
+    if(dashboard) {
+      for(const module of E.nav.modules) {
+        modules[module.id] = dashboard.modules.includes(module.id) ? 'active' : 'hidden';
+        for(const sub of module.subs || []) {
+          const key = module.id + '.' + sub.id;
+          if(dashboard.subpages) modules[key] = dashboard.subpages.includes(key) ? 'active' : 'hidden';
+        }
+      }
+    }
     return { showAddOns: o.showAddOns != null ? !!o.showAddOns : base.showAddOns !== false,
-             modules: Object.assign({}, base.modules || {}, om),
+             modules, configured: !!dashboard,
              overridden: Object.keys(o).length > 0 };
   }
   const STATES = ['active', 'available', 'hidden'];
@@ -64,15 +75,15 @@ window.EKO_ADDONS = (function(){
      locked = not active (hidden is a subset), teaser = the add-on key. */
   function apply(E){
     const c = cfg(E);
-    const stamp = (obj, key) => { const st = state(E, key); obj.locked = st !== 'active'; obj.hidden = st === 'hidden' || (st === 'available' && !c.showAddOns); obj.teaser = obj.locked ? key : undefined; };
+    const stamp = (obj, key) => { const st = STATES.includes(c.modules[key]) ? c.modules[key] : 'active'; obj.locked = st !== 'active'; obj.hidden = st === 'hidden' || (st === 'available' && !c.showAddOns); obj.teaser = st === 'hidden' ? '#hidden' : obj.locked ? key : undefined; };
     /* E15 port (D169): a key outside the catalogue can only be hidden (nothing to offer): the site has no data for it */
     const hideOnly = (obj, key) => { if(c.modules[key] === 'hidden'){ obj.locked = true; obj.hidden = true; obj.teaser = '#hidden'; } };
-    ((E.nav || {}).modules || []).forEach(m => { if(CATALOGUE[m.id]) stamp(m, m.id); else hideOnly(m, m.id); (m.subs || []).forEach(s => { const k = m.id + '.' + s.id; if(CATALOGUE[k]) stamp(s, k); else hideOnly(s, k); }); });
-    (((E.data || {}).systems || {}).groups || []).forEach(g => { const k = 'systems.' + g.id; if(CATALOGUE[k]) stamp(g, k); });
+    ((E.nav || {}).modules || []).forEach(m => { if(c.configured || CATALOGUE[m.id]) stamp(m, m.id); else hideOnly(m, m.id); (m.subs || []).forEach(s => { const k = m.id + '.' + s.id; if(c.configured || CATALOGUE[k]) stamp(s, k); else hideOnly(s, k); }); });
+    (((E.data || {}).systems || {}).groups || []).forEach(g => { const k = 'systems.' + g.id; if(c.configured || CATALOGUE[k]) stamp(g, k); });
   }
   /* the add-on key that gates a route, or null */
   function lockFor(E, module, sub){
-    const m = (E.nav.modules || []).find(x => x.id === module); if(!m) return null;
+    const m = (E.nav.modules || []).find(x => x.id === module); if(!m || m.tool) return null;
     if(m.locked) return m.teaser || m.id;
     const s = sub && (m.subs || []).find(x => x.id === sub); if(s && s.locked) return s.teaser || (m.id + '.' + s.id);
     return null;

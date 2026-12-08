@@ -366,7 +366,7 @@ window.EKO_NF = (function(){
       /* remember where the user came from so the inbox has a way back */
       if(E.state.pageId !== 'notifications')
         s.back = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
-      E.go('notifications', 'overview', null); },
+      E.go('notifications', 'notifications', null); },
     nfBack(){ const E = window.EKO, s = st(E); const b = s.back || { pageId:'marsa-overview', module:'overview', sub:null };
       s.sel = null; E.set({ assetSel: null });
       E.go(b.pageId, b.module, b.sub); },

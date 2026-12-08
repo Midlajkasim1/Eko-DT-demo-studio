@@ -63,6 +63,7 @@ interface FinPointMappingProps {
   /** history block: no Energy Saving group here (ADNOC shows it in the live editor; other projects do not use it).
    *  Its rows stay, so they are still saved. */
   hideSaving?: boolean
+  focusKeys?: readonly string[]
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
@@ -207,8 +208,9 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving }: FinPointMappingProps) {
-  const [rows, setRows] = useState<Row[]>(() => rowsFrom(block, value, suggestedKeys))
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys }: FinPointMappingProps) {
+  const [rows, setRows] = useState<Row[]>(() =>
+    rowsFrom(block, value, focusKeys ? [...(suggestedKeys ?? []), ...focusKeys] : suggestedKeys))
   const [open, setOpen] = useState<number | null>(null)
   const [filter, setFilter] = useState('')
   const [pasting, setPasting] = useState(false)
@@ -268,6 +270,7 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
     const misfit = view && entry ? fitProblem(entry, view) : null
     const isOpen = open === r.id
     const locked = r.linked && !!linked?.locked
+    const canRemoveKey = r.own && !focusKeys
     return (
       <div key={r.id} className="fpm-item" data-open={isOpen}>
         <div className="fpm-row">
@@ -277,6 +280,8 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
                 <div className="fpm-label">{keyLabel(r.key)}</div>
                 <code className="fpm-key">{r.key}</code>
               </>
+            ) : r.own && focusKeys ? (
+              <code className="fpm-key">{r.key}</code>
             ) : r.own ? (
               <input
                 className="fpm-keyin"
@@ -322,13 +327,13 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
             )}
           </div>
           <div className="fpm-side">
-            {(r.text.trim() || r.own) && !locked && (
+            {(r.text.trim() || canRemoveKey) && !locked && (
               <button
                 type="button"
                 className="fpm-x"
-                title={r.own ? 'Remove this key' : 'Clear this mapping'}
-                aria-label={r.own ? `Remove ${r.key || 'key'}` : `Clear ${entry?.label ?? r.key}`}
-                onClick={() => (r.own ? commit(rows.filter(x => x.id !== r.id)) : setText(r.id, ''))}
+                title={canRemoveKey ? 'Remove this key' : 'Clear this mapping'}
+                aria-label={canRemoveKey ? `Remove ${r.key || 'key'}` : `Clear ${entry?.label ?? r.key}`}
+                onClick={() => (canRemoveKey ? commit(rows.filter(x => x.id !== r.id)) : setText(r.id, ''))}
               >
                 ✕
               </button>
@@ -373,6 +378,12 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
   }
 
   const ownRows = rows.filter(r => !catalogEntry(block, r.key) || r.own)
+  if (focusKeys) return (
+    <div className="fpm">
+      {focusKeys.map(key => rows.find(r => r.key === key)).filter((r): r is Row => !!r).map(row)}
+    </div>
+  )
+
   return (
     <div className="fpm" data-testid={`fpm-${block}`}>
       <div className="fpm-top">

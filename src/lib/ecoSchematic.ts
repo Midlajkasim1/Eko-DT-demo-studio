@@ -6,6 +6,7 @@ import {
   resolveFrame, makeHvacCtx,
   buildCentrifugalFan, buildFanOpening,
   buildPanelFilter, buildUvCanister,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 
 export type EcoPoint = HvacPoint
@@ -191,11 +192,11 @@ export function createEcoSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
     tick:    dt => { if (rate) rotor.rotation.z += rate * dt },
     dispose: ()  => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }

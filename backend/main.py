@@ -18,7 +18,7 @@ import sqlite3
 import time
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from urllib.parse import quote, unquote
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -137,6 +137,9 @@ def project_overrides(settings: Optional[dict]) -> dict:
     # Roles and extra names only. The site's ranges and write level are not taken from the project.
     if isinstance(settings.get("pointControl"), dict):
         out["point_control"] = merge_point_control(BASE_CONFIG.get("point_control") or {}, settings.get("pointControl"))
+    dashboard = settings.get("dashboard")
+    if isinstance(dashboard, dict) and dashboard.get("version") == 1 and dashboard.get("template") == "medical":
+        out["medical_dashboard"] = True
     return out
 
 
@@ -1503,7 +1506,7 @@ def _display_name() -> str:
 # ponytail: sessions live in this process's memory, so a backend restart signs everyone out. The FIN
 # session they rely on does not survive a restart either; persist them only if that changes.
 SESSION_COOKIE = "eko_session"
-SESSIONS: dict[str, dict] = {}   # sha256(token) -> {"user_id", "site", "expires_at"}; the token itself is never kept
+SESSIONS: dict[str, dict] = {}   # sha256(token) -> browser session; the token itself is never kept
 POLL_OWNER: Optional[str] = None  # the user whose FIN credentials the shared polling session uses
 
 
@@ -1522,7 +1525,7 @@ def _drop_expired() -> None:
         del SESSIONS[key]
 
 
-def _open_session(request: Request, response: Response, user_id: str, site: str) -> None:
+def _open_session(request: Request, response: Response, user_id: str, site: str, fin_server: str) -> None:
     """A new sign-in at this browser replaces its previous session; other browsers' are untouched."""
     _drop_expired()
     old = request.cookies.get(SESSION_COOKIE)
@@ -1530,7 +1533,9 @@ def _open_session(request: Request, response: Response, user_id: str, site: str)
         SESSIONS.pop(_token_key(old), None)
     token = secrets.token_urlsafe(32)
     ttl = _session_seconds()
-    SESSIONS[_token_key(token)] = {"user_id": user_id, "site": site, "expires_at": time.time() + ttl}
+    SESSIONS[_token_key(token)] = {
+        "user_id": user_id, "site": site, "fin_server": fin_server, "expires_at": time.time() + ttl,
+    }
     https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
     response.set_cookie(SESSION_COOKIE, token, max_age=ttl, httponly=True, samesite="strict", secure=https, path="/")
 
@@ -1591,6 +1596,7 @@ async def login(req: LoginRequest, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Authentication failed")
 
     try:
+        await candidate.check_superuser()
         async with _fin_lock():
             return await _install_login(req, request, response, candidate, managed, typed, server_url, project)
     except BaseException:
@@ -1639,7 +1645,7 @@ async def _install_login(req, request: Request, response: Response, candidate, m
         PROJECT_CHECK = {"validated": None, "source": name_source}
     if managed:
         APPLIED_SWITCH = _switch_key(req.settings, req.project_id)
-    _open_session(request, response, req.username, candidate.project_name or "")   # this sign-in's own project
+    _open_session(request, response, req.username, candidate.project_name or "", candidate.base_url)
 
     return {
         "status": "success",
@@ -1677,7 +1683,7 @@ async def set_project_settings(req: ProjectSettingsRequest, request: Request):
 def _same_project(req: ProjectSettingsRequest, request: Request) -> dict:
     _ensure_polling()
     mine, _ = _session_of(request)
-    if mine and mine["user_id"] == POLL_OWNER:
+    if mine and mine["user_id"] == POLL_OWNER and mine.get("fin_server") == client.base_url:
         mine["site"] = client.project_name or ""
     wanted_url = str(req.settings.get("finBaseUrl") or "").strip().rstrip("/")
     return {
@@ -1727,7 +1733,7 @@ async def _switch_project(req: ProjectSettingsRequest, request: Request):
     # The switch was validated with the polling session's FIN credentials: only their owner's own
     # user session moves to the new site. Anyone else's stays on the site they signed in for.
     mine, _ = _session_of(request)
-    if mine and mine["user_id"] == POLL_OWNER:
+    if mine and mine["user_id"] == POLL_OWNER and mine.get("fin_server") == client.base_url:
         mine["site"] = client.project_name or ""
 
     return {
@@ -2513,11 +2519,24 @@ async def get_workorders(request: Request, response: Response):
 async def get_equip_live(request: Request, response: Response):
     """Get live equipment data (floor-wise with points and alarms)."""
     _require_user(request)
-    _stamp(response)
     await _wait_for_fill(_equip_ready, lambda: bool((cached_equip_data or {}).get("timestamp")))
+    user = _require_user(request)
+    _stamp(response)
     if cached_equip_data:
         _attach_workorders()
-    return cached_equip_data or {"timestamp": None, "equipment": []}
+    result = cached_equip_data or {"timestamp": None, "equipment": []}
+    if _medical_control() and user["site"] != client.project_name:
+        raise HTTPException(status_code=409, detail="Sign in for the current FIN project before reading equipment.")
+    rights = set()
+    with suppress(NotificationApiError):   # keep the readings available if the approval store is down
+        rights = _point_control_rights(user)
+    return {**result, "equipment": [
+        {**eq, "points": [
+            {**point, "control": None}
+            if point.get("control") and (point.get("id") not in rights or not _eligible_control_point(eq, point)) else point
+            for point in eq.get("points") or []
+        ]} for eq in result.get("equipment") or []
+    ]}
 
 
 @app.get("/api/fin/power-live")
@@ -2588,13 +2607,26 @@ def _require_client():
 
 
 # ─── Point control ───────────────────────────────────────────────────────────
-# The only write path to FIN. What may be written is decided here from the live equipment data and
-# config.json point_control, never from the request: the dashboard only names a point and a value.
+# The only write path to FIN. The live equipment data, point policy and server-side approval
+# determine what a signed-in operator may change.
 
 class PointWriteRequest(BaseModel):
     point_id: str
     action: str = "set"   # "set" writes the value at the manual level; "auto" clears that level
     value: Any = None
+
+
+CONTROL_OPERATOR_ROLES = ("technician", "engineer", "facility_manager")
+FIN_SUPERUSER_ROLE = "fin_superuser"
+CONTROL_APPROVAL_ROLES = (*CONTROL_OPERATOR_ROLES, FIN_SUPERUSER_ROLE)
+ControlApprovalRole = Literal["technician", "engineer", "facility_manager", "fin_superuser"]
+
+
+class PointApprovalRequest(BaseModel):
+    point_id: Optional[str] = None
+    point_ids: Optional[list[str]] = None
+    risk: Literal["low", "medium"]
+    roles: list[ControlApprovalRole]
 
 
 def _controlled_point(point_id: str) -> tuple[dict, dict]:
@@ -2603,6 +2635,169 @@ def _controlled_point(point_id: str) -> tuple[dict, dict]:
             if point.get("id") == point_id:
                 return eq, point
     raise HTTPException(status_code=404, detail="This point is not in the live equipment data.")
+
+
+def _medical_control() -> bool:
+    return CONFIG.get("medical_dashboard") is True or str(PROJECT_NAME or "").casefold() == "ekohospital"
+
+
+def _control_scope(user: dict) -> Optional[tuple[str, str, str]]:
+    site = client.project_name or ""
+    if (not notifications.SITE_RE.fullmatch(site) or PROJECT_CHECK.get("validated") is not True
+            or user["site"] != site or user["user_id"] != POLL_OWNER or user.get("fin_server") != client.base_url):
+        return None
+    return client.base_url, site, ACTIVE_PROJECT_ID or ""
+
+
+def _legacy_point_approvals(site: str) -> dict:
+    approvals = BASE_CONFIG.get("medical_control_approvals")
+    points = approvals.get(site) if _medical_control() and isinstance(approvals, dict) else None
+    if not isinstance(points, dict):
+        return {}
+    return {point_id: {"risk": risk, "roles": list(CONTROL_OPERATOR_ROLES)}
+            for point_id, risk in points.items() if risk in ("low", "medium")}
+
+
+def _point_approvals(store, scope: tuple[str, str, str]) -> dict:
+    saved = store.point_control_approvals(scope)
+    return _legacy_point_approvals(scope[1]) if saved is None else saved
+
+
+CONTROL_EXCLUDED = re.compile(
+    r"medical[\s_-]*gas|medgas|fire|smoke|life[\s_-]*safety|"
+    r"operating[\s_-]*room|theat(?:re|er)|isolation[\s_-]*(?:room|suite)|clinical[\s_-]*ventilation",
+    re.IGNORECASE,
+)
+
+
+def _eligible_control_point(eq: dict, point: dict) -> bool:
+    point_id = point.get("id") or ""
+    if not point.get("control") or _ref_project("@" + point_id) != client.project_name:
+        return False
+    label = " ".join(str(value or "") for value in (eq.get("name"), *(eq.get("tags") or []), point.get("navName")))
+    return not CONTROL_EXCLUDED.search(label)
+
+
+def _control_equipment(eq: dict) -> dict:
+    name, floor = eq.get("name") or "", eq.get("floor") or ""
+    return {"id": eq.get("finId") or json.dumps([name, floor]), "name": name, "floor": floor}
+
+
+def _control_point_details(eq: dict, point: dict) -> dict:
+    equipment = _control_equipment(eq)
+    return {"equipment_id": equipment["id"], "equipment": equipment["name"], "floor": equipment["floor"],
+            "name": point.get("navName") or "", "unit": point.get("unit") or ""}
+
+
+def _point_control_rights(user: dict) -> set[str]:
+    scope = _control_scope(user)
+    if not scope:
+        return set()
+    def authorized(store):
+        role = store.role_of(scope[1], user["user_id"])
+        roles = {role} if role in CONTROL_OPERATOR_ROLES else set()
+        if client.is_superuser:
+            roles.add(FIN_SUPERUSER_ROLE)
+        if not roles:
+            return set()
+        return {point_id for point_id, approval in _point_approvals(store, scope).items()
+                if approval.get("risk") in ("low", "medium") and roles.intersection(approval.get("roles", []))}
+    return _notif_call(authorized)
+
+
+def _point_approval_context(request: Request) -> tuple[dict, tuple[str, str, str], bool, str]:
+    user = _require_user(request)
+    scope = _control_scope(user)
+    if not scope or not scope[2] or unquote(request.headers.get(PROJECT_HEADER, "")) != scope[2]:
+        raise HTTPException(status_code=409, detail="Sign in to FIN for the open project to manage point approvals.")
+    can_manage = client.is_superuser or _notif_call(lambda store: store.role_of(scope[1], user["user_id"])) == "site_admin"
+    scope_token = hashlib.sha256(json.dumps(scope).encode()).hexdigest()
+    return user, scope, can_manage, scope_token
+
+
+@app.get("/api/fin/point-approvals")
+async def list_point_approvals(request: Request, response: Response):
+    _, _, can_manage, _ = _point_approval_context(request)
+    if can_manage:
+        await _wait_for_fill(_equip_ready, lambda: bool((cached_equip_data or {}).get("timestamp")))
+    _, scope, can_manage, scope_token = _point_approval_context(request)
+    _stamp(response)
+    if not can_manage:
+        return {"can_manage": False}
+    live = cached_equip_data or {}
+    equipment = live.get("equipment") or []
+    approvals = _notif_call(lambda store: _point_approvals(store, scope))
+    candidates = []
+    eligible_equipment = {}
+    approved_details = {}
+    for eq in equipment:
+        for point in eq.get("points") or []:
+            point_id = point.get("id")
+            eligible = _eligible_control_point(eq, point)
+            if eligible or point_id in approvals:
+                details = _control_point_details(eq, point)
+                if eligible:
+                    candidates.append({"id": point_id, **details})
+                    eligible_equipment[details["equipment_id"]] = _control_equipment(eq)
+                if point_id in approvals:
+                    approved_details[point_id] = details
+    return {
+        "can_manage": True, "scope": scope_token, "site": scope[1],
+        "points_ready": bool(live.get("pointsReady")),
+        "equipment": list(eligible_equipment.values()),
+        "candidates": candidates,
+        "approvals": [{"id": point_id, **approval, **approved_details.get(point_id, {})}
+                      for point_id, approval in approvals.items()],
+    }
+
+
+def _save_point_approvals(request: Request, point_ids: list[str], approval: Optional[dict]) -> None:
+    user, scope, can_manage, scope_token = _point_approval_context(request)
+    if not can_manage:
+        raise HTTPException(status_code=403, detail="Point approvals require a FIN Superuser or EKO Site Administrator.")
+    if request.headers.get("X-Eko-Control-Scope") != scope_token:
+        raise HTTPException(status_code=409, detail="The FIN connection changed. Reload point approvals.")
+    if any(not POINT_ID_RE.fullmatch(point_id) or _ref_project("@" + point_id) != scope[1] for point_id in point_ids):
+        raise HTTPException(status_code=400, detail="Choose FIN points from the open project.")
+    changes: dict[str, Optional[dict]] = dict.fromkeys(point_ids)
+    if approval is not None:
+        found = {}
+        for eq in (cached_equip_data or {}).get("equipment") or []:
+            for point in eq.get("points") or []:
+                point_id = point.get("id")
+                if point_id in changes:
+                    found.setdefault(point_id, (eq, point))
+        for point_id in changes:
+            if point_id not in found:
+                raise HTTPException(status_code=404, detail="A selected point is no longer in the live equipment list.")
+            eq, point = found[point_id]
+            if not _eligible_control_point(eq, point):
+                raise HTTPException(status_code=422, detail=f"{eq['name']} · {point['navName']} is unavailable under the saved control policy.")
+            changes[point_id] = {**approval, **_control_point_details(eq, point)}
+    _notif_call(lambda store: store.save_point_control_approvals(
+        scope, user["user_id"], changes, _legacy_point_approvals(scope[1])))
+
+
+@app.put("/api/fin/point-approvals", status_code=204)
+async def approve_point(req: PointApprovalRequest, request: Request):
+    if req.point_id is not None and req.point_ids is not None:
+        raise HTTPException(status_code=422, detail="Send either one FIN point or a list of FIN points.")
+    point_ids = req.point_ids if req.point_ids is not None else [req.point_id] if req.point_id else []
+    if not point_ids:
+        raise HTTPException(status_code=422, detail="Select at least one FIN point.")
+    if not req.roles or len(req.roles) > len(CONTROL_APPROVAL_ROLES):
+        raise HTTPException(status_code=422, detail="Select at least one role for control access.")
+    roles = [role for role in CONTROL_APPROVAL_ROLES if role in req.roles]
+    async with _fin_lock():
+        _save_point_approvals(request, point_ids, {"risk": req.risk, "roles": roles})
+    return Response(status_code=204)
+
+
+@app.delete("/api/fin/point-approvals", status_code=204)
+async def revoke_point_approval(point_id: str, request: Request):
+    async with _fin_lock():
+        _save_point_approvals(request, [point_id], None)
+    return Response(status_code=204)
 
 
 def _write_landed(record: dict, control: dict, literal: Optional[str], action: str) -> bool:
@@ -2635,15 +2830,30 @@ async def _read_back(point_id: str, control: dict, literal: Optional[str], actio
 
 
 @app.post("/api/fin/point-write")
-async def write_point(req: PointWriteRequest):
+async def write_point(req: PointWriteRequest, request: Request):
     """Change a setpoint or status the point_control policy allows, then read it back from FIN."""
-    _require_client()
+    async with _fin_lock():
+        user = _require_user(request)
+        if PROJECT_CHECK.get("validated") is not True or user["site"] != client.project_name:
+            raise HTTPException(status_code=409, detail="Sign in for the current FIN project before changing a point.")
+        if ACTIVE_PROJECT_ID and unquote(request.headers.get(PROJECT_HEADER, "")) != ACTIVE_PROJECT_ID:
+            raise HTTPException(status_code=409, detail="The backend is serving a different project.")
+        if user["user_id"] != POLL_OWNER or user.get("fin_server") != client.base_url:
+            raise HTTPException(status_code=403, detail="This browser does not hold the active FIN control session.")
+        return await _write_scoped_point(req, user)
+
+
+async def _write_scoped_point(req: PointWriteRequest, user: dict):
     point_id = req.point_id.lstrip("@")
     if not POINT_ID_RE.match(point_id):
         raise HTTPException(status_code=400, detail="Invalid point id")
     if req.action not in ("set", "auto"):
         raise HTTPException(status_code=400, detail="action is set or auto")
+    if _ref_project("@" + point_id) != client.project_name:
+        raise HTTPException(status_code=403, detail="The point does not belong to this FIN project.")
     eq, point = _controlled_point(point_id)
+    if not _eligible_control_point(eq, point) or point_id not in _point_control_rights(user):
+        raise HTTPException(status_code=403, detail="This point is not approved for this operator.")
     policy = CONFIG.get("point_control") or {}
     control = control_for(point, equipment_class(str(eq.get("name") or ""), eq.get("tags") or [], policy), policy)
     if not control:

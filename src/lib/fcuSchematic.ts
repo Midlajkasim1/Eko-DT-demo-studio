@@ -5,6 +5,7 @@ import {
   clean, numberOf, findPoint, shown, stateOf, dirtyOf, keyOf,
   resolveFrame, makeHvacCtx,
   buildCoil, buildValve, buildCentrifugalFan, buildPanelFilter, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 import { pick, isCommand, isSetpoint, isFault } from '@/lib/ekoPointRules'
 
@@ -253,11 +254,11 @@ export function createFcuSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
     tick:    dt  => { if (rate) rotor.rotation.z += rate * dt },
     dispose: ()  => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }

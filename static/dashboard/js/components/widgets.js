@@ -62,6 +62,7 @@ window.EKO_C = (function(){
     bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8M16 17H8"/>',
     chevD:'<path d="m6 9 6 6 6-6"/>',
+    play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', pause:'<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>',
     chevU:'<path d="m18 15-6-6-6 6"/>',
     chevR:'<path d="m9 6 6 6-6 6"/>',
     chevL:'<path d="m15 18-6-6 6-6"/>',
@@ -131,7 +132,22 @@ window.EKO_C = (function(){
   };
   /* On the model these stay the bright hues. Light theme darkens --sevHigh and --sevMed for text chips. */
   const MARK = { critical:'var(--sevCrit)', high:'#F08A3C', medium:'#C4B03A' };
+  /* The new alert standard's icons (Ref 1.0 WP-BASE-01A, tokens in css/base.css): a solid circle, triangle or rounded square with a white
+     exclamation mark in the standard hues (High #F97316, Medium #F5B800); acknowledged keeps the shape in outline. Inline SVG, so
+     it prints and needs no stylesheet. Every project, in the alarm lists and on the building markers (client, 3 Dec: it is Core, not
+     behind the new UI switch). No number on it: a marker that stands for several alarms is the same icon. */
+  const NEW_SEV = {
+    critical: { c: '#EF3348', shape: '<circle cx="9" cy="9" r="8"', mark: '<rect x="8.1" y="4.3" width="1.8" height="6" rx=".9" fill="#fff"/><circle cx="9" cy="13" r="1.1" fill="#fff"/>' },
+    high: { c: '#F97316', shape: '<path d="M9 1.8 16.8 15.8H1.2z" stroke-linejoin="round"', mark: '<rect x="8.1" y="6.6" width="1.8" height="4.6" rx=".9" fill="#fff"/><circle cx="9" cy="13.3" r="1" fill="#fff"/>' },
+    medium: { c: '#F5B800', shape: '<rect x="1.5" y="1.5" width="15" height="15" rx="4"', mark: '<rect x="8.1" y="4.6" width="1.8" height="5.6" rx=".9" fill="#fff"/><circle cx="9" cy="12.9" r="1" fill="#fff"/>' }
+  };
+  function newSevGlyph(sev, acked, px){
+    const g = NEW_SEV[sev] || NEW_SEV.medium;
+    const body = acked ? `${g.shape} fill="none" stroke="${g.c}" stroke-width="1.8"/>` : `${g.shape} fill="${g.c}" stroke="${g.c}" stroke-width="${sev === 'high' ? 1.4 : 0}"/>${g.mark}`;
+    return `<span class="ekGl" data-sev="${sev in NEW_SEV ? sev : 'medium'}" data-ack="${acked ? 1 : 0}" style="--gl:${px}px"><svg width="${px}" height="${px}" viewBox="0 0 18 18" aria-hidden="true">${body}</svg></span>`;
+  }
   function sevGlyph(sev, acked, px=13, marker=false, count){
+    if(px > 0) return newSevGlyph(sev, acked, px);   /* px 0 is the wall, sized by its own CSS */
     const s = SEV[sev] || SEV.medium, c = marker ? (MARK[sev] || MARK.medium) : s.c;
     const n = (count != null && count > 1) ? Number(count) : 0;
     const fill = acked ? 'none' : c;
@@ -199,26 +215,40 @@ window.EKO_C = (function(){
   /* ------------------------------ alarm ribbon -----------------------------
      Spec addition (D2): THE one place counts are stated, on every page,
      never filtered, never green. */
+  const alarmReturned = a => !!a.normal || a.state === 'returned';
+  const alarmShelved = a => !!a.shelved || a.state === 'shelved';
+  function alarmTotals(alarms){
+    const active = [], bySeverity = { critical:0, high:0, medium:0 };
+    let acknowledged = 0;
+    for(const alarm of alarms){
+      if(alarmReturned(alarm) || alarmShelved(alarm)) continue;
+      active.push(alarm);
+      if(alarm.sev in bySeverity) bySeverity[alarm.sev]++;
+      if(alarm.ack) acknowledged++;
+    }
+    return { active, bySeverity, acknowledged };
+  }
+
   function ribbon(E, list, opts){
     /* D103: the same ribbon, estate-scoped when given a list — never filtered, never hidden */
     opts = opts || {};
     const alarms = list || E.data.alarms, rid = opts.id || 'alarmribbon', act = opts.act || 'dlg', actV = opts.actV || 'alerts', tip = opts.tip || E.t('ribTip');
-    const n = { critical:0, high:0, medium:0 };
-    alarms.forEach(a => n[a.sev]++);
-    const unackedCrit = alarms.some(a => a.sev === 'critical' && !a.ack);
-    if(!alarms.length){
-      return `<div id="${rid}" class="tipU" data-tone="ok" data-tip="${esc(tip)}" role="status">
-        <span class="ribseg ribzero">${icon('check',12)} ${esc(E.t('ribAllNormal'))} · <span class="tMonoS">0</span></span></div>`;
+    if (!list && E.medicalLiveUi && !E.data.alarmFeedAt) {
+      return `<div id="${rid}" class="tipU" role="status"><span class="ribseg ribstale">${esc(E.t('alarmFeedUnavailable'))}</span></div>`;
     }
-    const seg = (sev, count, word) => count === 0 ? '' :
-      `<span class="ribseg">
-        <span class="${sev==='critical'&&unackedCrit?'ribflash':''}">${sevGlyph(sev,false,12)}</span>
-        <span>${count}</span><span class="ribu ribw">${esc(word)}</span></span>`;
+    const { active, bySeverity } = alarmTotals(alarms);
+    const priorityKeys = { critical:'ribCritical', high:'ribHigh', medium:'ribMedium' };
+    const segments = Object.entries(bySeverity).filter(([, count]) => count > 0);
+    const priorityText = (sev, count) => E.t('ribPriorityCount', { n: count, severity: E.t(priorityKeys[sev]) });
+    const unackedCrit = active.some(a => a.sev === 'critical' && !a.ack);
+    const seg = (sev, count) => `<span class="ribseg" data-sev="${sev}" data-tip="${esc(priorityText(sev, count))}">
+        <span class="${sev==='critical'&&unackedCrit?'ribflash':''}">${sevGlyph(sev,false,18)}</span>
+        <span>${count}</span><span class="ribu ribw">${esc(E.t(priorityKeys[sev]))}</span></span>`;
     /* Phone chip (D55): ONE chip — the worst UNACKNOWLEDGED severity plus the
        total unacknowledged count, derived from the same canonical list; the
        full per-severity breakdown returns at 768 and above (CSS switches
        between .ribseg and .ribone). Still never filtered, never hidden. */
-    const unack = alarms.filter(a => !a.ack);
+    const unack = active.filter(a => !a.ack);
     const worst = ['critical','high','medium'].find(s => unack.some(a => a.sev === s));
     const one = worst
       ? `<span class="ribseg ribone"><span class="${worst==='critical'?'ribflash':''}">${sevGlyph(worst,false,12)}</span>
@@ -228,12 +258,12 @@ window.EKO_C = (function(){
     const whyStale = opts.note || (E.state.degraded ? E.t('pwaDegraded',{t:E.state.degradedSince||'', src:E.state.degradedSrc||''})
                    : E.t('pwaOffline',{t:E.state.offlineSince||''}));
     const staleOn = opts.note ? true : (!list && E.state.stale);
-    const stale = staleOn ? `<span class="ribseg ribstale" data-tip="${esc(whyStale)}">${icon(opts.note ? 'clock' : (E.state.degraded?'tools':'clock'),11,2)}<span class="ribu">${esc(opts.note ? E.t('pfUnknownWord') : E.t('pwaStale'))}</span></span>` : '';
-    return `<button id="${rid}" class="tipU" data-act="${act}" data-v="${actV}" aria-haspopup="${act === 'dlg' ? 'dialog' : 'false'}" data-stale="${staleOn?1:0}" data-tip="${esc(staleOn ? whyStale : tip)}" aria-label="${esc(E.t('alarms'))}: ${alarms.length}">${stale}
-      ${seg('critical', n.critical, E.t('ribCritical'))}
-      ${seg('high', n.high, E.t('ribHigh'))}
-      ${seg('medium', n.medium, E.t('ribMedium'))}
-      ${one}
+    const stale = staleOn ? `<span class="ribseg ribstale" data-tip="${esc(whyStale)}">${icon(opts.note ? 'clock' : (E.state.degraded?'tools':'clock'),18,2)}<span class="ribu">${esc(opts.note ? E.t('pfUnknownWord') : E.t('pwaStale'))}</span></span>` : '';
+    const zero = `<span class="ribseg ribzero">${icon('check',18)} ${esc(E.t('ribAllNormal'))} · <span>0</span></span>`;
+    const label = [E.t('alarms') + ': ' + active.length, ...segments.map(([sev, count]) => priorityText(sev, count)), staleOn ? whyStale : '']
+      .filter(Boolean).join(' · ');
+    return `<button id="${rid}" class="tipU" data-act="${act}" data-v="${actV}" aria-haspopup="${act === 'dlg' ? 'dialog' : 'false'}"${act === 'dlg' ? ` aria-expanded="${E.state.dlg === actV}"` : ''} data-stale="${staleOn?1:0}"${active.length ? '' : ' data-tone="ok"'} data-tip="${esc(staleOn ? whyStale : tip)}" aria-label="${esc(label)}">${stale}
+      ${active.length ? segments.map(([sev, count]) => seg(sev, count)).join('') + one : zero}
     </button>`;
   }
 
@@ -267,8 +297,60 @@ window.EKO_C = (function(){
   /* Overview executive summary: KPI rows with domain hue wash + sparkline. */
   /* D135: a summary row's value is read from metrics.* (one data layer); unmeasured = the dash */
   const sumVal = (E, r) => { const m = (E.data.metrics || {})[r.metric]; return m == null ? '--' : fmt(m, r.d == null ? 1 : r.d); };
+  /* Live + Demo: a figure card says when its figures are demo (data-map.js liveCards; tag styled in components.css) */
+  const SOURCED = /^(overview\.(energy|facility|water|gas|iaq|comfort)|energy\.(performance|overnight|enDev|loadFactor|hvacShare)|waste\.(chiller|filter|pf|overnight|epr|imbalance|staging|fight|totalEnergy|totalCost)|pw(CurrentCons|Mtd|PrevMonth|Carbon|Peak)|wt(Today|Avg|Tank|Autonomy|Cap|Vol|RefillFrequency|LeakStatus|LeakEvents)|kGasToday|gas(Avg7|Mtd))$/;
+  const sourceTag = id => {
+    const E = window.EKO;
+    if (window.INJECTED_PROJECT_CONFIG?.dashboard?.mode !== 'hybrid' || !E || !SOURCED.test(id)) return '';
+    const source = E.data.liveCards?.[id];
+    if (source === 'live') return '';
+    return ` data-srctag="${esc(E.t(source === 'mixed' ? 'srcPartDemo' : 'srcDemo'))}"`;
+  };
+  const kpiAttrs = id => id ? ` data-dashboard-kpi="${esc(id)}"${
+    window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes(id) ? ' hidden' : ''}${sourceTag(id)}` : '';
+
+  function customizeKpis(html){
+    const { kpiNames, kpiOrder } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
+    if(!html.includes('data-dashboard-kpi=') || (!Object.keys(kpiNames || {}).length && !kpiOrder?.length))
+      return html;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const positions = new Map(kpiOrder?.map((id, index) => [id, index]));
+    const groups = new Map();
+    for(const card of template.content.querySelectorAll('[data-dashboard-kpi]')){
+      const id = card.dataset.dashboardKpi;
+      const name = kpiNames?.[id];
+      if(name){
+        const label = card.querySelector('[data-dashboard-kpi-label], .ovklbl, .optname, .optlbl, .ewrchip, .x14tl, .esgkn');
+        if(label){
+          const suffix = label.dataset.dashboardKpiLabelSuffix;
+          label.textContent = suffix ? name + ' · ' + suffix : name;
+        }
+      }
+      // A group occupies the existing sibling slots. Untagged tools and charts keep their positions.
+      if(!positions.size) continue;
+      const parent = card.parentNode;
+      if(!groups.has(parent)) groups.set(parent, []);
+      groups.get(parent).push(card);
+    }
+    for(const cards of groups.values()){
+      const rank = card => positions.get(card.dataset.dashboardKpi) ?? Infinity;
+      const sorted = [...cards].sort((a,b) => rank(a) - rank(b));
+      if(sorted.every((card, index) => card === cards[index])) continue;
+      const slots = cards.map(card => {
+        const slot = document.createComment('');
+        card.replaceWith(slot);
+        return slot;
+      });
+      sorted.forEach((card, index) => slots[index].replaceWith(card));
+    }
+    return template.innerHTML;
+  }
+
   function execSummary(E){
-    const rows = E.data.summary.map(r => {
+    const enabled = window.INJECTED_PROJECT_CONFIG?.dashboard?.enabledKpis || [];
+    const visible = E.data.summary.filter(r => !r.optIn || enabled.includes('overview.' + r.key));
+    const rows = visible.map(r => {
       const deltaText = E.lang === 'ar' ? r.deltaAr : r.deltaEn;
       const capText   = E.lang === 'ar' ? r.capAr   : r.capEn;
       const hasSpark  = Array.isArray(r.spark) && r.spark.length >= 2 && r.spark.every(v => v != null && isFinite(+v));
@@ -294,7 +376,7 @@ window.EKO_C = (function(){
             : '');
       const metric = (E.data.metrics || {})[r.metric];
       const nc = metric == null && r.notConfigured;
-      return `<div class="ovk" style="background:color-mix(in srgb, ${r.dom} 3%, transparent)">
+      return `<div class="ovk"${kpiAttrs('overview.' + r.key)} style="background:color-mix(in srgb, ${r.dom} 3%, transparent)">
         <div class="ovkhead"><span style="color:${r.dom}">${icon(r.icon,14,2)}</span>
           <span class="ovklbl">${esc(E.t(r.label))}</span>${ctl(E, E.t(r.label), E.lang==='ar' ? (r.capAr || r.deltaAr || '') : (r.capEn || r.deltaEn || ''))}</div>
         ${nc
@@ -313,14 +395,14 @@ window.EKO_C = (function(){
     /* Final-mock row anatomy (D37): tone dot before the label; gauges keep
        the 124x78 dial with the readout ROW below it — value left, status
        word right — so the dial ticks never collide with the readout. */
-    const gaugeRow = (lbl, val, mx, u, word, tone) => {
+    const gaugeRow = (id, lbl, val, mx, u, word, tone) => {
       /* Clean stat row without SVG gauge, matching Overall Health styling */
       const dotTone = (tone === 'warn' || tone === 'crit') ? 'warn' : 'ok';
       if (val == null) {
-        return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
+        return `<div class="ovk ovkDark"${kpiAttrs(id)}><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
           <div class="ovkval"><span class="ovknum">--</span></div></div>`;
       }
-      return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
+      return `<div class="ovk ovkDark"${kpiAttrs(id)}><div class="ovkhead"><span class="scdot" data-tone="${dotTone}"></span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, '')}</div>
         <div class="ovkval"><span class="ovknum">${esc(fmt(val, 1))}</span>${u ? `<span class="ovkunit">${esc(u)}</span>` : ''}</div>
         ${word ? `<div class="scrow"><span class="ovkcap msA" data-tone="${dotTone==='warn'?'warn':'pos'}">${esc(word)}</span></div>` : ''}</div>`;
     };
@@ -341,7 +423,7 @@ window.EKO_C = (function(){
       const sg = v => (v > 0 ? '+' : '') + v.toFixed(1);
       const deltaTxt = cmp ? E.t('enPerfDelta', { d: sg(cmp.diff) }) + (cmp.pct != null ? ` (${sg(cmp.pct)}%)` : '') : '';
       /* the original mini line (the readings, then the current one) with the difference beside it; the status word and the period under it */
-      return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${hasVal && st ? st.dot : 'mute'}"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+      return `<div class="ovk ovkDark"${kpiAttrs('energy.performance')}><div class="ovkhead"><span class="scdot" data-tone="${hasVal && st ? st.dot : 'mute'}"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
           <div class="ovkval"><span class="ovknum">${hasVal ? fmt(d.performancePct,1) : '--'}</span>${hasVal ? '<span class="ovkunit">%</span>' : ''}</div>
           ${hasVal && hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
@@ -349,15 +431,16 @@ window.EKO_C = (function(){
           <div class="scrow epw">${hasVal ? (st ? note(ar ? st.ar : st.en, st.tone) : '') : note(E.t(d.perfState === 'unmapped' ? 'sumNotConf' : 'enPerfUnavail'))}
             ${hasVal && cmp ? note(E.t('enPerfVs_' + cmp.mode)) : ''}</div></div>`;
     };
+    const gaugeIds = { 'HVAC SHARE OF LOAD': 'hvacShare', 'LOAD FACTOR': 'loadFactor' };
     return summaryShell(E, E.t('energySummary'), '<div class="ovklist">'
-      + (live ? perfCard() : `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
+      + (live ? perfCard() : `<div class="ovk ovkDark"${kpiAttrs('energy.performance')}><div class="ovkhead"><span class="scdot" data-tone="ok"></span><span class="ovklbl">${esc(E.t('enPerf'))}</span>${ctl(E, E.t('enPerf'), '')}</div>
           <div class="ovkval"><span class="ovknum">${d.performancePct == null ? '--' : fmt(d.performancePct,1)}</span>${d.performancePct != null ? '<span class="ovkunit">%</span>' : ''}</div>
           ${hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
           ${perfDelta ? `<span class="ovkcap msA" data-tone="t3">${esc(perfDelta)}</span>` : ''}</div>` : ''}
           ${perfWord ? `<div class="scrow"><span class="ovkcap msA" data-tone="pos">${esc(perfWord)}</span></div>` : ''}</div>`)
-      + gaugeRow(E.t('enOvernight'), d.overnightDeviationPct, 100, '%', ar ? (d.overnightWordAr || '') : (d.overnightWordEn || ''), d.overnightTone || 'ok')
-      + d.sumGauges.map(g2 => gaugeRow(ar?g2.labelAr:g2.labelEn, g2.val, g2.max, g2.u, ar?g2.wordAr:g2.wordEn, g2.tone)).join('')
+      + gaugeRow('energy.overnight', E.t('enOvernight'), d.overnightDeviationPct, 100, '%', ar ? (d.overnightWordAr || '') : (d.overnightWordEn || ''), d.overnightTone || 'ok')
+      + d.sumGauges.map(g2 => gaugeRow('energy.' + (g2.key || gaugeIds[g2.labelEn]), ar?g2.labelAr:g2.labelEn, g2.val, g2.max, g2.u, ar?g2.wordAr:g2.wordEn, g2.tone)).join('')
       + (function () {
           const total = d.emsTotal == null ? 0 : d.emsTotal;
           if (!total) return '';
@@ -365,7 +448,7 @@ window.EKO_C = (function(){
           const tone = d.emsTone === 'warn' ? 'warn' : 'ok';
           const chip = ar ? d.emsChipAr : d.emsChipEn;
           const cap = total ? E.t('enEmsCap', { n: total }) : E.t('enEmsCap', { n: 0 });
-          return `<div class="ovk ovkDark"><div class="ovkhead"><span class="scdot" data-tone="${tone}"></span><span class="ovklbl">${esc(E.t('enEmsMeters'))}</span>${ctl(E, E.t('enEmsMeters'), chip || cap)}</div>
+          return `<div class="ovk ovkDark"${kpiAttrs('energy.meters')}><div class="ovkhead"><span class="scdot" data-tone="${tone}"></span><span class="ovklbl">${esc(E.t('enEmsMeters'))}</span>${ctl(E, E.t('enEmsMeters'), chip || cap)}</div>
             <div class="ovkval"><span class="ovknum">${active} / ${total}</span></div>
             ${chip ? `<div class="scrow"><span class="ovkcap msA" data-tone="warn">${esc(chip)}</span></div>`
                    : `<div class="scrow"><span class="ovkcap msA" data-tone="t3">${esc(cap)}</span></div>`}</div>`;
@@ -381,8 +464,8 @@ window.EKO_C = (function(){
     /* Consumption rows carry the mock's 100x22 spark beside the delta —
        water a smooth curve, gas a stepped line (paths mock-verbatim).
        When value is null show '--' with no unit and no spark/delta. */
-    const row = (hue,ic,icC,lbl,v,unit,cap,capTone,sparkPath) =>
-      `<div class="ovk uvk" style="background:color-mix(in srgb, ${hue} 50%, transparent)">
+    const row = (id, hue,ic,icC,lbl,v,unit,cap,capTone,sparkPath) =>
+      `<div class="ovk uvk"${kpiAttrs(id)} style="background:color-mix(in srgb, ${hue} 50%, transparent)">
         <div class="ovkhead"><span class="uvic" style="color:${icC}">${icon(ic,14)}</span><span class="ovklbl">${esc(lbl)}</span>${ctl(E, lbl, cap)}</div>
         <div class="ovkval"><span class="ovknum">${esc(v)}</span>${v !== '--' ? `<span class="ovkunit">${esc(unit)}</span>` : ''}</div>
         ${sparkPath && v !== '--'
@@ -405,10 +488,10 @@ window.EKO_C = (function(){
     const gTone = u.gasChipEn ? 'warn' : 't3';
     const gasOn = E.data.hideGas !== true;
     return summaryShell(E, E.t('utilitiesOverview'), '<div class="ovklist">'
-      + row(W,'meter','#60A5FA',E.t('kWaterMeters'), wAct + ' / ' + wTot, '', wCap, wTone)
-      + row(W,'droplet','#60A5FA',E.t('kWaterConsToday'), wVal, 'm\u00b3', wDelta||'', 't3', wVal !== '--' ? u.waterSparkPath : null)
-      + (gasOn ? row(G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone) : '')
-      + (gasOn ? row(G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null) : '')
+      + row('kWaterMeters', W,'meter','#60A5FA',E.t('kWaterMeters'), wAct + ' / ' + wTot, '', wCap, wTone)
+      + row('kWaterConsToday', W,'droplet','#60A5FA',E.t('kWaterConsToday'), wVal, 'm\u00b3', wDelta||'', 't3', wVal !== '--' ? u.waterSparkPath : null)
+      + (gasOn ? row('kGasMeters', G,'meter','#A78BFA',E.t('kGasMeters'), gAct + ' / ' + gTot, '', gCap, gTone) : '')
+      + (gasOn ? row('kGasConsToday', G,'flame','#A78BFA',E.t('kGasConsToday'), gVal, 'm\u00b3', gDelta||'', 't3', gVal !== '--' ? u.gasSparkPath : null) : '')
       + '</div>');
   }
 
@@ -434,9 +517,9 @@ window.EKO_C = (function(){
       <span class="uaage">${esc(a.ageH != null ? E.fmtAge(a.ageH) : E.ph(a.age))}</span></button>`;
     const foot = (lblKey, key, sub, page) => `<button class="upfoot" data-act="goSub" data-mod="utilities" data-sub="${sub}" data-page="${page}">
       <span class="upfl">${esc(E.t(lblKey))}</span>
-      <span class="tMonoS cT2">${esc(ar?E.data.landing[key].headAr:E.data.landing[key].headEn)}</span>${icon('chevR',12)}</button>`;
+      <span class="tMonoS cT2">${esc(E.data.landing?.[key]?.[ar ? 'headAr' : 'headEn'] || '--')}</span>${icon('chevR',12)}</button>`;
     return modShell(E, E.t('modUtilities'), '', '',
-      `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t('activeAlarms'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.utilities.alarms')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('activeAlarms'))}</span>
         <span class="alcardm">${esc(E.t('utilPanelMeta',{n}))}</span></div>
         <div class="upgrp">${esc(E.t('utilGrpWater'))}</div>${wa.map(i=>row(i,'water','water')).join('')}
         ${gasOn ? `<div class="upgrp">${esc(E.t('utilGrpGas'))}</div>${ga.map(i=>row(i,'gas','gas')).join('')}` : ''}</div>
@@ -447,13 +530,13 @@ window.EKO_C = (function(){
   /* D134: ONE header row — the title at the start (it truncates, with a tooltip, before any control is
      pushed), the controls grouped at the end 8px apart: AI, the caller's tools, collapse last. No subtitle:
      the title is enough. `lead` is an optional back control that belongs to the title (a sub-view's way up). */
-  function modShell(E, title, lead, headExtra, inner, aiTopic){
+  function modShell(E, title, lead, headExtra, inner, aiTopic, extraFirst){
     const mn = E.state.panMin;
     const ai = mn ? '' : aiBtn(E, title, '', 16, 'modai').replace('data-act="aiOpen"', `data-act="aiOpen"${aiTopic ? ` data-ai-topic="${esc(aiTopic)}"` : ''}`);
     return `<section id="modpanel" aria-label="${esc(title)}" data-min="${mn?1:0}">
       <div id="modhdr">
         ${lead||''}<div class="modtitle" data-tip="${esc(title)}" data-tipif="trunc">${esc(title)}</div>
-        <div class="modtools">${ai}${headExtra||''}<button class="ovcollapse tipU" data-act="panMin" data-tip="${esc(E.t(mn?'mpExpand':'mpCollapse'))}" aria-label="${esc(E.t(mn?'mpExpand':'mpCollapse'))}">
+        <div class="modtools">${extraFirst ? (headExtra||'') + ai : ai + (headExtra||'')}<button class="ovcollapse tipU" data-act="panMin" data-tip="${esc(E.t(mn?'mpExpand':'mpCollapse'))}" aria-label="${esc(E.t(mn?'mpExpand':'mpCollapse'))}">
           <span>${esc(E.t(mn?'mpExpand':'mpCollapse'))}</span>${icon(mn?'chevL2':'chevR2',16)}</button></div>
       </div>
       <div id="modcontent">${inner}</div></section>`;
@@ -468,12 +551,126 @@ window.EKO_C = (function(){
   }
   const fireFoot = E => { const c = fireCounts(E); return c ? E.t('fireLS2', { c: c.text }) : E.t('fireLS', { n: E.data.lifeSafetyActive }); };
 
+  function medicalAlarm(E, alarm){
+    const text = [alarm.locEn, alarm.plainEn, alarm.techEn].filter(Boolean).join(' ');
+    const fam = /medical[\s_-]+gas|med[\s_-]*gas|medgas/i.test(text) ? 'medgas'
+      : ({ 'Life safety': 'fire', Security: 'sec', Electrical: 'elec', EMS: 'elec', Mechanical: 'ahu' })[alarm.sys] || alarm.fam;
+    const type = [(E.data.assets || []).find(r => r.id === alarm.asset)?.typeEn, alarm.asset].join(' ');
+    const life = fam === 'fire' || fam === 'medgas' || !!window.EKO_GUIDANCE?.lifeSafety(type, [alarm.plainEn, alarm.techEn].join(' '));
+    return {
+      id: alarm.id, asset: alarm.asset, sev: alarm.sev, fam, sys: alarm.sys, raisedAt: alarm.raisedAt, techEn: alarm.techEn, techAr: alarm.techAr,
+      plainEn: alarm.plainEn, plainAr: alarm.plainAr, ack: alarm.ack && { at: alarm.ack.atMs, by: alarm.ack.who },
+      normal: alarmReturned(alarm), shelved: alarmShelved(alarm) ? { until: alarm.shelved?.until ?? alarm.shelvedUntil } : null,
+      canAck: E.canAcknowledgeAlarm(alarm), noShelve: life,
+    };
+  }
+
+  function medicalAsset(r){
+    const guid = r.bimId || window.EKO_HOST_ENGINE?.bimIdFor?.(r.id);
+    return { id: r.id, tag: r.id, nameEn: r.nameEn || r.displayName || r.id, nameAr: r.nameAr,
+      typeEn: r.typeEn, typeAr: r.typeAr, level: r.level, levelAr: r.levelAr, sys: r.sys, modelEl: guid ? undefined : false };
+  }
+
+  function medicalAlarmReadings(E, asset, inAlarmText){
+    return (asset.points || []).flatMap(p => {
+      if (!p?.navName || p.reporting === false || isFddNav(p.navName) || /warrant/i.test(p.navName)) return [];
+      if (p.alarmPoint && (p.kind === 'Bool' || typeof p.bool === 'boolean')) return [];
+      const raw = fcuClean(p.text) ?? fcuClean(p.currentValue);
+      if (raw == null || inAlarmText(raw) || /\b(?:possible faults?|recommendations?)\s*:/i.test(raw)) return [];
+      const unit = String(p.unit || '').trim();
+      const number = unit && raw.endsWith(unit) ? raw.slice(0, -unit.length).trimEnd() : raw;
+      const numeric = /^[+−-]?(?:\d[\d.,]*|\.\d+)$/.test(number);
+      return [{ label: E.ph(p.navName), value: numeric ? E.clip2(number) : raw, unit: numeric ? unit : '', numeric }];
+    });
+  }
+
+  function medicalActivity(E, r, alarms){
+    const state = workOrderState(E);
+    const notice = state === 'ok' ? '' : E.t(state === 'error' ? 'apWoReadFail' : state === 'pending' ? 'apWoPending' : 'apWoOff');
+    const days = d => {
+      const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(d || '');
+      return match ? match[3] + '-' + match[1].padStart(2, '0') + '-' + match[2].padStart(2, '0') : d;
+    };
+    const orders = state === 'ok' ? r.workOrders || [] : [];
+    const type = order => /\b(?:pm|ppm|planned|preventive)\b/i.test(order.type) ? 'pm' : 'cm';
+    const status = { over: 'woOver', due: 'woDue', sched: 'woSched' };
+    const next = orders.filter(o => o.dueIso && type(o) === 'pm').sort((a,b) => a.dueIso.localeCompare(b.dueIso))[0];
+    return window.EKO_TABSUI.activityTab({
+      lang: E.lang, cafmLinked: false, workOrderNotice: notice, historyAvailable: false,
+      open: orders.map(o => ({ id: o.id, type: type(o), state: status[o.status] ? E.t(status[o.status]) : o.status, raised: days(o.created) })),
+      nextPm: next ? { task: next.pmSchedule || next.description || next.id, due: next.dueIso, src: 'cafm' } : null,
+      events: alarms.flatMap(alarm => {
+        const started = { at: alarm.raisedAt != null ? E.clockLabel(alarm.raisedAt) : '', alarm };
+        const shelved = alarm.shelved && alarm.shelved.at ? [{ at: E.clockLabel(alarm.shelved.at), text: E.t('apShelvedEv', { time: E.clockLabel(alarm.shelved.until) }) }] : [];
+        if (!alarm.ack) return [started, ...shelved];
+        return [started, { at: alarm.ack.time, text: E.t('ackShort', { time: alarm.ack.time, who: E.person(alarm.ack.who) }) }, ...shelved];
+      }),
+    });
+  }
+
+  /* WP-CORE-07A/B/C: the Alarm Center (js/ui/alarmcenter-ui.js), the project's alarms in one list, laid out as the reference */
+  const WO_STATE = { pending: 'pend', pend: 'pend', assigned: 'asgn', asgn: 'asgn', inprogress: 'prog', prog: 'prog', requested: 'req', req: 'req', accepted: 'acc', acc: 'acc', open: 'open', hold: 'hold', onhold: 'hold' };
+  function alarmCenterWo(E, a){
+    const w = ((E.data.maintenance || {}).wos || []).filter(x => x.asset === a.asset && (x.type || 'cm') === 'cm' && !x.closedH && x.state !== 'done' && x.state !== 'closed')[0];
+    if(w) return { id: w.id, status: WO_STATE[String(w.state || 'open').toLowerCase().replace(/[^a-z]/g, '')] || 'open' };
+    const raised = E.state.woRaised && E.state.woRaised[a.asset];
+    return raised ? { id: String(raised), status: 'open' } : (a.wo || undefined);
+  }
+  function alarmCenterAlarms(E){
+    const now = E.nowMs ? E.nowMs() : Date.now();
+    /* the alarm's raised time: the record's own, else its age (the reference's raisedMs) */
+    const raisedMs = a => { const t = typeof a.raisedAt === 'number' ? a.raisedAt : Date.parse(a.raisedAt); return Number.isFinite(t) ? t : now - (+a.ageH || 0) * 36e5; };
+    return E.data.alarms.map(a => ({ ...medicalAlarm(E, a), raisedAt: raisedMs(a), fam: a.fam, cond: a.cond, techEn: a.techEn, techAr: a.techAr,
+      normal: alarmReturned(a) ? (a.normalAt || a.returnedAt || true) : undefined, normalAt: a.normalAt || a.returnedAt,
+      shelved: alarmShelved(a) ? (a.shelved || { until: null }) : undefined, wo: alarmCenterWo(E, a) }));
+  }
+  function alarmCenterData(E){
+    const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+    return { alarms: alarmCenterAlarms(E), assets, lang: E.lang, now: E.nowMs ? E.nowMs() : Date.now() };
+  }
+  /* the left summary: the filters and the alarm health */
+  function alarmCenterSummary(E){
+    const U = window.EKO_ACUI;
+    return summaryShell(E, E.t('modAlarmCenter'), U && window.EKO_ALUI ? U.summary(alarmCenterData(E)) : '');
+  }
+  function alarmCenterPanel(E){
+    const U = window.EKO_ACUI, t = U && U.WORDS[E.lang] || (U && U.WORDS.en) || {};
+    if(!U || !window.EKO_ALUI) return modShell(E, E.t('modAlarmCenter'), '', '', '', 'alarms');
+    const info = window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(t.info, 'k42c-panel', t.infoL) : '';
+    const content = !E.data.alarmFeedAt && E.medicalLiveUi
+      ? `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`
+      : U.html({ ...alarmCenterData(E), canAck: E.canAcknowledgeAlarm({}) !== false });
+    return modShell(E, t.panel || E.t('modAlarmCenter'), '', info, content, 'alarms');
+  }
+
   /* Overview module panel: ALARMS card + ALARMS BY SYSTEM card. */
   function alarmModPanel(E){
-    const alarms = E.data.alarms;              /* counts: always the full list */
+    const { active: alarms } = alarmTotals(E.data.alarms);
+    if (E.medicalLiveUi && window.EKO_OVUI) {
+      const U = window.EKO_OVUI;
+      const list = E.visAlarms().filter(a => !alarmReturned(a)).map(a => medicalAlarm(E, a));
+      const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+      const opts = { assets, lang: E.lang, now: E.nowMs() };
+      const content = E.data.alarmFeedAt
+        ? U.notNormal({ ...opts, alarms: list, widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
+          + U.bySystem({ ...opts, alarms: alarms.map(a => medicalAlarm(E, a)), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') })
+        : `<p class="alempty">${esc(E.t('alarmFeedUnavailable'))}</p>`;
+      return modShell(E, (U.WORDS[E.lang] || U.WORDS.en).title, '', mkEye(E), content, 'alarms', true);
+    }
+    /* every other project: the same Overview slots, from the project's own alarms and system families (not Medical's five systems) */
+    if (window.EKO_OVUI && window.EKO_ALUI) {
+      const U = window.EKO_OVUI;
+      const toNew = a => ({ ...medicalAlarm(E, a), fam: a.fam });
+      const assets = Object.fromEntries(E.data.assets.map(r => [r.id, medicalAsset(r)]));
+      const systems = (E.data.families || []).map(f => ({ id: f.id, fams: [f.id], en: f.en, ar: f.ar || f.en }));
+      const opts = { assets, lang: E.lang, now: E.nowMs() };
+      const content = U.notNormal({ ...opts, alarms: E.visAlarms().map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsPanelT') })
+        + U.bySystem({ ...opts, systems, alarms: alarms.map(toNew), widgetAttrs: kpiAttrs('widget.overview.alarmsBySys') });
+      return modShell(E, (U.WORDS[E.lang] || U.WORDS.en).title, '', mkEye(E), content, 'alarms', true);
+    }
     const acked = alarms.filter(a=>a.ack).length;
     const byAsset = [];
-    E.visAlarms().forEach(a => {               /* rows: display-filtered (D30) */
+    E.visAlarms().filter(a => !alarmReturned(a) && !alarmShelved(a)).forEach(a => {
       const g = byAsset.find(x => x.asset === a.asset);
       g ? g.rows.push(a) : byAsset.push({ asset: a.asset, rows: [a] });
     });
@@ -536,14 +733,14 @@ window.EKO_C = (function(){
     const alertBtn = mkEye(E) + `<button class="alertcentre" data-act="dlg" data-v="alerts" data-tip="${esc(E.t('alertCentreTip'))}" aria-haspopup="dialog">
       ${icon('warn',13)}<span>${esc(E.t('alertCentre'))}</span></button>`   /* D134: no count — the ribbon is the one persistent count, the ALARMS meta line the detail */;
     return modShell(E, E.t('modOverview'), '', alertBtn,
-      `<div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsPanelT'))}</span>
+      `<div class="alcard"${kpiAttrs('widget.overview.alarmsPanelT')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsPanelT'))}</span>
           <span class="alcardm" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(E.t('alarmsMeta',{n:alarms.length,a:acked}))}</span></div>
         <div class="allist">${list}</div>
         <div class="alfoot">${esc(fireFoot(E))}</div>
       </div>
-      <div class="alcard">
-        <div class="alcardh"><span class="alcardt">${esc(E.t('alarmsBySys'))}</span>
+      <div class="alcard"${kpiAttrs('widget.overview.alarmsBySys')}>
+        <div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('alarmsBySys'))}</span>
           <span class="alcardm taE">${esc(E.t('toLookAt',{n:alarms.length}))}</span></div>
         <div class="syslegend">
           <span>${sevGlyph('high',false,11)} ${esc(E.t('legSystem'))}</span>
@@ -555,7 +752,27 @@ window.EKO_C = (function(){
       </div>`, 'alarms');
   }
 
+  function medicalTimeControls(E, lockedLabel){
+    const { hmRange } = E.state;
+    if (lockedLabel) return `<span class="tMonoS msA">${esc(lockedLabel)}</span>`;
+    /* the range menu (the client's ranges, as the Energy strip's); a Custom range's two dates sit inside it, within the 31 days of
+       history data-map.js fetches, and the menu closes when both are picked (A13) */
+    const labels = { live: 'tlLive', h6: 'rangeH6', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const short = { live: 'tlLive', h6: 'tlR6h', today: 'rangeToday', week: 'tlRWeek', month: 'tlRMonth', custom: 'tlRCustom' };
+    const sd = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '', first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '';
+    const { hmFrom = '', hmTo = '' } = E.state;
+    const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="hmDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${esc(first)}"` : ''}${sd ? ` max="${esc(sd)}"` : ''}></label>`;
+    const dm = v => { const q = String(v).split('-'); return q.length === 3 ? q[2] + '/' + q[1] : v; };
+    const dates = hmRange === 'custom' ? `<span class="tldates" data-keep="hmdates">${dateIn('from', hmFrom)}${dateIn('to', hmTo)}${hmFrom && hmTo && hmFrom > hmTo ? `<span class="alcardm">${esc(E.t('ewBadRange'))}</span>` : ''}</span>` : '';
+    const cur = labels[hmRange] ? hmRange : 'live', open = !!E.state.hmMenu;
+    const lbl = cur === 'custom' && hmFrom && hmTo ? dm(hmFrom) + ' – ' + dm(hmTo) : E.t(short[cur]);
+    return `<div class="ekTime row gap6" role="group" aria-label="${esc(E.t('history'))}"><span class="tlrng"><button type="button" class="tlrsel" data-act="hmMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(E.t('tlRangeA', { r: E.t(labels[cur]) }))}"><span>${esc(lbl)}</span>${icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(E.t('history'))}">${Object.entries(labels).map(([value, key]) => `<button type="button" role="menuitemradio" class="tlmi" data-act="hmRange" data-v="${value}" aria-checked="${cur === value}"><span class="tlck" aria-hidden="true">${cur === value ? icon('check', 14) : ''}</span><span>${esc(E.t(key))}</span></button>`).join('')}${dates}</span>` : ''}</span></div>`;
+  }
+
+
   /* Energy landing module panel: optimization cards. */
+  /* the info (i) button (js/shell/tooltip.js, EKO_TIP.info): the card's explanation behind it; nothing where there is no text or no popover */
+  const info = (E, text, key) => text && window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(String(text), key, E.t('k6.info')) : '';
   function energyModPanel(E){
     const d = E.data.energyLanding, b = E.data.basis, ar = E.lang==='ar';
     /* Final mock (D37): a 2x2 optimization grid — each card tinted-bordered
@@ -563,12 +780,21 @@ window.EKO_C = (function(){
        followed by the Energy Savings section (totals + share bars).
        Top opportunities and Modules do NOT live on this panel. */
     const cur = b.currency || 'AED';
-    const cell = (label, text, unit) => `<span class="optcell">
+    const cell = (label, text, unit, id) => `<span class="optcell"${kpiAttrs(id)}>
       <i class="optlbl">${esc(E.t(label))}</i><b class="tMonoS">${text}<span> ${esc(unit)}</span></b></span>`;
     /* ADNOC only (project setting Sample data = ADNOC → window.EKO_ADNOC, app.js): Energy Saving. Every other project keeps the
        Energy Waste panel as it was: live Waste / Cost per card, Total Waste / Total Cost, data-map.js's sharePct bars, no period picker. */
     const saving = !!window.EKO_ADNOC;
-    const costs = d.kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
+    const kpiPrefix = saving ? 'saving.' : 'waste.';
+    const optional = window.INJECTED_PROJECT_CONFIG?.dashboard?.liveEnergyWasteKpis || [];
+    const kpis = d.kpis.concat(optional.map(({ key, label, labelAr, unit }) => ({
+      key, labelEn: label, labelAr, unit, tone: 'ok', ...d.liveWasteReadings?.[key]
+    })));
+    const knownWaste = kpis.map(k => k.wasteKwh).filter(Number.isFinite);
+    const totalWaste = optional.length
+      ? d.wasteMappedTotalKwh ?? (knownWaste.length ? knownWaste.reduce((sum, waste) => sum + waste, 0) : null)
+      : d.wasteTotalKwh;
+    const costs = kpis.map(k => k.costAed ?? (k.wasteKwh != null && b.aedPerKwh != null ? k.wasteKwh * b.aedPerKwh : null));
     const knownCosts = costs.filter(Number.isFinite);
     const totalCost = d.wasteTotalAed ?? (knownCosts.length ? knownCosts.reduce((sum, cost) => sum + cost, 0) : null);
     /* ADNOC, Energy Saving (client): the period picked here drives the cards' Saving / Cost Impact and the totals, all from one
@@ -580,14 +806,16 @@ window.EKO_C = (function(){
     /* the totals are kept unrounded, so these round (fmt truncates): kWh to 1 place, AED to 2; no reading is a dash */
     const num = (n, dg) => n == null || !isFinite(n) ? '--' : Number(n).toLocaleString('en-US', { minimumFractionDigits:dg, maximumFractionDigits:dg });
     const SAVE = { epr:['energy_saving_hvac','esHvac'], overnight:['energy_saving_idle','esIdle'], imbalance:['energy_saving_imbalance','esImb'], pf:['energy_saving_pf','esPf'] };
-    const cards = d.kpis.map((k, i) => {
+    const cards = kpis.map((k, i) => {
       const st = ar ? k.stateAr : k.stateEn, sp = saving ? SAVE[k.key] : null;
       const pt = sp && t ? t.byPoint[sp[0]] : null;
-      return `<article class="optcard2" data-tone="${k.tone}">
-        <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>
-          <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${k.key==='overnight'||k.key==='imbalance'?'%':''}</span></div>
+      const unit = k.liveUnit || k.unit || (k.key === 'overnight' || k.key === 'imbalance' ? '%' : '');
+      const suffix = k.gaugeVal != null && unit ? (unit === '%' ? unit : ' ' + unit.trim()) : '';
+      return `<article class="optcard2"${kpiAttrs(kpiPrefix + k.key)} data-tone="${k.tone}">
+        <div class="optheadrow"><span class="optname">${esc(sp ? E.t(sp[1]) : ar?k.labelAr:k.labelEn)}</span>${info(E, ar ? k.tipAr : k.tipEn, 'optc' + i)}
+          <span class="optval tMonoS msA">${fmt(k.gaugeVal,k.key==='pf'?2:1)}${esc(suffix)}</span></div>
         ${st ? `<span class="optstate" data-tone="${k.tone}">(${esc(st)})</span>` : ''}
-        <p class="opttip">${esc(ar?k.tipAr:k.tipEn)}</p>
+        ${/* client, 3 Dec: the card's explanation behind an info (i) button beside its name, not a paragraph (the reference's K37fixB) */ ''}
         <div class="optcells">
           ${saving ? cell('esSaving', num(pt && pt.kwh, 1), 'kWh') + cell('costLbl', num(pt && pt.cost, 2), cur)
             : cell('wasteLbl', fmt(k.wasteKwh, 1), 'kWh') + cell('costLbl', fmt(costs[i], 2), cur)}
@@ -595,49 +823,50 @@ window.EKO_C = (function(){
     }).join('');
     /* Bars (client): each category's share of Total Energy Saving for the picked period = its Saving kWh / the total × 100, from the
        same unrounded EKO_SAVING.total(); never an Energy Waste reading. No total (or 0), or no Saving for the category: a dash. */
-    const shareOf = new Map(d.kpis.map(k => {
+    const shareOf = new Map(kpis.map(k => {
       if (!saving) return [k, Number.isFinite(k.sharePct) ? k.sharePct : null];   /* other projects: data-map.js, unchanged */
       const v = SAVE[k.key] && t && t.kwh ? t.byPoint[SAVE[k.key][0]] : null;
       return [k, v && v.kwh != null ? v.kwh / t.kwh * 100 : null];
     }));
     const RAMP2 = ['#C2504B','#D07A3C','#D8A83C','#D8C63C'];
-    const ranked = saving ? d.kpis.filter(k => shareOf.get(k) != null).sort((x,y) => shareOf.get(y) - shareOf.get(x))
-      : d.kpis.filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y) => y.wasteKwh - x.wasteKwh);
-    const rank = ranked.length ? ranked : d.kpis;
+    const ranked = saving ? kpis.filter(k => shareOf.get(k) != null).sort((x,y) => shareOf.get(y) - shareOf.get(x))
+      : kpis.filter(k => k.wasteKwh != null && isFinite(k.wasteKwh)).sort((x,y) => y.wasteKwh - x.wasteKwh);
+    const rank = ranked.length ? ranked : kpis;
     const rampOf = k => RAMP2[Math.min(Math.max(rank.indexOf(k), 0), RAMP2.length-1)];
-    const signedRisk = d.kpis.some(k => shareOf.get(k) < 0);
+    const signedRisk = kpis.some(k => shareOf.get(k) < 0);
     const seg = (k, v) => `<button class="seg" data-on="${per===v}" data-act="ewPeriod" data-v="${v}">${esc(E.t(k))}</button>`;
     const dateIn = (f, v) => `<label class="rpfld"><span class="tCap">${esc(E.t(f === 'from' ? 'dgf.from' : 'dgf.to'))}</span><input type="date" class="dgfin" data-chg="ewDate" data-f="${f}" value="${esc(v)}"${sd ? ` max="${esc(sd.today)}"` : ''}></label>`;
-    const block = (lbl, val, unit, dg) => `<div class="col ewbox"><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
+    const block = (lbl, val, unit, dg, id) => `<div class="col ewbox"${kpiAttrs(id)}><i class="optlbl">${esc(E.t(lbl))}</i><span class="ewrtot tMonoS">${num(val,dg)}${val == null ? '' : ' ' + esc(unit)}</span></div>`;
     const badRange = per === 'custom' && from && to && !!sv && !sv.range('custom', '', from, to);   /* Custom needs no today */
     const picker = !saving ? '' : `<span class="row segbox ewseg">${seg('ewPer.day','day')}${seg('ewPer.week','week')}${seg('ewPer.month1','month1')}${seg('ewPer.month6','month6')}${seg('ewPer.custom','custom')}</span>
         ${per === 'custom' ? `<div class="row gap8" data-keep="ewdates">${dateIn('from', from)}${dateIn('to', to)}</div>` : ''}
         ${badRange ? `<p class="alcardm">${esc(E.t('ewBadRange'))}</p>` : ''}`;
-    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(d.wasteTotalKwh, 1), 'kWh')}${cell('ewrTotalCost', fmt(totalCost, 2), cur)}</div>`
-      : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1)}${block('esTotalCost', t && t.cost, cur, 2)}</div>
+    const totals = !saving ? `<div class="optcells">${cell('ewrTotalWaste', fmt(totalWaste, 1), 'kWh', 'waste.totalEnergy')}${cell('ewrTotalCost', fmt(totalCost, 2), cur, 'waste.totalCost')}</div>`
+      : `<div class="ewtots">${block('esTotal', t && t.kwh, 'kWh', 1, 'saving.totalEnergy')}${block('esTotalCost', t && t.cost, cur, 2, 'saving.totalCost')}</div>
         ${t && t.kwh != null && t.complete < t.days ? `<span class="alcardm">${esc(E.t('ewCover', { n: t.complete, d: t.days }))}</span>` : ''}`;
-    const wr = `<div class="alcard"><div class="alcardh"><span class="alcardt">${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
+    const wr = `<div class="alcard"${kpiAttrs(saving ? 'widget.energy.saving' : 'waste.risk')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(saving ? 'esT' : 'ewrT'))}</span></div>
       ${totals}
       <div class="ovkcap ewrbasis">${esc(E.t(saving ? 'esBasis' : 'ewrBasis'))}</div>
-      ${d.kpis.map(k => {
+      ${kpis.map(k => {
         const share = shareOf.get(k);
         const width = share == null ? 0 : Math.min(100, Math.abs(share)) * (signedRisk ? 0.5 : 1);
-        return `<div class="ewrrow">
+        return `<div class="ewrrow"${kpiAttrs(kpiPrefix + k.key)}>
         <span class="ewrchip" style="background:${rampOf(k)}">${esc(ar?k.labelAr:k.labelEn)}</span>
         <span class="tMonoS msA">${share == null ? '--' : (saving ? num(share,2) : fmt(share,2)) + '%'}</span>
         <span class="ewrbar" data-signed="${signedRisk}" aria-hidden="true">${width ? `<span data-negative="${share < 0}" style="width:${width}%;background:${rampOf(k)}"></span>` : ''}</span></div>`;
       }).join('')}</div>`;
     return modShell(E, E.t('modEnergy'), '', '',
-      `<div class="opthead"><span class="alcardt">${esc(E.t('optT'))}</span>
-        <span class="alcardm">${esc(E.t('optNote'))}</span></div>
-      ${picker}<div class="optgrid"${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
+      `<div class="opthead"${kpiAttrs('widget.energy.optimization')}><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('optT'))}</span>${info(E, E.t('optNote'), 'optnote')}</div>
+      ${picker}<div class="optgrid"${kpiAttrs('widget.energy.optimization')}${saving ? ' data-saving="1"' : ''}>${cards}</div>${wr}`);
   }
 
   /* ------------------------------ POWER page ------------------------------- */
-  function powerPage(E){
+  /* A15: the page's pieces for the widget canvas (js/canvas/power-widgets.js); the page itself is unchanged */
+  function powerParts(E){ return powerPage(E, true); }
+  function powerPage(E, partsOnly){
     const m = E.data.metrics, p = E.data.power, b = E.data.basis, ar = E.lang==='ar';
-    const hero = (lbl, chip, chipTone, val, unit, cap, chart, status) =>
-      `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
+    const hero = (id, lbl, chip, chipTone, val, unit, cap, chart, status) =>
+      `<div class="pwtile"${kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>
           ${chip?`<span class="pwchip" data-tone="${chipTone}">${esc(chip)}</span>`:''}${ctl(E, lbl, cap)}</div>
         <div class="ovkval"><span class="ovknum">${esc(val)}</span><span class="ovkunit">${esc(unit)}</span></div>
         ${status ? `<span class="ovkcap" data-tone="${status.tone === 'ok' ? 'pos' : status.tone}">${esc(ar ? status.ar : status.en)}</span>` : ''}
@@ -738,18 +967,22 @@ window.EKO_C = (function(){
       ? Object.assign({}, p.heroCharts.peak, { value: peakMw / limMw * 100, noteEn: E.t('pwContractedMwCap', { v: fmt(limMw, limDp) }), noteAr: E.t('pwContractedMwCap', { v: fmt(limMw, limDp) }) })
       : null;
     const carbonT = (simPower && el.mtdKwh != null && b.co2KgPerKwh != null) ? el.mtdKwh * b.co2KgPerKwh / 1000 : null;
-    const heroRow = simPower ? `<div class="pwhero">
-      ${hero(E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero(E.t('pwMtd'), E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : '')}
-      ${hero(E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap'))}
-      ${hero(E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : ''))}
-      ${hero(E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus)}
-    </div>` : `<div class="pwhero">
-      ${hero(E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : '')}
-      ${hero(E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr))}
-      ${hero(E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr))}
-      ${hero(E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', '')}
-      ${hero(E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus)}
+    /* A15: the five tiles one by one, so the widget canvas can place each (powerParts); the page joins them as before */
+    const heroTiles = simPower ? [
+      hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null && p.heroCharts && p.heroCharts.current ? bullet(p.heroCharts.current,'L') : ''),
+      hero('pwMtd', E.t('pwMtd'), window.INJECTED_PROJECT_CONFIG?.dashboard?.mode === 'hybrid' && !E.data.liveCards?.pwMtd ? '' : E.t('pwLiveCap'), 'ok', nd(mtdShown, heroDp), mtdShown != null ? mtdUnit : '', E.t('capMainMeters',{time:b.asOf||''})+' · '+E.t('pwFcstEod',{v:m.todayForecastEodMwh == null ? E.t('emptyDash') : fmt(m.todayForecastEodMwh * 1000, 1)}), monthChart ? spark(monthChart) : ''),
+      hero('pwPrevMonth', E.t('pwPrevMonth'), '', '', nd(p.prevMonthKwh, heroDp), 'kWh', E.t('pwPrevMonthCap')),
+      hero('pwCarbon', E.t('pwCarbon'), '', '', carbonLive ? nd(el.carbonKgH,1) : nd(carbonT,1), carbonLive ? 'kg' : (carbonT != null ? 't' : ''), carbonLive ? '' : (carbonT != null ? E.t('pwCarbonMtd',{r:fmt(b.co2KgPerKwh,2)}) : '')),
+      hero('pwPeak', E.t('pwPeak'), peakUnit === 'MW' && peakPctMw != null ? E.t('pwPctLimit',{p:peakPctMw}) : '', peakUnit === 'MW' && peakPctMw != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', peakUnit === 'MW' && limMw != null ? E.t('pwContractedMwCap',{v:fmt(limMw,limDp)}) : '', peakUnit === 'MW' && simPeakChart ? bullet(simPeakChart,'P') : '', p.peakStatus),
+    ] : [
+      hero('pwCurrentCons', E.t('pwCurrentCons'), loadShown != null ? E.t('pwAboveChip') : '', loadShown != null ? 'warn' : '', nd(loadShown,1), loadShown != null ? loadUnit : '', E.t('pwBaselineKwCap',{v:fmt(el.baselineKw,1)}), el.currentKw != null ? bullet(p.heroCharts.current,'L') : ''),
+      hero('pwMtd', E.t('pwHeroNow.'+tr), '', '', nd(heroNow, 1), heroNow != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroNowCap.'+tr)),
+      hero('pwPrevMonth', E.t('pwHeroPrev.'+tr), '', '', nd(heroPrev, 1), heroPrev != null ? 'kWh' : '', (pickedName ? pickedName + ' · ' : '') + E.t('pwHeroPrevCap.'+tr)),
+      hero('pwCarbon', E.t('pwCarbon'), '', '', nd(carbonKgH,1), carbonKgH != null ? 'kg/h' : '', ''),
+      hero('pwPeak', E.t('pwPeak'), peakPct != null ? E.t('pwPctLimit',{p:peakPct}) : '', peakPct != null ? 'crit' : '', nd(peakUnit === 'MW' ? peakMw : peakKw, peakDp), (peakUnit === 'MW' ? peakMw : peakKw) != null ? peakUnit : '', E.t('pwContractedLine',{v:fmt(contractedKw,0)}), peakKw != null ? bullet(p.heroCharts.peak,'P') : '', p.peakStatus),
+    ];
+    const heroRow = `<div class="pwhero">
+      ${heroTiles.join('\n      ')}
     </div>`;
     const zhAll = { hourly: p.zoneLast24, today: p.zoneHourly, weekly: p.zoneWeekly, monthly: p.zoneMonthly };
     /* a board with no reading is missing (--), never 0 kWh */
@@ -789,23 +1022,24 @@ window.EKO_C = (function(){
     const shareCap = hasNegative ? E.t('pwDbShareMagnitude', { when: dbWhen, v: fmt(magnitude, 1), u: simKw ? 'kW' : 'kWh' })
       : simKw ? E.t('pwDbShareMw', { mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbShareCap', { when: dbWhen, v: dbTot });
     const dbSub = simKw ? E.t('pwDbSubMw', { n: boards.length, mw: fmt(totKwh / 1000, 2) }) : E.t('pwDbSub', { n: boards.length, v: dbTot, when: dbWhen });
-    const share = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwDbShare'))}</span>
+    const chartAttrs = id => kpiAttrs('widget.power.' + id);
+    const share = `<article class="pwwidget"${chartAttrs('share')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwDbShare'))}</span>
         <span class="alcardm">${esc(shareCap)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dnwrap"><svg viewBox="0 0 160 160" aria-hidden="true">
         ${dsegs.map(s2=>`<circle cx="80" cy="80" r="58" fill="none" stroke="${s2.c}" stroke-width="30" stroke-dasharray="${s2.dash}" stroke-dashoffset="${s2.off}" transform="rotate(-90 80 80)"/>`).join('')}</svg>
         ${magnitude ? dsegs.filter(s2 => s2.pct).map(s2=>`<span class="dnlbl" style="left:${s2.lx}%;top:${s2.ly}%">${s2.pct}%</span>`).join('') : ''}</div>
       <div class="dnleg">${boards.map((x,i2)=>`<span class="dnlegit"><i style="background:${hues[i2]}"></i>${esc(x[0])}</span>`).join('')}</div></article>`;
     const totalMax = Math.max(0, ...boards.map(x=>Math.abs(Number(x[1])||0)));
-    const db = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwDb'))}</span>
+    const db = `<article class="pwwidget"${chartAttrs('boards')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwDb'))}</span>
         <span class="alcardm">${esc(dbSub)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="dblist grow">${boards.map((x,i2) =>
         `<button class="dbrow" data-act="pwBoard" data-i="${i2}" data-on="${String(E.state.pwBoard)===String(i2)}"><span class="dbid">${esc(x[0])}</span>
           <span class="dbbar"><span style="width:${totalMax?((Math.abs(Number(x[1])||0)/totalMax*100).toFixed(1)):0}%;background:${hues[i2]}"></span></span>
           <span class="dbkw">${x[1]==null?'--':(fmt(Number(x[1]), simKw ? 0 : 1)+(simKw ? ' kW' : ' kWh'))}</span>${icon('chevR',12)}</button>`).join('')}</div></article>`;
     /* no board mapped for this project: say so, never an empty donut or 0 kWh rows */
-    const noBoards = titleKey => `<article class="pwwidget"><div class="pwwh"><span class="alcardt">${esc(E.t(titleKey))}</span></div><p class="alempty" data-testid="pw-boards-unset">${esc(E.t('pwDbNotConfigured'))}</p></article>`;
+    const noBoards = (titleKey, id) => `<article class="pwwidget"${chartAttrs(id)}><div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(titleKey))}</span></div><p class="alempty" data-testid="pw-boards-unset">${esc(E.t('pwDbNotConfigured'))}</p></article>`;
     let zh = (zhAll[tr] && zhAll[tr][0]) ? zhAll[tr] : [[]];
     let zhHues = hues;
     let zhNames = boardNames;
@@ -872,8 +1106,8 @@ window.EKO_C = (function(){
       : tr==='monthly' ? E.t('pwEnSubMonthly',{from:xLabels[0]||'',to:xLabels[xLabels.length-1]||''})
       : E.t('pwEnSub',{t:todayTo});
     const enCap = boardIdx >= 0 && zhNames[0] ? zhNames[0] + ' · ' + enCap0 : enCap0;
-    const entrend = `<article class="pwwidget pw-energy-trend">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwEnTrend'))}</span>
+    const entrend = `<article class="pwwidget pw-energy-trend"${chartAttrs('trend')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwEnTrend'))}</span>
         <span class="alcardm">${esc(enCap)}</span>
         <span class="row segbox msA">${seg('rangeHourly','hourly')}${seg('rangeToday','today')}${seg('rangeWeekly','weekly')}${seg('rangeMonthly','monthly')}</span>${window.EKO_A.chrome(E)}</div>
       <div class="ch39"><div class="chy39">${yTicks.map(v=>`<span>${v}</span>`).join('')}</div>
@@ -882,6 +1116,8 @@ window.EKO_C = (function(){
             ${hours ? `<div class="chhits39">${hits}</div>` : ''}</div>
           ${xAxis(hours)}</div></div>
       <div class="pwlegend">${zhNames.map((z,i2)=>`<span><i class="zdot" style="background:${zhHues[i2]}"></i>${esc(z)}</span>`).join('')}</div></article>`;
+    const { kpiOrder, hiddenKpis } = window.INJECTED_PROJECT_CONFIG?.dashboard || {};
+    const layoutChanged = [kpiOrder, hiddenKpis].some(items => items?.some(id => id.startsWith('widget.power.')));
     const renderPower = peak => `<div class="pwarea" data-pg="power">
       <div class="pwheadrow">
         <div><span class="alcardt pgtitle">${esc(E.t('pwTitle'))}</span>
@@ -890,10 +1126,12 @@ window.EKO_C = (function(){
           <button class="btnG btnSm" data-act="goPage" data-page="power-model" data-sub="power">${esc(E.t('modelView'))}</button></span>
       </div>
       ${heroRow}
-      <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}">${boards.length ? share : noBoards('pwDbShare')}${entrend}${boards.length ? db : noBoards('pwDb')}${peak}</div>
+      <div class="pwgrid pg39" data-peak-trend="${peak ? 'shown' : 'hidden'}"${layoutChanged ? ' data-configured-widgets' : ''}>${boards.length ? share : noBoards('pwDbShare', 'share')}${entrend}${boards.length ? db : noBoards('pwDb', 'boards')}${peak}</div>
       ${mvRow(E)}
     </div>`;
-    if (window.EKO_ADNOC) return renderPower('');
+    const parts = peak => ({ tiles: heroTiles, share: boards.length ? share : noBoards('pwDbShare', 'share'), entrend, db: boards.length ? db : noBoards('pwDb', 'boards'), peak,
+      boards: boards.map((x, i2) => ({ name: x[0], kw: x[1], hue: hues[i2] || '#94A3B8', pct: magnitude ? Math.round(Math.abs(Number(x[1]) || 0) / magnitude * 100) : 0 })) });
+    if (window.EKO_ADNOC) return partsOnly ? parts('') : renderPower('');
 
     const pkCap = (simPower && tr === 'today') ? E.t('pwPeakSub15')
       : tr==='hourly' ? E.t('pwPeakSubHourly')
@@ -938,8 +1176,8 @@ window.EKO_C = (function(){
       pkHits += hitCell(label, pkUnit, [{ c: '#4EA3E8', n: E.t('pwPeak'), v: val }]);
     }
     const pTicks = peakScale.ticks(5);
-    const peak = `<article class="pwwidget">
-      <div class="pwwh"><span class="alcardt">${esc(E.t('pwPeakTrend'))}</span>
+    const peak = `<article class="pwwidget"${chartAttrs('peak')}>
+      <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('pwPeakTrend'))}</span>
         <span class="alcardm">${esc(pkCap)}</span>${window.EKO_A.chrome(E)}</div>
       <div class="ch39"><div class="chy39">${pTicks.map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chcol39">
@@ -961,13 +1199,19 @@ window.EKO_C = (function(){
         </div>
         ${xAxis(Math.max(n3, hours))}</div></div>
       <span class="ovkcap">${esc(E.t('pwPenalty'))}</span></article>`;
-    return renderPower(peak);
+    return partsOnly ? parts(peak) : renderPower(peak);
   }
   /* D96: the M&V row declared by the layout document (powerMv widget) */
   function mvRow(E){
     const doc = window.EKO_LAYOUTS[E.state.pageId] || {};
     const w = (doc.widgets || []).find(x => x.type === 'powerMv'); if(!w) return '';
-    const cards = ((w.binding || {}).cards || []).map(k => k === 'baselineVsActual' ? (E.data.power.bva ? window.EKO_BVA.card(E) : `<article class="alcard"><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`) : k === 'meterStatus' ? window.EKO_MT.panel(E) : '').join('');
+    const cards = ((w.binding || {}).cards || []).map(k => {
+      if(k === 'meterStatus') return window.EKO_MT.panel(E, 'widget.power.meters');
+      if(k !== 'baselineVsActual') return '';
+      const id = 'widget.power.baseline';
+      return E.data.power.bva ? window.EKO_BVA.card(E, id)
+        : `<article class="alcard"${kpiAttrs(id)}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('bvaTitle'))}</span></div><p class="alempty" data-testid="bva-unset">${esc(E.t('bvaNotConfigured'))}</p></article>`;
+    }).join('');
     return `<div class="mvgrid" data-layout="${esc((w.binding || {}).layout || 'side')}">${cards}</div>`;
   }
 
@@ -1036,7 +1280,7 @@ window.EKO_C = (function(){
       const chips = ['critical','high','medium'].filter(s => c[s]).map(s => `<span class="statchip" data-sev="${s}">${c[s]} ${esc(t('rib'+s[0].toUpperCase()+s.slice(1)))}</span>`).join('');
       if (chips) return `<span class="regsevs">${chips}</span>`;
       if (r.st === 'stale') return `<span class="statchip" data-sev="stale">${esc(t('chipStale',{h:r.staleH}))}</span>`;
-      if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(t('chipAlarm',{sev:t('ribHigh')}))}</span>`;
+      if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(t('dgv.alarm'))}</span>`;
       return `<span class="tCap">${esc(t('stNormal'))}</span>`;
     };
     const woCell = r => !r.wost ? `<span class="tCap">${esc(t('emptyDash'))}</span>`
@@ -1253,7 +1497,8 @@ window.EKO_C = (function(){
   /* A live parameter row. A point the backend's point control lets the dashboard change opens the point editor. */
   function liveRow(E, name, shown, point) {
     const ctl = point && point.control;
-    if (!ctl || !point.id) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
+    /* the Medical card controls from its Control tab (owner, 26 Nov: Control is a separate tab), so its readings are read only */
+    if (!ctl || !point.id || E.medicalLiveUi) return `<div class="aprow"><dt>${esc(name)}</dt><dd>${esc(shown)}</dd></div>`;
     const tip = E.t(ctl.role === 'setpoint' ? 'pcEditSetpointTip' : 'pcEditStatusTip');
     return `<div class="aprow apctlrow"><dt>${esc(name)}</dt><dd><button type="button" class="apctlval tipU" data-act="pointEditOpen" data-pt="${esc(point.id)}" data-tip="${esc(tip)}" aria-label="${esc(tip + ': ' + name)}">`
       + `${ctl.manual ? `<span class="apctlman">${esc(E.t('pcManual'))}</span>` : ''}<span>${esc(shown)}</span>${icon('pencil', 13)}</button></dd></div>`;
@@ -1353,6 +1598,10 @@ window.EKO_C = (function(){
     if (!rows.length) return '';
     return rows.map(row => liveRow(E, row[0], row[1], row[2])).join('');
   }
+  function workOrderState(E){
+    const configured = window.DashboardData?.config?.workorderExpr || window.INJECTED_PROJECT_CONFIG?.fin?.workorderExpr;
+    return E.data?.workOrderState || (E.medicalLiveUi ? (configured ? 'pending' : 'off') : '');
+  }
   function workOrderBody(E, r) {
     const t = E.t.bind(E);
     const orders = r.workOrders || [];
@@ -1367,7 +1616,7 @@ window.EKO_C = (function(){
     };
     if (!orders.length) {
       const err = (E.data && E.data.workOrderError) || '';
-      const st = (E.data && E.data.workOrderState) || '';
+      const st = workOrderState(E);
       const note = err ? `${t('apWoReadFail')} ${err}` : st === 'off' ? t('apWoOff') : st === 'pending' ? t('apWoPending') : t(r.equipId ? 'apWoNoRows' : 'apWoUnlinked');
       return `<p class="alempty">${esc(t('apWoEmpty'))}</p>`
         + (r.equipId ? row(t('apWoEquip'), r.equipId) : '')
@@ -1398,38 +1647,50 @@ window.EKO_C = (function(){
     return cards + `<p class="apnote">${esc(t('apWoNote'))}</p>`;
   }
 
+  function spLegend(E, spNow, unit){
+    const t = E.t.bind(E);
+    if (spNow == null) return `<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}`;
+    const u = unit ? (/^[°%]/.test(unit) ? unit : ' ' + unit) : '';
+    return `<span class="apcmpdot" data-k="ref"></span>${esc(t('apCmpSpNow'))} <bdi class="tMono" dir="ltr">${esc(fmt(spNow, 1) + u)}</bdi>`;
+  }
   function histChart(E, r, cmp){
     const t = E.t.bind(E), loc = E.lang === 'ar' ? 'ar-AE' : 'en-GB';
     const hist = cmp.hist, n = hist.length;
     const sel = E.state.apHist && E.state.apHist.id === r.id ? E.state.apHist.i : n - 1;
     const i = Math.max(0, Math.min(n - 1, sel)), day = hist[i];
-    const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const siteDay = window.EKO_HEAT?.today?.() || new Date(E.nowMs()).toISOString().slice(0, 10);
+    const today = Date.parse(siteDay + 'T00:00:00Z');
     const dateOf = (d, o) => new Date(d.t).toLocaleDateString(loc, Object.assign({ timeZone: 'UTC' }, o));
     const dayName = d => d.t === today ? t('apHistToday') : d.t === today - 864e5 ? t('apHistYesterday') : dateOf(d, { weekday: 'short', day: 'numeric', month: 'short' });
     const hh = h => String(h).padStart(2, '0');
     const groups = [];
     for (let h = 0; h < 24; h++) groups.push({ label: h % 3 ? '' : hh(h), tip: `${dayName(day)} ${hh(h)}:00`, a: day.a ? day.a[h] : null, b: day.b ? day.b[h] : null });
-    const bars = window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), keep: true, dense: true });
+    const spNow = Number.isFinite(cmp.spNow) ? cmp.spNow : null;
+    const bars = window.ekoCompareBars(groups, { unit: cmp.unit, fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), ref: spNow, refLbl: t('apCmpSpNow'), keep: true, dense: true });
+    const gaps = groups.filter(g => !(typeof g.a === 'number' && isFinite(g.a))).length;   /* hours with no reading: the bars stop there, and a note says so */
+    /* the reference's Analytics chart (K37e, screen M08): the reading a solid line, the set point dashed, the alarm marked when it falls in the window */
+    const line = E.coreUi && window.EKO_CMPUI && day.a;
+    const nz = v => typeof v === 'number' && isFinite(v) ? v : null;
+    const alarmNow = (r.alarms || []).map(x => E.alarm(x)).filter(Boolean).sort((p, q) => (p.ageH || 0) - (q.ageH || 0))[0];
+    const alarmAt = alarmNow ? (Number.isFinite(Date.parse(alarmNow.raisedAt)) ? Date.parse(alarmNow.raisedAt) : E.nowMs() - (+alarmNow.ageH || 0) * 36e5) : NaN;
+    const lineHtml = line ? window.EKO_CMPUI.html({ lang: E.lang, timeZone: 'UTC', alarm: alarmNow ? { sev: alarmNow.sev, raisedAt: alarmAt } : null,
+      comparison: { label: { en: E.ph(cmp.actName || t('apCmpActual')), ar: E.ph(cmp.actName || t('apCmpActual')) }, unit: cmp.unit || '',
+        samples: groups.map((g, h) => ({ at: new Date(day.t + h * 36e5).toISOString(), actual: nz(g.a), setpoint: nz(g.b) })) } }) : '';
     const dayAvg = d => d.aAvg != null && isFinite(d.aAvg) ? d.aAvg : d.bAvg;
     const avgs = hist.map(dayAvg).filter(v => v != null && isFinite(v));
     const lo = Math.min.apply(null, avgs), span = (Math.max.apply(null, avgs) - lo) || 1;
     const cells = hist.map((d, k) => `<i data-on="${k === i ? 1 : 0}" style="height:${dayAvg(d) == null || !isFinite(dayAvg(d)) ? 0 : (25 + (dayAvg(d) - lo) / span * 75).toFixed(1)}%"></i>`).join('');
     const step = (v, dis, lbl, ic) => `<button class="iconbtn icon26" data-act="apHistStep" data-v="${v}" aria-label="${esc(lbl)}"${dis ? ' disabled' : ''}>${icon(ic, 14)}</button>`;
-    const cap = `${esc(E.ph(cmp.actName || t('apCmpActual')))} · ${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`;
+    const cap = line ? `${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}` : `${esc(E.ph(cmp.actName || t('apCmpActual')))} · ${esc(t('apHistHourly'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`;
     return `<p class="tCap">${cap}</p>
       <div class="aphhead">${step(-1, i === 0, t('apHistPrev'), 'chevL')}<span class="aphday">${esc(dayName(day))}</span>${step(1, i === n - 1, t('apHistNext'), 'chevR')}</div>
-      <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
-      <div class="apcmpchart">${bars.html}</div>
+      ${line ? lineHtml : `<div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}${spLegend(E, spNow, cmp.unit)}</div>
+      <div class="apcmpchart">${bars.html}</div>`}
+      ${gaps ? `<p class="tCap">${esc(t('apCmpMiss', { n: gaps }))}</p>` : ''}
       <div class="aphnav" role="slider" tabindex="0" data-id="${esc(r.id)}" data-n="${n}" aria-label="${esc(t('apHistNav'))}" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${i}" aria-valuetext="${esc(dayName(day))}">${cells}<span class="aphwin" style="left:${(i / n * 100).toFixed(3)}%;width:${(100 / n).toFixed(3)}%"></span></div>
       <div class="aphends"><span>${esc(dateOf(hist[0], { day: 'numeric', month: 'short' }))}</span><span>${esc(dateOf(hist[n - 1], { day: 'numeric', month: 'short' }))}</span></div>`;
   }
 
-  /* E15: the drawer for the simulation engine's assets, copied from the pack (engineAssetPanel is its assetPanel) */
-  /* Work-order action as a HEADER ICON (D136 footprint, D47 behaviour): ONE
-     28px slot, three states — idle (create), raising (spinner, no longer a
-     button), raised (a check that opens the Activity tab). The work-order
-     number and the confirmation sentence live in the tooltip, so the header
-     never reflows. */
   function woIcon(E, id){
     const t = E.t.bind(E);
     const phase = (E.state.woPhase||{})[id];
@@ -1624,13 +1885,14 @@ window.EKO_C = (function(){
     const p = PV.predictFor(E, id).find(x => x.state === 'drift'); if(!p) return '';
     const wo = ((E.data.maintenance || {}).wos || []).filter(w => w.asset === id && !w.closedH && w.state !== 'done')[0];
     const tip = [t('ap15.fit', { d: p.lookbackD, r2: fmt(p.r2, 2) }), p.standIn ? t('pv.standIn') : ''].filter(Boolean).join(' · ');
-    return `<section class="pcard ap15kpi" data-tip="${esc(tip)}">
+    return `<section class="pcard ap15kpi"${kpiAttrs('asset.predictedDrift')} data-tip="${esc(tip)}">
       <button class="ap15k" data-act="e14Predict" data-v="${esc(id)}" aria-label="${esc(t('ap15.days') + ' ' + Math.round(p.days))}"><span class="ovklbl">${esc(t('ap15.days'))}</span>
         <span class="ovkval"><span class="ovknum">${esc(fmt(Math.round(p.days), 0))}</span></span><span class="ovkcap">${esc(t('ap15.range', { lo: p.daysLo, hi: p.daysHi }))}</span></button>
       <div class="ap15tr">${PV.projChart(p, 150, 56)}</div>
       ${wo ? `<button class="btnG btnSm ap15act" data-act="woOpen" data-asset="${esc(id)}">${esc(t('br14c.openWo', { wo: wo.id }))}</button>` : ''}</section>`;
   }
-  function engineAssetPanel(E){
+  /* parts: true returns { body } (the current tab's content) instead of the whole panel, for the shared card (assetPanel) to frame */
+  function engineAssetPanel(E, parts){
     const id = E.state.assetSel;
     if(!id) return '';
     const r = E.data.assets.find(a => a.id === id) || (window.EKO_MT && window.EKO_MT.meterAsAsset(E, id));   /* D96: a meter row opens here too */
@@ -1756,6 +2018,7 @@ window.EKO_C = (function(){
     /* D180: the proved result of a fix lives on the Analytics tab (the Activity tab is the two sources only) */
     if(tab === 'analytics' && window.EKO_PROVE && !eng){ const vfs = window.EKO_PROVE.verifiedFor(E, id);
       if(vfs.length) body = sec(t('pv.proved')) + `<div class="pboxes">${vfs.map(v => window.EKO_PROVE.provedBlock(E, v)).join('')}</div>` + body; }
+    if(parts) return { body };
     const tabBtn = (k, lbl, extra) => `<button class="aptab" data-on="${tab===k}" data-act="apTab" data-v="${k}">${esc(lbl)}${extra||''}</button>`;
     return `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}">
       <div class="draghandle"></div>
@@ -1787,16 +2050,20 @@ window.EKO_C = (function(){
   function assetPanel(E){
     const id = E.state.assetSel;
     if(!id) return '';
-    if(E.sim && !finAsset(E, id)) return engineAssetPanel(E);   /* E15: a site run by the simulation engine */
+    /* E15: a site run by the simulation engine keeps its own card only without the new design; with it, the shared card frames the engine's content (below) */
+    if(E.sim && !finAsset(E, id) && !E.coreUi) return engineAssetPanel(E);
     const r = E.data.assets.find(a => a.id === id) || (window.EKO_MT && window.EKO_MT.meterAsAsset(E, id))   /* D96: a meter row opens here too */
       || alarmAsAsset(E, id);   /* an alarm's equipment the register does not list yet */
-    if(!r) return '';
+    if(!r) return E.sim ? engineAssetPanel(E) : '';   /* an item of the register that is not connected (E13) */
     const t = E.t.bind(E), arL = E.lang === 'ar';
+    const medicalCard = E.coreUi;
     const als = (r.alarms||[]).map(x=>E.alarm(x)).filter(Boolean);   /* a refresh can retire an alarm id the row still lists */
     const worst = ['critical','high','medium'].map(s => als.find(a => a.sev === s)).find(Boolean) || als[0];
+    const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
-    const ctl = window.EKO_CTL && window.EKO_CTL.showsControl(E, r);
+    const controlPoints = (r.points || []).filter(p => p.control);
+    const ctl = controlPoints.length > 0 || (!E.medicalLiveUi && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
     if(tab === 'control' && !ctl) tab = 'alarms';
@@ -1805,17 +2072,18 @@ window.EKO_C = (function(){
     const wtySlot = n => { const f = foldNav(n); if (f.indexOf('warrant') === -1) return null; if (f.indexOf('start') !== -1) return 'start'; if (f.indexOf('end') !== -1) return 'end'; return null; };
     const worded = alarmWorded(E, r);
     const fddRows = (r.params || []).filter(p => isFddNav(p[0]) && !wtySlot(p[0]) && p[2] && !worded(p[2]));
-    const alarmPtRows = (r.alarmPts || []).filter(p => fcuClean(p[2]) && !worded(p[2])).map(p => [p[0], fcuClean(p[2])]);
     const analogRows = analogPointRows(E, r);
     /* MAHU and ECO list every FIN point they draw, a missing one as "—"; the rest use the generic analog rows */
     const typeRows = mauPointRows(E, r) || ecoPointRows(r);
     const fahuRows = fahuOverviewRows(E, r);   /* '' for every project but the Eko Hospital, and until its names are verified */
     const cmp = r.compare || null;
     const reason = r.st === 'stale' ? 'dgNoTrend.stale' : (r.trendKind === 'state' ? 'dgNoTrend.state' : 'dgNoTrend.none');
-    const graphBlock = (() => {
+    const graphBlock = tab === 'analytics' ? (() => {
       if (cmp && Array.isArray(cmp.hist) && cmp.hist.length && typeof window.ekoCompareBars === 'function') return histChart(E, r, cmp);
       const dayGroups = cmp && Array.isArray(cmp.days) ? cmp.days.filter(d => d && (d.actual != null || d.sp != null)).map(d => ({ label: d.label, a: d.actual, b: d.sp })) : [];
-      const pairGroups = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.filter(p => p.actual != null || p.sp != null).map(p => ({ label: t(p.key), a: p.actual, b: p.sp, unit: p.unit })) : [];
+      const same = (x, y) => (x || '') === (y || '');
+      const pair = cmp && Array.isArray(cmp.pairs) ? cmp.pairs.find(p => same(p.actName, cmp.actName) && same(p.spName, cmp.spName)) || cmp.pairs[0] : null;
+      const pairGroups = pair && (pair.actual != null || pair.sp != null) ? [{ label: t(pair.key), a: pair.actual, b: pair.sp, unit: pair.unit }] : [];
       const groups = dayGroups.length >= 2 ? dayGroups : pairGroups;
       if (!groups.length || typeof window.ekoCompareBars !== 'function') {
         const hs = cmp && cmp.histState;
@@ -1828,11 +2096,12 @@ window.EKO_C = (function(){
       const cap = days
         ? `${esc(trP(cmp.actName || t('apCmpActual')))} · ${esc(t('apCmpDays'))}${cmp.unit ? ` · ${esc(cmp.unit)}` : ''}`
         : esc(t('apCmpCap'));
-      const bars = window.ekoCompareBars(groups, { unit: days ? cmp.unit : '', fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp') });
+      const spNow = days && Number.isFinite(cmp.spNow) ? cmp.spNow : null;
+      const bars = window.ekoCompareBars(groups, { unit: days ? cmp.unit : '', fmt: v => fmt(v, 1), actLbl: t('apCmpActual'), spLbl: t('apCmpSp'), ref: spNow, refLbl: t('apCmpSpNow') });
       return `<p class="tCap">${cap}</p>
-        <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}<span class="apcmpdot" data-k="sp"></span>${esc(t('apCmpSp'))}</div>
+        <div class="apcmpleg"><span class="apcmpdot" data-k="act"></span>${esc(t('apCmpActual'))}${spLegend(E, spNow, cmp.unit)}</div>
         <div class="apcmpchart">${bars.html}</div>`;
-    })();
+    })() : '';
     const pack = docsFor(E, r);
     const omDocs = pack ? (pack.om ? [pack.om] : []) : (r.omDocs || []);
     const warranty = pack ? (pack.warranty || null) : (r.warranty || null);
@@ -1911,53 +2180,121 @@ window.EKO_C = (function(){
     const recOf = (a, own) => recBox(a.recEn && (arL ? (a.recAr || a.recEn) : a.recEn), a.basisEn && (arL ? (a.basisAr || a.basisEn) : a.basisEn)) + recBox(own);
     let body = '';
     if(tab === 'alarms'){
+      const useMedicalTab = medicalCard && window.EKO_TABSUI && window.EKO_ALUI;
+      const readingRows = (r.alarmPts || []).filter(p => fcuClean(p[2]) && !worded(p[2]));
       const boxes = als.map(a => { const L = E.alarmParts(a);   /* the technical line stays visible, as before */
+        if (useMedicalTab && a === selectedAlarm) {
+          const rec = arL ? a.recAr || a.recEn : a.recEn;
+          const detail = arL ? a.techAr || a.techEn : a.techEn;
+          const message = arL ? a.plainAr || a.plainEn : a.plainEn;
+          const advice = window.EKO_ALUI.finAdvice(detail, message, rec);
+          const readings = medicalAlarmReadings(E, r, worded);
+          const alarm = medicalAlarm(E, a);
+          if (advice.title) alarm[arL ? 'plainAr' : 'plainEn'] = advice.title;
+          const technical = detail?.trim() !== advice.title ? detail : null;
+          const originalMessage = message?.trim() !== advice.title && message?.trim() !== technical?.trim() ? message : null;
+          const guide = window.EKO_GUIDANCE
+            ? window.EKO_GUIDANCE.resolve({ lang: E.lang, type: [r.typeEn, r.id].join(' '), text: [a.plainEn, a.techEn].join(' '), advice })
+            : { steps: advice.steps, causes: advice.causes.map(text => ({ text, verdict: 'notKnown' })) };
+          return window.EKO_TABSUI.alarmTab({
+            lang: E.lang, alarms: [alarm],
+            guide,
+            readings: readings.length ? readings : readingRows.map(p => ({ label: trP(p[0]), value: fcuClean(p[2]) })),
+            tech: { code: technical, points: [originalMessage] },
+            person: who => E.person(who)
+          }) + histBtn(a) + histPanel(a);
+        }
         return `<div class="apalarm">${pbox({ kind: t('ap.alarmKind.' + a.sev), time: a.ageH != null ? E.fmtAge(a.ageH) : (a.age || ''),
           title: (arL ? (a.plainAr || a.plainEn) : a.plainEn) || L.main,
           detail: a.ack ? t('ackShort', { time: a.ack.time, who: E.person(a.ack.who) }) : t('apUnack'),
           value: L.sub ? [t('ap.reading'), L.sub] : null, sev: a.sev, acked: !!a.ack, hend: histBtn(a),
-          actions: a.ack ? [] : [{ act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }] })}${recOf(a, L.rec)}${histPanel(a)}</div>`; }).join('');
+          actions: medicalCard
+            ? (a !== selectedAlarm ? [{ act: 'cardAlarm', data: { alarm: a.id }, label: t('apSelectAlarm') }] : [])
+            : (a.ack ? [] : [{ act: 'ackAlarm', data: { alarm: a.id }, label: t('acknowledge') }]) })}${recOf(a, L.rec)}${histPanel(a)}</div>`; }).join('');
       const fdd = fddRows.map(p => { const v = String(E.clip2(p[2]));
         const healthy = /^(normal|ok|false|off|0|healthy)$/i.test(v.trim()) || /[-–:]\s*normal\s*$/i.test(v);
         const rule = foldNav(p[0]), own = rule ? als.find(a => foldNav(a.state).indexOf(rule) !== -1) : null;
         return pbox({ kind: t('apFdd'), title: trP(p[0]), value: [t(v.length < 16 ? 'dgc.status' : 'ap.reading'), v], sev: healthy ? '' : (own || worst || { sev: 'critical' }).sev }); }).join('');
-      const pts = alarmPtRows.map(p => row(trP(p[0]), esc(p[1]))).join('');
+      const pts = useMedicalTab ? '' : readingRows.map(p => row(trP(p[0]), esc(fcuClean(p[2])))).join('');
       const wo = (r.workOrders || []).length ? sec(t('apWoTab')) + workOrderBody(E, r) : '';
       body = (als.length ? '' : empty('ap.noAlarms')) + (boxes || fdd ? `<div class="pboxes">${boxes}${fdd}</div>` : '')
         + (pts ? sec(t('ap.readings')) + rows(pts) : '') + wo;
     } else if(tab === 'activity'){
-      body = window.EKO_ACT ? window.EKO_ACT.tab(E, r, als, finAsset(E, id)) : empty('ap.noActivity');
+      body = medicalCard && window.EKO_TABSUI ? medicalActivity(E, r, als)
+        : window.EKO_ACT ? window.EKO_ACT.tab(E, r, als, finAsset(E, id)) : empty('ap.noActivity');
     } else if(tab === 'workorder'){
       body = workOrderBody(E, r);
     } else if(tab === 'analytics'){
       const live = typeRows || (fahuRows ? fahuRows + (analogRows || '') : analogRows);
-      body = `<section class="pcard"><h3 class="pcardt">${esc(t('apFullT'))}</h3>${graphBlock}</section>`
+      body = `<section class="pcard"${kpiAttrs('widget.asset.history')}><h3 class="pcardt" data-dashboard-kpi-label>${esc(t('apFullT'))}</h3>${graphBlock}</section>`
         + sec(t('apLiveParams')) + (live ? rows(live) : empty('apNoLive'));
-    } else if(tab === 'om'){
+    } else if(tab === 'om' || (medicalCard && tab === 'warranty')){
       body = rows(row(t('apMake'), esc(r.make || t('emptyDash'))) + row(t('apSerial'), esc(r.serial || t('emptyDash'))) + row(t('apSvc'), esc(r.svc || t('emptyDash')))
           + row(t('apCafmRec'), r.cafm ? `<button class="aplink" aria-disabled="true" data-tip="${esc(t('apCafmOpen'))}">${esc(r.cafm)}</button>` : esc(t('emptyDash'))))
         + sec(t('ap.docs')) + (omDocs.length ? `<div class="pboxes">${omDocs.map(docBox).join('')}</div>` : empty('omEmpty'));
-    } else if(tab === 'warranty'){
+    }
+    if(tab === 'warranty' || (medicalCard && tab === 'om')){
       const dates = (wtyStartVal ? row(t('apWtyStart'), esc(wtyStartVal)) : '') + (wtyEndVal ? row(t('apWtyEnd'), esc(wtyEndVal)) : '') + (wtyLeftTxt ? row(t('apWtyRemain'), esc(wtyLeftTxt)) : '');
-      body = rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
-    } else if(tab === 'control'){
-      body = window.EKO_CTL.controlTab(E, r);
+      body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
+    }
+    if(tab === 'control'){
+      /* the Medical card: the controller card (js/ui/control-ui.js); other cards: B's rows; both on the points B's policy matched */
+      body = controlPoints.length ? (medicalCard && window.EKO_CTLUI
+          ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, readings: r.points, name: p => trP(p.navName), lang: E.lang })
+          : rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join('')))
+        : window.EKO_CTL.controlTab(E, r);
+    }
+    /* the simulation engine's own content (its KPI tile, charts, points, activity, nameplate, record and warranty) inside the shared card */
+    const simBody = !!E.sim && !finAsset(E, id);
+    if (simBody && ['analytics', 'activity', 'workorder', 'om', 'warranty'].includes(tab)) {
+      const engineBody = tb => { const keep = E.state.apTab; E.state.apTab = tb; try { const p = engineAssetPanel(E, true); return p && p.body != null ? p.body : ''; } finally { E.state.apTab = keep; } };
+      body = tab === 'om' || tab === 'warranty' ? engineBody('om') + engineBody('warranty') : engineBody(tab === 'workorder' ? 'activity' : tab);
+    }
+    if (medicalCard && window.EKO_TABSUI && ['om', 'warranty'].includes(tab) && !simBody) {
+      const finId = r.finId || selectedAlarm?.sourceId;
+      const metadata = window.EKO_HOST_ENGINE?.equipmentMetadata?.(id, finId, r.bimId || selectedAlarm?.bimId);
+      const doc = d => d && { name: arL ? d.tAr || d.tEn : d.tEn, url: d.url };
+      body = window.EKO_TABSUI.docsTab({
+        lang: E.lang,
+        asset: {
+          tag: id, make: metadata?.make ?? fcuClean(r.make), model: metadata?.model ?? fcuClean(r.model),
+          serial: metadata?.serial ?? fcuClean(r.serial), installed: metadata?.installed ?? fcuClean(r.installed),
+          svc: metadata?.svc ?? fcuClean(r.svc), cafm: fcuClean(r.cafm),
+          serves: window.EKO_HOST_ENGINE?.servedRooms?.(id, finId),
+        },
+        docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
+      });
+    }
+    const back = E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
+    const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
+    const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
+    if (medicalCard) {
+      /* a project that is not Medical live raises its work orders through the CMMS facade (cwo); the number it returns marks them raised */
+      const raisedWo = !E.medicalLiveUi && E.state.woRaised[id];
+      const alarms = als.map(a => raisedWo ? { ...medicalAlarm(E, a), wo: { id: String(raisedWo), status: 'open' } } : medicalAlarm(E, a));
+      const asset = medicalAsset(r);
+      if (endYmd) asset.wtyEnd = new Date(endYmd.y, endYmd.m - 1, endYmd.d, 23, 59, 59, 999).toISOString();
+      const cardTab = { alarms: 'alarm', om: 'docs', warranty: 'docs', workorder: 'activity' }[tab] || tab;
+      const sector = r.workOrders?.length ? [{ id: 'workorder', label: t('apWoTab') }] : [];
+      return panel + window.EKO_CARDUI.frame({
+        asset, alarms, alarm: alarms.find(a => a.id === selectedAlarm?.id),
+        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: !E.medicalLiveUi, shelve: ['technician', 'engineer', 'manager'].includes(E.role()) }, showPointNote: false,
+        headerActions: eqLabelsEye(E, r) + wide
+      }) + '</aside>';
     }
     const orders = r.workOrders || [];
     const woOver = orders.some(o => o.status === 'over');
     const badge = `<span class="cbadge" data-sev="${worst ? worst.sev : 'none'}">${als.length}</span>`;
     const woBadge = orders.length ? `<span class="cbadge" data-sev="${woOver ? 'high' : 'none'}">${orders.length}</span>` : '';
     const tabBtn = (k, lbl, extra) => `<button class="aptab" data-on="${tab===k}" data-act="apTab" data-v="${k}">${esc(lbl)}${extra||''}</button>`;
-    return `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}">
-      <div class="draghandle"></div>
-      ${E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : ''}
+    return `${panel}
       <div class="aphead">
         <span class="tMono grow fw6" data-tip="${esc(id)}" data-tipif="trunc">${esc(id)}</span>
         <span class="apacts" role="group" aria-label="${esc(t('apActions'))}">
           ${apAct('locate', id, 'box', t('locate3d'))}${woIcon(E, id)}${apAct('none', id, 'external', t('apCafmOpen'))}</span>
         ${eqLabelsEye(E, r)}
         <button class="iconbtn icon26 aibtn tipU" data-act="aiOpen" data-ai-label="${esc(id)}" data-ai-topic="alarms" data-ai-cap="${esc(arL?(r.levelAr||r.level):r.level)}" data-tip="${esc(t('ai.about'))}" aria-label="${esc(t('ai.about'))}">${icon('spark',16)}</button>
-        <button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>
+        ${wide}
         <button class="iconbtn icon26" data-act="closeAsset" aria-label="${esc(t('close'))}">${icon('x',12)}</button>
       </div>
       <div class="apctx" data-tip="${esc(ctx)}" data-tipif="trunc">${esc(ctx)}</div>
@@ -1989,6 +2326,7 @@ window.EKO_C = (function(){
      header and the Alert Centre's display section. It toggles the 3D
      markers only — never the list, the counts or the ribbon. */
   function mkEye(E){
+    if (E.coreUi) return window.EKO_ALUI.markersButton(E.lang);
     const on = !!E.state.markersOn, tp = E.t(on ? 'mkHideTip' : 'mkShowTip');
     return `<button class="iconbtn icon26 mkeye" data-act="mkToggle" data-on="${on}" aria-pressed="${on}"
       data-tip="${esc(tp)}" aria-label="${esc(tp)}">${icon(on ? 'eye' : 'eyeOff', 14)}</button>`;
@@ -2007,7 +2345,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { esc, fmt, chartScale, icon, dicon, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye,
-           execSummary, energySummary, alarmModPanel, energyModPanel,
-           powerPage, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
+  return { alarmCenterWo, esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+           execSummary, energySummary, alarmModPanel, alarmCenterPanel, alarmCenterSummary, alarmCenterAlarms, energyModPanel, alarmTotals, alarmReturned, alarmShelved,
+           powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

@@ -1,5 +1,6 @@
 import type { FinResource } from '@/lib/finProjects'
 import type { JsonObject } from '@/lib/mappingRows'
+import { OPTIONAL_ENERGY_WASTE_KPIS } from '@/lib/dashboard/energyKpis'
 
 /** live = FIN Live Points (one point per key), history = FIN Historical Endpoints (a hisRead query per key) */
 export type MappingBlock = 'live' | 'history'
@@ -76,6 +77,12 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('cost_impact_pf', WASTE_RISK, 'Power factor cost', 'Energy', ['costimpactpf', 'costimppf', 'costimpactpowerfactor', 'costimppowerfactor']),
   live('energy_loss_imbalance', WASTE_RISK, 'Load imbalance waste', 'Energy · kWh', ['savingloadimbkpi', 'energylossimbalance', 'energylossloadimbalance', 'energylossunbalance'], ['kWh']),
   live('cost_impact_imbalance', WASTE_RISK, 'Load imbalance cost', 'Energy', ['costimpactimbalance', 'costimpimbalance', 'costimpactloadimbalance', 'costimploadimbalance']),
+  ...OPTIONAL_ENERGY_WASTE_KPIS.flatMap(({ label, unit, readingLabel, points: [reading, status, waste, cost] }) => [
+    live(reading, WASTE_RISK, readingLabel, `Energy · ${unit}`, [reading.replace(/_/g, ''), readingLabel.toLowerCase().replace(/[^a-z0-9]/g, '')], [unit]),
+    live(status, WASTE_RISK, `${label} status`, 'Energy', [status.replace(/_/g, '')], undefined, 'Str'),
+    live(waste, WASTE_RISK, `${label} energy waste`, 'Energy · kWh', [waste.replace(/_/g, '')], ['kWh', 'MWh']),
+    live(cost, WASTE_RISK, `${label} cost impact`, 'Energy · project currency', [cost.replace(/_/g, '')]),
+  ]),
   live('total_waste_energy', WASTE_RISK, 'Total waste energy', 'Energy · kWh', ['totalwasteenergy', 'totalenergywaste'], ['kWh']),
   live('total_waste_cost', WASTE_RISK, 'Total waste cost', 'Energy', ['totalwastecost', 'totalcostimpact']),
   live('waste_risk_month_energy', WASTE_RISK, 'Monthly energy for risk bars', 'Energy · month-to-date kWh or MWh', ['currentmonthenergyconsumption', 'monthtodate', 'monthlyenergy'], ['kWh', 'MWh']),
@@ -103,6 +110,8 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
 
   hist('Hourly_Energy_Consumption_his', ENERGY, 'Energy by hour', 'Energy · kWh or MWh',
     ['hourlyenergyconsumption', 'energyconsumption', 'hourlyenergy'], ['kWh', 'MWh']),
+  hist('Carbon_Emissions_his', ENERGY, 'Carbon emissions history', 'Energy History · kg CO₂ per hour, or kg CO₂/h',
+    ['carbonemissions'], ['kg', 'kg/h', 'kgCO₂', 'kgCO₂/h']),
   hist('Energy_Performance_his', ENERGY, 'Energy performance history', 'Energy › Summary · last 7 days chart, 7-day average', ['energyperformance'], ['%']),
   // Energy Saving: four dedicated FIN points' daily history, summed for the period picked on Energy (data-map.js savingDays).
   // Client-confirmed: never the Energy Waste points (no ENERGY_LOSS words, no fallback to them) and never the month-to-date
@@ -122,7 +131,6 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   ...BOARDS.map(([k, h, name]) => hist(h, GROUP_MARSA, name, 'Power · kWh', [k], ['kWh'])),
   hist('Energy_Deviation_his', GROUP_UNUSED, 'Energy deviation history', '', ['energydeviation'], ['%']),
   hist('Energy_Use_Intensity_his', GROUP_UNUSED, 'Energy use intensity history', '', ['energyuseintensity', 'hvaceui'], ['kWh/m²']),
-  hist('Carbon_Emissions_his', GROUP_UNUSED, 'Carbon emissions history', '', ['carbonemissions'], ['kg']),
   hist('Daily_Energy_Consumption_his', GROUP_UNUSED, 'Energy by day', '', ['dailyenergyconsumption'], ['kWh']),
   hist('After_Hours_Load_his', GROUP_UNUSED, 'After-hours load history', '', ['afterhoursload'], ['kW', 'kWh']),
 ]

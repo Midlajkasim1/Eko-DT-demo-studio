@@ -91,3 +91,537 @@
 
 /* Utility classes (replacing what would otherwise be inline styles;
    inline style= is reserved for computed positions and chart geometry). */.dashboard-native-container .taS{ text-align:start }.dashboard-native-container .msA{ margin-inline-start:auto }.dashboard-native-container .mt10{ margin-top:10px }.dashboard-native-container .cT2{ color:var(--t2) }.dashboard-native-container .cT3{ color:var(--t3) }.dashboard-native-container .cPos{ color:var(--posTx) }.dashboard-native-container .cWarn{ color:var(--warnTx) }.dashboard-native-container .fw6{ font-weight:600 }.dashboard-native-container .flexnone{ flex:none }.dashboard-native-container .ellip{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }.dashboard-native-container .scrollY{ overflow-y:auto; min-height:0 }.dashboard-native-container .pagepad{ padding:16px; overflow-y:auto }.dashboard-native-container .seclbl{ margin-top:10px; display:block }
+
+/* ----------------------------------------------------------------------------
+   EKO Ref 1.0, WP-BASE-02A (ticket A01): the new UI's density and card section titles. Behind the UI switch
+   (data-ui="v2" on the dashboard container): with it off, nothing here applies. Tokens in tokens.css.
+   ---------------------------------------------------------------------------- */
+/* UX1 compact density (reference css/ux1.css section 1): same window rule as the tokens */
+@media (min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px){
+  .dashboard-native-container[data-ui="v2"] #ovp{ --ovw:var(--spOvp,300px) }
+  .dashboard-native-container[data-ui="v2"] #ekonav{ padding:8px 5px }
+  .dashboard-native-container[data-ui="v2"] .nvi{ height:auto; min-height:32px; gap:8px; padding:0 7px }
+  /* a label longer than the reference's (Security & life safety) wraps at 204 px: a name is never cut */
+  .dashboard-native-container[data-ui="v2"] .nvi .nlbl{ white-space:normal; line-height:1.25; padding-block:4px }
+  .dashboard-native-container[data-ui="v2"] .nsubs{ padding-inline-start:26px }
+  .dashboard-native-container[data-ui="v2"] .nsub{ padding:4px 8px; min-height:26px; box-sizing:border-box }
+  .dashboard-native-container[data-ui="v2"] .ovhead{ padding:9px 12px 2px }
+  .dashboard-native-container[data-ui="v2"] .ovpad{ padding:4px 60px 72px 12px; gap:10px }
+  .dashboard-native-container[data-ui="v2"][dir="rtl"] .ovpad{ padding:4px 12px 72px 60px }
+  .dashboard-native-container[data-ui="v2"] .ovklist{ gap:6px }
+  .dashboard-native-container[data-ui="v2"] .ovk{ padding:7px 9px }
+  .dashboard-native-container[data-ui="v2"] .pwarea{ padding:9px 10px 10px }
+  .dashboard-native-container[data-ui="v2"] .pwtile{ padding:9px 10px }
+  .dashboard-native-container[data-ui="v2"] .pwwidget,.dashboard-native-container[data-ui="v2"] .pwarea .pwwidget{ padding:10px }
+  .dashboard-native-container[data-ui="v2"] .alcard{ padding:9px }
+  .dashboard-native-container[data-ui="v2"] .optgrid{ grid-template-columns:minmax(0,1fr) }
+  .dashboard-native-container[data-ui="v2"] table.dg td{ height:34px }
+  .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="compact"] table.dg td{ height:30px }
+  .dashboard-native-container[data-ui="v2"] .dgwrap[data-density="comfortable"] table.dg td{ height:44px }
+  .dashboard-native-container[data-ui="v2"] #vbar{ padding:4px; gap:6px }
+  /* the reference hides the labels below 1440 px; the Studio keeps them, so a button is as wide as its label (36 px at least) */
+  .dashboard-native-container[data-ui="v2"] #vbar .vtb{ width:auto; height:36px; min-width:36px }
+  .dashboard-native-container[data-ui="v2"] #vbar .vgrp{ gap:2px }
+  .dashboard-native-container[data-ui="v2"] .scrubbar{ gap:8px }
+}
+/* card section titles on every card tab (reference K44-04): primary text, 13 px, 600, uppercase .06em, one stronger line above
+   each title but the first; Arabic is never uppercased or tracked */
+.dashboard-native-container[data-ui="v2"] #assetpanel .apbody .apsec{ margin:0 0 -4px; padding-block-start:12px; border-block-start:1px solid var(--bd2);
+  font-family:var(--fH),sans-serif; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] #assetpanel .apbody > .apsec:first-child{ border-block-start:0; padding-block-start:0 }
+.dashboard-native-container[data-ui="v2"][dir="rtl"] #assetpanel .apbody .apsec{ letter-spacing:0; text-transform:none }
+
+/* ----------------------------------------------------------------------------
+   EKO Ref 1.0, WP-BASE-01A and 01B (ticket A02): the alert standard (DCX-Alert-Standard v1, 26 Nov). Behind the UI switch.
+   01A: one hue per priority in both themes, shape and word always with the colour; text in a priority colour reads the *Txt tokens.
+   The existing glyphs (widgets.js sevGlyph) read --sevCrit, --sevHigh and --sevMed, so they take these hues with the switch on.
+   ---------------------------------------------------------------------------- */
+.dashboard-native-container[data-ui="v2"]{
+  --sevCrit:#EF3348; --sevHigh:#F97316; --sevMed:#F5B800; --sevTrip:#E5243B;
+  --sevCritTxt:#FF7584; --sevHighTxt:#FFA654; --sevMedTxt:#FFD84A; --sevHighTx:#FFA654; --sevMedTx:#FFD84A;
+  --sevInkCrit:#FFFFFF; --sevInkHigh:#FFFFFF; --sevInkMed:#3D2E00;
+  --v2BnCritBg:rgba(255,77,94,.16); --v2BnCritBd:rgba(255,77,94,.38); --v2BnHighBg:rgba(255,145,40,.16); --v2BnHighBd:rgba(255,145,40,.38);
+  --v2BnMedBg:rgba(255,214,51,.14); --v2BnMedBd:rgba(255,214,51,.36);
+  --sevHighT:rgba(255,145,40,.16); --sevMedT:rgba(255,214,51,.14);
+  --v2IcCrit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Ccircle cx='9' cy='9' r='8' fill='%23EF3348'/%3E%3Crect x='8.1' y='4.3' width='1.8' height='6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='13' r='1.1' fill='%23fff'/%3E%3C/svg%3E");
+  --v2IcHigh:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 1.8 16.8 15.8H1.2z' fill='%23F97316' stroke='%23F97316' stroke-width='1.4' stroke-linejoin='round'/%3E%3Crect x='8.1' y='6.6' width='1.8' height='4.6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='13.3' r='1' fill='%23fff'/%3E%3C/svg%3E");
+  --v2IcMed:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect x='1.5' y='1.5' width='15' height='15' rx='4' fill='%23F5B800'/%3E%3Crect x='8.1' y='4.6' width='1.8' height='5.6' rx='.9' fill='%23fff'/%3E%3Ccircle cx='9' cy='12.9' r='1' fill='%23fff'/%3E%3C/svg%3E");
+}
+.dashboard-native-container[data-ui="v2"][data-theme="light"]{
+  --sevCritTxt:#C4162D; --sevHighTxt:#B9500B; --sevMedTxt:#8F6400; --sevHighTx:#B9500B; --sevMedTx:#8F6400;
+  --sevHigh:#F97316; --sevMed:#F5B800;   /* the icon hues stay as dark; text uses the Txt tokens above */
+  --v2BnCritBg:#FEE4E8; --v2BnCritBd:#F9C2CA; --v2BnHighBg:#FFEDD9; --v2BnHighBd:#FBD3AC; --v2BnMedBg:#FFF6C7; --v2BnMedBd:#F3E08A;
+  --sevHighT:#FFEDD9; --sevMedT:#FFF6C7;
+}
+/* 01B: the shared patterns. data-sev="critical|high|medium" picks the family; data-ack="1" drops the tint. The bar sits on the
+   start edge, so it moves to the right in Arabic. One colour per box (rule 2). */
+.dashboard-native-container[data-ui="v2"] [data-sev="critical"]{ --alC:var(--sevCrit); --alT:var(--v2BnCritBg); --alB:var(--v2BnCritBd); --alTx:var(--sevCritTxt); --alIc:var(--v2IcCrit) }
+.dashboard-native-container[data-ui="v2"] [data-sev="high"]{ --alC:var(--sevHigh); --alT:var(--v2BnHighBg); --alB:var(--v2BnHighBd); --alTx:var(--sevHighTxt); --alIc:var(--v2IcHigh) }
+.dashboard-native-container[data-ui="v2"] [data-sev="medium"]{ --alC:var(--sevMed); --alT:var(--v2BnMedBg); --alB:var(--v2BnMedBd); --alTx:var(--sevMedTxt); --alIc:var(--v2IcMed) }
+/* pattern 1, the alarm box: rounded 8 px, plain 1 px border, light tint until acknowledged, a 3 px bar over 60 % of the height */
+.dashboard-native-container[data-ui="v2"] .ekAlBox{ position:relative; border:1px solid var(--bd1); border-radius:8px; background:color-mix(in srgb, var(--alC) 7%, var(--s2)); padding:10px 12px; padding-inline-start:15px }
+.dashboard-native-container[data-ui="v2"] .ekAlBox[data-ack="1"]{ background:var(--s2) }
+/* pattern 2, the list row: no box, a 1 px divider, the same bar; pattern 3, the group row: shaded, same bar; child rows indent it */
+.dashboard-native-container[data-ui="v2"] .ekAlRow{ position:relative; padding:8px 10px; padding-inline-start:13px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-group="1"]{ background:var(--s3) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-child="1"]{ padding-inline-start:27px }
+.dashboard-native-container[data-ui="v2"] :is(.ekAlBox,.ekAlRow)::before{ content:""; position:absolute; inset-inline-start:0; top:20%; height:60%; width:3px; border-radius:2px; background:var(--alC) }
+.dashboard-native-container[data-ui="v2"] .ekAlRow[data-child="1"]::before{ inset-inline-start:14px }
+/* pattern 7, a banner with one priority: tinted fill and border of the family, a 20 px icon, no bar */
+.dashboard-native-container[data-ui="v2"] .ekBanner{ display:flex; align-items:center; gap:10px; border-radius:8px; padding:9px 12px; border:1px solid var(--alB, var(--bd1)); background:var(--alT, var(--s2)); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-sev]::before{ content:""; flex:none; width:20px; height:20px; background:var(--alIc) center/contain no-repeat }
+/* pattern 8, mixed priorities: plain surface, one 3 px bar in the highest priority's colour, no tint (a medium item never sits on red) */
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-mixed="1"]{ position:relative; background:var(--s2); border-color:var(--bd1); padding-inline-start:15px }
+.dashboard-native-container[data-ui="v2"] .ekBanner[data-mixed="1"]::before{ position:absolute; inset-inline-start:0; top:20%; height:60%; width:3px; border-radius:2px; background:var(--alC) }
+/* pattern 11, chips: neutral with the coloured icon before the word ("P2 High"); acknowledged keeps the shape in outline (the glyph's
+   own rule); Tripped is the one solid red chip */
+.dashboard-native-container[data-ui="v2"] .ekPri{ display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; border:1px solid var(--bd2); background:var(--s3); color:var(--t1); font-size:var(--txChipSz); font-weight:var(--txChipW); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker,.ekPriIc)[data-sev]::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker,.ekPriIc)[data-ack="1"]::before{ background:none; border:2px solid var(--alC); box-sizing:border-box; border-radius:50% }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker,.ekPriIc)[data-ack="1"][data-sev="high"]::before{ border-radius:0; border:0; background:var(--alC); clip-path:polygon(50% 0,100% 100%,0 100%,50% 0,50% 22%,14% 86%,86% 86%,50% 22%) }
+.dashboard-native-container[data-ui="v2"] :is(.ekPri,.ekMarker,.ekPriIc)[data-ack="1"][data-sev="medium"]::before{ border-radius:3px }
+.dashboard-native-container[data-ui="v2"] .ekTrip{ display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:11px; background:var(--sevTrip); color:#FFFFFF; font-size:var(--txChipSz); font-weight:600 }
+/* priority text: a word in a priority colour reads the Txt token, so it stays readable on white */
+.dashboard-native-container[data-ui="v2"] .ekPriTx[data-sev]{ color:var(--alTx) }
+/* rule 1 (K36b D3): a box that is not an alarm (KPI and status tiles, hall tiles, chips) never takes a coloured border or bar */
+.dashboard-native-container[data-ui="v2"] .ekTile{ border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
+/* A03 (Ref 1.0 WP-BASE-02C): the panel's Wide button, beside its collapse or close control; pressed while the panel is Wide */
+.dashboard-native-container[data-ui="v2"] .spwide{ display:inline-flex; align-items:center; gap:4px; height:26px; min-width:24px; padding:0 8px; border-radius:6px; border:0; background:transparent;
+  color:var(--t2); font:500 var(--txBtnSz) var(--fB),sans-serif; cursor:pointer; flex:none }
+.dashboard-native-container[data-ui="v2"] .spwide:hover{ background:var(--elevHover); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .spwide[aria-pressed="true"]{ background:var(--accT); color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .spwide:focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .spwide{ min-height:44px; min-width:44px } }
+/* A04 (Ref 1.0 WP-BASE-02E): a tag (asset, room or point code, "FCU L2-01") never breaks across lines and reads left to right inside
+   Arabic text, in the code font */
+.dashboard-native-container[data-ui="v2"] .ekTag{ font-family:'JetBrains Mono',monospace; white-space:nowrap; direction:ltr; unicode-bidi:isolate }
+/* A05 (Ref 1.0 WP-CORE-01A, CORE-03): one marker per piece of equipment, its highest active priority, the chip's icon (filled, or outline
+   once acknowledged or shelved); tinted only when selected; a 44 px target on touch. js/ui/alarm-ui.js builds it. */
+.dashboard-native-container[data-ui="v2"] .ekMarker{ pointer-events:auto; display:inline-grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMarker[data-sev]::before{ width:18px; height:18px }
+.dashboard-native-container[data-ui="v2"] .ekMarker[data-sel="1"]{ background:var(--alT); box-shadow:0 0 0 1px var(--alB) }
+.dashboard-native-container[data-ui="v2"] .ekMarker:focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .ekMarker{ width:44px; height:44px } }
+/* the "Show in model" switch: off hides the markers only; nothing else moves or changes colour */
+.dashboard-native-container[data-ui="v2"][data-markers="off"] .ekMarker{ visibility:hidden }
+.dashboard-native-container[data-ui="v2"] .ekMkChip{ display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 9px; border-radius:13px; border:1px solid var(--bd2); background:var(--s3);
+  color:var(--t1); font:var(--txChipW) var(--txChipSz) var(--fB),sans-serif; white-space:nowrap; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMkChip[aria-pressed="false"]{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekMkBtn{ display:inline-grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--t2); cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMkBtn:hover{ background:var(--elevHover); color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] :is(.ekMkChip,.ekMkBtn):focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
+.dashboard-native-container[data-ui="v2"] .ekMkIc{ display:inline-flex }
+/* A06 (Ref 1.0 WP-CORE-06A, 06B): the equipment card frame (js/ui/card-ui.js). The name wraps and is never cut; the buttons stay on line 1. */
+.dashboard-native-container[data-ui="v2"] .ekCardHead{ display:block; padding:12px 14px 8px }
+.dashboard-native-container[data-ui="v2"] .ekCardL1{ display:flex; align-items:flex-start; gap:8px }
+.dashboard-native-container[data-ui="v2"] .ekPriIc{ display:inline-grid; place-items:center; flex:none; width:18px; height:20px }
+.dashboard-native-container[data-ui="v2"] .ekPriIc[data-sev]::before{ width:16px; height:16px }
+.dashboard-native-container[data-ui="v2"] .ekCardName{ flex:1; min-width:0; margin:0; font:600 var(--txPanelSz)/1.3 var(--fH),sans-serif; color:var(--t1); white-space:normal; overflow-wrap:break-word }
+/* in the card name a tag may break at its hyphens (owner, 27 Nov: the name is never cut, wrapping wins) */
+.dashboard-native-container[data-ui="v2"] .ekCardName .ekTag{ white-space:normal }
+.dashboard-native-container[data-ui="v2"] .ekCardBtns{ display:flex; align-items:center; gap:2px; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCardBtns button:disabled{ opacity:.45; cursor:not-allowed }
+.dashboard-native-container[data-ui="v2"] .ekCardSub{ margin:4px 0 0; color:var(--t2); font-size:var(--txSubSz); line-height:1.45 }
+.dashboard-native-container[data-ui="v2"] .ekSrc{ height:20px; padding:0 7px; vertical-align:1px }
+.dashboard-native-container[data-ui="v2"] .ekWty{ display:block; width:100%; margin-top:6px; padding:4px 0; border:0; border-block-start:1px solid var(--bd1); background:none; color:var(--t2);
+  font:var(--txSubSz) var(--fB),sans-serif; text-align:start; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekWty:hover{ color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekCardTabs{ display:flex; gap:0; padding:0 6px; border-block-end:1px solid var(--bd1); overflow-x:auto; scrollbar-width:none }
+/* five tabs in one row at the 340 px panel (MED-07 check): tighter tabs, no gap */
+.dashboard-native-container[data-ui="v2"] .ekCardTabs .aptab{ padding-inline:7px; flex:none }
+/* the footer: the EKO-only line, then Shelve and the main button at the end; the body scrolls above it */
+.dashboard-native-container[data-ui="v2"] .ekCardFoot{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container[data-ui="v2"] .ekAckOnly{ flex:1 1 140px; color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCardActs{ display:flex; gap:8px; margin-inline-start:auto }
+.dashboard-native-container[data-ui="v2"] .ekCardActs button{ white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekCardMain[data-armed="1"]{ background:var(--sevHigh); color:#FFFFFF }
+/* armed, the button names the unit ("Acknowledge Fan coil, patient room 2.11 FCU L2-01 in EKO? Press again"): it takes the footer row and wraps, never cut */
+.dashboard-native-container[data-ui="v2"] .ekCardActs:has(> .ekCardMain[data-armed="1"]){ flex:1 1 100%; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCardActs button.ekCardMain[data-armed="1"]{ flex:1 1 auto; min-width:0; white-space:normal; text-align:start }
+.dashboard-native-container[data-ui="v2"] .ekCardActs button:disabled{ opacity:.5; cursor:not-allowed }
+@media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekCardActs{ flex:1 1 100% } .dashboard-native-container[data-ui="v2"] .ekCardMain{ flex:1 } }
+/* the More and Shelve menus: one overlay surface, never covering the control that opened it */
+.dashboard-native-container[data-ui="v2"] .ekMore{ position:relative; display:inline-flex }
+.dashboard-native-container[data-ui="v2"] .ekMenu{ position:absolute; z-index:30; inset-inline-end:0; top:calc(100% + 4px); display:grid; min-width:160px; padding:4px; border:1px solid var(--elevBd);
+  border-radius:var(--radPop); background:var(--elev); box-shadow:var(--shadowPop) }
+.dashboard-native-container[data-ui="v2"] .ekCardFoot .ekMenu{ top:auto; bottom:calc(100% + 4px) }
+.dashboard-native-container[data-ui="v2"] .ekMenu[hidden]{ display:none }
+.dashboard-native-container[data-ui="v2"] .ekMenu button{ padding:7px 10px; border:0; border-radius:4px; background:none; color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekMenu button:hover{ background:var(--elevHover) }
+/* A07 (Ref 1.0 WP-CORE-02A, 02B): the marker popup (js/ui/popup-ui.js). The top row drags it; the leader line joins it to its marker.
+   It belongs to the model: above the Ask EKO button (57), under #overlays (60), where the Brief, dialogs and menus sit. The dashboard's
+   body lets clicks through to the model (pointer-events:none), so the popup and the markers take them back. */
+.dashboard-native-container[data-ui="v2"] .ekPop{ position:fixed; z-index:58; pointer-events:auto; width:264px; max-width:calc(100vw - 28px); box-sizing:border-box; padding:12px 14px;
+  border:1px solid var(--elevBd); border-radius:10px; background:var(--elev); background:color-mix(in srgb, var(--elev) 88%, transparent);
+  backdrop-filter:blur(16px); box-shadow:var(--shadowPop); color:var(--t1); font-size:var(--txBodySz) }
+.dashboard-native-container[data-ui="v2"] .ekPopTop{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:-2px 0 8px; cursor:move; touch-action:none; user-select:none }
+.dashboard-native-container[data-ui="v2"] .ekPopTop .ekPri{ border-radius:6px; background:transparent }
+.dashboard-native-container[data-ui="v2"] .ekPopX{ margin-inline-start:auto; cursor:pointer; border:1px solid var(--bd2); border-radius:6px }
+.dashboard-native-container[data-ui="v2"] .ekPopT{ font:600 var(--txTitleSz)/1.3 var(--fH),sans-serif; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekPopT .ekTag{ white-space:normal }
+.dashboard-native-container[data-ui="v2"] .ekPopWhat{ margin-top:3px; line-height:1.35; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekPopSub, .dashboard-native-container[data-ui="v2"] .ekPopState{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekPopActs{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+.dashboard-native-container[data-ui="v2"] .ekWoChip{ cursor:pointer; font-family:'JetBrains Mono',monospace }
+@media (pointer:coarse){ .dashboard-native-container[data-ui="v2"] .ekPopTop{ min-height:44px } }
+.dashboard-native-container[data-ui="v2"] .ekLead{ position:fixed; inset:0; width:100vw; height:100vh; z-index:58; pointer-events:none; overflow:visible }
+.dashboard-native-container[data-ui="v2"] .ekLead path{ stroke:var(--link); stroke-width:1.8 }
+.dashboard-native-container[data-ui="v2"] .ekLead circle{ fill:var(--link) }
+.dashboard-native-container .mklayer[data-asset-focus] .mk[data-sel="0"]:not(:hover):not(:focus-visible){ opacity:.35 }
+/* the phone: a bottom sheet, no line, no drag */
+@media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekPopSheet{ left:0 !important; right:0; top:auto !important; bottom:0; width:auto; max-width:none; border-radius:12px 12px 0 0 }
+  .dashboard-native-container[data-ui="v2"] .ekPopSheet .ekPopTop{ cursor:default } }
+/* A07 (Ref 1.0 WP-CORE-05): the Overview right panel (js/ui/overview-ui.js). One row per unit; the time in its own column, never overlapped. */
+.dashboard-native-container[data-ui="v2"] .ekNN, .dashboard-native-container[data-ui="v2"] .ekBySys{ margin:0 0 10px; padding:4px 0 8px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekBySys{ border-color:var(--bd1); background:var(--s2) }
+.dashboard-native-container[data-ui="v2"] :is(.ekNN,.ekBySys) > .ovtitle{ display:flex; align-items:center; gap:6px; margin:6px 0 4px; padding:0 10px }
+.dashboard-native-container[data-ui="v2"] :is(.ekNN,.ekBySys) > .ovtitle [data-info]{ margin-inline-start:auto }
+.dashboard-native-container[data-ui="v2"] .ekNNCount{ min-inline-size:18px; padding:0 5px; border-radius:9px; background:var(--s3); color:var(--t1); font:600 11px/16px 'JetBrains Mono',monospace; text-align:center }
+.dashboard-native-container[data-ui="v2"] .ekNN .ekNNRow:last-of-type{ border-block-end:0 }
+.dashboard-native-container[data-ui="v2"] .ekNNRow{ display:grid; grid-template-columns:17px minmax(0,1fr) auto; column-gap:8px; row-gap:1px; align-items:start; width:100%; padding:7px 10px;
+  border:0; border-block-end:1px solid var(--bd1); background:none; color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekNNRow:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekNNRow .ekPriIc{ width:17px; height:17px; grid-row:1 / span 2 }
+.dashboard-native-container[data-ui="v2"] .ekNNRow .ekPriIc[data-sev]::before{ width:17px; height:17px }
+.dashboard-native-container[data-ui="v2"] .ekNNName{ font-weight:500; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekNNTime{ color:var(--t3); font-family:'JetBrains Mono',monospace; font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekNNWhat{ grid-column:2 / 4; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekNNRow[data-shelved="1"] .ekNNWhat{ color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekNNNone, .dashboard-native-container[data-ui="v2"] .ekSysClear{ margin:6px 10px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekSysGrid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 10px }
+.dashboard-native-container[data-ui="v2"] .ekSys{ display:grid; gap:2px; width:100%; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2); color:inherit; font:inherit; font-size:var(--txSubSz); text-align:start; cursor:pointer }
+.dashboard-native-container[data-ui="v2"] .ekSys:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekSys:focus-visible{ outline:2px solid var(--acc); outline-offset:2px }
+.dashboard-native-container[data-ui="v2"] .ekSysT{ display:flex; align-items:center; gap:6px; color:var(--t1); font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekSysT::before{ content:""; flex:none; width:12px; height:12px; background:var(--alIc) center/contain no-repeat }
+.dashboard-native-container[data-ui="v2"] .ekSysN{ color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekSysW{ color:var(--t2); overflow-wrap:break-word }
+/* A08 (Ref 1.0 WP-CORE-06C, 06D): the card's Alarm, Activity and Documents tabs (js/ui/tabs-ui.js). Plain rows and dividers; section titles
+   are the card style (.apsec, A01); the only alarm box is on the Alarm tab. Two columns once the card is 640 px wide (Wide). */
+.dashboard-native-container[data-ui="v2"] .apbody:has(.ekTab){ container-type:inline-size }   /* the Alarm tab sits inside the list of alarm boxes: any depth */
+.dashboard-native-container[data-ui="v2"] .ekTab{ display:grid; gap:14px; padding:0 0 4px }
+@container (min-width:640px){ .dashboard-native-container[data-ui="v2"] .ekTab{ grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px } .dashboard-native-container[data-ui="v2"] .ekBoxes{ grid-column:1 / -1 } }
+.dashboard-native-container[data-ui="v2"] .ekBoxes{ display:grid; gap:8px }
+.dashboard-native-container[data-ui="v2"] .ekAlBoxH{ display:flex; align-items:center; justify-content:space-between; font-weight:600; font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekAlBoxT{ margin-top:3px; font-weight:500 }
+.dashboard-native-container[data-ui="v2"] .ekAlBoxS{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekSec{ display:grid; gap:6px; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekRow{ display:grid; grid-template-columns:minmax(40%,1fr) auto; gap:4px 10px; align-items:baseline; padding:5px 0; border:0; background:none;
+  color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; width:100% }
+.dashboard-native-container[data-ui="v2"] button.ekRow{ cursor:pointer } .dashboard-native-container[data-ui="v2"] button.ekRow:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekRowL{ font-weight:500; min-width:0; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekRowV{ color:var(--t2); text-align:end }
+.dashboard-native-container[data-ui="v2"] .ekRowS{ grid-column:1 / -1; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekDoc{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto }
+.dashboard-native-container[data-ui="v2"] .ekDoc[data-missing="1"]{ grid-template-columns:minmax(0,1fr) auto }
+.dashboard-native-container[data-ui="v2"] .ekMiss, .dashboard-native-container[data-ui="v2"] .ekDoc[data-missing="1"] .ekRowL{ color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekOpen{ padding:2px 10px }
+.dashboard-native-container[data-ui="v2"] .ekOpen[data-demo="1"]{ border-style:dashed; opacity:.55; cursor:not-allowed }
+.dashboard-native-container[data-ui="v2"] .ekEmpty, .dashboard-native-container[data-ui="v2"] .ekNote{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekSteps{ margin:0; padding-inline-start:20px; display:grid; gap:4px }
+.dashboard-native-container[data-ui="v2"] .ekAll{ justify-self:start; margin-top:4px }
+.dashboard-native-container[data-ui="v2"] .ekAll:disabled{ opacity:.5; cursor:not-allowed }
+.dashboard-native-container[data-ui="v2"] .ekFold > summary{ cursor:pointer; list-style-position:inside }
+.dashboard-native-container[data-ui="v2"] .ekCount{ color:var(--t3); font-weight:500 }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold > summary{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold > summary::after{ content:""; margin-inline-start:auto; inline-size:6px; block-size:6px;
+  border:solid var(--t2); border-width:0 1px 1px 0; transform:rotate(45deg) }
+.dashboard-native-container[data-ui="v2"] .ekCauseFold[open] > summary::after{ transform:rotate(225deg) }
+.dashboard-native-container[data-ui="v2"] .ekCauses{ display:grid; gap:4px; padding:0; margin:6px 0 0; list-style:none }
+.dashboard-native-container[data-ui="v2"] .ekCause{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:4px 10px;
+  padding:6px 8px; border:1px solid var(--bd1); border-radius:6px; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekCause[data-verdict="ruledOut"], .dashboard-native-container[data-ui="v2"] .ekCauseValue{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCauseValue{ grid-column:1 / -1; font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekTabAlarm .ekRow{ grid-template-columns:minmax(40%,1fr) minmax(0,auto) }
+.dashboard-native-container[data-ui="v2"] .ekTabAlarm .ekRowV{ overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekTech{ grid-column:1 / -1; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekTech div{ overflow-wrap:anywhere; white-space:pre-wrap }
+.dashboard-native-container[data-ui="v2"] .ekTech:not([open]) .ekTechHide, .dashboard-native-container[data-ui="v2"] .ekTech[open] .ekTechShow{ display:none }
+@media (max-width:767px){ .dashboard-native-container[data-ui="v2"] .ekFold > summary.apsec{ min-height:44px; display:flex; align-items:center } }
+/* A16 (reference L2, css/layers.css): the Layers panel (js/ui/layers-ui.js). A row: the name, what it holds (wraps, never cut), On or
+   Off in words, the switch. Sets as chips; Save as... dashed; the naming field under them. */
+.dashboard-native-container[data-ui="v2"] .ekLay{ display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayHead{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekLayT{ font-weight:600; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekLayQ{ flex:1 1 0; min-width:0; padding:4px 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit }
+.dashboard-native-container[data-ui="v2"] .ekLayList{ display:grid; gap:1px; max-height:min(34vh, 300px); overflow-y:auto; scrollbar-width:thin }
+.dashboard-native-container[data-ui="v2"] .ekLayRow{ display:flex; align-items:center; gap:10px; min-height:38px; padding:3px 8px; border:0; border-radius:6px; background:none;
+  color:var(--t1); text-align:start; font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[hidden], .dashboard-native-container[data-ui="v2"] .ekLayEmpty[hidden], .dashboard-native-container[data-ui="v2"] .ekLayName[hidden],
+.dashboard-native-container[data-ui="v2"] .ekLayWhy[hidden], .dashboard-native-container[data-ui="v2"] .ekLaySave[hidden]{ display:none }
+.dashboard-native-container[data-ui="v2"] .ekLayRow:hover{ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekLayNm{ flex:1 1 0; display:flex; flex-direction:column; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayN{ line-height:1.25; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekLayD{ font-size:11.5px; color:var(--t3); line-height:1.3; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="false"] .ekLayN{ color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekLaySt{ font-size:var(--txSubSz); color:var(--t3); min-width:2.4em; text-align:end }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLaySt{ color:var(--t1); font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekLayKnob{ flex:none; position:relative; width:30px; height:16px; border-radius:999px; background:var(--s3); border:1.5px solid var(--bd2); box-sizing:border-box }
+.dashboard-native-container[data-ui="v2"] .ekLayKnob i{ position:absolute; top:1.5px; inset-inline-start:2px; width:10px; height:10px; border-radius:50%; background:var(--t3); transition:inset-inline-start .15s }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLayKnob{ background:var(--acc); border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekLayRow[data-on="true"] .ekLayKnob i{ inset-inline-start:15px; background:#fff }
+.dashboard-native-container[data-ui="v2"] .ekLaySets{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container[data-ui="v2"] .ekLaySet{ display:inline-flex; align-items:center; min-height:26px; max-width:100%; padding:2px 10px; box-sizing:border-box; border:1px solid var(--bd2);
+  border-radius:999px; background:none; font:var(--txSubSz) var(--fB),sans-serif; color:var(--t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLaySet:hover{ color:var(--t1); border-color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekLaySet[data-on="true"]{ border-color:var(--acc); color:var(--acc); background:var(--accT) }
+.dashboard-native-container[data-ui="v2"] .ekLaySave{ border-style:dashed }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW{ display:inline-flex; align-items:center; max-width:100% }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW .ekLaySet{ border-start-end-radius:0; border-end-end-radius:0; border-inline-end:0 }
+.dashboard-native-container[data-ui="v2"] .ekLayDel{ display:inline-flex; align-items:center; justify-content:center; min-height:26px; width:24px; border:1px solid var(--bd2); border-start-end-radius:999px;
+  border-end-end-radius:999px; background:none; color:var(--t3); cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekLaySetW[data-on="true"] .ekLayDel{ border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekLayDel:hover{ color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekLayName{ display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.dashboard-native-container[data-ui="v2"] .ekLayNmIn{ flex:1 1 140px; min-width:0; padding:4px 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit }
+.dashboard-native-container[data-ui="v2"] .ekLayWhy{ flex-basis:100%; margin:0; color:var(--sevHigh); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekLayEmpty{ margin:0; padding:8px; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekLayFoot{ color:var(--t3); font-size:var(--txSubSz) }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekLayRow, .dashboard-native-container[data-ui="v2"] .ekLaySet, .dashboard-native-container[data-ui="v2"] .ekLayDel{ min-height:44px } }
+/* A17 (reference K37e, css/k37e.css): the reading against its set point (js/ui/compare-ui.js). The plot reads left to right in
+   Arabic too (time runs that way); the reading solid in the accent, the set point dashed, the legend says which is which. */
+.dashboard-native-container[data-ui="v2"] .ekCmp{ display:grid; gap:4px; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCmpPlot{ position:relative; height:120px; padding-top:16px; padding-inline-start:34px }
+.dashboard-native-container[data-ui="v2"] .ekCmpIn{ position:relative; height:100% }
+.dashboard-native-container[data-ui="v2"] .ekCmpSvg{ display:block; width:100%; height:100%; overflow:visible }
+.dashboard-native-container[data-ui="v2"] .ekCmpGrid{ stroke:var(--bd1); stroke-width:1; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpSp{ fill:none; stroke:var(--t2); stroke-width:1.2; stroke-dasharray:5 4; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpAl{ stroke-width:1.2; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpLine{ fill:none; stroke:var(--acc); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke }
+.dashboard-native-container[data-ui="v2"] .ekCmpAnn{ position:absolute; top:0; left:34px; right:0; height:16px }
+.dashboard-native-container[data-ui="v2"] .ekCmpAlL{ position:absolute; top:0; font-size:11.5px; line-height:16px; color:var(--t2); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekCmpY{ position:absolute; left:0; width:30px; text-align:right; font-size:11px; line-height:1; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekCmpX{ display:flex; justify-content:space-between; padding-left:34px; font-size:11px; color:var(--t3) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLeg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:4px; font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLeg > span{ display:inline-flex; align-items:center; gap:5px }
+.dashboard-native-container[data-ui="v2"] .ekCmpLgL{ display:inline-block; width:14px; height:2px; background:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCmpLgS{ display:inline-block; width:14px; border-top:2px dashed var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCmpNone{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
+/* Asset Register, the model collapsed (reference D148, css/components.css .regrail): a rail that says Model with the count in alarm,
+   on the model's own backdrop; one press opens the model. Every project (it replaced a bare 28 px strip with a 12 px chevron). */
+.dashboard-native-container .regrail{ flex:none; width:44px; display:flex; flex-direction:column; align-items:center; gap:10px; padding-block:12px;
+  background:var(--viewerBg); border-inline-end:1px solid var(--bd1); box-sizing:border-box; pointer-events:auto }
+.dashboard-native-container .regrailbtn{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:8px 4px; border:0; border-radius:8px; background:none;
+  color:var(--t2); cursor:pointer; font-family:var(--fB),sans-serif; font-size:var(--txCapSz) }
+.dashboard-native-container .regrailbtn:hover{ background:var(--s3); color:var(--t1) }
+.dashboard-native-container .regrailbtn:focus-visible{ outline:2px solid var(--acc); outline-offset:1px }
+.dashboard-native-container .regraillbl{ writing-mode:vertical-rl; letter-spacing:.4px }
+.dashboard-native-container[dir="rtl"] .regraillbl{ letter-spacing:0 }
+@media (max-width:1023px){ .dashboard-native-container .regrail{ display:none } }
+/* A13 time filter (live heat map, Energy history): each button on one line; the Custom range dates on a row of their own under
+   the buttons, each label beside its field; the reversed-range note under them */
+.dashboard-native-container .ekTime{ flex-wrap:wrap; row-gap:6px }
+.dashboard-native-container .ekTime .seg{ white-space:nowrap }
+.dashboard-native-container .ekTime > [data-keep="hmdates"], .dashboard-native-container .ekTime > .alcardm{ order:3; flex-basis:100% }
+.dashboard-native-container .ekTime [data-keep="hmdates"] .rpfld{ flex-direction:row; align-items:center; gap:6px }
+/* CORE-09A: the card's last row clears the Ask EKO launcher (fixed, 16 px from the bottom, 40 px tall) */
+.dashboard-native-container[data-ui="v2"] #assetpanel .ekCardFoot{ padding-block-end:64px }
+/* the Control tab (js/ui/control-ui.js, reference K41a controller card): one block per point, the held changes in a bottom bar */
+.dashboard-native-container[data-ui="v2"] .ekCtl{ display:grid; gap:12px; padding:12px 14px 16px }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop{ display:grid; gap:2px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow{ display:grid; gap:6px; padding:10px 12px; border:1px solid var(--bd1); border-radius:8px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlHead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlName{ font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
+.dashboard-native-container[data-ui="v2"] .ekCtlNum{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlVal{ min-width:5.5em; text-align:center; font-size:var(--txTitleSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSeg{ flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="warn"]{ color:var(--sevHighTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="ok"]{ color:var(--pos, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSub[data-tone="bad"]{ color:var(--sevCritTxt, var(--t1)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlState{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlBar, .dashboard-native-container[data-ui="v2"] .ekCtlAsk{ position:sticky; bottom:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 -4px 12px rgba(0,0,0,.08) }
+.dashboard-native-container[data-ui="v2"] .ekCtlAsk p{ margin:0; flex:1 1 100%; font-weight:600 }
+.dashboard-native-container[data-ui="v2"] .ekCtlNone{ margin:0; color:var(--t2) }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtl :is(button, .seg){ min-height:44px; min-width:44px } }
+/* the bottom time bar (Heat map, Energy) with the A13 filter: grows to two rows when Custom range shows its dates, never spills */
+.dashboard-native-container .heatbar:has(.ekTime){ height:auto; min-height:44px; flex-wrap:wrap; row-gap:6px; padding-block:6px }
+.dashboard-native-container .heatbar .ekTime{ margin-inline-start:auto }
+/* the Control tab as the reference's controller card (K41a, design F): one card, the set point dial first, then a section per point
+   separated by a line; a switch for on/off, a segmented row for choices with a dot on the value the unit has now */
+.dashboard-native-container[data-ui="v2"] .ekCtl{ gap:0; margin:12px 14px 16px; padding:14px 16px 12px; border:1px solid var(--bd1); border-radius:12px; background:var(--s1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+.dashboard-native-container[data-ui="v2"] .ekCtlTop .apsec{ margin:0; border:0; padding:0 }
+.dashboard-native-container[data-ui="v2"] .ekCtlLive{ display:inline-flex; align-items:center; gap:6px; color:var(--t2); font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container[data-ui="v2"] .ekCtlLive i{ width:6px; height:6px; border-radius:50%; background:var(--pos, #34d399) }
+.dashboard-native-container[data-ui="v2"] .ekCtl > .ekCtlSub{ margin-top:2px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow{ gap:6px; padding:12px 0 0; margin-top:12px; border:0; border-top:1px solid var(--bd1); border-radius:0; background:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlRow:first-of-type{ border-top:0; margin-top:6px }
+.dashboard-native-container[data-ui="v2"] .ekCtlSp{ justify-items:center; text-align:center }
+.dashboard-native-container[data-ui="v2"] .ekCtlSp .ekCtlHead, .dashboard-native-container[data-ui="v2"] .ekCtlSp .ekCtlState{ justify-self:stretch; text-align:start }
+.dashboard-native-container[data-ui="v2"] .ekCtlDial{ display:flex; align-items:center; justify-content:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlRing{ position:relative; width:156px; height:156px; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlG{ display:block; width:100%; height:100%; overflow:visible }
+.dashboard-native-container[data-ui="v2"] .ekCtlWell{ fill:var(--s2); stroke:var(--bd1); stroke-width:1 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk{ stroke:var(--t3); stroke-width:1.5; stroke-linecap:round; opacity:.55 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk.mj{ stroke-width:2.2 }
+.dashboard-native-container[data-ui="v2"] .ekCtlTk.on{ stroke:var(--acc); opacity:1 }
+.dashboard-native-container[data-ui="v2"] .ekCtlRm{ fill:var(--pos, #0f766e) }
+.dashboard-native-container[data-ui="v2"] .ekCtlKnob{ fill:var(--s1); stroke:var(--bd2); stroke-width:1; filter:drop-shadow(0 3px 4px rgba(0,0,0,.28)) }
+.dashboard-native-container[data-ui="v2"] .ekCtlInd{ stroke:var(--acc); stroke-width:3.2; stroke-linecap:round }
+.dashboard-native-container[data-ui="v2"] .ekCtlEnd{ font-size:14px; fill:var(--t2); font-family:var(--fB),sans-serif }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; line-height:1.15 }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen b{ font-size:24px; font-weight:600; color:var(--t1) }
+.dashboard-native-container[data-ui="v2"] .ekCtlCen b.pv{ color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCtlU{ font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCtlCap{ font-size:12px; color:var(--t2) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt{ width:32px; height:32px; min-width:32px; min-height:32px; flex:none; border-radius:50%; border:1px solid var(--bd2); background:var(--s2); color:var(--t1); font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; pointer-events:auto }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt:hover:not(:disabled){ background:var(--elevHover) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSt:disabled{ opacity:.5; cursor:default }
+.dashboard-native-container[data-ui="v2"] .ekCtlRoom{ color:var(--t1); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSwTop{ display:flex; align-items:center; gap:10px }
+.dashboard-native-container[data-ui="v2"] .ekCtlSwTop .ekCtlHead{ flex:1 1 auto; min-width:0 }
+.dashboard-native-container[data-ui="v2"] .ekCtlOn{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw{ position:relative; width:44px; height:24px; min-width:44px; min-height:24px; border-radius:999px; border:1px solid var(--bd2); background:var(--s3); padding:0; cursor:pointer; pointer-events:auto; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw span{ position:absolute; top:2px; inset-inline-start:2px; width:18px; height:18px; border-radius:50%; background:var(--t2); transition:inset-inline-start .15s }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"]{ background:var(--acc); border-color:var(--acc) }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"] span{ inset-inline-start:22px; background:#fff }
+.dashboard-native-container[data-ui="v2"] .ekCtlSw:disabled{ opacity:.5; cursor:default }
+.dashboard-native-container[data-ui="v2"] .ekCtlSeg .seg[data-live="true"]::before{ content:""; display:inline-block; width:6px; height:6px; margin-inline-end:6px; border-radius:50%; background:var(--pos, #34d399); vertical-align:middle }
+@media (max-width:1023px){ .dashboard-native-container[data-ui="v2"] .ekCtlSt{ min-width:44px; min-height:44px; width:44px; height:44px } .dashboard-native-container[data-ui="v2"] .ekCtlSw{ min-height:32px; height:32px; min-width:56px; width:56px } .dashboard-native-container[data-ui="v2"] .ekCtlSw span{ width:26px; height:26px } .dashboard-native-container[data-ui="v2"] .ekCtlSw[data-on="true"] span{ inset-inline-start:28px } }
+/* the alert standard's icon wherever the dashboard shows a priority (js/components/widgets.js sevGlyph), on every project */
+.dashboard-native-container .ekGl{ position:relative; display:inline-flex; flex:none; width:var(--gl); height:var(--gl); vertical-align:middle }
+.dashboard-native-container .ekGl svg{ display:block; overflow:visible }
+/* the LIVE / HISTORY strip's range menu (client, 3 Dec; the reference's K42b themed menu): a button like the strip's controls,
+   its menu opening above the strip; a Custom range shows its two dates beside it */
+.dashboard-native-container .tlrng{ position:relative; display:inline-flex; flex:none }
+.dashboard-native-container .tlrsel{ display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 9px; box-sizing:border-box; cursor:pointer;
+  border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1);
+  font:500 var(--txCapSz)/1 var(--fB), sans-serif; white-space:nowrap }
+.dashboard-native-container .tlrsel:hover{ background:var(--chrome-hover, var(--s3)) }
+.dashboard-native-container .tlrsel[aria-expanded="true"]{ background:var(--chrome-sel, var(--s3)); color:var(--acc) }
+.dashboard-native-container .tlrsel svg{ flex:none; color:var(--t3) }
+.dashboard-native-container .tlrsel:focus-visible, .dashboard-native-container .tlmi:focus-visible{ outline:2px solid var(--acc); outline-offset:1px }
+.dashboard-native-container .tlmenu{ position:absolute; bottom:calc(100% + 6px); inset-inline-start:0; z-index:60; min-width:200px; display:flex; flex-direction:column; gap:1px;
+  padding:4px; border-radius:10px; border:1px solid var(--bd2); background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.18) }
+.dashboard-native-container .tlmi{ display:flex; align-items:center; gap:8px; min-height:32px; padding:5px 10px; border:0; border-radius:6px; background:none; color:var(--t1);
+  font:400 13px/1.2 var(--fB), sans-serif; text-align:start; white-space:nowrap; cursor:pointer }
+.dashboard-native-container .tlmi:hover{ background:var(--s3) }
+.dashboard-native-container .tlmi[aria-checked="true"]{ color:var(--acc) }
+.dashboard-native-container .tlck{ inline-size:14px; display:inline-grid; place-items:center; flex:none }
+.dashboard-native-container .tldates{ display:flex; flex-direction:column; gap:6px; margin-top:4px; padding:8px 10px 4px; border-top:1px solid var(--bd2) }
+.dashboard-native-container .tldates .rpfld{ flex-direction:row; align-items:center; justify-content:space-between; gap:8px }
+.dashboard-native-container .tldates .dgfin{ height:28px; padding:2px 6px; font-size:12px }
+.dashboard-native-container .scrubbar:has(.tlmenu){ z-index:46 }
+.dashboard-native-container .tlcapE{ color:var(--t1); font-weight:600 }
+/* the Heat map's bar in the strip's design (client, 3 Dec): legend, the range menu, Play, a track of the window's steps, the step, LIVE */
+.dashboard-native-container .heatbar .ekTime{ flex-wrap:nowrap; align-items:center; gap:8px; min-width:0; flex:1 1 auto; justify-content:flex-end }
+.dashboard-native-container .heatbar .ekTime > .tlrng{ order:-1 }
+.dashboard-native-container .hmplaybtn{ flex:none; width:28px; height:28px; display:inline-grid; place-items:center; border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1); cursor:pointer }
+.dashboard-native-container .hmplaybtn[data-on="true"]{ color:var(--acc) }
+.dashboard-native-container .hmtrack{ position:relative; flex:1 1 160px; min-width:80px; max-width:420px; height:26px; display:flex; align-items:center }
+.dashboard-native-container .hmtrack input[type="range"]{ position:relative; z-index:1; width:100%; margin:0; accent-color:var(--acc); background:transparent }
+.dashboard-native-container .hmticks{ position:absolute; inset:0 8px; pointer-events:none }
+.dashboard-native-container .hmticks i{ position:absolute; top:3px; width:1px; height:5px; background:var(--t3); opacity:.6 }
+.dashboard-native-container .hmstep{ flex:none; white-space:nowrap; color:var(--acc) }
+.dashboard-native-container .hmlive{ display:inline-flex; align-items:center; gap:6px; color:var(--posTx); white-space:nowrap }
+/* a menu at the bar's end opens toward the start, never past the model's edge */
+.dashboard-native-container .heatbar .tlmenu{ inset-inline-start:auto; inset-inline-end:0 }
+/* the strip's metric menu: each metric's name, then its unit at the end (the reference's parameter menu) */
+.dashboard-native-container .tlmi .grow{ flex:1 1 auto }
+.dashboard-native-container .tlmu{ color:var(--t3); font-size:12px; margin-inline-start:16px }
+.dashboard-native-container .tlrsel .tlmu{ margin-inline-start:0 }
+
+/* the info popover (the reference's K6, js/shell/tooltip.js info()): a card keeps its figure and state, its explanation lives behind this small (i) */
+.dashboard-native-container .ipop{ display:inline-flex; align-items:center; justify-content:center; inline-size:24px; block-size:24px; margin:-5px 0; padding:0;
+  border:0; border-radius:50%; background:transparent; color:var(--t3); cursor:pointer; vertical-align:middle; flex:0 0 auto }
+.dashboard-native-container .ipop svg{ fill:none; stroke:currentColor; stroke-width:1.4 }
+.dashboard-native-container .ipop svg .f{ fill:currentColor; stroke:none }
+.dashboard-native-container .ipop:hover, .dashboard-native-container .ipop[aria-expanded="true"]{ color:var(--t1); background:var(--s3) }
+.dashboard-native-container .ipop:focus-visible{ outline:2px solid var(--focus, var(--acc)); outline-offset:1px }
+@media (pointer:coarse){ .dashboard-native-container .ipop{ inline-size:32px; block-size:32px; margin:-9px -4px } }
+.dashboard-native-container #ekoinfo{ position:fixed; left:0; top:0; z-index:251; width:max-content; max-width:min(340px, calc(100vw - 16px)); box-sizing:border-box;
+  background:var(--tlbg, var(--s1)); border:1px solid var(--bd2); box-shadow:var(--shadowPop, 0 8px 24px rgba(0,0,0,.18)); color:var(--t1, #111);
+  font-family:var(--fB), sans-serif; font-size:var(--txCapSz, 12px); line-height:1.4; padding:8px 11px; border-radius:var(--radPop, 10px); pointer-events:auto }
+.dashboard-native-container #ekoinfo[hidden]{ display:none }
+.dashboard-native-container #ekoinfo p{ margin:0 }
+.dashboard-native-container #ekoinfo p + p{ margin-block-start:5px }
+/* the Heat map bar's measure menu: first in the bar, its unit beside the name (the reference's K37g parameter menu) */
+.dashboard-native-container .heatbar .hmpar{ flex:none }
+.dashboard-native-container .heatbar .hmpar .tlmenu{ inset-inline-start:0; inset-inline-end:auto }
+/* the Heat map's bar, the reference's K37g design (client, 3 Dec): one row (collapse, measure, range, play, the curve, the time, LIVE) and a
+   caption row (legend, band, curve, ticks); it sits at the model's lower edge with the model's toolbar above it */
+.dashboard-native-container .heatbar.hmk{ bottom:12px; height:auto; min-height:0; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:6px; padding:8px 12px }
+.dashboard-native-container .heatbar.hmk[data-min="1"]{ flex-direction:row; align-items:center; flex-wrap:wrap; gap:10px }
+.dashboard-native-container .hmk .hmrow{ display:flex; align-items:center; flex-wrap:wrap; row-gap:6px; gap:8px; min-width:0 }   /* wraps when the model area is narrow (a panel open), never cut off */
+.dashboard-native-container .hmk .hmrow > *{ flex:none }
+.dashboard-native-container .hmk .hmrow > .hmcurve{ flex:1 1 160px; min-width:90px }
+.dashboard-native-container .hmk .ekTime{ flex:none }
+.dashboard-native-container .hmk .hmcap{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:var(--txCapSz); color:var(--t2); min-width:0 }
+.dashboard-native-container .hmk .hmminbtn, .dashboard-native-container .hmk .hmplaybtn{ width:28px; height:28px; display:inline-grid; place-items:center; border:1px solid var(--chrome-ctlBd, var(--bd2)); border-radius:6px; background:var(--chrome-ctl, var(--s3)); color:var(--t1); cursor:pointer }
+.dashboard-native-container .hmk .hmplaybtn[data-on="true"]{ color:var(--acc) }
+.dashboard-native-container .hmcurve{ position:relative; height:44px; display:block }
+.dashboard-native-container .hmcurve svg{ position:absolute; inset:0 0 auto 0; width:100%; height:22px; overflow:visible }
+.dashboard-native-container .hmcurve .hmline{ position:absolute; inset-inline:0; top:25px; height:2px; border-radius:1px; background:var(--bd2) }
+.dashboard-native-container .hmcurve .hmfill{ position:absolute; inset-inline-start:0; top:25px; height:2px; border-radius:1px; background:var(--acc) }
+.dashboard-native-container .hmcurve .hmdot{ position:absolute; top:21px; width:10px; height:10px; margin-inline-start:-5px; border-radius:50%; background:var(--acc); border:2px solid var(--s1) }
+.dashboard-native-container .hmcurve .hmtick{ position:absolute; top:4px; width:2px; height:16px; margin-inline-start:-1px; background:var(--t1); opacity:.8 }
+.dashboard-native-container .hmcurve .hmaxis{ position:absolute; inset-inline:0; top:30px; height:14px }
+.dashboard-native-container .hmcurve .hmaxis i{ position:absolute; transform:translateX(-50%); font-style:normal; font:500 11px/1 var(--fM, monospace); color:var(--t3); white-space:nowrap }
+.dashboard-native-container .hmcurve input[type="range"]{ position:absolute; inset:0 0 14px 0; width:100%; height:30px; margin:0; opacity:0; cursor:pointer }
+.dashboard-native-container .hmk .hmnow{ min-width:44px; text-align:end; color:var(--t2); border-bottom:1px dotted var(--t3) }
+.dashboard-native-container .hmk .hmlivebtn{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.dashboard-native-container .hmk .hmlivebtn .livedot{ width:7px; height:7px; border-radius:50%; background:var(--acc) }
+.dashboard-native-container .hmk .hmlivebtn[data-stale="1"]{ color:var(--t2) }
+.dashboard-native-container .hmk .hmlivebtn[data-stale="1"] .livedot{ background:var(--t3) }
+@media (max-width:1023px){ .dashboard-native-container .hmk .hmrow{ flex-wrap:wrap } .dashboard-native-container .hmk .hmrow > .hmcurve{ order:9; flex-basis:100% } }
+/* an open menu in the Heat map bar lies over the model's toolbar (z-index 26 above the bar), as the strip's does */
+.dashboard-native-container .heatbar:has(.tlmenu){ z-index:46 }
+
+/* WP-CORE-07: the Alarm Center add-on (js/ui/alarmcenter-ui.js), the reference's layout: filters on the start side, the list on the end side */
+.dashboard-native-container .ekACLeft{ display:flex; flex-direction:column; gap:12px; padding:46px 0 8px }   /* clears the model's own 3D / Plan pills at the top */
+.dashboard-native-container .ekACFlt{ display:flex; flex-direction:column; gap:10px }
+.dashboard-native-container .ekACFg{ display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .ekACFl{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACFc{ display:flex; flex-wrap:wrap; gap:4px }
+.dashboard-native-container .ekACF{ display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px; border:0; border-radius:6px; background:none; color:var(--t2); font:var(--txBodySz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container .ekACF[aria-pressed="true"]{ background:var(--accT, rgba(56,189,248,.16)); color:var(--t1); font-weight:600 }
+.dashboard-native-container .ekACF .ekPriIc{ width:14px; height:14px }
+.dashboard-native-container .ekACHs{ display:grid; gap:6px; margin:0; padding-top:8px; border-block-start:1px solid var(--bd1); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACHs > div{ display:grid; grid-template-columns:90px minmax(0,1fr); gap:8px }
+.dashboard-native-container .ekACHs dt{ color:var(--t3) } .dashboard-native-container .ekACHs dd{ margin:0; color:var(--t1); overflow-wrap:anywhere }
+.dashboard-native-container .ekAC{ padding:4px 0 12px }
+.dashboard-native-container .ekACHold{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:0 0 10px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACHoldT{ flex:1 1 220px; min-inline-size:0 }
+.dashboard-native-container .ekACHold .btnG[disabled]{ opacity:.45; pointer-events:none }
+.dashboard-native-container .ekACCard{ border:1px solid var(--bd1); border-radius:10px; background:var(--s2); overflow:hidden }
+.dashboard-native-container .ekACSum{ display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px 0 }
+.dashboard-native-container .ekACCnt{ display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:1px 10px; border:1px solid var(--bd1); border-radius:6px; background:var(--s1); font-size:var(--txSubSz); white-space:normal }
+.dashboard-native-container .ekACCnt .ekPriIc{ width:13px; height:13px }
+.dashboard-native-container .ekACView{ display:flex; padding:10px 12px }
+.dashboard-native-container .ekACView .seg[aria-pressed="true"]{ background:var(--accT, rgba(56,189,248,.16)); color:var(--acc, var(--t1)) }
+.dashboard-native-container .ekACList{ border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .ekACRow{ position:relative; display:grid; grid-template-columns:18px 46px minmax(0,1fr) 26px; column-gap:10px; row-gap:2px; align-items:start; padding:9px 10px 9px 14px; border-block-end:1px solid var(--bd1); cursor:pointer }
+.dashboard-native-container .ekACRow::before{ content:""; position:absolute; inset-inline-start:0; inset-block:20%; inline-size:3px; border-radius:2px; background:var(--t3) }
+.dashboard-native-container .ekACRow[data-p="critical"]::before{ background:var(--sevCrit) } .dashboard-native-container .ekACRow[data-p="high"]::before{ background:var(--sevHigh) } .dashboard-native-container .ekACRow[data-p="medium"]::before{ background:var(--sevMed) }
+.dashboard-native-container .ekACRow:hover{ background:var(--elevHover) }
+.dashboard-native-container .ekACRow:focus-visible{ outline:2px solid var(--acc); outline-offset:-2px }
+.dashboard-native-container .ekACRow > .ekPriIc{ grid-column:1; grid-row:1; width:16px; height:16px }
+.dashboard-native-container .ekACT{ grid-column:2; grid-row:1; color:var(--t3); white-space:nowrap }
+.dashboard-native-container .ekACW{ grid-column:3; grid-row:1; min-inline-size:0; display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .ekACD{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px }
+.dashboard-native-container .ekACName{ font-weight:600; overflow-wrap:anywhere }
+.dashboard-native-container .ekACPr{ color:var(--t3); font-size:var(--txSubSz); white-space:nowrap }
+.dashboard-native-container .ekACSrc{ display:inline-flex; align-items:center; min-height:20px; padding:0 6px; border:1px solid var(--bd2); border-radius:5px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--t3); white-space:nowrap }
+.dashboard-native-container .ekACS{ color:var(--t3); font-size:var(--txSubSz); overflow-wrap:anywhere } .dashboard-native-container .ekACTi{ color:var(--t2) }
+.dashboard-native-container .ekACGs{ color:var(--t2); font-size:var(--txSubSz); font-weight:600 }
+.dashboard-native-container .ekACV{ grid-column:3 / -1; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px 10px; text-align:end }
+.dashboard-native-container .ekACVs{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACWo{ display:inline-flex; align-items:center; gap:2px; min-height:24px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; background:none; color:var(--t1); font:var(--txSubSz) var(--fB),sans-serif; cursor:pointer }
+.dashboard-native-container .ekACMw{ grid-column:4; grid-row:1; position:relative }
+.dashboard-native-container .ekACMb{ border:1px solid var(--bd1) } .dashboard-native-container .ekACMb svg{ fill:currentColor }
+.dashboard-native-container .ekACMp{ position:absolute; inset-inline-end:0; inset-block-start:calc(100% + 4px); z-index:30; display:flex; flex-direction:column; min-inline-size:190px; padding:4px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.28) }
+.dashboard-native-container .ekACMi{ min-height:32px; padding:4px 10px; border:0; border-radius:6px; background:none; color:var(--t1); font:var(--txBodySz) var(--fB),sans-serif; text-align:start; cursor:pointer }
+.dashboard-native-container .ekACMi:hover{ background:var(--elevHover) }
+.dashboard-native-container .ekACRow[data-kid]{ padding-inline-start:40px }
+.dashboard-native-container .ekACRail{ position:absolute; inset-inline-start:22px; inset-block:0; inline-size:12px; border-inline-start:2px solid var(--bd2); pointer-events:none }
+.dashboard-native-container .ekACRow[data-kid="last"] .ekACRail{ inset-block-end:auto; block-size:18px }
+.dashboard-native-container .ekACNone{ margin:10px 12px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .ekACCleared{ margin-top:10px; border:1px solid var(--bd1); border-radius:10px; background:var(--s2) }
+.dashboard-native-container .ekACCleared > summary{ cursor:pointer; padding:10px 14px; color:var(--t1); font-weight:600; font-size:var(--txSubSz) }
+.dashboard-native-container .ekACCl{ display:flex; flex-direction:column; gap:1px; padding:8px 14px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .ekACWhat{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .nvi .nbadge{ margin-inline-start:auto; padding:0 6px; border-radius:999px; background:var(--s3); color:var(--t1); font-size:11px; line-height:18px }
+.dashboard-native-container[data-ui="v2"] .ekPopRead{ margin-top:3px; color:var(--t2); font-size:var(--txSubSz); overflow-wrap:anywhere }
+.dashboard-native-container .ekCardTabs .ekTabN{ margin-inline-start:6px }

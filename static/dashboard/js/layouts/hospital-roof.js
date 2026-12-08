@@ -464,10 +464,10 @@
   }
   function tagTitle(E, it, r) {
     var label = tr(E, 'roofPt.' + it.id);
-    if (r.state === 'live') return label + ' · FIN: ' + r.equip + ' / ' + r.pointName;
+    if (r.state === 'live') return label + ' · Source: ' + r.equip + ' / ' + r.pointName;
     if (r.state === 'no-equip') return label + ' · ' + tr(E, 'roofWhy.no-equip');
     if (r.state === 'no-point' || r.state === 'ambiguous') return label + ' · ' + tr(E, 'roofWhy.' + r.state, { point: it.cap });
-    return label + ' · ' + tr(E, 'roofWhy.' + r.state) + (r.equip ? ' · FIN: ' + r.equip + ' / ' + r.pointName : '');
+    return label + ' · ' + tr(E, 'roofWhy.' + r.state) + (r.equip ? ' · Source: ' + r.equip + ' / ' + r.pointName : '');
   }
   /* What a tag says. A boolean status is On / Off; FIN's own enum word stays; a status with no value is "--". The reading itself (r.text) is never changed. */
   function shown(E, it, r, w) {

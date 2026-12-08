@@ -2221,6 +2221,9 @@
 .dashboard-native-container .phdemo{display:none}
 .dashboard-native-container[data-stacked="1"] #topbar #crumb > :not(.crumbbtn[data-act="dlg"]){display:none}
 .dashboard-native-container[data-stacked="1"] .phdemo{display:inline-flex; flex:none; margin-inline-start:8px; align-self:center}
+.dashboard-native-container[data-hide-demo-tags] .demochip,
+.dashboard-native-container[data-hide-demo-tags] .apsrcchip[data-k="demo"],
+.dashboard-native-container[data-hide-demo-tags] [data-srctag]:not(.ewrrow)::after{display:none}
 @media (min-width:1440px){
 .dashboard-native-container #topbar #crumb > .crumbmid,.dashboard-native-container #topbar #crumb > .crumbbtn[data-act="dlg"] ~ .crumbmid ~ .crumbsubsep{display:none}
 .dashboard-native-container #topbar #crumb .crumbfull{display:none}
@@ -2251,9 +2254,10 @@
 .dashboard-native-container .tbbrief.held .tbbrcnt{display:none}
 }
 @media (max-width:767px){
-.dashboard-native-container #topbar{padding-inline:8px}
+.dashboard-native-container #topbar{height:auto; min-height:52px; padding:4px 8px; flex-wrap:wrap; row-gap:4px}
 .dashboard-native-container #topbar > .grow{display:none}
 .dashboard-native-container #topbar > .row{margin-inline-start:auto}
+.dashboard-native-container #topbar .tbtools{min-width:0; max-width:100%; flex-wrap:wrap; justify-content:flex-end}
 .dashboard-native-container[data-stacked="1"] #topbar a.brandslot{width:40px; min-width:40px}
 .dashboard-native-container #topbar #crumb{flex:none; min-width:0; overflow:visible}
 .dashboard-native-container[data-stacked="1"] #topbar #crumb > button.crumbbtn[data-act="dlg"]{width:44px; height:44px; min-width:44px !important; padding:0; justify-content:center}
@@ -2271,8 +2275,6 @@
 /* Paired cards share a bottom edge. A shorter list was ending above the chart beside it. */
 .dashboard-native-container .pwgrid.pg39{align-items:stretch}
 .dashboard-native-container .pwgrid.pg39 > .pwwidget{height:100%}
-.dashboard-native-container .angrid39{align-items:stretch}
-.dashboard-native-container .angrid39 > .col{min-height:100%; min-width:0}
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget{min-width:0; overflow:hidden}
 .dashboard-native-container .pwarea[data-pg="anom"] .pwwidget:has(.anch39){overflow:visible}
 .dashboard-native-container .anch39 .chplot39{overflow:visible}
@@ -2285,8 +2287,6 @@
 .dashboard-native-container .anomslide input[type=range]::-moz-range-track{height:4px; background:transparent; border-radius:2px}
 .dashboard-native-container .anomslide input[type=range]::-moz-range-thumb{pointer-events:auto; position:relative; z-index:5; width:14px; height:14px; border:0; border-radius:50%; background:var(--acc); cursor:ew-resize}
 .dashboard-native-container .anomfill{position:absolute; z-index:1; top:9px; height:4px; background:var(--acc); opacity:.45; border-radius:2px; pointer-events:none}
-.dashboard-native-container .angrid39 > .col > .pwwidget:last-child{flex:1 1 auto}
-.dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget{max-height:none; height:100%}
 /* Three rows stay in view. The fourth and the rest scroll. */
 .dashboard-native-container .pwarea .dblist{flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; justify-content:flex-start; scrollbar-width:thin}
 .dashboard-native-container .pwarea .dblist .dbrow{flex:none; height:38px; min-height:38px; max-height:38px}

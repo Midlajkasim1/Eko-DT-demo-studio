@@ -38,13 +38,14 @@ window.EKO_OPS = (function(){
   const door = (E, html, key, arg, label) => `<button class="opsdoor" data-act="opsDrill" data-v="${esc(key)}" data-arg="${esc(arg == null ? '' : String(arg))}" aria-label="${esc(label || E.t('ops.open'))}">${html}</button>`;
   /* o: { k, label, word, tone, count, unit?, cap, act?, v?, sub?, on? } */
   function tile(E, o){
-    return `<button class="opstile" data-tone="${o.tone || 'ok'}" data-on="${!!o.on}" data-act="${esc(o.act || 'none')}" data-v="${esc(o.v || '')}"${o.sub != null ? ` data-sub="${esc(o.sub)}"` : ''} aria-pressed="${!!o.on}">
+    return `<button class="opstile"${window.EKO_C.kpiAttrs(o.kpiId)} data-tone="${o.tone || 'ok'}" data-on="${!!o.on}" data-act="${esc(o.act || 'none')}" data-v="${esc(o.v || '')}"${o.sub != null ? ` data-sub="${esc(o.sub)}"` : ''} aria-pressed="${!!o.on}">
       <span class="opstileh"><span class="scdot" data-tone="${o.tone === 'alarm' ? 'crit' : o.tone === 'attn' ? 'warn' : 'ok'}"></span><span class="ovklbl">${esc(o.label)}</span><span class="opsword" data-tone="${o.tone || 'ok'}">${esc(o.word)}</span></span>
       <span class="opstilev">${o.count}</span><span class="tCap">${esc(o.cap || '')}</span></button>`;
   }
   /* the ESG hero tile, with a value that may be a door (markup from door()) */
-  const hero = (E, lbl, v, u, cap, chip, chipTone) => `<div class="pwtile"><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${chip ? `<span class="pwchip" data-tone="${chipTone || 'warn'}">${esc(chip)}</span>` : ''}</div>
+  const hero = (E, lbl, v, u, cap, chip, chipTone, id) => `<div class="pwtile"${window.EKO_C.kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${chip ? `<span class="pwchip" data-tone="${chipTone || 'warn'}">${esc(chip)}</span>` : ''}</div>
       <div class="ovkval"><span class="ovknum">${String(v).startsWith('<') ? v : esc(v)}</span><span class="ovkunit">${esc(u || '')}</span></div><span class="ovkcap">${esc(cap || '')}</span></div>`;
+  const kpiHero = (E, id, lbl, v, u, cap, chip, tone) => hero(E, lbl, v, u, cap, chip, tone, id);
   const drill = (key, fn) => { drills[key] = fn; };
   function dialog(E){
     const d = E.state.opsDrill; if(!d || !drills[d.key]) return '';
@@ -87,5 +88,5 @@ window.EKO_OPS = (function(){
   const ACTS = {
     opsDrill(el){ const E = window.EKO; E.set({ born: 'dlg', dlg: 'ops', opsDrill: { key: el.dataset.v, arg: el.dataset.arg } }); }
   };
-  return { headline, val, door, tile, hero, drill, dialog, median, pct, table, linkOut, hbars, cols, TONE, nice, yAxis, ACTS };
+  return { kpiHero, headline, val, door, tile, hero, drill, dialog, median, pct, table, linkOut, hbars, cols, TONE, nice, yAxis, ACTS };
 })();

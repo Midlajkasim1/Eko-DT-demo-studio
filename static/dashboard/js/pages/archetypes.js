@@ -10,17 +10,18 @@ window.EKO_P = (function(){
   'use strict';
   const C = () => window.EKO_C;
   const V = () => window.EKO_V;
-
   /* Widget registry: layout "type" → renderer. */
   const WIDGETS = {
     executiveSummary: E => C().execSummary(E),
     energySummary:    E => C().energySummary(E),
     alarmPanel:       E => C().alarmModPanel(E),
     energyPanel:      E => C().energyModPanel(E),
-    powerPage:        E => C().powerPage(E),
+    powerPage:        E => window.EKO_CANVAS?.on(E, 'power') ? window.EKO_CANVAS.page(E, 'power') : C().powerPage(E),
     powerMv:          () => '',   /* D96: rendered by powerPage inside its scroll area */
     consModelPanel:   E => C().consModelPanel(E),
     notifPage:        E => window.EKO_NF.page(E),
+    alarmCenterSummary: E => C().alarmCenterSummary(E),   /* WP-CORE-07: the Alarm Center add-on, its filters */
+    alarmCenterPanel: E => C().alarmCenterPanel(E),
     registerTable:    (E,w) => window.EKO_DG.render(E, window.EKO_DG.specs.assets),   /* D100: the shared data grid */
     utilitiesSummary: E => C().utilitiesSummary(E),
     utilitiesPanel:   E => C().utilitiesPanel(E),
@@ -32,7 +33,7 @@ window.EKO_P = (function(){
     assetsSummary:    E => window.EKO_A.assetsSummary(E),
     modRows:          (E,w) => window.EKO_A.modRowsPanel(E, w),
     benchPage:        E => window.EKO_A.benchPage(E),
-    anomPage:         E => window.EKO_A.anomPage(E),
+    anomPage:         E => window.EKO_CANVAS?.on(E, 'anom') ? window.EKO_CANVAS.page(E, 'anom') : window.EKO_A.anomPage(E),
     fcstPage:         E => window.EKO_A.fcstPage(E),
     waterPage:        E => window.EKO_A.waterPage(E),
     gasPage:          E => window.EKO_A.gasPage(E),
@@ -114,6 +115,17 @@ window.EKO_P = (function(){
     const table = byType(doc,'registerTable');
     /* Locate in 3D (locFocus) shows the model alone: no Assets Overview (not even its folded tab) over it */
     const mn = !!E.state.regMin && !E.state.locFocus;   /* D128: the strip collapses like the side panels (chevron, Home/Enter on the splitter); Locate in 3D opens it */
+    /* the reference's collapsed model (D148): a rail that says Model, with the count in alarm, never a bare 28 px strip */
+    if (model && mn) {
+      const t = k => C().esc(E.t(k)), SEV = { critical: 3, high: 2, medium: 1 };
+      const inAlarm = (E.data.assets || []).filter(a => a.st === 'alarm');
+      const worst = inAlarm.flatMap(a => (a.alarms || []).map(id => E.alarm(id))).filter(Boolean).sort((x, y) => (SEV[y.sev] || 0) - (SEV[x.sev] || 0))[0];
+      const nTip = inAlarm.length ? C().esc(E.t('regInAlarmN', { n: inAlarm.length })) : '';
+      return `<aside class="regrail deskwide" aria-label="${t('regModel')}">
+        <button type="button" class="regrailbtn tipU" data-act="regMin" data-tip="${t('regShowModel')}" aria-label="${t('regShowModel')}" aria-expanded="false">${C().icon('box', 16)}<span class="regraillbl">${t('regModel')}</span></button>
+        ${inAlarm.length ? `<span class="cbadge regrailn" data-sev="${worst ? worst.sev : 'none'}" data-tip="${nTip}" aria-label="${nTip}">${inAlarm.length}</span>` : ''}</aside>`
+        + (table ? widget(E,table) : '') + (E.state.assetSel ? C().assetPanel(E) : '');
+    }
     return (model ? `<div class="regmodelwrap deskwide" data-min="${mn ? 1 : 0}">${
         V().viewer(E, (model&&model.config)||{ markers:true, pills:false }, '')}
         <button class="ovcollapse regcollapse tipU" data-act="regMin" data-tip="${C().esc(E.t(mn ? 'mpExpand' : 'mpCollapse'))}" aria-label="${C().esc(E.t(mn ? 'mpExpand' : 'mpCollapse'))}" aria-expanded="${!mn}">${C().icon(mn ? 'chevR' : 'chevL', 12)}</button>

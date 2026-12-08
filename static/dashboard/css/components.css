@@ -4411,7 +4411,7 @@
 }
 
 @media (max-width:860px) {
-  .dashboard-native-container #topbar .clock,.dashboard-native-container #topbar .livepill,.dashboard-native-container #topbar .notifbtn,.dashboard-native-container #topbar .iconbtn.deskonly,.dashboard-native-container #topbar .syspill {
+  .dashboard-native-container #topbar .clock,.dashboard-native-container #topbar .livepill,.dashboard-native-container #topbar .iconbtn.deskonly,.dashboard-native-container #topbar .syspill {
     display:none
   }
   .dashboard-native-container #topbar .srchbtn {
@@ -5031,7 +5031,7 @@
     inset-inline-start:280px
   }
   .dashboard-native-container .dlgalerts {
-    width:360px
+    width:520px
   }
   .dashboard-native-container .dlgdrop .draghandle {
     display:none
@@ -5045,10 +5045,18 @@
 }
 
 @media (min-width:1025px) {
-  .dashboard-native-container .pg39[data-peak-trend="hidden"] > .pw-energy-trend {
+  .dashboard-native-container .pg39[data-peak-trend="hidden"]:not([data-configured-widgets]) > .pw-energy-trend {
     grid-column:2;
     grid-row:1 / span 2
   }
+}
+
+.dashboard-native-container .pg39[data-configured-widgets]:not(:has(> .pwwidget:not([hidden]))) {
+  display: none
+}
+
+.dashboard-native-container .pg39[data-configured-widgets]:not(:has(> .pwwidget:not([hidden]) ~ .pwwidget:not([hidden]))) > .pwwidget:not([hidden]) {
+  grid-column: 1 / -1
 }
 
 .dashboard-native-container .pwarea .pwwidget {
@@ -5300,11 +5308,12 @@
   color:var(--t3)
 }
 
-.dashboard-native-container .angrid39 {
-  display:grid;
-  grid-template-columns:2fr 1fr;
-  gap:10px;
-  align-items:stretch
+.dashboard-native-container .pwhero.anom-tiles {
+  grid-template-columns:repeat(auto-fit, minmax(min(150px, 100%), 1fr))
+}
+
+.dashboard-native-container .anom-details > .col {
+  min-width:0
 }
 
 .dashboard-native-container .pmchip {
@@ -5520,12 +5529,6 @@
 
 .dashboard-native-container .pwarea[data-pg="anom"] .pwtile .ovknum {
   font-size:var(--txXlSz)
-}
-
-@media (max-width:1200px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:1fr
-  }
 }
 
 @media (max-width:1024px) {
@@ -10158,8 +10161,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 .dashboard-native-container .acchip[data-on="false"] svg {
-  opacity:.35;
-  filter:grayscale(1)
+  opacity:.65
 }
 
 .dashboard-native-container .acchip .acn {
@@ -10209,11 +10211,53 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   background-clip:content-box
 }
 
+.dashboard-native-container .dlgalerts .acalr {
+  display:grid;
+  grid-template-columns:16px minmax(0, 1fr) auto;
+  align-items:start;
+  gap:3px 8px;
+  line-height:1.4
+}
+
+.dashboard-native-container .dlgalerts .acasset {
+  font-weight:600;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .dlgalerts .actag {
+  font-family:'JetBrains Mono',monospace;
+  font-weight:500
+}
+
+.dashboard-native-container .dlgalerts .actag:not(:first-child) {
+  margin-inline-start:4px
+}
+
+.dashboard-native-container .dlgalerts .acwhat {
+  grid-column:2 / -1;
+  grid-row:2;
+  white-space:normal;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .dlgalerts .acstate {
+  grid-column:3;
+  grid-row:1;
+  color:var(--t3);
+  font-size:var(--txCapSz);
+  text-align:end
+}
+
 .dashboard-native-container .dlgalerts .alfoot {
   flex:none;
   margin:0;
   padding:10px 18px;
   border-block-start:1px solid var(--bd1)
+}
+
+.dashboard-native-container .dlgalerts .alfoot .statlink {
+  padding:0;
+  color:var(--link)
 }
 
 .dashboard-native-container .dlgalerts .alempty {
@@ -10248,29 +10292,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   background:var(--bd1);
   margin-inline:2px;
   flex:none
-}
-
-.dashboard-native-container .acfilters[data-model="false"] .acchip:not(.acmaster) svg {
-  opacity:.35;
-  filter:grayscale(1)
-}
-
-.dashboard-native-container .acnote {
-  flex:none;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  margin:0;
-  padding:6px 18px;
-  font-size:var(--txCapSz);
-  color:var(--t3);
-  border-block-end:1px solid var(--bd1)
-}
-
-@media (max-width:767px) {
-  .dashboard-native-container .acnote {
-    padding:6px 16px
-  }
 }
 
 .dashboard-native-container #topbar {
@@ -11547,12 +11568,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   unicode-bidi:isolate
 }
 
-@media (max-width:1300px) {
-  .dashboard-native-container .angrid39 {
-    grid-template-columns:minmax(0, 1fr)
-  }
-}
-
 .dashboard-native-container .syscard .ovklbl {
   letter-spacing:0;
   overflow-wrap:normal;
@@ -11664,10 +11679,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 }
 
 @media (max-width:1023px) {
-  .dashboard-native-container .angrid39,.dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
+  .dashboard-native-container .pwgrid,.dashboard-native-container .wtgrid,.dashboard-native-container .wt3grid {
     grid-template-columns:minmax(0, 1fr)
   }
-  .dashboard-native-container .angrid39 > .col,.dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
+  .dashboard-native-container .wtgrid > .col,.dashboard-native-container .pwgrid > .col,.dashboard-native-container .pwwidget {
     min-width:0
   }
   .dashboard-native-container .pwwh .segbox.msA {
@@ -11723,8 +11738,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   min-width:0
 }
 
-.dashboard-native-container #statusband .pwastale {
-  background-image:linear-gradient(var(--warnT), var(--warnT))
+.dashboard-native-container #statusband .pwastale:not(.pwaok):not(.pwadeg) {
+  background:var(--s3);
+  border-block-end:1px dashed var(--bd2);
+  color:var(--t1)
 }
 
 .dashboard-native-container #statusband .pwastale.pwadeg,
@@ -12629,7 +12646,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   border-radius:0
 }
 
-.dashboard-native-container .pwarea[data-pg="anom"] .angrid39 > .pwwidget {
+.dashboard-native-container .anom-details > .pwwidget {
   min-height:0;
   max-height:min(62vh, 640px);
   overflow:hidden;
@@ -14566,6 +14583,11 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   border-top:1px dashed var(--bd1)
 }
 
+.dashboard-native-container .cbxgrid .cbxref {
+  z-index:1;
+  border-top:2px dashed var(--info)
+}
+
 .dashboard-native-container .cbxgrp {
   flex:1 1 0;
   min-width:var(--cbx-min);
@@ -14729,6 +14751,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 
 .dashboard-native-container .apcmpdot[data-k="act"] { background:var(--acc) }
 .dashboard-native-container .apcmpdot[data-k="sp"] { background:var(--info) }
+.dashboard-native-container .apcmpdot[data-k="ref"] { width:12px; height:0; border-radius:0; border-top:2px dashed var(--info) }
 
 .dashboard-native-container .accnote {
   padding:2px 12px 6px;
@@ -15003,7 +15026,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
     padding:14px 16px 16px;
     gap:14px
   }
-  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .angrid39,.dashboard-native-container .pwarea > .wt3grid {
+  .dashboard-native-container .pwarea > .wtgrid,.dashboard-native-container .pwarea > .pwgrid,.dashboard-native-container .pwarea > .wt3grid {
     flex:1 1 auto;
     min-height:0;
     align-items:stretch;
@@ -15012,10 +15035,10 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   .dashboard-native-container .pwarea > .pwgrid.pg39 {
     grid-auto-rows:minmax(min-content, 1fr)
   }
-  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .angrid39 > .col,.dashboard-native-container .pwarea .pwgrid > .col {
+  .dashboard-native-container .pwarea .wtgrid > .col,.dashboard-native-container .pwarea .pwgrid > .col {
     min-height:0
   }
-  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child,.dashboard-native-container .pwarea .angrid39 > .col > .pwwidget:first-child {
+  .dashboard-native-container .pwarea .wtgrid > .col > .pwwidget:first-child {
     flex:1 1 auto;
     min-height:0
   }
@@ -16014,6 +16037,116 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   }
   .dashboard-native-container #topbar .connpill .conntext {
     display:none
+  }
+}
+
+.dashboard-native-container #topbar {
+  container:dashboard-topbar / inline-size
+}
+
+.dashboard-native-container #topbar .tbstatus {
+  flex:none;
+  overflow:visible
+}
+
+.dashboard-native-container #topbar :is(#alarmribbon, .connpill) {
+  box-sizing:border-box;
+  block-size:36px;
+  border:1px solid var(--chrome-ctlBd);
+  border-radius:6px;
+  background:var(--chrome-ctl);
+  color:var(--t1);
+  font-family:var(--fB),sans-serif;
+  font-size:14px
+}
+
+.dashboard-native-container #topbar #alarmribbon {
+  align-items:stretch;
+  padding:0
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribseg {
+  gap:6px;
+  padding:0 10px;
+  font:600 15px var(--fB),sans-serif;
+  line-height:1;
+  font-variant-numeric:tabular-nums
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribu {
+  font:400 14px var(--fB),sans-serif
+}
+
+.dashboard-native-container #topbar #alarmribbon .ribstale {
+  color:var(--t2)
+}
+
+.dashboard-native-container #topbar .connpill[data-mode="offline"] .conndot {
+  background:var(--t3)
+}
+
+.dashboard-native-container #topbar #alarmribbon :is(.ribw, .ribstale .ribu) {
+  display:inline
+}
+
+.dashboard-native-container #topbar button:is(#alarmribbon, .connpill):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color:var(--acc)
+}
+
+@container dashboard-topbar (min-width:701px) and (max-width:1250px) {
+  .dashboard-native-container #topbar .srchbtn {
+    flex-basis:132px;
+    min-inline-size:132px;
+    max-inline-size:132px
+  }
+}
+
+@container dashboard-topbar (max-width:1120px) {
+  .dashboard-native-container #topbar #alarmribbon .ribseg {
+    gap:4px;
+    padding-inline:6px
+  }
+  .dashboard-native-container #topbar #alarmribbon:has(.ribseg[data-sev] ~ .ribseg[data-sev]) .ribw {
+    display:none
+  }
+}
+
+@container dashboard-topbar (max-width:700px) {
+  .dashboard-native-container #topbar .connpill {
+    inline-size:36px;
+    padding:0;
+    justify-content:center
+  }
+  .dashboard-native-container #topbar .connpill .conntext {
+    display:none
+  }
+  .dashboard-native-container #topbar #alarmribbon :is(.ribw, .ribstale .ribu) {
+    display:none
+  }
+}
+
+@container dashboard-topbar (max-width:520px) {
+  .dashboard-native-container #topbar .brandslot {
+    width:44px
+  }
+  .dashboard-native-container #topbar .tbtools {
+    gap:2px
+  }
+}
+
+@media (min-width:768px) and (max-width:900px) {
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar {
+    height:auto;
+    min-height:52px;
+    flex-wrap:wrap;
+    row-gap:4px;
+    padding-block:4px
+  }
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar > .grow {
+    display:none
+  }
+  .app-body:has(> .sidebar) .dashboard-native-container #topbar .tbtools {
+    margin-inline-start:auto
   }
 }
 
@@ -17391,7 +17524,7 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 @media (min-width:1024px) {
   .dashboard-native-container #aipanel {
     bottom:16px;
-    width:calc(var(--spPan,378px) - 16px);
+    width:var(--aiW,364px);
     height:min(680px, calc(100vh - var(--aiTop,48px) - 32px));
     box-shadow:var(--shadowPop);
     border-color:var(--elevBd);
@@ -18260,3 +18393,35 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 /* Energy Performance card: status word and comparison; long labels wrap inside the card. */
 .dashboard-native-container .scrow.epw { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-width:0 }
 .dashboard-native-container .ovkcap.epword { max-width:100%; overflow-wrap:anywhere }
+
+[data-dashboard-kpi][hidden] {
+  display: none !important;
+}
+
+.pwhero:has(> [data-dashboard-kpi][hidden]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)) !important;
+}
+
+:is(.ovklist, .pwhero, .swkpis, .opstiles, .fcfits, .sysgrid):has(> [data-dashboard-kpi]):not(:has(> :not([hidden]))) {
+  display: none;
+}
+.dashboard-native-container .br14rib.k28irib .br14seg b::before,.dashboard-native-container .br14rib.k28irib .br14seg b::after{content:none}
+.dashboard-native-container .br14rib.k28irib .br14seg b{margin-inline-start:0;padding:0;background:none;color:var(--b14fg);font-weight:600}
+.dashboard-native-container .br14rib.k28irib .k28isep{color:var(--b14fg3);white-space:pre}
+.dashboard-native-container .br14rib.k28irib{flex-wrap:wrap}
+.dashboard-native-container .br14rib.k28irib .br14seg{flex:1 1 auto;padding-inline:6px;white-space:nowrap}
+.dashboard-native-container .br14rib.k28irib .br14seg.now{margin-inline-start:0}
+.dashboard-native-container .br14[data-seg="h24"] .br14ev[data-g="shift"]{opacity:.38;background:none}
+.dashboard-native-container .br14loc.br14locl{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;min-height:28px;padding:4px 10px 4px 8px;border:1px solid var(--b14line2);border-radius:8px;background:rgba(255,255,255,.04);color:var(--b14fg);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.dashboard-native-container[data-theme="light"] .br14loc.br14locl{background:rgba(15,23,42,.03)}
+.dashboard-native-container .br14loc.br14locl:hover{background:var(--b14rowHi);border-color:var(--ai-accent)}
+.dashboard-native-container .br14loc.br14locl svg{width:15px;height:15px;flex:none}
+@media (max-width:1023.98px){.dashboard-native-container .br14loc .br14locw{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dashboard-native-container .br14loc.br14locl{padding:4px 6px}}
+
+/* Live + Demo: the "Demo" / "Part demo" tag of a figure card (widgets.js sourceTag) */
+.dashboard-native-container [data-srctag]:not(.ewrrow) { position: relative; }
+.dashboard-native-container [data-srctag]:not(.ewrrow)::after {
+  content: attr(data-srctag); position: absolute; top: 0; inset-inline-end: 8px; transform: translateY(-50%);
+  padding: 0 5px; border: 1px dashed var(--bd1); border-radius: 4px; background: var(--s2);
+  color: var(--t3); font-size: 10px; line-height: 14px; pointer-events: none; z-index: 1;
+}

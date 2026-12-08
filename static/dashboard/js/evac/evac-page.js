@@ -60,15 +60,15 @@ window.EKO_EVACP = (function(){
     const HD = (p.snapshotRef || {}).head, nPpl = (p.snapshotRef || {}).people ? p.snapshotRef.people.length : T.evacuated;
     /* E17b: a tile with nothing to show says for when (the people of the hour the plan uses, as the line under the tabs states), not a bare "none" */
     const noneAt = esc(t('evx.noneAt17b', { h: E.clockLabel(s.at === 'replay' ? M().timeOf(E, 'replay') : E.sim.now) }));
-    const heroes = [O().hero(E, t('evx.ks.out'), O().door(E, esc(hm(E, K.out)), 'evxPlan', 'clear'), '', HD ? t('evx.k.outCap3', { p: nPpl, s: HD.staff }) : t('evx.k.outCap', { n: T.evacuated - T.stranded })),
-      O().hero(E, t('evx.ks.tr'), K.tr == null ? noneAt : O().door(E, esc(hm(E, K.tr)), 'evxPlan', 'tr'), '', K.tr == null && !K.ext ? t('evx.k.trNone') : K.ext ? t('evx.k.trExt', { n: K.nTr - K.ext, v: K.vehicles, x: K.ext }) : t('evx.k.trCap', { n: K.nTr, v: K.vehicles })),
+    const heroes = [O().kpiHero(E, 'evx.ks.out', t('evx.ks.out'), O().door(E, esc(hm(E, K.out)), 'evxPlan', 'clear'), '', HD ? t('evx.k.outCap3', { p: nPpl, s: HD.staff }) : t('evx.k.outCap', { n: T.evacuated - T.stranded })),
+      O().kpiHero(E, 'evx.ks.tr', t('evx.ks.tr'), K.tr == null ? noneAt : O().door(E, esc(hm(E, K.tr)), 'evxPlan', 'tr'), '', K.tr == null && !K.ext ? t('evx.k.trNone') : K.ext ? t('evx.k.trExt', { n: K.nTr - K.ext, v: K.vehicles, x: K.ext }) : t('evx.k.trCap', { n: K.nTr, v: K.vehicles })),
       /* E7: patients waiting for an external transfer: the tile counts them instead of a time */
-      CO.waitingExternal ? O().hero(E, t('evx.ks.crit'), O().door(E, esc(String(CO.waitingExternal)), 'evxPlan', 'crit'), t('evx.u.waiting'), t('evx.k.critExt'), t('evx.ext'), 'warn')
-        : O().hero(E, t('evx.ks.crit'), crit == null ? noneAt : O().door(E, esc(hm(E, crit)), 'evxPlan', 'crit'), '', crit == null ? t('evx.k.critNone') : t('evx.k.critCap')),
-      O().hero(E, t('evx.ks.bn'), O().door(E, esc(bnShort(E, bn)), 'evxPlan', 'transport'), '', bn ? t('evx.k.bnCap', { r: bnLine(E, bn), w: fmt(bn.total_wait_minutes, 0) }) : t('evx.bnl.none')),
+      CO.waitingExternal ? O().kpiHero(E, 'evx.ks.crit', t('evx.ks.crit'), O().door(E, esc(String(CO.waitingExternal)), 'evxPlan', 'crit'), t('evx.u.waiting'), t('evx.k.critExt'), t('evx.ext'), 'warn')
+        : O().kpiHero(E, 'evx.ks.crit', t('evx.ks.crit'), crit == null ? noneAt : O().door(E, esc(hm(E, crit)), 'evxPlan', 'crit'), '', crit == null ? t('evx.k.critNone') : t('evx.k.critCap')),
+      O().kpiHero(E, 'evx.ks.bn', t('evx.ks.bn'), O().door(E, esc(bnShort(E, bn)), 'evxPlan', 'transport'), '', bn ? t('evx.k.bnCap', { r: bnLine(E, bn), w: fmt(bn.total_wait_minutes, 0) }) : t('evx.bnl.none')),
       /* E9: five tiles; patients who cannot leave by the plan take the fifth place only when there are any */
-      T.stranded ? O().hero(E, t('evx.k.stranded'), O().door(E, String(T.stranded), 'evxPlan', 'stranded'), '', t('evx.k.strandedCap', { x: T.needs_external_transfer }), t('sec.flag'), 'crit')
-        : O().hero(E, t('evx.ks.asm'), O().door(E, String(K.nAsm), 'evxPlan', 'people'), '', t('evx.k.asmCap2', { p: K.nTr }))];
+      T.stranded ? O().kpiHero(E, 'evx.k.stranded', t('evx.k.stranded'), O().door(E, String(T.stranded), 'evxPlan', 'stranded'), '', t('evx.k.strandedCap', { x: T.needs_external_transfer }), t('sec.flag'), 'crit')
+        : O().kpiHero(E, 'evx.ks.asm', t('evx.ks.asm'), O().door(E, String(K.nAsm), 'evxPlan', 'people'), '', t('evx.k.asmCap2', { p: K.nTr }))];
     const atLine = `<p class="tCap evxat">${esc(s.at === 'replay' ? t(outOfHours(E) ? 'evx.at.usedOut' : 'evx.at.used', { h: E.clockLabel(M().timeOf(E, 'replay')), n: E.clockLabel(E.sim.now) }) : t('evx.at.usedNow', { h: E.clockLabel(E.sim.now) }))}</p>`;
     const seg = (act, v, lbl, on) => `<button class="seg" data-act="${act}" data-v="${esc(v)}" data-on="${on}" aria-pressed="${on}">${esc(lbl)}</button>`;
     const rooms = [...p.snapshotRef.s.nodes.values()].filter(n => n.type === 'Ward' && n.floor === (s.room ? (p.snapshotRef.s.nodes.get(s.room) || {}).floor : 'L2') || n.id === s.room).slice(0, 400);

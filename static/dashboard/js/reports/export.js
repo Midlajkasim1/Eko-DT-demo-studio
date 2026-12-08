@@ -95,7 +95,8 @@ window.EKO_RX = (function(){
       [t('rpFt.tariff'), (doc.basisVersions.tariff || M) + (doc.basisVersions.tariffProvisional ? ' ' + prov : '')],
       [t('rpFt.emission'), (doc.basisVersions.emission || M) + (doc.basisVersions.emissionProvisional ? ' ' + prov : '')],
       [t('rpFt.eko'), doc.ekoVersion],
-      doc.provisional.length ? [t('rpProv.note', { list: doc.provisional.map(p => t('rpProv.' + p)).join(', ') })] : []];
+      doc.provisional.length ? [t('rpProv.note', { list: doc.provisional.map(p => t('rpProv.' + p)).join(', ') })] : [],
+      doc.demoData ? [t('rpDemoNote')] : []];
   }
   function workbookSheets(E, doc){
     const t = R().tr(E, doc.lang);

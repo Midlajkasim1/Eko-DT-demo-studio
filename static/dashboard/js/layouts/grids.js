@@ -19,13 +19,13 @@
   const sevLabel = (E, r) => { const c = sevCounts(E, r);
     if (c.total) return ['critical','high','medium'].filter(s => c[s]).map(s => c[s] + ' ' + sevWord(E, s)).join(', ');
     if (r.st === 'nc') return E.t('reg13.nc');
-    return r.st === 'stale' ? E.t('chipStale', { h:r.staleH }) : r.st === 'alarm' ? E.t('chipAlarm', { sev:E.t('ribHigh') }) : E.t('stNormal');
+    return r.st === 'stale' ? E.t('chipStale', { h:r.staleH }) : r.st === 'alarm' ? E.t('dgv.alarm') : E.t('stNormal');
   };
   const sevCell = (E, r) => { const c = sevCounts(E, r);
     if (r.st === 'nc' && !c.total) return `<span class="tCap dgnc">${esc(E.t('reg13.nc'))}</span>`;
     if (c.total) return `<span class="regsevs">${['critical','high','medium'].filter(s => c[s]).map(s => `<span class="statchip" data-sev="${s}">${c[s]} ${esc(sevWord(E, s))}</span>`).join('')}</span>`;
     if (r.st === 'stale') return `<span class="statchip" data-sev="stale">${esc(E.t('chipStale', { h:r.staleH }))}</span>`;
-    if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(E.t('chipAlarm', { sev:E.t('ribHigh') }))}</span>`;
+    if (r.st === 'alarm') return `<span class="statchip" data-sev="high">${esc(E.t('dgv.alarm'))}</span>`;
     return `<span class="tCap">${esc(E.t('stNormal'))}</span>`;
   };
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -35,12 +35,16 @@
   const tagsOf = (E, r) => (r.tags || []).concat(((E.state.tags || {})[r.id] || []));
   const fam = (E, id) => { const f = (E.data.families || []).find(x => x.id === id); return f ? (ar(E) ? f.ar : f.en) : id; };
   /* The register is every maintainable item in the model. Connected rows stay the asset objects. An item that is not connected is a plain row. */
-  const regCache = new WeakMap();
-  const regRows = E => { const d = E.data, R0 = d.register; if(!R0) return d.assets || []; if(regCache.has(R0)) return regCache.get(R0);
+  const regCache = new WeakMap();   /* only the items that are not connected: they never change, so their row objects are kept */
+  /* A live refresh replaces E.data.assets with new objects, so the connected rows are taken from the data on every call: a status
+     that cleared in the data clears here too (the old cache held the first objects and showed their first status until a reload). */
+  const regRows = E => { const d = E.data, R0 = d.register; if(!R0) return d.assets || [];
+    let nc = regCache.get(R0); if(!nc){ nc = new Map(); regCache.set(R0, nc); }
     const conn = new Set((d.assets || []).map(a => a.id)), T = R0.types || {};
-    const out = (d.assets || []).map(a => a).concat((R0.rows || []).filter(r => !r[4] && !conn.has(r[1])).map(r => { const ty = T[r[2]] || [r[2], r[2], ''];
-      return { id: r[1], gid: r[0], typeEn: ty[0], typeAr: ty[1], sys: ty[2], floor: r[3], st: 'nc', reg: true, alarms: [], wos: 0 }; }));
-    regCache.set(R0, out); return out; };
+    const extra = (R0.rows || []).filter(r => !r[4] && !conn.has(r[1])).map(r => { let row = nc.get(r[1]);
+      if(!row){ const ty = T[r[2]] || [r[2], r[2], '']; row = { id: r[1], gid: r[0], typeEn: ty[0], typeAr: ty[1], sys: ty[2], floor: r[3], st: 'nc', reg: true, alarms: [], wos: 0 }; nc.set(r[1], row); }
+      return row; });
+    return (d.assets || []).concat(extra); };
   /* D101: trend sparkline of the asset's primary point (7 daily fixture values), row menu, inline expansion */
   const HUE = { hvac:'var(--domEnergy)', vent:'var(--domEnergy)', pumps:'var(--domEnergy)', elec:'var(--domEnergy)', light:'var(--domEnergy)' };
   const pAr = (E, x) => E.ph(x);

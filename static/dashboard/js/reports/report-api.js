@@ -534,7 +534,8 @@ window.EKO_R = (function(){
       generatedBy: (E.data.user && (E.lang === 'ar' ? E.data.user.nameAr : E.data.user.name)) || '',
       basisVersions: { tariff: [b.tariffId, b.tariffVersion].filter(x => x != null && x !== '').join(' ') || null, emission: b.co2FactorId != null && b.co2FactorId !== '' ? b.co2FactorId : null, tariffProvisional: b.tariffStatus === 'provisional', emissionProvisional: b.co2FactorStatus === 'provisional' },
       provisional, ekoVersion: window.EKO_VERSION || '', sources: tpl.sources, sections, dataQuality: dq, figures, narration: null,
-      plain: !!window.EKO_ADNOC   /* ADNOC: value or an em dash, no basis lines or missing-data explanations (render.js, export.js) */
+      plain: !!window.EKO_ADNOC,   /* ADNOC: value or an em dash, no basis lines or missing-data explanations (render.js, export.js) */
+      demoData: window.INJECTED_PROJECT_CONFIG?.dashboard?.mode === 'hybrid'   /* Live + Demo: the report says some figures are demo */
     };
   }
 

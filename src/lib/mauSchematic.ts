@@ -6,6 +6,7 @@ import {
   resolveFrame, makeHvacCtx,
   buildCoil, buildValve, buildCentrifugalFan, buildFanOpening,
   buildDamper, buildPanelFilter, buildBagFilter, buildSensorProbe, buildHeatPipe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 
 export type MauPoint = HvacPoint
@@ -227,11 +228,11 @@ export function createMauSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
     tick:    dt => { if (rate) rotor.rotation.z += rate * dt },
     dispose: ()  => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }

@@ -2,11 +2,12 @@
   'use strict';
   if (!window.DASHBOARD_OVERLAY) return;
 
-  /* Every dashboard load (a project switch, a settings save) runs this file again. Only the newest
-     copy maps data: an older one, holding the previous project's history cache and requests still
-     in flight, must not write into the next project's site data. */
+  /* Keep reads from a closed dashboard out of the next project's data. */
   var instance = window.__ekoDataMapInstance = (window.__ekoDataMapInstance || 0) + 1;
-  function current() { return instance === window.__ekoDataMapInstance; }
+  var lifetime = window.EKO_DASHBOARD_LIFETIME;
+  function current() { return !lifetime?.aborted && instance === window.__ekoDataMapInstance; }
+  function revision() { return window.INJECTED_PROJECT_CONFIG?.revision || 0; }
+  var historyRevision = revision();
 
   /* Energy Saving by period (widgets.js energyModPanel). `days` is energyLanding.savingDays:
      'YYYY-MM-DD' (site calendar) → { kwh: the Energy Saving points' daily Saving summed, n: how many points reported that day,
@@ -65,9 +66,13 @@
      project turns Demo figures on: it shows only FIN readings and the project's own settings.
      Without an injected project (the standalone prototype) everything stays as it was. */
   var injected = window.INJECTED_PROJECT_CONFIG || null;
-  var realMode = !!(injected && injected.site) && injected.demo !== true;
+  var dashboard = injected && injected.dashboard;
+  var realMode = !!(injected && injected.site) && (dashboard
+    ? dashboard.mode !== 'demo' || dashboard.template === 'neutral'
+    : injected.demo !== true);
   // a sample data set with demo figures off: FIN where it reports, the sample everywhere else
-  var sampleFill = realMode && !!injected.sampleData;
+  // Dashboard Setup's "Live + Demo" is the same rule
+  var sampleFill = realMode && (dashboard ? dashboard.mode === 'hybrid' : !!injected.sampleData);
   /* Set only by a project's own saved setting (DashboardOverlay injects it); absent is off */
   var hospitalHvac = !!(injected && injected.hospitalHvac === true);
   var fixtureSite = (function () {
@@ -272,13 +277,17 @@
     var matchedAsset = (site && site.assets || []).find(function(as) {
       return namesMatch(as.id, asset) || namesMatch(as.id, src);
     });
+    if (window.EKO?.medicalLiveUi && a.source_id) {
+      matchedAsset = (site?.assets || []).find(as => as.finId && sameFinRecord(as.finId, a.source_id)) || matchedAsset;
+    }
+    var linked = window.EKO?.medicalLiveUi && window.EKO_HOST_ENGINE?.linkedEquipment?.(src, a.source_id);
     var alarm = {
       // FIN's record id, else what the alarm is: never its place in the list, which moves when FIN
       // adds or drops a record and made the same alarm look new (and lose its acknowledgement)
       id: 'fin-' + slugId(a.id || [src, msg, a.occurred].join(' ')),
       fam: 'sys',
-      asset: matchedAsset ? matchedAsset.id : asset,
-      bimId: matchedAsset ? matchedAsset.bimId : null,
+      asset: matchedAsset?.id || linked?.id || asset,
+      bimId: matchedAsset?.bimId || linked?.guid || null,
       sourceId: a.source_id || null,   // FIN's id of the equipment the alarm is on: the Live Twin matches alarms by it, never by name
       state: a.state == null ? null : String(a.state),   // FIN's alarm state (names the rule point), for the Live Twin's alarm-point link
       sev: sev(a.severity),
@@ -287,6 +296,7 @@
       cat: a.diagnosed ? 'fdd' : 'sys',
       sys: classifySys(src + ' ' + msg, matchedAsset),
       ack: null,
+      canAcknowledge: a.canAcknowledge !== false && a.can_acknowledge !== false,
       ageH: ageH(a.occurred),
       locEn: src,
       locAr: src,
@@ -352,8 +362,18 @@
     return m ? m[1].replace(/-/g, '_') : u;
   }
   /* In alarm only while FIN lists an alarm on it or flags it inAlarm */
+  function sameFinRecord(a, b) {
+    var ref = value => String(value || '').trim().split(/\s+/)[0].replace(/^@/, '');
+    return !!ref(a) && ref(a) === ref(b);
+  }
   function linkAlarms(site) {
     if (!site || !Array.isArray(site.assets)) return;
+    if (window.EKO?.medicalLiveUi) {
+      (site.alarms || []).forEach(a => {
+        const linked = a.sourceId && site.assets.find(eq => sameFinRecord(a.sourceId, eq.finId));
+        if (linked) { a.asset = linked.id; a.bimId = linked.bimId; }
+      });
+    }
     site.assets.forEach(function (asset) {
       asset.alarms = (site.alarms || []).filter(function (a) {
         return namesMatch(a.asset, asset.id) || (asset.bimId && a.bimId === asset.bimId);
@@ -368,6 +388,7 @@
     var acked = {};   // an acknowledgement made here lives on the alarm object: keep it across polls
     (site.alarms || []).forEach(function (a) { if (a && a.ack) acked[a.id] = a.ack; });
     site.alarms = payload.alarms.map(mapAlarm);
+    site.alarmFeedAt = payload.timestamp || Date.now();
     site.alarms.forEach(function (a) { if (acked[a.id]) a.ack = acked[a.id]; });
     linkAlarms(site);
     if (window.EKO && typeof window.EKO.noteAlarms === 'function') window.EKO.noteAlarms(site.alarms);
@@ -594,13 +615,352 @@
     pw.anomIds = meters.map(function (m) { return m.name; });
   }
 
+  /* Dashboard Setup "Live + Demo": every FIN update is applied over the demo values, never over the last update.
+     The client's rule: a point FIN has (mapped) shows FIN's reading, and "--" where that reading is empty; only a
+     figure with no FIN point at all shows the demo value. */
+  var liveOverDemo = !!dashboard && dashboard.mode === 'hybrid';
+  var demoUndo = [];
+  var NO_READING = { '': 1, '--': 1, unmapped: 1, unavailable: 1 };
+  var ZONE_KEYS = ['boards', 'zones', 'zonesAr', 'zoneHues', 'zoneHourly', 'zoneLast24', 'zoneWeekly', 'zoneMonthly',
+    'zoneWTD', 'zoneMTD', 'zoneYesterday', 'zonePrevWeek', 'zonePrevMonth', 'pmuFlats', 'trendX', 'weekRange'];
+
+  function noReading(v) {
+    if (v == null || v !== v) return true;
+    if (typeof v === 'string') return NO_READING[v] === 1;
+    if (Array.isArray(v)) return v.every(noReading);
+    if (typeof v === 'object') return Object.keys(v).every(function (k) { return noReading(v[k]); });
+    return false;
+  }
+
+  /* lists and records that carry names or times beside their readings */
+  function noReadingAt(key, v) {
+    if (v && key === 'boards') return v.every(function (b) { return noReading(b && b[1]); });
+    if (v && key === 'pmus') return v.every(function (u) { return noReading([u.kw, u.a, u.hz, u.kwh, u.v, u.pf]); });
+    if (v && key === 'timeline24') return noReading(v.kw);
+    return noReading(v);
+  }
+
+  /* every object the update may write into, with its values before it */
+  function holdValues(obj, out, seen) {
+    if (!obj || typeof obj !== 'object' || seen.has(obj)) return;
+    seen.add(obj);
+    var values = Array.isArray(obj) ? obj.slice() : Object.assign({}, obj);
+    out.push([obj, values]);
+    Object.keys(values).forEach(function (k) { holdValues(values[k], out, seen); });
+  }
+
+  /* each Energy waste card's points: reading, status, energy, cost (energyKpis.ts) */
+  var KPI_POINTS = {
+    chiller: ['chiller_efficiency_loss', 'kpi_chiller_efficiency', 'energy_loss_chiller', 'cost_impact_chiller'],
+    filter: ['ahu1_filter_dp', 'kpi_ahu1_filter', 'energy_loss_ahu1_filter', 'cost_impact_ahu1_filter'],
+    overnight: ['after_hours_deviation', 'kpi_after_hours_ratio', 'energy_loss_idle', 'cost_impact_idle'],
+    epr: ['hvac_epr', 'kpi_hvac_epr', 'energy_loss_hvac', 'cost_impact_hvac'],
+    pf: ['power_factor', 'kpi_power_factor', 'energy_loss_pf', 'cost_impact_pf'],
+    imbalance: ['load_imbalance', 'kpi_load_imbalance', 'energy_loss_imbalance', 'cost_impact_imbalance']
+  };
+  /* the Systems cards writePower fills: reading, status */
+  var SYSTEM_POINTS = {
+    'TEMPERATURE DEVIATION INDEX': ['temp_deviation', 'kpi_temp_deviation'], 'ENERGY PERFORMANCE': ['energy_performance', 'kpi_energy_performance'],
+    'COMFORT ENERGY INDEX': ['comfort_compliance', 'kpi_comfort_compliance'], 'ENERGY DEVIATION': ['energy_deviation', 'kpi_energy_deviation'],
+    'LOAD FACTOR': ['load_factor', 'kpi_load_factor'], 'LOAD IMBALANCE INDEX': ['load_imbalance', 'kpi_load_imbalance'],
+    'PEAK DEMAND': ['peak_demand', 'kpi_peak_demand']
+  };
+  var GAS_HISTORY = 'Total_Gas_Consumption_his';
+
+  /* mapped: the poll carries the point, or Data Mapping names it */
+  function finMapped(p, key) {
+    var fin = (window.INJECTED_PROJECT_CONFIG || {}).fin || {};
+    return mapsKey(p, key) || historyHas(p, key) || !!(fin.livePoints && fin.livePoints[key]) || !!(fin.endpoints && fin.endpoints[key]);
+  }
+
+  function energyHistories(p) {
+    return ['Hourly_Energy_Consumption_his'].concat(mappedBoards(p).map(function (b) { return b.his; }).filter(Boolean));
+  }
+
+  /* The fields FIN answers for under this mapping. owned: never given the demo value back. clear: emptied when the
+     update left the demo value in place ('stale'), or whatever it wrote ('always'). */
+  function finFields(site, p) {
+    var owned = new Map(), clear = [];
+    var mapped = function (points) { return points.some(function (k) { return finMapped(p, k); }); };
+    var own = function (obj, keys, points) {
+      if (!obj || !mapped(points)) return;
+      var set = owned.get(obj) || owned.set(obj, new Set()).get(obj);
+      keys.forEach(function (k) { set.add(k); });
+    };
+    var empty = function (obj, keys, how) { keys.forEach(function (k) { if (k in obj) clear.push({ obj: obj, key: k, always: how === 'always' }); }); };
+    var drop = function (obj, keys, points) {
+      if (!obj || !mapped(points)) return;
+      own(obj, keys, points);
+      empty(obj, keys);
+    };
+    var value = function (obj, keys, points, how) {
+      if (!obj || !mapped(points)) return;
+      own(obj, keys, points);
+      if (!points.some(function (k) { return asNum(p[k]) != null; })) empty(obj, keys, how);
+    };
+
+    var m = site.metrics, el = site.energyLanding, pw = site.power, w = site.water, gas = site.gas, sp = site.spaces;
+    var energy = energyHistories(p);
+    var boardPoints = mappedBoards(p).map(function (b) { return b.live; }).filter(Boolean);
+    var waterHis = [HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY];
+    var water = ['total_water'].concat(waterHis);
+    var gasPoints = ['total_gas', GAS_HISTORY];
+
+    value(m, ['loadNowKw', 'loadNowMw'], ['hourly_energy', 'current_month']);
+    value(el, ['currentKw'], ['hourly_energy', 'current_month']);
+    value(m, ['peakTodayKw', 'peakTodayMw'], ['peak_demand']);
+    value(pw && pw.subview, ['peakKw'], ['peak_demand']);
+    value(m, ['iaq'], ['iaq_index']);
+    value(sp, ['ieq'], ['iaq_index']);
+    value(m, ['comfortIndex'], ['comfort_compliance']);
+    value(sp, ['comfortPct'], ['comfort_compliance']);
+    value(m, ['waterTodayM3'], water);
+    value(w, ['todayM3'], water);
+    value(m, ['gasTodayM3'], gasPoints);
+    value(gas, ['todayM3'], gasPoints);
+    value(el, ['carbonKgH'], ['carbon']);
+    value(m, ['energyTodayKwh', 'energyTodayMwh'], energy);
+    value(el, ['mtdKwh'], ['current_month', 'Hourly_Energy_Consumption_his']);
+
+    value(el, ['performancePct'], ['energy_performance']);
+    drop(el, ['perfSpark', 'perfDeltaEn', 'perfDeltaAr'], ['energy_performance']);
+    own(el, ['perfState', 'perfStatus', 'perfCmp', 'perfWordEn', 'perfWordAr'], ['energy_performance']);
+    value(el, ['overnightDeviationPct'], ['after_hours_deviation']);
+    own(el, ['overnightWordEn', 'overnightWordAr', 'overnightTone'], ['kpi_after_hours_ratio']);
+    ((el && el.sumGauges) || []).forEach(function (g) {
+      var point = g.key === 'enDev' ? 'energy_deviation' : g.key === 'loadFactor' || g.labelEn === 'LOAD FACTOR' ? 'load_factor' : null;
+      if (!point) return;
+      value(g, ['val'], [point]);
+      own(g, ['wordEn', 'wordAr', 'tone'], ['kpi_' + point]);
+    });
+    ((el && el.kpis) || []).forEach(function (k) {
+      var src = KPI_POINTS[k.key];
+      if (!src) return;
+      value(k, ['gaugeVal'], [src[0]]);
+      own(k, ['stateEn', 'stateAr', 'tone'], [src[1]]);
+      value(k, ['wasteKwh'], [src[2]]);
+      value(k, ['costAed'], [src[3]]);
+    });
+    // writePower sums the cards where the total's own point is empty: that sum would be demo figures
+    value(el, ['wasteTotalKwh'], ['total_waste_energy'], 'always');
+    value(el, ['wasteTotalAed'], ['total_waste_cost'], 'always');
+
+    own(pw, ZONE_KEYS.concat(['energyFromFin', 'prevMonthKwh']), energy.concat(boardPoints));
+    drop(pw, ['zoneHourly', 'zoneLast24', 'zoneWeekly', 'zoneMonthly'], energy);
+    drop(pw, ['peakSeries', 'peakLast24', 'peakWeekly', 'peakMonthly', 'peakAvgKw'], ['Peak_Demand_his']);
+    own(pw, ['peakFromFin'], ['Peak_Demand_his', 'peak_demand']);
+    own(pw, ['peakStatus'], ['kpi_peak_demand']);
+
+    drop(summaryRow(site, 'energy'), ['spark', 'sparkCompare', 'deltaEn', 'deltaAr'], energy);
+    [['water', water], ['gas', gasPoints]].forEach(function (u) {
+      var row = summaryRow(site, u[0]);
+      drop(row, ['spark', 'deltaEn', 'deltaAr'], u[1]);
+      own(row, ['capEn', 'capAr', 'notConfigured'], u[1]);
+      own(site.landing && site.landing[u[0]], ['headEn', 'headAr'], u[1]);
+    });
+
+    value(w, ['tankFillPct'], ['water_tank_fill']);
+    value(w, ['tankCapacityM3'], ['water_tank_capacity']);
+    value(w, ['tankVolumeM3'], ['water_tank_fill', 'water_tank_capacity']);
+    value(w, ['autonomyDays'], ['water_autonomy_days']);
+    value(w, ['refillFrequency'], ['water_refill_frequency']);
+    own(w, ['refillFrequencyUnit'], ['water_refill_frequency']);
+    own(w && w.leak, ['active'], ['water_leak_status']);
+    drop(w && w.leak, ['events30Days'], ['Water_Leakage_his']);
+    drop(w, ['avgDrawM3Day', 'latestReadingHour', 'sparkToday', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange'], waterHis);
+    own(w, ['historyHourly'], waterHis);
+    drop(gas, ['avg7M3', 'mtdM3', 'daily14', 'hourly', 'todayH', 'weekly', 'monthly', 'trendX', 'weekRange'], [GAS_HISTORY]);
+
+    ((site.systems && site.systems.groups) || []).forEach(function (g) {
+      (g.cards || []).forEach(function (c) {
+        var src = SYSTEM_POINTS[c.labelEn];
+        if (!src) return;
+        value(c, ['v'], [src[0]]);
+        own(c, ['capEn', 'capAr', 'tone', 'u'], src);
+      });
+    });
+    return { owned: owned, clear: clear };
+  }
+
+  function overDemo(write) {
+    var site = window.EKO_DATA && window.EKO_DATA.marsa;
+    if (!site) return;
+    demoUndo.forEach(function (c) {
+      if (c.obj[c.key] !== c.written) return;   // something else has written it since
+      if (c.had) c.obj[c.key] = c.before; else delete c.obj[c.key];
+    });
+    var held = [[site, Object.assign({}, site)]], seen = new Set([site]);
+    ['metrics', 'energyLanding', 'power', 'water', 'gas', 'spaces', 'summary', 'systems', 'landing'].forEach(function (k) {
+      holdValues(site[k], held, seen);
+    });
+    paintHeld++;
+    try {
+      write();
+      var fin = lastPower ? finFields(site, lastPower) : null;
+      var before = new Map(held);
+      if (fin) fin.clear.forEach(function (c) {
+        var was = before.get(c.obj);
+        if (c.always || (was && c.obj[c.key] === was[c.key])) c.obj[c.key] = Array.isArray(c.obj[c.key]) ? [] : null;
+      });
+      var changes = [];
+      held.forEach(function (h) {
+        var obj = h[0], values = h[1];
+        Object.keys(obj).forEach(function (key) {
+          var had = Object.prototype.hasOwnProperty.call(values, key);
+          if (had && obj[key] === values[key]) return;
+          changes.push({ obj: obj, key: key, had: had, before: values[key], written: obj[key] });
+        });
+      });
+      var live = changes.filter(function (c) { return !noReadingAt(c.key, c.written); });
+      var isLive = function (obj, keys) {
+        return live.some(function (c) { return c.obj === obj && keys.indexOf(c.key) >= 0; });
+      };
+      var pw = site.power || {}, el = site.energyLanding || {}, m = site.metrics || {};
+      var boardsLive = isLive(pw, ['boards', 'zoneHourly', 'zoneLast24', 'zoneWeekly', 'zoneMonthly']);
+      var energyLive = boardsLive || isLive(el, ['mtdKwh', 'currentKw']);
+      var peakLive = isLive(pw, ['peakSeries']) || isLive(m, ['peakTodayKw']);
+      var kept = changes.filter(function (c) {
+        var ofFin = fin && fin.owned.get(c.obj);
+        if (ofFin && ofFin.has(c.key)) return true;   // FIN's field: its reading, or the blank
+        var back = false;
+        if (c.obj === pw && !boardsLive && ZONE_KEYS.indexOf(c.key) >= 0) back = true;
+        else if (c.obj === pw && c.key === 'energyFromFin') back = !energyLive;
+        else if (c.obj === pw && c.key === 'peakFromFin') back = !peakLive;
+        else if (noReadingAt(c.key, c.written)) {
+          // a live value takes no demo status word or comparison beside it
+          var caption = /^(word|cap|state|delta|tip|overnightWord)(En|Ar)$/.test(c.key);
+          back = !(caption && isLive(c.obj, ['val', 'v', 'gaugeVal', 'spark', 'overnightDeviationPct'])) &&
+            (!c.had || !noReadingAt(c.key, c.before));
+        } else if (c.key === 'notConfigured') back = m[c.obj.metric] == null;
+        if (!back) return true;
+        if (c.had) c.obj[c.key] = c.before; else delete c.obj[c.key];
+        return false;
+      });
+      demoUndo = kept;
+      site.liveCards = cardSources(site, lastPower || {});
+    } finally {
+      paintHeld--;
+      if (!paintHeld && paintAsked) { paintAsked = false; paint(); }
+    }
+  }
+
+  /* Which cards show FIN's own figure (or its blank), for the "Demo" tag (widgets.js): 'live', or 'mixed' where some of
+     the card's figures are still demo. A card not listed shows demo figures. */
+  function cardSources(site, p) {
+    var out = {}, el = site.energyLanding || {};
+    var has = function () { return Array.prototype.some.call(arguments, function (k) { return finMapped(p, k); }); };
+    var mark = function (id, yes) { if (yes) out[id] = 'live'; };
+    var energy = energyHistories(p).some(function (k) { return finMapped(p, k); });
+    var load = has('hourly_energy', 'current_month');
+    var water = has('total_water', HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY);
+    var waterHis = has(HOURLY_WATER_HISTORY, CUMULATIVE_WATER_HISTORY);
+    mark('overview.facility', load);
+    mark('overview.energy', energy);
+    mark('overview.water', water);
+    mark('overview.gas', has('total_gas', GAS_HISTORY));
+    mark('overview.iaq', has('iaq_index'));
+    mark('overview.comfort', has('comfort_compliance'));
+    mark('energy.performance', has('energy_performance'));
+    mark('energy.overnight', has('after_hours_deviation'));
+    mark('energy.enDev', has('energy_deviation'));
+    mark('energy.loadFactor', has('load_factor'));
+    mark('pwCurrentCons', load);
+    mark('pwMtd', energy || has('current_month'));
+    mark('pwPrevMonth', energy);
+    mark('pwCarbon', has('carbon'));
+    mark('pwPeak', has('peak_demand', 'Peak_Demand_his'));
+    mark('wtToday', water);
+    mark('wtAvg', waterHis);
+    mark('wtTank', has('water_tank_fill'));
+    mark('wtAutonomy', has('water_autonomy_days'));
+    mark('wtCap', has('water_tank_capacity'));
+    mark('wtVol', has('water_tank_fill', 'water_tank_capacity'));
+    mark('wtRefillFrequency', has('water_refill_frequency'));
+    mark('wtLeakStatus', has('water_leak_status'));
+    mark('wtLeakEvents', has('Water_Leakage_his'));
+    mark('kGasToday', has('total_gas', GAS_HISTORY));
+    mark('gasAvg7', has(GAS_HISTORY));
+    mark('gasMtd', has(GAS_HISTORY));
+    var anyWaste = false;
+    (el.kpis || []).forEach(function (k) {
+      var src = KPI_POINTS[k.key];
+      if (!src) return;
+      var value = has(src[0]), waste = has(src[2]);
+      anyWaste = anyWaste || waste;
+      // a card only the live layout has holds no demo figure: its blanks are blanks
+      var liveOnly = k.key === 'overnight' || k.key === 'epr' || k.key === 'imbalance';
+      if (value && (waste || liveOnly)) out['waste.' + k.key] = 'live';
+      else if (value || waste) out['waste.' + k.key] = 'mixed';
+    });
+    [['waste.totalEnergy', 'total_waste_energy'], ['waste.totalCost', 'total_waste_cost']].forEach(function (t) {
+      if (has(t[1])) out[t[0]] = 'live';
+      else if (anyWaste) out[t[0]] = 'mixed';
+    });
+    return out;
+  }
+
+  /* The Energy cards only the live layout has (app.js keeps them in liveEnergyLanding): each joins the demo
+     cards once its FIN point is mapped, so none of them is ever shown without a source. */
+  function addLiveEnergyCards(site, p) {
+    var el = site.energyLanding, from = site.liveEnergyLanding;
+    if (!el || !from) return;
+    var join = function (list, extra, point) {
+      var own = el[list] || [];
+      var add = (from[list] || []).filter(function (card) {
+        return card.key === extra && finMapped(p, point) && !own.some(function (c) { return c.key === extra; });
+      });
+      if (add.length) el[list] = own.concat(add.map(function (card) { return Object.assign({}, card); }));
+    };
+    join('sumGauges', 'enDev', 'energy_deviation');
+    join('kpis', 'overnight', 'after_hours_deviation');
+    join('kpis', 'epr', 'hvac_epr');
+    join('kpis', 'imbalance', 'load_imbalance');
+  }
+
+  /* Power and meter readings share cards (the meter list), so Live + Demo applies both in one pass */
+  function refreshLive() {
+    overDemo(function () {
+      if (lastPower) writePower(lastPower);
+      writeMeters(liveMeters);
+    });
+  }
+
+  /* Live + Demo: a FIN number (or its blank) whose status point is not mapped does not keep the demo's words about the demo number */
+  function dropDemoWords(site, p) {
+    var el = site.energyLanding;
+    if (!el) return;
+    var unjudged = function (value, status) { return finMapped(p, value) && !finMapped(p, status); };
+    if (unjudged('after_hours_deviation', 'kpi_after_hours_ratio')) {
+      Object.assign(el, { overnightWordEn: null, overnightWordAr: null, overnightTone: 'ok' });
+    }
+    (el.sumGauges || []).forEach(function (g) {
+      if (g.labelEn === 'LOAD FACTOR' && unjudged('load_factor', 'kpi_load_factor')) {
+        Object.assign(g, { wordEn: null, wordAr: null, tone: 'ok' });
+      }
+    });
+    (el.kpis || []).forEach(function (k) {
+      if (KPI_POINTS[k.key] && unjudged(KPI_POINTS[k.key][0], KPI_POINTS[k.key][1])) {
+        Object.assign(k, { stateEn: null, stateAr: null, tipEn: null, tipAr: null, tone: 'ok' });
+      }
+    });
+  }
+
   function applyPower(p) {
+    if (!liveOverDemo) return writePower(p);
+    if (!p) return;
+    lastPower = p;
+    refreshLive();
+  }
+
+  function writePower(p) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
     if (!site || !p || !site.metrics) return;
+    if (liveOverDemo) addLiveEnergyCards(site, p);
     lastPower = p;
     showConfiguredMeters();
     var m = site.metrics;
     var el = site.energyLanding;
+    var optionalWasteKpis = window.INJECTED_PROJECT_CONFIG?.dashboard?.liveEnergyWasteKpis || [];
     var riskMonthKwh = readingKwh(p, 'waste_risk_month_energy') ?? readingKwh(p, 'current_month');
     var changed = false;
     var restoreSample = sampleFill ? holdSample(site, p) : null;
@@ -751,7 +1111,7 @@
             replaceReading(g, 'wordAr', devStatus ? devStatus.ar : null);
             replaceReading(g, 'tone', devStatus ? devStatus.tone : 'ok');
           }
-          if (g.key === 'loadFactor') {
+          if (g.key === 'loadFactor' || (dashboard && g.labelEn === 'LOAD FACTOR')) {
             if ((realMode && !sampleFill) || mapsKey(p, 'load_factor')) {
               var lf = trunc1(asNum(p.load_factor));
               if (g.val !== lf) { g.val = lf; changed = true; }
@@ -776,6 +1136,18 @@
           pf: ['power_factor', 'kpi_power_factor', 'energy_loss_pf', 'cost_impact_pf'],
           imbalance: ['load_imbalance', 'kpi_load_imbalance', 'energy_loss_imbalance', 'cost_impact_imbalance']
         };
+        if (liveOverDemo) {   // the demo's own Chiller and AHU filter cards take their FIN readings (energyKpis.ts)
+          kpiSources.chiller = ['chiller_efficiency_loss', 'kpi_chiller_efficiency', 'energy_loss_chiller', 'cost_impact_chiller'];
+          kpiSources.filter = ['ahu1_filter_dp', 'kpi_ahu1_filter', 'energy_loss_ahu1_filter', 'cost_impact_ahu1_filter'];
+        }
+        var optionalReadings = el.liveWasteReadings || (el.liveWasteReadings = {});
+        Object.keys(optionalReadings).forEach(function (key) {
+          if (!optionalWasteKpis.some(function (card) { return card.key === key; })) delete optionalReadings[key];
+        });
+        optionalWasteKpis.forEach(function (card) {
+          kpiSources[card.key] = card.points;
+          if (!optionalReadings[card.key]) optionalReadings[card.key] = { key: card.key, unit: card.unit };
+        });
         function replaceKpi(obj, key, value) {
           if (obj[key] === value) return;
           obj[key] = value;
@@ -786,11 +1158,12 @@
           if ((!realMode || sampleFill) && !mapsKey(p, source)) return;
           replaceKpi(obj, key, value);
         }
-        el.kpis.forEach(function (k) {
+        el.kpis.concat(Object.values(optionalReadings)).forEach(function (k) {
           var src = kpiSources[k.key];
           if (!src) return;
           var value = asNum(p[src[0]]), status = kpiStatus(p[src[1]]);
           liveKpi(src[0], k, 'gaugeVal', k.key === 'pf' ? value : trunc1(value));
+          if (k.unit) liveKpi(src[0], k, 'liveUnit', p.units?.[src[0]] || null);
           liveKpi(src[1], k, 'stateEn', status.en);
           liveKpi(src[1], k, 'stateAr', status.ar);
           liveKpi(src[1], k, 'tone', status.tone);
@@ -801,7 +1174,9 @@
         el.kpis.forEach(function (k) {
           if (k.wasteKwh != null && isFinite(k.wasteKwh)) { wasteSum += k.wasteKwh; wasteN++; }
         });
-        replaceKpi(el, 'wasteTotalKwh', readingKwh(p, 'total_waste_energy') ?? (wasteN ? wasteSum : null));
+        var mappedTotal = readingKwh(p, 'total_waste_energy');
+        replaceKpi(el, 'wasteMappedTotalKwh', mappedTotal);
+        replaceKpi(el, 'wasteTotalKwh', mappedTotal ?? (wasteN ? wasteSum : null));
         liveKpi('total_waste_cost', el, 'wasteTotalAed', asNum(p.total_waste_cost));
       }
     }
@@ -1080,6 +1455,12 @@
       var todayKwh = sumKnown(todayHours);
       var yestKwh = sumKnown(yestHours);
       var energyMwh = pointUnit(p, 'Hourly_Energy_Consumption_his') === 'mwh';
+      {   /* every project: the bottom bar's Energy consumption reading (EKO_HEAT.energy) */
+        var consumptionUnit = pointUnit(p, 'Hourly_Energy_Consumption_his');
+        site.medicalEnergyHours = !consumptionUnit || ['wh', 'kwh', 'mwh'].includes(consumptionUnit) ? hourlyFlat.map(function (pt) {
+          return { day: ymd(new Date(pt.y, pt.m, pt.d)), hour: pt.h, kwh: pt.val * (energyMwh ? 1000 : consumptionUnit === 'wh' ? 0.001 : 1) };
+        }) : [];
+      }
       if (todayKwh != null) {
         set(m, "energyTodayKwh", trunc1(energyMwh ? todayKwh * 1000 : todayKwh));
         set(m, "energyTodayMwh", trunc1(energyMwh ? todayKwh : todayKwh / 1000));
@@ -1087,7 +1468,7 @@
         m.energyTodayKwh = null;
         m.energyTodayMwh = null;
       }
-      /* CO2 today from the Carbon point's history (Carbon_Emissions_his; ADNOC asks for it, finSettings.ts toBackendSettings).
+      /* CO2 today from the Carbon point's history (Carbon_Emissions_his, from the site mapping).
          The backend averages each hour's samples, so a kg/h rate's hour value is that hour's kg; the current hour counts
          for the minutes gone. An hour with no sample leaves the total unknown, never smaller. Only a kg/h rate is
          integrated: any other unit is not known to be a rate, so nothing is shown rather than a wrong sum. */
@@ -1095,6 +1476,12 @@
       var co2Rate = /^kg(co2|co₂)?\/h(r)?$/.test(pointUnit(p, 'Carbon_Emissions_his'));
       var co2Frac = (nowP.mi || 0) / 60;   /* the site clock's minutes: a half-hour browser offset must not shift them */
       var co2Gap = co2Hours.some(function (v, h) { return v == null && (h < nowP.h || co2Frac > 0); });
+      /* the strip's Carbon emission series (client, 3 Dec): each hour's kg from the Carbon point's history (a kg/h rate's hour
+         value is that hour's kg, as above); any other unit is not known to be a rate, so no series rather than a wrong one */
+      var co2Unit = pointUnit(p, 'Carbon_Emissions_his');
+      site.medicalCarbonHours = co2Rate || !co2Unit || /^kg(co2|co₂)?$/.test(co2Unit) ? flattenHist(p.power_history.Carbon_Emissions_his).map(function (pt) {
+        return { day: ymd(new Date(pt.y, pt.m, pt.d)), hour: pt.h, kg: pt.val };
+      }) : [];
       m.co2TodayKg = historyHas(p, 'Carbon_Emissions_his') && co2Rate && !co2Gap
         ? trunc1(co2Hours.reduce(function (s, v, h) { return s + (v || 0) * (h < nowP.h ? 1 : co2Frac); }, 0)) : null;
       /* Energy Saving by period: the four dedicated Energy Saving points' daily (24 h) history (energy_saving_*_his, Data Mapping
@@ -1737,7 +2124,7 @@
           if (!b.pmu) return;
           liveBoardKwh[meterKey(b.pmu)] = asNum(p[b.live]);
         });
-        applyMeters(liveMeters);
+        writeMeters(liveMeters);
       }
     }
     if (m.energyTodayKwh == null && site.power && Array.isArray(site.power.zoneHourly) && site.power.zoneHourly.length) {
@@ -1794,12 +2181,13 @@
       replaceReading(waterLanding, 'headAr', waterToday == null ? '--' : waterToday.toFixed(1) + ' م³ اليوم');
     }
     if (el && el.kpis && ((realMode && !sampleFill) || riskMonthKwh != null)) {
-      el.kpis.forEach(function (k) {
+      el.kpis.concat(Object.values(el.liveWasteReadings || {})).forEach(function (k) {
         var share = riskMonthKwh && k.wasteKwh != null ? k.wasteKwh / Math.abs(riskMonthKwh) * 100 : null;
         replaceReading(k, 'sharePct', share);
       });
     }
     if (restoreSample) restoreSample();
+    if (liveOverDemo) dropDemoWords(site, p);
     function clearMock(row) {
       if (!row) return;
       row.notConfigured = false;
@@ -1856,6 +2244,12 @@
   }
 
   function applyMeters(meters) {
+    if (!liveOverDemo) return writeMeters(meters);
+    liveMeters = meters || {};
+    refreshLive();
+  }
+
+  function writeMeters(meters) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
     if (!site || !site.power) return;
     liveMeters = meters || {};
@@ -1967,7 +2361,7 @@
   }
 
 
-  var historyCache = {};
+  var historyCache = new Map();
   var HIST_DAYS = 31;
   var HIST_RETRY_MS = 60000;   // a failed history read is tried again after this long
   /* A board or meter whose history is not in the power poll. Keyed by the FIN point id. */
@@ -1984,13 +2378,14 @@
     if (slot && (slot.pending || (slot.at && Date.now() - slot.at < HIST_RETRY_MS))) return;
     var api = window.DashboardData;
     if (!api || !api.getPointHistory) return;
-    pointHist[id] = { pending: true, at: Date.now() };
+    var pending = pointHist[id] = { pending: true, at: Date.now() };
+    var rev = revision();
     api.getPointHistory(id, HIST_DAYS).then(function (res) {
-      if (!current()) return;
+      if (!current() || rev !== revision() || pointHist[id] !== pending) return;
       pointHist[id] = { history: (res && res.history) || {}, at: Date.now() };
       if (lastPower) applyPower(lastPower);
     }).catch(function () {
-      if (!current()) return;
+      if (!current() || rev !== revision() || pointHist[id] !== pending) return;
       pointHist[id] = { history: {}, at: Date.now() };
     });
   }
@@ -2063,9 +2458,48 @@
     }
     return null;
   }
-  function makePair(points, key, actTest, spTest) {
-    var a = findPt(points, actTest);
-    var s = findPt(points, spTest);
+  function compatibleUnits(a, b) {
+    var actual = String(a || "").toLowerCase().replace(/[°\s]/g, "");
+    var setpoint = String(b || "").toLowerCase().replace(/[°\s]/g, "");
+    return !actual || !setpoint || actual === setpoint;
+  }
+  // Alarm and fault points (Zone_Temperature_Sensor_Fault) carry text, not a value the chart can draw.
+  function isReading(p) {
+    return !!p && p.alarmPoint !== true && p.kind !== "Bool" && (ptNumVal(p) != null || !!(p.his && p.id));
+  }
+  var SP_END = /(?:setpoint|setpt|stpt|sp)$/;
+  function tempStem(k) {
+    return k.replace(/temperature|temp/g, "");
+  }
+  // FIN names a setpoint after its reading: ZoneTemp and ZoneTempSp.
+  function ownSetpoint(actual, readings) {
+    var k = foldPtName(actual.navName), stem = tempStem(k), found = null;
+    for (var i = 0; i < readings.length; i++) {
+      var sk = foldPtName(readings[i].navName), base = sk.replace(SP_END, "");
+      if (base === sk || !compatibleUnits(actual.unit, readings[i].unit)) continue;
+      if (base === k) return readings[i];
+      if (!found && stem && tempStem(base) === stem) found = readings[i];
+    }
+    return found;
+  }
+  function sameUnit(a, b) {
+    return !!String(a || "").trim() && !!String(b || "").trim() && compatibleUnits(a, b);
+  }
+  // spWords (the project's Studio names) win; loneSp: a terminal unit's only setpoint, whatever its name.
+  function makePair(points, key, actTest, spTest, spWords, loneSp) {
+    var readings = (points || []).filter(isReading);
+    var acts = readings.filter(function (p) { return actTest(foldPtName(p.navName), p); });
+    var a = acts[0] || null, s = null;
+    if (spWords && spWords.length) s = findPt(readings, function (k, p) { return matchesWords(k, spWords) && (!a || compatibleUnits(a.unit, p.unit)); });
+    for (var i = 0; !s && i < acts.length; i++) {
+      s = ownSetpoint(acts[i], readings);
+      if (s) a = acts[i];
+    }
+    if (!s) s = findPt(readings, function (k, p) { return spTest(k, p) && (!a || compatibleUnits(a.unit, p.unit)); });
+    if (!s && a && loneSp) {
+      var spOnly = readings.filter(function (p) { var k = foldPtName(p.navName); return (p.sp === true || SP_END.test(k)) && sameUnit(a.unit, p.unit); });
+      if (spOnly.length === 1) s = spOnly[0];
+    }
     var av = ptNumVal(a);
     var sv = ptNumVal(s);
     if (av == null && sv == null && !(a && a.his && a.id) && !(s && s.his && s.id)) return null;
@@ -2103,19 +2537,21 @@
     var kind = equipKind(eq.name, eq.type);
     var names = equipPointWords();
     var specs = [];
+    var specific = function (words) { return words.filter(function (w) { return !genericSpWord(w); }); };
+    var fcuSpSet = specific(names.fcuSp), ahuSpSet = specific(names.ahuSp);
     var zoneTemps = names.fcuTemp.length ? [names.fcuTemp] : [["zonetemp"], ["spacetemp"], ["roomtemp"]];
     var zoneSpecs = zoneTemps.map(function (fcuTemp) {
-      return makePair(points, "apCmpZone", function (k, point) { return matchesWords(k, fcuTemp) && !isSpName(k, point); }, spTest(names.fcuSp, fcuTemp));
+      return makePair(points, "apCmpZone", function (k, point) { return matchesWords(k, fcuTemp) && !isSpName(k, point); }, spTest(names.fcuSp, fcuTemp), fcuSpSet, kind === "fcu" || kind === "vav");
     });
     if (kind === "fcu" || kind === "vav") {
       specs = zoneSpecs;
     } else if (kind === "ahu" && names.ahuTemp.length) {
       specs = [
-        makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, names.ahuTemp) && !isSpName(k, point); }, spTest(names.ahuSp, names.ahuTemp))
+        makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, names.ahuTemp) && !isSpName(k, point); }, spTest(names.ahuSp, names.ahuTemp), ahuSpSet)
       ];
     } else if (kind === "ahu") {
       specs = [
-        makePair(points, "apCmpSA", function (k, point) { return (k.indexOf("satemp") !== -1 || k.indexOf("supplyairtemp") !== -1) && !isSpName(k, point); }, spTest(names.ahuSp, ["satemp", "supplyairtemp"])),
+        makePair(points, "apCmpSA", function (k, point) { return (k.indexOf("satemp") !== -1 || k.indexOf("supplyairtemp") !== -1) && !isSpName(k, point); }, spTest(names.ahuSp, ["satemp", "supplyairtemp"]), ahuSpSet),
         makePair(points, "apCmpRA", function (k, point) { return (k.indexOf("ratemp") !== -1 || k.indexOf("returnairtemp") !== -1) && !isSpName(k, point); }, spTest([], ["ratemp", "returnairtemp"])),
         makePair(points, "apCmpRAHum", function (k, point) { return k.indexOf("rahum") !== -1 && !isSpName(k, point); }, function (k, point) { return k.indexOf("rahum") !== -1 && isSpName(k, point); }),
         makePair(points, "apCmpRACO2", function (k, point) { return (k.indexOf("raco2") !== -1 || k === "raco2" || (k.indexOf("co2") !== -1 && k.indexOf("ra") !== -1)) && !isSpName(k, point); }, function (k, point) { return k.indexOf("co2") !== -1 && isSpName(k, point); })
@@ -2123,7 +2559,7 @@
     } else if (kind === "fahu" || kind === "mahu") {
       var airTemps = names.ahuTemp.length ? [names.ahuTemp] : [["satemp", "supplyairtemp"], ["freshairtemp"], ["ratemp", "returnairtemp"]];
       specs = airTemps.map(function (words) {
-        return makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, words) && !isSpName(k, point); }, spTest(names.ahuSp, words));
+        return makePair(points, "apCmpSA", function (k, point) { return matchesWords(k, words) && !isSpName(k, point); }, spTest(names.ahuSp, words), ahuSpSet);
       });
     } else {
       specs = [
@@ -2168,11 +2604,8 @@
     for (var h = 0; h < 24; h++) hours.push(null);
     return hours;
   }
-  function hourNum(v) {
-    return v != null && v !== "" && isFinite(v) ? +v : null;
-  }
-  // An hour that logged only one side keeps the other's last sample, so both bars stay on the chart.
-  function alignCompare(actAll, spAll, liveA, liveB) {
+  // Keep each reading in its logged bucket. The comparison chart renders missing values as gaps.
+  function alignCompare(actAll, spAll) {
     var byT = {};
     function row(t) {
       if (!byT[t]) byT[t] = { t: +t, a: blankHours(), b: blankHours(), aAvg: null, bAvg: null, label: "" };
@@ -2195,31 +2628,7 @@
       r.bAvg = d.avg;
       if (!r.label) r.label = d.label;
     });
-    var days = Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
-    var now = new Date();
-    var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    var anyB = false;
-    var anyA = false;
-    days.forEach(function (d) {
-      for (var h = 0; h < 24; h++) {
-        if (hourNum(d.a[h]) != null) anyA = true;
-        if (hourNum(d.b[h]) != null) anyB = true;
-      }
-    });
-    var lastA = null, lastB = null;
-    days.forEach(function (d) {
-      for (var h = 0; h < 24; h++) {
-        var rawA = hourNum(d.a[h]);
-        var rawB = hourNum(d.b[h]);
-        if (rawA != null) lastA = rawA;
-        if (rawB != null) lastB = rawB;
-        var fillA = lastA != null ? lastA : (!anyA && d.t === today ? hourNum(liveA) : null);
-        var fillB = lastB != null ? lastB : (!anyB && d.t === today ? hourNum(liveB) : null);
-        if (rawA != null && rawB == null && fillB != null) d.b[h] = fillB;
-        if (rawB != null && rawA == null && fillA != null) d.a[h] = fillA;
-      }
-    });
-    return days;
+    return Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
   }
   function applyEquipment(payload) {
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
@@ -2294,9 +2703,10 @@
       });
 
       var alarmIds = (site.alarms || []).filter(function(a) { return namesMatch(a.asset, eq.name) || namesMatch(a.asset, eq.bimId); }).map(function(a) { return a.id; });
+      var linked = window.EKO?.medicalLiveUi && window.EKO_HOST_ENGINE?.linkedEquipment?.(eq.name, eq.finId);
       var assetData = {
         id: eq.name,
-        bimId: eq.bimId,
+        bimId: linked?.guid || eq.bimId,
         finId: eq.finId || "",   // FIN's own record id (backend _flatten_equip); the Live Twin checks its mapping against it
         sys: sys,
         crit: crit,
@@ -2332,16 +2742,25 @@
       };
 
       var pairs = comparePairs(eq);
-      var cached = historyCache[eq.name];
       var primary = pairs.filter(function (p) { return p.actHis || p.spHis; })[0] || pairs[0];
+      var historyKey = assetData.equipId || assetData.finId || eq.name;
+      var signature = primary && JSON.stringify([
+        primary.actId, primary.spId, primary.actName, primary.spName, primary.unit, primary.actHis, primary.spHis,
+      ]);
+      var cached = historyCache.get(historyKey);
+      if (cached && cached.signature !== signature) {
+        historyCache.delete(historyKey);
+        cached = null;
+      }
       assetData.compare = {
         pairs: pairs,
         histState: histStateOf(primary, cached),
         days: (cached && cached.compareV === 3 && cached.compare && cached.compare.days) || [],
         hist: (cached && cached.compareV === 3 && cached.compare && cached.compare.hist) || [],
-        unit: (cached && cached.compare && cached.compare.unit) || ((pairs[0] && pairs[0].unit) || ""),
-        actName: (cached && cached.compare && cached.compare.actName) || (pairs[0] && pairs[0].actName) || "",
-        spName: (cached && cached.compare && cached.compare.spName) || (pairs[0] && pairs[0].spName) || ""
+        unit: (cached && cached.compare && cached.compare.unit) || ((primary && primary.unit) || ""),
+        actName: (cached && cached.compare && cached.compare.actName) || (primary && primary.actName) || "",
+        spName: (cached && cached.compare && cached.compare.spName) || (primary && primary.spName) || "",
+        spNow: primary && !primary.spHis ? primary.sp : null
       };
       if (cached && cached.trend7) {
         assetData.trend7 = cached.trend7;
@@ -2349,34 +2768,40 @@
       }
 
       var retry = !!(cached && cached.failedAt && Date.now() - cached.failedAt >= HIST_RETRY_MS);
+      var refresh = !!(window.EKO?.medicalLiveUi && cached?.fetchedAt && Date.now() - cached.fetchedAt >= 300000);
       var ready = !!(cached && cached.compareV === 3 && cached.compare);
-      var otherPoint = !!(ready && primary && (cached.compare.actName !== (primary.actName || "") || cached.compare.spName !== (primary.spName || "")));
       var wantHist = !!(primary && (primary.actHis || primary.spHis) && (primary.actId || primary.spId));
       var holdOff = !!(cached && cached.failedAt && !retry);
-      if (wantHist && window.DashboardData && window.DashboardData.getPointHistory && !(cached && cached.fetching) && !holdOff && (!ready || retry || otherPoint)) {
-        historyCache[eq.name] = { fetching: true };
-        var actP = primary.actId
+      if (wantHist && window.DashboardData && window.DashboardData.getPointHistory && !(cached && cached.fetching) && !holdOff && (!ready || retry || refresh)) {
+        var pending = Object.assign({}, cached, { fetching: true, signature: signature });
+        var rev = revision();
+        historyCache.set(historyKey, pending);
+        var actP = primary.actHis
           ? window.DashboardData.getPointHistory(primary.actId, HIST_DAYS)
           : Promise.resolve(null);
-        var spP = primary.spId
+        var spP = primary.spHis
           ? window.DashboardData.getPointHistory(primary.spId, HIST_DAYS)
           : Promise.resolve(null);
+        var isPending = function () { return current() && rev === revision() && historyCache.get(historyKey) === pending; };
+        var sameAsset = function (a) { return a.id === eq.name && (a.equipId || a.finId || a.id) === historyKey; };
         var failed = function () {
-          historyCache[eq.name] = { failedAt: Date.now() };
+          if (!isPending()) return;
+          historyCache.set(historyKey, { failedAt: Date.now(), signature: signature });
           var live = window.EKO_DATA && window.EKO_DATA.marsa;
           if (live && Array.isArray(live.assets)) {
-            live.assets.forEach(function (a) { if (a.id === eq.name && a.compare) a.compare.histState = "failed"; });
+            live.assets.forEach(function (a) { if (sameAsset(a) && a.compare) a.compare.histState = "failed"; });
           }
           paint();
         };
         Promise.all([actP, spP]).then(function (both) {
-          if (!current()) return;
+          if (!isPending()) return;
           var actOk = histUsable(both[0]);
           var spOk = histUsable(both[1]);
           if (!actOk && !spOk) return failed();
           var actAll = actOk ? histDaily(both[0].history) : [];
           var spAll = spOk ? histDaily(both[1].history) : [];
-          var aligned = alignCompare(actAll, spAll, primary.actual, primary.sp);
+          if (actAll.length && spAll.length && !compatibleUnits(both[0].unit, both[1].unit)) spAll = [];
+          var aligned = alignCompare(actAll, spAll);
           var tail = aligned.slice(-7);
           var days = tail.map(function (d) {
             return { label: d.label, actual: d.aAvg, sp: d.bAvg != null ? d.bAvg : undefined };
@@ -2386,27 +2811,30 @@
           });
           var vals = tail.map(function (d) { return d.aAvg != null ? d.aAvg : d.bAvg; }).filter(function (v) { return v != null && isFinite(v); });
           var spark7 = assetData.spark7;
+          var unit = (actAll.length && both[0].unit) || (spAll.length && both[1].unit) || primary.unit || "";
           if (vals.length) {
             var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), range = mx - mn || 1;
             spark7 = vals.map(function (v) { return (v - mn) / range; });
           }
           var packed = {
+            signature: signature,
+            fetchedAt: Date.now(),
             compareV: 3,
             compare: {
               days: days,
               hist: hist,
-              unit: (actOk && both[0].unit) || (spOk && both[1].unit) || primary.unit || "",
+              unit: unit,
               actName: primary.actName || "",
               spName: primary.spName || ""
             },
-            trend7: vals.length ? { point: primary.actName, unit: (both[0] && both[0].unit) || primary.unit || "", vals: vals } : null,
+            trend7: vals.length ? { point: primary.actName, unit: unit, vals: vals } : null,
             spark7: spark7
           };
-          historyCache[eq.name] = packed;
+          historyCache.set(historyKey, packed);
           var live = window.EKO_DATA && window.EKO_DATA.marsa;
           if (live && Array.isArray(live.assets)) {
             live.assets.forEach(function (a) {
-              if (a.id !== eq.name) return;
+              if (!sameAsset(a)) return;
               a.compare = {
                 pairs: (a.compare && a.compare.pairs) || pairs,
                 days: packed.compare.days,
@@ -2414,6 +2842,7 @@
                 unit: packed.compare.unit,
                 actName: packed.compare.actName,
                 spName: packed.compare.spName,
+                spNow: a.compare ? a.compare.spNow : null,
                 histState: (packed.compare.hist.length || packed.compare.days.length) ? "ok" : "empty"
               };
               a.trend7 = packed.trend7;
@@ -2430,6 +2859,7 @@
     });
 
     site.assets = newAssets;
+    if (window.EKO?.medicalLiveUi) linkAlarms(site);
     site.registerTotal = newAssets.length;
     finAssets = true;
     // FIN's equipment is the register now, not the sample model's item list
@@ -2703,12 +3133,17 @@
     };
   }
 
+  /* a fault or alarm flag can carry the sensor's words ("Zone_Temperature_Sensor_Fault", "CO2_Level_High") */
+  function numberPoint(pt) {
+    return !pt.kind || /^number$/i.test(pt.kind);
+  }
+
   function pointRef(eq, test) {
     var pts = eq.points || [];
     for (var i = 0; i < pts.length; i++) {
-      if (!test(String(pts[i].navName || ''))) continue;
+      if (!numberPoint(pts[i]) || !test(String(pts[i].navName || ''))) continue;
       var n = parseFloat(String(pts[i].currentValue == null ? '' : pts[i].currentValue).replace(/[^0-9.\-]/g, ''));
-      return { id: pts[i].id || '', value: isFinite(n) ? n : null };
+      return { id: pts[i].id || '', value: isFinite(n) ? n : null, found: true };
     }
     return { id: '', value: null };
   }
@@ -2727,9 +3162,9 @@
     for (var t = 0; t < tests.length; t++) {
       for (var i = 0; i < pts.length; i++) {
         var nav = String(pts[i].navName || '');
-        if (spName(nav) || !tests[t](navFold(nav))) continue;
+        if (!numberPoint(pts[i]) || spName(nav) || !tests[t](navFold(nav))) continue;
         var n = parseFloat(String(pts[i].currentValue == null ? '' : pts[i].currentValue).replace(/[^0-9.\-]/g, ''));
-        return { id: pts[i].id || '', value: isFinite(n) ? n : null };
+        return { id: pts[i].id || '', value: isFinite(n) ? n : null, found: true };
       }
     }
     return { id: '', value: null };
@@ -2737,22 +3172,28 @@
 
   /* A room named after a FIN unit, not an IS/IAQ sensor, shows that unit's air reading. */
   function equipAir(eq) {
+    // Live + Demo: an air handling unit's return air is the air of the rooms it serves, before its supply air
+    var back = function (test) { return liveOverDemo ? [test] : []; };
     return {
       temp: bestPoint(eq, [
-        function (f) { return f.indexOf('zonetemp') >= 0 || f.indexOf('spacetemp') >= 0 || f.indexOf('roomtemp') >= 0; },
+        function (f) { return f.indexOf('zonetemp') >= 0 || f.indexOf('spacetemp') >= 0 || f.indexOf('roomtemp') >= 0; }
+      ].concat(back(function (f) { return f === 'ratemp' || f.indexOf('returnairtemp') >= 0; }), [
         function (f) { return f === 'satemp' || f.indexOf('supplyairtemp') >= 0; }
-      ]),
+      ])),
       rh: bestPoint(eq, [
         function (f) { return f.indexOf('zonehumid') >= 0 || f.indexOf('spacehumid') >= 0 || f.indexOf('roomhumid') >= 0; }
-      ]),
-      co2: bestPoint(eq, [
+      ].concat(back(function (f) { return f === 'rahumidity' || f.indexOf('returnairhumid') >= 0; }))),
+      co2: bestPoint(eq, back(function (f) { return f === 'raco2' || f.indexOf('returnairco2') >= 0; }).concat([
         function (f) { return f.indexOf('co2') >= 0; }
-      ])
+      ]))
     };
   }
 
   var heatEquip = null;
-  var heatRange = 'today';
+  var heatRange = window.EKO?.medicalLiveUi ? 'live' : 'today';
+  /* A13: Custom range dates (inside the 31 days of history ensureHistory fetches); Last 6 hours is 'h6' */
+  var heatCustom = null;
+  var RANGES = ['live', 'h6', 'today', 'week', 'month', 'custom'];
   var heatStep = null;
   var heatHist = {};
   var BANDS = ['12 am', '3 am', '6 am', '9 am', '12 pm', '3 pm', '6 pm', '9 pm'];
@@ -2833,7 +3274,7 @@
     var w = spec && spec.window;
     if (w === 'hour' || w === 'today' || w === 'week') return w;
     if (w === 'month') return 'calmonth';
-    return heatRange === 'week' || heatRange === 'month' ? heatRange : 'today';
+    return ['week', 'month', 'h6', 'custom'].indexOf(heatRange) >= 0 ? heatRange : 'today';
   }
 
   function boundsFor(range) {
@@ -2843,26 +3284,55 @@
     if (range === 'week') start.setDate(start.getDate() - 6);
     else if (range === 'month') start.setDate(start.getDate() - 29);
     else if (range === 'calmonth') start = new Date(start.getFullYear(), start.getMonth(), 1);
+    else if (range === 'h6') return { from: lastHours(6)[0].ymd, to: clock.ymd };
+    else if (range === 'custom' && heatCustom) return { from: heatCustom.from, to: heatCustom.to < clock.ymd ? heatCustom.to : clock.ymd };
     return { from: ymd(start), to: clock.ymd };
+  }
+
+  /* A13: the last n hours on the site clock (the running one last), oldest first, as { ymd, hour }, across midnight */
+  function lastHours(n) {
+    var clock = siteClock(), p = clock.ymd.split('-'), out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), clock.hour - i);
+      out.push({ ymd: ymd(d), hour: d.getHours() });
+    }
+    return out;
+  }
+  /* one hour from the daily history: its sum (energy) or average; null when the hour has no reading */
+  function hourValue(days, h, how) {
+    var row = h && days && days[h.ymd];
+    if (!row || !row.hourN || !row.hourN[h.hour]) return null;
+    return how === 'sum' ? row.hourSum[h.hour] : row.hourSum[h.hour] / row.hourN[h.hour];
+  }
+  function lastHoursValue(days, how) {
+    var s = 0, n = 0;
+    lastHours(6).forEach(function (h) { var row = days && days[h.ymd]; if (row && row.hourN && row.hourN[h.hour]) { s += row.hourSum[h.hour]; n += row.hourN[h.hour]; } });
+    return n ? (how === 'sum' ? s : s / n) : null;
+  }
+
+  /* Medical live shows no value without history; a Live + Demo room with no sensor keeps its demo value */
+  function noHistoryValue(id, live) {
+    return window.EKO?.medicalLiveUi && !(sampleFill && !id) ? null : live;
   }
 
   function reduced(id, live, range, how) {
     var days = id && heatHist[id] && heatHist[id].days;
     if (range === 'hour') {
-      if (!days) return live;
+      if (!days) return noHistoryValue(id, live);
       var clock = siteClock();
       var today = days[clock.ymd];
-      if (!today || !today.hourN || !today.hourN[clock.hour]) return live;
+      if (!today || !today.hourN || !today.hourN[clock.hour]) return window.EKO?.medicalLiveUi ? null : live;
       return how === 'sum' ? today.hourSum[clock.hour] : today.hourSum[clock.hour] / today.hourN[clock.hour];
     }
-    if (!days) return live;
+    if (!days) return noHistoryValue(id, live);
+    if (range === 'h6') return lastHoursValue(days, how);
     var b = boundsFor(range);
     var keys = Object.keys(days).filter(function (k) {
       var row = days[k];
       var piece = row && (how === 'sum' ? (isFinite(row.sum) ? row.sum : row.v) : row.v);
       return k >= b.from && k <= b.to && isFinite(piece);
     });
-    if (!keys.length) return range === 'today' ? live : null;
+    if (!keys.length) return range === 'today' && !window.EKO?.medicalLiveUi ? live : null;
     if (how === 'sum') return keys.reduce(function (n, k) {
       var row = days[k];
       return n + (isFinite(row.sum) ? row.sum : row.v);
@@ -2873,18 +3343,18 @@
   function windowed(id, live, range) {
     var pack = id && heatHist[id];
     var days = pack && pack.days;
-    if (!days) return live;
-    var now = new Date();
-    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (range === 'week') start.setDate(start.getDate() - 6);
-    if (range === 'month') start.setDate(start.getDate() - 29);
-    var from = ymd(start), to = ymd(now);
-    var keys = Object.keys(days).filter(function (k) { return k >= from && k <= to && days[k] && isFinite(days[k].v); });
-    if (!keys.length) return range === 'today' ? live : null;
+    if (!days) return noHistoryValue(id, live);
+    if (range === 'h6') return lastHoursValue(days, 'avg');
+    var keys = rangeKeys(days, range).filter(function (k) { return days[k] && isFinite(days[k].v); });
+    if (!keys.length) return range === 'today' && !window.EKO?.medicalLiveUi ? live : null;
     return keys.reduce(function (n, k) { return n + days[k].v; }, 0) / keys.length;
   }
 
   function rangeKeys(days, range) {
+    if (window.EKO?.medicalLiveUi || range === 'h6' || range === 'custom') {
+      var b = boundsFor(range);
+      return Object.keys(days).filter(k => k >= b.from && k <= b.to);
+    }
     var now = new Date();
     var start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     if (range === 'week') start.setDate(start.getDate() - 6);
@@ -2913,9 +3383,14 @@
   }
 
   function playDates() {
+    if (heatRange === 'custom' && heatCustom) {
+      var b = boundsFor('custom'), d = new Date(b.from + 'T00:00:00'), days = [];
+      while (ymd(d) <= b.to && days.length < 31) { days.push(ymd(d)); d.setDate(d.getDate() + 1); }
+      return days;
+    }
     var n = heatRange === 'month' ? 30 : 7;
     var out = [];
-    var today = new Date();
+    var today = window.EKO?.medicalLiveUi ? new Date(siteClock().ymd + 'T00:00:00') : new Date();
     today.setHours(0, 0, 0, 0);
     for (var i = n - 1; i >= 0; i--) {
       var day = new Date(today);
@@ -2927,16 +3402,18 @@
 
   function sliceValue(id, live, spec) {
     var locked = !!(spec && spec.window);
+    if (window.EKO?.medicalLiveUi && heatRange === 'live' && !locked) return live;
     var summing = !!(spec && spec.reduce === 'sum');
     if (locked || summing) {
       var range = specRange(spec);
       if (heatStep == null || range === 'hour' || locked) return reduced(id, live, range, summing ? 'sum' : 'avg');
       var packStep = id && heatHist[id] && heatHist[id].days;
       if (!packStep) return null;
+      if (range === 'h6') return hourValue(packStep, lastHours(6)[heatStep], summing ? 'sum' : 'avg');
       if (range === 'today') {
         var dayStep = packStep[siteClock().ymd];
         if (!dayStep) return null;
-        if (summing && dayStep.slotSum) return isFinite(dayStep.slotSum[heatStep]) ? dayStep.slotSum[heatStep] : null;
+        if (summing && dayStep.slotSum) return Number.isFinite(dayStep.slots?.[heatStep]) ? dayStep.slotSum[heatStep] : null;
         return dayStep.slots ? dayStep.slots[heatStep] : null;
       }
       var stepKey = playDates()[heatStep];
@@ -2947,8 +3424,9 @@
     if (heatStep == null) return windowed(id, live, heatRange);
     var pack = id && heatHist[id] && heatHist[id].days;
     if (!pack) return null;
+    if (heatRange === 'h6') return hourValue(pack, lastHours(6)[heatStep], 'avg');
     if (heatRange === 'today') {
-      var day = pack[ymd(new Date())];
+      var day = pack[window.EKO?.medicalLiveUi ? siteClock().ymd : ymd(new Date())];
       return day && day.slots ? day.slots[heatStep] : null;
     }
     var key = playDates()[heatStep];
@@ -2959,6 +3437,7 @@
   function playLabel() {
     if (heatStep == null) return '';
     if (heatRange === 'today') return BANDS[heatStep] || '';
+    if (heatRange === 'h6') { var hh = lastHours(6)[heatStep]; return hh ? String(hh.hour).padStart(2, '0') + ':00' : ''; }
     var key = playDates()[heatStep];
     if (!key) return '';
     var p = key.split('-');
@@ -3011,20 +3490,23 @@
   }
 
   function ensureHistory(id) {
-    if (!id || heatHist[id]) return;
-    heatHist[id] = { pending: true, days: null };
+    var old = id && heatHist[id];
+    // a demo room's history is seeded here (seedSampleHistory); FIN has none to replace it with
+    if (!id || String(id).indexOf('sample:') === 0 || (old && (old.pending || !window.EKO?.medicalLiveUi || Date.now() - (old.at || 0) < 300000))) return;
+    var pending = heatHist[id] = { pending: true, days: old?.days || null };
+    var rev = revision();
     var api = window.DashboardData;
     if (!api || !api.getPointHistory) {
-      heatHist[id] = { pending: false, days: {} };
+      heatHist[id] = { pending: false, days: {}, at: Date.now() };
       return;
     }
     api.getPointHistory(id, 31).then(function (res) {
-      if (!current()) return;
-      heatHist[id] = { pending: false, days: dailyMap(res) };
+      if (!current() || rev !== revision() || heatHist[id] !== pending) return;
+      heatHist[id] = { pending: false, days: dailyMap(res), at: Date.now() };
       applyShown();
       paint();
     }).catch(function () {
-      heatHist[id] = { pending: false, days: {} };
+      if (current() && rev === revision() && heatHist[id] === pending) heatHist[id] = { pending: false, days: {}, at: Date.now() };
     });
   }
 
@@ -3046,8 +3528,8 @@
     return typeof n === 'number' && isFinite(n);
   }
 
-  /* On unless this project saved sampleSpaces: false. Marsa has no space links, so this never fills its rooms. */
   function sampleSpacesOn() {
+    if (dashboard && realMode && !sampleFill) return false;
     var h = window.INJECTED_PROJECT_CONFIG && window.INJECTED_PROJECT_CONFIG.heatmap;
     return !h || h.sampleSpaces !== false;
   }
@@ -3112,27 +3594,29 @@
       var ids = z.bimIds && z.bimIds.length ? z.bimIds : (z.bimId ? [z.bimId] : []);
       var linked = false;
       for (var i = 0; i < ids.length; i++) if (guids[ids[i]]) linked = true;
-      if (!linked || z.kwhId) return;
+      if (!linked || z.kwhId || z.unit) return;
+      // Live + Demo: a sensor point FIN has stays empty when it has no value
+      var open = function (value, id) { return !finiteNum(value) && !(liveOverDemo && id); };
       var key = sensorKey(z.nameEn);
       var n = key ? sampleIndex(key) : sampleIndexFromGuid(z.nameEn || z.bimId || ids[0]);
       var tag = key || z.nameEn || String(z.bimId || ids[0]);
       /* One reading for every room on this sensor. */
       z.sample = true;
-      if (!finiteNum(z.liveTemp)) {
+      if (open(z.liveTemp, z.tempId)) {
         z.liveTemp = sampleTemp(n);
         if (!z.tempId) {
           z.tempId = 'sample:' + tag + ':temp';
           seedSampleHistory(z.tempId, z.liveTemp);
         }
       }
-      if (!finiteNum(z.liveRh)) {
+      if (open(z.liveRh, z.rhId)) {
         z.liveRh = sampleRh(n);
         if (!z.rhId) {
           z.rhId = 'sample:' + tag + ':rh';
           seedSampleHistory(z.rhId, z.liveRh);
         }
       }
-      if (!finiteNum(z.liveCo2)) {
+      if (open(z.liveCo2, z.co2Id)) {
         z.liveCo2 = sampleCo2(n);
         if (!z.co2Id) {
           z.co2Id = 'sample:' + tag + ':co2';
@@ -3155,6 +3639,54 @@
       }
     }
     return null;
+  }
+
+  /* Live + Demo: a linked room's air readings come from the FIN unit it is linked to, then from the air handling unit
+     that lists it under "Rooms served". A reading neither has a point for is demo; a point with no value stays empty. */
+  function addUnitZones(zones, list, links, usedGuid) {
+    var byName = {};
+    list.forEach(function (eq) { if (eq && eq.name) byName[foldId(eq.name)] = eq; });
+    var host = window.EKO_HOST_ENGINE;
+    var serving = {};
+    ((host && host.servedLinks && host.servedLinks()) || []).forEach(function (l) {
+      var eq = byName[foldId(l.equip)];
+      if (eq) (l.rooms || []).forEach(function (guid) { serving[guid] = serving[guid] || eq; });
+    });
+    var groups = {};
+    links.forEach(function (l) {
+      if (!l || !l.guid || usedGuid[l.guid] || sensorKey(l.name) || kpiReading(l.name)) return;
+      var own = byName[foldId(l.name)] || null, air = serving[l.guid] || null;
+      if (!own && !air) return;
+      usedGuid[l.guid] = true;
+      var first = own || air, second = own && air && air !== own ? air : null;
+      var name = second ? first.name + ' · ' + second.name : first.name;
+      var z = groups[name];
+      if (!z) {
+        z = groups[name] = unitZone(name, first, second);
+        zones.push(z);
+      }
+      z.bimIds.push(l.guid);
+      if (!z.bimId) z.bimId = l.guid;
+      if (!z.floor && l.level) z.floor = floorToken(l.level);
+    });
+  }
+
+  /* a demo CO2 beside a real unit stays under the 800 ppm target: it must not read as a fault on that unit */
+  function quietCo2(n) { return 560 + (n % 6) * 40; }
+
+  function unitZone(name, first, second) {
+    var a = equipAir(first), b = second ? equipAir(second) : null;
+    var z = { nameEn: name, nameAr: name, floor: first.floor ? floorToken(first.floor) : '', kind: 'is', unit: true,
+      tempC: null, rh: null, co2: null, hours: [], bimId: '', bimIds: [], spaceName: name };
+    [['temp', 'liveTemp', 'tempId', sampleTemp], ['rh', 'liveRh', 'rhId', sampleRh], ['co2', 'liveCo2', 'co2Id', quietCo2]].forEach(function (m) {
+      var ref = a[m[0]].found ? a[m[0]] : b && b[m[0]].found ? b[m[0]] : null;
+      if (ref) { z[m[2]] = ref.id; z[m[1]] = ref.value; return; }
+      if (!sampleSpacesOn()) return;
+      z[m[2]] = 'sample:' + name + ':' + m[0];
+      z[m[1]] = m[3](sampleIndexFromGuid(name));
+      seedSampleHistory(z[m[2]], z[m[1]]);
+    });
+    return z;
   }
 
   function applyHeat(list) {
@@ -3194,6 +3726,7 @@
     zones.forEach(function (z) {
       (z.bimIds || []).forEach(function (id) { if (id) usedGuid[id] = true; });
     });
+    if (liveOverDemo) addUnitZones(zones, list, linkedSpaces, usedGuid);
     /* Unnamed rooms share S-01..S-07. A room already named IS-01 or IAQ-02 stays on that sensor. */
     linkedSpaces.forEach(function (l) {
       if (!l || !l.guid || usedGuid[l.guid]) return;
@@ -3239,9 +3772,7 @@
       z.bimIds.forEach(function (id) { if (id) usedGuid[id] = true; });
       if (sampleSpacesOn()) z.sample = true;
     });
-    /* Hospital check values. On unless sampleSpaces is saved false.
-       Marsa's SPACE_GUID rooms are built only when there are no space links, and this
-       returns before touching them. A live FIN number is never replaced. */
+    /* Demo and legacy sample readings only fill linked rooms with missing readings. */
     fillSampleReadings(zones, linkedSpaces);
     zones.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn, undefined, { numeric: true }); });
     zones.forEach(function (z) { ensureHistory(z.kwhId); });
@@ -3269,7 +3800,8 @@
     });
     site.heat.rooms = linkedSpaces.map(function (l) {
       var z = byGuidZone[l.guid];
-      var named = sensorKey(l.name) ? null : equipByFold[foldId(l.name)];
+      // Live + Demo rooms read their zone, which already holds the unit's and its air handling unit's readings
+      var named = liveOverDemo || sensorKey(l.name) ? null : equipByFold[foldId(l.name)];
       var air = named ? equipAir(named) : null;
       var own = !!(air && (air.temp.id || finiteNum(air.temp.value) || air.rh.id || finiteNum(air.rh.value) || air.co2.id || finiteNum(air.co2.value)));
       var room = {
@@ -3300,18 +3832,76 @@
   }
 
   window.EKO_HEAT = {
-    apply: function (range) {
-      heatRange = range === 'week' || range === 'month' ? range : 'today';
+    apply: function (range, custom) {
+      if (range === 'custom' && !(custom && custom.from && custom.to && custom.from <= custom.to)) return;   /* no or a reversed range: stay where it was */
+      heatRange = RANGES.indexOf(range) >= 0 ? range : 'today';
+      heatCustom = range === 'custom' ? { from: custom.from, to: custom.to } : null;
       heatStep = null;
       applyShown();
     },
+    /* A13: the Custom range's limits for the date fields: today on the site clock and 30 days before it (the history fetched) */
+    today: function () { return siteClock().ymd; },
+    earliest: function () { var p = siteClock().ymd.split('-'); return ymd(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) - 30)); },
     count: function () {
+      if (heatRange === 'live') return 0;
+      if (heatRange === 'h6') return 6;
       return heatRange === 'today' ? BANDS.length : playDates().length;
     },
     step: function (i) {
       heatStep = i == null ? null : i;
       applyShown();
       return playLabel();
+    },
+    /* The Heat map bar's curve (client, 3 Dec; the reference's K37g): the picked measure over the window, one point per play step,
+       across the visible rooms, with ticks where readings leave their band. LIVE draws the last 24 hours. */
+    series: function (zones) {
+      if (!zones || !window.EKO_HEAT_SPEC) return null;
+      var mode = EKO_HEAT_SPEC.mode(), spec = EKO_HEAT_SPEC.measure(mode), sum = !!(spec && spec.reduce === 'sum');
+      var how = sum ? 'sum' : 'avg', clock = siteClock(), steps = [];
+      var live = heatRange === 'live', win = live ? 'live' : heatRange;
+      if (win === 'live') lastHours(24).forEach(function (h) { steps.push({ label: String(h.hour).padStart(2, '0') + ':00', at: function (days) { return hourValue(days, h, how); } }); });
+      else if (win === 'h6') lastHours(6).forEach(function (h) { steps.push({ label: String(h.hour).padStart(2, '0') + ':00', at: function (days) { return hourValue(days, h, how); } }); });
+      else if (win === 'today') BANDS.forEach(function (b, i) { steps.push({ label: b, at: function (days) { var d = days[clock.ymd]; if (!d || !d.slots) return null; return sum && d.slotSum ? (Number.isFinite(d.slots[i]) ? d.slotSum[i] : null) : d.slots[i]; } }); });
+      else playDates().forEach(function (k) { var p = k.split('-'); steps.push({ label: Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1].slice(0, 3), at: function (days) { var d = days[k]; return d ? (sum && isFinite(d.sum) ? d.sum : d.v) : null; } }); });
+      var band = spec && spec.method === 'scale' && mode !== 'occ' ? [spec.low, spec.high] : null;
+      var per = steps.map(function () { return []; });
+      zones.forEach(function (z) {
+        // Occupancy has no measured history here. Energy requires the zone's own meter.
+        var id = mode === 'occ' ? null : mode === 'energy' ? z.kwhId : shownId(z);
+        var days = id && heatHist[id] && heatHist[id].days;
+        if (!days) return;
+        steps.forEach(function (st, i) { var v = st.at(days); if (v != null && isFinite(v)) per[i].push({ z: z.nameEn, v: v }); });
+      });
+      var pts = steps.map(function (st, i) {
+        var xs = per[i], tot = xs.reduce(function (n, x) { return n + x.v; }, 0);
+        return { label: st.label, v: xs.length ? (sum ? tot : tot / xs.length) : null,
+          out: band ? xs.filter(function (x) { return x.v < band[0] || x.v > band[1]; }).map(function (x) { return x.z; }) : [] };
+      });
+      var ticks = [];
+      pts.forEach(function (p, i) { if (i && p.out.some(function (n) { return pts[i - 1].out.indexOf(n) < 0; })) ticks.push(i); });
+      return { mode: mode, live: live, pts: pts, ticks: ticks, band: band, step: heatStep };
+    },
+    energy: function () {
+      var site = window.EKO_DATA && window.EKO_DATA.marsa;
+      var clock = siteClock(), bounds = boundsFor(heatRange);
+      var stepDate = heatStep != null && heatRange !== 'today' && heatRange !== 'h6' ? playDates()[heatStep] : null;
+      var six = heatRange === 'h6' ? lastHours(6) : null;
+      var slots = (site?.medicalEnergyHours || []).filter(pt => {
+        if (pt.day < bounds.from || pt.day > bounds.to || (pt.day === clock.ymd && pt.hour > clock.hour)) return false;
+        if (heatRange === 'live') return pt.day === clock.ymd && pt.hour === clock.hour;
+        if (six) return (heatStep == null ? six : [six[heatStep]]).some(h => h && h.ymd === pt.day && h.hour === pt.hour);
+        if (heatStep == null) return true;
+        return heatRange === 'today' ? Math.floor(pt.hour / 3) === heatStep : pt.day === stepDate;
+      });
+      var from = stepDate || bounds.from;
+      var duration = Math.round((Date.parse(bounds.to) - Date.parse(from)) / 86400000) * 24 + (bounds.to === clock.ymd ? clock.hour + 1 : 24);
+      if (six) duration = heatStep == null ? 6 : 1;
+      else if (heatStep != null) {
+        if (heatRange === 'today') duration = Math.max(0, Math.min(3, clock.hour + 1 - heatStep * 3));
+        else if (from !== bounds.to) duration = 24;
+      }
+      return { kwh: slots.length ? slots.reduce((n, pt) => n + pt.kwh, 0) : null,
+        hours: slots.length, expected: heatRange === 'live' ? 1 : duration };
     },
     relink: function () {
       if (!Array.isArray(heatEquip)) return;
@@ -3334,9 +3924,18 @@
     paint();
   }
 
-window.addEventListener('dashboard-data', function onData(e) {
+  window.addEventListener('dashboard-data', function onData(e) {
     if (!current()) { window.removeEventListener('dashboard-data', onData); return; }
     var d = e.detail || {};
+    var config = window.INJECTED_PROJECT_CONFIG;
+    if (window.EKO?.medicalLiveUi && (d.projectId !== config?.projectId || d.revision !== (config?.revision || 0))) return;
+    if (historyRevision !== revision()) {
+      historyRevision = revision();
+      historyCache.clear();
+      pointHist = {};
+      heatHist = {};
+      lastPower = null;
+    }
     paintHeld++;
     try {
     if (d.type === 'alarms') applyAlarms(d.data);
@@ -3356,7 +3955,22 @@ window.addEventListener('dashboard-data', function onData(e) {
       paintHeld--;
       if (!paintHeld && paintAsked) { paintAsked = false; paint(); }
     }
-  });
+  }, { signal: lifetime });
+
+  /* Live + Demo with no linked room: the demo's rooms name their readings tempC, rhPct and co2Ppm, which the Heat Map
+     does not list. Give them the names it reads. */
+  (function showDemoRooms() {
+    var site = window.EKO_DATA && window.EKO_DATA.marsa;
+    if (!liveOverDemo || !site || !site.heat) return;
+    (site.heat.zones || []).forEach(function (z) {
+      if (z.kind || z.sample) return;
+      z.sample = true;
+      z.liveTemp = z.tempC;
+      z.rh = z.liveRh = z.rh != null ? z.rh : z.rhPct;
+      z.co2 = z.liveCo2 = z.co2 != null ? z.co2 : z.co2Ppm;
+      if (!z.bimId && z.gid) z.bimId = z.gid;
+    });
+  })();
 
   if (window.DashboardData && window.DashboardData.alarms) applyAlarms(window.DashboardData.alarms);
   if (window.DashboardData && window.DashboardData.power) applyPower(window.DashboardData.power);

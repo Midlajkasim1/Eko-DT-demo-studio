@@ -4,6 +4,7 @@ import {
   COIL_CLOSED, COIL_OPEN, COIL_IDLE, FAN_ON, FAN_OFF, NO_DATA,
   casingCloud, resolveFrame, makeHvacCtx, shown, stateOf,
   buildCoil, buildCentrifugalFan, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 import { buildHeatWheel } from '@/lib/fahuSchematic'
 import { pick, part, sensor, statusOf, isCommand, isFault, isSetpoint, type PointRule } from '@/lib/ekoPointRules'
@@ -171,7 +172,7 @@ export function createEruSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
@@ -181,5 +182,5 @@ export function createEruSchematic(
       if (rates.hrw) wheel.rotation.z += rates.hrw * dt
     },
     dispose: () => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }

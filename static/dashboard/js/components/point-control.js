@@ -82,7 +82,7 @@ window.EKO_POINT_CONTROL = (function(){
 
   async function send(E, action){
     const edit = E.state.pointEdit, p = pointOf(E, edit);
-    if(!p || edit.busy) return;
+    if(!p?.control || edit.busy) return;
     const ctl = p.control, t = E.t.bind(E);
     let value = null;
     if(action === 'set'){
@@ -129,14 +129,15 @@ window.EKO_POINT_CONTROL = (function(){
     pointEditClose(){ const E = window.EKO; if(E.state.pointEdit && E.state.pointEdit.busy) return; E.set({ pointEdit: null }); },
     pointEditChoose(el){
       const E = window.EKO, p = pointOf(E, E.state.pointEdit);
+      if(!p?.control) return;
       const raw = el.dataset.v;
-      E.state.pointEdit.draft = p && p.control.role === 'choice' ? raw : raw === 'true';
+      E.state.pointEdit.draft = p.control.role === 'choice' ? raw : raw === 'true';
       E.state.pointEdit.result = null;
       E.set({});
     },
     pointEditStep(el){
       const E = window.EKO, edit = E.state.pointEdit, p = pointOf(E, edit);
-      if(!p) return;
+      if(!p?.control) return;
       const ctl = p.control, box = document.getElementById('pointEditValue');
       const cur = numberOf(box ? box.value : edit.draft);
       const next = (cur == null ? ctl.min : cur) + Number(el.dataset.v) * ctl.step;

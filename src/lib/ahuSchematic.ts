@@ -6,6 +6,7 @@ import {
   resolveFrame, makeHvacCtx,
   buildCoil, buildValve, buildCentrifugalFan, buildFanOpening,
   buildDamper, buildPanelFilter, buildBagFilter, buildSensorProbe,
+  fitToCasing,
 } from '@/lib/hvacGeometry'
 
 export type AhuPoint = HvacPoint
@@ -228,11 +229,11 @@ export function createAhuSchematic(
   }
   apply([])
 
-  return {
+  return fitToCasing(frame, {
     group,
     anchors,
     apply,
     tick:    dt => { if (rate) rotor.rotation.z += rate * dt },
     dispose: ()  => { group.removeFromParent(); ctx.disposeAll() },
-  }
+  })
 }

@@ -789,6 +789,23 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
     bottom: 76px;
   }
 }
+/* Desktop: the dashboard keeps its full height; only the bars at the bottom of its model step up by the Studio toolbar's
+   height (it takes the lowest 66 px), so they read, top to bottom: the time bar, the dashboard's 3D toolbar, the Studio's. */
+@media (min-width: 1024px) {
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain #vbottom { bottom: 76px; }
+  /* with the old LIVE / HISTORY timeline the toolbar rests 116 px up (above its two rows); 60 px more */
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain[data-tl="1"] #vbottom { bottom: 176px; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .scrubbar { bottom: 72px; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain .heatbar { bottom: 72px; }   /* with the scrubbar: above the Studio toolbar; the model's toolbar is lifted above it (viewer.js liftBar) */
+  /* the summary column keeps clear of the raised bars: it ends 60 px higher than it would, whatever its own bottom is */
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #vpmain > #ovp:not([data-min="1"]) { margin-block-end: 60px; }
+}
+
+/* The Asset Register has no model under the Studio's toolbar (its model strip has its own tools), so the toolbar steps aside
+   instead of covering the table's last rows and its Previous / Next. */
+.viewer-canvas-wrapper:has(.dashboard-native-container :is(.regrail, .regmodelwrap)) > .viewer-toolbar {
+  display: none;
+}
 
 /* A stacked asset sheet (window <= 1023px) spans the whole window and keeps its Locate / Work order buttons at
    the bottom. The Studio's toolbar and side tabs are drawn over it, so while it is open they step aside. */
@@ -1934,9 +1951,8 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   background: var(--bg-raised);
   border: 1px solid var(--border);
   border-radius: 12px;
-  width: 100%;
-  max-width: 600px;
-  max-height: 85vh;
+  width: min(820px, calc(100% - 32px));
+  max-height: min(86vh, 820px);
   display: flex;
   flex-direction: column;
   box-shadow: 0 16px 48px rgba(0,0,0,0.4);
@@ -2043,6 +2059,314 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   margin-bottom: 16px;
 }
 
+.ds-control-access,
+.ds-control-approval-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.ds-control-access {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.ds-control-access > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-access p,
+.ds-control-approval-tools p,
+.ds-control-description {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ds-control-access p {
+  margin: 4px 0 0;
+}
+
+.ds-control-approval-tools {
+  margin: 0 0 12px;
+}
+
+.ds-control-approval-tools p {
+  margin: 0;
+}
+
+.ds-control-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 12px;
+}
+
+.ds-control-picker-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  block-size: 240px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.ds-control-picker-pane header,
+.ds-control-submit,
+.ds-control-approved-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-control-picker-pane header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ds-control-picker-pane h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ds-control-picker-pane small,
+.ds-control-submit span,
+.ds-control-approved small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.ds-control-search {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ds-control-picker-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ds-control-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ds-control-picker-row:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.ds-control-picker-row:has(:disabled) {
+  cursor: default;
+}
+
+.ds-control-picker-row span,
+.ds-control-approved-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-picker-row span small,
+.ds-control-approved-row span small {
+  display: block;
+}
+
+.ds-control-empty,
+.ds-control-error {
+  margin: 8px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ds-control-error {
+  color: var(--red);
+}
+
+.ds-control-point-group {
+  min-width: 0;
+  margin: 3px 0 10px;
+  padding: 0 0 6px;
+  border: 0;
+}
+
+.ds-control-point-group legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-point-group legend small,
+.ds-control-approved-group summary small {
+  margin-inline-start: 8px;
+  font-weight: 400;
+}
+
+.ds-control-select-all.ds-btn {
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.ds-control-approval-fields {
+  display: grid;
+  grid-template-columns: minmax(125px, .4fr) minmax(0, 1.6fr);
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ds-control-approval-fields .ds-control-roles {
+  margin: 0;
+}
+
+.ds-control-roles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 12px 4px 0;
+  font-size: 12px;
+}
+
+.ds-control-submit {
+  flex-wrap: wrap;
+}
+
+.ds-control-approved {
+  margin-top: 18px;
+}
+
+.ds-control-approved-group {
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-control-approved-group summary {
+  padding: 9px 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ds-control-group-count {
+  float: inline-end;
+}
+
+.ds-control-approved-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 6px 18px;
+}
+
+.ds-control-approved-row {
+  flex-wrap: wrap;
+  padding: 5px 0;
+  font-size: 12px;
+}
+
+.ds-control-policy {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ds-control-enable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ds-control-description {
+  margin: 8px 0 12px;
+}
+
+.ds-control-policy-options {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-control-policy-options:disabled {
+  opacity: .65;
+}
+
+.ds-control-policy-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.ds-control-policy-table th,
+.ds-control-policy-table td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ds-control-policy-table thead th {
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+
+.ds-control-policy-table th:first-child {
+  text-align: start;
+}
+
+.ds-control-policy input[type='checkbox'],
+.ds-control-roles input[type='checkbox'],
+.ds-control-picker input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+
+.ds-control-extra-names {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.ds-control-extra-names summary {
+  cursor: pointer;
+}
+
+.ds-control-name-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ds-control-name-fields .ds-field {
+  margin: 0;
+}
+
 .ds-field {
   margin-bottom: 16px;
   display: flex;
@@ -2125,57 +2449,6 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
 .ds-model-pick:focus {
   outline: none;
   border-color: var(--accent);
-}
-
-.ds-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ds-list-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-
-.ds-list-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ds-list-controls button {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  font-size: 10px;
-  cursor: pointer;
-  padding: 0 4px;
-  line-height: 1;
-}
-.ds-list-controls button:hover:not(:disabled) {
-  color: var(--accent);
-}
-.ds-list-controls button:disabled {
-  opacity: 0.2;
-  cursor: not-allowed;
-}
-
-.ds-list-content {
-  font-size: 14px;
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ds-list-content i {
-  color: var(--accent);
-  font-size: 16px;
 }
 
 .ds-toggle-btn {
@@ -3259,4 +3532,472 @@ details > summary.fpm-gh { cursor: pointer; }
 @media (max-width: 540px) {
   .tpl-grid--bar .tpl-card { width: 76px; }
   .tpl-shot { height: 36px; }
+}
+
+.ds-setup {
+  display: grid;
+  gap: 18px;
+  color: var(--text-primary);
+}
+
+.ds-setup-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.3fr);
+  gap: 12px;
+}
+
+.ds-setup-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ds-setup-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ds-setup-template-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.ds-setup-reset {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-setup-reset:hover {
+  text-decoration: underline;
+}
+
+.ds-setup-field select {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 30px 7px 10px;
+  appearance: none;
+  background: var(--bg-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='m3 5 4 4 4-4' stroke='%2377808b' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ds-setup :focus-visible,
+.ds-setup-fields :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ds-setup-presets {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.ds-setup-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.ds-setup-preset-row > .ds-setup-field {
+  flex: 1 1 150px;
+}
+
+.ds-setup-preset-row > .ds-btn {
+  min-height: 38px;
+}
+
+.ds-setup-preset-row .ds-setup-name-input {
+  min-height: 38px;
+}
+
+.ds-setup-presets p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.ds-setup-preset-row > p {
+  flex: 1 1 180px;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.ds-setup-preset-error {
+  color: var(--red);
+}
+
+.ds-energy-mappings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+
+.ds-setup-editor {
+  display: grid;
+  grid-template-columns: minmax(215px, .8fr) minmax(0, 1.2fr);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ds-setup-page-list {
+  background: var(--bg-surface);
+  border-inline-end: 1px solid var(--border);
+  padding: 12px;
+}
+
+.ds-setup-list-title,
+.ds-setup-detail-head,
+.ds-setup-page-row,
+.ds-setup-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ds-setup-list-title {
+  padding: 4px 9px 9px;
+}
+
+.ds-setup-list-title h3,
+.ds-setup-detail-head h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.ds-setup-list-title span,
+.ds-setup-detail-head span,
+.ds-setup-note,
+.ds-setup-choice small {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ds-setup-page-row {
+  min-height: 34px;
+  border-radius: 6px;
+  padding-inline-end: 9px;
+}
+
+.ds-setup-page-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg-raised));
+}
+
+.ds-setup-page-name,
+.ds-setup-sections button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ds-setup-page-name {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  padding: 8px 9px;
+  font-size: 13px;
+}
+
+.ds-setup-page-row[data-selected="true"] .ds-setup-page-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ds-setup input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+.ds-setup input:disabled {
+  cursor: default;
+}
+
+.ds-setup-detail {
+  padding: 15px 16px;
+  min-width: 0;
+  max-height: 430px;
+  overflow-y: auto;
+}
+
+.ds-setup-detail-head h3 {
+  font-size: 16px;
+}
+
+.ds-setup-sections {
+  display: flex;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  margin: 9px 0 5px;
+}
+
+.ds-setup-sections button {
+  font-size: 13px;
+  padding: 8px 7px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+}
+
+.ds-setup-sections button[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ds-setup-choice {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-setup-choice > span:first-child,
+.ds-setup-choice > .ds-setup-name-input {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-setup-detail-head h3 {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+
+.ds-setup-positions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1px;
+}
+
+.ds-setup-positions button,
+.ds-setup-rename {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 23px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.ds-setup-positions button:hover:not(:disabled),
+.ds-setup-rename:hover,
+.ds-setup-rename[aria-expanded="true"] {
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+
+.ds-setup-positions button:disabled {
+  opacity: .32;
+  cursor: default;
+}
+
+.ds-setup-name-input {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.ds-setup-detail > .ds-setup-name-input {
+  margin-top: 8px;
+}
+
+.ds-setup-choice small {
+  display: block;
+  margin-top: 3px;
+}
+
+.ds-setup-note {
+  margin: 8px 0;
+}
+
+.ds-kpi-tools {
+  margin: 8px 0;
+}
+
+.ds-setup-search input {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.ds-setup-search-results {
+  max-height: 172px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.ds-setup-search-results button {
+  width: 100%;
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-setup-search-results button:hover,
+.ds-setup-search-results button:focus-visible {
+  color: var(--accent);
+}
+
+.ds-setup-search-results small {
+  color: var(--text-secondary);
+}
+
+.ds-setup-search-results p {
+  margin: 8px 10px;
+}
+
+.ds-setup [data-search-match] {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 5px;
+}
+
+.ds-setup-map {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 5px 7px;
+}
+
+.ds-kpi-mapping,
+.ds-kpi-mapping-copy,
+.ds-kpi-project-sources {
+  display: grid;
+  min-width: 0;
+}
+
+.ds-kpi-mapping {
+  gap: 16px;
+}
+
+.ds-kpi-mapping-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.ds-kpi-mapping-copy {
+  gap: 5px;
+}
+
+.ds-kpi-mapping-copy > *,
+.ds-kpi-mapping .ds-hint {
+  margin: 0;
+}
+
+.ds-kpi-mapping .ds-hint {
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.ds-kpi-mapping-input > h4,
+.ds-kpi-project-sources h4 {
+  margin: 0 0 6px;
+}
+
+.ds-kpi-project-sources {
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ds-kpi-project-sources > button {
+  justify-self: start;
+}
+
+.ds-setup-kpis {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ds-setup-kpis legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 0 3px;
+}
+
+@media (max-width: 600px) {
+  .dashboard-settings-modal {
+    width: calc(100% - 16px);
+    max-height: 94dvh;
+  }
+
+  .dashboard-settings-header,
+  .dashboard-settings-body {
+    padding: 14px;
+  }
+
+  .dashboard-settings-tabs {
+    padding-inline: 14px;
+    gap: 0 9px;
+  }
+
+  .ds-tab {
+    padding: 9px 3px;
+    font-size: 12px;
+  }
+
+  .ds-setup-editor,
+  .ds-control-picker,
+  .ds-control-approval-fields,
+  .ds-setup-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-setup-detail {
+    max-height: none;
+  }
+
+  .ds-setup-page-list {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }

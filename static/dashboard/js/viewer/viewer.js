@@ -98,8 +98,9 @@ window.EKO_V = (function(){
         return;
       }
       pts.push({ key: head.id });
-      out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
-        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, false, 20, true, g.length)}</button>`;
+      const acked = E.coreUi && buckets[sev].every(a => a.ack);
+      out += `<button class="mk mkclu" data-key="${C().esc(head.id)}" data-sev="${sev}" data-ack="${acked ? 1 : 0}" data-x="${head.x}" data-y="${head.y}" data-z="${head.z || ''}" data-bimid="${guidOf(head.asset) || head.bimId || ''}" data-asset="${C().esc(head.asset || '')}"${mkStyle(head.x, head.y, head.id)} data-act="mkClu" data-alarm="${head.id}" data-n="${g.length}" data-sel="${isSel(E, head.asset, loc) ? 1 : 0}"
+        aria-label="${C().esc(E.t('alarmsN', { n: g.length }))}" data-tip="${C().esc(eqName(E, head.asset) + ' · ' + E.t('cluTip',{n:g.length}))}">${C().sevGlyph(sev, acked, 20, true)}</button>`;
     });
     /* Extra engine-alarmed assets only if a visible (filtered) alarm still
        belongs to them — otherwise Alert Centre filters would leave a stray dot. */
@@ -116,10 +117,11 @@ window.EKO_V = (function(){
       out += assetMarker(E, s, g);
       pts.push({ key: 'as:' + s.id });
     });
-    return `<div class="mklayer"${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
+    const focused = E.state.assetSel && E.state.assetSel === E.state.paint;
+    return `<div class="mklayer"${focused ? ' data-asset-focus="1"' : ''}${cacheOK && pts.length ? ' data-proj="1"' : ''}>${out}</div>`;
   }
   const marker = (E, a, where) =>
-    `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
+    `<button class="mk" data-key="${C().esc(a.id)}" data-sev="${sevOf(a)}" data-ack="${a.ack ? 1 : 0}" data-x="${a.x}" data-y="${a.y}" data-z="${a.z || ''}" data-bimid="${guidOf(a.asset) || a.bimId || ''}" data-asset="${C().esc(a.asset || '')}" data-act="mkOpen" data-alarm="${a.id}"${mkStyle(a.x, a.y, a.id)}
        data-sel="${isSel(E, a.asset, where) ? 1 : 0}" data-pulse="${E.state.mkPulse===a.id?1:0}" aria-label="${C().esc(a.asset)}" data-tip="${C().esc(eqName(E, a.asset))}">
        ${C().sevGlyph(sevOf(a), !!a.ack, 16, true)}</button>`;
   const assetMarker = (E, s, g) => {
@@ -145,11 +147,12 @@ window.EKO_V = (function(){
   let projRaf = 0;
   function schedulePosition(E){
     cancelAnimationFrame(projRaf);
-    projRaf = requestAnimationFrame(() => { projRaf = requestAnimationFrame(() => position(E)); });
+    projRaf = requestAnimationFrame(() => { projRaf = requestAnimationFrame(() => { watchLift(); position(E); }); });
   }
   function position(E){
+    if (window.EKO !== E) return;
     const host = document.getElementById('enginehost');
-    if(!host) return;
+    if(!host) { if (E.coreUi) window.EKO_POPUI?.close(true); return; }
     const hr = host.getBoundingClientRect();
     if(hr.width < 2 || hr.height < 2) return;   /* not laid out: stays hidden */
     const sig = hostSig(E);
@@ -195,6 +198,7 @@ window.EKO_V = (function(){
         const r = el.getBoundingClientRect();
         if(mks.some(m => r.left < m.right + 2 && r.right > m.left - 2 && r.top < m.bottom + 2 && r.bottom > m.top - 2)) el.dataset.nudge = 'up'; });
     });
+    if (E.coreUi && window.EKO_POPUI) positionMedicalPopup(E, hr);
     /* The marker popup anchors beside its marker's projected position on
        desktop; in the stacked layout the CSS bottom sheet owns placement,
        so no inline coordinates there. */
@@ -232,6 +236,38 @@ window.EKO_V = (function(){
     }
   }
 
+  function positionMedicalPopup(E, hostRect) {
+    const ui = window.EKO_POPUI;
+    const record = E.state.markersOn && E.state.mkPop && E.alarm(E.state.mkPop);
+    if (!record) { ui.close(true); return; }
+    const current = ui.current();
+    const p = E.engine.worldToScreen({ x: +record.x, y: +record.y, z: record.z,
+      bimId: record.bimId || guidOf(record.asset), asset: record.asset, alarm: record.id });
+    if (!p.visible || p.x < 0 || p.x > hostRect.width || p.y < 0 || p.y > hostRect.height) {
+      if (current) ui.close(true);
+      return;
+    }
+    const anchor = { x: hostRect.left + p.x, y: hostRect.top + p.y };
+    const asset = E.data.assets.find(r => r.id === record.asset) || { id: record.asset, bimId: record.bimId };
+    const { zone, zoneAr } = asset;
+    const detail = C().medicalAsset(asset);
+    const place = [...new Set(E.lang === 'ar' ? [zoneAr || zone, detail.levelAr || detail.level] : [zone, detail.level])].filter(Boolean).join(' · ');
+    const html = ui.html({ asset: detail, alarm: { ...C().medicalAlarm(E, record), wo: C().alarmCenterWo(E, record) }, place, lang: E.lang,
+      now: E.nowMs(), person: who => E.person(who), canRaise: false });
+    if (current?.assetId !== asset.id) {
+      ui.close(true);
+      ui.open({ assetId: asset.id, anchor, html });
+    } else {
+      ui.update(html);
+      const old = current.anchor;
+      if (old && Math.hypot(old.x - anchor.x, old.y - anchor.y) > 1) {
+        ui.cameraMoving(true);
+        ui.cameraMoving(false);
+      }
+      ui.moveAnchor(anchor);
+    }
+  }
+
   /* D128: the two-step marker interaction. A marker click opens THIS popup,
      anchored to the marker (position() places it); "Details" opens the docked
      asset panel. Severity chip · plain asset name with its code · the alarm's
@@ -242,6 +278,7 @@ window.EKO_V = (function(){
     if(typeof key === 'string' && key.indexOf('el:') === 0) return elementPop(E, key.slice(3));
     const a = key && E.alarm(key);
     if(!a) return '';
+    if (E.coreUi && window.EKO_POPUI) return '';
     const t = E.t.bind(E), esc = C().esc, ar = E.lang === 'ar';
     const asset = (E.data.assets || []).find(x => x.id === a.asset) || {};
     const name = ar ? (asset.typeAr || asset.typeEn || a.asset) : (asset.typeEn || a.asset);
@@ -259,7 +296,7 @@ window.EKO_V = (function(){
       ${a.impactAedMo ? `<span class="mkimpact tMonoS cWarn">${esc(t('mkImpact', { v: C().fmt(a.impactAedMo) }))}</span>` : ''}
       ${n > 1 ? `<span class="tCap">${esc(t('mkCluNote', { n }))}</span>` : ''}
       <div class="row gap6 mkacts">
-        <button class="btnP btnSm" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms">${esc(t('details'))}</button>
+        <button class="btnP btnSm" data-act="mkDetails" data-alarm="${esc(a.id)}">${esc(t('details'))}</button>
         ${woDone || (E.state.woPhase||{})[a.asset]
           ? C().woBtn(E, a.asset)
           : `<button class="btnG btnSm" data-act="cwo" data-asset="${esc(a.asset)}">${esc(t('cwo'))}</button>`}
@@ -359,36 +396,65 @@ window.EKO_V = (function(){
      AED/h); a mode whose record is missing (rate not above zero, or no record
      id) is not offered, and a remembered choice of it falls back to kW. The
      window rolls and ends now; 3 d and Custom need the history feed (D31). */
+  /* the strip's window (client, 3 Dec): Last 6 hours, Last 24 hours, Today, Weekly (7 days), Monthly (30 days) or a Custom range of dates.
+     hours: its length; back: how far its end is before now (a Custom range that ends before today) */
+  const TL_RANGES = ['6h', 'day', 'today', 'week', 'month', 'custom'];
+  function tlWin(E){
+    const H = 36e5, now = Date.now(), s = E.state;
+    let key = TL_RANGES.indexOf(s.tlRange) >= 0 ? s.tlRange : 'day', end = now, start;
+    const day = v => { const p = String(v || '').split('-').map(Number); return p.length === 3 && p.every(isFinite) ? new Date(p[0], p[1] - 1, p[2]).getTime() : null; };
+    if(key === 'custom'){
+      const f = day(s.tlFrom), to = day(s.tlTo);
+      if(f != null && to != null && f <= to){ start = f; end = Math.min(now, to + 24 * H); }
+      else start = now - 24 * H;   /* the dates are not picked yet: the last 24 hours meanwhile */
+    }
+    else if(key === 'today'){ const d = new Date(now); d.setHours(0, 0, 0, 0); start = d.getTime(); }
+    else start = now - ({ '6h': 6, day: 24, week: 168, month: 720 })[key] * H;
+    if(end - start < H) start = end - H;
+    return { key, start, end, hours: (end - start) / H, back: (now - end) / H };
+  }
   function timeline(E){
     const t = E.t.bind(E), esc = C().esc, fmt = C().fmt;
-    const range = E.state.tlRange === '6h' ? 6 : 24;
+    const W = tlWin(E), range = W.hours;
     const cur = E.state.histAge;
-    const H = 36e5, end = Date.now(), start = end - range * H;
+    const H = 36e5, end = W.end, start = W.start;
     const live = E.data.timeline24;
     const liveHas = !!(live && Array.isArray(live.kw) && live.kw.some(v => v != null));
-    const fromLoad = (E.data.load24hMw || []).map((mw, i, a) => ({ t: Math.floor(end / H) * H - (a.length - 1 - i) * H, v: mw * 1000 }));
+    const fromLoad = (E.data.load24hMw || []).map((mw, i, a) => ({ t: Math.floor(Date.now() / H) * H - (a.length - 1 - i) * H, v: mw * 1000 }));
     /* A live site with no history yet draws no stand-in. A sample site whose clock series is empty uses the engine's hourly load. */
-    const hourly = liveHas
+    const hourly0 = liveHas
       ? live.kw.map((v, i) => ({ t: live.start + i * live.stepMs, v }))
       : (window.DASHBOARD_OVERLAY && !E.sim) ? [] : fromLoad;
+    /* the hourly energy the site meters (Hourly_Energy_Consumption, 31 days, data-map.js): each hour's kWh is that hour's average kW.
+       It fills the hours the 24 h power series has not got (Weekly, Monthly, a Custom range) and gives the window's consumption */
+    const site = (window.EKO_DATA && window.EKO_DATA.marsa) || E.data;
+    const kwhAt = new Map();
+    (site.medicalEnergyHours || []).forEach(p => { const d = String(p.day).split('-').map(Number); kwhAt.set(new Date(d[0], d[1] - 1, d[2], p.hour).getTime(), p.kwh); });
+    const have = new Set(hourly0.map(p => Math.floor(p.t / H) * H));
+    const energyHourly = hourly0.concat([...kwhAt].filter(([k]) => !have.has(k)).map(([k, v]) => ({ t: k, v }))).sort((a, b) => a.t - b.t);
+    /* the Carbon emission point's hours (Carbon_Emissions_his, kg each hour; data-map.js), when the site has it */
+    const kgAt = new Map();
+    (site.medicalCarbonHours || []).forEach(p => { const d = String(p.day).split('-').map(Number); if(p.kg != null && isFinite(p.kg)) kgAt.set(new Date(d[0], d[1] - 1, d[2], p.hour).getTime(), p.kg); });
+    const b = E.data.basis || {};
+    /* client, 3 Dec: the strip's metrics are Power (kW) and Carbon emission, picked in a menu. Carbon is the Carbon point's own
+       history; a site without it but with an emission factor derives it from the energy, as before */
+    const carbonOwn = kgAt.size > 0, carbonByFactor = !carbonOwn && b.co2KgPerKwh > 0 && !!b.co2FactorId;   /* the point's own hours first */
+    const MODES = {
+      kwh: { lbl: t('tlSeg.kwh'), name: t('tlMetricPower'), rate: 1 },
+      /* always in the menu, as the reference's: with no reading from the Carbon point and no emission factor it shows "No meter reading" */
+      co2: carbonByFactor ? { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: b.co2KgPerKwh, prov: b.co2FactorStatus === 'provisional',
+          basis: t('basisEmission', { r: fmt(b.co2KgPerKwh, 2), id: b.co2FactorId }) }
+        : { lbl: t('tlSeg.co2'), name: t('tlMetricCarbon'), rate: 1, own: true }
+    };
+    const mk = MODES[E.state.tlMetric] ? E.state.tlMetric : 'kwh', M = MODES[mk];
+    const hourly = M.own ? [...kgAt].map(([k, v]) => ({ t: k, v })).sort((a, c) => a.t - c.t) : energyHourly;
     /* each hour drawn at its middle (never past now); hours wholly before the window are left out */
-    const pts = hourly.filter(p => p.t + H > start)
+    const pts = hourly.filter(p => p.t + H > start && p.t < end)
       .map(p => ({ x: (Math.max(start, Math.min(p.t + H / 2, end)) - start) / (end - start), v: p.v }));
     const vals = pts.filter(p => p.v != null).map(p => p.v);
-    /* today's peak (the highest hour of Peak_Demand_his): a point above the
-       curve when its hour is in the window, the scale widened to hold it.
-       A sample site names the peak hour the engine recorded (metrics.peakTodayAt). */
-    let peak = liveHas && live.peak && live.peak.v != null ? live.peak : null;
-    if(!peak && E.sim){
-      const mt = E.data.metrics || {};
-      const pkMs = E.fxMs ? E.fxMs(mt.peakTodayAt) : null;
-      if(mt.peakTodayMw != null && pkMs != null) peak = { v: mt.peakTodayMw * 1000, t: pkMs, instant: true };
-      else {
-        let best = null;
-        hourly.forEach(p => { if(p.v != null && (!best || p.v > best.v)) best = p; });
-        if(best) peak = best;
-      }
-    }
+    /* client, 3 Dec: the Energy peak, not Peak Demand: the highest hour of the window's own series (its energy, or its carbon) */
+    let peak = null;
+    hourly.forEach(p => { if(p.v != null && p.t + H > start && p.t < end && (!peak || p.v > peak.v)) peak = p; });
     const peakIn = !!peak && (peak.instant ? (peak.t >= start && peak.t <= end) : (peak.t + H > start && peak.t <= end));
     const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals, peakIn ? peak.v : -Infinity) : 0;
     const Y = v => hi > lo ? 24 - (v - lo) / (hi - lo) * 22 : 13;
@@ -396,21 +462,20 @@ window.EKO_V = (function(){
     pts.forEach(p => { if(p.v == null){ pen = false; return; }
       line += (pen ? 'L' : 'M') + (p.x * 480).toFixed(1) + ',' + Y(p.v).toFixed(1); pen = true; });
 
-    const b = E.data.basis || {};
-    const noAed = !!(window.EKO_PERSONA && !window.EKO_PERSONA.money(E));
-    const MODES = {
-      kwh: { lbl: t('tlSeg.kwh'), rate: 1 },
-      aed: !noAed && b.aedPerKwh > 0 && b.tariffId ? { lbl: t('tlSeg.aed'), rate: b.aedPerKwh, prov: b.tariffStatus === 'provisional',
-        basis: t('basisTariff', { r: fmt(b.aedPerKwh, 2), id: [b.tariffId, b.tariffVersion].filter(Boolean).join(' ') }) } : null,
-      co2: b.co2KgPerKwh > 0 && b.co2FactorId ? { lbl: t('tlSeg.co2'), rate: b.co2KgPerKwh, prov: b.co2FactorStatus === 'provisional',
-        basis: t('basisEmission', { r: fmt(b.co2KgPerKwh, 2), id: b.co2FactorId }) } : null
-    };
-    const mk = MODES[E.state.tlMetric] ? E.state.tlMetric : 'kwh', M = MODES[mk];
     const unit = t('tlUnit.' + mk), sc = v => fmt(v * M.rate), sc0 = v => fmt(v * M.rate, 0);
 
     /* the axis: the clock hours inside the window at their true positions,
        every 6 h on Day and every 2 h on 6 h */
-    const every = range === 24 ? 6 : 2, ticks = [];
+    const every = range > 12 ? 6 : 2, ticks = [];
+    if(range > 30){   /* Weekly, Monthly, a Custom range: the days, as many as fit */
+      const step = Math.max(1, Math.ceil(range / 24 / 7));
+      for(const tk = new Date(start); ; ){
+        tk.setHours(24, 0, 0, 0); if(tk.getTime() > end) break;
+        if(Math.round((tk.getTime() - start) / 864e5) % step) continue;
+        const x = (tk.getTime() - start) / (end - start) * 100;
+        ticks.push(`<i style="left:${x.toFixed(2)}%"${x < 4 ? ' data-edge="s"' : x > 96 ? ' data-edge="e"' : ''}>${String(tk.getDate()).padStart(2, '0')}/${String(tk.getMonth() + 1).padStart(2, '0')}</i>`);
+      }
+    } else
     for(const tk = new Date(start - start % 6e4); ; ){
       tk.setMinutes(60, 0, 0);                         /* the next whole hour */
       if(tk.getTime() > end) break;
@@ -418,7 +483,11 @@ window.EKO_V = (function(){
       const x = (tk.getTime() - start) / (end - start) * 100;
       ticks.push(`<i style="left:${x.toFixed(2)}%"${x < 4 ? ' data-edge="s"' : x > 96 ? ' data-edge="e"' : ''}>${String(tk.getHours()).padStart(2, '0')}:00</i>`);
     }
-    const axis = `<span class="tlaxis" aria-hidden="true">${ticks.join('')}</span>`;
+    /* labels never meet: on a narrow track (the last drawn width) a label closer than 44 px to the one kept before it is left out */
+    const trackW = (document.querySelector('#vpmain > .scrubbar .scrubtrack') || {}).clientWidth || 480, minGap = 44 / trackW * 100;
+    let lastX = -Infinity;
+    const kept = ticks.filter(tk => { const x = parseFloat(tk.slice(tk.indexOf('left:') + 5)); if(x - lastX < minGap) return false; lastX = x; return true; });
+    const axis = `<span class="tlaxis" aria-hidden="true">${kept.join('')}</span>`;
 
     /* a marker is when an alarm was RAISED, not a point on the curve */
     const evSrc = E.state.module === 'utilities'
@@ -428,9 +497,9 @@ window.EKO_V = (function(){
           return E.state.sub === 'water' || E.state.sub === 'gas' ? d === E.state.sub : true;
         })
       : E.events();
-    const evs = evSrc.filter(a => a.ageH <= range).map(a => {
+    const evs = evSrc.filter(a => a.ageH >= W.back && a.ageH <= W.back + range).map(a => {
       const when = a.raisedAt ? clockLabel(E, a.raisedAt) : E.ph(a.raised);
-      return `<button class="scrubev tipU" style="left:${(1-a.ageH/range)*100}%"
+      return `<button class="scrubev tipU" style="left:${(1-(a.ageH-W.back)/range)*100}%"
         data-act="tlEvent" data-age="${a.ageH}"
         data-tip="${esc(t('tlEventTip',{time:when,what:eqName(E, a.asset)}))}"
         aria-label="${esc(a.asset)}">${C().sevGlyph(a.sev, !!a.ack, 9, true)}</button>`;
@@ -442,14 +511,19 @@ window.EKO_V = (function(){
     const capL = t('tlHourly') + (M.basis ? ' · ' + M.basis + (M.prov ? ' · ' + t('basisProv') : '') : '');
     const capR = vals.length ? t('tlScale', { lo: sc0(Math.min(...vals)), hi: sc0(Math.max(...vals)), u: unit }) : t('tlNoReading');
     const hh = ms => String(new Date(ms).getHours()).padStart(2, '0') + ':00';
-    const capP = peak ? (E.sim
-      ? t('tlPeakHour', { v: sc0(peak.v), u: unit, h: hh(peak.t) })
-      : t('tlPeak', { v: sc(peak.v), u: unit, from: hh(peak.t), to: hh(peak.t + H) })) : '';
+    const totU = mk === 'co2' ? 'kg CO₂' : t('tlUnitKwh');
+    const capP = peak && peakIn ? t(mk === 'co2' ? 'tlCarbonPeak' : 'tlEnergyPeak', { v: sc(peak.v), u: totU, from: hh(peak.t), to: hh(peak.t + H) }) : '';
     const peakAt = peak ? (peak.instant ? peak.t : Math.max(start, Math.min(peak.t + H / 2, end))) : 0;
     const peakDot = peakIn ? `<span class="tlpeak tipU" style="left:${((peakAt - start) / (end - start) * 100).toFixed(2)}%;top:${(4 + Y(peak.v) / 26 * 24).toFixed(1)}px" data-tip="${esc(capP)}" aria-label="${esc(capP)}"></span>` : '';
-    const cap = `<span class="tlcap"><span class="tlcapL">${esc(capL)}</span><span class="tlcapR">${esc(capR)}</span>${capP ? `<span class="tlcapP">${esc(capP)}</span>` : ''}</span>`;
+    /* client, 3 Dec: the window's Energy consumption on the Peak line, in its format (the metered hours, else the hourly average kW) */
+    let eSum = 0, eN = 0;
+    hourly.forEach(p => { if(p.t >= start - H / 2 && p.t + H / 2 <= end + H){ const v = !M.own && kwhAt.has(p.t) ? kwhAt.get(p.t) : p.v; if(v != null && isFinite(v)){ eSum += v; eN++; } } });
+    const total = eN ? fmt(eSum * M.rate, 1) : '--';
+    const historyName = E.state.module === 'energy' && window.INJECTED_PROJECT_CONFIG?.dashboard?.kpiNames?.['energy.history'];
+    const capE = historyName ? `${historyName} · ${total} ${totU}` : t(mk === 'co2' ? 'tlCarbon' : 'tlEnergy', { v: total, u: totU });
+    const cap = `<span class="tlcap"><span class="tlcapL">${esc(capL)}</span><span class="tlcapR">${esc(capR)}</span><span class="tlcapP"><span class="tlcapE">${esc(capE)}</span>${capP ? ' · ' + esc(capP) : ''}</span></span>`;
     let curVal = '';                                   /* in history: that hour's value when it has one */
-    if(cur != null){ const ct = end - cur * H, hp = hourly.find(p => ct >= p.t && ct < p.t + H);
+    if(cur != null){ const ct = Date.now() - cur * H, hp = hourly.find(p => ct >= p.t && ct < p.t + H);
       if(hp && hp.v != null) curVal = ' · ' + sc(hp.v) + ' ' + unit;
       /* an empty hour inside a window that does have readings; the caption already
          says so when the whole window is empty */
@@ -458,7 +532,7 @@ window.EKO_V = (function(){
     const seg = (lbl, on, act, v, extra) =>
       `<button class="seg" data-on="${on}" data-act="${act}" ${v?`data-v="${v}"`:''}>${extra||''}${esc(lbl)}</button>`;
     const stale = !!E.state.stale && cur == null;   /* D121: the timeline shows its last-known window, marked stale */
-    return `<div class="scrubbar" role="group" aria-label="${esc(t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="${capP ? 2 : 1}">
+    return `<div class="scrubbar"${E.state.module === 'energy' ? C().kpiAttrs('energy.history') : ''} role="group" aria-label="${esc(historyName || t('history'))}" data-stale="${stale ? 1 : 0}" data-cap="2">
       <div class="row gap8 flexnone">
         <div class="segbox row" role="group">
           ${seg(t(E.state.offline ? 'liveOffline' : E.state.degraded ? 'liveDegraded' : 'segLive'), cur==null, 'tlLive', '', '<span class="livedot"></span>')}
@@ -466,26 +540,44 @@ window.EKO_V = (function(){
         </div>
         <button class="iconbtn icon26 tipU dirx" data-act="tlPrev" data-tip="${esc(t('prevEvent'))}" aria-label="${esc(t('prevEvent'))}">${C().icon('chevL',13,2)}</button>
         <button class="iconbtn icon26 tipU dirx" data-act="tlNext" data-tip="${esc(t('nextEvent'))}" aria-label="${esc(t('nextEvent'))}" ${cur==null?'disabled':''}>${C().icon('chevR',13,2)}</button>
-        <div class="segbox row" role="group" aria-label="${esc(t('tlMetricKwh'))}">
-          ${Object.keys(MODES).filter(k => MODES[k]).map(k => seg(MODES[k].lbl, mk === k, 'tlMetric', k)).join('')}
-        </div>
-        <select class="tlsel" data-chg="tlRangeSel" aria-label="${esc(t('history'))}" data-tip="${esc(t('tlNeedsHist'))}">
-          <option value="6h" ${range===6?'selected':''}>${esc(t('tlR6h'))}</option>
-          <option value="day" ${range===24?'selected':''}>${esc(t('tlRDay'))}</option>
-          <option disabled>${esc(t('tlR3d'))}</option>
-          <option disabled>${esc(t('tlRCustom'))}</option>
-        </select>
+        ${metricMenu(E, MODES, mk)}
+        ${rangeMenu(E, W.key)}
       </div>
       <div class="scrubtrack" data-act="tlScrub" role="slider" aria-label="${esc(t('history'))}"
-        aria-valuemin="0" aria-valuemax="${range}" aria-valuenow="${cur==null?0:Math.round(cur)}" tabindex="0">
+        aria-valuemin="0" aria-valuemax="${Math.round(range)}" aria-valuenow="${cur==null?0:Math.round(cur)}" tabindex="0">
         <svg viewBox="0 0 480 26" preserveAspectRatio="none">
           <path d="${line}" fill="none" stroke="var(--acc)" stroke-width="1.2" opacity=".8"/></svg>
         ${peakDot}${evs}${axis}
-        ${cur!=null?`<span class="scrubcur" style="left:${(1-Math.min(cur,range)/range)*100}%"></span>`:''}
+        ${cur!=null && cur >= W.back && cur <= W.back + range ?`<span class="scrubcur" style="left:${(1-(cur-W.back)/range)*100}%"></span>`:''}
       </div>
       <span class="tMonoS flexnone${stale ? ' tlstale' : ''}" style="color:${cur==null && !stale?'var(--posTx)':'var(--warnTx)'}" ${stale ? `data-tip="${esc(E.state.offline ? t('pwaOffline',{t:E.state.offlineSince||''}) : t('pwaDegraded',{t:E.state.degradedSince||'', src:E.state.degradedSrc||''}))}"` : ''}>${esc(cur==null ? (stale ? t('tlLastKnown',{t:E.state.offlineSince||E.state.degradedSince||E.hhmmAgo(0)}) : t('tlLiveAt',{t:E.hhmmAgo(0)})) : E.hhmmAgo(cur) + curVal)}</span>
       ${cap}
     </div>`;
+  }
+
+  /* the strip's metric (client, 3 Dec): Power or Carbon emission in the same themed menu as the range, each with its unit */
+  function metricMenu(E, MODES, mk){
+    const t = E.t.bind(E), esc = C().esc, open = !!E.state.tlMetricMenu;
+    const keys = Object.keys(MODES).filter(k => MODES[k]);
+    const items = keys.map(k => `<button type="button" role="menuitemradio" class="tlmi" data-act="tlMetric" data-v="${k}" aria-checked="${k === mk}"><span class="tlck" aria-hidden="true">${k === mk ? C().icon('check', 14) : ''}</span><span class="grow">${esc(MODES[k].name)}</span><span class="tlmu tMonoS">${esc(t('tlUnit.' + k))}</span></button>`).join('');
+    return `<span class="tlrng tlmet"><button type="button" class="tlrsel" data-act="tlMetricMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}"><span>${esc(MODES[mk].name)}</span><span class="tlmu tMonoS">${esc(t('tlUnitS.' + mk))}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('tlMetricA', { m: MODES[mk].name }))}">${items}</span>` : ''}</span>`;
+  }
+
+  /* the strip's range: the themed menu (the reference's K42b range menu), with the client's ranges; a Custom range shows its two dates */
+  function rangeMenu(E, key){
+    const t = E.t.bind(E), esc = C().esc, open = !!E.state.tlMenu;
+    const long = { '6h': 'rangeH6', day: 'tlR24', today: 'rangeToday', week: 'rangeWeekly', month: 'rangeMonthly', custom: 'rangeCustom' };
+    const short = { '6h': 'tlR6h', day: 'tlR24s', today: 'rangeToday', week: 'tlRWeek', month: 'tlRMonth', custom: 'tlRCustom' };
+    const items = TL_RANGES.map(v => `<button type="button" role="menuitemradio" class="tlmi" data-act="tlRange" data-v="${v}" aria-checked="${v === key}"><span class="tlck" aria-hidden="true">${v === key ? C().icon('check', 14) : ''}</span><span>${esc(t(long[v]))}</span></button>`).join('');
+    const { tlFrom = '', tlTo = '' } = E.state;
+    const first = window.EKO_HEAT && window.EKO_HEAT.earliest ? window.EKO_HEAT.earliest() : '', last = window.EKO_HEAT && window.EKO_HEAT.today ? window.EKO_HEAT.today() : '';
+    const date = (f, v) => `<label class="rpfld"><span class="tCap">${esc(t(f === 'from' ? 'nfFrom' : 'nfTo'))}</span><input type="date" class="dgfin" data-chg="tlDate" data-f="${f}" value="${esc(v)}"${first ? ` min="${first}"` : ''}${last ? ` max="${last}"` : ''}></label>`;
+    /* a Custom range's two dates sit inside the menu (it stays open on Custom until they are picked), so the strip never grows sideways;
+       the button then names the dates */
+    const dates = key === 'custom' ? `<span class="tldates" data-keep="tldates">${date('from', tlFrom)}${date('to', tlTo)}${tlFrom && tlTo && tlFrom > tlTo ? `<span class="alcardm">${esc(t('ewBadRange'))}</span>` : ''}</span>` : '';
+    const dm = v => { const p = String(v).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : v; };
+    const lbl = key === 'custom' && tlFrom && tlTo ? dm(tlFrom) + ' – ' + dm(tlTo) : t(short[key]);
+    return `<span class="tlrng"><button type="button" class="tlrsel" data-act="tlMenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t('tlRangeA', { r: t(long[key]) }))}"><span>${esc(lbl)}</span>${C().icon('chevD', 12, 2)}</button>${open ? `<span class="tlmenu" role="menu" aria-label="${esc(t('history'))}">${items}${dates}</span>` : ''}</span>`;
   }
 
   /* The loaded Studio model. 3D is the orbit camera. Plan looks down on that
@@ -499,12 +591,10 @@ window.EKO_V = (function(){
       + (config && config.markToggle ? `<button class="seg" data-act="secMarksShow" data-on="${marks}" aria-pressed="${marks}">${C().esc(t('e3d.marks'))}</button>` : '')
       + `</div>`;
   }
-  /* Hospital keeps the Live and History strip on the Energy and Spaces tabs. Other projects follow the page. */
+  /* Heat Map has its own history bar. The Energy strip follows Dashboard Setup visibility. */
   function timelineWanted(E, config){
-    if(!config.timeline) return false;
-    if((window.INJECTED_PROJECT_CONFIG || {}).hospitalHvac !== true) return true;
-    const mod = E.state && E.state.module;
-    return mod === 'energy' || mod === 'spaces';
+    return !!config.timeline && E.state?.module === 'energy' &&
+      !window.INJECTED_PROJECT_CONFIG?.dashboard?.hiddenKpis?.includes('energy.history');
   }
 
   /* Viewer surface. summaryHtml (the #ovp overlay) renders INSIDE vpmain,
@@ -585,5 +675,40 @@ window.EKO_V = (function(){
     }
   }
 
-  return { viewer, dock, timeline, markers, position, schedulePosition, mountEngine };
+  /* the model's toolbar (#vbottom) always clears the LIVE / HISTORY strip, whatever the strip's height (its rows wrap on a narrow model)
+     and wherever the host puts it (the Studio lifts both above its own toolbar): 12 px above the strip's top, measured */
+  let liftObs = null;
+  function liftBar(){
+    const vp = document.getElementById('vpmain'), bar = document.getElementById('vbottom'), strip = vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
+    if(!bar) return;
+    if(!strip || (strip.classList.contains('scrubbar') && vp.dataset.tl !== '1')){ bar.style.removeProperty('bottom'); return; }
+    const gap = vp.getBoundingClientRect().bottom - strip.getBoundingClientRect().top + 12;
+    if(gap > 12) bar.style.setProperty('bottom', Math.round(gap) + 'px', 'important');
+  }
+  /* The strip is drawn again on every render (selecting something redraws the Heat map bar), so the ResizeObserver is pointed at the
+     strip that is on screen now, and a DOM change re-measures once a frame: the toolbar never falls back on top of the bar. */
+  let liftMut = null, liftStrip = null, liftRaf = 0;
+  const stripOf = vp => vp && (vp.querySelector(':scope > .scrubbar') || vp.querySelector('.heatbar'));
+  function relift(){
+    const vp = document.getElementById('vpmain'), strip = stripOf(vp);
+    if(liftObs && (vp !== liftObs._vp || strip !== liftStrip)){
+      liftObs.disconnect(); liftObs._vp = vp; liftStrip = strip;
+      if(vp) liftObs.observe(vp); if(strip) liftObs.observe(strip);
+    }
+    liftBar();
+  }
+  function watchLift(){
+    if(typeof ResizeObserver === 'undefined'){ liftBar(); return; }
+    if(!liftObs) liftObs = new ResizeObserver(() => liftBar());
+    liftStrip = null; liftObs._vp = null;
+    relift();
+    if(liftMut) liftMut.disconnect();
+    const vp = document.getElementById('vpmain');
+    if(vp && typeof MutationObserver !== 'undefined'){
+      liftMut = new MutationObserver(() => { if(!liftRaf) liftRaf = requestAnimationFrame(() => { liftRaf = 0; relift(); }); });
+      liftMut.observe(vp, { childList: true, subtree: true });
+    }
+  }
+
+  return { viewer, dock, timeline, tlWin, markers, position, schedulePosition, mountEngine };
 })();

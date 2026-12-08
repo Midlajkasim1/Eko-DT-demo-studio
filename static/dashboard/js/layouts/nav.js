@@ -9,6 +9,8 @@ window.EKO_LAYOUTS.nav = {
   "schemaVersion": 1,
   "modules": [
     { "id": "overview",  "label": "modOverview",  "icon": "home",   "pageId": "marsa-overview", "mobile": "mobOverview" },
+    /* WP-CORE-07A: the Alarm Center, an add-on: in the menu only where the project's Dashboard Setup lists it; its count is the top bar's */
+    { "id": "alarm-center", "label": "modAlarmCenter", "icon": "warn", "pageId": "alarm-center", "addon": true, "count": "alarms" },
     /* E15: the executive summary (js/personas.js), for the roles that see money on a site run by the simulation engine (app.js navVisible) */
     { "id": "exec",      "label": "modExec",      "icon": "gauge",  "pageId": "exec" },
     { "id": "systems",   "label": "modSystems",   "icon": "grid",   "pageId": "systems",
@@ -57,7 +59,9 @@ window.EKO_LAYOUTS.nav = {
         { "id": "power",  "label": "sec.nav.power",  "pageId": "sec-power" },
         { "id": "evac",   "label": "sec.nav.evac",   "pageId": "sec-evac" },
         { "id": "nurse",  "label": "sec.nav.nurse",  "pageId": "sec-nurse" },
-        { "id": "health", "label": "p2.nav.health",  "pageId": "sec-health" } ] }
+        { "id": "health", "label": "p2.nav.health",  "pageId": "sec-health" } ] },
+    { "id": "reports", "label": "rpHubT", "icon": "doc", "pageId": "reports", "tool": true },
+    { "id": "notifications", "label": "nfTitle", "icon": "bell", "pageId": "notifications", "tool": true }
   ],
   "phoneTabs": ["overview", "energy", "utilities", "assets"]
 };

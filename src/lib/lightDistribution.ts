@@ -11,13 +11,15 @@
  */
 import type JSZip from 'jszip'
 import { sha256Hex } from '@/lib/checksums'
+import { DISTRIBUTION_ROOT_FILES } from '@/lib/backendExport'
 import type { ExportAssets } from '@/lib/exportAssets'
 
 export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 
 /** The launchers, the guide and the file check go into the ZIP's root. The two POSIX launchers are marked executable (a double-click on a Mac needs it). */
 export function addDistributionRootFiles(zip: JSZip, assets: ExportAssets): void {
-  for (const [name, file] of Object.entries(assets.root)) {
+  for (const name of DISTRIBUTION_ROOT_FILES) {
+    const file = assets.root[name]
     zip.file(name, file.text, file.executable ? { unixPermissions: 0o755 } : undefined)
   }
 }

@@ -306,6 +306,71 @@
         else if(/DESIGN CAPACITY/.test(L2)){ const cap = V(EL.designKw); c.pct = +(h.total / cap * 100).toFixed(1); c.wordEn = (h.total / 1000).toFixed(2) + ' of ' + (cap / 1000).toFixed(1) + ' MW'; c.wordAr = (h.total / 1000).toFixed(2) + ' من ' + (cap / 1000).toFixed(1) + ' م.و'; } }); });
   }
 
+  /* Live + Demo only (js/app.js, after boot). The demo site has no water or gas meter, so Water, Gas and the ESG water,
+     waste and bill pages are blank. These figures are invented for the demonstration, and every page that shows them is
+     marked demo. Water and gas follow one daily profile, so today, the week and the month agree. */
+  const WATER_DAY = 24, GAS_DAY = 118, WASTE_MONTH = 3900;   /* m³, m³, kg */
+  function utilities(d, now){
+    const t = new Date(now), hNow = t.getHours(), y = t.getFullYear(), m = t.getMonth(), day = t.getDate();
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const wob = (i, a) => 1 + a * Math.sin(i * 1.7 + 0.6), r1 = v => Math.round(v * 10) / 10, total = a => r1(a.reduce((s, v) => s + v, 0));
+    const hh = h => String(h).padStart(2, '0');
+    const use = perDay => {
+      const todayH = Array.from({ length: hNow + 1 }, (_, h) => r1(perDay / 24 * (h >= 7 && h < 19 ? 1.7 : 0.3) * wob(h, 0.08)));
+      const days = Array.from({ length: 14 }, (_, i) => r1(perDay * wob(i, 0.09)));
+      days[13] = total(todayH);
+      const monday = new Date(y, m, day - (t.getDay() + 6) % 7);
+      const weeks = Array.from({ length: 6 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - (5 - i) * 7));
+      const months = Array.from({ length: 6 }, (_, i) => new Date(y, m - (5 - i), 1));
+      const weekly = weeks.map((_, i) => r1(perDay * (i < 5 ? 7 * wob(i, 0.05) : (t.getDay() + 6) % 7) + (i < 5 ? 0 : days[13])));
+      const monthly = months.map((d0, i) => r1(perDay * (i < 5 ? new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate() * wob(i, 0.04) : day - 1) + (i < 5 ? 0 : days[13])));
+      const span = d0 => d0.getDate() + '–' + new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 6).getDate();
+      return { todayM3: days[13], avg7: r1(total(days.slice(6, 13)) / 7), mtd: monthly[5], daily14: days, start: new Date(y, m, day - 13).getDate(),
+        hourly: [todayH[hNow]], todayH, weekly, monthly, weekRange: weeks[0].getDate() + ' ' + MON[weeks[0].getMonth()] + '–' + day + ' ' + MON[m],
+        trendX: { hourly: [hh(hNow) + ':00'], today: todayH.map((_, h) => h % 2 === 0 ? hh(h) : ''), weekly: weeks.map(span), monthly: months.map(d0 => MON[d0.getMonth()]) } };
+    };
+    const W = use(WATER_DAY), G = use(GAS_DAY);
+    d.water = { todayM3: W.todayM3, avgDrawM3Day: W.avg7, tankFillPct: 72, tankCapacityM3: 60, tankVolumeM3: 43.2, autonomyDays: null,
+      refillFrequency: 1.2, refillFrequencyUnit: '/day', leak: { active: false, events30Days: 0 }, historyHourly: false, latestReadingHour: null,
+      sparkToday: W.todayH.length > 1 ? W.todayH : W.daily14.slice(-7), hourly: W.hourly, todayH: W.todayH, weekly: W.weekly, monthly: W.monthly,
+      trendX: W.trendX, weekRange: W.weekRange, meter: { id: 'WM-01' } };
+    d.gas = Object.assign({}, d.gas, { todayM3: G.todayM3, avg7M3: G.avg7, mtdM3: G.mtd, daily14: G.daily14, daily14StartDay: G.start,
+      hourly: G.hourly, todayH: G.todayH, weekly: G.weekly, monthly: G.monthly, trendX: G.trendX, weekRange: G.weekRange,
+      meterEn: 'GM-01 (demo)', meterAr: 'GM-01 (تجريبي)', sourceEn: 'Demo gas meter', sourceAr: 'عداد غاز تجريبي', tariffAedM3: (d.gas || {}).tariffAedM3 ?? 1.9 });
+    if(d.metrics) Object.assign(d.metrics, { waterTodayM3: W.todayM3, gasTodayM3: G.todayM3 });
+    (d.summary || []).forEach(row => {
+      if(row.key === 'water') Object.assign(row, { notConfigured: false, capEn: '', capAr: '', metric: 'waterTodayM3', u: 'm³', d: 1, spark: W.daily14.slice(-8, -1) });
+      if(row.key === 'gas') Object.assign(row, { spark: G.daily14.slice(-8, -1) });
+    });
+    const landing = d.landing || {};
+    [['water', W], ['gas', G]].forEach(([k, u]) => { if(landing[k]) Object.assign(landing[k], { headEn: u.todayM3.toFixed(1) + ' m³ today', headAr: u.todayM3.toFixed(1) + ' م³ اليوم' }); });
+    esgUtilities(d, now);
+    return d;
+  }
+  /* The ESG water, waste, bill and particulate figures of the same demo. Fuel, refrigerant and cooling tower water stay
+     Not configured: the demo building has air-cooled chillers, and its carbon stays Scope 2 as stated. */
+  function esgUtilities(d, now){
+    const E = d.esg; if(!E || !E.history) return;
+    const t = new Date(now), area = (E.boundary || {}).floorAreaM2, wob = (i, a) => 1 + a * Math.sin(i * 1.3 + 0.4), r1 = v => Math.round(v * 10) / 10;
+    const days = o => o < 0 ? new Date(t.getFullYear(), t.getMonth() + o + 1, 0).getDate() : t.getDate();
+    E.history.months.forEach(mo => { mo.waterM3 = r1(WATER_DAY * days(mo.o) * wob(mo.o, 0.05)); });
+    E.waste = { months: E.history.months.filter(mo => mo.o < 0).map(mo => { const kg = Math.round(WASTE_MONTH * wob(mo.o, 0.07));
+      return { o: mo.o, totalKg: kg, divertedKg: Math.round(kg * (0.38 + 0.02 * Math.sin(mo.o))) }; }) };
+    E.bills = [-1, -2, -3].flatMap(o => ['electricity', 'water'].map(utility => ({ id: 'DEMO-' + utility + '-' + (-o), o, utility,
+      billedFactor: 1 + (utility === 'water' ? 0.006 : -0.004), read: 'actual', reconciledAgoD: 5 - o })));
+    E.points = (E.points || []).concat({ id: 'WM', nameEn: 'Water meter WM-01 (demo)', nameAr: 'عداد المياه WM-01 (تجريبي)', serves: ['waterM3'] });
+    E.notConfigured = (E.notConfigured || []).filter(k => !['water', 'waste', 'bills'].includes(k));
+    ((E.ieq || {}).zones || []).forEach((z, i) => Object.values(z.periods || {}).forEach(p => { p.pm25 = 92 + (i * 3) % 8; }));
+    const pack = (E.packs || [])[0];
+    if(pack && area){
+      const yearly = { waterIntensity: r1(WATER_DAY * 365 * 1.05 / area * 100) / 100, wasteIntensity: r1(WASTE_MONTH * 12 * 1.05 / area), wasteDiversion: 36 };
+      Object.keys(yearly).forEach(k => { pack.kpis[k] = { v: yearly[k], noteEn: 'stand-in: a demo figure', noteAr: 'قيمة بديلة: رقم تجريبي' };
+        pack.targets[k] = [1, 2, 3].map(i => +(yearly[k] * (k === 'wasteDiversion' ? 1 + 0.02 * i : 1 - 0.02 * i)).toFixed(2)); });
+      /* a baseline pack kept from an earlier visit has no water or waste figures: let the demo's pack load again */
+      try { const key = 'eko-esg-packs-v1:' + (d.key || 'marsa'), kept = JSON.parse(localStorage.getItem(key) || 'null');
+        if(Array.isArray(kept) && kept.length <= 1 && (!kept[0] || (kept[0].standIn && !(kept[0].kpis || {}).waterIntensity))) localStorage.removeItem(key); } catch(e) {}
+    }
+  }
   /* boot: the app calls this once, before the one alarm clock (js/app.js) */
   function boot(E){
     const d = E.data; if(!d || d.sim !== 'medical' || !root.EKO_SIM || !root.EKO_SIM_CFG || !root.EKO_SIM_CFG.medical) return null;
@@ -314,6 +379,6 @@
     apply(e, d); E.sim = e;
     return e;
   }
-  root.EKO_SIM = Object.assign(root.EKO_SIM || {}, { apply, boot });
-  if(typeof module !== 'undefined') module.exports = { apply, boot };
+  root.EKO_SIM = Object.assign(root.EKO_SIM || {}, { apply, boot, utilities });
+  if(typeof module !== 'undefined') module.exports = { apply, boot, utilities };
 })(typeof window !== 'undefined' ? window : globalThis);

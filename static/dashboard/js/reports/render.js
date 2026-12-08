@@ -134,6 +134,7 @@ window.EKO_RV = (function(){
         <div class="col"><h2 class="rph2">${esc(R().title(E, d))}</h2>
           <span class="rpsub">${esc(site)} · ${esc(c.t(d.period.labelKey, d.period.params))} · <span class="tMonoS">${esc(d.id)}</span></span></div>
         ${narrHead(c, d)}</header>
+      ${d.demoData ? `<p class="rpprovnote">${esc(c.t('rpDemoNote'))}</p>` : ''}
       ${d.provisional.length ? `<p class="rpprovnote">${esc(c.t('rpProv.note', { list: d.provisional.map(p => c.t('rpProv.' + p)).join(', ') }))}</p>` : ''}
       ${n && n.summary && (n.summary.text || n.summary.rejected) ? `<section class="rpsec rpexec"><h3 class="rph3">${esc(c.t('rpS.execSummary'))}</h3>${narrBlock(E, c, d, n.summary)}</section>` : ''}
       ${d.sections.map(s => section(E, c, s, d)).join('')}

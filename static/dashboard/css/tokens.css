@@ -227,3 +227,26 @@
   --sevHighTx:#B4690E; --sevMedTx:#8A7A10;
   --sevHighT:rgba(180,105,14,.10); --sevMedT:rgba(138,122,16,.10);
 }
+
+/* ----------------------------------------------------------------------------
+   EKO Ref 1.0, WP-BASE-02A (ticket A01): tokens, themes and density of the new UI.
+   Behind the UI switch: nothing here applies until the dashboard container carries data-ui="v2", so every project keeps
+   today's look until the switch is turned on for it (per project, wired with the Studio setup, ticket B03).
+   Values from the reference css/tokens.css (D149) and css/ux1.css (UX1 compact density). The reference's other new tokens
+   (--viewerBg, --aiW, the Brief wash) already come from the generated prototype-sync.css.
+   ---------------------------------------------------------------------------- */
+.dashboard-native-container[data-ui="v2"][data-theme="light"]{
+  --s0:#DCE2EB;   /* D149: a real step between the page ground and the panel shells (#E9EDF3), as dark has */
+}
+/* UX1 compact density: a desktop layout (1024 px and wider; below it the stacked tablet and phone layout holds)
+   1366 px wide or less, or 768 px tall or less. One step down the type ladder; the navigation 204, the summary 300.
+   Larger screens are exactly as before. */
+@media (min-width:1024px) and (max-width:1366px), (min-width:1024px) and (max-height:768px){
+  .dashboard-native-container[data-ui="v2"]{
+    --txCapSz:12px; --txSubSz:12px; --txChipSz:12px; --txThSz:12px; --txSectionSz:12px;
+    --txBodySz:12.5px; --txTdSz:12.5px; --txValueSz:12.5px; --txBtnSz:12px; --txTabSz:12.5px; --txNavSz:12px;
+    --txTitleSz:13px; --txPanelSz:14px; --txH2Sz:15px; --txH1Sz:16px; --txLgSz:18px; --txXlSz:19px;
+    --txKpiSz:18px; --txHeroSz:21px; --txDispSz:28px;
+    --navw:204px; --ovw:300px;
+  }
+}

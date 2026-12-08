@@ -8,6 +8,7 @@
  * whatever it is called. That reading only fills a gap. The Tree Viewer uses the same functions.
  */
 import { FIRE_NEXT, TOKEN } from './modelDiscipline.ts'
+import type { LayerSelection } from './dashboard/contracts.ts'
 
 export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'plumb' | 'firefight' | 'firesafe' | 'firealarm' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
 
@@ -275,15 +276,16 @@ export interface VisibilityOptions {
  *  - Otherwise exactly the models of the chosen disciplines show. Choosing a discipline the project has no
  *    model for shows nothing; it never shows some other discipline instead.
  */
-export function layerVisibility(models: LayerModel[], layer: string | string[], options: VisibilityOptions = {}): Map<string, boolean> {
+export function layerVisibility(models: LayerModel[], layer: string | string[] | LayerSelection, options: VisibilityOptions = {}): Map<string, boolean> {
   const valid = new Set<string>(GROUP_ORDER.filter(id => id !== 'spaces'))
-  const raw = Array.isArray(layer) ? layer : [layer]
+  const custom = typeof layer === 'object' && !Array.isArray(layer) && layer.mode === 'custom'
+  const raw = custom ? layer.visibleGroupIds : Array.isArray(layer) ? layer : typeof layer === 'string' ? [layer] : []
   const selected = new Set(raw.filter(id => valid.has(id)))
   const out = new Map<string, boolean>()
   for (const g of groupModels(models)) {
     const shown = g.id === 'spaces'
       ? !!options.spacesVisible
-      : selected.size === 0 || selected.has(g.id) || (!!options.keepContext && CONTEXT.has(g.id))
+      : selected.has(g.id) || (!custom && (selected.size === 0 || (!!options.keepContext && CONTEXT.has(g.id))))
     for (const id of g.modelIds) out.set(id, shown)
   }
   return out

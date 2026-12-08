@@ -12,7 +12,8 @@ from typing import Any, Optional
 # Most specific first: an MAHU or FAHU also carries the letters AHU
 EQUIPMENT_CLASSES = ("mahu", "fahu", "vav", "fcu", "ahu")
 # The type leads the name ("FCU-L3-02", "MAHU-ANC09-BF-01"); a meter named PMU03_MAHU_... is not an MAHU
-EQUIPMENT_NAME_RE = re.compile(r"^(MAHU|FAHU|AHU|FCU|VAV)(?=[^A-Z]|$)")
+# The class as a whole word anywhere in the name: FIN names carry a site prefix (HOSPITAL_FCU_01), and FAHU is never read as AHU
+EQUIPMENT_NAME_RE = re.compile(r"(?:^|[^A-Z])(MAHU|FAHU|AHU|FCU|VAV)(?=[^A-Z]|$)")
 ZINC_UNIT_RE = re.compile(r"^[A-Za-z%_/$\u0080-\uffff]+$")
 LIFE_SAFETY_RE = re.compile(r"fire|smoke|life|emergency", re.IGNORECASE)
 NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
