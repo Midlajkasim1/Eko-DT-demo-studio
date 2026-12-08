@@ -2670,9 +2670,38 @@ def _legacy_point_approvals(site: str) -> dict:
             for point_id, risk in points.items() if risk in ("low", "medium")}
 
 
+APPROVAL_DETAILS = ("equipment_id", "equipment", "floor", "name", "unit")
+
+
+def _shipped_point_approvals(scope: tuple[str, str, str]) -> Optional[dict]:
+    """The approvals an export carries in config.json, for its FIN project and EKO project on any FIN address."""
+    shipped = BASE_CONFIG.get("point_control_approvals")
+    if not isinstance(shipped, dict) or [shipped.get("site"), shipped.get("project_id")] != list(scope[1:]):
+        return None
+    approvals = shipped.get("approvals")
+    if not isinstance(approvals, dict):
+        return None
+    out = {}
+    for point_id, approval in approvals.items():
+        if (not isinstance(approval, dict) or not POINT_ID_RE.fullmatch(point_id)
+                or _ref_project("@" + point_id) != scope[1] or approval.get("risk") not in ("low", "medium")):
+            continue
+        roles = approval.get("roles")
+        roles = list(dict.fromkeys(role for role in roles if role in CONTROL_APPROVAL_ROLES)) if isinstance(roles, list) else []
+        if roles:
+            details = {key: approval[key] for key in APPROVAL_DETAILS if isinstance(approval.get(key), str)}
+            out[point_id] = {"risk": approval["risk"], "roles": roles, **details}
+    return out
+
+
+def _default_point_approvals(scope: tuple[str, str, str]) -> dict:
+    shipped = _shipped_point_approvals(scope)
+    return _legacy_point_approvals(scope[1]) if shipped is None else shipped
+
+
 def _point_approvals(store, scope: tuple[str, str, str]) -> dict:
     saved = store.point_control_approvals(scope)
-    return _legacy_point_approvals(scope[1]) if saved is None else saved
+    return _default_point_approvals(scope) if saved is None else saved
 
 
 CONTROL_EXCLUDED = re.compile(
@@ -2754,7 +2783,7 @@ async def list_point_approvals(request: Request, response: Response):
                 if point_id in approvals:
                     approved_details[point_id] = details
     return {
-        "can_manage": True, "scope": scope_token, "site": scope[1],
+        "can_manage": True, "scope": scope_token, "site": scope[1], "project_id": scope[2],
         "points_ready": bool(live.get("pointsReady")),
         "equipment": list(eligible_equipment.values()),
         "candidates": candidates,
@@ -2787,7 +2816,7 @@ def _save_point_approvals(request: Request, point_ids: list[str], approval: Opti
                 raise HTTPException(status_code=422, detail=f"{eq['name']} · {point['navName']} is unavailable under the saved control policy.")
             changes[point_id] = {**approval, **_control_point_details(eq, point)}
     _notif_call(lambda store: store.save_point_control_approvals(
-        scope, user["user_id"], changes, _legacy_point_approvals(scope[1])))
+        scope, user["user_id"], changes, _default_point_approvals(scope)))
 
 
 @app.put("/api/fin/point-approvals", status_code=204)
