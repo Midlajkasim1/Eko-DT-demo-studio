@@ -118,7 +118,7 @@ test('Power chain, Power quality, Thermal and Alarm Center are Data Centre subpa
 })
 
 // The Overview, rendered with the dashboard's own helpers stubbed
-function overview(mode, lang = 'en') {
+function overview(mode, lang = 'en', document) {
   const window = {
     EKO_I18N: { en: {}, ar: {} },
     EKO_P: { WIDGETS: {} },
@@ -133,6 +133,7 @@ function overview(mode, lang = 'en') {
     INJECTED_PROJECT_CONFIG: { dashboard: { template: 'datacentre', mode, modules: ['overview', 'datacentre'] } },
   }
   window.window = window
+  if (document) window.document = document
   const context = vm.createContext(window)
   const run = file => vm.runInContext(fs.readFileSync(root + file, 'utf8'), context, { filename: file })
   run('static/dashboard/js/layouts/nav.js')
@@ -489,7 +490,7 @@ test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain,
   press('dcInvNext')
   assert.equal(window.EKO.state.dcInvStep, 4)
   press('dcInvNext')
-  assert.equal(window.EKO.state.dcInvStep, 4, 'step 5 is not built')
+  assert.equal(window.EKO.state.dcInvStep, 4, 'step 5 waits for the acknowledgement')
   press('dcInvEnd')
   assert.equal(window.EKO.state.dcInv, null)
   assert.equal(window.EKO.state.dcAlSev, 'high', 'the list is as it was')
@@ -529,7 +530,7 @@ test('Demo: investigation steps 3 and 4 give the path, the rack evidence and the
   assert.doesNotMatch(four, /Next: Work order/)
   assert.match(triageAt({ dcInv: rack.id, dcInvStep: 4, dcInvArm: rack.id }).panel, /class="dcInvAsk"[\s\S]*class="dcInvFoot"/)
   rack.ack = true
-  assert.match(triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel, /disabled title="Not built yet">Next: Work order/)
+  assert.match(triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel, /data-act="dcInvNext">Next: Work order/)
   const done = plain(triageAt({ dcInv: rack.id, dcInvStep: 4, dcInvDone: { [rack.id]: { 1: true, 2: true, 3: true } } }).panel)
   assert.match(done, /After CH-DC-GF-03 tripped at /)
 
@@ -549,6 +550,100 @@ test('Demo: investigation steps 3 and 4 give the path, the rack evidence and the
   const none = plain(triageAt({ dcInv: strip.id, dcInvStep: 3 }).panel)
   assert.match(none, /No upstream trip is recorded for this alarm/)
   assert.doesNotMatch(none, /Path:/)
+})
+
+test('Demo: the work order request waits for the acknowledgement, and the demo close brings the rack back to normal', () => {
+  const { window, data, triageAt } = overview('demo')
+  window.EKO_TIP = { info: text => `<i title="${text}"></i>` }
+  const plain = html => html.replace(/<i title="[^"]*"><\/i>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const rack = data.alarms.find(a => a.asset === 'RK-DC-H2-E15')
+  const asset = data.assets.find(a => a.id === rack.asset), hall = data.dataCentre.halls.find(h => h.id === 'H2E')
+  const timers = []
+  window.setTimeout = (fn, ms) => { timers.push([fn, ms]); return 0 }
+  window.document = { querySelector: () => null }
+  window.EKO = { data, lang: 'en', state: {}, nowMs: () => Math.floor(Date.now() / 60000) * 60000, t: key => window.EKO_I18N.en[key] ?? key,
+    set: patch => Object.assign(window.EKO.state, patch), acknowledge: () => { rack.ack = { at: Date.now(), who: 'FM' } } }
+  const press = (act, v) => window.EKO_PLUGIN_ACTS[act]({ dataset: { v } })
+  const panel = () => triageAt(window.EKO.state).panel
+
+  press('dcInvGo', rack.id)
+  assert.match(plain(panel()), /Work order Waits until the alarm is acknowledged in EKO 6 Track and close After the work order/)
+  press('dcInvStep', '5')
+  assert.equal(window.EKO.state.dcInvStep, 1, 'locked')
+  assert.match(plain(triageAt({ dcInv: rack.id, dcInvStep: 6 }).panel), /Grouped under/, 'a locked step falls back to the one it waits on')
+
+  press('dcInvStep', '4')
+  press('dcInvAck'); press('dcInvAck')
+  press('dcInvNext')
+  assert.equal(window.EKO.state.dcInvStep, 5)
+  let text = plain(panel())
+  assert.match(text, /EKO sends a request to CAFM and writes nothing to the plant\./)
+  assert.match(text, /Asset RK-DC-H2-E15 Row E, Data Hall 2 East Alarm Rack inlet above the recommended envelope, since [\d:]+ Priority P2 · High Readings at [\d:]+ Top 31\.1 °C, middle 27\.8 °C, bottom 23\.6 °C, outlet 44\.5 °C; strips A 4\.3 kW, B 4\.3 kW/)
+  assert.match(text, /CFD scenario None opened Note for the technician \(optional\)/)
+  assert.match(panel(), /data-act="dcInvWo" aria-pressed="false">Submit request/)
+
+  // one press only asks
+  press('dcInvWo')
+  assert.equal(rack.dcWo, undefined)
+  assert.match(plain(panel()), /Submit this request to CAFM\? RK-DC-H2-E15: Rack inlet above the recommended envelope Priority: P2 · High Press again to send it Cancel/)
+  press('dcInvWo')
+  assert.equal(rack.dcWo.id, 'WO-7312')
+  assert.equal(rack.wo.id + ' ' + rack.wo.status, 'WO-7312 req')
+  assert.equal(asset.workOrders[0].status, 'Requested', 'the rack card lists it')
+  assert.equal(asset.workOrders[0].statusText, 'Requested')
+  text = plain(panel())
+  assert.match(text, /submitted [\d:]+/)
+  assert.match(text, /WO-7312 · P2 · due in 24 h · request for CAFM \(simulated in this demo\) WO-7312: Requested/)
+  assert.doesNotMatch(panel(), /<textarea/)
+  assert.match(panel(), /data-act="dcInvNext">Next: Track and close/)
+
+  press('dcInvNext')
+  text = plain(panel())
+  assert.match(text, /WO-7312 in CAFM last read [\d:]+, every 15 min Requested by EKO, from this investigation [\d:]+ Accepted by the maintenance planner, in CAFM In progress/)
+  assert.match(text, /Play the close \(demo\) Open in CAFM CAFM owns the order/)
+  assert.match(text, /Still active · clears when the rack sensor reads below 27 °C/)
+  assert.doesNotMatch(panel().split('<footer')[1], /btnP/, 'step 6 has no primary in the footer')
+
+  timers.length = 0
+  press('dcInvPlay')
+  assert.match(plain(panel()), /Demo playback [\s\S]*Playing step 1 of 7/)
+  while (timers.length) { const [fn, ms] = timers.shift(); if (ms === 1600) fn() }
+  assert.equal(rack.dcWo.fin, true)
+  assert.equal(rack.wo.status, 'done')
+  assert.ok(rack.normal, 'the alarm is back to normal')
+  assert.equal(asset.st, 'ok')
+  assert.equal(hall.inletC + ' ' + hall.racksAbove, '30.9 14', 'the hall follows its racks')
+  text = plain(panel())
+  assert.match(text, /RK-DC-H2-E15 P2 · High DCIM Cleared [\d:]+/)
+  assert.match(text, /31\.1 °C top inlet, limit 27 .*raised [\d:]+ to cleared 15 alarms after the trip/)
+  assert.match(text, /Back to normal [\d:]+ ✓ Closed [\d:]+/)
+  assert.match(text, /Checked the rack front and refitted the blanking panels/)
+  assert.match(text, /Repair time for WO-7312: 46 min\. Mean work order duration [\s\S]*\(2 closed\)/)
+  assert.match(text, /Cleared [\d:]+ by the rack sensor Top inlet, last 3 hours/)
+  assert.doesNotMatch(panel(), /data-act="dcInvPlay"/)
+
+  press('dcInvEnd')
+  assert.doesNotMatch(triageAt(window.EKO.state).panel, /data-al="dc-RK-DC-H2-E15"/, 'the cleared alarm has left the list')
+})
+
+test('Demo: ending an investigation asks once while a note is typed and not sent', () => {
+  const listeners = {}
+  const { window, data, triageAt } = overview('demo', 'en', { querySelector: () => null, addEventListener: (type, fn) => (listeners[type] ||= []).push(fn) })
+  const rack = data.alarms.find(a => a.asset === 'RK-DC-H2-E15')
+  rack.ack = { at: Date.now(), who: 'FM' }
+  window.setTimeout = () => 0
+  window.EKO = { data, state: { dcInv: rack.id, dcInvStep: 5 }, set: patch => Object.assign(window.EKO.state, patch) }
+  const press = act => window.EKO_PLUGIN_ACTS[act]({ dataset: {} })
+  listeners.input.forEach(fn => fn({ target: { classList: { contains: c => c === 'dcInvNote' }, dataset: { al: rack.id }, value: 'Bring a panel' } }))
+  assert.match(triageAt(window.EKO.state).panel, /<textarea[^>]*>Bring a panel<\/textarea>/, 'what was typed survives a redraw')
+  press('dcInvEnd')
+  assert.equal(window.EKO.state.dcInv, rack.id, 'the first press asks')
+  assert.match(triageAt(window.EKO.state).panel, /The note for the technician is not sent\. Press again/)
+  press('dcInvDisarm')
+  assert.doesNotMatch(triageAt(window.EKO.state).panel, /Press again/)
+  press('dcInvEnd'); press('dcInvEnd')
+  assert.equal(window.EKO.state.dcInv, null)
+  assert.doesNotMatch(triageAt({ dcInv: rack.id, dcInvStep: 5 }).panel, /Bring a panel/, 'a discarded note is gone')
 })
 
 test('Live: nothing from the demo or another site is shown', () => {

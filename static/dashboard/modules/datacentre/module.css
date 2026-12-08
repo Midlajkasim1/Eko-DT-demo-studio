@@ -557,7 +557,7 @@
 .dashboard-native-container .dcInvSteps{ display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none }
 .dashboard-native-container .dcInvStep[data-s="now"]{ border:1px solid var(--bd2); border-radius:8px; background:var(--s2) }
 .dashboard-native-container .dcInvSh{ display:flex; align-items:center; gap:9px; inline-size:100%; padding:7px 8px; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer }
-.dashboard-native-container .dcInv .dcInvSh:disabled{ cursor:default; opacity:.6 }
+.dashboard-native-container .dcInv .dcInvSh[aria-disabled="true"]{ cursor:default; opacity:.6 }
 .dashboard-native-container .dcInvNo{ flex:none; display:flex; align-items:center; justify-content:center; inline-size:22px; block-size:22px; border:1px solid var(--bd2); border-radius:6px; font-size:11px; font-weight:600 }
 .dashboard-native-container .dcInvStep[data-s="now"] .dcInvNo{ background:var(--acc); border-color:var(--acc); color:#fff }
 .dashboard-native-container .dcInvStep[data-s="ok"] .dcInvNo{ background:var(--ok, #2e9e5b); border-color:var(--ok, #2e9e5b); color:#fff }
@@ -582,3 +582,19 @@
 .dashboard-native-container .dcInvWos{ display:flex; flex-direction:column; gap:9px; margin:0; padding:0; list-style:none }
 .dashboard-native-container .dcInvWos li{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px }
 .dashboard-native-container .dcInvFoot button{ padding-inline:9px }
+
+/* investigation, steps 5 and 6: the request, the order read back and the alarm beside it */
+.dashboard-native-container .dcInvNoteW{ display:flex; flex-direction:column; gap:4px }
+.dashboard-native-container .dcInvNote{ box-sizing:border-box; width:100%; resize:vertical; padding:6px 8px; border:1px solid var(--bd1); border-radius:8px; background:transparent; color:inherit; font:inherit }
+.dashboard-native-container .dcInv .dcInvBody .dcInvRes{ padding-inline:0 }
+.dashboard-native-container .dcInvTrk{ display:flex; flex-direction:column; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcInvTrk li{ display:grid; grid-template-columns:9px minmax(0,1fr) auto; gap:8px; align-items:start; padding-block-end:7px }
+.dashboard-native-container .dcInvTrk li > span:nth-of-type(1){ display:flex; flex-direction:column }
+.dashboard-native-container .dcInvTrk i{ width:9px; height:9px; margin-block-start:4px; border:1px solid var(--t2); border-radius:50% }
+.dashboard-native-container .dcInvTrk li[data-s="ok"] i{ border-color:#30a46c; background:#30a46c }
+.dashboard-native-container .dcInvDemo{ padding:0 5px; border:1px dashed currentColor; border-radius:4px }
+.dashboard-native-container .dcInvBox[data-k="find"][data-sev="ok"]{ border-inline-start-color:#30a46c }
+.dashboard-native-container .dcInv3h{ margin:0; display:flex; flex-direction:column; gap:3px }
+.dashboard-native-container .dcInv3h svg{ display:block; width:100%; height:56px }
+.dashboard-native-container .dcInv3h line{ stroke:var(--t2); stroke-dasharray:4 3; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcInv3h polyline{ fill:none; stroke:currentColor; stroke-width:1.5; vector-effect:non-scaling-stroke }

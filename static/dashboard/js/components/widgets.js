@@ -1628,7 +1628,7 @@ window.EKO_C = (function(){
       return `<article class="apwocard">
         <div class="apwohead">
           <span class="tMono">${esc(order.id)}</span>
-          <span class="row gap6"><span class="wodot" data-st="${st}"></span>${esc(t(stKey))}</span>
+          <span class="row gap6"><span class="wodot" data-st="${st}"></span>${esc(order.statusText || t(stKey))}</span>
           ${order.type ? `<span class="tCap">${esc(order.type)}</span>` : ''}
         </div>
         ${row(t('apWoDesc'), order.description)}

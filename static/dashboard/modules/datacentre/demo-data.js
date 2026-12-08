@@ -377,6 +377,15 @@ window.EKO_DC_DEMO = (function(){
     rackUnits: 42, rackContents: CONTENTS, rackFitted: FITTED, rackWorkOrders: RACK_WOS,
     /* an order that is open now, named by what it is for */
     openOrders: { 'RK-DC-H2-E16': [ { id: 'WO-7311', status: 'asgn', ago: 13, en: 'Row E airflow check after the chiller trip (blanking panels, floor grilles)', ar: 'فحص تدفق الهواء في الصف E بعد فصل المبرد (ألواح التغطية، شبكات الأرضية)' } ] },
+    /* the maintenance system EKO sends a request to and reads back (demo): how often, when a new request is due, the numbering */
+    cafm: { pollMin: 15, dueH: 24, afterWo: 7300,
+      /* the demo close: minutes after the press for what the CAFM and the plant would report, what the inlet settles at, and the technician's note */
+      close: { stepsMin: { accepted: 2, prog: 7, done: 31, below: 38, normal: 40, closed: 46 }, inletC: 25.4, midC: 25.3,
+        notes: {
+          inlet: { en: 'Checked the rack front and refitted the blanking panels in its free positions, so warm exhaust air no longer reaches the inlets.', ar: 'فحص واجهة الخزانة وإعادة تركيب ألواح التغطية في مواضعها الفارغة، فلم يعد الهواء الساخن الخارج يصل إلى مداخل الهواء.' },
+          strip: { en: 'Reseated the power cords of two servers on the lighter strip.', ar: 'إعادة تثبيت كابلات الطاقة لخادمين على الشريط الأخف.' },
+          stale: { en: 'Reseated the top sensor cable; the DCIM point reads again.', ar: 'إعادة تثبيت كابل المستشعر العلوي؛ نقطة DCIM تقرأ من جديد.' }
+        } } },
     /* the site's procedure for each kind of rack alarm (demo text) */
     procedures: {
       inlet: { en: "Check the rack's blanking panels and the floor grilles in front of it; if the alarm was raised after an upstream trip, follow that trip in the Alarm Center.", ar: 'افحص ألواح التغطية في الخزانة وشبكات الأرضية أمامها؛ وإذا صدر الإنذار بعد فصل في المنبع، فتابع ذلك الفصل في مركز الإنذارات.' },
