@@ -3033,7 +3033,7 @@
 
 .dashboard-native-container .regmodelwrap {
   position:relative;
-  flex:0 0 var(--spReg,30%);
+  flex:0 1 var(--spReg,30%);
   min-width:220px;
   display:flex;
   flex-direction:column;
