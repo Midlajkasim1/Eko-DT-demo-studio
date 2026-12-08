@@ -380,7 +380,8 @@ export function exportedSiteConfig(cfg: JsonObject, settings: ProjectApiSettings
     out.workorder_expr = ''   // the site's work-order query reads its own table (workOrderMarsa)
   }
   if (dashboard || s.finProjectName) out.project_name = s.finProjectName || ''
-  if (dashboard && (!usesSiteDefaults || s.finRealtimeEndpoints !== undefined)) {
+  // Keep the project-relative queries unless the dashboard supplies its own.
+  if (dashboard && s.finRealtimeEndpoints !== undefined) {
     out.realtime_endpoints = s.finRealtimeEndpoints || {}
   }
   const serverUrl = s.finBaseUrl?.trim()
