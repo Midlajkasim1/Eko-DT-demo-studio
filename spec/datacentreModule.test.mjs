@@ -427,6 +427,77 @@ test('Demo: Alarm Center reports the floods, the alarm health and what is shelve
   assert.match(triageAt({}).panel, new RegExp(`data-act="locate" data-asset="CH-DC-GF-03"`))
 })
 
+test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain, trend and first two steps', () => {
+  const { window, data, triageAt } = overview('demo')
+  window.EKO_TIP = { info: text => `<i title="${text}"></i>` }
+  const plain = html => html.replace(/<i title="[^"]*"><\/i>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const root = data.alarms.find(a => a.asset === 'CH-DC-GF-03'), rack = data.alarms.find(a => a.asset === 'RK-DC-H2-E15')
+  const ups = data.alarms.find(a => a.asset === 'UPS-2B')
+  // offered on the trip's group and on a rack's row menu, not for equipment with no rack behind it
+  assert.match(triageAt({}).panel, new RegExp(`data-act="dcInvGo" data-v="${rack.id}"[^>]*>Investigate</button><span class="dcTgDim">starts at the warmest: RK-DC-H2-E15`))
+  assert.match(triageAt({ dcAlMenu: root.id }).panel, new RegExp(`role="menu"><button[^>]*data-act="dcInvGo" data-v="${rack.id}"`))
+  assert.doesNotMatch(triageAt({ dcAlMenu: ups.id }).panel.split('role="menu">')[1].split('</div>')[0], /dcInvGo/)
+
+  const one = triageAt({ dcInv: rack.id, dcInvStep: 1 })
+  assert.equal(one.summary, '', 'the filters fold away')
+  const text = plain(one.panel)
+  assert.match(text, /Investigation · after the CH-DC-GF-03 trip, /)
+  assert.match(text, /RK-DC-H2-E15 P2 · High DCIM Active [^,]+, not acknowledged in EKO/)
+  assert.match(text, /Rack inlet above the recommended envelope · row E, Data Hall 2 East · raised /)
+  assert.match(text, /31\.1 °C top inlet, limit 27/)
+  assert.match(text, /16 alarms after the trip Opened from the CH-DC-GF-03 trip: the warmest of its 16 alarms\./)
+  assert.match(text, /Possible chain from the dependency map CH-DC-GF-03 Tripped [\d:]+ SA-H2E 21\.8 \/ 21 °C [\d:]+ Row E 15 racks above 27 °C RK-DC-H2-E15 31\.1 °C /)
+  assert.match(text, /Top inlet, last hour DCIM, every 60 s allowable 32 recommended 27 trip [\d:]+ raised /)
+  assert.match(text, /Value 31\.1 °C top inlet · recommended up to 27 °C, allowable 32 °C/)
+  assert.match(text, /Grouped under CH-DC-GF-03, tripped /)
+  assert.match(text, /Acknowledged in EKO Not yet/)
+  assert.match(text, /Waits until the alarm is acknowledged in EKO[\s\S]*After the work order/)
+  assert.match(one.panel, /On-delay[\s\S]*The chiller trip is a separate alarm from the BMS\./)
+  assert.match(one.panel, /data-act="dcInvNext">Next: Locate/)
+  assert.doesNotMatch(one.panel, /data-act="dcInvBack"/)
+  // the readings end on what the rack reads now, and are above the limit when the alarm is raised
+  assert.equal(rack.inletHist.length, 61)
+  assert.equal(rack.inletHist[60], 31.1)
+  const raisedAt = 60 - Math.round((rack.histEnd - Date.parse(rack.raisedAt)) / 60000)
+  assert.ok(rack.inletHist[raisedAt] > 27 && rack.inletHist[raisedAt - 1] > 27 && rack.inletHist[raisedAt - 2] <= 27)
+
+  const two = triageAt({ dcInv: rack.id, dcInvStep: 2, dcInvDone: { [rack.id]: { 1: true } } }).panel
+  assert.match(plain(two), /31\.1 °C against 27 °C, top inlet · P2 · DCIM · raised /)
+  assert.match(plain(two), /Row E, Data Hall 2 East · 15 racks in this row above 27 °C RK-DC-H2-E15: not in the model/)
+  assert.match(two, /data-act="dcInvBack"/)
+  assert.match(two, /disabled title="Not built yet">Next: Context/)
+
+  // a press goes in and out; acknowledging takes two presses
+  const acked = []
+  window.EKO = { data, state: { dcAlSev: 'high' }, set: patch => Object.assign(window.EKO.state, patch), acknowledge: id => acked.push(id) }
+  window.setTimeout = () => 0
+  window.document = { querySelector: () => null }
+  const press = (act, v) => window.EKO_PLUGIN_ACTS[act]({ dataset: { v } })
+  press('dcInvGo', ups.id)
+  assert.equal(window.EKO.state.dcInv, undefined, 'no rack, no investigation')
+  press('dcInvGo', rack.id)
+  assert.equal(window.EKO.state.dcInv, rack.id)
+  assert.equal(window.EKO.state.paint, null, 'a rack that is not in the model is not painted')
+  press('dcInvAck')
+  assert.deepEqual(acked, [])
+  press('dcInvAck')
+  assert.deepEqual(acked, [rack.id])
+  press('dcInvNext')
+  assert.equal(window.EKO.state.dcInvStep, 2)
+  assert.equal(window.EKO.state.dcInvDone[rack.id][1], true)
+  press('dcInvNext')
+  assert.equal(window.EKO.state.dcInvStep, 2, 'step 3 is not built')
+  press('dcInvEnd')
+  assert.equal(window.EKO.state.dcInv, null)
+  assert.equal(window.EKO.state.dcAlSev, 'high', 'the list is as it was')
+
+  // a strip alarm has its own value and no trend; with no trip behind it there is no chain
+  const strip = data.alarms.find(a => a.asset === 'RK-DC-H1-B10')
+  const other = triageAt({ dcInv: strip.id }).panel
+  assert.match(plain(other), /78 \/ 60 %/)
+  assert.doesNotMatch(other, /Possible chain|Top inlet, last hour|Grouped under/)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
   const { window, data, summary, panel, power, thermal, pqAt, triageAt } = overview('live')
   assert.ok(window.EKO_LAYOUTS.nav.modules.some(m => m.id === 'alarm-center'), 'the standalone Alarm Center stays in Live')

@@ -499,3 +499,75 @@
 .dashboard-native-container .dcTgSupBox > .dcTgAll{ margin:0; text-align:start }
 .dashboard-native-container .dcTgLadder{ align-self:flex-start }
 .dashboard-native-container .dcTg button:disabled{ opacity:.5; cursor:default }
+
+/* Alarm Center: the investigation of a rack alarm */
+.dashboard-native-container #modpanel:has(.dcInv) .modtitle{ white-space:normal; line-height:1.3 }
+.dashboard-native-container .dcInvW{ display:flex; flex-direction:column; align-items:flex-start; gap:3px; flex-basis:100% }
+/* the panel scrolls above its footer, which stays in view */
+.dashboard-native-container #modpanel:has(.dcInv) #modcontent{ overflow:hidden }
+.dashboard-native-container .dcInv{ flex:1 1 0; min-block-size:0; display:flex; flex-direction:column; font-size:var(--txSubSz) }
+.dashboard-native-container .dcInvScroll{ flex:1 1 0; min-block-size:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-block-end:10px; scrollbar-width:thin }
+.dashboard-native-container .dcInvScroll > *{ flex:none }
+.dashboard-native-container .dcInv p{ margin:0 }
+.dashboard-native-container .dcInvId{ display:flex; flex-wrap:wrap; align-items:center; gap:7px }
+.dashboard-native-container .dcInvLine{ color:var(--t2) }
+.dashboard-native-container .dcInvTiles{ display:grid; grid-template-columns:repeat(auto-fit, minmax(86px, 1fr)); gap:7px }
+.dashboard-native-container .dcInvTile{ display:flex; flex-direction:column; gap:2px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s2) }
+.dashboard-native-container .dcInvTile b{ font-size:18px }
+.dashboard-native-container .dcInvRec{ display:grid; grid-template-columns:repeat(5, minmax(min-content, 1fr)); margin:0; padding:0; list-style:none; text-align:center }
+.dashboard-native-container .dcInvRec li{ position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding-inline:2px; font-size:11px }
+/* the line between two stages is drawn in two halves, so stages of different widths stay joined */
+.dashboard-native-container .dcInvRec li::before, .dashboard-native-container .dcInvRec li::after{ content:''; position:absolute; inset-block-start:14px; inline-size:calc(50% - 16px); border-block-start:2px solid var(--bd1) }
+.dashboard-native-container .dcInvRec li::before{ inset-inline-start:0 }
+.dashboard-native-container .dcInvRec li::after{ inset-inline-end:0 }
+.dashboard-native-container .dcInvRec li:first-child::before, .dashboard-native-container .dcInvRec li:last-child::after{ display:none }
+.dashboard-native-container .dcInvRec li[data-s="ok"]::before, .dashboard-native-container .dcInvRec li[data-s="now"]::before,
+.dashboard-native-container .dcInvRec li:has(+ li[data-s="ok"])::after, .dashboard-native-container .dcInvRec li:has(+ li[data-s="now"])::after{ border-color:var(--acc) }
+.dashboard-native-container .dcInvDot{ display:flex; align-items:center; justify-content:center; inline-size:28px; block-size:28px; border:1px solid var(--bd2); border-radius:50%; color:var(--t3) }
+.dashboard-native-container .dcInvDot svg{ fill:none; stroke:currentColor; stroke-width:1.3 }
+.dashboard-native-container .dcInvRec li[data-s="ok"] .dcInvDot{ background:var(--ok, #2e9e5b); border-color:var(--ok, #2e9e5b); color:#fff }
+.dashboard-native-container .dcInvRec li[data-s="now"] .dcInvDot{ border:2px solid var(--acc); color:var(--acc) }
+.dashboard-native-container .dcInvSec{ container-type:inline-size; display:flex; flex-direction:column; gap:6px; padding-block-start:9px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .dcInvSec h4{ display:flex; justify-content:space-between; gap:8px; margin:0; font-size:11px; font-weight:600; text-transform:uppercase; color:var(--t2) }
+.dashboard-native-container .dcInvSec h4 .dcTgDim{ font-weight:400; text-transform:none }
+.dashboard-native-container .dcInvChain{ display:flex; align-items:stretch; gap:4px; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcInvLink{ flex:1 1 0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-inline-size:76px; padding:6px 7px; border:1px solid var(--bd1); border-radius:7px; font-size:11px }
+.dashboard-native-container .dcInvLink[data-me]{ border-color:var(--acc); border-width:2px }
+.dashboard-native-container .dcInvArrow{ align-self:center; color:var(--t3) }
+.dashboard-native-container .dcInvArrow::before{ content:'\2192' }
+[dir="rtl"] .dcInvChain .dcInvArrow{ transform:scaleX(-1) }
+/* a narrow panel reads the chain downwards */
+@container (max-width:520px){
+  .dashboard-native-container .dcInvChain{ flex-direction:column; gap:1px }
+  .dashboard-native-container .dcInvLink{ flex:none; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px }
+  .dashboard-native-container .dcInvChain .dcInvArrow{ transform:rotate(90deg); line-height:1 }
+}
+.dashboard-native-container .dcInvPlot{ position:relative; block-size:104px; margin-block-end:2px }
+.dashboard-native-container .dcInvPlot svg{ position:absolute; inset:0; inline-size:100%; block-size:100%; overflow:visible }
+.dashboard-native-container .dcInvPlot polyline{ fill:none; stroke:var(--t1); stroke-width:1.4; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcInvPlot line{ stroke-width:1; stroke-dasharray:4 3; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcInvAlw{ stroke:#e5484d }
+.dashboard-native-container .dcInvRecL{ stroke:#e8812a }
+.dashboard-native-container .dcInvLim{ position:absolute; right:0; transform:translateY(-100%); font-size:10px }
+.dashboard-native-container .dcInvLimA{ color:#e5484d }
+.dashboard-native-container .dcInvLimR{ color:#e8812a }
+.dashboard-native-container .dcInvMark{ position:absolute; top:0; bottom:0; border-left:1px solid var(--bd2) }
+.dashboard-native-container .dcInvMark em{ position:absolute; bottom:0; left:3px; font-style:normal; font-size:10px; white-space:nowrap; color:var(--t3) }
+.dashboard-native-container .dcInvAxis{ display:flex; justify-content:space-between; font-size:10px; color:var(--t3) }
+.dashboard-native-container .dcInvSteps{ display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcInvStep[data-s="now"]{ border:1px solid var(--bd2); border-radius:8px; background:var(--s2) }
+.dashboard-native-container .dcInvSh{ display:flex; align-items:center; gap:9px; inline-size:100%; padding:7px 8px; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcInv .dcInvSh:disabled{ cursor:default; opacity:.6 }
+.dashboard-native-container .dcInvNo{ flex:none; display:flex; align-items:center; justify-content:center; inline-size:22px; block-size:22px; border:1px solid var(--bd2); border-radius:6px; font-size:11px; font-weight:600 }
+.dashboard-native-container .dcInvStep[data-s="now"] .dcInvNo{ background:var(--acc); border-color:var(--acc); color:#fff }
+.dashboard-native-container .dcInvStep[data-s="ok"] .dcInvNo{ background:var(--ok, #2e9e5b); border-color:var(--ok, #2e9e5b); color:#fff }
+.dashboard-native-container .dcInvName{ flex:1 1 auto; display:flex; flex-wrap:wrap; align-items:baseline; gap:8px }
+.dashboard-native-container .dcInvName i{ font-style:normal; color:var(--t3) }
+.dashboard-native-container .dcInv .dcInvRes{ padding-inline:39px 8px; color:var(--t3) }
+.dashboard-native-container .dcInvBody{ display:flex; flex-direction:column; gap:7px; margin-inline:39px 8px; padding-block-end:10px }
+.dashboard-native-container .dcInvDl{ display:grid; grid-template-columns:minmax(82px, max-content) minmax(0, 1fr); gap:6px 12px; margin:0 }
+.dashboard-native-container .dcInvDl dt{ color:var(--t3) }
+.dashboard-native-container .dcInvDl dd{ margin:0 }
+.dashboard-native-container .dcInvAsk{ display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:8px 10px; border:1px solid var(--acc); border-radius:8px }
+.dashboard-native-container .dcInvFoot{ flex:none; display:flex; gap:7px; align-items:center; padding-block-start:9px; border-block-start:1px solid var(--bd1) }
+.dashboard-native-container .dcInv button:disabled{ opacity:.5; cursor:default }

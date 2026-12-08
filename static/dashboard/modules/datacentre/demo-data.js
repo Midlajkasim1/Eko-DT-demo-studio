@@ -68,6 +68,19 @@ window.EKO_DC_DEMO = (function(){
     expected: [ { en: 'PDU output off', ar: 'مخرج وحدة توزيع الطاقة مفصول' }, { en: 'Racks on one feed (A only)', ar: 'الخزائن على تغذية واحدة (A فقط)' } ] } ];
 
   /* fresh records for one dashboard session: the dashboard changes them (acknowledge, shelve) */
+  /* a rack's top inlet over the last hour, one reading a minute, oldest first: steady, up to the limit by the time its
+     alarm was raised (two readings in a row above it), then on to the value it reads now */
+  function inletHistory(nowC, raisedAgo, limitC){
+    const base = limitC - 1;
+    return Array.from({ length: 61 }, (_, i) => {
+      const m = 60 - i, wobble = ((m * 7) % 5 - 2) * 0.1;
+      if(!m) return nowC;
+      if(m > raisedAgo + 6) return +(base + wobble).toFixed(1);
+      if(m > raisedAgo + 1) return +(base + (limitC - 0.1 - base) * (raisedAgo + 6 - m) / 5).toFixed(1);
+      if(m >= raisedAgo) return +(limitC + (m === raisedAgo ? 0.2 : 0.1)).toFixed(1);
+      return +(m > raisedAgo - 6 ? limitC + 0.2 + (nowC - limitC - 0.2) * (raisedAgo - m) / 6 : nowC + wobble / 2).toFixed(1);
+    });
+  }
   function records(now){
     const iso = min => new Date(now - min * 60000).toISOString();
     const inlet = {};
@@ -85,6 +98,7 @@ window.EKO_DC_DEMO = (function(){
         detailEn: r.detail && r.detail[0], detailAr: r.detail && r.detail[1], valueEn: value && value[0], valueAr: value && value[1]
       }, r.wo ? { wo: { id: r.wo[0], status: r.wo[1] } } : null,
         r.silentFor ? { silentSince: iso(r.ago + r.silentFor) } : null,
+        r.limit && inlet[r.asset] ? { inletLimitC: r.limit, inletHist: inletHistory(inlet[r.asset].inletC, r.ago, r.limit), histEnd: now } : null,
         r.causedBy ? { causedBy: r.causedBy } : null,
         r.shelvedFor ? { shelved: { from: now - r.ago * 60000, until: now + r.shelvedFor * 60000, reasonEn: r.why && r.why[0], reasonAr: r.why && r.why[1] } } : null);
     });
@@ -312,6 +326,9 @@ window.EKO_DC_DEMO = (function(){
     thermal,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
+    /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */
+    rackSensor: { pollS: 60, onDelayPolls: 2 },
+    priorities: { high: 'P2', critical: 'P1', first: 'P1', last: 'P5' },
     work,
     redundancy: [
       { id: 'chillers', assets: ['01', '02', '03', '04', '05', '06'].map(n => 'CH-DC-GF-' + n), spare: 1,

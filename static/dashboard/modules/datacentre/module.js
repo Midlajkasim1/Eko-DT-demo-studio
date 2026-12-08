@@ -232,6 +232,80 @@
     'dc.tg.openWo': 'Open {w}',
     'dc.tg.none': 'No active alarms',
     'dc.tg.noMatch': 'No alarm matches these filters',
+    'dc.inv.go': 'Investigate',
+    'dc.inv.goTip': 'Step by step from the worst rack after this trip',
+    'dc.inv.goSub': 'starts at the warmest: {a}',
+    'dc.inv.t': 'Investigation',
+    'dc.inv.after': 'Investigation · after the {a} trip, {t}',
+    'dc.inv.end': 'End investigation',
+    'dc.inv.back': 'Back',
+    'dc.inv.next': 'Next: {s}',
+    'dc.inv.line': 'row {r}, {hall}',
+    'dc.inv.raisedL': 'raised {t}',
+    'dc.inv.tileIn': 'top inlet, limit {l}',
+    'dc.inv.tileAct': 'active, raised {t}',
+    'dc.inv.tileGrp': 'alarms after the trip',
+    'dc.inv.tileGrp1': 'alarm after the trip',
+    'dc.inv.orient': 'Opened from the {a} trip: the warmest of its {n} alarms.',
+    'dc.inv.record': 'The alarm record',
+    'dc.inv.cRaised': 'Raised',
+    'dc.inv.cAck': 'Acknowledged in EKO',
+    'dc.inv.cWo': 'Work order',
+    'dc.inv.cNorm': 'Back to normal',
+    'dc.inv.cClosed': 'Closed',
+    'dc.inv.notYet': 'not yet',
+    'dc.inv.pcT': 'Possible chain',
+    'dc.inv.pcS': 'from the dependency map',
+    'dc.inv.pcRow': 'Row {r}',
+    'dc.inv.pcRacks': '{n} racks above {l} °C',
+    'dc.inv.pcRacks1': '1 rack above {l} °C',
+    'dc.inv.trT': 'Top inlet, last hour',
+    'dc.inv.trS': 'DCIM, every {p} s',
+    'dc.inv.trAria': 'Top inlet of {r} over the last hour, read every {p} s: {a} °C an hour ago, {b} °C now',
+    'dc.inv.trAlw': 'allowable {v}',
+    'dc.inv.trRec': 'recommended {v}',
+    'dc.inv.trTrip': 'trip {t}',
+    'dc.inv.trRaised': 'raised {t}',
+    'dc.inv.steps': 'Steps',
+    'dc.inv.n1': 'Alarm',
+    'dc.inv.n2': 'Locate',
+    'dc.inv.n3': 'Context',
+    'dc.inv.n4': 'Evidence',
+    'dc.inv.n5': 'Work order',
+    'dc.inv.n6': 'Track and close',
+    'dc.inv.lock5': 'Waits until the alarm is acknowledged in EKO',
+    'dc.inv.lock6': 'After the work order',
+    'dc.inv.acked': 'acknowledged in EKO {t}',
+    'dc.inv.r1': '{v} °C against {l} °C, top inlet',
+    'dc.inv.r2': 'Row {r}, {hall} · {n} racks in this row above {l} °C',
+    'dc.inv.r2one': 'Row {r}, {hall} · 1 rack in this row above {l} °C',
+    'dc.inv.val': 'Value',
+    'dc.inv.valIn': '{v} °C top inlet · recommended up to {hi} °C, allowable {a} °C',
+    'dc.inv.src': 'Source',
+    'dc.inv.srcRack': 'DCIM rack sensor, read every {s} s · raised after {n} readings in a row above the limit',
+    'dc.inv.srcStrip': 'DCIM · rack sensors and power strips',
+    'dc.inv.grp': 'Grouped under',
+    'dc.inv.grpTrip': '{a}, tripped {t}',
+    'dc.inv.grpRaised': '{a}, raised {t}',
+    'dc.inv.ackL': 'Acknowledged in EKO',
+    'dc.inv.ackNo': 'Not yet',
+    'dc.inv.ackBy': '{t}, by {who}',
+    'dc.inv.ackB': 'Acknowledge in EKO',
+    'dc.inv.ackQ': 'Acknowledge {a} in EKO? Press again',
+    'dc.inv.ackDest': 'Recorded in EKO only: who, role and when. Not passed to FIN, the BMS or the DCIM: write-back is off on this site, a site decision. Acknowledge at the source too if your procedure asks.',
+    'dc.inv.ackLine': 'Records who, role and when in EKO only. Nothing goes to FIN, the BMS or the DCIM: write-back to FIN is off on this site, a site decision. EKO writes nothing to the plant.',
+    'dc.inv.cancel': 'Cancel',
+    'dc.inv.shows': 'Shows',
+    'dc.inv.sh3d': '3D · rack',
+    'dc.inv.seen': 'The model shows {a}.',
+    'dc.inv.priI1': 'Inlet: the air entering the front of the rack, the air the equipment draws in.',
+    'dc.inv.priI2': 'Site rule: above {hi} °C is High ({ph}), above {a} °C is Critical ({pc}).',
+    'dc.inv.priI3': '{hi} °C is the upper end of the ASHRAE recommended range ({lo} to {hi} °C); {a} °C is the upper end of the ASHRAE class A1 allowable range.',
+    'dc.inv.priI4': 'Priority comes from the source system\'s priority ({p0} to {p1}), mapped to EKO severity by the site\'s priority map.',
+    'dc.inv.srcI1': 'The DCIM reads this rack\'s sensor every {s} s.',
+    'dc.inv.srcI2': 'On-delay: the alarm is raised only after {n} readings in a row above the limit, so a single spike does not raise it. A standard alarm design practice against chattering alarms.',
+    'dc.inv.srcI3': 'This alarm is about the rack. The {k} trip is a separate alarm from the {src}. EKO links them in the possible chain.',
+    'dc.inv.srcI3a': 'This alarm is about the rack.',
     'dc.tg.floodT': 'Alarm flood at {t}:',
     'dc.tg.floodNow': 'Alarm flood now, since {t}:',
     'dc.tg.floodN': '{n} new alarms in 10 min (flood line {f})',
@@ -712,6 +786,80 @@
     'dc.tg.openWo': 'فتح {w}',
     'dc.tg.none': 'لا توجد إنذارات نشطة',
     'dc.tg.noMatch': 'لا يوجد إنذار يطابق هذه التصفية',
+    'dc.inv.go': 'تحقيق',
+    'dc.inv.goTip': 'خطوة بخطوة من أسوأ خزانة بعد هذا الفصل',
+    'dc.inv.goSub': 'يبدأ بالأدفأ: {a}',
+    'dc.inv.t': 'تحقيق',
+    'dc.inv.after': 'تحقيق · بعد فصل {a}، {t}',
+    'dc.inv.end': 'إنهاء التحقيق',
+    'dc.inv.back': 'رجوع',
+    'dc.inv.next': 'التالي: {s}',
+    'dc.inv.line': 'الصف {r}، {hall}',
+    'dc.inv.raisedL': 'صدر {t}',
+    'dc.inv.tileIn': 'الدخول العلوي، الحد {l}',
+    'dc.inv.tileAct': 'نشط، صدر {t}',
+    'dc.inv.tileGrp': 'إنذارات بعد الفصل',
+    'dc.inv.tileGrp1': 'إنذار بعد الفصل',
+    'dc.inv.orient': 'فُتح من فصل {a}: الأدفأ بين إنذاراته الـ {n}.',
+    'dc.inv.record': 'سجل الإنذار',
+    'dc.inv.cRaised': 'صدر',
+    'dc.inv.cAck': 'الإقرار في EKO',
+    'dc.inv.cWo': 'أمر العمل',
+    'dc.inv.cNorm': 'عاد إلى الطبيعي',
+    'dc.inv.cClosed': 'أُغلق',
+    'dc.inv.notYet': 'ليس بعد',
+    'dc.inv.pcT': 'سلسلة محتملة',
+    'dc.inv.pcS': 'من خريطة الاعتماديات',
+    'dc.inv.pcRow': 'الصف {r}',
+    'dc.inv.pcRacks': '{n} خزانة فوق {l} °م',
+    'dc.inv.pcRacks1': 'خزانة واحدة فوق {l} °م',
+    'dc.inv.trT': 'الدخول العلوي، آخر ساعة',
+    'dc.inv.trS': 'DCIM، كل {p} ث',
+    'dc.inv.trAria': 'الدخول العلوي لـ {r} خلال آخر ساعة، يُقرأ كل {p} ث: {a} °م قبل ساعة، {b} °م الآن',
+    'dc.inv.trAlw': 'المسموح {v}',
+    'dc.inv.trRec': 'الموصى به {v}',
+    'dc.inv.trTrip': 'الفصل {t}',
+    'dc.inv.trRaised': 'الصدور {t}',
+    'dc.inv.steps': 'الخطوات',
+    'dc.inv.n1': 'الإنذار',
+    'dc.inv.n2': 'تحديد الموقع',
+    'dc.inv.n3': 'السياق',
+    'dc.inv.n4': 'الأدلة',
+    'dc.inv.n5': 'أمر العمل',
+    'dc.inv.n6': 'المتابعة والإغلاق',
+    'dc.inv.lock5': 'ينتظر الإقرار بالإنذار في EKO',
+    'dc.inv.lock6': 'بعد أمر العمل',
+    'dc.inv.acked': 'تم الإقرار في EKO {t}',
+    'dc.inv.r1': '{v} °م مقابل {l} °م، الدخول العلوي',
+    'dc.inv.r2': 'الصف {r}، {hall} · {n} خزانة في هذا الصف فوق {l} °م',
+    'dc.inv.r2one': 'الصف {r}، {hall} · خزانة واحدة في هذا الصف فوق {l} °م',
+    'dc.inv.val': 'القيمة',
+    'dc.inv.valIn': '{v} °م الدخول العلوي · الموصى به حتى {hi} °م، والمسموح {a} °م',
+    'dc.inv.src': 'المصدر',
+    'dc.inv.srcRack': 'مستشعر خزانة DCIM، يُقرأ كل {s} ث · يصدر بعد {n} قراءات متتالية فوق الحد',
+    'dc.inv.srcStrip': 'DCIM · مستشعرات الخزائن وأشرطة الطاقة',
+    'dc.inv.grp': 'مجمع تحت',
+    'dc.inv.grpTrip': '{a}، فُصل {t}',
+    'dc.inv.grpRaised': '{a}، صدر {t}',
+    'dc.inv.ackL': 'الإقرار في EKO',
+    'dc.inv.ackNo': 'ليس بعد',
+    'dc.inv.ackBy': '{t}، بواسطة {who}',
+    'dc.inv.ackB': 'إقرار في EKO',
+    'dc.inv.ackQ': 'تسجيل الإقرار بـ {a} في EKO؟ اضغط مرة أخرى',
+    'dc.inv.ackDest': 'يُسجل في EKO وحده: من ودوره ومتى. لا يُمرر إلى FIN أو BMS أو DCIM: الكتابة الراجعة متوقفة في هذا الموقع، وهي قرار للموقع. أقر عند المصدر أيضًا إذا طلب إجراؤك ذلك.',
+    'dc.inv.ackLine': 'يسجل في EKO وحده من ودوره ومتى. لا يُرسل شيء إلى FIN أو BMS أو DCIM: الكتابة الراجعة إلى FIN متوقفة في هذا الموقع، وهي قرار للموقع. لا يكتب EKO شيئًا إلى المنشأة.',
+    'dc.inv.cancel': 'إلغاء',
+    'dc.inv.shows': 'يعرض',
+    'dc.inv.sh3d': 'ثلاثي الأبعاد · الخزانة',
+    'dc.inv.seen': 'يعرض النموذج {a}.',
+    'dc.inv.priI1': 'الدخول: الهواء الداخل إلى مقدمة الخزانة، وهو الهواء الذي تسحبه المعدات.',
+    'dc.inv.priI2': 'قاعدة الموقع: فوق {hi} °م عالية ({ph})، وفوق {a} °م حرجة ({pc}).',
+    'dc.inv.priI3': '{hi} °م هو الحد الأعلى لنطاق ASHRAE الموصى به ({lo} إلى {hi} °م)؛ و{a} °م هو الحد الأعلى لنطاق ASHRAE المسموح للفئة A1.',
+    'dc.inv.priI4': 'تأتي الأولوية من أولوية النظام المصدر ({p0} إلى {p1})، وتُحوَّل إلى خطورة EKO بخريطة الأولويات في الموقع.',
+    'dc.inv.srcI1': 'يقرأ نظام DCIM مستشعر هذه الخزانة كل {s} ث.',
+    'dc.inv.srcI2': 'تأخير التشغيل: لا يصدر الإنذار إلا بعد {n} قراءات متتالية فوق الحد، فلا تُصدره قراءة مفاجئة واحدة. وهي ممارسة معتادة في تصميم الإنذارات لمنع الإنذارات المتذبذبة.',
+    'dc.inv.srcI3': 'هذا الإنذار يخص الخزانة. فصل {k} إنذار منفصل من {src}. يربط EKO بينهما في السلسلة المحتملة.',
+    'dc.inv.srcI3a': 'هذا الإنذار يخص الخزانة.',
     'dc.tg.floodT': 'تدفق إنذارات عند {t}:',
     'dc.tg.floodNow': 'تدفق إنذارات الآن، منذ {t}:',
     'dc.tg.floodN': '{n} إنذارًا جديدًا خلال 10 د (خط التدفق {f})',
@@ -1041,6 +1189,34 @@
       E.set({ dcAlSel: again ? null : a.id, paint: !again && linked ? a.asset : null, mkFrom: !again && linked ? { for: a.asset, view } : null, dcAlMenu: null });
       if(again){ if(E.back) E.back.fly(view); }
       else if(linked && E.engine && E.engine.flyTo) E.engine.flyTo(a.asset); },
+    /* the investigation of one rack alarm, docked where the list is: the list stays as it was under it */
+    dcInvGo: el => { const E = window.EKO, a = (E.data.alarms || []).find(x => x.id === el.dataset.v);
+      if(!a || !rackOf(E, a.asset)) return;
+      const mc = document.querySelector('#modcontent');
+      invListAt = mc ? mc.scrollTop : 0;
+      invMark(E, a, { dcInv: a.id, dcInvStep: 1, dcInvArm: false, dcAlSel: null, dcAlMenu: null, assetSel: null });
+      setTimeout(() => { const m = document.querySelector('.dcInvScroll'); if(m) m.scrollTop = 0; }, 60); },
+    dcInvEnd: () => { const E = window.EKO, from = E.state.mkFrom, view = from && from.for === E.state.paint ? from.view : null;
+      E.set({ dcInv: null, dcInvStep: null, dcInvArm: false, paint: null, mkFrom: null });
+      if(view && E.back) E.back.fly(view);
+      setTimeout(() => { const m = document.querySelector('#modcontent'); if(m) m.scrollTop = invListAt; }, 60); },
+    /* steps 1 and 2 so far; Next ticks the step it leaves */
+    dcInvStep: el => invGo(window.EKO, +el.dataset.v),
+    dcInvNext: () => { const E = window.EKO, id = E.state.dcInv, n = E.state.dcInvStep || 1;
+      const done = Object.assign({}, E.state.dcInvDone);
+      done[id] = Object.assign({}, done[id], { [n]: true });
+      E.state.dcInvDone = done;
+      invGo(E, n + 1); },
+    dcInvBack: () => invGo(window.EKO, (window.EKO.state.dcInvStep || 1) - 1),
+    dcInvShow: () => { const E = window.EKO, a = invAlarm(E); if(a) invMark(E, a, {}); },
+    /* acknowledging takes two presses, as the record cannot be taken back */
+    dcInvAck: () => { const E = window.EKO, a = invAlarm(E);
+      if(!a) return;
+      if(!E.state.dcInvArm){ E.set({ dcInvArm: a.id }); setTimeout(() => { if(window.EKO === E && E.state.dcInvArm === a.id) E.set({ dcInvArm: false }); }, 8000); return; }
+      E.state.dcInvArm = false;
+      E.acknowledge(a.id);
+      E.set({}); },
+    dcInvDisarm: () => window.EKO.set({ dcInvArm: false }),
     /* a footer link goes to its card below the list */
     dcAlFoot: el => { const E = window.EKO, v = el.dataset.v;
       E.set(v === 'supp' ? { dcAlSup: true } : {});
@@ -2257,7 +2433,163 @@
     return `<div class="dcTgFoot">${foot}</div>${tgShelfCard(E, shelf, w)}${tgClearedCard(E, c)}`;
   }
 
+  /* ----------------------------------------------------------- investigation */
+  /* the rack alarm an alarm can be investigated through: itself on a rack, else the warmest rack alarm raised after it */
+  function invTarget(E, a){
+    if(!E.data.dataCentre || a.shelved) return null;
+    if(rackOf(E, a.asset)) return a;
+    return active(E).filter(k => k.causedBy === a.asset && rackOf(E, k.asset))
+      .sort((p, q) => rackOf(E, q.asset).rack.inletC - rackOf(E, p.asset).rack.inletC)[0] || null;
+  }
+  const invBtn = (E, a, cls) => `<button type="button" class="${cls} btnSm" data-act="dcInvGo" data-v="${esc(a.id)}" title="${esc(E.t('dc.inv.goTip'))}">${esc(E.t('dc.inv.go'))}</button>`;
+  /* the alarm being investigated, while it is still there */
+  function invAlarm(E){
+    const a = E.state.dcInv && E.data.dataCentre ? active(E).find(x => x.id === E.state.dcInv) : null;
+    return a && rackOf(E, a.asset) ? a : null;
+  }
+  let invListAt = 0;
+  /* colour the rack on the model and move to it, where it is linked; paint is set only then */
+  function invMark(E, a, patch){
+    const linked = !!(window.EKO_BFOCUS && window.EKO_BFOCUS.locatable(E, a.asset));
+    const prev = E.state.mkFrom;
+    const view = prev && prev.for === E.state.paint ? prev.view : (linked && E.back ? E.back.save() : null);
+    E.set(Object.assign({ paint: linked ? a.asset : null, mkFrom: linked ? { for: a.asset, view } : null }, patch));
+    if(linked && E.engine && E.engine.flyTo) E.engine.flyTo(a.asset);
+  }
+  function invGo(E, n){
+    const a = invAlarm(E);
+    if(!a || n < 1 || n > 2) return;
+    if(n === 2) invMark(E, a, { dcInvStep: n, dcInvArm: false });
+    else E.set({ dcInvStep: n, dcInvArm: false });
+    setTimeout(() => { const at = document.querySelector('.dcInvStep[aria-current]'); if(at) at.scrollIntoView({ block: 'nearest' }); }, 60);
+  }
+  const invRoot = (E, a) => a.causedBy ? active(E).find(x => x.asset === a.causedBy && !x.causedBy) || null : null;
+  const invRow = (E, a) => {
+    const at = rackOf(E, a.asset), dc = E.data.dataCentre;
+    const row = dc.thermal.halls.find(h => h.hall === at.hall).rows.find(r => r.id === at.row);
+    return { r: iso(E, at.row), hall: hallName(E, at.hall), over: row.racks.filter(k => !k.stale && k.inletC > dc.band.recommendedC[1]).length };
+  };
+  const degC = (E, v) => num(v, 1) + NBSP + unitWord(E, '°C');
+  const invNow = (E, a) => rackOf(E, a.asset).rack.inletC;
+  const invPri = (E, a) => a.priorityNo ? t(E, 'dc.tg.pri', { p: a.priorityNo, w: E.t('dc.tg.' + TG_SEV[tgSev(a)]) }) : E.t('dc.tg.' + TG_SEV[tgSev(a)]);
+  function invPriInfo(E, a){
+    const dc = E.data.dataCentre, [lo, hi] = dc.band.recommendedC, alw = dc.band.allowableC, p = dc.priorities;
+    const rule = a.inletHist ? [E.t('dc.inv.priI1'), t(E, 'dc.inv.priI2', { hi, a: alw, ph: p.high, pc: p.critical }), t(E, 'dc.inv.priI3', { lo, hi, a: alw })] : [];
+    return info(E, rule.concat(t(E, 'dc.inv.priI4', { p0: p.first, p1: p.last })), 'dc-inv-pri');
+  }
+  /* what the alarm reads, for an alarm that is not about the inlet */
+  const invOther = (E, a) => a.kind === 'stale' ? t(E, 'dc.tg.nodata', { t: tgTime(E, Date.parse(a.silentSince) || raisedMs(a)) }) : iso(E, word(E, a, 'value') || '');
+  function invHead(E, a, root){
+    const where = invRow(E, a), title = word(E, a, 'title') || word(E, a, 'plain');
+    const state = a.ack ? t(E, 'dc.tg.activeAck', { d: tgDur(E, raisedMs(a)), t: tgAckAt(E, a.ack) }) : t(E, 'dc.tg.active', { d: tgDur(E, raisedMs(a)) });
+    const tile = (big, unit, caption) => `<div class="dcInvTile"><span><b>${esc(big)}</b>${unit ? ' ' + esc(unit) : ''}</span><span class="dcTgDim">${esc(caption)}</span></div>`;
+    const hi = E.data.dataCentre.band.recommendedC[1], kids = root ? active(E).filter(k => k.causedBy === root.asset) : [];
+    const mins = Math.max(0, Math.floor((E.nowMs() - raisedMs(a)) / 60000));
+    const tiles = (a.inletHist ? tile(num(invNow(E, a), 1), unitWord(E, '°C'), t(E, 'dc.inv.tileIn', { l: hi })) : tile(invOther(E, a), '', title))
+      + (mins < 60 ? tile(String(mins), t(E, 'dc.tg.min', { m: '' }).trim(), t(E, 'dc.inv.tileAct', { t: tgTime(E, raisedMs(a)) }))
+        : tile(tgDur(E, raisedMs(a)), '', t(E, 'dc.inv.tileAct', { t: tgTime(E, raisedMs(a)) })))
+      + (kids.length ? tile(String(kids.length), '', E.t(kids.length === 1 ? 'dc.inv.tileGrp1' : 'dc.inv.tileGrp')) : '');
+    const orient = root && invTarget(E, root) === a ? `<p class="dcTgDim">${esc(t(E, 'dc.inv.orient', { a: iso(E, root.asset), n: kids.length }))}</p>` : '';
+    return `<div class="dcInvId">${priIc(E, tgSev(a))}<b class="dcMono" dir="ltr">${esc(a.asset)}</b><span class="dcTgChip">${esc(invPri(E, a))}</span>${invPriInfo(E, a)}${a.source ? `<span class="dcTgSrc">${esc(a.source)}</span>` : ''}<span class="dcTgChip">${esc(state)}</span></div>
+      <p class="dcInvLine">${esc([title, t(E, 'dc.inv.line', where), t(E, 'dc.inv.raisedL', { t: tgTime(E, raisedMs(a)) })].join(' · '))}</p>
+      <div class="dcInvTiles">${tiles}</div>${orient}`;
+  }
+  /* raised to closed; a stage is done when the record says so, and the first one not done is next */
+  const INV_ICON = {
+    cRaised: 'M5 11V7a3 3 0 016 0v4l1 1H4zM7 14h2', cAck: 'M8 8a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM3.5 14c.5-2.700 2.300-4 4.500-4s4 1.300 4.500 4',
+    cWo: 'M10.500 2.500a3 3 0 00-2.800 4L3 11.200 4.800 13l4.700-4.700a3 3 0 004-2.800l-2 1-1.500-1.500z', cNorm: 'M6.500 9V4a1.500 1.500 0 013 0v5a2.500 2.500 0 11-3 0z',
+    cClosed: 'M4 7.500h8V13H4zM5.800 7.500V5.500a2.200 2.200 0 014.400 0v2'
+  };
+  function invRecord(E, a){
+    const stages = [['cRaised', true, tgTime(E, raisedMs(a))], ['cAck', !!a.ack, a.ack ? tgAckAt(E, a.ack) : E.t('dc.inv.notYet')], ['cWo', false, ''], ['cNorm', false, ''], ['cClosed', false, '']];
+    const next = stages.findIndex(s => !s[1]);
+    return `<ol class="dcInvRec" aria-label="${esc(E.t('dc.inv.record'))}">${stages.map(([k, done, sub], i) => `<li data-s="${done ? 'ok' : i === next ? 'now' : 'todo'}"${i === next ? ' aria-current="step"' : ''}>
+      <span class="dcInvDot" aria-hidden="true">${done ? '✓' : `<svg viewBox="0 0 16 16" width="15" height="15"><path d="${INV_ICON[k]}"/></svg>`}</span>
+      <b>${esc(E.t('dc.inv.' + k))}</b>${sub ? `<span class="dcTgDim">${esc(sub)}</span>` : ''}</li>`).join('')}</ol>`;
+  }
+  /* the cooling items of the same trip that carry an alarm, then the row, then this rack. The links are the site's assumed dependency map */
+  function invChain(E, a, root){
+    if(!root || root.fam !== 'cool') return '';
+    const rank = x => x === root ? 0 : /^SA-/.test(x.asset) ? 2 : 1;
+    const up = [root].concat(active(E).filter(k => k.causedBy === root.asset && k.fam === 'cool')).sort((p, q) => rank(p) - rank(q));
+    const where = invRow(E, a), hi = E.data.dataCentre.band.recommendedC[1];
+    const item = (name, parts, me) => `<li class="dcInvLink"${me ? ' data-me="1"' : ''}><b class="dcMono">${esc(name)}</b>${parts.join('')}</li>`;
+    const line = v => v ? `<span>${esc(v)}</span>` : '', time = x => `<span class="dcTgDim">${esc(tgTime(E, raisedMs(x)))}</span>`;
+    const items = up.map(x => item(x.asset, [x.kind === 'tripped' ? `<span class="dcTgChip" data-sev="critical">${esc(E.t('dc.tg.tripped'))}</span>` : line(iso(E, word(E, x, 'value') || '')), time(x)]))
+      .concat(item(t(E, 'dc.inv.pcRow', where), [line(t(E, where.over === 1 ? 'dc.inv.pcRacks1' : 'dc.inv.pcRacks', { n: where.over, l: hi }))]))
+      .concat(item(a.asset, [line(a.inletHist ? degC(E, invNow(E, a)) : invOther(E, a)), time(a)], true));
+    return `<section class="dcInvSec"><h4><span>${esc(E.t('dc.inv.pcT'))}</span><span class="dcTgDim">${esc(E.t('dc.inv.pcS'))}</span></h4><ol class="dcInvChain">${items.join('<li class="dcInvArrow" aria-hidden="true"></li>')}</ol></section>`;
+  }
+  /* the top inlet over the last hour, with both limits and when the trip and this alarm happened. Time runs left to right in both languages */
+  function invTrend(E, a, root){
+    const v = a.inletHist;
+    if(!v) return '';
+    const dc = E.data.dataCentre, rec = dc.band.recommendedC[1], alw = dc.band.allowableC, poll = dc.rackSensor.pollS;
+    const end = a.histEnd, from = end - (v.length - 1) * 60000;
+    const lo = Math.floor(Math.min(...v, rec - 4) - 0.5), top = Math.ceil(Math.max(...v, alw) + 0.8);
+    const y = c => +((1 - (c - lo) / (top - lo)) * 100).toFixed(2), x = ms => +((ms - from) / (end - from) * 100).toFixed(2);
+    const mark = (ms, key) => ms >= from && ms <= end ? `<span class="dcInvMark" style="left:${x(ms)}%"><em>${esc(t(E, key, { t: tgTime(E, ms) }))}</em></span>` : '';
+    const limit = (c, key, cls) => `<span class="dcInvLim ${cls}" style="top:${y(c)}%">${esc(t(E, key, { v: c }))}</span>`;
+    return `<section class="dcInvSec"><h4><span>${esc(E.t('dc.inv.trT'))}</span><span class="dcTgDim">${esc(t(E, 'dc.inv.trS', { p: poll }))}</span></h4>
+      <div class="dcInvPlot" dir="ltr" role="img" aria-label="${esc(t(E, 'dc.inv.trAria', { r: a.asset, p: poll, a: num(v[0], 1), b: num(v[v.length - 1], 1) }))}">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line class="dcInvAlw" x1="0" x2="100" y1="${y(alw)}" y2="${y(alw)}"/><line class="dcInvRecL" x1="0" x2="100" y1="${y(rec)}" y2="${y(rec)}"/>
+          <polyline points="${v.map((c, i) => (i / (v.length - 1) * 100).toFixed(2) + ',' + y(c)).join(' ')}"/></svg>
+        ${limit(alw, 'dc.inv.trAlw', 'dcInvLimA')}${limit(rec, 'dc.inv.trRec', 'dcInvLimR')}${root ? mark(raisedMs(root), 'dc.inv.trTrip') : ''}${mark(raisedMs(a), 'dc.inv.trRaised')}</div>
+      <div class="dcInvAxis" dir="ltr"><span>${esc(hhmm(from))}</span><span>${esc(hhmm(end))}</span></div></section>`;
+  }
+  const invDone = (E, a, n) => !!(((E.state.dcInvDone || {})[a.id] || {})[n]) || (n === 1 && !!a.ack);
+  function invResult(E, a, n){
+    const hi = E.data.dataCentre.band.recommendedC[1];
+    if(n === 1) return [a.inletHist ? t(E, 'dc.inv.r1', { v: num(invNow(E, a), 1), l: hi }) : invOther(E, a), a.priorityNo ? 'P' + a.priorityNo : '', a.source, t(E, 'dc.inv.raisedL', { t: tgTime(E, raisedMs(a)) })].filter(Boolean).join(' · ');
+    const where = invRow(E, a);
+    return t(E, where.over === 1 ? 'dc.inv.r2one' : 'dc.inv.r2', { r: where.r, hall: where.hall, n: where.over, l: hi });
+  }
+  function invAlarmStep(E, a, root){
+    const dc = E.data.dataCentre, sensor = dc.rackSensor;
+    const value = a.inletHist ? t(E, 'dc.inv.valIn', { v: num(invNow(E, a), 1), hi: dc.band.recommendedC[1], a: dc.band.allowableC }) : invOther(E, a);
+    const bySensor = a.inletHist || a.kind === 'stale';
+    const why = [t(E, 'dc.inv.srcI1', { s: sensor.pollS }), a.inletHist ? t(E, 'dc.inv.srcI2', { n: sensor.onDelayPolls }) : '',
+      root ? t(E, 'dc.inv.srcI3', { k: word(E, root, 'unit') || typeOf(E, root.asset), src: root.source }) : E.t('dc.inv.srcI3a')];
+    const rows = [['val', esc(value) + invPriInfo(E, a)],
+      ['src', esc(bySensor ? t(E, 'dc.inv.srcRack', { s: sensor.pollS, n: sensor.onDelayPolls }) : E.t('dc.inv.srcStrip')) + info(E, why, 'dc-inv-src')],
+      root ? ['grp', esc(t(E, root.kind === 'tripped' ? 'dc.inv.grpTrip' : 'dc.inv.grpRaised', { a: iso(E, root.asset), t: tgTime(E, raisedMs(root)) }))] : null,
+      ['ackL', esc(!a.ack ? E.t('dc.inv.ackNo') : a.ack.who ? t(E, 'dc.inv.ackBy', { t: tgAckAt(E, a.ack), who: a.ack.who }) : tgAckAt(E, a.ack))]];
+    const armed = E.state.dcInvArm === a.id;
+    const ack = canAck(E, a) ? `<div class="dcTgActs"><button type="button" class="btnG btnSm" data-act="dcInvAck" aria-pressed="${armed}">${esc(E.t('dc.inv.ackB'))}</button>${info(E, [E.t('dc.inv.ackLine')], 'dc-inv-ack')}</div>`
+      + (armed ? `<div class="dcInvAsk" role="alert"><b>${esc(t(E, 'dc.inv.ackQ', { a: iso(E, a.asset) }))}</b><span>${esc(E.t('dc.inv.ackDest'))}</span><button type="button" class="btnG btnSm" data-act="dcInvDisarm">${esc(E.t('dc.inv.cancel'))}</button></div>` : '') : '';
+    return `<dl class="dcInvDl">${rows.filter(Boolean).map(([k, html]) => `<dt>${esc(E.t('dc.inv.' + k))}</dt><dd>${html}</dd>`).join('')}</dl>${ack}`;
+  }
+  function invLocateStep(E, a){
+    return `<p>${esc(invResult(E, a, 2))}</p><p class="dcTgDim">${esc(inModel(a.asset) ? t(E, 'dc.inv.seen', { a: iso(E, a.asset) }) : t(E, 'dc.tg.selNone', { a: iso(E, a.asset) }))}</p>
+      <div class="dcTgActs">${inModel(a.asset) ? `<button type="button" class="btnG btnSm" data-act="dcInvShow">${esc(E.t('dc.tg.show'))}</button>` : showBtn(E, a.asset)}</div>`;
+  }
+  /* the six steps, one open. Steps 3 to 6 are listed, and not built yet */
+  function invSteps(E, a, root, n){
+    return [1, 2, 3, 4, 5, 6].map(k => {
+      const now = k === n, built = k <= 2, done = built && !now && invDone(E, a, k);
+      const lock = k === 5 && !a.ack ? 'dc.inv.lock5' : k === 6 ? 'dc.inv.lock6' : '';
+      const meta = k === 1 && a.ack ? t(E, 'dc.inv.acked', { t: tgAckAt(E, a.ack) }) : '';
+      const tag = !built ? E.t('dc.nd.later') : inModel(a.asset) ? E.t('dc.inv.shows') + ' ' + E.t('dc.inv.sh3d') : '';
+      return `<li class="dcInvStep" data-s="${now ? 'now' : done ? 'ok' : built ? 'todo' : 'off'}"${now ? ' aria-current="step"' : ''}>
+        <button type="button" class="dcInvSh" ${built ? `data-act="dcInvStep" data-v="${k}"` : 'disabled'}${now ? ' aria-expanded="true"' : ''}>
+          <span class="dcInvNo" aria-hidden="true">${done ? '✓' : k}</span><span class="dcInvName"><b>${esc(E.t('dc.inv.n' + k))}</b>${meta ? `<i>${esc(meta)}</i>` : ''}</span>${tag ? `<span class="dcTgDim">${esc(tag)}</span>` : ''}</button>
+        ${done ? `<p class="dcInvRes">${esc(invResult(E, a, k))}</p>` : ''}${lock ? `<p class="dcInvRes">${esc(E.t(lock))}</p>` : ''}
+        ${now ? `<div class="dcInvBody">${k === 1 ? invAlarmStep(E, a, root) : invLocateStep(E, a)}</div>` : ''}</li>`;
+    }).join('');
+  }
+  function invPanel(E, a){
+    const root = invRoot(E, a), n = E.state.dcInvStep === 2 ? 2 : 1;
+    const title = root ? t(E, 'dc.inv.after', { a: iso(E, root.asset), t: tgTime(E, raisedMs(root)) }) : E.t('dc.inv.t');
+    const close = `<button type="button" class="iconbtn icon26 dcInvX" data-act="dcInvEnd" aria-label="${esc(E.t('dc.inv.end'))}" title="${esc(E.t('dc.inv.end'))}">×</button>`;
+    const next = `<button type="button" class="btnP btnSm" ${n < 2 ? 'data-act="dcInvNext"' : `disabled title="${esc(E.t('dc.nd.later'))}"`}>${esc(t(E, 'dc.inv.next', { s: E.t('dc.inv.n' + (n + 1)) }))}</button>`;
+    const foot = `<footer class="dcInvFoot">${n > 1 ? `<button type="button" class="btnG btnSm" data-act="dcInvBack">${esc(E.t('dc.inv.back'))}</button>` : ''}<button type="button" class="btnG btnSm" data-act="dcInvEnd">${esc(E.t('dc.inv.end'))}</button><span class="dcGrow"></span>${next}</footer>`;
+    return C().modShell(E, title, '', close, `<div class="dcInv"><div class="dcInvScroll scrollY">${invHead(E, a, root)}${invRecord(E, a)}${invChain(E, a, root)}${invTrend(E, a, root)}
+      <section class="dcInvSec"><h4><span>${esc(E.t('dc.inv.steps'))}</span></h4><ol class="dcInvSteps">${invSteps(E, a, root, n)}</ol></section></div>${foot}</div>`);
+  }
+
   P.WIDGETS.dcTriageSummary = E => {
+    /* the filters fold away while an alarm is investigated */
+    if(invAlarm(E)) return '';
     const dc = E.data.dataCentre, s = E.state;
     const chips = (key, cur, list) => list.map(([v, label, sev]) =>
       `<button type="button" class="dcTgF" data-act="dcAlF" data-k="${key}" data-v="${esc(v)}" aria-pressed="${(cur || '') === v}">${sev ? `<span class="ekPriIc" data-sev="${sev}" data-ack="0" aria-hidden="true"></span>` : ''}${esc(label)}</button>`).join('');
@@ -2284,7 +2616,8 @@
     const wo = a.wo && a.wo.id ? `<button type="button" class="dcTgWo" data-act="openAsset" data-asset="${esc(a.asset)}" data-tab="alarms"><span class="dcMono">${esc(a.wo.id)}</span>${a.wo.status ? ' · ' + esc(E.t('dc.tg.wo.' + a.wo.status)) : ''}</button>` : '';
     const rk = menu && subOn('thermal') ? rackOf(E, a.asset) : null;
     const openRack = rk ? `<button type="button" class="btnG btnSm" data-act="dcOpenRack" data-hall="${esc(rk.hall)}" data-row="${esc(rk.row)}">${esc(E.t('dc.tr.openRack'))}</button>` : '';
-    const pop = !menu ? '' : `<div class="dcTgPop" role="menu">${showBtn(E, a.asset)}${tgBtn('openAsset', a, E.t('dc.tg.details'), ' data-tab="alarms"')}${openRack}${canAck(E, a) ? tgBtn('dcAlAck', a, E.t('dc.tg.ack')) : ''}${a.wo && a.wo.id ? tgBtn('openAsset', a, t(E, 'dc.tg.openWo', { w: a.wo.id }), ' data-tab="alarms"') : ''}</div>`;
+    const target = menu ? invTarget(E, a) : null;
+    const pop = !menu ? '' : `<div class="dcTgPop" role="menu">${target ? invBtn(E, target, 'btnG') : ''}${showBtn(E, a.asset)}${tgBtn('openAsset', a, E.t('dc.tg.details'), ' data-tab="alarms"')}${openRack}${canAck(E, a) ? tgBtn('dcAlAck', a, E.t('dc.tg.ack')) : ''}${a.wo && a.wo.id ? tgBtn('openAsset', a, t(E, 'dc.tg.openWo', { w: a.wo.id }), ' data-tab="alarms"') : ''}</div>`;
     return `<div class="dcTgRow${o.root ? ' dcTgRoot' : ''}${o.kid ? ' dcTgKid' : ''}" data-sev="${esc(tgSev(a))}" data-al="${esc(a.id)}" data-act="dcAlSel" data-v="${esc(a.id)}"${selected(E) === a ? ' data-sel="1"' : ''} role="listitem">
       <span class="ekPriIc" data-sev="${esc(tgSev(a))}" data-ack="${a.ack ? 1 : 0}" role="img" aria-label="${esc(E.t('dc.tg.' + TG_SEV[tgSev(a)]))}"></span>
       <span class="dcTgTime">${esc(tgTime(E, raisedMs(a)))}</span>
@@ -2316,7 +2649,9 @@
     const sentence = `<p class="dcTgSent">${esc(t(E, key, { n: g.kids.length, u: un, hall, type: word(E, root, 'unit') || typeOf(E, root.asset) }))}</p>
       ${g.kids.length > TG_FIRST ? `<p class="dcTgCount"><b>${g.kids.length}</b> ${toggle}${esc(E.t(open ? 'dc.tg.showFew' : 'dc.tg.showAll'))}</button></p>` : ''}`;
     const todo = g.kids.filter(a => canAck(E, a)), armed = E.state.dcAlArm === root.id;
-    const actions = `<div class="dcTgActs">${todo.length ? `<button type="button" class="btnG btnSm" data-act="dcAlAckGroup" data-v="${esc(root.id)}" aria-pressed="${armed}">${esc(t(E, armed ? 'dc.tg.ackConfirm' : 'dc.tg.ackN', { n: todo.length }))}</button>` : ''}${showBtn(E, root.asset)}</div>`;
+    const target = invTarget(E, root);
+    const inv = target ? `<span class="dcInvW">${invBtn(E, target, 'btnP')}${target === root ? '' : `<span class="dcTgDim">${esc(t(E, 'dc.inv.goSub', { a: iso(E, target.asset) }))}</span>`}</span>` : '';
+    const actions = `<div class="dcTgActs">${inv}${todo.length ? `<button type="button" class="btnG btnSm" data-act="dcAlAckGroup" data-v="${esc(root.id)}" aria-pressed="${armed}">${esc(t(E, armed ? 'dc.tg.ackConfirm' : 'dc.tg.ackN', { n: todo.length }))}</button>` : ''}${showBtn(E, root.asset)}</div>`;
     const shown = open || filtered ? kids : kids.slice(0, TG_FIRST), rest = kids.slice(TG_FIRST);
     const more = filtered || !rest.length ? '' : `${toggle.replace('dcTgAll', 'dcTgMore')}${esc(open ? t(E, 'dc.tg.hideOther', { n: rest.length }) : t(E, 'dc.tg.other', { n: rest.length, list: tgRest(E, rest) }))}</button>`;
     return `<div class="dcTgGroup" data-root="${esc(root.asset)}">${tgRow(E, root, { root: true, sentence, actions })}
@@ -2324,6 +2659,8 @@
   }
 
   P.WIDGETS.dcTriagePanel = E => {
+    const open = invAlarm(E);
+    if(open) return invPanel(E, open);
     const dc = E.data.dataCentre, head = info(E, [E.t('dc.tg.i')], 'dc-tg');
     if(!dc) return C().modShell(E, E.t('dc.nav.triage'), '', head, `<p class="dcNone">${esc(E.t('dc.none'))}</p>`);
     const live = active(E), n = sev => live.filter(a => tgSev(a) === sev).length;
