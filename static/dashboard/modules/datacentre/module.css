@@ -571,3 +571,14 @@
 .dashboard-native-container .dcInvAsk{ display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:8px 10px; border:1px solid var(--acc); border-radius:8px }
 .dashboard-native-container .dcInvFoot{ flex:none; display:flex; gap:7px; align-items:center; padding-block-start:9px; border-block-start:1px solid var(--bd1) }
 .dashboard-native-container .dcInv button:disabled{ opacity:.5; cursor:default }
+
+/* investigation, step 4: readings, finding, procedure and work orders */
+.dashboard-native-container .dcInvStep[data-s="now"] .dcInvBody{ margin-inline:8px }
+.dashboard-native-container .dcInvBox{ display:flex; flex-direction:column; gap:5px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px }
+.dashboard-native-container .dcInvBox h5{ margin:0; font-size:11px; font-weight:600; text-transform:uppercase; color:var(--t2) }
+.dashboard-native-container .dcInvBox[data-k="find"]{ border-inline-start:3px solid #e8812a }
+.dashboard-native-container .dcInvBox[data-k="find"][data-sev="critical"]{ border-inline-start-color:#e5484d }
+.dashboard-native-container .dcInvBox[data-k="find"][data-sev="medium"]{ border-inline-start-color:#e0a800 }
+.dashboard-native-container .dcInvWos{ display:flex; flex-direction:column; gap:9px; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcInvWos li{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px }
+.dashboard-native-container .dcInvFoot button{ padding-inline:9px }

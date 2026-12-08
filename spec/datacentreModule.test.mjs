@@ -465,7 +465,7 @@ test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain,
   assert.match(plain(two), /31\.1 °C against 27 °C, top inlet · P2 · DCIM · raised /)
   assert.match(plain(two), /Row E, Data Hall 2 East · 15 racks in this row above 27 °C RK-DC-H2-E15: not in the model/)
   assert.match(two, /data-act="dcInvBack"/)
-  assert.match(two, /disabled title="Not built yet">Next: Context/)
+  assert.match(two, /data-act="dcInvNext">Next: Context/)
 
   // a press goes in and out; acknowledging takes two presses
   const acked = []
@@ -486,7 +486,10 @@ test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain,
   assert.equal(window.EKO.state.dcInvStep, 2)
   assert.equal(window.EKO.state.dcInvDone[rack.id][1], true)
   press('dcInvNext')
-  assert.equal(window.EKO.state.dcInvStep, 2, 'step 3 is not built')
+  press('dcInvNext')
+  assert.equal(window.EKO.state.dcInvStep, 4)
+  press('dcInvNext')
+  assert.equal(window.EKO.state.dcInvStep, 4, 'step 5 is not built')
   press('dcInvEnd')
   assert.equal(window.EKO.state.dcInv, null)
   assert.equal(window.EKO.state.dcAlSev, 'high', 'the list is as it was')
@@ -496,6 +499,56 @@ test('Demo: Investigate opens the warmest rack of a trip, with its alarm, chain,
   const other = triageAt({ dcInv: strip.id }).panel
   assert.match(plain(other), /78 \/ 60 %/)
   assert.doesNotMatch(other, /Possible chain|Top inlet, last hour|Grouped under/)
+})
+
+test('Demo: investigation steps 3 and 4 give the path, the rack evidence and the acknowledgement the work order waits on', () => {
+  const { window, data, triageAt } = overview('demo')
+  window.EKO_TIP = { info: text => `<i title="${text}"></i>` }
+  const plain = html => html.replace(/<i title="[^"]*"><\/i>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const rack = data.alarms.find(a => a.asset === 'RK-DC-H2-E15'), strip = data.alarms.find(a => a.asset === 'RK-DC-H1-B10')
+
+  const three = triageAt({ dcInv: rack.id, dcInvStep: 3 }).panel
+  assert.match(plain(three), /After CH-DC-GF-03 tripped at [\d:]+ · possible chain from the dependency map/)
+  assert.match(plain(three), /Path: CH-DC-GF-03 → SA-H2E → Row E → RK-DC-H2-E15 The cooling drawing is not built yet\./)
+  assert.match(three, /disabled title="Not built yet">What happened/)
+  assert.match(three, /data-act="dcInvNext">Next: Evidence/)
+
+  const four = triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel
+  const text = plain(four)
+  assert.match(text, /Inlet, top · middle · bottom 31\.1 · 27\.8 · 23\.6 °C Outlet \(rear\) 44\.5 °C Strips A 4\.3 kW · B 4\.3 kW/)
+  assert.match(text, /Feed A: PDU-H2E-A online Feed B: PDU-H2E-B online/)
+  assert.match(text, /Top inlet 31\.1 °C, above the recommended 27 °C; middle 27\.8 °C; bottom 23\.6 °C; outlet 44\.5 °C\./)
+  assert.match(text, /by the warm sensor: U33 to U36 server, U37 to U39 blanking panel, U40 cable manager, U41 switch, U42 patch panel\./)
+  assert.match(text, /Load 8\.5 kW: feed A 4\.3 kW, feed B 4\.3 kW\. Warmest 1 of \d+ racks in row E\./)
+  assert.match(text, /Site procedure for this alarm [\s\S]*Check the rack's blanking panels/)
+  assert.match(text, /WO-4131 Corrective repair Closed repair 33 h 59 min PM-4024 Planned maintenance Closed PM-4023/)
+  assert.match(text, /Mean work order duration \(raised to closed\) for this asset, last 90 days: 33 h 59 min \(1 order\)/)
+  assert.match(four, /data-act="openAsset" data-asset="RK-DC-H2-E15"[^>]*>Rack details/)
+  // the work order waits on the acknowledgement, so that is the one primary button until it is done
+  assert.match(four, /class="btnP btnSm" data-act="dcInvAck" aria-pressed="false">Acknowledge in EKO/)
+  assert.doesNotMatch(four, /Next: Work order/)
+  assert.match(triageAt({ dcInv: rack.id, dcInvStep: 4, dcInvArm: rack.id }).panel, /class="dcInvAsk"[\s\S]*class="dcInvFoot"/)
+  rack.ack = true
+  assert.match(triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel, /disabled title="Not built yet">Next: Work order/)
+  const done = plain(triageAt({ dcInv: rack.id, dcInvStep: 4, dcInvDone: { [rack.id]: { 1: true, 2: true, 3: true } } }).panel)
+  assert.match(done, /After CH-DC-GF-03 tripped at /)
+
+  // the shared rack card reads the date text our records carry as a time
+  rack.ack = false
+  const alarmUi = { module: { exports: {} } }
+  vm.runInNewContext(fs.readFileSync(root + 'static/dashboard/js/ui/alarm-ui.js', 'utf8'), alarmUi)
+  const line = alarmUi.module.exports.stateLine(rack, { now: Date.parse(rack.raisedAt) + 27 * 60000, lang: 'en' })
+  assert.match(line, /^Active 27 min · not acknowledged in EKO/)
+
+  // a strip alarm: its own strips and procedure, and no trip behind it
+  const other = plain(triageAt({ dcInv: strip.id, dcInvStep: 4 }).panel)
+  assert.match(other, /Strips A 1\.6 kW · B 5\.8 kW/)
+  assert.match(other, /within the recommended 27 °C/)
+  assert.match(other, /Load 7\.4 kW/)
+  assert.match(other, /on the lighter strip/)
+  const none = plain(triageAt({ dcInv: strip.id, dcInvStep: 3 }).panel)
+  assert.match(none, /No upstream trip is recorded for this alarm/)
+  assert.doesNotMatch(none, /Path:/)
 })
 
 test('Live: nothing from the demo or another site is shown', () => {

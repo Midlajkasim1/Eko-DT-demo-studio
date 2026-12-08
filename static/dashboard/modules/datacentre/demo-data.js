@@ -228,6 +228,50 @@ window.EKO_DC_DEMO = (function(){
     'RK-DC-H2-E09': 27.5, 'RK-DC-H2-E10': 28.6, 'RK-DC-H2-E11': 29.3, 'RK-DC-H2-E12': 29.6, 'RK-DC-H2-E13': 28.9, 'RK-DC-H2-E14': 30.5,
     'RK-DC-H2-E15': 31.1, 'RK-DC-H2-E16': 30.7, 'RK-DC-H2-E17': 29.5, 'RK-DC-H2-E18': 30.9, 'RK-DC-H2-E19': 30.0, 'RK-DC-H2-E20': 29.4,
     'RK-DC-H2-E21': 28.9, 'RK-DC-H2-E22': 28.7, 'RK-DC-H2-E23': 27.3 };
+  /* the racks that carry an alarm: middle and bottom inlet and rear outlet, °C */
+  const READ = {
+    'RK-DC-H2-E09': [25.6, 23.1, 38.7],
+    'RK-DC-H2-E10': [26.0, 23.2, 41.3],
+    'RK-DC-H2-E11': [26.5, 23.4, 39.9],
+    'RK-DC-H2-E12': [26.7, 23.5, 41.0],
+    'RK-DC-H2-E13': [26.4, 23.4, 38.4],
+    'RK-DC-H2-E14': [27.2, 23.6, 40.2],
+    'RK-DC-H2-E15': [27.8, 23.6, 44.5],
+    'RK-DC-H2-E16': [27.5, 23.5, 41.2],
+    'RK-DC-H2-E17': [26.7, 23.5, 40.0],
+    'RK-DC-H2-E18': [27.6, 23.5, 41.2],
+    'RK-DC-H2-E19': [27.1, 23.5, 38.8],
+    'RK-DC-H2-E20': [26.6, 23.4, 38.3],
+    'RK-DC-H2-E21': [26.2, 23.4, 37.3],
+    'RK-DC-H2-E22': [26.2, 23.3, 40.6],
+    'RK-DC-H2-E23': [25.3, 23.1, 38.3],
+    'RK-DC-H1-B10': [19.9, 19.4, 28.4],
+    'RK-DC-H2-B12': [20.8, 20.3, 27.8] };
+  /* power strips A and B where they do not share the load evenly, kW */
+  const STRIPS = { 'RK-DC-H1-B10': [1.6, 5.8] };
+  /* the work orders each of them has had: number, c corrective or p planned, raised and closed in minutes before now */
+  const RACK_WOS = {
+    'RK-DC-H1-B10': 'PM-3414 p 160639 143186, PM-3413 p 419839 404192',
+    'RK-DC-H2-B12': 'PM-3819 p 103463 88536, WO-4055 c 246620 245065, PM-3818 p 362663 348153',
+    'RK-DC-H2-E09': 'WO-4142 c 167353 165412, PM-4011 p 240621 224017, WO-4240 c 352294 344551, PM-4010 p 499821 484562',
+    'RK-DC-H2-E10': 'PM-4013 p 265071 248344, PM-4012 p 524271 507144',
+    'RK-DC-H2-E11': 'WO-4049 c 110415 105613, PM-4015 p 278888 264338, WO-4117 c 389749 387664, WO-4159 c 529099 486759',
+    'RK-DC-H2-E12': 'PM-4017 p 158846 141535, PM-4016 p 418046 403115',
+    'RK-DC-H2-E13': 'PM-4019 p 154958 137712, PM-4018 p 414158 396647, WO-4102 c 415414 414525',
+    'RK-DC-H2-E14': 'PM-4021 p 268252 250069, PM-4020 p 527452 509862',
+    'RK-DC-H2-E15': 'WO-4131 c 20514 18475, PM-4024 p 44564 29632, PM-4023 p 303764 286168, WO-4217 c 305489 304374',
+    'RK-DC-H2-E16': 'PM-4026 p 245976 230739, WO-4276 c 493491 488124, PM-4025 p 505176 487274',
+    'RK-DC-H2-E17': 'PM-4028 p 262642 244098, PM-4027 p 521842 503877',
+    'RK-DC-H2-E18': 'PM-4030 p 252734 235068, PM-4029 p 511934 495866',
+    'RK-DC-H2-E19': 'PM-4033 p 56093 40182, PM-4032 p 315293 297213, PM-4031 p 574493 559898',
+    'RK-DC-H2-E20': 'PM-4035 p 86730 71977, WO-4193 c 299709 299557, PM-4034 p 345930 329284',
+    'RK-DC-H2-E21': 'PM-4037 p 233909 216942, PM-4036 p 493109 475490',
+    'RK-DC-H2-E22': 'PM-4039 p 225626 210000, PM-4038 p 484826 467039',
+    'RK-DC-H2-E23': 'PM-4041 p 97459 79567, WO-4161 c 104894 102971, PM-4040 p 356659 338911, WO-4091 c 462758 462532' };
+  /* what is in a rack by position: lowest unit, height, kind. One table, and the units a DCIM change has filled since */
+  const CONTENTS = [[1, 1, 'blank'], [2, 1, 'blank'], ...Array.from({ length: 16 }, (_, i) => [3 + i * 2, 2, 'server']),
+    ...[35, 36, 37, 38, 39].map(u => [u, 1, 'blank']), [40, 1, 'cable'], [41, 1, 'switch'], [42, 1, 'patch']];
+  const FITTED = { 'RK-DC-H2-E15': [[35, 2, 'server']] };
   const ROSE = ['RK-DC-H2-E14', 'RK-DC-H2-E15', 'RK-DC-H2-E16', 'RK-DC-H2-E18', 'RK-DC-H2-E19'];
   const STALE = ['RK-DC-H2-B12'];
   /* rack power (strip A plus strip B, kW): a fixed spread that adds up to the hall's IT load */
@@ -242,7 +286,9 @@ window.EKO_DC_DEMO = (function(){
           const id = h.prefix + row + String(i + 1).padStart(2, '0');
           const inletC = SET[id] != null ? SET[id] : +(h.lowC + ((i * 37 + r * 11) % 20) / 20 * h.spanC).toFixed(1);
           const kw = +(itKw * share(i, r) / total).toFixed(1);
-          return Object.assign({ id, inletC, kw }, ROSE.includes(id) ? { rose: true } : null, STALE.includes(id) ? { stale: true } : null);
+          const read = READ[id] && { midC: READ[id][0], botC: READ[id][1], outC: READ[id][2] };
+          const strips = STRIPS[id] && { strips: STRIPS[id], kw: +(STRIPS[id][0] + STRIPS[id][1]).toFixed(1) };
+          return Object.assign({ id, inletC, kw }, read, strips, ROSE.includes(id) ? { rose: true } : null, STALE.includes(id) ? { stale: true } : null);
         }) })) };
     })
   };
@@ -328,6 +374,15 @@ window.EKO_DC_DEMO = (function(){
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */
     rackSensor: { pollS: 60, onDelayPolls: 2 },
+    rackUnits: 42, rackContents: CONTENTS, rackFitted: FITTED, rackWorkOrders: RACK_WOS,
+    /* an order that is open now, named by what it is for */
+    openOrders: { 'RK-DC-H2-E16': [ { id: 'WO-7311', status: 'asgn', ago: 13, en: 'Row E airflow check after the chiller trip (blanking panels, floor grilles)', ar: 'فحص تدفق الهواء في الصف E بعد فصل المبرد (ألواح التغطية، شبكات الأرضية)' } ] },
+    /* the site's procedure for each kind of rack alarm (demo text) */
+    procedures: {
+      inlet: { en: "Check the rack's blanking panels and the floor grilles in front of it; if the alarm was raised after an upstream trip, follow that trip in the Alarm Center.", ar: 'افحص ألواح التغطية في الخزانة وشبكات الأرضية أمامها؛ وإذا صدر الإنذار بعد فصل في المنبع، فتابع ذلك الفصل في مركز الإنذارات.' },
+      strip: { en: 'Check the cords and power supplies of the servers on the lighter strip; book it with the next visit to the rack.', ar: 'افحص كابلات ومزودات طاقة الخوادم على الشريط الأخف؛ وأدرجه في الزيارة التالية للخزانة.' },
+      stale: { en: "Check the sensor's cable and its DCIM point; the middle and bottom sensors still read.", ar: 'افحص كابل المستشعر ونقطته في DCIM؛ ما زال المستشعران الأوسط والسفلي يقرآن.' }
+    },
     priorities: { high: 'P2', critical: 'P1', first: 'P1', last: 'P5' },
     work,
     redundancy: [

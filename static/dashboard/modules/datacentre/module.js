@@ -306,6 +306,48 @@
     'dc.inv.srcI2': 'On-delay: the alarm is raised only after {n} readings in a row above the limit, so a single spike does not raise it. A standard alarm design practice against chattering alarms.',
     'dc.inv.srcI3': 'This alarm is about the rack. The {k} trip is a separate alarm from the {src}. EKO links them in the possible chain.',
     'dc.inv.srcI3a': 'This alarm is about the rack.',
+    'dc.inv.r3': 'After {a} tripped at {t} · possible chain from the dependency map',
+    'dc.inv.r3none': 'No upstream trip is recorded for this alarm',
+    'dc.inv.path': 'Path: {p}',
+    'dc.inv.noDraw': 'The cooling drawing is not built yet.',
+    'dc.inv.what': 'What happened',
+    'dc.inv.r4': 'Top {t}, middle {m}, bottom {b} °C · outlet {o} °C · strips A {a}, B {bk} kW',
+    'dc.inv.evT': 'Readings at {t}',
+    'dc.inv.evSrc': 'rack record, DCIM',
+    'dc.inv.evIn': 'Inlet, top · middle · bottom',
+    'dc.inv.evOut': 'Outlet (rear)',
+    'dc.inv.evStr': 'Strips',
+    'dc.inv.evStrV': 'A {a} kW · B {b} kW',
+    'dc.inv.evFeeds': 'Feed A and B',
+    'dc.inv.feed': 'Feed {f}:',
+    'dc.inv.feedOn': 'online',
+    'dc.inv.feedWin': 'in its maintenance window',
+    'dc.inv.noTop': 'no data',
+    'dc.inv.find': 'Finding',
+    'dc.inv.fTop': 'Top inlet {t} °C, above the recommended {hi} °C; middle {m} °C; bottom {b} °C; outlet {o} °C.',
+    'dc.inv.fTopOk': 'Top inlet {t} °C, within the recommended {hi} °C; middle {m} °C; bottom {b} °C; outlet {o} °C.',
+    'dc.inv.fStale': 'Top inlet not reporting since {t}; middle {m} °C; bottom {b} °C; outlet {o} °C.',
+    'dc.inv.fSlots': 'Top of the rack, by the warm sensor: {s}.',
+    'dc.inv.fLoad': 'Load {k} kW: feed A {a} kW, feed B {b} kW.',
+    'dc.inv.fRank': 'Warmest {n} of {m} racks in row {r}.',
+    'dc.inv.u1': 'U{a}',
+    'dc.inv.uN': 'U{a} to U{b}',
+    'dc.inv.k.server': 'server',
+    'dc.inv.k.switch': 'switch',
+    'dc.inv.k.patch': 'patch panel',
+    'dc.inv.k.blank': 'blanking panel',
+    'dc.inv.k.cable': 'cable manager',
+    'dc.inv.proc': 'Site procedure for this alarm',
+    'dc.inv.procI': 'Configured in EKO per alarm type from the site\'s operating procedures (demo text)',
+    'dc.inv.woT': 'Work orders on this rack',
+    'dc.inv.woNone': 'No work orders on this rack',
+    'dc.inv.woC': 'Corrective repair',
+    'dc.inv.woP': 'Planned maintenance',
+    'dc.inv.woClosed': 'Closed',
+    'dc.inv.rep': 'repair {d}',
+    'dc.inv.mttr': 'Mean work order duration (raised to closed) for this asset, last 90 days: {m} ({n} orders)',
+    'dc.inv.mttr1': 'Mean work order duration (raised to closed) for this asset, last 90 days: {m} (1 order)',
+    'dc.inv.rack': 'Rack details',
     'dc.tg.floodT': 'Alarm flood at {t}:',
     'dc.tg.floodNow': 'Alarm flood now, since {t}:',
     'dc.tg.floodN': '{n} new alarms in 10 min (flood line {f})',
@@ -860,6 +902,48 @@
     'dc.inv.srcI2': 'تأخير التشغيل: لا يصدر الإنذار إلا بعد {n} قراءات متتالية فوق الحد، فلا تُصدره قراءة مفاجئة واحدة. وهي ممارسة معتادة في تصميم الإنذارات لمنع الإنذارات المتذبذبة.',
     'dc.inv.srcI3': 'هذا الإنذار يخص الخزانة. فصل {k} إنذار منفصل من {src}. يربط EKO بينهما في السلسلة المحتملة.',
     'dc.inv.srcI3a': 'هذا الإنذار يخص الخزانة.',
+    'dc.inv.r3': 'بعد فصل {a} عند {t} · سلسلة محتملة من خريطة الاعتماديات',
+    'dc.inv.r3none': 'لا فصل في المنبع مسجل لهذا الإنذار',
+    'dc.inv.path': 'المسار: {p}',
+    'dc.inv.noDraw': 'مخطط التبريد لم يُبنَ بعد.',
+    'dc.inv.what': 'ماذا حدث',
+    'dc.inv.r4': 'العلوي {t}، الأوسط {m}، السفلي {b} °م · الخروج {o} °م · الشريطان A {a}، B {bk} ك.و',
+    'dc.inv.evT': 'القراءات عند {t}',
+    'dc.inv.evSrc': 'سجل الخزانة، DCIM',
+    'dc.inv.evIn': 'الدخول، العلوي · الأوسط · السفلي',
+    'dc.inv.evOut': 'الخروج (الخلفي)',
+    'dc.inv.evStr': 'الشريطان',
+    'dc.inv.evStrV': 'A {a} ك.و · B {b} ك.و',
+    'dc.inv.evFeeds': 'التغذيتان A وB',
+    'dc.inv.feed': 'التغذية {f}:',
+    'dc.inv.feedOn': 'في الخدمة',
+    'dc.inv.feedWin': 'ضمن نافذة الصيانة',
+    'dc.inv.noTop': 'لا بيانات',
+    'dc.inv.find': 'النتيجة',
+    'dc.inv.fTop': 'الدخول العلوي {t} °م، فوق الموصى به {hi} °م؛ الأوسط {m} °م؛ السفلي {b} °م؛ الخروج {o} °م.',
+    'dc.inv.fTopOk': 'الدخول العلوي {t} °م، ضمن الموصى به {hi} °م؛ الأوسط {m} °م؛ السفلي {b} °م؛ الخروج {o} °م.',
+    'dc.inv.fStale': 'الدخول العلوي لا يرسل قراءات منذ {t}؛ الأوسط {m} °م؛ السفلي {b} °م؛ الخروج {o} °م.',
+    'dc.inv.fSlots': 'أعلى الخزانة، عند المستشعر الدافئ: {s}.',
+    'dc.inv.fLoad': 'الحمل {k} ك.و: التغذية A {a} ك.و، التغذية B {b} ك.و.',
+    'dc.inv.fRank': 'الأدفأ رقم {n} من {m} خزانة في الصف {r}.',
+    'dc.inv.u1': 'U{a}',
+    'dc.inv.uN': 'U{a} إلى U{b}',
+    'dc.inv.k.server': 'خادم',
+    'dc.inv.k.switch': 'مبدّل شبكة',
+    'dc.inv.k.patch': 'لوحة توصيل',
+    'dc.inv.k.blank': 'لوح تغطية',
+    'dc.inv.k.cable': 'منظم كابلات',
+    'dc.inv.proc': 'إجراء الموقع لهذا الإنذار',
+    'dc.inv.procI': 'مُعد في EKO لكل نوع إنذار من إجراءات التشغيل في الموقع (نص تجريبي)',
+    'dc.inv.woT': 'أوامر العمل على هذه الخزانة',
+    'dc.inv.woNone': 'لا أوامر عمل على هذه الخزانة',
+    'dc.inv.woC': 'إصلاح تصحيحي',
+    'dc.inv.woP': 'صيانة مخططة',
+    'dc.inv.woClosed': 'مغلق',
+    'dc.inv.rep': 'الإصلاح {d}',
+    'dc.inv.mttr': 'متوسط مدة أمر العمل (من الطلب إلى الإغلاق) لهذا الأصل، آخر 90 يومًا: {m} ({n} أوامر)',
+    'dc.inv.mttr1': 'متوسط مدة أمر العمل (من الطلب إلى الإغلاق) لهذا الأصل، آخر 90 يومًا: {m} (أمر واحد)',
+    'dc.inv.rack': 'تفاصيل الخزانة',
     'dc.tg.floodT': 'تدفق إنذارات عند {t}:',
     'dc.tg.floodNow': 'تدفق إنذارات الآن، منذ {t}:',
     'dc.tg.floodN': '{n} إنذارًا جديدًا خلال 10 د (خط التدفق {f})',
@@ -1200,7 +1284,7 @@
       E.set({ dcInv: null, dcInvStep: null, dcInvArm: false, paint: null, mkFrom: null });
       if(view && E.back) E.back.fly(view);
       setTimeout(() => { const m = document.querySelector('#modcontent'); if(m) m.scrollTop = invListAt; }, 60); },
-    /* steps 1 and 2 so far; Next ticks the step it leaves */
+    /* steps 1 to 4 so far; Next ticks the step it leaves */
     dcInvStep: el => invGo(window.EKO, +el.dataset.v),
     dcInvNext: () => { const E = window.EKO, id = E.state.dcInv, n = E.state.dcInvStep || 1;
       const done = Object.assign({}, E.state.dcInvDone);
@@ -2448,6 +2532,14 @@
     return a && rackOf(E, a.asset) ? a : null;
   }
   let invListAt = 0;
+  const INV_BUILT = 4;
+  /* bring the open step up where it is not all in view */
+  function invReveal(){
+    const box = document.querySelector('.dcInvScroll'), at = document.querySelector('.dcInvStep[aria-current]');
+    if(!box || !at) return;
+    const b = box.getBoundingClientRect(), r = at.getBoundingClientRect();
+    if(r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - 8;
+  }
   /* colour the rack on the model and move to it, where it is linked; paint is set only then */
   function invMark(E, a, patch){
     const linked = !!(window.EKO_BFOCUS && window.EKO_BFOCUS.locatable(E, a.asset));
@@ -2458,10 +2550,10 @@
   }
   function invGo(E, n){
     const a = invAlarm(E);
-    if(!a || n < 1 || n > 2) return;
+    if(!a || n < 1 || n > INV_BUILT) return;
     if(n === 2) invMark(E, a, { dcInvStep: n, dcInvArm: false });
     else E.set({ dcInvStep: n, dcInvArm: false });
-    setTimeout(() => { const at = document.querySelector('.dcInvStep[aria-current]'); if(at) at.scrollIntoView({ block: 'nearest' }); }, 60);
+    setTimeout(invReveal, 60);
   }
   const invRoot = (E, a) => a.causedBy ? active(E).find(x => x.asset === a.causedBy && !x.causedBy) || null : null;
   const invRow = (E, a) => {
@@ -2507,11 +2599,15 @@
       <span class="dcInvDot" aria-hidden="true">${done ? '✓' : `<svg viewBox="0 0 16 16" width="15" height="15"><path d="${INV_ICON[k]}"/></svg>`}</span>
       <b>${esc(E.t('dc.inv.' + k))}</b>${sub ? `<span class="dcTgDim">${esc(sub)}</span>` : ''}</li>`).join('')}</ol>`;
   }
+  function invUp(E, root){
+    if(!root || root.fam !== 'cool') return [];
+    const rank = x => x === root ? 0 : /^SA-/.test(x.asset) ? 2 : 1;
+    return [root].concat(active(E).filter(k => k.causedBy === root.asset && k.fam === 'cool')).sort((p, q) => rank(p) - rank(q));
+  }
   /* the cooling items of the same trip that carry an alarm, then the row, then this rack. The links are the site's assumed dependency map */
   function invChain(E, a, root){
-    if(!root || root.fam !== 'cool') return '';
-    const rank = x => x === root ? 0 : /^SA-/.test(x.asset) ? 2 : 1;
-    const up = [root].concat(active(E).filter(k => k.causedBy === root.asset && k.fam === 'cool')).sort((p, q) => rank(p) - rank(q));
+    const up = invUp(E, root);
+    if(!up.length) return '';
     const where = invRow(E, a), hi = E.data.dataCentre.band.recommendedC[1];
     const item = (name, parts, me) => `<li class="dcInvLink"${me ? ' data-me="1"' : ''}><b class="dcMono">${esc(name)}</b>${parts.join('')}</li>`;
     const line = v => v ? `<span>${esc(v)}</span>` : '', time = x => `<span class="dcTgDim">${esc(tgTime(E, raisedMs(x)))}</span>`;
@@ -2541,9 +2637,77 @@
   function invResult(E, a, n){
     const hi = E.data.dataCentre.band.recommendedC[1];
     if(n === 1) return [a.inletHist ? t(E, 'dc.inv.r1', { v: num(invNow(E, a), 1), l: hi }) : invOther(E, a), a.priorityNo ? 'P' + a.priorityNo : '', a.source, t(E, 'dc.inv.raisedL', { t: tgTime(E, raisedMs(a)) })].filter(Boolean).join(' · ');
+    if(n === 3){ const root = invRoot(E, a); return root ? t(E, 'dc.inv.r3', { a: iso(E, root.asset), t: tgTime(E, raisedMs(root)) }) : E.t('dc.inv.r3none'); }
+    if(n === 4){ const R = invReadings(E, a); return t(E, 'dc.inv.r4', { t: R.top, m: R.mid, b: R.bot, o: R.out, a: R.a, bk: R.b }); }
     const where = invRow(E, a);
     return t(E, where.over === 1 ? 'dc.inv.r2one' : 'dc.inv.r2', { r: where.r, hall: where.hall, n: where.over, l: hi });
   }
+  /* what the rack record holds now. A silent top sensor has no reading; the strips share the load unless the record says otherwise */
+  function invReadings(E, a){
+    const at = rackOf(E, a.asset), k = at.rack, hall = E.data.dataCentre.halls.find(h => h.id === at.hall);
+    const half = f => hall.feeds.includes(f) ? k.kw / hall.feeds.length : 0;
+    const one = v => v == null ? E.t('dc.inv.noTop') : num(v, 1);
+    return { top: k.stale ? E.t('dc.inv.noTop') : num(k.inletC, 1), mid: one(k.midC), bot: one(k.botC), out: one(k.outC),
+      a: num(k.strips ? k.strips[0] : half('A'), 1), b: num(k.strips ? k.strips[1] : half('B'), 1), kw: num(k.kw, 1) };
+  }
+  /* the two PDUs that feed the rack's hall, and whether each is in a maintenance window */
+  function invFeeds(E, a){
+    const dc = E.data.dataCentre, hall = rackOf(E, a.asset).hall;
+    return dc.power.nodes.filter(n => n.type === 'pdu' && n.hall === hall).sort((p, q) => p.feed < q.feed ? -1 : 1)
+      .map(p => `<span>${esc(t(E, 'dc.inv.feed', { f: p.feed }))} <span class="dcMono" dir="ltr">${esc(p.id)}</span> ${esc(E.t((dc.work || []).some(w => w.asset === p.id) ? 'dc.inv.feedWin' : 'dc.inv.feedOn'))}</span>`).join('<br>');
+  }
+  /* what sits in the top nine units, by the warm sensor, with neighbours of one kind read as one range */
+  function invSlots(E, a){
+    const dc = E.data.dataCentre, fitted = dc.rackFitted[a.asset] || [];
+    const covered = u => fitted.some(([from, h]) => u >= from && u < from + h);
+    const items = dc.rackContents.filter(([u]) => !covered(u)).concat(fitted).filter(([u, h]) => u + h - 1 > dc.rackUnits - 9).sort((p, q) => p[0] - q[0]);
+    const groups = [];
+    items.forEach(([u, h, kind]) => { const last = groups[groups.length - 1];
+      if(last && last.kind === kind && last.to + 1 === u) last.to = u + h - 1; else groups.push({ kind, from: u, to: u + h - 1 }); });
+    return groups.map(g => t(E, g.from === g.to ? 'dc.inv.u1' : 'dc.inv.uN', { a: g.from, b: g.to }) + ' ' + E.t('dc.inv.k.' + g.kind)).join(E.lang === 'ar' ? '، ' : ', ');
+  }
+  /* the rack's work orders, the open one first, and the mean duration of its corrective orders closed in the last 90 days */
+  function invOrders(E, a){
+    const dc = E.data.dataCentre, now = E.nowMs();
+    const open = (dc.openOrders[a.asset] || []).map(o => ({ id: o.id, name: word(E, o), state: E.t('dc.tg.wo.' + o.status), opened: now - o.ago * 60000 }));
+    const past = (dc.rackWorkOrders[a.asset] || '').split(', ').filter(Boolean).map(s => { const [id, kind, raised, closed] = s.split(' ');
+      return { id, cm: kind === 'c', name: E.t(kind === 'c' ? 'dc.inv.woC' : 'dc.inv.woP'), state: E.t('dc.inv.woClosed'), opened: now - raised * 60000, closed: now - closed * 60000 }; });
+    const done = past.filter(o => o.cm && o.closed > now - 90 * DAY_MS).map(o => o.closed - o.opened);
+    return { list: open.concat(past).sort((p, q) => q.opened - p.opened).slice(0, 4), mean: done.length ? done.reduce((s, v) => s + v, 0) / done.length : 0, n: done.length };
+  }
+  const invLength = (E, ms) => { const m = Math.max(1, Math.round(ms / 60000));
+    return m < 60 ? t(E, 'dc.tg.min', { m }) : t(E, 'dc.tg.hour', { h: Math.floor(m / 60), m: m % 60 }); };
+  /* the cooling drawing is not built: the path from the trip to this rack is given in words */
+  function invContextStep(E, a, root){
+    const up = invUp(E, root);
+    const names = up.map(x => iso(E, x.asset)).concat(t(E, 'dc.inv.pcRow', invRow(E, a)), iso(E, a.asset));
+    return `<p>${esc(invResult(E, a, 3))}</p>${up.length ? `<p>${esc(t(E, 'dc.inv.path', { p: names.join(E.lang === 'ar' ? ' ← ' : ' → ') }))}</p>` : ''}
+      <p class="dcTgDim">${esc(E.t('dc.inv.noDraw'))}</p><div class="dcTgActs"><button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t('dc.inv.what'))}</button></div>`;
+  }
+  function invEvidenceStep(E, a){
+    const dc = E.data.dataCentre, at = rackOf(E, a.asset), R = invReadings(E, a), unit = unitWord(E, '°C'), hi = dc.band.recommendedC[1];
+    const rows = [['evIn', esc([R.top, R.mid, R.bot].join(' · ') + ' ' + unit)], ['evOut', esc(R.out + ' ' + unit)],
+      ['evStr', esc(t(E, 'dc.inv.evStrV', { a: R.a, b: R.b }))], ['evFeeds', invFeeds(E, a)]];
+    const ranked = dc.thermal.halls.find(h => h.hall === at.hall).rows.find(r => r.id === at.row).racks.filter(k => !k.stale).sort((p, q) => q.inletC - p.inletC);
+    const rank = ranked.findIndex(k => k.id === a.asset) + 1;
+    const found = [at.rack.stale ? t(E, 'dc.inv.fStale', { t: tgTime(E, Date.parse(a.silentSince) || raisedMs(a)), m: R.mid, b: R.bot, o: R.out })
+        : t(E, at.rack.inletC > hi ? 'dc.inv.fTop' : 'dc.inv.fTopOk', { t: R.top, hi, m: R.mid, b: R.bot, o: R.out }),
+      t(E, 'dc.inv.fSlots', { s: invSlots(E, a) }), t(E, 'dc.inv.fLoad', { k: R.kw, a: R.a, b: R.b }),
+      rank ? t(E, 'dc.inv.fRank', { n: rank, m: ranked.length, r: iso(E, at.row) }) : ''].filter(Boolean);
+    const kind = a.inletHist ? 'inlet' : a.kind === 'stale' ? 'stale' : 'strip';
+    const wos = invOrders(E, a);
+    const orders = wos.list.length ? `<ul class="dcInvWos">${wos.list.map(o => `<li><span class="dcMono" dir="ltr">${esc(o.id)}</span><span>${esc(o.name)}</span><span class="dcTgChip">${esc(o.state)}</span>${o.cm ? `<span class="dcTgDim">${esc(t(E, 'dc.inv.rep', { d: invLength(E, o.closed - o.opened) }))}</span>` : ''}</li>`).join('')}</ul>`
+      + (wos.n ? `<p class="dcTgDim">${esc(t(E, wos.n === 1 ? 'dc.inv.mttr1' : 'dc.inv.mttr', { m: invLength(E, wos.mean), n: wos.n }))}</p>` : '')
+      : `<p>${esc(E.t('dc.inv.woNone'))}</p>`;
+    const box = (kindOf, title, html, extra) => `<section class="dcInvBox" data-k="${kindOf}"${extra || ''}><h5>${esc(title)}</h5>${html}</section>`;
+    return box('read', t(E, 'dc.inv.evT', { t: tgTime(E, E.nowMs()) }), `<p class="dcTgDim">${esc(E.t('dc.inv.evSrc'))}</p><dl class="dcInvDl">${rows.map(([k, html]) => `<dt>${esc(E.t('dc.inv.' + k))}</dt><dd>${html}</dd>`).join('')}</dl>`)
+      + box('find', E.t('dc.inv.find'), found.map(s => `<p>${esc(s)}</p>`).join(''), ` data-sev="${esc(tgSev(a))}"`)
+      + box('proc', E.t('dc.inv.proc'), `<p class="dcTgDim">${esc(E.t('dc.inv.procI'))}</p><p>${esc(word(E, dc.procedures[kind]))}</p>`)
+      + box('wo', E.t('dc.inv.woT'), orders)
+      + `<div class="dcTgActs"><button type="button" class="btnG btnSm" ${openAsset(a.asset)}>${esc(E.t('dc.inv.rack'))}</button></div>`;
+  }
+  /* the question the first press of an acknowledgement asks */
+  const invAsk = (E, a) => `<div class="dcInvAsk" role="alert"><b>${esc(t(E, 'dc.inv.ackQ', { a: iso(E, a.asset) }))}</b><span>${esc(E.t('dc.inv.ackDest'))}</span><button type="button" class="btnG btnSm" data-act="dcInvDisarm">${esc(E.t('dc.inv.cancel'))}</button></div>`;
   function invAlarmStep(E, a, root){
     const dc = E.data.dataCentre, sensor = dc.rackSensor;
     const value = a.inletHist ? t(E, 'dc.inv.valIn', { v: num(invNow(E, a), 1), hi: dc.band.recommendedC[1], a: dc.band.allowableC }) : invOther(E, a);
@@ -2556,35 +2720,40 @@
       ['ackL', esc(!a.ack ? E.t('dc.inv.ackNo') : a.ack.who ? t(E, 'dc.inv.ackBy', { t: tgAckAt(E, a.ack), who: a.ack.who }) : tgAckAt(E, a.ack))]];
     const armed = E.state.dcInvArm === a.id;
     const ack = canAck(E, a) ? `<div class="dcTgActs"><button type="button" class="btnG btnSm" data-act="dcInvAck" aria-pressed="${armed}">${esc(E.t('dc.inv.ackB'))}</button>${info(E, [E.t('dc.inv.ackLine')], 'dc-inv-ack')}</div>`
-      + (armed ? `<div class="dcInvAsk" role="alert"><b>${esc(t(E, 'dc.inv.ackQ', { a: iso(E, a.asset) }))}</b><span>${esc(E.t('dc.inv.ackDest'))}</span><button type="button" class="btnG btnSm" data-act="dcInvDisarm">${esc(E.t('dc.inv.cancel'))}</button></div>` : '') : '';
+      + (armed ? invAsk(E, a) : '') : '';
     return `<dl class="dcInvDl">${rows.filter(Boolean).map(([k, html]) => `<dt>${esc(E.t('dc.inv.' + k))}</dt><dd>${html}</dd>`).join('')}</dl>${ack}`;
   }
   function invLocateStep(E, a){
     return `<p>${esc(invResult(E, a, 2))}</p><p class="dcTgDim">${esc(inModel(a.asset) ? t(E, 'dc.inv.seen', { a: iso(E, a.asset) }) : t(E, 'dc.tg.selNone', { a: iso(E, a.asset) }))}</p>
       <div class="dcTgActs">${inModel(a.asset) ? `<button type="button" class="btnG btnSm" data-act="dcInvShow">${esc(E.t('dc.tg.show'))}</button>` : showBtn(E, a.asset)}</div>`;
   }
-  /* the six steps, one open. Steps 3 to 6 are listed, and not built yet */
+  /* the six steps, one open. Steps 5 and 6 are listed, and not built yet */
   function invSteps(E, a, root, n){
     return [1, 2, 3, 4, 5, 6].map(k => {
-      const now = k === n, built = k <= 2, done = built && !now && invDone(E, a, k);
+      const now = k === n, built = k <= INV_BUILT, done = built && !now && invDone(E, a, k);
       const lock = k === 5 && !a.ack ? 'dc.inv.lock5' : k === 6 ? 'dc.inv.lock6' : '';
       const meta = k === 1 && a.ack ? t(E, 'dc.inv.acked', { t: tgAckAt(E, a.ack) }) : '';
-      const tag = !built ? E.t('dc.nd.later') : inModel(a.asset) ? E.t('dc.inv.shows') + ' ' + E.t('dc.inv.sh3d') : '';
+      /* step 3 has no drawing yet, so it names nothing the model shows */
+      const tag = !built ? E.t('dc.nd.later') : k !== 3 && inModel(a.asset) ? E.t('dc.inv.shows') + ' ' + E.t('dc.inv.sh3d') : '';
       return `<li class="dcInvStep" data-s="${now ? 'now' : done ? 'ok' : built ? 'todo' : 'off'}"${now ? ' aria-current="step"' : ''}>
         <button type="button" class="dcInvSh" ${built ? `data-act="dcInvStep" data-v="${k}"` : 'disabled'}${now ? ' aria-expanded="true"' : ''}>
           <span class="dcInvNo" aria-hidden="true">${done ? '✓' : k}</span><span class="dcInvName"><b>${esc(E.t('dc.inv.n' + k))}</b>${meta ? `<i>${esc(meta)}</i>` : ''}</span>${tag ? `<span class="dcTgDim">${esc(tag)}</span>` : ''}</button>
         ${done ? `<p class="dcInvRes">${esc(invResult(E, a, k))}</p>` : ''}${lock ? `<p class="dcInvRes">${esc(E.t(lock))}</p>` : ''}
-        ${now ? `<div class="dcInvBody">${k === 1 ? invAlarmStep(E, a, root) : invLocateStep(E, a)}</div>` : ''}</li>`;
+        ${now ? `<div class="dcInvBody">${k === 1 ? invAlarmStep(E, a, root) : k === 2 ? invLocateStep(E, a) : k === 3 ? invContextStep(E, a, root) : invEvidenceStep(E, a)}</div>` : ''}</li>`;
     }).join('');
   }
   function invPanel(E, a){
-    const root = invRoot(E, a), n = E.state.dcInvStep === 2 ? 2 : 1;
+    const root = invRoot(E, a), n = Math.min(INV_BUILT, Math.max(1, E.state.dcInvStep || 1));
+    /* coming back from a rack card the panel is new: return to the open step, not the top */
+    if(n > 1 && window.document && !document.querySelector('.dcInv')) window.setTimeout(invReveal, 60);
     const title = root ? t(E, 'dc.inv.after', { a: iso(E, root.asset), t: tgTime(E, raisedMs(root)) }) : E.t('dc.inv.t');
     const close = `<button type="button" class="iconbtn icon26 dcInvX" data-act="dcInvEnd" aria-label="${esc(E.t('dc.inv.end'))}" title="${esc(E.t('dc.inv.end'))}">×</button>`;
-    const next = `<button type="button" class="btnP btnSm" ${n < 2 ? 'data-act="dcInvNext"' : `disabled title="${esc(E.t('dc.nd.later'))}"`}>${esc(t(E, 'dc.inv.next', { s: E.t('dc.inv.n' + (n + 1)) }))}</button>`;
+    const waits = n + 1 === 5 && !a.ack && canAck(E, a);
+    const next = waits ? `<button type="button" class="btnP btnSm" data-act="dcInvAck" aria-pressed="${E.state.dcInvArm === a.id}">${esc(E.t('dc.inv.ackB'))}</button>`
+      : `<button type="button" class="btnP btnSm" ${n < INV_BUILT ? 'data-act="dcInvNext"' : `disabled title="${esc(E.t('dc.nd.later'))}"`}>${esc(t(E, 'dc.inv.next', { s: E.t('dc.inv.n' + (n + 1)) }))}</button>`;
     const foot = `<footer class="dcInvFoot">${n > 1 ? `<button type="button" class="btnG btnSm" data-act="dcInvBack">${esc(E.t('dc.inv.back'))}</button>` : ''}<button type="button" class="btnG btnSm" data-act="dcInvEnd">${esc(E.t('dc.inv.end'))}</button><span class="dcGrow"></span>${next}</footer>`;
     return C().modShell(E, title, '', close, `<div class="dcInv"><div class="dcInvScroll scrollY">${invHead(E, a, root)}${invRecord(E, a)}${invChain(E, a, root)}${invTrend(E, a, root)}
-      <section class="dcInvSec"><h4><span>${esc(E.t('dc.inv.steps'))}</span></h4><ol class="dcInvSteps">${invSteps(E, a, root, n)}</ol></section></div>${foot}</div>`);
+      <section class="dcInvSec"><h4><span>${esc(E.t('dc.inv.steps'))}</span></h4><ol class="dcInvSteps">${invSteps(E, a, root, n)}</ol></section></div>${waits && E.state.dcInvArm === a.id ? invAsk(E, a) : ''}${foot}</div>`);
   }
 
   P.WIDGETS.dcTriageSummary = E => {

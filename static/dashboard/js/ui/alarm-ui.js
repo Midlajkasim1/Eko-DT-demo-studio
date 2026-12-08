@@ -98,7 +98,10 @@
       parts.push(ackT.replace(/\s+(by|بواسطة)\s*$/, '').replace(/\s{2,}/g, ' ').trim());   // no person or time sent: drop the empty parts
     } else {
       if (alarm.normal) parts.push(w(lang, 'normal', { t: hhmm(alarm.normal) }).trim());
-      else if (!o.statusOnly) parts.push(w(lang, 'active', { t: age(now - (alarm.raisedAt || now), lang) }));
+      else if (!o.statusOnly) {
+        var at = typeof alarm.raisedAt === 'string' ? (alarm.raisedAtMs != null ? alarm.raisedAtMs : Date.parse(alarm.raisedAt)) : alarm.raisedAt;   // a date text is a time too
+        parts.push(w(lang, 'active', { t: age(now - (at || now), lang) }));
+      }
       parts.push(w(lang, parts.length ? 'unack' : 'unackAlone'));
     }
     if (alarm.shelved && alarm.shelved.until != null) parts.push(w(lang, 'shelved', { t: hhmm(alarm.shelved.until) }));
