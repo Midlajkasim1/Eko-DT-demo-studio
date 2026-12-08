@@ -254,13 +254,19 @@ export function metersProblem(meters: MeterLink[] | undefined): string | null {
 /** The currency shown with costs when a project sets none: every site so far is in the UAE */
 export const DEFAULT_CURRENCY = 'AED'
 
-export const DEFAULT_ENERGY_PERFORMANCE_BANDS = [80, 90, 110, 120] as const
+export const DEFAULT_ENERGY_PERFORMANCE_BANDS = [80, 90, 110, 120, 120] as const
 
 export function energyPerformanceBandsProblem(bands: number[] | undefined): string | null {
   if (bands === undefined) return null
-  const valid = Array.isArray(bands) && bands.length === DEFAULT_ENERGY_PERFORMANCE_BANDS.length &&
-    bands.every((limit, i) => Number.isFinite(limit) && limit >= 0 && (i === 0 || limit > bands[i - 1]))
-  return valid ? null : 'Energy Performance status bands need four increasing, non-negative percentages.'
+  if (!Array.isArray(bands) || (bands.length !== 4 && bands.length !== 5) ||
+    Array.from(bands).some(limit => !Number.isFinite(limit) || limit < 0)) {
+    return 'Enter non-negative percentages for the Energy Performance cutoffs.'
+  }
+  const [warning, good, onTarget, acceptable, problem = acceptable] = bands
+  if (!(warning < good && good < onTarget && onTarget < acceptable)) {
+    return 'Warning, Good, On Target and Acceptable cutoffs must be in increasing order.'
+  }
+  return problem < acceptable ? 'The Problem cutoff must be at or above the Acceptable cutoff.' : null
 }
 
 /** A rate that can be used in a calculation: a finite number above zero, else null */

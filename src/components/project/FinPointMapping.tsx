@@ -69,26 +69,28 @@ interface FinPointMappingProps {
 }
 
 const ENERGY_PERFORMANCE_LIMIT_LABELS = [
-  'Warning (Investigate) below (%)', 'Good below (%)', 'On Target below (%)', 'Problem (Action needed) above (%)',
+  'Warning (Investigate) below (%)', 'Good below (%)', 'On Target below (%)',
+  'Acceptable through (%)', 'Problem (Action needed) above (%)',
 ]
 
 function EnergyPerformanceBandsEditor({ value, onChange }: NonNullable<FinPointMappingProps['energyPerformanceBands']>) {
-  const bands = Array.isArray(value) ? value : DEFAULT_ENERGY_PERFORMANCE_BANDS
+  const saved = Array.isArray(value) ? value : DEFAULT_ENERGY_PERFORMANCE_BANDS
+  const bands = saved.length === 4 ? [...saved, saved[3]] : saved
   const problem = energyPerformanceBandsProblem(value)
   return (
     <details className="fmt-measurements">
       <summary>Manual status bands</summary>
       <p className="fpm-sub">Used when no FIN status point is mapped.</p>
       <div className="fmt-sources">
-        {ENERGY_PERFORMANCE_LIMIT_LABELS.map((label, i) => (
+        {ENERGY_PERFORMANCE_LIMIT_LABELS.map((label, cutoff) => (
           <label key={label}>{label}
             <input className="fpm-keyin" type="number" min="0" step="any"
-              value={Number.isFinite(bands[i]) ? bands[i] : ''}
-              onChange={e => onChange(ENERGY_PERFORMANCE_LIMIT_LABELS.map((_, j) => j === i ? e.target.valueAsNumber : bands[j]))} />
+              value={Number.isFinite(bands[cutoff]) ? bands[cutoff] : ''}
+              onChange={e => onChange(DEFAULT_ENERGY_PERFORMANCE_BANDS.map((_, i) => i === cutoff ? e.currentTarget.valueAsNumber : bands[i]))} />
           </label>
         ))}
       </div>
-      {!problem && <p className="fpm-sub">Acceptable from {bands[2]}% through {bands[3]}%.</p>}
+      <p className="fpm-sub">Above the Acceptable cutoff and through the Problem cutoff, the dashboard shows the percentage with a blank status.</p>
       {problem && <p className="fpm-warn" role="alert">{problem}</p>}
     </details>
   )

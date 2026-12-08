@@ -2,7 +2,7 @@
    Pure functions, no DOM and no FIN access: data-map.js feeds it the FIN readings, widgets.js draws what it returns. Loaded in the browser as
    window.EKO_ENERGY_PERF and by the unit tests as a module.
 
-   The default bands apply when the project has no saved cutoffs. The last band starts above its cutoff. */
+   Projects can save a separate cutoff for Problem. Older settings use the Acceptable cutoff for both. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -31,15 +31,18 @@
 
   function status(v, limits) {
     if (!isReading(v)) return null;
-    var custom = Array.isArray(limits) && limits.length === BANDS.length && limits.every(function (limit, i) {
-      return isReading(limit) && limit >= 0 && (i === 0 || limit > limits[i - 1]);
-    });
+    var custom = Array.isArray(limits) && (limits.length === BANDS.length || limits.length === BANDS.length + 1) &&
+      Array.from(limits).every(function (limit, i) {
+        return isReading(limit) && limit >= 0 && (i === 0 || limit > limits[i - 1] ||
+          (i === BANDS.length && limit === limits[i - 1]));
+      });
     for (var i = 0; i < BANDS.length; i++) {
       var b = BANDS[i];
       var cutoff = custom ? limits[i] : (b.below ?? b.atMost);
       if (b.below != null ? v < cutoff : v <= cutoff) return STATUS[b.status];
     }
-    return STATUS[OVER];
+    var problemAbove = custom ? (limits[BANDS.length] ?? limits[BANDS.length - 1]) : BANDS[BANDS.length - 1].atMost;
+    return v > problemAbove ? STATUS[OVER] : null;
   }
 
   var HOUR = 3600000, DAY = 86400000;
