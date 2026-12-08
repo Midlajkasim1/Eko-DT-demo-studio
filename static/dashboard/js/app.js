@@ -1608,8 +1608,14 @@
     go(){ const c = this.cur(); if(c) c.leave(); return !!c; },
     save(){ return E.engine && E.engine.saveViewpoint ? E.engine.saveViewpoint() : null; },
     fly(view){ return !!(view && E.engine && E.engine.flyToViewpoint) && E.engine.flyToViewpoint(view) !== false; },
-    chip(){ const c = this.cur(); if(!c) return '';
-      return `<div class="secloc" role="status">${c.v.text ? `<span>${C.esc(E.t('sec.located', { c: c.v.text }))}</span>` : ''}<button class="btnG btnSm" data-act="viewBack">${C.icon('chevL', 12)} ${C.esc(E.t(c.v.key || 'back'))}</button></div>`; }
+    chip(besideSummary){
+      const c = this.cur(); if(!c) return '';
+      const text = c.v.text ? esc(E.t('sec.located', { c: c.v.text })) : '';
+      const status = text ? `<span role="status">${text}</span>` : '';
+      const tip = besideSummary && text ? ` data-tip="${text}"` : '';
+      const button = `<button type="button" class="btnG btnSm" data-act="viewBack"${tip}><span class="dirx">${icon('chevL', 12)}</span> ${esc(E.t(c.v.key || 'back'))}</button>`;
+      return `<div class="secloc"${besideSummary ? ' data-beside-summary' : ''}>${besideSummary ? button + status : status + button}</div>`;
+    }
   };
   function goHome(){ if(E.engine && typeof E.engine.resetView === 'function') E.engine.resetView(); }
   const apHistAt = () => { const nav = document.querySelector('.aphnav'); return nav ? +nav.getAttribute('aria-valuenow') : 0; };

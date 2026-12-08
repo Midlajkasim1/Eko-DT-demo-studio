@@ -2066,8 +2066,11 @@
    on, and the panel is 52px narrower. The 76px kept free on that side (for the glass fade) and the 352px width left a gap of
    about 70px between the cards and the chevron. Narrower layouts (up to 1023px) keep their own rules. */
 @media (min-width:1024px) {
+  .dashboard-native-container {
+    --summary-width:var(--spOvp,300px)
+  }
   .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,300px)
+    --ovw:var(--summary-width)
   }
   .dashboard-native-container #ovp .ovpad {
     padding-inline-end:16px
@@ -3075,10 +3078,13 @@
   margin-block:8px
 }
 
-@media (max-width:1280px) {
-  .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,320px)
+@media (min-width:1025px) and (max-width:1280px) {
+  .dashboard-native-container:not([data-ui="v2"]) {
+    --summary-width:var(--spOvp,320px)
   }
+}
+
+@media (max-width:1280px) {
   .dashboard-native-container #modpanel {
     width:var(--spPan,340px)
   }
@@ -3143,9 +3149,6 @@
 }
 
 @media (max-width:1024px) {
-  .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,300px)
-  }
   .dashboard-native-container .pwhero {
     grid-template-columns:1fr 1fr 1fr
   }
