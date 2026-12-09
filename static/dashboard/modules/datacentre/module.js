@@ -181,6 +181,7 @@
     'dc.nav.schem': 'Schematic',
     'dc.nav.triage': 'Alarm Center',
     'dc.nav.capacity': 'Capacity',
+    'dc.nav.cdu': 'Liquid cooling (CDU)',
     'dc.th.back': 'Back to {p}',
     'dc.nav.gens': 'Generators',
     'dc.nav.eff': 'Efficiency',
@@ -1166,6 +1167,7 @@
     'dc.nav.schem': 'المخطط',
     'dc.nav.triage': 'مركز الإنذارات',
     'dc.nav.capacity': 'السعة',
+    'dc.nav.cdu': 'التبريد السائل (CDU)',
     'dc.th.back': 'العودة إلى {p}',
     'dc.nav.gens': 'المولدات',
     'dc.nav.eff': 'الكفاءة',
@@ -1985,7 +1987,7 @@
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
           { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
-          { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
+          { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'cdu', label: 'dc.nav.cdu', pageId: 'dc-cdu' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
           { id: 'eff', label: 'dc.nav.eff', pageId: 'dc-eff' }, { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' },
           { id: 'corr', label: 'dc.nav.corr', pageId: 'dc-corr' }, { id: 'points', label: 'dc.nav.points', pageId: 'dc-points' }, { id: 'rc', label: 'dc.nav.rc', pageId: 'dc-rc' }, { id: 'health', label: 'dc.nav.health', pageId: 'dc-health' } ] });
   }
@@ -2142,6 +2144,8 @@
     widgets: [ { id: 'page', type: 'dcRc', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-health'] = { schemaVersion: 1, pageId: 'dc-health', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcDh', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-cdu'] = { schemaVersion: 1, pageId: 'dc-cdu', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcCdu', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-points'] = { schemaVersion: 1, pageId: 'dc-points', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcPt', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-corr'] = { schemaVersion: 1, pageId: 'dc-corr', archetype: 'detailPage', site: 'marsa', askChips: [],

@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -165,7 +165,8 @@ function overview(mode, lang = 'en', document) {
   const coAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-corr'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const ptAt = (state) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-points'].widgets[0].type]({ ...E, state })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, ptAt, E }
+  const cduAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-cdu'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, ptAt, cduAt, E }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -2086,4 +2087,154 @@ test('Points used: no banned wording, no maker names, no NaN, in English and Ara
 test('Points used: Live mode with no plant data says Not configured, like the other Data Centre pages', () => {
   const { ptAt } = overview('live')
   assert.match(ptText(ptAt({})), /Not configured/)
+})
+
+const cdText = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+const cduChips = html => Object.fromEntries([...html.matchAll(/<button type="button" class="dcCduChip" data-chip="(\w+)" data-st="(\w+)"[\s\S]*?<\/button>/g)].map(m => [m[1], { st: m[2], text: cdText(m[0]) }]))
+const cduTiles = html => Object.fromEntries([...html.matchAll(/<div class="dcTile dcCduTile" data-k="(\w+)">[\s\S]*?<\/p><\/div>/g)].map(m => [m[1], cdText(m[0])]))
+
+test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
+  const { cduAt, window } = overview('demo')
+  popStub(window)
+  const html = cduAt({}), chips = cduChips(html), tiles = cduTiles(html)
+  assert.deepEqual(Object.keys(chips), ['cool', 'red', 'leak', 'fac', 'loop', 'dew', 'due'])
+  assert.deepEqual(Object.values(chips).map(c => c.st), ['normal', 'normal', 'alarm', 'normal', 'normal', 'normal', 'normal'])
+  assert.match(chips.cool.text, /Cooling Normal 42\.0 °C, 1\.28 L\/min per kW/)
+  assert.match(chips.red.text, /Redundancy Normal N\+1 held: pumps, CDUs, feeds A and B/)
+  assert.match(chips.leak.text, /Leak, level Alarm 3 fill starts in 7 days, baseline 1 a week/)
+  assert.match(chips.fac.text, /38\.0 °C, 1,180 L\/min, valve 48 %/)
+  assert.match(chips.loop.text, /Approach \+0\.6 K on baseline; filter 47 %; sample in limits/)
+  assert.match(chips.dew.text, /27\.9 K above room dew point/)
+  assert.match(chips.due.text, /Nothing overdue; pump changeover in 2 d/)
+  assert.match(tiles.sup, /TCS supply\s+42\.0 °C Setpoint 42 °C · alarm above 44 °C/)
+  assert.match(tiles.ret, /Return and ΔT\s+52\.0 °C Calculated · ΔT 10\.0 K/)
+  assert.match(tiles.flow, /Flow\s+1,224 L\/min Calculated · 1\.28 L\/min per kW · minimum 1,120 L\/min/)
+  assert.match(tiles.dp, /Differential pressure\s+1\.2 bar Setpoint 1\.2 bar · alarm below 0\.8 bar/)
+  assert.match(tiles.app, /Approach\s+4\.0 K Calculated · Baseline 3\.4 K at 90 to 100 % load/)
+  assert.match(tiles.heat, /Heat to liquid\s+816 kW Calculated · 85 % of 960 kW IT · headroom 184 kW/)
+})
+
+test('Liquid cooling (CDU): the alarms panel lists one row for fills above baseline, from an EKO rule, and the control state', () => {
+  const { cduAt, window } = overview('demo')
+  popStub(window)
+  const html = cduAt({}), al = html.match(/<ul class="dcCduAl">[\s\S]*?<\/ul>/)[0]
+  assert.equal((al.match(/<li class="dcCduAr"/g) || []).length, 1)
+  assert.match(al, /data-al="A19" data-p="medium"/)
+  assert.match(cdText(al), /Medium Fill events above baseline EKO rule · \d+ \w+ \d\d:\d\d, \d+ (d \d+ h|h \d+ min|min)/)
+  const ctl = cdText(html.match(/<dl class="dcCduKv">[\s\S]*?<\/dl>/)[0])
+  assert.match(ctl, /Pumps Differential pressure control, setpoint 1\.2 bar/)
+  assert.match(ctl, /Facility valve On TCS supply temperature, setpoint 42 °C/)
+  assert.match(ctl, /Dew point override Off/)
+  assert.match(ctl, /Group lead CDU-AI-01 duty; CDU-AI-02 standby, ready/)
+  assert.match(ctl, /Pump redundancy N\+1 held \(2 available, 1 running\)/)
+  assert.match(ctl, /CDU redundancy N\+1 held \(2 available, 1 running\)/)
+  assert.match(ctl, /Power feeds A and B healthy/)
+})
+
+test('Liquid cooling (CDU): the calculated values follow the formulas and balance within 2 %', () => {
+  const { E, window } = overview('demo'), D = window.EKO_DC_CDU, v = D.V(E), c = D.calc(E, v)
+  assert.ok(Math.abs(c.C01 - 4) < 1e-9 && Math.abs(c.C02 - 10) < 1e-9)
+  assert.ok(Math.abs(c.C03 - 1224 / 960) < 1e-9)
+  assert.ok(Math.abs(c.C04 - 1224 / 60 * 1.015 * 3.94 * 10) < 1e-6)
+  assert.ok(Math.abs(c.C05 - 85) < 0.2, String(c.C05))
+  assert.ok(Math.abs(c.C06 - (1000 - c.C04)) < 1e-6)
+  assert.ok(c.C08 > 25 && c.C08 < 30)
+  assert.equal(c.C09, 'held'); assert.equal(c.C10, 'held')
+  assert.ok(Math.abs(c.C11 - 46.667) < 0.01)
+  assert.equal(c.C15.wk, 3); assert.equal(c.C17, 5)
+  assert.equal(c.band.lo, 90)
+  assert.ok(Math.abs(c.C16.app - 0.6) < 1e-9)
+})
+
+test('Liquid cooling (CDU): conditions raise their rules, with the right priority, and the chips follow', () => {
+  const { cduAt, data, window } = overview('demo'), X = data.dataCentre.cdu, keep = JSON.stringify(X)
+  const reset = () => { Object.assign(X, JSON.parse(keep)) }
+  const rows = html => [...html.matchAll(/data-al="(A\d\d)" data-p="(\w+)"/g)].map(m => m[1] + ':' + m[2])
+  X.tank.levelPct = 30
+  assert.ok(rows(cduAt({})).includes('A18:high')); assert.equal(cduChips(cduAt({})).leak.st, 'alarm')
+  X.tank.levelPct = 8
+  assert.ok(rows(cduAt({})).includes('A18:critical'))
+  reset()
+  X.pumps[0].fault = true; X.pumps[0].run = false
+  assert.ok(rows(cduAt({})).includes('A11:high'))
+  X.pumps[1].fault = true
+  const r = rows(cduAt({}))
+  assert.ok(r.includes('A11:high') && r.includes('A12:high'), r.join())
+  assert.match(cduChips(cduAt({})).red.text, /Pumps No spare; CDUs N\+1 held/)
+  reset()
+  X.pumps[0].fault = true; X.pumps[0].run = true; X.pumps[1].fault = true
+  assert.ok(rows(cduAt({})).includes('A11:critical'))
+  reset()
+  X.secondary.supplyC = 46
+  assert.ok(rows(cduAt({})).includes('A05:critical')); assert.equal(cduChips(cduAt({})).cool.st, 'alarm')
+  reset()
+  X.leak.zones[1].state = 'Critical'
+  assert.ok(rows(cduAt({})).includes('A01:critical')); assert.match(cduChips(cduAt({})).leak.text, /Leak LD-AI-Z2 Critical/)
+  reset()
+  X.comms = 'Lost'
+  assert.ok(Object.values(cduChips(cduAt({}))).every(c => c.st === 'nodata'))
+  reset()
+  assert.equal(rows(cduAt({})).join(), 'A19:medium')
+  void window
+})
+
+test('Liquid cooling (CDU): the loop drawing has the dry coolers, facility water, two CDUs, the manifold and eight racks', () => {
+  const { cduAt } = overview('demo'), html = cduAt({})
+  const boxes = [...html.matchAll(/data-box="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(boxes, ['DRY-AI', 'FWL-AI', 'CDU-AI-01', 'CDU-AI-02', 'MAN-AI-01', ...Array.from({ length: 8 }, (_, i) => 'RK-AI-0' + (i + 1))])
+  const duty = cdText(html.match(/data-box="CDU-AI-01"[\s\S]*?<\/div>/)[0]), sb = cdText(html.match(/data-box="CDU-AI-02"[\s\S]*?<\/div>/)[0])
+  assert.match(duty, /Plate heat exchanger Pumps 1 of 2 · 70 % Filter ΔP 0\.12 bar Leak none Duty, running/)
+  assert.match(sb, /Leak none Standby, ready/)
+  assert.match(cdText(html.match(/data-box="RK-AI-01"[\s\S]*?<\/div>/)[0]), /120 kW · 153 L\/min/)
+  assert.ok((html.match(/dcCduSup/g) || []).length >= 13 && (html.match(/dcCduRet/g) || []).length >= 13)
+  assert.match(html, /dir="ltr"><svg class="dcCduLn"/)
+})
+
+test('Liquid cooling (CDU): the trend chart changes with the metric and the range and ends on the value now', () => {
+  const { cduAt } = overview('demo')
+  const label = h => cdText(h.match(/<svg class="dcKpSvg dcCduSvg"[\s\S]*?<\/svg>/)[0])
+  const app = cduAt({ dcCduMetric: 'app', dcCduRange: '24' })
+  assert.match(label(app), /Baseline 3\.4 K/); assert.match(label(app), /24 h/); assert.match(label(app), /\b4\.0\b/)
+  assert.match(label(cduAt({ dcCduMetric: 'fil', dcCduRange: '7' })), /Alarm 0\.2 bar[\s\S]*0\.12/)
+  assert.match(label(cduAt({ dcCduMetric: 'fkw', dcCduRange: '30' })), /OCP 1\.25[\s\S]*1\.28/)
+  assert.match(label(cduAt({ dcCduMetric: 'dew', dcCduRange: '24' })), /Supply 42\.0[\s\S]*Dew point 14\.1/)
+  const fill = cduAt({ dcCduMetric: 'fill', dcCduRange: '7' })
+  assert.equal((fill.match(/class="dcCduBar"/g) || []).length, 3)
+  assert.doesNotMatch(cduAt({ dcCduMetric: 'fill', dcCduRange: '24' }), /class="dcCduBar"/)
+  assert.match(cdText(cduAt({ dcCduMetric: 'fill', dcCduRange: '24' })), /No fill pump start in the last 24 h/)
+  assert.match(cduAt({ dcCduMetric: 'fill', dcCduRange: '30' }), /class="dcCduBar"/)
+  assert.match(cduAt({ dcCduMetric: 'nonsense', dcCduRange: '99' }), /data-act="dcCduMetric" data-v="app" aria-pressed="true"/)
+  assert.match(cduAt({}), /aria-pressed="true">24.h</)
+})
+
+test('Liquid cooling (CDU): the popovers give the source, the interval and the formula, and nothing is raw', () => {
+  const { cduAt, window } = overview('demo')
+  popStub(window)
+  const p = pops(cduAt({})).join(' || ').replace(/ /g, ' ')
+  assert.match(p, /Source: CDU controller via Modbus TCP into FIN/)
+  assert.match(p, /Source: calculated by EKO from P01, P08/)
+  assert.match(p, /Interval: every 60 s, stale after 3 missed; last update \d\d:\d\d:\d\d/)
+  assert.match(p, /Formula C04: heat to liquid = P07 ÷ 60 × density × specific heat × ΔT = 1,224 ÷ 60 × 1\.015 × 3\.94 × 10\.0 = 815\.8 kW\. C05: 85\.0 % of 960 kW IT\. C06: headroom = 1,000 kW rated after losing the largest CDU minus 815\.8 kW = 184 kW/)
+  assert.match(p, /Where the data comes from: CDU controller/)
+  assert.doesNotMatch(p, /\*\*|NaN|undefined|dc\.cdu\./)
+})
+
+test('Liquid cooling (CDU): no banned wording, no maker names, no NaN, in English and Arabic, on every trend view', () => {
+  const BANNED = [/\bcompliant\b/i, /\bcertified\b/i, /real time/i, /\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /due to/i, /because of/i, /root cause/i,
+    /siemens|desigo|sentron|vertiv|schneider|eaton|nvidia|khazna|dowfrost|coolchip|gb200|nvl72|reinhausen|\bJ2\b/i, /الوقت الحقيقي|الوقت الفعلي/, /الوحيد|فريد من نوعه/, /بسبب/, /[–—!]/, /NaN|undefined|dc\.cdu\.|\*\*/]
+  for (const lang of ['en', 'ar']) {
+    const { cduAt, window } = overview('demo', lang)
+    popStub(window)
+    for (const metric of ['app', 'fil', 'fkw', 'fill', 'dew']) for (const range of ['24', '7', '30']) {
+      const html = cduAt({ dcCduMetric: metric, dcCduRange: range }), txt = cdText(html) + ' ' + pops(html).join(' ')
+      for (const re of BANNED) assert.doesNotMatch(txt, re, lang + ' ' + metric + range)
+    }
+    if (lang === 'ar') { const html = cduAt({}); assert.match(cdText(html), /التبريد السائل/); assert.match(html, /dir="rtl"/); assert.match(html, /data-chip="cool"/) }
+  }
+})
+
+test('Liquid cooling (CDU): Live mode with no plant data says Not configured, and the page is in the sub-pages', () => {
+  const { cduAt, window } = overview('live')
+  assert.match(cdText(cduAt({})), /Not configured/)
+  assert.ok(window.EKO_LAYOUTS['dc-cdu'])
 })

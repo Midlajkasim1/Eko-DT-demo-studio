@@ -1,0 +1,506 @@
+/* Data Centre plug-in: the Liquid cooling (CDU) page, part 1. One illustrative AI pod: eight racks on a row manifold, two row CDUs (one
+   duty, one standby), the facility water loop and the dry coolers. The page reads the CDU controller's points (all demo values in
+   demo-data.js, kept in the `cdu` block) and shows: a status strip of seven chips, six key tiles with their source and formula in an
+   info popover, the loop drawn as boxes and pipes, the alarms of the pod (26 rules checked on the values), the control state, and the
+   loop health trends. Values marked Calculated are worked out here from the points; the limits are the site's settings in the data,
+   never in this code. The pod is separate from the site: it adds nothing to the site's alarm counts and nothing here writes to
+   the plant or to E.data. */
+(function(){
+  'use strict';
+  const I = window.EKO_I18N, P = window.EKO_P, U = window.EKO_DC_UI;
+  if(!I || !P || !U || P.WIDGETS.dcCdu) return;
+  const { esc, num, info, iso } = U;
+
+  const WORDS = [
+    ["zA", "Status", "الحالة"],
+    ["cCool", "Cooling", "التبريد"],
+    ["cRed", "Redundancy", "الاحتياط"],
+    ["cLeak", "Leak, level", "التسرب والمستوى"],
+    ["cFac", "Facility side", "جانب المنشأة"],
+    ["cLoop", "Loop health", "سلامة الحلقة"],
+    ["cDew", "Dew point", "نقطة الندى"],
+    ["cDue", "Due", "المستحق"],
+    ["stN", "Normal", "طبيعي"],
+    ["stA", "Attention", "انتباه"],
+    ["stX", "Alarm", "إنذار"],
+    ["stD", "No data", "لا بيانات"],
+    ["chipAria", "{c}: {s}. {r}", "{c}: {s}. {r}"],
+    ["rCool", "{s} °C, {f} L/min per kW", "{s} °م، {f} ل/د لكل ك.و"],
+    ["rCoolX", "Supply {s} °C, setpoint {p} °C", "الإمداد {s} °م، نقطة الضبط {p} °م"],
+    ["rRed", "N+1 held: pumps, CDUs, feeds A and B", "N+1 قائم: المضخات ووحدات CDU والتغذيتان A و B"],
+    ["rRedX", "Pumps {p}; CDUs {c}", "المضخات {p}؛ وحدات CDU {c}"],
+    ["rLeak", "No leak; tank {l} %; fills normal", "لا تسرب؛ الخزان {l} ٪؛ التعبئة طبيعية"],
+    ["rLeakF", "{n} fill starts in 7 days, baseline {b} a week", "{n} مرات تعبئة في 7 أيام، المرجع {b} في الأسبوع"],
+    ["rLeakX", "Leak {z} {st}", "تسرب {z} {st}"],
+    ["rLeakT", "Tank {l} %, low limit {lo} %", "الخزان {l} ٪، الحد الأدنى {lo} ٪"],
+    ["rFac", "{s} °C, {f} L/min, valve {v} %", "{s} °م، {f} ل/د، الصمام {v} ٪"],
+    ["rFacX", "Valve {v} %, no headroom", "الصمام {v} ٪، لا هامش"],
+    ["rFacT", "Supply {s} °C, limit {l} °C", "الإمداد {s} °م، الحد {l} °م"],
+    ["rLoop", "Approach +{d} K on baseline; filter {f} %; sample in limits", "الاقتراب +{d} ك عن المرجع؛ المرشح {f} ٪؛ العينة ضمن الحدود"],
+    ["rLoopX", "Approach +{d} K on baseline", "الاقتراب +{d} ك عن المرجع"],
+    ["rLoopF", "Filter {f} % loaded", "امتلاء المرشح {f} ٪"],
+    ["rLoopL", "Lab result outside limits", "نتيجة المختبر خارج الحدود"],
+    ["rDew", "{m} K above room dew point", "{m} ك فوق نقطة ندى الغرفة"],
+    ["rDewX", "{m} K above room dew point, margin {s} K", "{m} ك فوق نقطة ندى الغرفة، الهامش {s} ك"],
+    ["rDue", "Nothing overdue; pump changeover in {n} d", "لا شيء متأخر؛ تبديل المضخة بعد {n} يوم"],
+    ["rDueX", "Pump changeover overdue", "تبديل المضخة متأخر"],
+    ["rDueS", "Coolant sample overdue", "عينة سائل التبريد متأخرة"],
+    ["rData", "No reading for {s} s", "لا قراءة منذ {s} ث"],
+    ["tSup", "TCS supply", "إمداد TCS"],
+    ["tSupR", "Setpoint {p} °C · alarm above {a} °C", "نقطة الضبط {p} °م · إنذار فوق {a} °م"],
+    ["tRet", "Return and ΔT", "العودة و ΔT"],
+    ["tRetR", "ΔT {d} K · OCP 7.5 to 12 K", "ΔT {d} ك · OCP من 7.5 إلى 12 ك"],
+    ["tFlow", "Flow", "التدفق"],
+    ["tFlowR", "{k} L/min per kW · minimum {m} L/min", "{k} ل/د لكل ك.و · الحد الأدنى {m} ل/د"],
+    ["tDp", "Differential pressure", "فرق الضغط"],
+    ["tDpR", "Setpoint {p} bar · alarm below {a} bar", "نقطة الضبط {p} بار · إنذار تحت {a} بار"],
+    ["tApp", "Approach", "الاقتراب"],
+    ["tAppR", "Baseline {b} K at {lo} to {hi} % load", "المرجع {b} ك عند حمل {lo} إلى {hi} ٪"],
+    ["tHeat", "Heat to liquid", "الحرارة إلى السائل"],
+    ["tHeatR", "{p} % of {k} kW IT · headroom {h} kW", "{p} ٪ من {k} ك.و · الهامش {h} ك.و"],
+    ["srcCdu", "Source: CDU controller via Modbus TCP into FIN (demo value, assumed)", "المصدر: وحدة تحكم CDU عبر Modbus TCP إلى FIN (قيمة تجريبية، مفترضة)"],
+    ["srcCalc", "Source: calculated by EKO from {p} (CDU controller via Modbus TCP into FIN; demo values, assumed)", "المصدر: يحسبه EKO من {p} (وحدة تحكم CDU عبر Modbus TCP إلى FIN؛ قيم تجريبية، مفترضة)"],
+    ["ivl", "Interval: every {s} s, stale after {n} missed; last update {t}", "الفاصل: كل {s} ث، قديمة بعد {n} فواصل فائتة؛ آخر تحديث {t}"],
+    ["calcd", "Calculated", "محسوبة"],
+    ["fSup", "Point P01, the mean of the three supply sensors (P02): {a}, {b} and {c} °C, spread {sp} K (C14).", "النقطة P01، متوسط مستشعرات الإمداد الثلاثة (P02): {a} و {b} و {c} °م، الفارق {sp} ك (C14)."],
+    ["fRet", "Formula C02: ΔT = return P03 minus supply P01 = {r} minus {s} = {d} K.", "الصيغة C02: ΔT = العودة P03 ناقص الإمداد P01 = {r} ناقص {s} = {d} ك."],
+    ["fFlow", "Formula C03: flow per kW = P07 ÷ IT load = {f} ÷ {k} = {q} L/min per kW. The rack minimum is {m} L/min ({r} a rack).", "الصيغة C03: التدفق لكل ك.و = P07 ÷ حمل تقنية المعلومات = {f} ÷ {k} = {q} ل/د لكل ك.و. الحد الأدنى للخزائن {m} ل/د ({r} لكل خزانة)."],
+    ["fDp", "Point P06, supply to return; the pumps hold it at their setpoint (P33).", "النقطة P06، من الإمداد إلى العودة؛ تحافظ عليها المضخات عند نقطة ضبطها (P33)."],
+    ["fApp", "Formula C01: approach = TCS supply P01 minus facility supply P08 = {s} minus {f} = {a} K. C16: {d} K against the commissioning baseline at the same load band.", "الصيغة C01: الاقتراب = إمداد TCS P01 ناقص إمداد المنشأة P08 = {s} ناقص {f} = {a} ك. C16: {d} ك مقابل مرجع التشغيل الأولي عند نطاق الحمل نفسه."],
+    ["fHeat", "Formula C04: heat to liquid = P07 ÷ 60 × density × specific heat × ΔT = {f} ÷ 60 × {r} × {c} × {d} = {q} kW. C05: {p} % of {k} kW IT. C06: headroom = {cap} kW rated after losing the largest CDU minus {q} kW = {h} kW.", "الصيغة C04: الحرارة إلى السائل = P07 ÷ 60 × الكثافة × الحرارة النوعية × ΔT = {f} ÷ 60 × {r} × {c} × {d} = {q} ك.و. C05: {p} ٪ من {k} ك.و. C06: الهامش = {cap} ك.و مقننة بعد فقد أكبر وحدة ناقص {q} ك.و = {h} ك.و."],
+    ["zC", "Loop view", "عرض الحلقة"],
+    ["srcInfo", "Where the data comes from: CDU controller (Modbus TCP, BACnet/IP or SNMP; Redfish CoolingUnit where the vendor supports it, through a gateway): temperatures, flow, pressures, pumps, valve, filter, leak, level, control state.\nRow manifold sensors: flow and temperature per rack. BMS: facility water (FWS), dry coolers, room air at the CDUs. Server BMC (Redfish): GPU and cold plate temperatures, optional.\nThick lines are pipes (blue supply, violet return). EKO reads these points; it does not control the CDU.", "من أين تأتي البيانات: وحدة تحكم CDU (Modbus TCP أو BACnet/IP أو SNMP؛ و Redfish CoolingUnit حيث يدعمه المورد، عبر بوابة): الحرارة والتدفق والضغوط والمضخات والصمام والمرشح والتسرب والمستوى وحالة التحكم.\nمستشعرات مشعب الصف: التدفق والحرارة لكل خزانة. BMS: مياه المنشأة (FWS) والمبردات الجافة وهواء الغرفة عند وحدات CDU. وحدة BMC للخادم (Redfish): حرارة GPU والألواح الباردة، اختياري.\nالخطوط السميكة أنابيب (الأزرق إمداد، والبنفسجي عودة). يقرأ EKO هذه النقاط؛ ولا يتحكم في وحدة CDU."],
+    ["needT", "What an operator needs from a CDU", "ما يحتاجه المشغل من وحدة CDU"],
+    ["needSum", "{a} of {n} in this demo", "{a} من {n} في هذا العرض"],
+    ["need.supRet", "Supply and return temperature", "حرارة الإمداد والعودة"],
+    ["need.flow", "Flow", "التدفق"],
+    ["need.dp", "Differential pressure", "فرق الضغط"],
+    ["need.pumps", "Pumps, speed, run hours, N+1", "المضخات والسرعة وساعات التشغيل و N+1"],
+    ["need.filter", "Filter differential pressure", "فرق ضغط المرشح"],
+    ["need.level", "Tank level and fill pump", "مستوى الخزان ومضخة التعبئة"],
+    ["need.leak", "Leak detection and drip tray", "كشف التسرب وصينية التقطير"],
+    ["need.valve", "Facility valve command and feedback", "أمر صمام المنشأة وتغذيته الراجعة"],
+    ["need.fac", "Facility supply, return and flow", "إمداد المنشأة وعودتها وتدفقها"],
+    ["need.ph", "Coolant pH and conductivity (online)", "الأس الهيدروجيني والموصلية لسائل التبريد (مباشرة)"],
+    ["need.glycol", "Coolant lab result (glycol, inhibitor, metals)", "نتيجة مختبر سائل التبريد (الغليكول والمثبط والمعادن)"],
+    ["need.dew", "Room humidity and dew point", "رطوبة الغرفة ونقطة الندى"],
+    ["need.ctl", "Control mode and setpoints", "وضع التحكم ونقاط الضبط"],
+    ["shown", "in this demo", "في هذا العرض"],
+    ["zD", "Alarms on this pod", "إنذارات هذه الوحدة"],
+    ["zDinfo", "Rules A01 to A26 checked against the demo values. The pod is separate from the site: its alarms are not in the site's counts.\nAcknowledged in EKO is recorded in EKO (who, role, when); nothing is sent to the CDU or the BMS.", "القواعد A01 إلى A26 مطبقة على القيم التجريبية. الوحدة منفصلة عن الموقع: إنذاراتها ليست ضمن أعداد الموقع.\nالتسجيل في EKO يُحفظ في EKO (من، والدور، ومتى)؛ ولا يُرسل شيء إلى وحدة CDU أو BMS."],
+    ["none", "No active alarm on this pod", "لا إنذار نشط في هذه الوحدة"],
+    ["ctl", "Control state", "حالة التحكم"],
+    ["ctlPump", "Pumps", "المضخات"],
+    ["ctlPumpV", "{m} control, setpoint {v} {u}", "تحكم {m}، نقطة الضبط {v} {u}"],
+    ["mDP", "Differential pressure", "فرق الضغط"],
+    ["mFlow", "Flow", "التدفق"],
+    ["mTemp", "Temperature", "الحرارة"],
+    ["mSpeed", "Speed", "السرعة"],
+    ["ctlValve", "Facility valve", "صمام المنشأة"],
+    ["ctlValveV", "On TCS supply temperature, setpoint {v} °C", "على حرارة إمداد TCS، نقطة الضبط {v} °م"],
+    ["ctlValveA", "On approach, setpoint {v} K", "على الاقتراب، نقطة الضبط {v} ك"],
+    ["ctlDew", "Dew point override", "تجاوز نقطة الندى"],
+    ["ctlLead", "Group lead", "قائد المجموعة"],
+    ["ctlLeadV", "{a} duty; {b} standby, {r}", "{a} عاملة؛ {b} احتياطية، {r}"],
+    ["ready", "ready", "جاهزة"],
+    ["notReady", "not ready", "غير جاهزة"],
+    ["ctlMode", "CDU mode", "وضع CDU"],
+    ["auto", "Automatic", "آلي"],
+    ["manual", "Manual", "يدوي"],
+    ["local", "Local", "محلي"],
+    ["on", "On", "يعمل"],
+    ["off", "Off", "متوقف"],
+    ["ctlPr", "Pump redundancy", "احتياط المضخات"],
+    ["ctlCr", "CDU redundancy", "احتياط وحدات CDU"],
+    ["rHeld", "N+1 held", "N+1 قائم"],
+    ["rNone", "No spare", "لا احتياط"],
+    ["rShort", "Short", "عجز"],
+    ["ctlPrV", "{s} ({a} available, {n} running)", "{s} ({a} متاحة، {n} تعمل)"],
+    ["ctlFeeds", "Power feeds", "تغذيات الطاقة"],
+    ["feedsOk", "A and B healthy", "A و B سليمتان"],
+    ["feedsX", "Feed {f} lost", "فقدان التغذية {f}"],
+    ["ctlAge", "Data", "البيانات"],
+    ["ctlAgeV", "Every {s} s, last update {t}", "كل {s} ث، آخر تحديث {t}"],
+    ["zE", "Loop health", "سلامة الحلقة"],
+    ["tabT", "Trends", "المنحنيات"],
+    ["r24", "24 h", "24 ساعة"],
+    ["r7", "7 d", "7 أيام"],
+    ["r30", "30 d", "30 يوما"],
+    ["mApp", "Approach", "الاقتراب"],
+    ["mFil", "Filter ΔP", "ΔP المرشح"],
+    ["mFkw", "Flow per kW", "التدفق لكل ك.و"],
+    ["mFill", "Fill pump runs", "تشغيل مضخة التعبئة"],
+    ["mDew", "Supply and dew point", "الإمداد ونقطة الندى"],
+    ["modelled", "Modelled for the demo (assumed), not measured", "نموذج للعرض (مفترض)، غير مقاس"],
+    ["refBase", "Baseline {v} K", "المرجع {v} ك"],
+    ["refLim", "Alarm {v} bar", "الإنذار {v} بار"],
+    ["refOcp", "OCP {v}", "OCP {v}"],
+    ["refSup", "Supply {v} °C", "الإمداد {v} °م"],
+    ["refDew", "Dew point", "نقطة الندى"],
+    ["fillsNone", "No fill pump start in the last 24 h", "لم تعمل مضخة التعبئة في آخر 24 ساعة"],
+    ["perDay", "starts a day", "مرات في اليوم"],
+    ["perWeek", "starts a week", "مرات في الأسبوع"],
+    ["ctlInfo", "Pump redundancy is C09: available pumps minus running pumps (1 or more: N+1 held; 0: no spare; below 0: short). CDU redundancy is C10, the same rule across the group. Data age is C18: stale after three missed intervals.", "احتياط المضخات هو C09: المضخات المتاحة ناقص العاملة (1 أو أكثر: N+1 قائم؛ 0: لا احتياط؛ أقل من 0: عجز). احتياط وحدات CDU هو C10، القاعدة نفسها على المجموعة. عمر البيانات هو C18: قديمة بعد ثلاثة فواصل فائتة."],
+    ["d", "d", "يوم"],
+    ["h", "h", "ساعة"],
+    ["min", "min", "دقيقة"],
+    ["dImm", "immediate", "فوري"],
+    ["dS", "after {n} s", "بعد {n} ث"],
+    ["dM", "after {n} min", "بعد {n} دقيقة"],
+    ["p.critical", "Critical", "حرجة"],
+    ["p.high", "High", "عالية"],
+    ["p.medium", "Medium", "متوسطة"],
+    ["u_c", "°C", "°م"],
+    ["u_k", "K", "ك"],
+    ["u_bar", "bar", "بار"],
+    ["u_lpm", "L/min", "ل/د"],
+    ["u_kw", "kW", "ك.و"],
+    ["u_pct", "%", "٪"],
+    ["r.leakCrit", "Leak detector Critical", "كاشف التسرب حرج"],
+    ["r.leakWarn", "Leak detector Warning", "كاشف التسرب تحذير"],
+    ["r.tray", "Drip tray leak", "تسرب في صينية التقطير"],
+    ["r.supHigh", "TCS supply more than {v} K above setpoint", "إمداد TCS أعلى من نقطة الضبط بأكثر من {v} ك"],
+    ["r.supMax", "TCS supply above the rack maximum {v} °C", "إمداد TCS فوق الحد الأقصى للخزانة {v} °م"],
+    ["r.supLow", "TCS supply more than {v} K below setpoint", "إمداد TCS أقل من نقطة الضبط بأكثر من {v} ك"],
+    ["r.flowLow", "TCS flow below {v} L/min", "تدفق TCS أقل من {v} ل/د"],
+    ["r.dpLow", "TCS differential pressure below {v} bar", "فرق ضغط TCS أقل من {v} بار"],
+    ["r.pressHigh", "System pressure above {v} bar", "ضغط النظام فوق {v} بار"],
+    ["r.pressLow", "System pressure below {v} bar", "ضغط النظام تحت {v} بار"],
+    ["r.pumpFault", "Pump fault", "عطل مضخة"],
+    ["r.redLost", "Redundancy lost", "فقدان الاحتياط"],
+    ["r.stbyNotReady", "Standby CDU not ready", "وحدة CDU الاحتياطية غير جاهزة"],
+    ["r.valveDev", "Valve deviation above {v} %", "انحراف الصمام فوق {v} ٪"],
+    ["r.facFull", "Facility valve at {v} % or more for 10 min", "صمام المنشأة عند {v} ٪ أو أكثر لمدة 10 دقائق"],
+    ["r.facHigh", "Facility supply above {v} °C", "إمداد المنشأة فوق {v} °م"],
+    ["r.filter", "Filter ΔP above {v} bar", "ΔP المرشح فوق {v} بار"],
+    ["r.tank", "Tank below {v} %", "الخزان تحت {v} ٪"],
+    ["r.fills", "Fill events above baseline", "مرات التعبئة فوق المرجع"],
+    ["r.spread", "Supply sensors more than {v} K apart", "تباعد مستشعرات الإمداد بأكثر من {v} ك"],
+    ["r.dew", "Dew point margin below {v} K", "هامش نقطة الندى تحت {v} ك"],
+    ["r.online", "Online coolant quality out of range", "جودة سائل التبريد المقاسة مباشرة خارج النطاق"],
+    ["r.lab", "Lab result outside in use limits", "نتيجة المختبر خارج حدود الاستخدام"],
+    ["r.feed", "Power feed lost", "فقدان تغذية الطاقة"],
+    ["r.stale", "No data from the CDU", "لا بيانات من وحدة CDU"],
+    ["r.drift", "Approach more than {v} K above its baseline", "الاقتراب أعلى من مرجعه بأكثر من {v} ك"],
+    ["p_title", "Liquid cooling (CDU)", "التبريد السائل (CDU)"],
+    ["p_info", "This configuration is modelled on demo data to show how EKO represents this equipment. It is not a production site.", "هذا التكوين مبني على بيانات تجريبية لبيان كيف يمثل EKO هذه المعدات. ليس موقع تشغيل فعلي."],
+    ["p_info2", "The pod is separate from the site: it adds no alarm to the site's counts and no kW to the site's totals. Every value is assumed; each carries its basis in the equipment card.", "الوحدة منفصلة عن الموقع: لا تضيف أي إنذار إلى أعداد الموقع ولا أي كيلوواط إلى مجاميعه. كل قيمة مفترضة، ومع كل منها أساسها في بطاقة المعدة."],
+    ["p_illus", "Illustrative configuration.", "تكوين توضيحي."],
+    ["p_dry", "Dry coolers", "المبردات الجافة"],
+    ["p_dryV", "{n} units · assist {a}", "{n} وحدات · المساعد {a}"],
+    ["p_fwl", "Facility water", "مياه المنشأة"],
+    ["p_fwlV", "FWS · supply {s} °C · {c}", "FWS · الإمداد {s} °م · {c}"],
+    ["p_hxL", "Plate heat exchanger", "مبادل حراري لوحي"],
+    ["p_pumpsV", "Pumps {r} of {n} · {s} %", "المضخات {r} من {n} · {s} ٪"],
+    ["p_filtV", "Filter ΔP {v} bar", "ΔP المرشح {v} بار"],
+    ["p_leakV", "Leak {v}", "التسرب {v}"],
+    ["p_duty", "Duty, running", "عاملة، تعمل"],
+    ["p_standbyR", "Standby, ready", "احتياطية، جاهزة"],
+    ["p_standbyN", "Standby, not ready", "احتياطية، غير جاهزة"],
+    ["p_man", "Row manifold", "مشعب الصف"],
+    ["p_manV", "Flow and temperature per rack", "التدفق والحرارة لكل خزانة"],
+    ["p_manF", "{f} L/min", "{f} ل/د"],
+    ["p_rackV", "{k} kW · {f} L/min", "{k} ك.و · {f} ل/د"],
+    ["bySrc.cdu", "CDU controller", "وحدة تحكم CDU"],
+    ["bySrc.eko", "EKO rule", "قاعدة EKO"],
+    ["bySrc.both", "CDU controller and EKO rule, shown once", "وحدة تحكم CDU وقاعدة EKO، يظهر مرة واحدة"],
+    ["p_noneV", "none", "لا يوجد"]
+  ];
+  WORDS.forEach(([k, en, ar]) => { I.en['dc.cdu.' + k] = en; I.ar['dc.cdu.' + k] = ar; });
+
+  const NB = String.fromCharCode(0xA0);
+  /* a figure and its unit never part at a line end */
+  const KEEP = /(\d) (?=(?:%|٪|°C|°م|K|ك|kW|ك\.و|L\/min|ل\/د|bar|بار|d|h|min|يوم|ساعة|دقيقة|s|ث)(?![A-Za-zء-ي]))/g;
+  const w = (E, k, v) => U.t(E, 'dc.cdu.' + k, v).replace(KEEP, '$1' + NB);
+  const u = (E, k) => w(E, 'u_' + k);
+  const cduOf = E => (E.data && E.data.dataCentre || {}).cdu;
+  const at = (E, ms) => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const hms = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
+  const MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'] };
+  const dayAt = (E, ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON[E.lang === 'ar' ? 'ar' : 'en'][d.getMonth()] + ' ' + iso(E, at(E, ms)); };
+  function dur(E, ms){
+    const m = Math.max(0, Math.round(ms / 60000)), dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
+    return dd ? dd + ' ' + w(E, 'd') + ' ' + hh + ' ' + w(E, 'h') : hh ? hh + ' ' + w(E, 'h') + ' ' + mm + ' ' + w(E, 'min') : mm + ' ' + w(E, 'min');
+  }
+
+  /* ---------- the point values P01 to P39 at the page clock ---------- */
+  function V(E){
+    const X = cduOf(E), sec = X.interval.s, now = E.nowMs(), H = 36e5, D = 864e5;
+    return {
+      now, P01: X.secondary.supplyC, P02: X.sensors.supplyC.slice(), P03: X.secondary.returnC, P04: X.pressures.supplyBar, P05: X.pressures.returnBar, P06: X.secondary.dpBar,
+      P07: X.racks.reduce((s, r) => s + r.flowLpm, 0), P08: X.facility.supplyC, P09: X.facility.returnC, P11: X.facility.flowLpm, P12: X.valve.cmdPct, P13: X.valve.fbPct,
+      pumps: X.pumps.map(p => Object.assign({}, p)), P19: X.filter.dpBar, P20: X.tank.levelPct, fills: X.fillsAgoH.map(h => now - h * H),
+      zones: X.leak.zones.map(z => Object.assign({}, z)), P23: X.leak.tray, P24: X.room.airC, P25: X.room.rhPct, P26: X.room.dewPointC, P27: X.coolantOnline.ph, P28: X.coolantOnline.condUsCm,
+      P30: Object.assign({}, X.feeds), ctl: Object.assign({}, X.control), codes: X.alarmCodes.slice(), comms: X.comms,
+      cdus: X.cdus.map(c => ({ id: c.id, role: c.role, ready: c.ready, run: c.role === 'duty', comms: 'OK', rated: c.ratedKw })),
+      it: X.racks.reduce((s, r) => s + r.kw, 0), racks: X.racks.length,
+      last: Math.floor(now / (sec * 1000)) * sec * 1000 - X.interval.lastAgoS * 1000, weekAgo: X.tank.weekAgoPct,
+      lastChangeover: now - X.changeover.agoH * H, lab: Object.assign({}, X.lab, { nextDueMs: now + X.lab.nextInD * D })
+    };
+  }
+
+  /* ---------- the calculated values C01 to C18 ---------- */
+  function calc(E, v){
+    const X = cduOf(E), cool = X.coolant, B = X.baseline;
+    const C01 = v.P01 - v.P08, C02 = v.P03 - v.P01, C03 = v.P07 / v.it, C04 = v.P07 / 60 * cool.densityKgL * cool.cpKjKgK * C02, C05 = C04 / v.it * 100;
+    const cap = v.cdus.reduce((s, c) => s + c.rated, 0) - Math.max(...v.cdus.map(c => c.rated)), C06 = cap - C04;
+    const T = v.P24, RH = v.P25, g = Math.log(RH / 100) + 17.62 * T / (243.12 + T), C07 = 243.12 * g / (17.62 - g), dew = v.P26 != null ? v.P26 : C07, C08 = v.P01 - dew;
+    const runC = v.cdus.find(c => c.run) || v.cdus[0], pumpsOf = v.pumps.filter(p => p.cdu === runC.id), pa = pumpsOf.filter(p => !p.fault).length, pr = pumpsOf.filter(p => p.run).length;
+    const red = n => n >= 1 ? 'held' : n === 0 ? 'none' : 'short';
+    const ca = v.cdus.filter(c => (c.run || c.ready) && c.comms === 'OK').length, cr = v.cdus.filter(c => c.run).length;
+    const C11 = (v.P19 - X.filter.cleanBar) / (X.filter.limitBar - X.filter.cleanBar) * 100, C12 = Math.abs(v.P12 - v.P13), C13 = v.P13 >= X.site.valveFullPct ? 'none' : 'ok', C14 = Math.max(...v.P02) - Math.min(...v.P02);
+    const wk = v.fills.filter(t => t <= v.now && t > v.now - 7 * 864e5).length, dayN = v.fills.filter(t => t <= v.now && t > v.now - 864e5).length, loss = v.weekAgo - v.P20;
+    const load = v.it / X.itDesignKw * 100, band = B.bands.find(b => load >= b.lo && load <= b.hi) || B.bands[B.bands.length - 1], runP = v.pumps.find(p => p.run) || { speedPct: 0 };
+    const C16 = { app: C01 - band.approachK, speed: runP.speedPct - band.speedPct, dp: v.P06 - band.dpBar };
+    const C17 = Math.floor((v.now - v.lastChangeover) / 864e5), C18 = Math.round((v.now - v.last) / 1000);
+    return { C01, C02, C03, C04, C05, C06, cap, C07, dew, C08, C09: red(pa - pr), pa, pr, C10: red(ca - cr), ca, cr, C11, C12, C13, C14, C15: { wk, day: dayN, loss }, C16, band, load, C17, C18 };
+  }
+
+  /* ---------- the 26 alarm rules, checked on the values ---------- */
+  const labOut = (X, lab) => X.labLimits.filter(L => { const x = +lab[L.k]; return !isFinite(x) || (L.lo != null && x < L.lo) || (L.hi != null && x > L.hi); }).map(L => L.k);
+  function cond(E, v, c, r){
+    const X = cduOf(E), st = X.site, ctl = v.ctl;
+    switch(r.k){
+      case 'leakCrit': return v.zones.some(z => z.state === 'Critical');
+      case 'leakWarn': return v.zones.some(z => z.state === 'Warning');
+      case 'tray': return v.P23 !== 'OK';
+      case 'supHigh': return v.P01 > ctl.valveSpC + r.v;
+      case 'supMax': return v.P01 > X.rackLimits.maxSupplyC;
+      case 'supLow': return v.P01 < ctl.valveSpC - r.v;
+      case 'flowLow': return v.P07 < X.rackLimits.minFlowLpm * v.racks;
+      case 'dpLow': return v.P06 < st.dpLowBar;
+      case 'pressHigh': return v.P04 > st.pressHighBar;
+      case 'pressLow': return v.P05 < st.pressLowBar;
+      case 'pumpFault': return v.pumps.some(p => p.fault);
+      case 'redLost': return c.C09 !== 'held' || c.C10 !== 'held';
+      case 'stbyNotReady': return v.cdus.some(q => q.role === 'standby' && !q.ready && !q.run);
+      case 'valveDev': return c.C12 > st.valveDevPct;
+      case 'facFull': return c.C13 === 'none';
+      case 'facHigh': return v.P08 > st.facSupplyHighC;
+      case 'filter': return v.P19 > X.filter.limitBar;
+      case 'tank': return v.P20 < X.tank.lowPct;
+      case 'fills': return c.C15.wk > st.fillsX * X.baseline.fillsWeek;
+      case 'spread': return c.C14 > st.spreadK;
+      case 'dew': return c.C08 < st.dewMarginK;
+      case 'online': return v.P27 < st.online.phLo || v.P27 > st.online.phHi || v.P28 > st.online.condHi;
+      case 'lab': return labOut(X, v.lab).length > 0;
+      case 'feed': return Object.keys(v.P30).some(f => v.P30[f] !== 'OK');
+      case 'stale': return v.comms !== 'OK' || c.C18 > X.interval.s * X.interval.staleN;
+      case 'drift': return c.C16.app > st.approachDriftK;
+    }
+    return false;
+  }
+  /* one row per rule; the CDU controller's own codes and an EKO rule on the same condition show once */
+  function alarms(E, v, c){
+    const X = cduOf(E), out = [];
+    X.rules.forEach(r => {
+      const hit = cond(E, v, c, r), code = v.codes.find(q => q.rule === r.id);
+      if(!hit && !code) return;
+      const by = code && (hit && r.by === 'eko') ? 'both' : code ? (hit ? 'both' : 'cdu') : r.by;
+      const t = r.k === 'fills' ? Math.max(...v.fills.filter(f => f <= v.now)) : v.now;
+      const pri = r.k === 'tank' && v.P20 < X.tank.emptyPct ? 'critical' : r.k === 'pumpFault' && c.C09 === 'short' ? 'critical' : r.pri;
+      out.push({ id: r.id, k: r.k, pri, by, at: t, rule: r });
+    });
+    const PR = { critical: 0, high: 1, medium: 2 };
+    return out.sort((a, b) => PR[a.pri] - PR[b.pri] || b.at - a.at);
+  }
+  function ruleV(E, r){
+    const X = cduOf(E), st = X.site;
+    return { supHigh: r.v, supLow: r.v, supMax: X.rackLimits.maxSupplyC, flowLow: X.rackLimits.minFlowLpm * X.racks.length, dpLow: st.dpLowBar, pressHigh: st.pressHighBar, pressLow: st.pressLowBar,
+      valveDev: st.valveDevPct, facFull: st.valveFullPct, facHigh: st.facSupplyHighC, filter: X.filter.limitBar, tank: X.tank.lowPct, spread: st.spreadK, dew: st.dewMarginK, drift: st.approachDriftK }[r.k];
+  }
+  const ruleText = (E, r) => { const x = ruleV(E, r); return w(E, 'r.' + r.k, { v: x == null ? '' : num(x, x % 1 ? 1 : 0) }); };
+  const priTag = (E, p) => `<span class="dcCduPri" data-p="${p}"><span class="ekPriIc" data-sev="${p}" data-ack="0" aria-hidden="true"></span>${esc(w(E, 'p.' + p))}</span>`;
+
+  /* ---------- zone A: the status strip, seven chips ---------- */
+  const R3 = (E, k) => w(E, 'r' + { held: 'Held', none: 'None', short: 'Short' }[k]);
+  function chips(E, v, c, A){
+    const X = cduOf(E), has = ks => A.find(a => ks.includes(a.k)), st = (al, att) => al ? 'alarm' : att ? 'attention' : 'normal';
+    const stale = c.C18 > X.interval.s * X.interval.staleN || v.comms !== 'OK', out = [];
+    const add = (k, s, r, zone, a) => out.push({ k, s: stale ? 'nodata' : s, r: stale ? w(E, 'rData', { s: c.C18 }) : r, zone, pri: a ? a.pri : null });
+    { const a = has(['supHigh', 'supMax', 'supLow', 'flowLow', 'dpLow']);
+      add('cool', st(a), a && /^sup/.test(a.k) ? w(E, 'rCoolX', { s: num(v.P01, 1), p: num(v.ctl.valveSpC) }) : w(E, 'rCool', { s: num(v.P01, 1), f: num(c.C03, 2) }), 'B', a); }
+    { const a = has(['redLost', 'stbyNotReady', 'pumpFault', 'feed']);
+      add('red', st(a), a ? w(E, 'rRedX', { p: R3(E, c.C09), c: R3(E, c.C10) }) : w(E, 'rRed'), 'D', a); }
+    { const a = has(['leakCrit', 'leakWarn', 'tray', 'tank', 'fills']), z = v.zones.find(q => q.state !== 'OK');
+      add('leak', st(a), z ? w(E, 'rLeakX', { z: iso(E, z.id), st: z.state === 'Critical' ? w(E, 'p.critical') : z.state }) : a && a.k === 'fills' ? w(E, 'rLeakF', { n: c.C15.wk, b: X.baseline.fillsWeek })
+        : a && a.k === 'tank' ? w(E, 'rLeakT', { l: num(v.P20), lo: X.tank.lowPct }) : w(E, 'rLeak', { l: num(v.P20) }), a && a.k === 'fills' ? 'E' : 'C', a); }
+    { const a = has(['facFull', 'facHigh', 'valveDev']);
+      add('fac', st(a), a && a.k === 'facFull' ? w(E, 'rFacX', { v: num(v.P13) }) : a && a.k === 'facHigh' ? w(E, 'rFacT', { s: num(v.P08, 1), l: X.site.facSupplyHighC })
+        : w(E, 'rFac', { s: num(v.P08, 1), f: num(v.P11), v: num(v.P12) }), 'C', a); }
+    { const a = has(['drift', 'filter', 'lab', 'online', 'spread']);
+      add('loop', st(a), a && a.k === 'lab' ? w(E, 'rLoopL') : a && a.k === 'filter' ? w(E, 'rLoopF', { f: num(c.C11) }) : a ? w(E, 'rLoopX', { d: num(c.C16.app, 1) })
+        : w(E, 'rLoop', { d: num(c.C16.app, 1), f: num(c.C11) }), 'E', a); }
+    { const a = has(['dew']);
+      add('dew', st(a, v.ctl.dewOverride), a ? w(E, 'rDewX', { m: num(c.C08, 1), s: X.site.dewMarginK }) : w(E, 'rDew', { m: num(c.C08, 1) }), 'E', a); }
+    { const chg = c.C17 > X.changeover.everyD, smp = v.now > v.lab.nextDueMs;
+      add('due', st(null, chg || smp || v.ctl.mode !== 'auto'), chg ? w(E, 'rDueX') : smp ? w(E, 'rDueS') : w(E, 'rDue', { n: Math.max(0, X.changeover.everyD - c.C17) }), 'E', null); }
+    return out;
+  }
+  const CHN = { cool: 'cCool', red: 'cRed', leak: 'cLeak', fac: 'cFac', loop: 'cLoop', dew: 'cDew', due: 'cDue' }, STW = { normal: 'stN', attention: 'stA', alarm: 'stX', nodata: 'stD' };
+  function strip(E, L){
+    return `<section class="dcCduStrip" data-zone="A" aria-label="${esc(w(E, 'zA'))}">${L.map(x => {
+      const s = w(E, STW[x.s]), n = w(E, CHN[x.k]);
+      const mark = x.s === 'alarm' ? `<span class="ekPriIc" data-sev="${esc(x.pri)}" data-ack="0" aria-hidden="true"></span>` : `<span class="dcCduDot" data-s="${x.s}" aria-hidden="true"></span>`;
+      return `<button type="button" class="dcCduChip" data-chip="${x.k}" data-st="${x.s}" data-act="dcCduChip" data-v="${x.k}" data-zone="${x.zone}" aria-label="${esc(w(E, 'chipAria', { c: n, s, r: x.r }))}">`
+        + `<span class="dcCduCh">${mark}<b>${esc(n)}</b><span class="dcCduCs">${esc(s)}</span></span><span class="dcCduCr">${esc(x.r)}</span></button>`;
+    }).join('')}</section>`;
+  }
+
+  /* ---------- zone B: the six tiles ---------- */
+  const popLines = (E, v, calcd, pts, line) => [calcd ? w(E, 'srcCalc', { p: pts }) : w(E, 'srcCdu'), w(E, 'ivl', { s: cduOf(E).interval.s, n: cduOf(E).interval.staleN, t: iso(E, hms(v.last)) }), line];
+  function tiles(E, v, c){
+    const X = cduOf(E), cool = X.coolant, sp = v.ctl.valveSpC, a04 = X.rules.find(r => r.id === 'A04').v, b = c.band, minF = X.rackLimits.minFlowLpm * v.racks;
+    const T = (k, label, val, unit, ref, lines, metric, calcd) => `<div class="dcTile dcCduTile" data-k="${k}"><div class="dcH"><span>${esc(label)}</span>${info(E, lines, 'dc-cdu-t-' + k)}</div>`
+      + `<button type="button" class="dcCduTv" data-act="dcCduMetric" data-v="${metric}" aria-label="${esc(w(E, 'tileGo', { t: label }))}"><span class="dcGnV"><b>${esc(val)}</b><small>${esc(NB + unit)}</small></span></button>`
+      + `<p class="dcGnSub">${calcd ? `<span class="dcCduCalc">${esc(w(E, 'calcd'))}</span> · ` : ''}${esc(ref)}</p></div>`;
+    return `<div class="dcCduTiles" data-zone="B">${[
+      T('sup', w(E, 'tSup'), num(v.P01, 1), u(E, 'c'), w(E, 'tSupR', { p: num(sp), a: num(sp + a04) }), popLines(E, v, false, '', w(E, 'fSup', { a: num(v.P02[0], 1), b: num(v.P02[1], 1), c: num(v.P02[2], 1), sp: num(c.C14, 1) })), 'dew'),
+      T('ret', w(E, 'tRet'), num(v.P03, 1), u(E, 'c'), w(E, 'tRetR', { d: num(c.C02, 1) }), popLines(E, v, true, 'P01, P03', w(E, 'fRet', { r: num(v.P03, 1), s: num(v.P01, 1), d: num(c.C02, 1) })), 'app', true),
+      T('flow', w(E, 'tFlow'), num(v.P07), u(E, 'lpm'), w(E, 'tFlowR', { k: num(c.C03, 2), m: num(minF) }), popLines(E, v, true, 'P07', w(E, 'fFlow', { f: num(v.P07), k: num(v.it), q: num(c.C03, 3), m: num(minF), r: X.rackLimits.minFlowLpm })), 'fkw', true),
+      T('dp', w(E, 'tDp'), num(v.P06, v.P06 * 10 % 1 ? 2 : 1), u(E, 'bar'), w(E, 'tDpR', { p: num(v.ctl.pumpSp, 1), a: num(X.site.dpLowBar, 1) }), popLines(E, v, false, '', w(E, 'fDp')), 'fil'),
+      T('app', w(E, 'tApp'), num(c.C01, 1), u(E, 'k'), w(E, 'tAppR', { b: num(b.approachK, 1), lo: b.lo, hi: b.hi }), popLines(E, v, true, 'P01, P08', w(E, 'fApp', { s: num(v.P01, 1), f: num(v.P08, 1), a: num(c.C01, 1), d: (c.C16.app >= 0 ? '+' : '') + num(c.C16.app, 1) })), 'app', true),
+      T('heat', w(E, 'tHeat'), num(c.C04), u(E, 'kw'), w(E, 'tHeatR', { p: num(c.C05), k: num(v.it), h: num(c.C06) }),
+        popLines(E, v, true, 'P07, P01, P03', w(E, 'fHeat', { f: num(v.P07), r: num(cool.densityKgL, 3), c: num(cool.cpKjKgK, 2), d: num(c.C02, 1), q: num(c.C04, 1), p: num(c.C05, 1), k: num(v.it), cap: num(c.cap), h: num(c.C06) })), 'fkw', true)
+    ].join('')}</div>`;
+  }
+
+  /* ---------- zone C: the loop drawn as boxes and pipes (1000 x 430, boxes in per cent, pipes in the same units) ---------- */
+  const VW = 1000, VH = 430;
+  function box(E, o){
+    const pc = (a, b) => (a / b * 100).toFixed(2) + '%';
+    const lines = (o.lines || []).filter(Boolean).map(l => `<span class="dcCduBv">${esc(l)}</span>`).join('');
+    return `<div class="dcCduBox${o.cls ? ' ' + o.cls : ''}" data-box="${esc(o.id)}" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" style="left:${pc(o.x, VW)};top:${pc(o.y, VH)};width:${pc(o.w, VW)};height:${pc(o.h, VH)}">`
+      + `<span class="dcCduBi">${esc(o.title)}</span>${lines}${o.state ? `<span class="dcCduBs${o.sb ? ' dcCduSb' : ''}"><i></i>${esc(o.state)}</span>` : ''}</div>`;
+  }
+  function drawing(E, v, c){
+    const X = cduOf(E), boxes = [], pipe = [], lab = [];
+    const dry = { x: 10, y: 20, w: 180, h: 90 }, fwl = { x: 10, y: 195, w: 180, h: 90 }, man = { x: 570, y: 40, w: 130, h: 350 };
+    const rk = i => ({ x: 770, y: 40 + i * 44.4, w: 220, h: 40 });
+    boxes.push(box(E, { id: X.dry.id, title: w(E, 'p_dry'), lines: [X.dry.id + ' · ' + w(E, 'p_dryV', { n: X.dry.units, a: w(E, X.dry.assist ? 'on' : 'off') })], cls: 'dcCduDry', x: dry.x, y: dry.y, w: dry.w, h: dry.h }));
+    boxes.push(box(E, { id: X.facility.id, title: w(E, 'p_fwl'), lines: [w(E, 'p_fwlV', { s: X.facility.supplyC, c: X.facility.cls })], cls: 'dcCduFwl', x: fwl.x, y: fwl.y, w: fwl.w, h: fwl.h }));
+    const cb = [{ x: 290, y: 30, w: 230, h: 165 }, { x: 290, y: 235, w: 230, h: 165 }];
+    X.cdus.forEach((cd, i) => {
+      const duty = cd.role === 'duty', pumps = v.pumps.filter(p => p.cdu === cd.id), run = pumps.filter(p => p.run).length, sp = Math.max(0, ...pumps.map(p => p.speedPct));
+      const leak = cd.leak === 'none' ? w(E, 'p_noneV') : cd.leak;
+      boxes.push(box(E, { id: cd.id, title: cd.id, cls: 'dcCduCdu', sb: !duty, state: duty ? w(E, 'p_duty') : w(E, cd.ready ? 'p_standbyR' : 'p_standbyN'),
+        lines: [duty ? w(E, 'p_hxL') : null, duty ? w(E, 'p_pumpsV', { r: run, n: pumps.length, s: sp }) : null, duty ? w(E, 'p_filtV', { v: num(cd.filterDpBar, 2) }) : null, w(E, 'p_leakV', { v: leak })], x: cb[i].x, y: cb[i].y, w: cb[i].w, h: cb[i].h }));
+    });
+    boxes.push(box(E, { id: X.manifold, title: w(E, 'p_man'), cls: 'dcCduMan', lines: [X.manifold, w(E, 'p_manV'), w(E, 'p_manF', { f: num(v.P07) })], x: man.x, y: man.y, w: man.w, h: man.h }));
+    X.racks.forEach((r, i) => boxes.push(box(E, { id: r.id, title: r.id, cls: 'dcCduRk', lines: [w(E, 'p_rackV', { k: num(r.kw), f: num(r.flowLpm) })], ...rk(i) })));
+    const pp = (cls, d, tri) => pipe.push(`<g class="dcCduPipe ${cls}"><path d="${d}" vector-effect="non-scaling-stroke"/>${tri || ''}</g>`);
+    const tri = (x, y, dir, s) => { s = s || 5; const P2 = dir === 'r' ? [[x + s, y], [x - s, y - s], [x - s, y + s]] : dir === 'l' ? [[x - s, y], [x + s, y - s], [x + s, y + s]] : dir === 'd' ? [[x, y + s], [x - s, y - s], [x + s, y - s]] : [[x, y - s], [x - s, y + s], [x + s, y + s]];
+      return `<polygon points="${P2.map(p => p.join(',')).join(' ')}"/>`; };
+    const txt = (x, y, t, a) => lab.push(`<text class="dcCduPl" x="${x}" y="${y}" text-anchor="${a}">${esc(t)}</text>`);
+    /* the facility loop: the dry coolers down to the loop (supply), back up (return) */
+    pp('dcCduSup', `M${dry.x + 95 - 5} ${dry.y + dry.h}V${fwl.y}`, tri(dry.x + 90, (dry.y + dry.h + fwl.y) / 2, 'd'));
+    pp('dcCduRet', `M${dry.x + 95 + 5} ${fwl.y}V${dry.y + dry.h}`, tri(dry.x + 100, (dry.y + dry.h + fwl.y) / 2, 'u'));
+    txt(dry.x + 82, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.supplyC) + ' ' + u(E, 'c'), 'end'); txt(dry.x + 108, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.returnC) + ' ' + u(E, 'c'), 'start');
+    const fcy = fwl.y + fwl.h / 2;
+    X.cdus.forEach((cd, i) => {
+      const duty = cd.role === 'duty', cy = cb[i].y + cb[i].h / 2, st = duty ? '' : ' dcCduStby', xm = (fwl.x + fwl.w + cb[i].x) / 2 + (duty ? -6 : 6);
+      pp('dcCduSup' + st, `M${fwl.x + fwl.w} ${fcy - 5}H${xm - 5}V${cy - 5}H${cb[i].x}`, duty ? tri(cb[i].x - 12, cy - 5, 'r') : '');
+      pp('dcCduRet' + st, `M${cb[i].x} ${cy + 5}H${xm + 5}V${fcy + 5}H${fwl.x + fwl.w}`, duty ? tri(fwl.x + fwl.w + 12, fcy + 5, 'l') : '');
+      const xa = cb[i].x + cb[i].w, xb = man.x, xc = (xa + xb) / 2;
+      pp('dcCduSup' + st, `M${xa} ${cy - 7}H${xb}`, duty ? tri(xc, cy - 7, 'r') : '');
+      pp('dcCduRet' + st, `M${xb} ${cy + 7}H${xa}`, duty ? tri(xc, cy + 7, 'l') : '');
+      if(duty){ txt(xc, cy - 14, num(v.P01, 1) + ' ' + u(E, 'c'), 'middle'); txt(xc, cy + 25, num(v.P03, 1) + ' ' + u(E, 'c'), 'middle'); }
+    });
+    X.racks.forEach((r, i) => { const b = rk(i), cy = b.y + b.h / 2;
+      pp('dcCduSup dcCduStub', `M${man.x + man.w} ${cy - 4}H${b.x}`, tri(b.x - 7, cy - 4, 'r', 3.5)); pp('dcCduRet dcCduStub', `M${b.x} ${cy + 4}H${man.x + man.w}`); });
+    return `<div class="dcCduScroll"><div class="dcCduCv" dir="ltr"><svg class="dcCduLn" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">${pipe.join('')}</svg>`
+      + `<svg class="dcCduLb" viewBox="0 0 ${VW} ${VH}" aria-hidden="true">${lab.join('')}</svg>${boxes.join('')}</div></div>`;
+  }
+  const NEED = [['supRet', 'S17 S18'], ['flow', 'S17 S18'], ['dp', 'S17 S18'], ['pumps', 'S16 S17'], ['filter', 'S17'], ['level', 'S17'], ['leak', 'S16 S17'], ['valve', 'S17 S18'], ['fac', 'S17'], ['ph', 'S16'], ['glycol', 'S10'], ['dew', 'S17'], ['ctl', 'S16 S17']];
+  function loopInfo(E){
+    return info(E, [w(E, 'srcInfo'), w(E, 'needT') + ': ' + w(E, 'needSum', { a: NEED.length, n: NEED.length })].concat(NEED.map(x => w(E, 'need.' + x[0]) + ': ' + w(E, 'shown'))), 'dc-cdu-src');
+  }
+
+  /* ---------- zone D: the alarms of this pod and the control state ---------- */
+  function zoneD(E, v, c, A){
+    const X = cduOf(E), sep = E.lang === 'ar' ? '، ' : ', ';
+    const rows = A.length ? `<ul class="dcCduAl">${A.map(a => `<li class="dcCduAr" data-al="${a.id}" data-p="${a.pri}"><div class="dcCduAt">${priTag(E, a.pri)}<span>${esc(ruleText(E, a.rule))}</span></div>`
+      + `<p class="dcMeta">${esc([w(E, 'bySrc.' + a.by), dayAt(E, a.at) + sep + dur(E, v.now - a.at)].join(' · '))}</p></li>`).join('')}</ul>` : `<p class="dcNone">${esc(w(E, 'none'))}</p>`;
+    const ctl = v.ctl, d = v.cdus.find(q => q.role === 'duty'), s = v.cdus.find(q => q.role === 'standby'), lead = v.cdus.find(q => q.run) || d, other = v.cdus.find(q => !q.run) || s;
+    const kv = [[w(E, 'ctlPump'), w(E, 'ctlPumpV', { m: w(E, { DP: 'mDP', flow: 'mFlow', temp: 'mTemp', speed: 'mSpeed' }[ctl.pumpMode] || 'mDP'), v: num(ctl.pumpSp, 1), u: u(E, ctl.pumpMode === 'DP' ? 'bar' : 'lpm') })],
+      [w(E, 'ctlValve'), ctl.valveMode === 'supply' ? w(E, 'ctlValveV', { v: num(ctl.valveSpC) }) : w(E, 'ctlValveA', { v: num(ctl.valveSpK || 0, 1) })],
+      [w(E, 'ctlDew'), w(E, ctl.dewOverride ? 'on' : 'off')],
+      [w(E, 'ctlLead'), w(E, 'ctlLeadV', { a: iso(E, lead.id), b: iso(E, other.id), r: w(E, other.ready ? 'ready' : 'notReady') })],
+      [w(E, 'ctlMode'), w(E, ctl.mode)],
+      [w(E, 'ctlPr'), w(E, 'ctlPrV', { s: R3(E, c.C09), a: c.pa, n: c.pr })], [w(E, 'ctlCr'), w(E, 'ctlPrV', { s: R3(E, c.C10), a: c.ca, n: c.cr })],
+      [w(E, 'ctlFeeds'), Object.keys(v.P30).every(f => v.P30[f] === 'OK') ? w(E, 'feedsOk') : w(E, 'feedsX', { f: Object.keys(v.P30).filter(f => v.P30[f] !== 'OK').join(', ') })],
+      [w(E, 'ctlAge'), w(E, 'ctlAgeV', { s: X.interval.s, t: iso(E, hms(v.last)) })]];
+    return `<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">${esc(w(E, 'zD'))}</span>${info(E, [w(E, 'zDinfo')], 'dc-cdu-d')}</div>${rows}`
+      + `<div class="dcH dcCduH2"><span class="alcardt">${esc(w(E, 'ctl'))}</span>${info(E, [w(E, 'ctlInfo')], 'dc-cdu-ctl')}</div>`
+      + `<dl class="dcCduKv">${kv.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`;
+  }
+
+  /* ---------- zone E: loop health, the trends ---------- */
+  const METRIC = [['app', 'mApp'], ['fil', 'mFil'], ['fkw', 'mFkw'], ['fill', 'mFill'], ['dew', 'mDew']];
+  const metricOf = E => METRIC.some(m => m[0] === E.state.dcCduMetric) ? E.state.dcCduMetric : 'app';
+  const rangeOf = E => ['24', '7', '30'].includes(E.state.dcCduRange) ? E.state.dcCduRange : '24';
+  const seg = (act, cur, opts, label) => `<span class="dcCduSeg" role="group" aria-label="${esc(label)}">${opts.map(([val, tx]) => `<button type="button" data-act="${act}" data-v="${val}" aria-pressed="${cur === val}">${esc(tx)}</button>`).join('')}</span>`;
+  /* a modelled series: from the value 30 days ago to the value now with a daily swing, ending exactly on the value now */
+  function series(E, v, c, m, r){
+    const Tr = cduOf(E).trends, n = r === 24 ? 25 : r === 7 ? 29 : 31, stepH = r * (r === 24 ? 1 : 24) / (n - 1), out = [];
+    const now = m === 'app' ? c.C01 : m === 'fil' ? v.P19 : m === 'fkw' ? c.C03 : c.dew, t0 = m === 'app' ? Tr.approach : m === 'fil' ? Tr.filter : m === 'fkw' ? Tr.flowKw : Tr.dew;
+    for(let i = 0; i < n; i++){
+      const hAgo = (n - 1 - i) * stepH, f = 1 - hAgo / 720, base = t0.d30 + (now - t0.d30) * f;
+      out.push(base + (i === n - 1 ? 0 : t0.swing * Math.sin(2 * Math.PI * (24 - hAgo % 24) / 24) * (r === 30 ? 0.4 : 1)));
+    }
+    return out;
+  }
+  function fillBars(E, v, r){
+    if(r === 30) return cduOf(E).trends.fillsPerWeek.slice();
+    const n = r === 7 ? 7 : 24, unit = r === 7 ? 864e5 : 36e5;
+    return Array.from({ length: n }, (_, i) => { const t1 = v.now - (n - 1 - i) * unit, t0 = t1 - unit; return v.fills.filter(t => t > t0 && t <= t1).length; });
+  }
+  const f1 = x => Math.round(x * 10) / 10;
+  function chart(E, v, c){
+    const X = cduOf(E), M = metricOf(E), R = +rangeOf(E), W = 640, H = 170, m = { l: 44, r: 108, t: 12, b: 24 }, g = [];
+    const tx = (x, y, t, a, cls) => `<text class="${cls || 'dcKpTx'}" x="${f1(x)}" y="${f1(y)}" text-anchor="${a}">${esc(t)}</text>`;
+    const day = ms => { const d = new Date(ms); return d.getDate() + ' ' + MON[E.lang === 'ar' ? 'ar' : 'en'][d.getMonth()]; };
+    const xl = R === 24 ? [w(E, 'r24'), iso(E, at(E, v.now))] : [w(E, R === 7 ? 'r7' : 'r30'), day(v.now)];
+    const gx = (y, t) => g.push(`<line class="dcKpGrid" x1="${m.l}" x2="${W - m.r}" y1="${f1(y)}" y2="${f1(y)}"/>`, tx(m.l - 6, y + 4, t, 'end'));
+    if(M === 'fill'){
+      const b = fillBars(E, v, R), mx = Math.max(3, ...b), bw = (W - m.l - m.r) / b.length, Y = y => H - m.b - y / mx * (H - m.t - m.b);
+      [0, mx].forEach(y => gx(Y(y), String(y)));
+      b.forEach((y, i) => { const h = y / mx * (H - m.t - m.b); if(h > 0) g.push(`<rect class="dcCduBar" x="${f1(m.l + i * bw + bw * .2)}" y="${f1(H - m.b - h)}" width="${f1(bw * .6)}" height="${f1(h)}" rx="2"/>`); });
+      g.push(tx(W - m.r + 8, m.t + 12, w(E, R === 30 ? 'perWeek' : 'perDay'), 'start'));
+      if(R === 24 && !b.some(Boolean)) g.push(tx((W - m.r + m.l) / 2, H / 2, w(E, 'fillsNone'), 'middle'));
+    } else {
+      const s = series(E, v, c, M, R), ref = M === 'app' ? c.band.approachK : M === 'fil' ? X.filter.limitBar : M === 'fkw' ? 1.25 : v.P01, n = s.length;
+      const all = s.concat([ref]), lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0) * .15 || 1, lo = lo0 - pad, hi = hi0 + pad, dg = M === 'fil' || M === 'fkw' ? 2 : 1;
+      const Xp = i => m.l + i / (n - 1) * (W - m.l - m.r), Yp = y => m.t + (1 - (y - lo) / (hi - lo)) * (H - m.t - m.b);
+      [lo + pad, hi - pad].forEach(y => gx(Yp(y), num(y, dg)));
+      g.push(`<line class="dcCduLim" x1="${m.l}" x2="${W - m.r}" y1="${f1(Yp(ref))}" y2="${f1(Yp(ref))}"/>`,
+        tx(W - m.r + 8, Yp(ref) + 4, M === 'app' ? w(E, 'refBase', { v: num(ref, 1) }) : M === 'fil' ? w(E, 'refLim', { v: num(ref, 1) }) : M === 'fkw' ? w(E, 'refOcp', { v: '1.25' }) : w(E, 'refSup', { v: num(ref, 1) }), 'start'));
+      g.push(`<path class="dcKpLine${M === 'dew' ? ' dcCduDew' : ''}" d="${s.map((y, i) => (i ? 'L' : 'M') + f1(Xp(i)) + ' ' + f1(Yp(y))).join('')}"/>`);
+      g.push(tx(W - m.r + 8, Yp(s[n - 1]) + (Math.abs(Yp(s[n - 1]) - Yp(ref)) < 14 ? 16 : 4), (M === 'dew' ? w(E, 'refDew') + ' ' : '') + num(s[n - 1], dg), 'start', 'dcKpLb'));
+    }
+    g.push(tx(m.l, H - 6, xl[0], 'start'), tx(W - m.r, H - 6, xl[1], 'end'));
+    return `<svg class="dcKpSvg dcCduSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w(E, METRIC.find(q => q[0] === M)[1]) + ', ' + w(E, 'modelled'))}">${g.join('')}</svg>`;
+  }
+  function zoneE(E, v, c){
+    return `<div class="alcard dcCard dcCduE" data-zone="E"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span></div>`
+      + `<div class="dcCduRow">${seg('dcCduMetric', metricOf(E), METRIC.map(([k, t]) => [k, w(E, t)]), w(E, 'tabT'))}${seg('dcCduRange', rangeOf(E), [['24', w(E, 'r24')], ['7', w(E, 'r7')], ['30', w(E, 'r30')]], w(E, 'tabT'))}</div>`
+      + `${chart(E, v, c)}<p class="dcMeta">${esc(w(E, 'modelled'))}</p></div>`;
+  }
+
+  P.WIDGETS.dcCdu = E => {
+    if(!cduOf(E)) return `<div class="pwarea dcCdu" data-pg="dc-cdu"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
+    const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
+    return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}</div>`
+      + `${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
+      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${zoneD(E, v, c, A)}</aside></div></div>`;
+  };
+
+  window.EKO_DC_CDU = { V, calc, alarms, chips, cduOf };
+  window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
+    dcCduMetric: el => { const E = window.EKO; E.set({ dcCduMetric: el.dataset.v });
+      if(el.closest('.dcCduTile')) setTimeout(() => { const z = document.querySelector('.dcCduE'); if(z) z.scrollIntoView({ block: 'nearest' }); }, 40); },
+    dcCduRange: el => window.EKO.set({ dcCduRange: el.dataset.v }),
+    dcCduChip: el => { const E = window.EKO, z = el.dataset.zone; if(el.dataset.v === 'dew') E.set({ dcCduMetric: 'dew' });
+      setTimeout(() => { const t = document.querySelector('.dcCdu [data-zone="' + z + '"]'); if(t) t.scrollIntoView({ block: 'nearest' }); }, 40); }
+  });
+})();

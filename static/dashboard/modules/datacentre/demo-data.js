@@ -484,13 +484,81 @@ window.EKO_DC_DEMO = (function(){
   /* the equipment the Points used page counts that no other page holds: battery strings in each UPS, pumps in each CDU of the
      illustrative liquid cooling pod, the pod's dry coolers, and the four mechanical board feeders the matrix names */
   const pts = { stringsPerUps: 5, pumpsPerCdu: 2, dryCoolers: 4, mech: ['MCC-CH-A', 'MCC-CH-B', 'MCC-FAN', 'LV-HOUSE'] };
+  /* The illustrative liquid cooling pod behind the Liquid cooling (CDU) page: 8 racks of 120 kW (960 kW IT), two row CDUs (one duty, one
+     standby), a row manifold, the facility water loop and four dry coolers. Every value here is an assumed demo value, to be replaced
+     by the CDU controller, the BMS and the records the people of the site enter. Times are ago in hours (agoH) or days (agoD) or ahead
+     in days (inD) from now, so the page reads the same on any day. Limits are site settings kept here, never in the page code. */
+  const cdu = {
+    basis: 'Illustrative configuration on demo data, to show how EKO represents this equipment. Not a production site.',
+    interval: { s: 60, staleN: 3, lastAgoS: 30 },
+    itDesignKw: 960,
+    racks: Array.from({ length: 8 }, (_, i) => ({ id: 'RK-AI-0' + (i + 1), kw: 120, flowLpm: 153 })),
+    cdus: [
+      { id: 'CDU-AI-01', role: 'duty', ratedKw: 1000, ready: true, valvePct: 48, filterDpBar: 0.12, leak: 'none', levelPct: 82, pumpSpeedPct: 70 },
+      { id: 'CDU-AI-02', role: 'standby', ratedKw: 1000, ready: true, valvePct: 0, filterDpBar: 0.10, leak: 'none', levelPct: 81, pumpSpeedPct: 0 }
+    ],
+    manifold: 'MAN-AI-01',
+    dry: { id: 'DRY-AI', units: 4, assist: false },
+    facility: { id: 'FWL-AI', supplyC: 38, returnC: 48, cls: 'W40', classLimitC: 40, flowLpm: 1180 },
+    secondary: { supplyC: 42, returnC: 52, dpBar: 1.2 },
+    coolant: { name: 'PG25', densityKgL: 1.015, cpKjKgK: 3.94 },
+    sensors: { supplyC: [42.0, 42.1, 41.9] },
+    valve: { cmdPct: 48, fbPct: 47 },
+    pressures: { supplyBar: 2.6, returnBar: 1.4 },
+    pumps: [ { id: 'CDU-AI-01 pump A', cdu: 'CDU-AI-01', run: true, speedPct: 70, kw: 11, hours: 6240, fault: false },
+             { id: 'CDU-AI-01 pump B', cdu: 'CDU-AI-01', run: false, speedPct: 0, kw: 0, hours: 6180, fault: false },
+             { id: 'CDU-AI-02 pump A', cdu: 'CDU-AI-02', run: false, speedPct: 0, kw: 0, hours: 410, fault: false },
+             { id: 'CDU-AI-02 pump B', cdu: 'CDU-AI-02', run: false, speedPct: 0, kw: 0, hours: 395, fault: false } ],
+    changeover: { everyD: 7, agoH: 122 },
+    filter: { dpBar: 0.12, cleanBar: 0.05, limitBar: 0.2, cleanedAgoD: 85 },
+    tank: { levelPct: 82, lowPct: 40, emptyPct: 10, weekAgoPct: 84.5 },
+    fillsAgoH: [140, 83.3, 51.6],
+    leak: { zones: ['LD-AI-Z1', 'LD-AI-Z2', 'LD-AI-Z3'].map(id => ({ id, state: 'OK' })), tray: 'OK' },
+    room: { airC: 27.0, rhPct: 45, dewPointC: null },
+    coolantOnline: { ph: 9.1, condUsCm: 1850 },
+    feeds: { A: 'OK', B: 'OK' },
+    control: { pumpMode: 'DP', pumpSp: 1.2, valveMode: 'supply', valveSpC: 42, dewOverride: false, lead: 'CDU-AI-01', mode: 'auto' },
+    alarmCodes: [],
+    comms: 'OK',
+    rackLimits: { maxSupplyC: 45, minFlowLpm: 140 },
+    site: { dewMarginK: 3, dpLowBar: 0.8, pressHighBar: 6, pressLowBar: 0.8, facSupplyHighC: 40, valveDevPct: 10, valveFullPct: 95, spreadK: 1, fillsX: 2, approachDriftK: 1.0, online: { phLo: 8.0, phHi: 10.5, condHi: 3000 } },
+    lab: { agoD: 21, nextInD: 71, lab: 'Site laboratory (assumed)', ref: 'LAB-AI-2610', inhibitor: 'IAT', glycolPct: 26.5, ph: 9.4, reserveMl: 6.2, cuPpm: 0.4, fePpm: 0.6, hardPpm: 12, clPpm: 4, so4Ppm: 6 },
+    labLimits: [ { k: 'glycolPct', lo: 24, hi: 29, u: '%' }, { k: 'ph', lo: 8.0, hi: 10.5, u: '' }, { k: 'reserveMl', lo: 4, u: 'mL' }, { k: 'cuPpm', hi: 3, u: 'ppm' }, { k: 'fePpm', hi: 3, u: 'ppm' },
+                 { k: 'hardPpm', hi: 50, u: 'ppm' }, { k: 'clPpm', hi: 25, u: 'ppm' }, { k: 'so4Ppm', hi: 25, u: 'ppm' } ],
+    baseline: { agoD: 138, phase: 'Integrated systems test (assumed)', ref: 'CX-AI-L5', hydroBar: 9, hydroMin: 60, hydro: 'pass', flush: 'pass', fillsWeek: 1,
+      tests: [ { k: 'pumpFail', r: 'pass' }, { k: 'cduFail', r: 'pass' }, { k: 'leakTest', r: 'pass' }, { k: 'feedLoss', r: 'pass' } ],
+      bands: [ { lo: 50, hi: 60, approachK: 2.4, dtK: 10.0, flowLpm: 734, speedPct: 52, dpBar: 1.2, filterBar: 0.05 },
+               { lo: 70, hi: 80, approachK: 2.9, dtK: 10.0, flowLpm: 979, speedPct: 61, dpBar: 1.2, filterBar: 0.05 },
+               { lo: 90, hi: 100, approachK: 3.4, dtK: 10.0, flowLpm: 1224, speedPct: 68, dpBar: 1.2, filterBar: 0.05 } ] },
+    log: [ { k: 'topup', agoH: 51.5, by: 'Shift technician', wo: 'WO-AI-0412', l: 4 }, { k: 'topup', agoH: 83.2, by: 'Shift technician', wo: 'WO-AI-0409', l: 3 },
+           { k: 'changeover', agoH: 122, by: 'Shift engineer', wo: 'WO-AI-0405' }, { k: 'topup', agoH: 139.8, by: 'Shift technician', wo: 'WO-AI-0401', l: 3 },
+           { k: 'filter', agoH: 85 * 24, by: 'Mechanical contractor', wo: 'WO-AI-0233' } ],
+    nextServiceInD: 227,
+    /* the modelled loop health trends: the value 30 days ago and a daily swing; the page ends each line on the value now */
+    trends: { approach: { d30: 3.6, swing: 0.15 }, filter: { d30: 0.09, swing: 0.004 }, flowKw: { d30: 1.275, swing: 0.01 }, dew: { d30: 15.2, swing: 1.4 }, fillsPerWeek: [1, 1, 1, 3] },
+    /* the 26 alarm rules and their site default delays; by: who raises it (cdu: the CDU controller, eko: an EKO rule where the CDU does not); both raising one condition shows one alarm */
+    rules: [
+      { id: 'A01', k: 'leakCrit', pri: 'critical', by: 'cdu', delayS: 0, src: 'OCP Deschutes; vendor' }, { id: 'A02', k: 'leakWarn', pri: 'high', by: 'cdu', delayS: 0, src: 'vendor' },
+      { id: 'A03', k: 'tray', pri: 'critical', by: 'cdu', delayS: 0, src: 'CDU guide specification' }, { id: 'A04', k: 'supHigh', pri: 'high', by: 'cdu', v: 2, delayS: 120, src: 'CDU manual default' },
+      { id: 'A05', k: 'supMax', pri: 'critical', by: 'eko', delayS: 60, src: 'rack maker data' }, { id: 'A06', k: 'supLow', pri: 'high', by: 'cdu', v: 2, delayS: 120, src: 'CDU manual default' },
+      { id: 'A07', k: 'flowLow', pri: 'critical', by: 'cdu', delayS: 100, src: 'rack flow table; CDU manual delay' }, { id: 'A08', k: 'dpLow', pri: 'high', by: 'cdu', delayS: 60, src: 'site' },
+      { id: 'A09', k: 'pressHigh', pri: 'critical', by: 'cdu', delayS: 0, src: 'ASHRAE TC 9.9 bulletin; one vendor 6 bar' }, { id: 'A10', k: 'pressLow', pri: 'high', by: 'cdu', delayS: 60, src: 'CDU manual (0.8 bar)' },
+      { id: 'A11', k: 'pumpFault', pri: 'high', by: 'cdu', delayS: 0, src: 'CDU manual; OCP Deschutes' }, { id: 'A12', k: 'redLost', pri: 'high', by: 'eko', delayS: 60, src: 'design intent' },
+      { id: 'A13', k: 'stbyNotReady', pri: 'medium', by: 'eko', delayS: 60, src: 'existing demo rule' }, { id: 'A14', k: 'valveDev', pri: 'medium', by: 'cdu', delayS: 60, src: 'CDU manual' },
+      { id: 'A15', k: 'facFull', pri: 'medium', by: 'eko', delayS: 600, src: 'site' }, { id: 'A16', k: 'facHigh', pri: 'high', by: 'eko', delayS: 120, src: 'site, facility water class' },
+      { id: 'A17', k: 'filter', pri: 'medium', by: 'cdu', delayS: 60, src: 'CDU manual' }, { id: 'A18', k: 'tank', pri: 'high', by: 'cdu', delayS: 0, src: 'CDU manual' },
+      { id: 'A19', k: 'fills', pri: 'medium', by: 'eko', delayS: 0, src: 'site' }, { id: 'A20', k: 'spread', pri: 'medium', by: 'cdu', delayS: 30, src: 'CDU manual' },
+      { id: 'A21', k: 'dew', pri: 'high', by: 'eko', delayS: 300, src: 'site' }, { id: 'A22', k: 'online', pri: 'medium', by: 'eko', delayS: 1800, src: 'site and coolant supplier' },
+      { id: 'A23', k: 'lab', pri: 'medium', by: 'eko', delayS: 0, src: 'OCP PG25 Table 14' }, { id: 'A24', k: 'feed', pri: 'high', by: 'cdu', delayS: 0, src: 'OCP Deschutes' },
+      { id: 'A25', k: 'stale', pri: 'high', by: 'eko', delayS: 180, src: 'site stale rule' }, { id: 'A26', k: 'drift', pri: 'medium', by: 'eko', delayS: 0, src: 'commissioning baseline' } ]
+  };
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd, kpi, dcim, health, corr, pts,
+    thermal, cfd, kpi, dcim, health, corr, pts, cdu,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */
