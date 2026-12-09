@@ -1481,5 +1481,5 @@ window.EKO_A = (function(){
 
   return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
-           heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
+           heatMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

@@ -52,8 +52,9 @@
 
       flyTo: function (assetId, options) {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.flyToAsset) {
-          window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
+          return window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
         }
+        return false;
       },
       resetView: function () {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.resetView) window.EKO_HOST_ENGINE.resetView();
