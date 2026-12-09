@@ -2221,6 +2221,9 @@
 .dashboard-native-container .phdemo{display:none}
 .dashboard-native-container[data-stacked="1"] #topbar #crumb > :not(.crumbbtn[data-act="dlg"]){display:none}
 .dashboard-native-container[data-stacked="1"] .phdemo{display:inline-flex; flex:none; margin-inline-start:8px; align-self:center}
+.dashboard-native-container[data-hide-demo-tags] .demochip,
+.dashboard-native-container[data-hide-demo-tags] .apsrcchip[data-k="demo"],
+.dashboard-native-container[data-hide-demo-tags] [data-srctag]:not(.ewrrow)::after{display:none}
 @media (min-width:1440px){
 .dashboard-native-container #topbar #crumb > .crumbmid,.dashboard-native-container #topbar #crumb > .crumbbtn[data-act="dlg"] ~ .crumbmid ~ .crumbsubsep{display:none}
 .dashboard-native-container #topbar #crumb .crumbfull{display:none}

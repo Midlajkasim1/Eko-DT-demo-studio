@@ -1356,6 +1356,7 @@
       E.go(E.overviewId(), 'overview', null);
       return;
     }
+    (window.DASHBOARD_ROOT || document.documentElement).toggleAttribute('data-hide-demo-tags', configuredDashboard()?.mode === 'hybrid');
     if(E.state.wall && window.EKO_WALL){   /* D106: a display context — no rail, no ask bar, no overlays, no pointer */
       (document.querySelector('.dashboard-native-container') || window.DASHBOARD_ROOT || document.documentElement).setAttribute('data-wall', '1');
       const liveW = document.getElementById('enginehost'); if(liveW && liveW.dataset.live === '1') keptHost = liveW;
