@@ -18,6 +18,7 @@ window.EKO_V = (function(){
      A point with no cache (first paint, new marker) stays hidden until then. */
   const lastProj = {};
   let lastSig = '';                 /* page + host size the cache was made for */
+  let fontsHooked = false;
   /* Markers cache by their data-key (alarm id, or as:<asset> for equipment
      dots — neither has a meaningful x/y on the live model); chips by x,y. */
   const projKey = (x, y, key) => key ? 'k:' + key : (+x) + ',' + (+y);
@@ -603,6 +604,7 @@ window.EKO_V = (function(){
     const t = E.t.bind(E);
     const feed = E.state.cctvFeed;
     const tl = timelineWanted(E, config);
+    const showMarkers = config.markers && (!config.heat || window.EKO_A.heatMode(E.state) !== 'occ');
     return `<main id="vpmain" data-vst="${E.state.dock.style}" data-tl="${tl?1:0}" data-cctv="${feed ? 1 : 0}">
       <div id="enginehost"></div>
       ${planSwitch(E, config)}
@@ -610,7 +612,7 @@ window.EKO_V = (function(){
       <div class="v3glow" aria-hidden="true"></div>
       ${feed ? `<div class="cctvframe" aria-hidden="true"></div><div class="cctvhud"><span class="cctvrec"></span><b>${C().esc(feed)}</b><span>${C().esc(t('cctvLive'))}</span></div>` : ''}
       ${E.back ? E.back.chip() : ''}
-      ${config.markers ? markers(E) : ''}
+      ${showMarkers ? markers(E) : ''}
       ${config.pmuChips ? (cacheOK = lastSig !== '' && hostSig(E) === lastSig, chipLayer(E.data.power.pmuChips||[])) : ''}
       ${config.utilChips ? (cacheOK = lastSig !== '' && hostSig(E) === lastSig, chipLayer(E.data.utilLanding.chips||[])) : ''}
       ${config.heat ? (cacheOK = lastSig !== '' && hostSig(E) === lastSig, window.EKO_A.heatOverlay(E, (bimId, key) => {
@@ -647,8 +649,11 @@ window.EKO_V = (function(){
        persistent #mount, which is what actually changes when the page
        column grows). Observers die with the host node on the next render. */
     schedulePosition(E);
-    if(document.fonts && document.fonts.ready)
+    if(document.fonts && !fontsHooked){
+      fontsHooked = true;
       document.fonts.ready.then(() => schedulePosition(E));
+      document.fonts.addEventListener('loadingdone', () => schedulePosition(E));
+    }
     if(window.ResizeObserver && !host._ekoRO){
       const ro = new ResizeObserver(() => {
         if(!document.contains(host)){ ro.disconnect(); host._ekoRO = null; return; }

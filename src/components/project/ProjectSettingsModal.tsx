@@ -21,6 +21,7 @@ import {
   applyMappingValues,
   basisProblem,
   boardKeyOptions,
+  energyPerformanceBandsProblem,
   isStandardProject,
   metersProblem,
   powerBoardsProblem,
@@ -1053,6 +1054,12 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       setSaveError(`Not saved. ${meterProblem}`)
       return
     }
+    const bandError = energyPerformanceBandsProblem(settings.energyPerformanceBands)
+    if (bandError) {
+      showAllMappings()
+      setSaveError(bandError)
+      return
+    }
     if (docsError) {
       showAllMappings()
       setSaveError(`Not saved. ${docsError}`)
@@ -1118,6 +1125,10 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
 
   const update = (field: keyof ProjectApiSettings, value: any) => {
     setSettings(prev => ({ ...prev, [field]: value }))
+  }
+  const energyPerformanceBands = {
+    value: settings.energyPerformanceBands,
+    onChange: (bands: number[]) => update('energyPerformanceBands', bands),
   }
 
   const setModelDiscipline = (modelId: string, group: string) => {
@@ -1320,7 +1331,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                       <p className="ds-hint" role="alert">Fix the {label} error under All mappings to edit these inputs.</p>
                     ) : (
                       <FinPointMapping key={keys.join(',')} block={block} value={mappings[field].value} focusKeys={keys}
-                        onChange={state => loadMapping(field, state.value)} points={finPoints} results={validation?.blocks[field]?.items} />
+                        onChange={state => loadMapping(field, state.value)} points={finPoints} results={validation?.blocks[field]?.items}
+                        energyPerformanceBands={energyPerformanceBands} />
                     )}
                   </section>
                 )
@@ -1459,6 +1471,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                         onChange={onChange}
                         points={finPoints}
                         results={validation?.blocks[field]?.items}
+                        energyPerformanceBands={energyPerformanceBands}
                         suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
                         // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
                         // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.

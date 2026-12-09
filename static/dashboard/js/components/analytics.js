@@ -40,6 +40,7 @@ window.EKO_A = (function(){
   const systemKpiId = (group, card) => card.labelEn &&
     'systems.' + group.id + '.' + card.labelEn.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const systemKpi = (group, card) => C().kpiAttrs(systemKpiId(group, card));
+  const systemCaptionTone = { ok: 'pos', pos: 'pos', warn: 'warn', crit: 'crit' };
 
   function sysCard(E, c, g){
     const ar = E.lang === 'ar', attrs = systemKpi(g, c);
@@ -56,15 +57,14 @@ window.EKO_A = (function(){
       const sv = c.v == null || c.v === '' ? '--' : (isFinite(+c.v) ? fmt(+c.v, 1) : String(c.v));
       const chip = c.chipEn ? (ar?c.chipAr:c.chipEn) : null;
       const capStr = (ar?c.capAr:c.capEn) || '';
-      const dotTone = (c.chipEn && g && g.hue) ? null : wash;
       const dotEl = (c.chipEn && g && g.hue)
         ? `<span class="scdot" style="background:${g.hue}"></span>`
-        : `<span class="scdot" data-tone="${wash}"></span>`;
+        : `<span class="scdot" data-tone="${c.statusDot || wash}"></span>`;
       const headFix = `<div class="ovkhead">${dotEl}<span class="ovklbl">${esc(ar?c.labelAr:c.labelEn)}</span>
         ${chip?`<span class="pwchip msA" data-tone="${c.tone}">${esc(chip)}</span>`:''}</div>`;
       return `<div class="syscard"${attrs} data-span="${c.span || 4}" data-wash="${wash}">${headFix}
         <div class="scrow"><span class="scval lg">${esc(sv)}${c.u&&sv!=='--'?`<span class="ovkunit">${esc(c.u)}</span>`:''}</span>
-        <span class="ovkcap msA" data-tone="${c.tone==='ok'?'pos':c.tone==='warn'?'warn':'t3'}">${esc(capStr)}</span></div></div>`;
+        <span class="ovkcap msA" data-tone="${systemCaptionTone[c.tone] || 't3'}">${esc(capStr)}</span></div></div>`;
     }
     if(c.kind === 'gauge'){
       const g = ekoGauge(c.val, c.min, c.max, c.ramp);
@@ -200,13 +200,13 @@ window.EKO_A = (function(){
         const cap = (ar ? c.capAr : c.capEn) || '';
         const chip = c.chipEn ? (ar ? c.chipAr : c.chipEn) : null;
         const wash = (c.tone === 'warn' || c.tone === 'crit') ? 'warn' : 'ok';
-        const dotEl = `<span class="scdot" data-tone="${wash}"></span>`;
+        const dotEl = `<span class="scdot" data-tone="${c.statusDot || wash}"></span>`;
         const headW = `<div class="ovkhead">${dotEl}<span class="ovklbl">${esc(lbl(c))}</span>
           ${chip?`<span class="pwchip msA" data-tone="${c.tone}">${esc(chip)}</span>`:''}</div>`;
         widgets.push(`<div class="pwwidget"${systemKpi(g, c)}>
           ${headW}
           <div class="scrow"><span class="scval lg">${esc(sv)}${c.u&&sv!=='--'?`<span class="ovkunit">${esc(c.u)}</span>`:''}</span>
-          <span class="ovkcap msA" data-tone="${c.tone==='ok'?'pos':c.tone==='warn'?'warn':'t3'}">${esc(cap)}</span></div>
+          <span class="ovkcap msA" data-tone="${systemCaptionTone[c.tone] || 't3'}">${esc(cap)}</span></div>
         </div>`);
       }
       if(c.kind === 'donut'){
@@ -1481,5 +1481,5 @@ window.EKO_A = (function(){
 
   return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
-           heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
+           heatMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

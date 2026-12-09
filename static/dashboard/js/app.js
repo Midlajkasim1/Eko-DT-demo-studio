@@ -254,7 +254,7 @@
       assetSel: null, apTab: 'alarms', apAlarmId: null,
       dock: { tool: null, slice: false, bloom: null, style: window.EKO_LAYOUTS.tools.defaultStyle, tone: 'blue',
               level: 'ALL', layer: 'all', floorAlone: false, alerts: 'all', minimap: false },
-      mkPop: null, mkPopN: 0, mkPulse: null, paint: null, radial: null, elMenu: null, elHidden: false, vbarMin: ls.get('eko-vbar') === 'min',   /* D73 */
+      mkPop: null, mkPopN: 0, mkPulse: null, paint: null, mkFrom: null, radial: null, elMenu: null, elHidden: false, vbarMin: ls.get('eko-vbar') === 'min',   /* D73 */
       treeOpen: false, sumScroll: 0, sumScrollBack: null,   /* the model tree replaces the summary panel's body while open */
       ovpMin: ls.get('eko-ovp') === 'min', panMin: ls.get('eko-pan') === 'min', regMin: ls.get('eko-reg') === 'min',   /* D128: the register's model strip */
       /* `born` marks the element a state change just opened, so entry
@@ -503,7 +503,7 @@
         window.EKO_HEAT?.step(null);
         Object.assign(this.state, { hmPlay: false, hmStep: null, hmStepLabel: '' });
       }
-      if (moved) Object.assign(this.state, { paint: null, mkPulse: null });
+      if (moved) Object.assign(this.state, { paint: null, mkPulse: null, mkFrom: null });
       this.pageView(pageId, targetModule, targetSub, this.state.pageId, moved);
 
       this.set({ born: this.state.born || 'nav',
@@ -702,7 +702,7 @@
 
   E.engine = window.EKO_VIEWER.create(E.data.viewer.engine || 'static');
   E.engine.onCameraChange(() => window.EKO_V.position(E));
-  E.engine.onMarkerClick(id => E.set({ born:'pop', mkPop: id, mkPopN: 0 }));   /* D128: a marker opens its popup, never the panel */
+  E.engine.onMarkerClick(id => openAlarmMarker(E.alarm(id), 0));
   E.engine.onError(err => console.warn(E.t('engineErr', { msg: err.message })));
   /* E15 port (D180): picking in a 3D engine that resolves a GlobalId to what the shell knows. A camera opens its camera view,
      a reader or door the access view, a bed the evacuation view. (Assets and spaces are handled where they were before.) */
@@ -1267,6 +1267,12 @@
   let keptHost = null;   /* live #enginehost, re-adopted across renders so the
                             scene never re-mounts (no image flash on clicks) */
   let lastMountHtml = '';   /* a poll that does not change the page must not rebuild it */
+  const lastShellHtml = { topbar: '', ekonav: '', mobtabs: '' };
+  /* the top bar, rail and phone tabs are rebuilt only when their markup changed; true when it was */
+  const fillShell = (id, html, force) => {
+    if(!force && html === lastShellHtml[id]) return false;
+    lastShellHtml[id] = html; $(id).innerHTML = html; return true;
+  };
   /* D86: markup is rebuilt on every state change, which would reset every
      scroller to the top (the alarms panel jumped when the account menu
      opened). Positions are captured before the rebuild and restored after,
@@ -1340,6 +1346,9 @@
   function render(){
     if (lifetime?.aborted) return;
     if(!$('topbar') || !$('ekonav') || !$('mount') || !$('mobtabs') || !$('overlays')) return;
+    if(E.state.pageId === 'heatmap' && window.EKO_A.heatMode(E.state) === 'occ' && E.alarm(E.state.mkPop)) {
+      Object.assign(E.state, { mkPop: null, mkPopN: 0 });
+    }
     if((E.state.hmPlay || E.state.hmRange !== 'live') &&
         configuredDashboard()?.hiddenKpis?.includes('widget.heat.playback')){
       clearInterval(E._hmTimer); E._hmTimer = null;
@@ -1363,7 +1372,7 @@
       lastMountHtml = '';
       $('mount').innerHTML = window.EKO_WALL.render(E);
       const freshW = document.getElementById('enginehost'); if(freshW && keptHost) freshW.replaceWith(keptHost);
-      $('topbar').innerHTML = ''; $('ekonav').innerHTML = ''; $('mobtabs').innerHTML = ''; $('overlays').innerHTML = '';
+      fillShell('topbar', '', true); fillShell('ekonav', '', true); fillShell('mobtabs', '', true); $('overlays').innerHTML = '';
       const band = $('statusband'); if(band) band.replaceChildren();
       if(document.getElementById('enginehost')) window.EKO_V.mountEngine(E);
       window.EKO_WALL.mount();
@@ -1389,14 +1398,13 @@
     const live = document.getElementById('enginehost');
     if(live && live.dataset.live === '1') keptHost = live;
     const NB = h => window.EKO_HIT ? window.EKO_HIT.nb(h) : h;     /* E17: asset tags never break at their hyphen */
-    $('topbar').innerHTML = NB(topbar());
-    if(window.EKO_HIT) window.EKO_HIT.crumb();                      /* E17: the crumb shortens instead of cutting its text */
+    if(fillShell('topbar', NB(topbar())) && window.EKO_HIT) window.EKO_HIT.crumb();   /* E17: the crumb shortens instead of cutting its text */
     $('ekonav').setAttribute('aria-label', E.t('ariaModules')); $('mobtabs').setAttribute('aria-label', E.t('ariaModules'));   /* D122: static labels follow the language */
     $('ekonav').setAttribute('data-born',
       E.state.born === 'boot' ? 'boot'
       : E.state.born === 'navx' ? 'x'
       : (E.state.born === 'nav' || /^nsub:/.test(E.state.born || '')) ? '1' : '0');
-    $('ekonav').innerHTML = navRail();
+    fillShell('ekonav', navRail(), !!E.state.born);
     { const fl = E.state.navMin && document.querySelector('#ekonav .nsubs');   /* the collapsed rail's flyout: beside its icon, kept inside the window */
       if(fl){ const top = fl.parentNode.getBoundingClientRect().top; fl.style.top = Math.max(8, Math.min(top, window.innerHeight - fl.offsetHeight - 8)) + 'px'; } }
     if(twinHost && E.state.pageId !== 'live-twin' && window.EKO_TWIN) window.EKO_TWIN.release(twinHost);   /* the Live Twin's highlight in the model is its own page's */
@@ -1431,7 +1439,7 @@
     }
     const fresh = document.getElementById('enginehost');
     if(fresh && keptHost) fresh.replaceWith(keptHost);
-    $('mobtabs').innerHTML = mobtabs();
+    fillShell('mobtabs', mobtabs());
     paintOverlays();
     adoptVideos();
     /* E15 port (D180): the demo scenario's presenter bar floats over every page while a scenario plays */
@@ -1443,6 +1451,7 @@
       const ov = vp && document.getElementById('ovp');
       if(ov){ ov.style.bottom = ''; if(sb.firstElementChild && ov.dataset.min !== '1') ov.style.bottom = Math.ceil(vp.getBoundingClientRect().bottom - sb.firstElementChild.getBoundingClientRect().top + 8) + 'px'; } }
     if(document.getElementById('enginehost')) window.EKO_V.mountEngine(E);
+    else if(E.engine && E.engine.cancelStyle) E.engine.cancelStyle();   /* a page without the model never restyles it */
     clock();
     const pal = $('palin'); if(pal){ pal.focus(); pal.setSelectionRange(pal.value.length, pal.value.length); }
     const drop = document.querySelector('.dlgdrop.dropMid');
@@ -1514,7 +1523,7 @@
     if(window.EKO_HIT) window.EKO_HIT.schedule();                 /* E17: the hit areas again */
     if(window.EKO_HOST_ENGINE){
       if(E.state.pageId === 'heatmap' && typeof window.EKO_HOST_ENGINE.applySpaceHeat === 'function'){
-        const mode = window.EKO_HEAT_SPEC ? EKO_HEAT_SPEC.mode() : (E.state.hmMode === 'comfort' ? 'comfort' : E.state.hmMode === 'hum' ? 'hum' : E.state.hmMode === 'occ' ? 'occ' : E.state.hmMode === 'energy' ? 'energy' : 'temp');
+        const mode = window.EKO_A.heatMode(E.state);
         /* E15: the sample engine's zones name their room gid and their readings rhPct and co2Ppm; the Studio reads bimId, rh and co2 */
         const zones = ((E.data.heat && E.data.heat.zones) || []).map(z => z.gid && !z.bimId ? Object.assign({}, z, { bimId: z.gid, rh: z.rh ?? z.rhPct, co2: z.co2 ?? z.co2Ppm }) : z);
         window.EKO_HOST_ENGINE.applySpaceHeat(zones, mode);
@@ -1550,10 +1559,7 @@
   /* ------------------------------- actions --------------------------------- */
   /* D75: every transient message goes through the ONE feedback toast */
   function toast(msg, tone, action){ if(window.EKO_FB) window.EKO_FB.toast({ text: msg, tone: tone || 'info', action }); }
-  /* The SELECTED equipment (E.state.paint, an asset id) is coloured on the
-     model — green healthy, red in alarm. Set by a marker tap or Locate in 3D;
-     a second tap on its marker, closing its popup or closing the asset panel
-     clears it and takes the camera home. render() keeps the model in step. */
+  /* Keep the model highlight in sync with the equipment selected in the viewer. */
   let painted = null;
   function syncPaint(){
     const want = E.state.paint || null;
@@ -1566,31 +1572,28 @@
   function selectEquipment(assetId, patch, still){   /* still: select without moving the camera (the model tree) */
     if(still && E.state.paint === assetId) return false;
     if(E.state.paint && E.state.paint === assetId){ leaveSelection(); return false; }
-    E.set(Object.assign({}, patch, { paint: assetId, mkFrom: wayBack(assetId, still) }));
+    E.set(Object.assign({}, patch, { paint: assetId, mkFrom: still ? null : wayBack(assetId) }));
     if(!still && typeof E.engine.flyTo === 'function') E.engine.flyTo(assetId);
     return true;
   }
   function openAlarmMarker(alarm, count){
-    if (!alarm) return;
-    const patch = { born: 'pop', mkPop: alarm.id, mkPopN: count };
-    if (!E.coreUi) { selectEquipment(alarm.asset, patch); return; }
-    /* with the details panel open the marker switches the panel, never a popup over it */
-    if (E.state.assetSel) { focusEquipment(alarm.asset, alarm); return; }
-    if (E.state.mkPop === alarm.id) {
-      E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
-    } else {
-      E.set({ ...patch, paint: alarm.asset, mkFrom: wayBack(alarm.asset, true) });
-    }
+    if (alarm && E.state.markersOn) openMarkerPopup(alarm.id, count);
+  }
+  function openMarkerPopup(key, count){
+    if (E.state.mkPop === key) ACTS.mkClose();
+    else E.set({ born: 'pop', mkPop: key, mkPopN: count });
     window.EKO_V.position(E);
   }
-  function wayBack(id, still){
+  function wayBack(id){
     const prev = E.state.mkFrom;
-    return { for: id, view: prev && prev.for === E.state.paint ? prev.view : (still ? null : E.back.save()) };
+    return { for: id, view: prev && prev.for === E.state.paint ? prev.view : E.back.save() };
   }
-  function leaveSelection(){
+  function leaveSelection(patch){
     const id = E.state.paint, from = E.state.mkFrom;
-    E.set({ mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
-    if(!E.back.fly(from && from.for === id ? from.view : null)) goHome();
+    E.set({ ...patch, mkPop: null, mkPopN: 0, paint: null, mkFrom: null });
+    if(from?.for !== id || E.back.fly(from.view)) return;
+    if(E.state.pageId === 'heatmap') applyHeatView(E, true);
+    else goHome();
   }
   /* One Back for the model: each entry names what is located and how to leave it. The chip, its button and Escape all read this list, first match first. */
   const located = () => { const el = E.state.pickEl, id = E.state.paint || (E.state.locFocus || {}).assetSel; return el && el.bimId === id && el.name ? el.name : id; };
@@ -1600,7 +1603,7 @@
     { on(){ const b = E.state.secLocated; return b && window.EKO_SEC ? { text: b.id } : null; }, leave(){ window.EKO_SEC.ACTS.secLocatedBack(); } },
     { on(){ const v = E.state.hmRoomView, room = v && ((E.data.heat || {}).rooms || []).find(r => r.guid === v.guid); return room ? { text: room.name || room.guid } : null; }, leave(){ endRoomFly(); } },
     { on(){ const lf = E.state.locFocus; return lf ? { text: located(), key: lf.back ? 'backToAssets' : 'back' } : null; }, leave(){ ACTS.locBack(); } },
-    { on(){ return E.state.paint ? { text: located() } : null; }, leave: leaveSelection },
+    { on(){ const from = E.state.mkFrom; return from && !from.pending && from.for === E.state.paint ? { text: located() } : null; }, leave: leaveSelection },
     { on(){ const b = E.state.bimBack; return b ? { text: b.label || '', key: b.labelKey } : null; }, leave(){ ACTS.bimBack(); } }
   ];
   E.back = {
@@ -1608,8 +1611,14 @@
     go(){ const c = this.cur(); if(c) c.leave(); return !!c; },
     save(){ return E.engine && E.engine.saveViewpoint ? E.engine.saveViewpoint() : null; },
     fly(view){ return !!(view && E.engine && E.engine.flyToViewpoint) && E.engine.flyToViewpoint(view) !== false; },
-    chip(){ const c = this.cur(); if(!c) return '';
-      return `<div class="secloc" role="status">${c.v.text ? `<span>${C.esc(E.t('sec.located', { c: c.v.text }))}</span>` : ''}<button class="btnG btnSm" data-act="viewBack">${C.icon('chevL', 12)} ${C.esc(E.t(c.v.key || 'back'))}</button></div>`; }
+    chip(){
+      const c = this.cur(); if(!c) return '';
+      const text = c.v.text ? esc(E.t('sec.located', { c: c.v.text })) : '';
+      const status = text ? `<span role="status">${text}</span>` : '';
+      const tip = text ? ` data-tip="${text}"` : '';
+      const button = `<button type="button" class="btnG btnSm" data-act="viewBack"${tip}><span class="dirx">${icon('chevL', 12)}</span> ${esc(E.t(c.v.key || 'back'))}</button>`;
+      return `<div class="secloc">${button}${status}</div>`;
+    }
   };
   function goHome(){ if(E.engine && typeof E.engine.resetView === 'function') E.engine.resetView(); }
   const apHistAt = () => { const nav = document.querySelector('.aphnav'); return nav ? +nav.getAttribute('aria-valuenow') : 0; };
@@ -1619,7 +1628,7 @@
     if(k !== apHistAt()) E.set({ apHist: { id: nav.dataset.id, i: k } });
     if(focus){ const el = document.querySelector('.aphnav'); if(el) el.focus({ preventScroll: true }); }
   }
-  function leavePanel(pageId){ if(pageId === E.state.pageId) return; Object.assign(E.state, { paint: null, mkPulse: null }); goHome(); }
+  function leavePanel(pageId){ if(pageId === E.state.pageId) return; Object.assign(E.state, { paint: null, mkPulse: null, mkFrom: null }); goHome(); }
   /* Nothing selected: no popup, no equipment colour, no asset panel, no locate
      pulse. Reset uses it, and so does the host's orientation-cube home button. */
   const NO_SEL = { mkPop: null, mkPopN: 0, mkPulse: null, paint: null, assetSel: null, pickEl: null, elMenu: null, mkFrom: null };
@@ -1985,7 +1994,12 @@
       const tab = el.dataset.tab || E.state.apTab || 'alarms';
       E.set({ born: E.state.assetSel?null:'asset', assetSel: assetId, apTab: tab, apAlarmId: null, mkPop:null });   /* the camera stays put: Locate in 3D moves it */
     },
-    closeAsset(){ E.set({ assetSel: null, apAlarmId: null, paint: null }); goHome(); },   /* closing the panel is back to the home view */
+    closeAsset(){
+      const patch = { assetSel: null, apAlarmId: null };
+      const focused = E.state.mkFrom?.for === E.state.paint;
+      leaveSelection(patch);
+      if (!focused && E.state.pageId !== 'heatmap') goHome();
+    },
     apTab(el){ E.set({ apTab: el.dataset.v }); },
     cardAlarm(el){ E.set({ apAlarmId: el.dataset.alarm }); },
     /* E15 port (D180): Full analytics opens the page that owns the asset, the panel still docked; a fire or security asset opens Security, or Systems where Security is locked (Marsa Al Arab) */
@@ -2183,12 +2197,7 @@
        the open popup's own marker closes it. A cluster shows its worst alarm
        with the count. */
     mkOpen(el){ openAlarmMarker(E.alarm(el.dataset.alarm), 0); },
-    /* An equipment dot: selects that equipment (coloured green or red on the
-       model, camera flies to it) and opens its popup; a second tap deselects
-       and goes home. */
-    mkAsset(el){ const id = el.dataset.asset; if(!id) return;
-      if (E.coreUi && E.state.assetSel) { focusEquipment(id, null); return; }
-      selectEquipment(id, { born:'pop', mkPop: 'asset:' + id, mkPopN: 0 }); },
+    mkAsset(el){ if(el.dataset.asset) openMarkerPopup('asset:' + el.dataset.asset, 0); },
     mkToggle(){ setAlarmMarkers(!E.state.markersOn); },
     /* the point labels on the selected equipment's 3D graphic (hvacLabels.ts reads EKO.state.eqLabelsOn): labels only, never the model */
     eqLabelsToggle(){ const on = E.state.eqLabelsOn === false; ss.set('eko-eql', on ? '1' : '0'); E.set({ eqLabelsOn: on }); },
@@ -2362,13 +2371,18 @@
   /* the card opens and the camera frames the equipment beside it */
   function focusEquipment(assetId, alarm) {
     const pageId = E.state.pageId;
+    const from = { ...wayBack(assetId), pending: true };
     if (E.coreUi) window.EKO_POPUI?.close(true);
     E.set({ born: 'asset', dlg: null, assetSel: assetId, apTab: 'alarms', apAlarmId: alarm?.id || null,
-      mkPop: null, mkPopN: 0, paint: assetId });
-    requestAnimationFrame(() => {
-      if (window.EKO !== E || E.state.pageId !== pageId || E.state.assetSel !== assetId ||
-          E.state.apAlarmId !== (alarm?.id || null) || !document.getElementById('vpmain')) return;
-      E.engine.flyTo(assetId, { besidePanel: true, bimId: alarm?.bimId });
+      mkPop: null, mkPopN: 0, paint: assetId, mkFrom: from });
+    requestAnimationFrame(async () => {
+      const current = () => window.EKO === E && E.state.pageId === pageId && E.state.mkFrom === from;
+      if (!current()) return;
+      if (E.state.assetSel !== assetId || !document.getElementById('vpmain')) { E.set({ mkFrom: null }); return; }
+      let moved;
+      try { moved = await E.engine.flyTo(assetId, { besidePanel: true, bimId: alarm?.bimId }); }
+      catch { moved = false; }
+      if (current()) E.set({ mkFrom: moved === false ? null : { for: assetId, view: from.view } });
     });
   }
 

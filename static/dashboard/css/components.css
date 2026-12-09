@@ -867,9 +867,13 @@
 
 /* The Assets Overview shown over the register's model strip (Locate in 3D) sizes to the strip: 70% of it, between its
    own 220px floor and its normal width, instead of a fixed width that overflows a 270-400px strip */
+.dashboard-native-container .regmodelwrap #vpmain {
+  --viewer-summary-width:clamp(220px, 70%, var(--summary-width))
+}
+
 .dashboard-native-container .regmodelwrap #ovp {
   min-width:0;
-  width:clamp(220px, 70%, var(--ovw,352px))
+  width:var(--viewer-summary-width)
 }
 
 /* Compact cards: the three figures (Assets Registered, Open Work Orders, Assets in Alarm) take about a quarter less height
@@ -932,6 +936,15 @@
 
 .dashboard-native-container .regmodelwrap #vbar .vdiv {
   display:none
+}
+
+.dashboard-native-container .regmodelwrap #vbar .vgrp {
+  flex-wrap:wrap;
+  justify-content:center
+}
+
+.dashboard-native-container #mount:has(> :is(.regrail, .regmodelwrap)) > #assetpanel {
+  box-shadow:none
 }
 
 /* Locate in 3D: Back to Assets is the first row of the asset panel, above its title and actions, which stay below it */
@@ -2066,8 +2079,11 @@
    on, and the panel is 52px narrower. The 76px kept free on that side (for the glass fade) and the 352px width left a gap of
    about 70px between the cards and the chevron. Narrower layouts (up to 1023px) keep their own rules. */
 @media (min-width:1024px) {
+  .dashboard-native-container {
+    --summary-width:var(--spOvp,300px)
+  }
   .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,300px)
+    --ovw:var(--summary-width)
   }
   .dashboard-native-container #ovp .ovpad {
     padding-inline-end:16px
@@ -2150,6 +2166,10 @@
 
 .dashboard-native-container .ovkcap[data-tone="warn"] {
   color:var(--warnTx)
+}
+
+.dashboard-native-container .ovkcap[data-tone="crit"] {
+  color:var(--critTx)
 }
 
 .dashboard-native-container .ovgauge {
@@ -3022,7 +3042,7 @@
 
 .dashboard-native-container .regmodelwrap {
   position:relative;
-  flex:0 0 var(--spReg,30%);
+  flex:0 1 var(--spReg,30%);
   min-width:220px;
   display:flex;
   flex-direction:column;
@@ -3071,10 +3091,13 @@
   margin-block:8px
 }
 
-@media (max-width:1280px) {
-  .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,320px)
+@media (min-width:1025px) and (max-width:1280px) {
+  .dashboard-native-container:not([data-ui="v2"]) {
+    --summary-width:var(--spOvp,320px)
   }
+}
+
+@media (max-width:1280px) {
   .dashboard-native-container #modpanel {
     width:var(--spPan,340px)
   }
@@ -3139,9 +3162,6 @@
 }
 
 @media (max-width:1024px) {
-  .dashboard-native-container #ovp {
-    --ovw:var(--spOvp,300px)
-  }
   .dashboard-native-container .pwhero {
     grid-template-columns:1fr 1fr 1fr
   }

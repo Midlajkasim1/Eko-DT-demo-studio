@@ -19,6 +19,7 @@ import {
   writeJson,
 } from '@/lib/projectDb'
 import { exportMessage } from '@/lib/lightDistribution'
+import { pointApprovalsNote, readPointApprovalsForExport } from '@/lib/exportPointApprovals'
 import { exportFailureMessage } from '@/lib/exportLimits'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
@@ -28,7 +29,7 @@ import { useAppStore } from '@/store/useAppStore'
 
 /** How a ZIP export ended: shown by the sidebar as a notice (never a blocking alert). `instructions` only for the ZIP with the FIN backend. */
 export type ExportOutcome =
-  | { kind: 'success'; fileName: string; size: number; instructions?: string }
+  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string }
   | { kind: 'error'; message: string }
 
 // One export at a time: a second call while one runs is ignored (no second download, no second notice)
@@ -272,11 +273,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const liveRenderSettings = pickRenderSettings(useAppStore.getState())
       const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
 
+      const approvals = await readPointApprovalsForExport(currentProject.projectId)
+
       // The lightweight, online-first distribution (src/lib/lightDistribution.ts): the whole ZIP is made here in the browser, from `npm run dev` or a production build alike,
       // and downloaded. It holds no AI model, Docker image or Python runtime; the launchers prepare those on the first start.
       let blob: Blob
       try {
-        blob = await exportProjectAsZip(folderHandle, metaToExport)
+        blob = await exportProjectAsZip(folderHandle, metaToExport, 'included' in approvals ? approvals.included : null)
       } catch (err) {
         return { kind: 'error', message: 'Export failed: ' + exportFailureMessage(err) }
       }
@@ -287,7 +290,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       a.download = fileName
       a.click()
       URL.revokeObjectURL(url)
-      return { kind: 'success', fileName, size: blob.size, instructions: exportMessage(blob.size) }
+      return { kind: 'success', fileName, size: blob.size, instructions: exportMessage(blob.size), note: pointApprovalsNote(approvals) }
     } finally {
       exportInFlight = false
     }

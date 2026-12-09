@@ -32,6 +32,7 @@ export function ExportNotice({ notice, onClose, onShowInstructions }: {
         ) : (
           <p className="export-toast-msg">{notice.message.replace(/^Export failed: /, '')}</p>
         )}
+        {notice.kind === 'success' && notice.note && <p className="export-toast-msg">{notice.note}</p>}
         {notice.kind === 'success' && notice.instructions && (
           <button type="button" className="export-toast-action" onClick={onShowInstructions}>View export instructions</button>
         )}

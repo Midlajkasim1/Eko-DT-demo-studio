@@ -68,26 +68,61 @@ window.EKO_SPLIT = (function(){
   function maxEnd(s){ const W = window.innerWidth - navW(), free = Math.max(Math.round(W * 0.35), 420);
     return Math.max(s.min, Math.min(Math.round(W * 0.65), W - free)); }
   const wideOf = s => Math.max(s.min, Math.min(maxFor(s, target(s)), Math.round((window.innerWidth - navW()) * 0.65)));
+  function centerOf(s, el){
+    if(!el || !el.parentElement) return null;
+    const sibs = [...el.parentElement.children].filter(c => c !== el);
+    const named = s.centerAt && sibs.find(c => c.matches(s.centerAt));
+    if(named) return named;
+    let center = null;
+    sibs.forEach(c => { if(!center || c.clientWidth > center.clientWidth) center = c; });
+    return center;
+  }
+  /* how much of the centre must stay visible: up to the end of its centerFloorAt column */
+  function centerFloor(s, center){
+    const col = s.centerFloorAt && center && center.querySelector(s.centerFloorAt);
+    if(!col || !col.offsetWidth) return null;
+    const c = center.getBoundingClientRect(), r = col.getBoundingClientRect(), sc = col.closest('.dgscroll'), x = sc ? sc.scrollLeft : 0;
+    return Math.ceil((isRtl() ? c.right - r.right - x : r.left - c.left + x) + r.width);
+  }
+  function rangeOf(s, el){
+    const center = centerOf(s, el), floor = s.minFloor != null ? centerFloor(s, center) : null;
+    if(floor == null) return null;
+    const both = el.getBoundingClientRect().width + center.clientWidth;
+    const lo = both - (s.centerMin || DOC().centerMin || 360) >= s.min ? s.min : s.minFloor;
+    return [lo, Math.max(lo, both - floor)];
+  }
+  const minFor = (s, el) => { const r = rangeOf(s, el); return r ? r[0] : s.min; };
+  /* a panel beside a minFloor split may grow only until that split and its centre reach their floors */
+  function roomBeside(el){
+    for(const t of DOC().splits){
+      if(t.minFloor == null || t.enabled === false || !el || !el.parentElement) continue;
+      const m = [...el.parentElement.children].find(c => c !== el && c.matches(t.target));
+      const center = m && centerOf(t, m), floor = center ? centerFloor(t, center) : null;
+      if(floor != null) return el.getBoundingClientRect().width + center.clientWidth - floor + (collapsed(t) ? 0 : m.getBoundingClientRect().width - t.minFloor);
+    }
+    return Infinity;
+  }
   function maxFor(s, el){
-    if(v2() && s.side === 'end') return maxEnd(s);
+    if(v2() && s.side === 'end') return Math.max(s.min, Math.min(maxEnd(s), roomBeside(el)));
+    const range = rangeOf(s, el);
+    if(range) return range[1];
     /* the centre always absorbs the remainder; growth is capped by how much
        the WIDEST sibling (the centre) can give before hitting centerMin */
     const centerMin = s.centerMin || DOC().centerMin || 360;
     let room = window.innerWidth - centerMin - 80;
     if(el && el.parentElement){
-      let center = null;
-      [...el.parentElement.children].forEach(c => {
-        if(c !== el && (!center || c.clientWidth > center.clientWidth)) center = c;
-      });
+      const center = centerOf(s, el);
       if(center && center.clientWidth > 0)
         room = el.getBoundingClientRect().width + center.clientWidth - centerMin;
     }
+    if(s.side === 'end') room = Math.min(room, roomBeside(el));
     return Math.max(s.min, Math.min(s.max, room));
   }
   function widthOf(s){
-    if(!v2()){ const v = stored(s); return v != null ? v : s.def; }
+    const el = target(s);
+    if(!v2()){ const v = stored(s), w = v != null ? v : s.def; return rangeOf(s, el) ? Math.max(minFor(s, el), Math.min(w, maxFor(s, el))) : w; }
     const o = sesOf(s), v = o ? (o.wide ? wideOf(s) : o.w) : stored(s);
-    return Math.max(s.min, Math.min(v != null ? v : defOf(s), maxFor(s, target(s))));
+    return Math.max(minFor(s, el), Math.min(v != null ? v : defOf(s), maxFor(s, el)));
   }
   /* A03: Standard and Wide. Wide is never saved; pressed again it goes back to the remembered width (the default when none) */
   function toggleWide(s){
@@ -176,7 +211,7 @@ window.EKO_SPLIT = (function(){
       ev.preventDefault();
       const dir = ((ev.key === 'ArrowRight') !== isRtl()) === (s.side === 'start') ? 1 : -1;
       if(collapsed(s)){ if(dir > 0) setCollapsed(s, false); return; }
-      w = Math.max(s.min, Math.min(mx, w + dir * step));
+      w = Math.max(minFor(s, el), Math.min(mx, w + dir * step));
       opSet(s, w); apply(s, w); syncAria(s); E.set({});
     } else if(ev.key === 'Home'){ ev.preventDefault();
       if(s.collapse) setCollapsed(s, true, widthOf(s));
@@ -195,6 +230,7 @@ window.EKO_SPLIT = (function(){
     try{ h.setPointerCapture(ev.pointerId); }catch(e){}
     const startW = collapsed(s) ? 0 : widthOf(s);
     drag = { s, h, startX: ev.clientX, startW, raf: 0, lastW: startW, lastRaw: startW };
+    kick();
     document.body.classList.add('spdrag');
     h.classList.add('spactive');
     window.addEventListener('pointermove', onMove);
@@ -211,9 +247,10 @@ window.EKO_SPLIT = (function(){
     /* D59: the drag NEVER closes the panel — it clamps at min (and max);
        collapse is only the chevron (or Home/Enter on the keyboard). Dragging
        a collapsed rail outward still re-opens it. */
-    if(collapsed(s) && lastRaw > s.min / 2) setCollapsed(s, false);
+    const mn = minFor(s, el);
+    if(collapsed(s) && lastRaw > mn / 2) setCollapsed(s, false);
     if(collapsed(s)) return;
-    const w = Math.max(s.min, Math.min(mx, lastRaw));
+    const w = Math.max(mn, Math.min(mx, lastRaw));
     drag.lastW = w;
     apply(s, w);
     syncAria(s);
@@ -256,20 +293,29 @@ window.EKO_SPLIT = (function(){
     const h = handles[s.id];
     if(!h) return;
     const el = target(s);
-    h.setAttribute('aria-valuemin', s.min);
+    h.setAttribute('aria-valuemin', Math.round(minFor(s, el)));
     h.setAttribute('aria-valuemax', Math.round(maxFor(s, el)));
     h.setAttribute('aria-valuenow', collapsed(s) ? 0 : Math.round(widthOf(s)));
     h.setAttribute('aria-label', E.t(s.labelKey));
   }
+  /* writes a handle's geometry only when it differs; true when it changed */
+  function place(h, display, transform, height){
+    const g = display === 'none' ? 'none' : transform + '|' + height;
+    if(h._g === g) return false;
+    h._g = g;
+    h.style.display = display;
+    if(display !== 'none'){ h.style.transform = transform; h.style.height = height; }
+    return true;
+  }
   function position(s){
     const h = handles[s.id];
     const el = target(s);
-    if(!el || window.innerWidth < 768 || (s.hideWhen && E.state[s.hideWhen])){ if(h) h.style.display = 'none'; return; }
+    if(!el || window.innerWidth < 768 || (s.hideWhen && E.state[s.hideWhen])) return h ? place(h, 'none') : false;
     const r = el.getBoundingClientRect();
-    if(r.height < 40 || r.width < 1){ h.style.display = 'none'; return; }
+    if(r.height < 40 || r.width < 1) return place(h, 'none');
     /* a width the CSS pins (the Studio's laptop band caps the asset panel at its minimum) has nothing to drag: no dead handle */
     const cap = parseFloat(getComputedStyle(el).maxWidth);
-    if(!collapsed(s) && cap <= s.min){ h.style.display = 'none'; return; }
+    if(!collapsed(s) && cap <= s.min) return place(h, 'none');
     /* the REAL rendered edge (so the handle glides with the width
        transition); the summary overlay shrink-wraps, so it alone uses its
        declared width from its start edge */
@@ -277,30 +323,37 @@ window.EKO_SPLIT = (function(){
     let boundaryX;
     if(s.overlay && !collapsed(s)) boundaryX = startSide ? r.left + widthOf(s) : r.right - widthOf(s);
     else boundaryX = startSide ? r.right : r.left;
-    h.style.display = 'block';
-    h.style.transform = 'translate(' + (boundaryX - 7).toFixed(1) + 'px,' + r.top.toFixed(1) + 'px)';
-    h.style.height = r.height.toFixed(1) + 'px';
+    return place(h, 'block', 'translate(' + (boundaryX - 7).toFixed(1) + 'px,' + r.top.toFixed(1) + 'px)', r.height.toFixed(1) + 'px');
+  }
+  /* handles follow their panels every frame only while something moves: a drag, a width transition, a resize */
+  let until = 0;
+  function kick(ms){
+    until = Math.max(until, performance.now() + (ms || 700));
+    if(!loop) loop = requestAnimationFrame(frame);
   }
   function frame(){
-    if(E && window.innerWidth >= 768) DOC().splits.forEach(s => { if(s.enabled !== false) position(s); });
-    loop = requestAnimationFrame(frame);
+    let moved = false;
+    if(E && window.innerWidth >= 768) DOC().splits.forEach(s => { if(s.enabled !== false && position(s)) moved = true; });
+    if(moved) until = Math.max(until, performance.now() + 200);
+    loop = drag || performance.now() < until ? requestAnimationFrame(frame) : 0;
   }
 
   /* state → vars/attributes; the rAF loop only moves handles */
-  function sync(){
+  function sync(reason){
     if(!E) return;
     if(window.innerWidth < 768){
-      Object.values(handles).forEach(h => { h.style.display = 'none'; });
+      Object.values(handles).forEach(h => place(h, 'none'));
       DOC().splits.forEach(unapply);
       return;
     }
+    let moved = false;
     DOC().splits.forEach(s => {
       if(v2() && !drag) cardWatch(s);   /* A03 */
       if(s.enabled === false){
         /* no handle → no drag width: the panel uses its CSS default, and any
            width a handle once saved is forgotten (a saved 90px nav with no
            way to drag it back looked like a broken rail — D59b) */
-        if(handles[s.id]) handles[s.id].style.display = 'none';
+        if(handles[s.id]) place(handles[s.id], 'none');
         unapply(s);
         try{ localStorage.removeItem(lsKey(s)); }catch(e){}
         return;
@@ -308,7 +361,7 @@ window.EKO_SPLIT = (function(){
       const el = target(s);
       const h = ensureHandle(s);
       h.setAttribute('aria-label', E.t(s.labelKey));
-      if(!el){ h.style.display = 'none'; return; }
+      if(!el){ place(h, 'none'); return; }
       /* D59 fix: never re-apply the STORED width while this split is being
          dragged — that re-application every tick was the visible snap-back */
       if(drag && drag.s === s){ /* live width owns the var */ }
@@ -318,8 +371,9 @@ window.EKO_SPLIT = (function(){
         el.toggleAttribute('data-compact', w > 0 && w < s.compactBelow);
       }
       syncAria(s);
-      position(s);
+      if(position(s)) moved = true;
     });
+    if(moved || reason !== 'tick') kick();
     if(!drag) syncWide();   /* A03: present only with the switch on, removed otherwise */
     const reg = document.querySelector('.regwrap');
     if(reg) reg.toggleAttribute('data-compact', reg.getBoundingClientRect().width < 560);
@@ -342,9 +396,8 @@ window.EKO_SPLIT = (function(){
   function init(app){
     E = app;
     sync();
-    setInterval(sync, 300);            /* state/vars/compact (cheap) */
-    window.addEventListener('resize', sync);
-    if(!loop) loop = requestAnimationFrame(frame);   /* handle geometry, every frame */
+    setInterval(() => sync('tick'), 300);            /* state/vars/compact (cheap) */
+    window.addEventListener('resize', () => sync());
   }
   function stop(){
     if(loop){ cancelAnimationFrame(loop); loop = 0; }
