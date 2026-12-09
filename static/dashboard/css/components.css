@@ -938,6 +938,15 @@
   display:none
 }
 
+.dashboard-native-container .regmodelwrap #vbar .vgrp {
+  flex-wrap:wrap;
+  justify-content:center
+}
+
+.dashboard-native-container #mount:has(> :is(.regrail, .regmodelwrap)) > #assetpanel {
+  box-shadow:none
+}
+
 /* Locate in 3D: Back to Assets is the first row of the asset panel, above its title and actions, which stay below it */
 .dashboard-native-container #assetpanel .apback {
   flex:none;

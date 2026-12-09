@@ -77,19 +77,19 @@ window.EKO_SPLIT = (function(){
     sibs.forEach(c => { if(!center || c.clientWidth > center.clientWidth) center = c; });
     return center;
   }
-  /* how much of the centre must stay visible: up to the middle of its centerFloorAt column */
+  /* how much of the centre must stay visible: up to the end of its centerFloorAt column */
   function centerFloor(s, center){
     const col = s.centerFloorAt && center && center.querySelector(s.centerFloorAt);
     if(!col || !col.offsetWidth) return null;
     const c = center.getBoundingClientRect(), r = col.getBoundingClientRect(), sc = col.closest('.dgscroll'), x = sc ? sc.scrollLeft : 0;
-    return Math.ceil((isRtl() ? c.right - r.right - x : r.left - c.left + x) + r.width / 2);
+    return Math.ceil((isRtl() ? c.right - r.right - x : r.left - c.left + x) + r.width);
   }
   function rangeOf(s, el){
     const center = centerOf(s, el), floor = s.minFloor != null ? centerFloor(s, center) : null;
     if(floor == null) return null;
     const both = el.getBoundingClientRect().width + center.clientWidth;
     const lo = both - (s.centerMin || DOC().centerMin || 360) >= s.min ? s.min : s.minFloor;
-    return [lo, Math.max(lo, Math.min(s.max, both - floor))];
+    return [lo, Math.max(lo, both - floor)];
   }
   const minFor = (s, el) => { const r = rangeOf(s, el); return r ? r[0] : s.min; };
   /* a panel beside a minFloor split may grow only until that split and its centre reach their floors */
