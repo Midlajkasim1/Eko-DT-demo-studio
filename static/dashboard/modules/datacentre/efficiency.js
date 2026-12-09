@@ -279,7 +279,7 @@
     return `<div class="pwarea dcPower dcEf" data-pg="dc-eff">${banner(E)}${tiles(E)}${tabs}${tab === 'rules' ? rulesTab(E) : chartTab(E)}</div>`;
   };
 
-  window.EKO_DC_EF = { rules, findings, figures };
+  window.EKO_DC_EF = { rules, findings, figures, outdoor };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     dcEfTab: el => window.EKO.set({ dcEfTab: el.dataset.v === 'rules' ? 'rules' : 'chart' })
   });

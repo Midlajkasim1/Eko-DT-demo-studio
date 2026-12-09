@@ -2682,3 +2682,21 @@ test('Power chain What if: no banned wording, no raw keys, no alarm colour, in E
     if (lang === 'ar') { assert.match(wiCard(d.html()), /نتيجة السيناريو/); assert.match(cdText(d.html()), /ماذا لو خرجت ⁦?GEN-DC-GF-01⁩? من الخدمة/) }
   }
 })
+
+test('Liquid cooling (CDU): the outdoor air shows in the loop view header and on the dry-cooler card, in English and Arabic', () => {
+  const en = cduDrive(), h = en.html()
+  const line = h.match(/<span class="dcCduOut" title="([^"]+)">([^<]+)<\/span>/)
+  assert.ok(line, 'header line')
+  assert.match(line[2], /^Outdoor \d+\.\d\s°C: fans alone hold 38\s°C, no water$/)
+  assert.match(line[1], /^Outdoor \d+\.\d\s°C: the fans alone hold 38\s°C, the assist is off, no water this hour$/)
+  en.fire('dcCduSel', { v: 'DRY-AI' })
+  const t = cdText(en.html())
+  assert.match(t, /Water this hour WM-AI-01: 0 L\/h Outdoor air, this hour \d+\.\d\s°C Summer design point About 1,700 L\/h \(calculated\)/)
+  assert.match(t, /design water 1,700 L\/h: calculated for 816 kW at the summer design point with the assist on/)
+  const ar = cduDrive('demo', 'ar'), a = ar.html()
+  assert.match(a, /<span class="dcCduOut" title="[^"]*الهواء الخارجي[^"]*المراوح وحدها تحافظ على[^"]*">الخارج [^<]*°م/)
+  ar.fire('dcCduSel', { v: 'DRY-AI' })
+  const ta = cdText(ar.html())
+  assert.match(ta, /الهواء الخارجي، هذه الساعة/); assert.match(ta, /نحو [\d,٬،.]+ ل\/س \(محسوب\)/)
+  for (const s of [t, ta, line[1]]) assert.doesNotMatch(s, /NaN|undefined|dc\.cdu\.|\{\w+\}/)
+})

@@ -503,7 +503,7 @@ window.EKO_DC_DEMO = (function(){
       { id: 'CDU-AI-02', role: 'standby', ratedKw: 1000, ready: true, valvePct: 0, filterDpBar: 0.10, leak: 'none', levelPct: 81, pumpSpeedPct: 0 }
     ],
     manifold: 'MAN-AI-01',
-    dry: { id: 'DRY-AI', units: 4, assist: false, fansKw: 26, meter: { id: 'WM-AI-01', lph: 0 } },
+    dry: { id: 'DRY-AI', units: 4, assist: false, fansKw: 26, meter: { id: 'WM-AI-01', lph: 0 }, designLph: 1700, designKw: 816 },
     facility: { id: 'FWL-AI', supplyC: 38, returnC: 48, cls: 'W40', classLimitC: 40, flowLpm: 1180 },
     secondary: { supplyC: 42, returnC: 52, dpBar: 1.2 },
     coolant: { name: 'PG25', densityKgL: 1.015, cpKjKgK: 3.94 },

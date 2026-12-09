@@ -348,6 +348,14 @@
     ["b_bs_cduS", "Coolant distribution unit, standby; it takes the load if the duty unit stops. The standby unit reports ready with its pumps stopped; values assumed", "وحدة توزيع سائل التبريد، احتياطية؛ تتولى الحمل إذا توقفت الوحدة العاملة. تبلغ الوحدة الاحتياطية أنها جاهزة ومضختاها متوقفتان؛ القيم مفترضة"],
     ["b_bs_rack", "The same architecture is described as scaling from 100 kW to over 1 MW a rack; 120 kW a rack assumed", "تُوصف البنية نفسها بأنها تتسع من 100 ك.و إلى أكثر من 1 م.و للخزانة؛ المفترض 120 ك.و للخزانة"],
     ["b_bs_dry", "Dry coolers with adiabatic assist; the assist runs in the hot hours, and when it is off the pod uses no water (assumed). Water meter on the assist supply: {l} L/h this hour", "مبردات جافة مع مساعد أديباتي؛ يعمل المساعد في الساعات الحارة، وحين يكون متوقفا لا تستهلك الوحدة مياه (مفترض). عداد المياه على إمداد المساعد: {l} ل/س هذه الساعة"],
+    ["outOff", "Outdoor {t} °C: the fans alone hold {s} °C, the assist is off, no water this hour", "الهواء الخارجي {t} °م: المراوح وحدها تحافظ على {s} °م، والمساعد متوقف، ولا مياه هذه الساعة"],
+    ["outOffS", "Outdoor {t} °C: fans alone hold {s} °C, no water", "الخارج {t} °م: المراوح وحدها تحافظ على {s} °م، بلا مياه"],
+    ["outOn", "Outdoor {t} °C: the assist is on, {l} L/h this hour", "الهواء الخارجي {t} °م: المساعد يعمل، {l} ل/س هذه الساعة"],
+    ["outOnS", "Outdoor {t} °C: assist on, {l} L/h", "الخارج {t} °م: المساعد يعمل، {l} ل/س"],
+    ["b_cOut", "Outdoor air, this hour", "الهواء الخارجي، هذه الساعة"],
+    ["b_cDesign", "Summer design point", "نقطة التصميم الصيفية"],
+    ["b_cDesignV", "About {l} L/h (calculated)", "نحو {l} ل/س (محسوب)"],
+    ["b_bs_design", "design water {l} L/h: calculated for {k} kW at the summer design point with the assist on", "مياه التصميم {l} ل/س: محسوبة لـ {k} ك.و عند نقطة التصميم الصيفية مع تشغيل المساعد"],
     ["b_bs_fwl", "Warm facility water so the dry coolers can reject the liquid heat with the adiabatic assist at a Gulf design point, with no chiller (assumed)", "مياه منشأة دافئة لتتمكن المبردات الجافة من طرد حرارة السائل بمساعدة المساعد الأديباتي عند نقطة تصميم خليجية، دون مبرد (مفترض)"],
     ["b_bs_man", "A row manifold with flow and temperature sensing per rack (assumed)", "مشعب صف مع استشعار التدفق والحرارة لكل خزانة (مفترض)"],
     ["u_lph", "L/h", "ل/س"],
@@ -438,6 +446,12 @@
   const KEEP = /(\d) (?=(?:%|٪|°C|°م|K|ك|kW|ك\.و|L\/min|ل\/د|bar|بار|d|h|min|يوم|ساعة|دقيقة|s|ث)(?![A-Za-zء-ي]))/g;
   const w = (E, k, v) => U.t(E, 'dc.cdu.' + k, v).replace(KEEP, '$1' + NB);
   const u = (E, k) => w(E, 'u_' + k);
+  /* the outdoor air this hour: the same sensor curve the Efficiency page draws */
+  const outC = E => { const EF = window.EKO_DC_EF; return EF && EF.outdoor ? EF.outdoor(E, E.nowMs()) : null; };
+  function outLine(E, short){
+    const t = outC(E), X = cduOf(E); if(t == null || !X) return '';
+    return X.dry.assist ? w(E, short ? 'outOnS' : 'outOn', { t: num(t, 1), l: num(X.dry.meter.lph) }) : w(E, short ? 'outOffS' : 'outOff', { t: num(t, 1), s: num(X.facility.supplyC) });
+  }
   const cduOf = E => (E.data && E.data.dataCentre || {}).cdu;
   const at = (E, ms) => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()); };
   const hms = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
@@ -704,8 +718,8 @@
       basis = w(E, 'b_bs_rack');
       rows = [[w(E, 'b_cLoad'), kw(rk.kw)], [w(E, 'b_cHeat'), kw(rk.kw * c.C05 / 100)], [w(E, 'b_cFlow'), num(rk.flowLpm) + ' ' + u(E, 'lpm')], [w(E, 'b_cRackSup'), dc(v.P01) + ' / ' + dc(v.P03)]];
     } else if(id === X.dry.id){
-      title = w(E, 'p_dry'); name = id; basis = w(E, 'b_bs_dry', { l: num(X.dry.meter.lph) });
-      rows = [[w(E, 'b_cUnits'), Array.from({ length: X.dry.units }, (_, i) => X.dry.id + '-0' + (i + 1)).join(', ')], [w(E, 'b_cFans'), kw(X.dry.fansKw)], [w(E, 'b_cAssist'), w(E, X.dry.assist ? 'on' : 'off')], [w(E, 'b_cWater'), X.dry.meter.id + ': ' + num(X.dry.meter.lph) + ' ' + u(E, 'lph')]];
+      title = w(E, 'p_dry'); name = id; basis = w(E, 'b_bs_dry', { l: num(X.dry.meter.lph) }) + '; ' + w(E, 'b_bs_design', { l: num(X.dry.designLph), k: num(X.dry.designKw) });
+      rows = [[w(E, 'b_cUnits'), Array.from({ length: X.dry.units }, (_, i) => X.dry.id + '-0' + (i + 1)).join(', ')], [w(E, 'b_cFans'), kw(X.dry.fansKw)], [w(E, 'b_cAssist'), w(E, X.dry.assist ? 'on' : 'off')], [w(E, 'b_cWater'), X.dry.meter.id + ': ' + num(X.dry.meter.lph) + ' ' + u(E, 'lph')]].concat(outC(E) != null ? [[w(E, 'b_cOut'), num(outC(E), 1) + ' ' + u(E, 'c')]] : [], [[w(E, 'b_cDesign'), w(E, 'b_cDesignV', { l: num(X.dry.designLph) })]]);
     } else if(id === X.facility.id){
       title = w(E, 'p_fwl'); name = id; basis = w(E, 'b_bs_fwl');
       rows = [[w(E, 'b_cFSup'), dc(X.facility.supplyC) + ' / ' + dc(X.facility.returnC)], [w(E, 'b_cClass'), w(E, 'b_cClassV', { c: X.facility.cls, v: X.facility.classLimitC })]];
@@ -949,7 +963,7 @@
     if(!cduOf(E)) return `<div class="pwarea dcCdu" data-pg="dc-cdu"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
     return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}${walkBtn(E)}</div>`
-      + `${walkBar(E)}${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${lkOf(E) ? `<span class="dcCduZl"><i aria-hidden="true"></i>${esc(w(E, 'k_zoneL', { z: iso(E, cduOf(E).leakDemo.zone) }))}</span>` : ''}${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
+      + `${walkBar(E)}${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${lkOf(E) ? `<span class="dcCduZl"><i aria-hidden="true"></i>${esc(w(E, 'k_zoneL', { z: iso(E, cduOf(E).leakDemo.zone) }))}</span>` : ''}${loopInfo(E)}${outLine(E) ? `<span class="dcCduOut" title="${esc(outLine(E))}">${esc(outLine(E, true))}</span>` : ''}</div>${drawing(E, v, c)}</div>`
       + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || walkCard(E, v, c) || partCard(E, v, c) || zoneD(E, v, c, A)}</aside></div></div>`;
   };
 
