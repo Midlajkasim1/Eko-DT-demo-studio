@@ -2604,6 +2604,11 @@
 
   /* ------------------------------------------------------------ side cards */
   const later = (E, key) => `<button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t(key))}</button>`;
+  /* the way into the Schematic, for what its drawing holds, where the project has that page on */
+  const schemBtn = (E, id, key) => {
+    const SC = window.EKO_DC_SC;
+    return subOn('schem') && SC && SC.drawn && SC.drawn(E, id) ? `<button type="button" class="btnG btnSm" data-act="dcScOpen" data-v="${esc(id)}">${esc(E.t(key))}</button>` : '';
+  };
   const cardOf = (E, kind, body) => `<aside class="dcNc alcard" data-card="${kind}" aria-label="${esc(E.t('dc.' + kind + '.t'))}"><div class="dcNcH"><span class="alcardt">${esc(E.t('dc.' + kind + '.t'))}</span>
     <button type="button" class="dcNcX" data-act="dcCardClose" aria-label="${esc(E.t('dc.' + kind + '.x'))}">×</button></div>${body}</aside>`;
   /* a node: what it is, its figures, its alarm and what can be opened from it */
@@ -2621,7 +2626,7 @@
     const record = type !== 'board';
     const shown = record && inModel(id);
     const menu = !record ? '' : `<div class="dcNcBtns">${shown ? `<button type="button" class="btnG btnSm" data-act="dcShow" data-asset="${esc(id)}">${esc(E.t('dc.nd.show'))}</button>` : ''}
-      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.nd.details'))}</button>${later(E, 'dc.nd.schem')}${gen && subOn('gens') ? `<button type="button" class="btnG btnSm" data-act="goSub" data-mod="datacentre" data-sub="gens" data-page="dc-gens">${esc(E.t('dc.nd.gens'))}</button>` : ''}
+      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.nd.details'))}</button>${schemBtn(E, id, 'dc.nd.schem')}${gen && subOn('gens') ? `<button type="button" class="btnG btnSm" data-act="goSub" data-mod="datacentre" data-sub="gens" data-page="dc-gens">${esc(E.t('dc.nd.gens'))}</button>` : ''}
       ${shown ? '' : `<span class="dcNcNo">${esc(E.t('dc.nd.noObj'))}</span>`}</div>`;
     return cardOf(E, 'nd', `<p class="dcNcWho">${record ? `<button type="button" class="dcNcTag" dir="ltr" ${openAsset(id)}>${esc(id)}</button>` : `<b class="dcMono" dir="ltr">${esc(id)}</b>`} <span>${esc(what)}</span></p>
       ${lines.map(l => `<p class="dcNcLine">${esc(l)}</p>`).join('')}
@@ -3351,7 +3356,7 @@
   function gnMenu(E, id, key){
     const open = E.state.dcGnMenu === key;
     const pop = !open ? '' : `<div class="dcGnPop" role="menu">${inModel(id) ? `<button type="button" class="btnG btnSm" data-act="dcShow" data-asset="${esc(id)}">${esc(E.t('dc.gen.show'))}</button>` : ''}
-      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.gen.details'))}</button>${later(E, 'dc.gen.schem')}
+      <button type="button" class="btnG btnSm" ${openAsset(id)}>${esc(E.t('dc.gen.details'))}</button>${schemBtn(E, id, 'dc.gen.schem')}
       <button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}"><span>${esc(t(E, 'dc.gen.wi', { a: id }))}</span></button></div>`;
     return `<div class="dcGnMw"><button type="button" class="dcTgMb" data-act="dcGnMenu" data-v="${esc(key)}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(t(E, 'dc.gen.menu', { a: id }))}" title="${esc(t(E, 'dc.gen.menu', { a: id }))}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg></button>${pop}</div>`;
   }

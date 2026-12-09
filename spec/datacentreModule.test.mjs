@@ -964,6 +964,143 @@ test('Demo: the Schematic panel says what the chosen item is, what it depends on
   assert.ok(data.assets.some(a => a.id === rack))
 })
 
+test('Demo: the Schematic traces what depends on an item and what it depends on, with what to check', () => {
+  const { schemAt, powerAt, gensAt, data, window } = overview('demo')
+  const tips = {}
+  window.EKO_TIP = { info: (words, key) => { tips[key] = [].concat(words).join(' / '); return '' } }
+  const text = html => html.replace(/<[^>]+>/g, ' ').replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim()
+  const panel = (dcScSel, dcScTr) => /<aside class="dcScPanel"[\s\S]*?<\/aside>/.exec(schemAt({ dcScSel, dcScTr }))[0]
+  const banner = (dcScSel, dcScTr) => text(/<div class="dcScBan"[\s\S]*?<\/div>/.exec(schemAt({ dcScSel, dcScTr }))[0])
+  const E = { data, lang: 'en', state: {}, nowMs: () => Date.now(), t: key => window.EKO_I18N.en[key] ?? key }
+  const SC = window.EKO_DC_SC
+  const F = () => SC.facts(E)
+
+  // the systems walked, the marks reached, the assumed links and the links off now: the reference demo's own figures
+  const figures = (id, dir) => { const T = SC.trace(F(), id, dir); return [T.systems.join('+'), T.items.length, T.assumed, T.off] }
+  const expect = [
+    ['CH-DC-GF-01', ['cool', 9, 5, 0], ['power', 16, 3, 0]],
+    ['CH-DC-GF-03', ['cool', 9, 5, 1], ['power', 16, 3, 0]],
+    ['UPS-1A', ['power', 4, 2, 0], ['power', 15, 0, 0]],
+    ['UPS-2B', ['power', 4, 2, 0], ['power', 15, 0, 0]],
+    ['PDU-H1E-B', ['power', 1, 1, 1], ['power', 16, 0, 0]],
+    ['PDU-H2E-A', ['power', 1, 1, 0], ['power', 16, 0, 0]],
+    ['ATS-A', ['power', 10, 4, 0], ['power', 14, 0, 0]],
+    ['ATS-B', ['power', 10, 4, 1], ['power', 14, 0, 0]],
+    ['ATS-M', ['power', 7, 1, 0], ['power', 14, 2, 0]],
+    ['UTIL-01', ['power', 26, 6, 0], ['', 0, 0, 0]],
+    ['GEN', ['power', 26, 6, 0], ['power', 12, 0, 0]],
+    ['GEN-DC-GF-04', ['power', 27, 6, 0], ['', 0, 0, 0]],
+    ['CHW-LOOP', ['cool', 8, 4, 0], ['cool', 6, 6, 1]],
+    ['MECH', ['power', 6, 0, 0], ['power', 15, 3, 0]],
+    ['row:H2E-E', ['', 0, 0, 0], ['power+cool', 28, 9, 1]],
+    ['row:H1W-B', ['', 0, 0, 0], ['power+cool', 28, 9, 1]],
+    ['hall:H1E', ['power+cool', 1, 0, 0], ['power+cool', 28, 9, 2]],
+    ['hall:H2E', ['power+cool', 1, 0, 0], ['power+cool', 28, 9, 1]],
+    ['SA-H2E', ['cool', 0, 0, 0], ['cool', 8, 7, 1]],
+  ]
+  for (const [id, down, up] of expect) {
+    assert.deepEqual(figures(id, 'down'), down, id + ' down')
+    assert.deepEqual(figures(id, 'up'), up, id + ' up')
+  }
+  for (const id of ['FAN-DC-RF-07', 'aipod', 'z:mech']) assert.equal(SC.trace(F(), id, 'down'), null, id + ' is not in the map')
+
+  // what to check is the same whichever way the trace runs: upstream first, then downstream, by system
+  const check = id => Array.from(SC.checks(F(), id), g => g.dir + ' ' + g.sys + ': ' + Array.from(g.list, q => q.key).sort().join(' '))
+  assert.deepEqual(check('CH-DC-GF-03'), ['down cool: SA-H2E row:H2E-E'])
+  assert.deepEqual(check('UPS-1A'), ['down power: row:H1W-B'])
+  assert.deepEqual(check('UPS-2B'), [])
+  assert.deepEqual(check('UTIL-01'), ['down power: UPS-2B row:H1W-B'])
+  assert.deepEqual(check('CHW-LOOP'), ['up cool: CH-DC-GF-03 CH-DC-GF-05', 'down cool: SA-H2E row:H2E-E'])
+  assert.deepEqual(check('row:H2E-E'), ['up power: UPS-2B', 'up cool: CH-DC-GF-03 CH-DC-GF-05 SA-H2E'])
+  assert.deepEqual(check('hall:H2E'), ['up power: UPS-2B', 'up cool: CH-DC-GF-03 CH-DC-GF-05'])
+  assert.deepEqual(check('SA-H2E'), ['up cool: CH-DC-GF-03 CH-DC-GF-05', 'down cool: row:H2E-E'])
+
+  assert.equal(banner('CH-DC-GF-03', 'down'), 'CH-DC-GF-03: what depends on it , cooling, 9 items, 5 assumed, 1 off now Clear trace')
+  assert.equal(banner('row:H2E-E', 'up'), 'Row E, Hall 2 East: what it depends on , power and cooling, 28 items, 9 assumed, 1 off now Clear trace')
+  assert.equal(banner('PDU-H1E-B', 'down'), 'PDU-H1E-B: what depends on it , power, 1 item, 1 assumed, 1 off now Clear trace')
+  assert.doesNotMatch(schemAt({ dcScSel: 'UPS-2B' }), /class="dcScBan"|data-tr=|data-dim/)
+
+  const trip = text(panel('CH-DC-GF-03', 'down'))
+  assert.match(trip, /Data Hall 1 West, Data Hall 1 East and Data Hall 2 West on the same loop \(assumed\) show no inlet crossing since .* What to check Downstream in alarm, cooling:/)
+  assert.doesNotMatch(tips['dc-sc-pi-CH-DC-GF-03'], /same loop/, 'under a trace the loop note is on the panel, not in the popover')
+  assert.match(tips['dc-sc-pi-CH-DC-GF-03'], /The trace shows what it serves when running\./)
+  assert.match(panel('CH-DC-GF-03', 'down'), /data-v="down" aria-pressed="true"[\s\S]*data-v="up" aria-pressed="false"/)
+  assert.match(text(panel('row:H2E-E', 'up')), /What to check Possible chain A sequence from the dependency map and the event times, not a finding of cause\. Upstream, power: Medium UPS-2B Upstream, cooling: Critical CH-DC-GF-03/)
+  assert.match(text(panel('UPS-2B', 'down')), /Nothing upstream or downstream is in alarm now\./)
+  assert.doesNotMatch(panel('UPS-2B'), /What to check|dcScChk/)
+
+  // the drawing lights the path and dims the rest
+  const marks = (html, attr) => [...html.matchAll(new RegExp(`class="dcScHit" data-act="dcScSel" data-v="([^"]+)"[^>]*? ${attr}="1"`, 'g'))].map(m => m[1])
+  const drawn = schemAt({ dcScSel: 'UPS-2B', dcScTr: 'down' })
+  assert.match(drawn, /<svg class="dcScSvg"[^>]* data-tr="down"/)
+  assert.deepEqual(marks(drawn, 'data-on').sort(), ['PDU-H2E-B', 'PDU-H2W-B', 'UPS-2B', 'hall:H2E', 'hall:H2W', 'row:H2E-D', 'row:H2E-E', 'row:H2E-F', 'row:H2W-A', 'row:H2W-B', 'row:H2W-C'])
+  assert.ok(marks(drawn, 'data-dim').includes('UPS-1A') && marks(drawn, 'data-dim').includes('CH-DC-GF-01'))
+  assert.ok((drawn.match(/class="dcScLn"[^>]* data-on="1"/g) || []).length >= 4, 'the lines on the path are lit')
+  assert.doesNotMatch(drawn, /data-sys="c[sr]"[^>]* data-on="1"/, 'a power trace lights no water')
+  assert.doesNotMatch(drawn, /data-sys="air"/)
+  const cooled = schemAt({ dcScSel: 'CH-DC-GF-03', dcScTr: 'down', dcScLeg: true })
+  assert.match(cooled, /data-sys="air"[^>]* data-on="1"/)
+  assert.match(cooled, /class="dcScLeg"[\s\S]*Air/)
+  assert.match(schemAt({ dcScView: 'cool', dcScSel: 'row:H2E-E' }), /data-sys="air"/)
+  assert.doesNotMatch(schemAt({ dcScView: 'cool' }), /data-sys="air"/)
+  assert.match(schemAt({ dcScSel: 'GEN-DC-GF-04' }), /data-v="GEN" tabindex="0" role="button" aria-label="[^"]+" data-sel="1"/, 'a set is shown by the generator box')
+  for (const dcScView of ['power', 'cool', 'all']) {
+    for (const [id] of expect) {
+      for (const dcScTr of ['down', 'up']) assert.doesNotMatch(schemAt({ dcScView, dcScSel: id, dcScTr, dcScLeg: true }), /dc\.sc\.|undefined|NaN|\[object/, [dcScView, id, dcScTr].join(' '))
+    }
+  }
+
+  // the presses: on and off, the side of the drawing, and what ends a trace
+  window.EKO = { state: {}, data, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const press = (act, v) => window.EKO_PLUGIN_ACTS[act]({ dataset: v == null ? {} : { v } })
+  const now = () => [window.EKO.state.dcScView || 'all', window.EKO.state.dcScSel ?? null, window.EKO.state.dcScTr ?? null]
+  press('dcScSel', 'CH-DC-GF-03'); press('dcScView', 'cool'); press('dcScTr', 'down')
+  assert.deepEqual(now(), ['cool', 'CH-DC-GF-03', 'down'])
+  press('dcScTr', 'down')
+  assert.deepEqual(now(), ['cool', 'CH-DC-GF-03', null], 'a second press ends it')
+  press('dcScTr', 'up')
+  assert.deepEqual(now(), ['all', 'CH-DC-GF-03', 'up'], 'a path that leaves the side opens All')
+  press('dcScSel', 'UPS-2B')
+  assert.deepEqual(now(), ['all', 'UPS-2B', 'up'], 'the trace follows the choice')
+  press('dcScSel', 'FAN-DC-RF-07')
+  assert.deepEqual(now(), ['all', 'FAN-DC-RF-07', null])
+  press('dcScSel', 'CH-DC-GF-03'); press('dcScTr', 'down'); press('dcScView', 'power')
+  assert.deepEqual(now(), ['power', null, null], 'a side that cannot draw it lets it go')
+  press('dcScSel', 'CH-DC-GF-03'); press('dcScTr', 'down'); press('dcScView', 'all')
+  assert.deepEqual(now(), ['all', 'CH-DC-GF-03', null], 'All ends a trace')
+  press('dcScTr', 'down'); press('dcScFit')
+  assert.deepEqual(now(), ['all', 'CH-DC-GF-03', null], 'Fit ends a trace')
+  press('dcScTr', 'down'); press('dcScTr', '')
+  assert.deepEqual(now(), ['all', 'CH-DC-GF-03', null], 'Clear trace')
+  press('dcScTr', 'down'); press('dcScSel', '')
+  assert.deepEqual(now(), ['all', null, null])
+  press('dcScSel', 'UPS-2B'); press('dcScTr', 'up'); press('dcScReset')
+  assert.deepEqual(now(), ['all', null, null])
+
+  // Open in schematic: from the Power chain card and the generator menu, onto the item's own side, with the way back
+  assert.match(powerAt({ dcNd: 'UPS-2B' }), /data-act="dcScOpen" data-v="UPS-2B">Open in schematic/)
+  assert.match(gensAt({ dcGnMenu: /data-act="dcGnMenu" data-v="([^"]+)"/.exec(gensAt({}))[1] }), /data-act="dcScOpen" data-v="GEN-DC-GF-\d\d">Open in schematic/)
+  const went = []
+  window.EKO.go = (...to) => went.push(to)
+  Object.assign(window.EKO.state, { pageId: 'dc-power', module: 'datacentre', sub: 'power' })
+  for (const [id, view] of [['UPS-2B', 'power'], ['CH-DC-GF-03', 'cool'], ['ATS-M', 'all'], ['GEN-DC-GF-04', 'power']]) {
+    Object.assign(window.EKO.state, { pageId: 'dc-power', dcScTr: 'up' })
+    press('dcScOpen', id)
+    assert.deepEqual(now(), [view, id, null], id)
+    assert.deepEqual(went.at(-1), ['dc-schem', 'datacentre', 'schem'])
+  }
+  assert.match(text(schemAt({ ...window.EKO.state })), /^Back to dc\.nav\.power|Back to Power chain/)
+  press('dcScBack')
+  assert.deepEqual(went.at(-1), ['dc-power', 'datacentre', 'power'])
+  assert.equal(window.EKO.state.dcScFrom, null)
+  assert.doesNotMatch(schemAt({}), /dcScBack/)
+
+  const ar = overview('demo', 'ar')
+  const arabic = ar.schemAt({ dcScSel: 'row:H2E-E', dcScTr: 'up' })
+  assert.match(arabic, /ما يعتمد عليه هذا[\s\S]*ما يجب فحصه[\s\S]*سلسلة محتملة/)
+  assert.doesNotMatch(arabic, /dc\.sc\.|undefined|NaN/)
+})
+
 test('Live: nothing from the demo or another site is shown', () => {
   const { window, data, summary, panel, power, thermal, pqAt, triageAt, gensAt, schemAt } = overview('live')
   assert.match(schemAt({}), /Not configured/)
@@ -995,7 +1132,7 @@ test('Overview text has both languages and no dashes or exclamation marks the cl
   const code = fs.readFileSync(folder + 'demo-data.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const texts = code.match(/'[^'\n]*'/g).join('\n')
   assert.doesNotMatch(texts, /[—–!]/)
-  for (const script of ['module.js', 'schematic.js', 'schematic-panel.js']) {
+  for (const script of ['module.js', 'schematic.js', 'schematic-panel.js', 'schematic-trace.js']) {
     assert.doesNotMatch(fs.readFileSync(folder + script, 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js: ' + script)
   }
 })

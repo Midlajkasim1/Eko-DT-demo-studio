@@ -5,7 +5,7 @@
   'use strict';
   const I = window.EKO_I18N, SC = window.EKO_DC_SC, U = window.EKO_DC_UI;
   if(!I || !SC || !U || SC.panel) return;
-  const { esc, word, num, info, worstFirst, raisedMs, hhmm, hhmmss, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS } = U;
+  const { esc, word, num, info, worstFirst, raisedMs, hhmm, hhmmss, hallName, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS } = U;
   const { w, facts, says, mark, clock } = SC;
 
   const WORDS = [
@@ -95,10 +95,10 @@
     ['v.lpm', '{v} L/min', '{v} ل/د'],
     ['v.pctKw', '{p} % ({kw})', '{p} ٪ ({kw})'],
     ['v.kwOf', '{a} / {b}', '{a} / {b}'],
-    ['note.trip', '{a} feeds nothing now: tripped at {t} (BMS record).', '{a} لا يغذي شيئا الآن: فُصل عند {t} (سجل BMS).'],
+    ['note.trip', '{a} feeds nothing now: tripped at {t} (BMS record). The trace shows what it serves when running.', '{a} لا يغذي شيئا الآن: فُصل عند {t} (سجل BMS). يظهر التتبع ما يخدمه أثناء التشغيل.'],
     ['note.loop', '{h} on the same loop (assumed) show no inlet crossing since {t}.', '{h} على الحلقة نفسها (مفترض) لا تظهر تجاوزا لحرارة الدخول منذ {t}.'],
     ['note.loopAll', 'Every hall on the loop shows an inlet crossing since {t}.', 'كل القاعات على الحلقة تظهر تجاوزا لحرارة الدخول منذ {t}.'],
-    ['note.win', '{a} feeds nothing now: planned window {f} to {to} ({wo}).', '{a} لا يغذي شيئا الآن: نافذة مخططة من {f} إلى {to} ({wo}).'],
+    ['note.win', '{a} feeds nothing now: planned window {f} to {to} ({wo}). The trace shows what it serves outside the window.', '{a} لا يغذي شيئا الآن: نافذة مخططة من {f} إلى {to} ({wo}). يظهر التتبع ما يخدمه خارج النافذة.'],
     ['and', 'and', 'و'],
     ['pod.sec', 'Secondary supply / return', 'الإمداد / العودة الثانوي'],
     ['pod.flow', 'Flow', 'التدفق'],
@@ -325,17 +325,23 @@
     const key = ['chiller', 'fan', 'sa', 'loop'].includes(k) ? 'bms' : k === 'atsM' ? 'atsM' : k === 'gen' || k === 'genbus' ? 'gen' : ['row', 'hall'].includes(k) ? 'dcim' : 'epms';
     return word(E, S[key]);
   }
-  /* what the records say about a tripped chiller or an open window */
+  const tripOf = (F, id) => F.chillers.some(c => c.id === id && c.tripped) ? F.of([id])[0] : null;
+  /* the halls on a tripped chiller's loop that have shown no inlet crossing since it tripped */
+  function loopNote(E, F, id){
+    const trip = tripOf(F, id);
+    if(!trip) return '';
+    const t0 = raisedMs(trip), halls = F.dc.depends.cooling.halls;
+    const clear = halls.filter(h => !F.of(idsOf(F, 'hall:' + h)).some(a => a.sev && raisedMs(a) >= t0 && (a.inletLimitC || a.asset === F.sc.supply[h])));
+    const nm = clear.map(h => hallName(E, h));
+    const joined = nm.length < 2 ? nm.join('') : E.lang === 'ar' ? nm.join('، ') : nm.slice(0, -1).join(', ') + ' ' + w(E, 'and') + ' ' + nm[nm.length - 1];
+    return clear.length ? w(E, 'note.loop', { h: joined, t: clock(E, t0) }) : w(E, 'note.loopAll', { t: clock(E, t0) });
+  }
+  /* what the records say about a tripped chiller or an open window. Under a trace the loop's note is on the panel */
   function notes(E, F, id){
-    const out = [];
-    const trip = F.chillers.some(c => c.id === id && c.tripped) ? F.of([id])[0] : null;
+    const out = [], trip = tripOf(F, id);
     if(trip){
-      const t0 = raisedMs(trip), halls = F.dc.depends.cooling.halls;
-      out.push(w(E, 'note.trip', { a: id, t: clock(E, t0) }));
-      const clear = halls.filter(h => !F.of(idsOf(F, 'hall:' + h)).some(a => a.sev && raisedMs(a) >= t0 && (a.inletLimitC || a.asset === F.sc.supply[h])));
-      const nm = clear.map(h => hallName(E, h));
-      const joined = nm.length < 2 ? nm.join('') : E.lang === 'ar' ? nm.join('، ') : nm.slice(0, -1).join(', ') + ' ' + w(E, 'and') + ' ' + nm[nm.length - 1];
-      out.push(clear.length ? w(E, 'note.loop', { h: joined, t: clock(E, t0) }) : w(E, 'note.loopAll', { t: clock(E, t0) }));
+      out.push(w(E, 'note.trip', { a: id, t: clock(E, raisedMs(trip)) }));
+      if(!E.state.dcScTr) out.push(loopNote(E, F, id));
     }
     const win = F.planned(id);
     if(win) out.push(w(E, 'note.win', { a: id, f: clock(E, win.from), to: clock(E, win.to), wo: win.work.wo }));
@@ -403,7 +409,10 @@
     const zone = zoneOfItem(E, F, id), pts = points(E, F, id), H = hop(F, id), g = F.dc.power.gens;
     const state = stateOf(E, F, id), line = stateLine(E, F, id);
     const units = k === 'genbus' ? g.units.map(u => ({ id: u.id, link: null })) : null;
-    const trace = k === 'fan' ? `<p class="dcNone">${esc(w(E, 'noTrace'))}</p>` : `<div class="dcScTr">${later(E, 'dc.sc.trD')}${later(E, 'dc.sc.trU')}</div>`;
+    const inMap = !!SC.inMap && SC.inMap(F, id), dir = E.state.dcScTr, loop = inMap && dir ? loopNote(E, F, id) : '';
+    const trBtn = (v, key) => `<button type="button" class="btnG btnSm" data-act="dcScTr" data-v="${v}" aria-pressed="${dir === v}">${esc(w(E, key))}</button>`;
+    const trace = !inMap ? `<p class="dcNone">${esc(w(E, 'noTrace'))}</p>`
+      : `<div class="dcScTr">${trBtn('down', 'trD')}${trBtn('up', 'trU')}</div>${loop ? `<p class="dcScLoop">${esc(loop)}</p>` : ''}${dir ? SC.checkList(E, F, id) : ''}`;
     const acts = [];
     if(!['genbus', 'mech', 'loop'].includes(k)){
       const alarmed = row ? alarmsOf(F, id)[0] : null, mid = row ? row.racks[Math.floor((row.racks.length - 1) / 2)].id : '';
@@ -428,6 +437,8 @@
     return `<aside class="dcScPanel"${k ? '' : ' data-empty="1"'}>${inner}</aside>`;
   };
   SC.zoneName = zoneName;
+  /* what schematic-trace.js walks */
+  SC.map = { kindOf, nameOf, rowOf, hallOf, idsOf, links, offOf };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     dcScSets: () => { const E = window.EKO; E.set({ dcScSets: !E.state.dcScSets }); },

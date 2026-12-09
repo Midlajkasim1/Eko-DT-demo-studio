@@ -7,7 +7,8 @@ export const datacentreModule = {
   availability: 'Listed only with the Data Centre template.',
   scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js',
     '/static/dashboard/modules/datacentre/schematic.js',
-    '/static/dashboard/modules/datacentre/schematic-panel.js'],
+    '/static/dashboard/modules/datacentre/schematic-panel.js',
+    '/static/dashboard/modules/datacentre/schematic-trace.js'],
   demoData: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [

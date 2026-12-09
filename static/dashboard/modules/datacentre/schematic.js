@@ -23,6 +23,8 @@
     ['cr', 'Chilled water return', 'عودة المياه المبردة'],
     ['assumed', 'Assumed', 'مفترض'],
     ['offNow', 'Off now', 'متوقف الآن'],
+    ['air', 'Air', 'الهواء'],
+    ['back', 'Back to {p}', 'العودة إلى {p}'],
     ['reset', 'Reset view', 'إعادة ضبط العرض'],
     ['fit', 'Fit', 'ملاءمة'],
     ['zin', 'Zoom in', 'تكبير'],
@@ -84,10 +86,26 @@
   /* ------------------------------------------------------------------- the view */
   /* width: the drawing is laid out as wide as the canvas, between these. zoom and pan, kept over redraws */
   const MIN_W = 880, MAX_W = 1346;
-  const S = { W: MAX_W, H: 1052, ch: 0, cw: 0, V: { k: 1, x: 0, y: 0 }, drag: null, moved: false, focus: null, listTop: 0, panelTop: 0, panelOf: null };
+  const S = { W: MAX_W, H: 1052, ch: 0, cw: 0, V: { k: 1, x: 0, y: 0 }, drag: null, moved: false, focus: null, listTop: 0, panelTop: 0, panelOf: null, room: 0, roomFor: null };
   const viewOf = E => ['power', 'cool'].includes(E.state.dcScView) ? E.state.dcScView : 'all';
   const assumedOn = E => E.state.dcScAss !== false;
   const legendOn = E => E.state.dcScLeg != null ? E.state.dcScLeg : (window.innerWidth || 0) >= 1680;
+  /* set while a draw runs: the trace on screen, and the halls whose air is drawn */
+  let TR = null, AIR = new Set();
+  const key = (from, to) => from + '>' + to;
+  const lit = keys => !!TR && !!keys && keys.some(k => TR.edges.has(k));
+  /* a mark under a trace: on the path, or dimmed. Zone titles and the loop's header (its lines say it) are neither */
+  function traced(E, id){
+    if(!TR || id === 'CHW-LOOP' || (id.startsWith('z:') && id !== 'z:roof')) return null;
+    let on = TR.nodes.has(id);
+    if(id.startsWith('row:')){
+      const hall0 = 'hall:' + id.slice(4).split('-')[0];
+      on = TR.dir === 'down' ? TR.nodes.has(hall0) : TR.id === id || TR.id === hall0;
+    }
+    return on ? { 'data-on': true } : E.state.dcScSel === id ? null : { 'data-dim': true };
+  }
+  /* the generator box stands for every set */
+  const markOf = (E, id) => E.data.dataCentre.power.gens.units.some(u => u.id === id) ? E.data.dataCentre.power.gens.id : id;
 
   /* ------------------------------------------------------------------ the facts */
   function facts(E){
@@ -137,19 +155,19 @@
   const text = (x, y, s, cls, anchor) => `<text x="${n1(x)}" y="${n1(y)}"${cls ? ` class="${cls}"` : ''}${anchor ? ` text-anchor="${anchor}"` : ''}>${tx(s)}</text>`;
   const rect = (x, y, wd, h, cls, rx, more) => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(wd)}" height="${n1(h)}" rx="${rx == null ? 6 : rx}" class="${cls}"${more ? attr(more) : ''}/>`;
   /* a line: sys power, cs (supply), cr (return). a: assumed. off: not carrying now. A casing under it keeps crossings apart */
-  const line = (d, sys, o = {}) => `<path class="dcScCase" d="${d}"${attr({ 'data-sys': sys, 'data-a': o.a })}/><path class="dcScLn" d="${d}"${attr({ 'data-sys': sys, 'data-a': o.a, 'data-off': o.off })}/>`;
-  const dot = (x, y) => `<circle class="dcScDot" cx="${n1(x)}" cy="${n1(y)}" r="3"/>`;
+  const line = (d, sys, o = {}) => `<path class="dcScCase" d="${d}"${attr({ 'data-sys': sys, 'data-a': o.a })}/><path class="dcScLn" d="${d}"${attr({ 'data-sys': sys, 'data-a': o.a, 'data-off': o.off, 'data-on': o.on || lit(o.e) })}/>`;
+  const dot = (x, y, e) => `<circle class="dcScDot" cx="${n1(x)}" cy="${n1(y)}" r="3"${attr({ 'data-on': lit(e) })}/>`;
   /* flow arrows along a straight pipe, from its first end to its second */
-  function flow(x1, y1, x2, y2){
+  function flow(x1, y1, x2, y2, on){
     const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
     let out = '';
     for(let at = 40; at < len - 12; at += 78){
       const x = x1 + ux * at, y = y1 + uy * at;
-      out += `<path class="dcScFlow" d="M${n1(x - ux * 3 + uy * 3)} ${n1(y - uy * 3 - ux * 3)}L${n1(x + ux * 2)} ${n1(y + uy * 2)}L${n1(x - ux * 3 - uy * 3)} ${n1(y - uy * 3 + ux * 3)}"/>`;
+      out += `<path class="dcScFlow"${attr({ 'data-on': on })} d="M${n1(x - ux * 3 + uy * 3)} ${n1(y - uy * 3 - ux * 3)}L${n1(x + ux * 2)} ${n1(y + uy * 2)}L${n1(x - ux * 3 - uy * 3)} ${n1(y - uy * 3 + ux * 3)}"/>`;
     }
     return out;
   }
-  const pipe = (x1, y1, x2, y2, sys) => line(`M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}`, sys) + flow(x1, y1, x2, y2);
+  const pipe = (x1, y1, x2, y2, sys, e) => line(`M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}`, sys, { e }) + flow(x1, y1, x2, y2, lit(e));
   const square = (x, y, size, cls) => rect(x, y, size, size, 'dcScBk' + (cls ? ' ' + cls : ''), 1);
 
   /* priority marks, as on every page: a round, a triangle, a square, and a spanner for planned work */
@@ -165,7 +183,7 @@
     return `<g class="dcScTag" data-p="${pri}"${solid ? ' data-solid="1"' : ''}>${rect(x, y, wide, 20, 'dcScTagB', 5)}${solid ? '' : mark(pri, x + 6, y + 3)}${text(x + (solid ? 9 : 24), y + 14, words, 'dcScTagT')}</g>`;
   }
   /* a thing in the drawing that can be pressed */
-  const hit = (E, id, label, inner, more = {}) => `<g class="dcScHit" data-act="dcScSel" data-v="${esc(id)}" tabindex="0" role="button" aria-label="${esc(label)}"${attr(Object.assign({ 'data-sel': E.state.dcScSel === id }, more))}>${inner}</g>`;
+  const hit = (E, id, label, inner, more = {}) => `<g class="dcScHit" data-act="dcScSel" data-v="${esc(id)}" tabindex="0" role="button" aria-label="${esc(label)}"${attr(Object.assign({ 'data-sel': !!E.state.dcScSel && markOf(E, E.state.dcScSel) === id }, traced(E, id), more))}>${inner}</g>`;
   /* a box with its status bar down the start side */
   const bar = (x, y, h, pri) => pri ? rect(x + 2, y + 6, 3, h - 12, 'dcScBar', 1.5, { 'data-p': pri }) : '';
   function box(E, id, x, y, wd, h, inner, o = {}){
@@ -188,6 +206,9 @@
   const upsOf = (F, pdu) => (F.dc.power.links.find(l => l[1] === pdu) || [])[0];
   const off = (F, pdu) => !!F.planned(pdu);
 
+  /* the loop's own links: from each chiller into it, and from it to each hall */
+  const loopLinks = F => { const c = F.dc.depends.cooling; return c.chillers.map(id => key(id, c.loop.id)).concat(c.halls.map(h => key(c.loop.id, 'hall:' + h))); };
+
   /* ---------------------------------------------------------------- roof, loop */
   function roof(E, F, G, y){
     const words = w(E, 'roof', { note: word(E, F.sc.fans), a: F.running, b: F.sc.fans.total }), a = F.fans[0];
@@ -199,11 +220,12 @@
   /* the headers above the halls, with the riser between the two pairs and a branch down into each hall */
   function header(E, F, G, y, downTo){
     const from = G.pair[0] + 16, to = G.pair[1] + G.pairW - 16, sy = y, ry = y + 16;
+    const all = loopLinks(F), loop = F.dc.depends.cooling.loop.id;
     let out = text(from, y - 11, w(E, 'loop') + '  ' + F.sc.header, 'dcScDim');
-    out += pipe(G.mid - 8, sy, from, sy, 'cs') + pipe(G.mid - 8, sy, to, sy, 'cs') + pipe(from, ry, G.mid - 8, ry, 'cr') + pipe(to, ry, G.mid + 8, ry, 'cr');
+    out += pipe(G.mid - 8, sy, from, sy, 'cs', all) + pipe(G.mid - 8, sy, to, sy, 'cs', all) + pipe(from, ry, G.mid - 8, ry, 'cr', all) + pipe(to, ry, G.mid + 8, ry, 'cr', all);
     Object.keys(G.x).forEach(hall => {
-      const bx = G.x[hall] + G.h - 38.5;
-      out += line(`M${n1(bx)} ${sy}V${downTo}`, 'cs', { a: true }) + line(`M${n1(bx + 16)} ${downTo}V${ry}`, 'cr', { a: true }) + dot(bx, sy) + dot(bx + 16, ry);
+      const bx = G.x[hall] + G.h - 38.5, e = [key(loop, 'hall:' + hall)];
+      out += line(`M${n1(bx)} ${sy}V${downTo}`, 'cs', { a: true, e }) + line(`M${n1(bx + 16)} ${downTo}V${ry}`, 'cr', { a: true, e }) + dot(bx, sy, e) + dot(bx + 16, ry, e);
     });
     return hit(E, 'CHW-LOOP', w(E, 'loop'), out);
   }
@@ -218,7 +240,7 @@
     if(feeds){
       ['A', 'B'].forEach(feed => {
         const p = pduOf(F, id, feed), pw = pduWidth(G), cx = (feed === 'A' ? x + G.pad : x + h - G.pad - pw) + pw / 2;
-        if(p) out += line(`M${n1(cx)} ${y + 240}V${y + 76}`, 'power', { a: true, off: off(F, p.id) });
+        if(p) out += line(`M${n1(cx)} ${y + 240}V${y + 76}`, 'power', { a: true, off: off(F, p.id), e: [key(p.id, 'hall:' + id)] });
       });
     }
     const temp = th ? w(E, 'degC', { v: num(th.supplyC, 1) }) : '';
@@ -227,6 +249,10 @@
       + `<text x="${n1(x + (saAlarm ? 18 : 30))}" y="${y + 51}"><tspan class="dcScId">${esc(sa)}</tspan><tspan class="dcScDim" dx="6">${tx(temp)}</tspan></text>`
       + (saAlarm ? tag(x + 18, y + 57, saAlarm.sev, says(E, F, saAlarm).tag) : ''), { 'data-st': saAlarm && saAlarm.sev });
     let ry = y + (saAlarm ? 90 : 70);
+    if(AIR.has(id)){
+      let top = ry;
+      out += air(x, h, y + 47, F.rowsOf(id).map(row => { const mid = top + 14; top += (F.rowAlarms(row).length ? 54 : 28) + 12; return mid; }));
+    }
     F.rowsOf(id).forEach(row => {
       const a = F.rowAlarms(row)[0], tall = a ? 54 : 28;
       const read = row.racks.filter(k => !k.stale), max = read.length ? w(E, 'max', { v: w(E, 'degC', { v: num(Math.max(...read.map(k => k.inletC)), 1) }) }) : '';
@@ -236,6 +262,14 @@
       ry += tall + 12;
     });
     return out;
+  }
+  /* the hall's air (assumed): from the supply air point down one side into each row, and back up the other */
+  function air(x, wide, top, mids){
+    if(!mids.length) return '';
+    const l = x + 8, r = x + wide - 8, last = mids[mids.length - 1], on = !!TR;
+    const head = (hx, hy, d) => `<path class="dcScAir"${attr({ 'data-on': on })} d="${d === 'up' ? `M${n1(hx - 4)} ${hy + 6}L${n1(hx)} ${hy}L${n1(hx + 4)} ${hy + 6}z` : `M${n1(hx - 6)} ${hy - 4}L${n1(hx)} ${hy}L${n1(hx - 6)} ${hy + 4}z`}"/>`;
+    return line(`M${n1(l)} ${top}V${last}`, 'air', { a: true, on }) + line(`M${n1(r)} ${last}V${top}`, 'air', { a: true, on }) + head(r, top, 'up')
+      + mids.map(m => line(`M${n1(l)} ${m}H${n1(x + 16)}M${n1(x + wide - 16)} ${m}H${n1(r)}`, 'air', { a: true, on }) + head(x + 15, m, 'in')).join('');
   }
   /* the Power view's hall: its rows and their load in one line */
   function hallBrief(E, F, G, id, y){
@@ -270,31 +304,37 @@
     ['A', 'B'].forEach((feed, i) => {
       const busY = at.bus + i * (at.stagger ? 12 : 10), pdus = r.halls.map(hall => ({ hall, p: pduOf(F, hall, feed) })).filter(q => q.p);
       if(!pdus.length) return;
-      const ups = upsOf(F, pdus[0].p.id), ux = x + pad + i * (upsW + G.gap), drop = ux + upsW - 21;
+      const ups = upsOf(F, pdus[0].p.id), ux = x + pad + i * (upsW + G.gap), drop = ux + upsW - 21, fed = pdus.map(q => key(ups, q.p.id));
       const centres = pdus.map(q => {
         const px = feed === 'A' ? G.x[q.hall] + pad : G.x[q.hall] + G.h - pad - pw, py = at.stagger && feed === 'B' ? at.pduB : at.pdu, cx = px + pw / 2;
         boxes += pduBox(E, F, q.p.id, px, py, pw);
-        if(at.up != null) lines += line(`M${n1(cx)} ${py}V${at.up}`, 'power', { a: true, off: off(F, q.p.id) });
-        lines += line(`M${n1(cx)} ${py + 44}V${busY}`, 'power') + dot(cx, busY);
+        const e = [key(ups, q.p.id)];
+        if(at.up != null) lines += line(`M${n1(cx)} ${py}V${at.up}`, 'power', { a: true, off: off(F, q.p.id), e: [key(q.p.id, 'hall:' + q.hall)] });
+        lines += line(`M${n1(cx)} ${py + 44}V${busY}`, 'power', { e }) + dot(cx, busY, e);
         return cx;
       });
-      lines += line(`M${n1(Math.min(...centres, drop))} ${busY}H${n1(Math.max(...centres, drop))}`, 'power') + line(`M${n1(drop)} ${at.ups}V${busY}`, 'power') + dot(drop, busY);
+      lines += line(`M${n1(Math.min(...centres, drop))} ${busY}H${n1(Math.max(...centres, drop))}`, 'power', { e: fed }) + line(`M${n1(drop)} ${at.ups}V${busY}`, 'power', { e: fed }) + dot(drop, busY, fed);
       if(ups) boxes += upsBox(E, F, ups, ux, at.ups, upsW);
     });
     return zone(x, at.top, wd, at.bottom - at.top, true) + lines + zoneTitle(E, 'er' + (p + 1), x, at.top + 8, word(E, r), true) + boxes;
   }
+  /* the links into a mark from the power chain */
+  const fedBy = (F, id) => F.dc.power.links.filter(l => l[1] === id).map(l => key(l[0], l[1]));
   /* where each UPS takes its supply from the transfer switch of its feed, along two levels */
   function incomers(E, F, G, fromY, level){
     const pw = G.pairW, upsW = (pw - 2 * G.pad - G.gap) / 2;
     return ['A', 'B'].map((feed, i) => {
       const xs = G.rooms.map((r, p) => G.pair[p] + G.pad + i * (upsW + G.gap) + upsW * 0.755);
-      const tallOf = p => { const ids = G.rooms[p].halls.map(h => pduOf(F, h, feed)).filter(Boolean); const ups = ids.length && upsOf(F, ids[0].id); return ups && F.of([ups]).length ? 78 : 58; };
-      return xs.map((x, p) => line(`M${n1(x)} ${fromY + tallOf(p)}V${level[feed]}`, 'power') + dot(x, level[feed])).join('')
-        + line(`M${n1(Math.min(...xs))} ${level[feed]}H${n1(Math.max(...xs))}`, 'power');
+      const upsAt = p => { const ids = G.rooms[p].halls.map(h => pduOf(F, h, feed)).filter(Boolean); return ids.length ? upsOf(F, ids[0].id) : null; };
+      const tallOf = p => upsAt(p) && F.of([upsAt(p)]).length ? 78 : 58;
+      return xs.map((x, p) => { const e = fedBy(F, upsAt(p)); return line(`M${n1(x)} ${fromY + tallOf(p)}V${level[feed]}`, 'power', { e }) + dot(x, level[feed], e); }).join('')
+        + line(`M${n1(Math.min(...xs))} ${level[feed]}H${n1(Math.max(...xs))}`, 'power', { e: G.rooms.reduce((all, r, p) => all.concat(fedBy(F, upsAt(p))), []) });
     }).join('');
   }
 
   /* ------------------------------------------------- switchboard and the yard */
+  /* the links out of a mark in the power chain */
+  const fedFrom = (F, id) => F.dc.power.links.filter(l => l[0] === id).map(l => key(l[0], l[1]));
   /* the single line, drawn between the given heights: y.ats, y.gen, y.lv, y.tx, y.mv */
   function switchboard(E, F, G, x, wd, top, bottom, y){
     const P0 = F.dc.power, one = P0.single, sx = wd / 413, mx = v => x + (v - 12) * sx;
@@ -302,22 +342,27 @@
     const ids = [ats[0], board && board.id, ats[1]].filter(Boolean), bw = Math.min(73, (wd - 80) / 3), gap = Math.min(12, bw / 6);
     const at = ids.map((id, i) => x + wd - 16 - bw - (ids.length - 1 - i) * (bw + gap));
     const bcX = mx(294), txA = Math.max(mx(98), x + 76), txB = mx(399), right = mx(445);
+    /* the incomer's and the generator bus's links: section A carries ATS-A and the board's switch, section B ATS-B */
+    const util = (P0.nodes.find(n => n.type === 'util') || {}).id, bus = P0.gens.id;
+    const fromUtil = id => key(util, id), onB = [fromUtil(ats[1])], onA = [fromUtil(ats[0])].concat(board ? [fromUtil(board.id)] : []), onAll = onA.concat(onB);
     let out = zone(x, top, wd, bottom - top, true);
-    out += line(`M${n1(mx(28))} ${y.gen}H${n1(right)}`, 'power', { off: true });
-    out += line(`M${n1(mx(28))} ${y.lv}H${n1(bcX - 2)}M${n1(bcX + 12)} ${y.lv}H${n1(mx(409))}`, 'power') + square(bcX, y.lv - 6, 12);
+    out += line(`M${n1(mx(28))} ${y.gen}H${n1(right)}`, 'power', { off: true, e: ids.map(id => key(bus, id)) });
+    out += line(`M${n1(mx(28))} ${y.lv}H${n1(bcX - 2)}`, 'power', { e: onA }) + line(`M${n1(bcX + 12)} ${y.lv}H${n1(mx(409))}`, 'power', { e: onB }) + square(bcX, y.lv - 6, 12);
     out += text(mx(28), y.lv - 7, w(E, 'volts', { v: one.lvV }), 'dcScDim') + text(mx(28), y.lv + 18, w(E, 'lvBoard'), 'dcScDim');
     out += text(Math.max(mx(170), txA + 38), y.lv + 18, w(E, 'sectionA'), 'dcScDim') + text(mx(321), y.lv + 18, w(E, 'sectionB'), 'dcScDim', 'middle');
     [txA, txB].forEach((cx, i) => {
-      out += line(`M${n1(cx)} ${y.lv}V${y.tx}M${n1(cx)} ${y.tx + 23}V${y.mv}`, 'power') + dot(cx, y.lv) + square(cx - 5, y.lv + 6, 10);
-      out += `<circle class="dcScTx" cx="${n1(cx)}" cy="${y.tx + 7}" r="7"/><circle class="dcScTx" cx="${n1(cx)}" cy="${y.tx + 16}" r="7"/>`;
+      const e = i ? onB : onA, on = attr({ 'data-on': lit(e) });
+      out += line(`M${n1(cx)} ${y.lv}V${y.tx}M${n1(cx)} ${y.tx + 23}V${y.mv}`, 'power', { e }) + dot(cx, y.lv, e) + square(cx - 5, y.lv + 6, 10);
+      out += `<circle class="dcScTx" cx="${n1(cx)}" cy="${y.tx + 7}" r="7"${on}/><circle class="dcScTx" cx="${n1(cx)}" cy="${y.tx + 16}" r="7"${on}/>`;
       out += text(i ? cx - 13 : cx + 13, y.tx + 15, one.tx[i], 'dcScDim', i ? 'end' : null);
     });
-    out += line(`M${n1(txA)} ${y.mv}H${n1(txB)}`, 'power') + dot(txA, y.mv) + text(mx(300), y.mv - 7, one.coupler, 'dcScDim', 'middle');
+    out += line(`M${n1(txA)} ${y.mv}H${n1(txB)}`, 'power', { e: onAll }) + dot(txA, y.mv, onAll) + text(mx(300), y.mv - 7, one.coupler, 'dcScDim', 'middle');
     out += text(mx(28), y.mv + 4, w(E, 'kv', { v: one.mvKv }), 'dcScDim');
     ids.forEach((id, i) => {
       const main = at[i] + bw * 0.3, standby = at[i] + bw * 0.7, n = F.node(id), asm = n.kind === 'board';
-      out += line(`M${n1(main)} ${y.ats + 44}V${y.lv}`, 'power', { a: asm }) + dot(main, y.lv);
-      out += line(`M${n1(standby)} ${y.ats + 44}V${y.gen}`, 'power', { off: true }) + dot(standby, y.gen);
+      const e = [fromUtil(id)], g = [key(bus, id)];
+      out += line(`M${n1(main)} ${y.ats + 44}V${y.lv}`, 'power', { a: asm, e }) + dot(main, y.lv, e);
+      out += line(`M${n1(standby)} ${y.ats + 44}V${y.gen}`, 'power', { off: true, e: g }) + dot(standby, y.gen, g);
     });
     /* the bus's name over the switches' lines */
     const genBus = w(E, 'genBus');
@@ -327,7 +372,10 @@
       return box(E, id, at[i], y.ats, bw, 44, text(at[i] + 8, y.ats + 18, id, 'dcScId') + (n.kwIn != null ? text(at[i] + 8, y.ats + 35, w(E, 'kw', { v: num(n.kwIn) }), 'dcScDim') : ''),
         { pri: a && a.sev, asm: n.kind === 'board' });
     }).join('');
-    return { svg: out + marks, at, bw, ids, txA, txB, right, mx, title: zoneTitle(E, 'msb', x, top, w(E, 'zMsb'), true) };
+    const boardId = board ? board.id : '';
+    return { svg: out + marks, at, bw, ids, txA, txB, right, mx, onAll,
+      outA: fedFrom(F, ids[0]), outB: fedFrom(F, ids[ids.length - 1]), outM: [key(boardId, 'MECH')], gens: P0.gens.units.map(u => key(u.id, bus)),
+      title: zoneTitle(E, 'msb', x, top, w(E, 'zMsb'), true) };
   }
   function utility(E, F, x, y, wd){
     const n = F.dc.power.nodes.find(q => q.type === 'util'), a = F.of([n.id])[0];
@@ -374,7 +422,8 @@
     let out = roof(E, F, G, 12) + header(E, F, G, 76, 111);
     Object.keys(G.x).forEach(id => { out += hall(E, F, G, id, 111, true); });
     /* the riser down to the plant */
-    out += pipe(G.mid - 8, 757, G.mid - 8, 76, 'cs') + pipe(G.mid + 8, 92, G.mid + 8, 772, 'cr');
+    const loopAll = loopLinks(F), loop = F.dc.depends.cooling.loop.id;
+    out += pipe(G.mid - 8, 757, G.mid - 8, 76, 'cs', loopAll) + pipe(G.mid + 8, 92, G.mid + 8, 772, 'cr', loopAll);
     G.rooms.forEach((r, p) => { out += room(E, F, G, p, { top: 363, bottom: 573, pdu: 399, bus: 455, ups: 479, up: 351 }); });
     out += incomers(E, F, G, 479, { A: 596, B: 586 });
 
@@ -385,10 +434,10 @@
     out += zone(yardX, 618, yardW, 232) + msb.svg;
     /* up to the two feeds' buses, and from the board's switch to the mechanical board */
     const aTop = msb.at[0] + msb.bw / 2, jog = msb.mx(290), bTop = msb.at[msb.at.length - 1] + msb.bw / 2;
-    out += line(`M${n1(aTop)} 654V649H${n1(jog)}V596`, 'power') + dot(jog, 596) + line(`M${n1(bTop)} 654V586`, 'power') + dot(bTop, 586);
-    if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 654V606H${n1(mechX + 24)}V634`, 'power', { a: true });
-    out += line(`M${n1(msb.right)} 716V684H${n1(yardX + 8)}`, 'power', { off: true }) + square(msb.mx(425), 710, 11, 'dcScBkOff');
-    out += line(`M${n1(msb.txB)} 804H${n1(yardX + 8)}`, 'power') + square(msb.mx(409), 798, 12) + text(msb.mx(409) + 2, 824, w(E, 'mvBreaker'), 'dcScDim', 'end');
+    out += line(`M${n1(aTop)} 654V649H${n1(jog)}V596`, 'power', { e: msb.outA }) + dot(jog, 596, msb.outA) + line(`M${n1(bTop)} 654V586`, 'power', { e: msb.outB }) + dot(bTop, 586, msb.outB);
+    if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 654V606H${n1(mechX + 24)}V634`, 'power', { a: true, e: msb.outM });
+    out += line(`M${n1(msb.right)} 716V684H${n1(yardX + 8)}`, 'power', { off: true, e: msb.gens }) + square(msb.mx(425), 710, 11, 'dcScBkOff');
+    out += line(`M${n1(msb.txB)} 804H${n1(yardX + 8)}`, 'power', { e: msb.onAll }) + square(msb.mx(409), 798, 12) + text(msb.mx(409) + 2, 824, w(E, 'mvBreaker'), 'dcScDim', 'end');
     out += msb.title + zoneTitle(E, 'yard', yardX, 618, w(E, 'zYard'));
     out += generators(E, F, yardX + (yardW - boxW) / 2, 654, boxW) + utility(E, F, yardX + (yardW - boxW) / 2, 781, Math.min(boxW, 140));
 
@@ -397,13 +446,16 @@
     const edge = G.h < 260 ? 10 : 16, apart = G.h < 260 ? 7 : G.gap, cw = (pw - 2 * edge - 2 * apart) / 3, left = right + Math.min(8, edge - 4);
     const cx = i => right + edge + (i % 3) * (cw + apart), cy = i => 686 + Math.floor(i / 3) * 110;
     out += zone(right, 618, pw, 250);
-    let wires = line(`M${n1(mechX + 24)} 664V676`, 'power') + line(`M${n1(left)} 676H${n1(cx(2) + cw / 2)}M${n1(left)} 676V786H${n1(cx(2) + cw / 2)}`, 'power');
-    wires += pipe(G.mid - 8, 757, cx(2) + cw / 2 - 12, 757, 'cs') + pipe(cx(2) + cw / 2 + 12, 772, G.mid + 8, 772, 'cr');
+    const feeds = F.chillers.slice(0, 6).map(c => key('MECH', c.id));
+    let wires = line(`M${n1(mechX + 24)} 664V676`, 'power', { e: feeds }) + line(`M${n1(left)} 676H${n1(cx(2) + cw / 2)}`, 'power', { e: feeds })
+      + line(`M${n1(left)} 676V786H${n1(cx(2) + cw / 2)}`, 'power', { e: feeds.slice(3) });
+    wires += pipe(G.mid - 8, 757, cx(2) + cw / 2 - 12, 757, 'cs', loopAll) + pipe(cx(2) + cw / 2 + 12, 772, G.mid + 8, 772, 'cr', loopAll);
     F.chillers.slice(0, 6).forEach((c, i) => {
       const mid = cx(i) + cw / 2, busY = i < 3 ? 676 : 786, down = i < 3;
-      wires += line(`M${n1(mid)} ${busY}V${cy(i)}`, 'power') + dot(mid, busY);
+      const e = [feeds[i]], out0 = [key(c.id, loop)];
+      wires += line(`M${n1(mid)} ${busY}V${cy(i)}`, 'power', { e }) + dot(mid, busY, e);
       const from = down ? cy(i) + 56 : cy(i);
-      wires += line(`M${n1(mid - 12)} ${from}V757`, 'cs', { a: true, off: c.tripped }) + line(`M${n1(mid + 12)} 772V${from}`, 'cr', { a: true, off: c.tripped });
+      wires += line(`M${n1(mid - 12)} ${from}V757`, 'cs', { a: true, off: c.tripped, e: out0 }) + line(`M${n1(mid + 12)} 772V${from}`, 'cr', { a: true, off: c.tripped, e: out0 });
     });
     out += wires + F.chillers.slice(0, 6).map((c, i) => chillerBox(E, F, c, cx(i), cy(i), cw, 56)).join('');
     out += zoneTitle(E, 'mech', right, 618, w(E, 'zMech')) + mechBoard(E, F, mechX, 634, boardW);
@@ -424,10 +476,10 @@
     const util = F.dc.power.nodes.find(n => n.type === 'util'), boxW = Math.min(204, (pw - 52) / 2), genX = G.pair[0] + pw - 18 - boxW;
     out += zone(G.pair[0], 812, pw, 134) + msb.svg;
     const aTop = msb.at[0] + msb.bw / 2, bTop = msb.at[msb.at.length - 1] + msb.bw / 2;
-    out += line(`M${n1(aTop)} 564V495`, 'power') + dot(aTop, 495) + line(`M${n1(bTop)} 564V483`, 'power') + dot(bTop, 483);
-    if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 564V507H${n1(boardX + 30)}V540`, 'power', { a: true });
-    out += line(`M${n1(msb.right)} 638V882H${n1(genX + boxW - 8)}`, 'power', { off: true }) + square(msb.right - 5, 740, 11, 'dcScBkOff');
-    if(util) out += line(`M${n1(msb.txA)} 744V855`, 'power') + square(msb.txA - 6, 755, 12) + text(msb.txA + 12, 765, w(E, 'mvBreaker'), 'dcScDim');
+    out += line(`M${n1(aTop)} 564V495`, 'power', { e: msb.outA }) + dot(aTop, 495, msb.outA) + line(`M${n1(bTop)} 564V483`, 'power', { e: msb.outB }) + dot(bTop, 483, msb.outB);
+    if(msb.ids.length > 2) out += line(`M${n1(msb.at[1] + msb.bw / 2)} 564V507H${n1(boardX + 30)}V540`, 'power', { a: true, e: msb.outM });
+    out += line(`M${n1(msb.right)} 638V882H${n1(genX + boxW - 8)}`, 'power', { off: true, e: msb.gens }) + square(msb.right - 5, 740, 11, 'dcScBkOff');
+    if(util) out += line(`M${n1(msb.txA)} 744V855`, 'power', { e: msb.onAll }) + square(msb.txA - 6, 755, 12) + text(msb.txA + 12, 765, w(E, 'mvBreaker'), 'dcScDim');
     out += msb.title + zoneTitle(E, 'yard', G.pair[0], 812, w(E, 'zYard'));
     out += utility(E, F, G.pair[0] + 18, 855, Math.min(158, boxW)) + generators(E, F, genX, 855, boxW);
     out += zone(right, 521, pw, 75) + zoneTitle(E, 'mech', right, 521, w(E, 'zMech')) + mechBoard(E, F, boardX, 540, boardW);
@@ -444,19 +496,21 @@
     const boardW = Math.min(237, inner / 3), boardX = G.m + inner - 19 - boardW;
     const board = F.dc.power.nodes.find(n => n.kind === 'board');
     out += zone(G.m, top, inner, 213);
-    out += pipe(G.mid - 8, sy, G.mid - 8, 76, 'cs') + pipe(G.mid + 8, 92, G.mid + 8, ry, 'cr');
+    const loopAll = loopLinks(F), loop = F.dc.depends.cooling.loop.id, feeds = list.map(c => key('MECH', c.id));
+    const onM = [key(board ? board.id : '', 'MECH')];
+    out += pipe(G.mid - 8, sy, G.mid - 8, 76, 'cs', loopAll) + pipe(G.mid + 8, 92, G.mid + 8, ry, 'cr', loopAll);
     const first = cx(0) + cw / 2, last = cx(list.length - 1) + cw / 2;
-    out += pipe(first - 14, sy, G.mid - 8, sy, 'cs') + pipe(last - 14, sy, G.mid - 8, sy, 'cs') + pipe(G.mid + 8, ry, first + 14, ry, 'cr') + pipe(G.mid + 8, ry, last + 14, ry, 'cr');
-    out += line(`M${n1(first)} ${py}H${n1(last)}`, 'power') + line(`M${n1(boardX + 30)} ${top + 49}V${py}`, 'power') + dot(boardX + 30, py);
+    out += pipe(first - 14, sy, G.mid - 8, sy, 'cs', loopAll) + pipe(last - 14, sy, G.mid - 8, sy, 'cs', loopAll) + pipe(G.mid + 8, ry, first + 14, ry, 'cr', loopAll) + pipe(G.mid + 8, ry, last + 14, ry, 'cr', loopAll);
+    out += line(`M${n1(first)} ${py}H${n1(last)}`, 'power', { e: feeds }) + line(`M${n1(boardX + 30)} ${top + 49}V${py}`, 'power', { e: feeds }) + dot(boardX + 30, py, feeds);
     list.forEach((c, i) => {
-      const mid = cx(i) + cw / 2;
-      out += line(`M${n1(mid - 14)} ${cy}V${sy}`, 'cs', { a: true, off: c.tripped }) + line(`M${n1(mid + 14)} ${ry}V${cy}`, 'cr', { a: true, off: c.tripped });
-      out += line(`M${n1(mid)} ${py}V${cy}`, 'power') + dot(mid, py);
+      const mid = cx(i) + cw / 2, out0 = [key(c.id, loop)], e = [feeds[i]];
+      out += line(`M${n1(mid - 14)} ${cy}V${sy}`, 'cs', { a: true, off: c.tripped, e: out0 }) + line(`M${n1(mid + 14)} ${ry}V${cy}`, 'cr', { a: true, off: c.tripped, e: out0 });
+      out += line(`M${n1(mid)} ${py}V${cy}`, 'power', { e }) + dot(mid, py, e);
     });
     out += list.map((c, i) => chillerBox(E, F, c, cx(i), cy, cw, 68)).join('');
     out += zoneTitle(E, 'mech', G.m, top, w(E, 'zMech')) + mechBoard(E, F, boardX, top + 19, boardW);
     if(board){
-      out += line(`M${n1(boardX - 57)} ${top + 34}H${n1(boardX)}`, 'power', { a: true });
+      out += line(`M${n1(boardX - 57)} ${top + 34}H${n1(boardX)}`, 'power', { a: true, e: onM });
       out += box(E, board.id, boardX - 137, top + 19, 80, 36, text(boardX - 123, top + 42, board.id, 'dcScId'), { asm: true });
     }
     out += pod(E, F, G, 594);
@@ -504,6 +558,7 @@
     const sw = (sys, o = {}) => `<svg viewBox="0 0 34 10" width="34" height="10" aria-hidden="true"><path class="dcScLn" d="M1 5H33"${attr(Object.assign({ 'data-sys': sys }, o))}/>${sys !== 'power' ? '<path class="dcScFlow" d="M15 2L20 5L15 8"/>' : ''}</svg>`;
     const items = [[sw('power'), E.t('dc.sc.power')]];
     if(view !== 'power') items.push([sw('cs'), w(E, 'cs')], [sw('cr'), w(E, 'cr')]);
+    if(AIR.size) items.push([`<svg viewBox="0 0 34 10" width="34" height="10" aria-hidden="true"><path class="dcScLn" data-sys="air" d="M1 5H33"/></svg>`, w(E, 'air')]);
     if(assumedOn(E)) items.push([sw('power', { 'data-a': 1 }), w(E, 'assumed')]);
     items.push([sw('power', { 'data-off': 1 }), w(E, 'offNow')]);
     return `<ul class="dcScLeg">${items.map(([s, name]) => `<li>${s}<span>${esc(name)}</span></li>`).join('')}</ul>`;
@@ -523,20 +578,35 @@
   P.WIDGETS.dcSchem = E => {
     const dc = E.data.dataCentre;
     if(!dc || !dc.schematic || !dc.power || !dc.thermal) return `<div class="pwarea dcSc" data-pg="dc-schem"><div class="pwheadrow"><span class="alcardt pgtitle">${esc(w(E, 'title'))}</span></div><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
-    const F = facts(E), view = viewOf(E), drawing = DRAW[view](E, F);
+    const F = facts(E), view = viewOf(E), T = SC.traceOn ? SC.traceOn(E, F) : null;
+    TR = T; AIR = airHalls(E, F, view, T);
+    const drawing = DRAW[view](E, F), bar0 = controls(E, view);
+    TR = null; AIR = new Set();
     const dated = tgDay(E, E.nowMs() - dc.depends.daysOld * DAY_MS);
     const about = dc.schematic.about.map(line0 => word(E, line0).replace('{date}', dated)).concat(w(E, 'drag'));
+    const from = E.state.dcScFrom;
+    const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: E.t('dc.nav.' + from.sub) }))}</button>` : '';
     return `<div class="pwarea dcSc" data-pg="dc-schem">
-      <div class="dcScHead"><h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}<span class="dcScSub">${esc(w(E, 'sub'))}</span><span class="dcGrow"></span>${later(E, 'dc.sc.replay')}</div>
-      <div class="dcScBody">${list(E, F)}<div class="dcScMain">${controls(E, view)}
-        <div class="dcScCv"><svg class="dcScSvg" dir="ltr" viewBox="0 0 ${n1(S.W)} ${S.H}" preserveAspectRatio="${fitting()}" role="group" aria-label="${esc(w(E, 'title') + ': ' + w(E, 'sub'))}" data-view="${view}"${assumedOn(E) ? '' : ' data-noass="1"'}><g class="dcScVp" transform="${vp()}">${drawing}</g></svg></div></div>${SC.panel ? SC.panel(E, F) : ''}</div></div>`;
+      <div class="dcScHead">${back}<h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}${T ? SC.banner(E, F, T) : `<span class="dcScSub">${esc(w(E, 'sub'))}</span>`}<span class="dcGrow"></span>${later(E, 'dc.sc.replay')}</div>
+      <div class="dcScBody"${T ? ' data-tr="1"' : ''}>${list(E, F)}<div class="dcScMain">${bar0}
+        <div class="dcScCv"><svg class="dcScSvg" dir="ltr" viewBox="0 0 ${n1(S.W)} ${S.H}" preserveAspectRatio="${fitting()}" role="group" aria-label="${esc(w(E, 'title') + ': ' + w(E, 'sub'))}" data-view="${view}"${assumedOn(E) ? '' : ' data-noass="1"'}${T ? ` data-tr="${T.dir}"` : ''}><g class="dcScVp" transform="${vp()}">${drawing}</g></svg></div></div>${SC.panel ? SC.panel(E, F) : ''}</div></div>`;
   };
 
+  /* the halls whose air is drawn: those a trace cools; in the Cooling view, the chosen one */
+  function airHalls(E, F, view, T){
+    if(T && T.cooled.size) return T.cooled;
+    const sel = view === 'cool' ? E.state.dcScSel : null;
+    const hit0 = sel && Object.keys(F.sc.supply).find(h => sel === 'hall:' + h || sel === 'z:h:' + h || sel === F.sc.supply[h] || sel.startsWith('row:' + h + '-'));
+    return new Set(hit0 ? [hit0] : []);
+  }
+  /* whether a view draws the whole of a trace */
+  const showsAll = (E, view, T) => !T || [...T.nodes].every(n => shows(E, view, n));
+  const traceFor = (E, sel, dir) => sel && dir && SC.trace ? SC.trace(facts(E), sel, dir) : null;
   /* whether a view draws a mark: power, cooling, or both */
   function shows(E, view, id){
     if(view === 'all') return true;
     const dc = E.data.dataCentre, P0 = dc.power, c = dc.depends.cooling, n = P0.nodes.find(q => q.id === id);
-    const power = n ? n.kind !== 'board' : P0.gens.units.some(u => u.id === id) || /^z:(er|yard|msb)/.test(id);
+    const power = n ? n.kind !== 'board' && n.kind !== 'hall' : P0.gens.units.some(u => u.id === id) || /^z:(er|yard|msb)/.test(id);
     const cool = !n && (c.chillers.includes(id) || id === c.loop.id || Object.values(dc.schematic.supply).includes(id) || id.startsWith(dc.schematic.fans.prefix)
       || id.startsWith('row:') || id === 'aipod' || id === 'z:roof');
     return view === 'power' ? !cool : !power;
@@ -545,7 +615,7 @@
   /* ------------------------------------------------------------- zoom and pan */
   const svgNow = () => window.document && window.document.querySelector ? window.document.querySelector('.dcScSvg') : null;
   function applyView(){ const svg = svgNow(), g = svg && svg.querySelector('.dcScVp'); if(g) g.setAttribute('transform', vp()); }
-  const resetZoom = () => { S.V = { k: 1, x: 0, y: 0 }; };
+  const resetZoom = () => { S.V = { k: 1, x: 0, y: 0 }; S.room = 0; S.roomFor = null; };
   /* zoom keeping the point under the given screen position where it is */
   function zoomAt(svg, cx, cy, factor){
     const m = svg.getScreenCTM && svg.getScreenCTM();
@@ -590,51 +660,102 @@
       const words = g.querySelector('.dcScTagT'), back = g.querySelector('.dcScTagB');
       if(words && back && words.getComputedTextLength) back.setAttribute('width', n1(words.getComputedTextLength() + (g.dataset.solid ? 18 : 30)));
     });
+    const chosen = E.state.dcScSel ? markOf(E, E.state.dcScSel) : null, fresh = S.roomFor !== chosen;
+    /* a new choice first takes back the step made for the last one */
+    if(fresh){ takeBack(); S.roomFor = chosen; }
     applyView();
-    if(S.focus){ const id = S.focus; S.focus = null; reveal(svg, id); }
-    dock(svg, E.state.dcScSel);
+    if(S.focus){ const id = S.focus; S.focus = null; reveal(svg, markOf(E, id)); }
+    dock();
+    if(fresh) makeRoom(svg, chosen);
     keepScroll(E.state.dcScSel || null);
   }
-  /* where the panel lies over the drawing it takes the side away from the chosen mark, below the canvas bar */
-  function dock(svg, id){
+  /* where the panel lies over the drawing it starts below the canvas bar */
+  function dock(){
     const doc0 = window.document, panel = doc0.querySelector('.dcScPanel'), main = doc0.querySelector('.dcScMain'), canvas = doc0.querySelector('.dcScCv');
     if(!panel || !main || !canvas) return;
     panel.style.setProperty('--dcScTop', Math.round(canvas.getBoundingClientRect().top - main.getBoundingClientRect().top) + 'px');
-    const el = id && svg.querySelector(`.dcScHit[data-v="${String(id).replace(/"/g, '')}"]`), c = svg.getBoundingClientRect();
-    if(!el) return;
-    const r = el.getBoundingClientRect();
-    panel.dataset.side = r.left + r.width / 2 > c.left + c.width / 2 ? 'left' : 'right';
+  }
+  /* undo the step, but never past where the drawing started: it may have been dragged back by hand since */
+  function takeBack(){
+    const x = S.V.x - S.room;
+    if(S.room < 0) S.V.x = Math.max(S.V.x, Math.min(0, x));
+    else if(S.room > 0) S.V.x = Math.min(S.V.x, Math.max(0, x));
+    S.room = 0;
+  }
+  /* the panel keeps to its side, so the drawing steps aside where it would cover the chosen mark, and no further
+     than the other edge of the canvas. Done once for a choice, so a later drag stays where it was put */
+  function makeRoom(svg, id){
+    const panel = window.document.querySelector('.dcScPanel'), m = svg.getScreenCTM && svg.getScreenCTM();
+    const el = id && svg.querySelector(`.dcScHit[data-v="${String(id).replace(/"/g, '')}"]`);
+    if(!el || !panel || !m) return;
+    const r = el.getBoundingClientRect(), c = svg.getBoundingClientRect(), p = panel.getBoundingClientRect();
+    /* in a column of its own it covers nothing */
+    if(!p.width || p.left >= c.right - 1 || p.right <= c.left + 1) return;
+    const onRight = p.left + p.width / 2 > c.left + c.width / 2;
+    const px = onRight ? Math.max(Math.min(0, p.left - 8 - r.right), Math.min(0, c.left + 8 - r.left))
+      : Math.min(Math.max(0, p.right + 8 - r.left), Math.max(0, c.right - 8 - r.right));
+    if(!px) return;
+    S.room = px / m.a; S.V.x += S.room;
+    applyView();
   }
   const before = window.EKO_PLUGIN_AFTER;
-  window.EKO_PLUGIN_AFTER = E => { if(before) before(E); after(E); };
+  /* the way back to the page that opened the drawing lasts while the drawing is on screen */
+  window.EKO_PLUGIN_AFTER = E => { if(before) before(E); if(E.state.pageId !== 'dc-schem') E.state.dcScFrom = null; after(E); };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
+    /* All shows everything, so a trace ends there. A side that cannot draw the choice, or its whole trace, lets it go */
     dcScView: el => {
       const E = window.EKO, v = el.dataset.v, sel = E.state.dcScSel;
       resetZoom();
-      E.set(Object.assign({ dcScView: v }, sel && !shows(E, v, sel) ? { dcScSel: null } : null));
+      const lost = v !== 'all' && !!sel && (!shows(E, v, sel) || !showsAll(E, v, traceFor(E, sel, E.state.dcScTr)));
+      E.set(Object.assign({ dcScView: v }, v === 'all' ? { dcScTr: null } : null, lost ? { dcScSel: null, dcScTr: null } : null));
+    },
+    /* a trace on, or off on a second press. A path that leaves the side on screen opens All */
+    dcScTr: el => {
+      const E = window.EKO, v = el.dataset.v || null, dir = v && v !== E.state.dcScTr ? v : null;
+      const leaves = !showsAll(E, viewOf(E), traceFor(E, E.state.dcScSel, dir));
+      if(leaves) resetZoom();
+      E.set(Object.assign({ dcScTr: dir }, leaves ? { dcScView: 'all' } : null));
     },
     dcScAss: () => { const E = window.EKO; E.set({ dcScAss: !assumedOn(E) }); },
     dcScLeg: () => { const E = window.EKO; E.set({ dcScLeg: !legendOn(E) }); },
     dcScZoom: el => { const svg = svgNow(); if(!svg) return; const r = svg.getBoundingClientRect(); zoomAt(svg, r.left + r.width / 2, r.top + r.height / 2, Number(el.dataset.v) > 0 ? 1.25 : 0.8); },
-    dcScFit: () => { resetZoom(); applyView(); },
-    dcScReset: () => { resetZoom(); window.EKO.set({ dcScView: 'all', dcScSel: null }); },
-    /* a line in the list, or a mark in the drawing: choose it. A drag that ends on a mark is not a press */
+    /* Fit is the whole drawing, as asked: it does not step aside again for the same choice */
+    dcScFit: () => { const E = window.EKO, kept = S.roomFor; resetZoom(); S.roomFor = kept; applyView(); if(E.state.dcScTr) E.set({ dcScTr: null }); },
+    dcScReset: () => { resetZoom(); window.EKO.set({ dcScView: 'all', dcScSel: null, dcScTr: null }); },
+    /* a line in the list, or a mark in the drawing: choose it. A drag that ends on a mark is not a press. A trace
+       stays on and follows the choice, where the map holds it */
     dcScSel: el => {
       const E = window.EKO, v = el.dataset.v || null, drawn = !!(el.closest && el.closest('.dcScSvg'));
       if(drawn && S.moved) return;
       S.focus = drawn ? null : v;
+      const T = traceFor(E, v, E.state.dcScTr);
       /* something the view on screen does not draw opens the full drawing */
-      const hidden = !!v && !drawn && !shows(E, viewOf(E), v);
+      const hidden = !!v && ((!drawn && !shows(E, viewOf(E), v)) || !showsAll(E, viewOf(E), T));
       if(hidden) resetZoom();
-      E.set(Object.assign({ dcScSel: v }, hidden ? { dcScView: 'all' } : null));
+      E.set(Object.assign({ dcScSel: v, dcScTr: T ? T.dir : null }, hidden ? { dcScView: 'all' } : null));
+    },
+    /* another page's "Open in schematic": the item chosen, on its own side of the drawing, with the way back */
+    dcScOpen: el => {
+      const E = window.EKO, id = el.dataset.v;
+      const view = shows(E, 'power', id) ? (shows(E, 'cool', id) ? 'all' : 'power') : 'cool';
+      const from = E.state.pageId === 'dc-schem' ? E.state.dcScFrom : { page: E.state.pageId, mod: E.state.module, sub: E.state.sub };
+      resetZoom(); S.focus = id;
+      Object.assign(E.state, { dcScSel: id, dcScTr: null, dcScView: view, dcScFrom: from, dcGnMenu: null });
+      E.go('dc-schem', 'datacentre', 'schem');
+    },
+    dcScBack: () => {
+      const E = window.EKO, from = E.state.dcScFrom;
+      if(!from) return;
+      E.state.dcScFrom = null;
+      E.go(from.page, from.mod, from.sub);
     }
   });
 
   const doc = window.document, life = window.EKO_DASHBOARD_LIFETIME || undefined;
   if(doc && doc.addEventListener){
     const inside = ev => ev.target && ev.target.closest ? ev.target.closest('.dcScSvg') : null;
-    const clear = () => { const E = window.EKO; if(E && E.state && E.state.dcScSel) E.set({ dcScSel: null }); };
+    const clear = () => { const E = window.EKO; if(E && E.state && E.state.dcScSel) E.set({ dcScSel: null, dcScTr: null }); };
     doc.addEventListener('scroll', ev => {
       const el = ev.target;
       if(!el || !el.classList) return;
