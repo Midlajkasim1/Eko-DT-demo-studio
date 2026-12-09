@@ -365,6 +365,7 @@ export async function initFragmentsEngine(
   let progressiveRestoreTimer: ReturnType<typeof setTimeout> | null = null
   let savedAoEnabled = false
   let savedEdgeEnabled = false
+  let savedSsrEnabled = false
   /** The template driving the scene, or null when the project settings do */
   let activeTemplate: TemplateScene | null = null
   /** Which template id is on the scene, so a Studio slider can retune without rebuilding it. */
@@ -662,6 +663,37 @@ export async function initFragmentsEngine(
   const HEAVY_MODELS = 24
   const heavyScene = () => (fragments.models?.list.size ?? 0) >= HEAVY_MODELS
 
+  /** A new style's shaders link in the background, and the last picture stays on screen until they are ready. */
+  let shadersPending = 0
+  let compileTarget: THREE.WebGLRenderTarget | null = null
+  const warmShaders = () => {
+    const gl = world.renderer.three
+    let camera: THREE.Camera | undefined
+    // The world's camera getter throws until the camera is set, which is after the first style
+    try { camera = world.camera.three } catch { return }
+    if (!camera || typeof gl.compileAsync !== 'function' || heavyScene()) return
+    compileTarget ??= new THREE.WebGLRenderTarget(1, 1)
+    const previous = gl.getRenderTarget()
+    // The model is always drawn into a composer target, which decides the colour space and tone mapping
+    gl.setRenderTarget(compileTarget)
+    let job: Promise<unknown>
+    try {
+      job = gl.compileAsync(world.scene.three, camera)
+    } catch {
+      return
+    } finally {
+      gl.setRenderTarget(previous)
+    }
+    const token = ++shadersPending
+    const release = () => {
+      if (shadersPending !== token) return
+      shadersPending = 0
+      requestFrame()
+    }
+    job.then(release, release)
+    setTimeout(release, 3000)
+  }
+
   const setTemplateStreaming = (on: boolean) => {
     // A large federation stays on the normal LOD. Pinning every mesh is what blanks the view.
     const full = on && !heavyScene()
@@ -670,15 +702,13 @@ export async function initFragmentsEngine(
       if (typeof (model as any).setLodMode !== 'function') continue
       void withRetry(() => (model as any).setLodMode(mode))
     }
-    // In template mode: raise graphics quality to the finest detail threshold
-    // and shorten the update interval so the worker pushes full-resolution tiles
-    // roughly every frame. This is what stops LOD stand-in boxes from showing up
-    // as black blocks against a washed or white-model surface — exactly what the
-    // Ellisdon reference viewer does (graphicsQuality=1, maxUpdateRate=16).
-    // On exit, restore the defaults (graphicsQuality=0, maxUpdateRate=100) so
-    // the project's own performance profile takes over again.
+    // In template mode: raise graphics quality to the finest detail threshold,
+    // which stops LOD stand-in boxes from showing up as black blocks against a
+    // washed or white-model surface. On exit, restore graphicsQuality=0 so the
+    // project's own performance profile takes over again.
     fragments.settings.graphicsQuality = full ? 1 : 0
-    fragments.settings.maxUpdateRate = full ? 16 : 100
+    // A 16 ms rate re-uploaded tiles on almost every frame
+    fragments.settings.maxUpdateRate = 100
   }
 
   /**
@@ -994,6 +1024,7 @@ export async function initFragmentsEngine(
     renderPass.enabled = true
     savedAoEnabled = false
     savedEdgeEnabled = false
+    savedSsrEnabled = false
 
     parkStudioComposer()
     buildTemplateComposer(frame)
@@ -1059,6 +1090,7 @@ export async function initFragmentsEngine(
       }
 
       if (dashboardDark) paintDashboardBackdrop()
+      warmShaders()
       requestFrame()
       return
     }
@@ -1113,7 +1145,10 @@ export async function initFragmentsEngine(
     }
     
     if (ssrPass) {
-      ssrPass.enabled = params.realisticMode && params.ssrEnabled === true
+      const ssrOn = params.realisticMode && params.ssrEnabled === true
+      // A drag already under way keeps reflections off until it ends
+      savedSsrEnabled = ssrOn && cameraMoving && progressiveRenderingEnabled
+      ssrPass.enabled = ssrOn && !savedSsrEnabled
     }
     
     if (godRayPass) {
@@ -1384,6 +1419,7 @@ export async function initFragmentsEngine(
       if (bloomPass) bloomPass.enabled = false
       if (godRayPass) godRayPass.enabled = false
       if (ssrPass) ssrPass.enabled = false
+      savedSsrEnabled = false
       if (bokehPass) bokehPass.enabled = false
       if (colorGradePass) colorGradePass.enabled = false
       if (cloudShadowPass) cloudShadowPass.enabled = false
@@ -1481,6 +1517,7 @@ export async function initFragmentsEngine(
       }
     })
     if (dashboardDark) paintDashboardBackdrop()
+    warmShaders()
     requestFrame()
   }
 
@@ -1558,6 +1595,9 @@ export async function initFragmentsEngine(
   ssaoPass.configuration.screenSpaceRadius = true // Radius in screen pixels
   ssaoPass.configuration.halfRes = false // Disabled halfRes to fix ANGLE washout bug on Windows
   if (ssaoPass.configuration.gammaCorrection !== undefined) ssaoPass.configuration.gammaCorrection = false
+  // Detection walks the scene every frame, and transparency-aware AO draws every transparent mesh a second time
+  ssaoPass.autoDetectTransparency = false
+  ssaoPass.configuration.transparencyAware = false
   ssaoPass.enabled = false
   renderPass.enabled = !ssaoPass.enabled
   composer.addPass(ssaoPass)
@@ -1703,6 +1743,7 @@ export async function initFragmentsEngine(
 
   world.renderer.update = () => {
     if (!world.renderer.enabled || !world.renderer.currentWorld) return
+    if (shadersPending) return
 
     const shouldDraw = rendererNeedsUpdate || frameDirty || cameraChanged || keepsDrawing()
     frameDirty = false
@@ -2501,6 +2542,7 @@ export async function initFragmentsEngine(
     if (!activeTemplate) {
       if (ssaoPass && ssaoPass.enabled) { savedAoEnabled = true; ssaoPass.enabled = false; renderPass.enabled = true }
       if (edgePass && edgePass.enabled) { savedEdgeEnabled = true; edgePass.enabled = false }
+      if (ssrPass && ssrPass.enabled) { savedSsrEnabled = true; ssrPass.enabled = false }
     }
     
     world.renderer.three.shadowMap.autoUpdate = false
@@ -2515,6 +2557,7 @@ export async function initFragmentsEngine(
       if (!activeTemplate) {
         if (savedAoEnabled && ssaoPass) { ssaoPass.enabled = true; renderPass.enabled = false }
         if (savedEdgeEnabled && edgePass) { edgePass.enabled = true }
+        if (savedSsrEnabled && ssrPass) { ssrPass.enabled = true; savedSsrEnabled = false }
         world.renderer.three.shadowMap.autoUpdate = true
         world.renderer.three.shadowMap.needsUpdate = true
       }
@@ -2529,6 +2572,8 @@ export async function initFragmentsEngine(
       material.polygonOffsetUnits = 1
       // One shared offset. A unique factor per material is a unique D3D11 rasterizer state, and 4096 of those lose the context.
       material.polygonOffsetFactor = 1
+      // A transparent double-sided material is otherwise drawn twice per object with needsUpdate in between, re-picking its shader each time
+      material.forceSinglePass = true
     }
     // Materials are made as tiles arrive, so the template has to be put on each
     // one as it appears, not only when the template changes
