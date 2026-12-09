@@ -1267,6 +1267,12 @@
   let keptHost = null;   /* live #enginehost, re-adopted across renders so the
                             scene never re-mounts (no image flash on clicks) */
   let lastMountHtml = '';   /* a poll that does not change the page must not rebuild it */
+  const lastShellHtml = { topbar: '', ekonav: '', mobtabs: '' };
+  /* the top bar, rail and phone tabs are rebuilt only when their markup changed; true when it was */
+  const fillShell = (id, html, force) => {
+    if(!force && html === lastShellHtml[id]) return false;
+    lastShellHtml[id] = html; $(id).innerHTML = html; return true;
+  };
   /* D86: markup is rebuilt on every state change, which would reset every
      scroller to the top (the alarms panel jumped when the account menu
      opened). Positions are captured before the rebuild and restored after,
@@ -1363,7 +1369,7 @@
       lastMountHtml = '';
       $('mount').innerHTML = window.EKO_WALL.render(E);
       const freshW = document.getElementById('enginehost'); if(freshW && keptHost) freshW.replaceWith(keptHost);
-      $('topbar').innerHTML = ''; $('ekonav').innerHTML = ''; $('mobtabs').innerHTML = ''; $('overlays').innerHTML = '';
+      fillShell('topbar', '', true); fillShell('ekonav', '', true); fillShell('mobtabs', '', true); $('overlays').innerHTML = '';
       const band = $('statusband'); if(band) band.replaceChildren();
       if(document.getElementById('enginehost')) window.EKO_V.mountEngine(E);
       window.EKO_WALL.mount();
@@ -1389,14 +1395,13 @@
     const live = document.getElementById('enginehost');
     if(live && live.dataset.live === '1') keptHost = live;
     const NB = h => window.EKO_HIT ? window.EKO_HIT.nb(h) : h;     /* E17: asset tags never break at their hyphen */
-    $('topbar').innerHTML = NB(topbar());
-    if(window.EKO_HIT) window.EKO_HIT.crumb();                      /* E17: the crumb shortens instead of cutting its text */
+    if(fillShell('topbar', NB(topbar())) && window.EKO_HIT) window.EKO_HIT.crumb();   /* E17: the crumb shortens instead of cutting its text */
     $('ekonav').setAttribute('aria-label', E.t('ariaModules')); $('mobtabs').setAttribute('aria-label', E.t('ariaModules'));   /* D122: static labels follow the language */
     $('ekonav').setAttribute('data-born',
       E.state.born === 'boot' ? 'boot'
       : E.state.born === 'navx' ? 'x'
       : (E.state.born === 'nav' || /^nsub:/.test(E.state.born || '')) ? '1' : '0');
-    $('ekonav').innerHTML = navRail();
+    fillShell('ekonav', navRail(), !!E.state.born);
     { const fl = E.state.navMin && document.querySelector('#ekonav .nsubs');   /* the collapsed rail's flyout: beside its icon, kept inside the window */
       if(fl){ const top = fl.parentNode.getBoundingClientRect().top; fl.style.top = Math.max(8, Math.min(top, window.innerHeight - fl.offsetHeight - 8)) + 'px'; } }
     if(twinHost && E.state.pageId !== 'live-twin' && window.EKO_TWIN) window.EKO_TWIN.release(twinHost);   /* the Live Twin's highlight in the model is its own page's */
@@ -1431,7 +1436,7 @@
     }
     const fresh = document.getElementById('enginehost');
     if(fresh && keptHost) fresh.replaceWith(keptHost);
-    $('mobtabs').innerHTML = mobtabs();
+    fillShell('mobtabs', mobtabs());
     paintOverlays();
     adoptVideos();
     /* E15 port (D180): the demo scenario's presenter bar floats over every page while a scenario plays */

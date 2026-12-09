@@ -26,7 +26,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
   const conversionProgress = useAppStore(s => s.conversionProgress)
   const conversionStepLabel = useAppStore(s => s.conversionStepLabel)
   const error = useAppStore(s => s.error)
-  const { reset } = useAppStore()
+  const reset = useAppStore(s => s.reset)
   const conversionFileName = useConversionStore(s => s.fileName)
   const cancelConversion = useConversionStore(s => s.cancel)
 
