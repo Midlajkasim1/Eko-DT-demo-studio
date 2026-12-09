@@ -58,8 +58,7 @@
     'dc.pc.battery': 'battery {m} min',
     'dc.pc.work': 'Planned · {wo}',
     'dc.pc.board': 'Mechanical board',
-    'dc.pc.boardIn': 'utility and generator',
-    'dc.pc.boardKw': '{v} kW, not UPS backed',
+    'dc.pc.mechL': '{id}: utility and | generator (assumed) | {v} kW, sum of its | meters (assumed); | not UPS backed',
     'dc.pc.hallOne': '{v} kW · {f} feed only',
     'dc.pc.leg.on': 'Solid: energised',
     'dc.pc.leg.standby': 'Dashed: standby',
@@ -140,9 +139,11 @@
     'dc.sl.open': 'open',
     'dc.sl.lg.ass': 'Italic, A: assumed (no site drawing for this site)',
     'dc.sl.lg.read': 'position read from the site',
-    'dc.sl.lg.inf': 'dashed box: inferred from another point',
-    'dc.sl.lg.hatch': 'hatched: not monitored, no position shown',
-    'dc.sl.lg.rbi': 'R rectifier, B battery, I inverter',
+    'dc.sl.lg.st': 'States (read every {n} s):',
+    'dc.sl.lg.inf': 'dashed: inferred from another point',
+    'dc.sl.lg.hatch': 'hatched: not monitored, {n} devices, no position shown',
+    'dc.sl.lg.dot': 'dot: feeders join; gap: they cross',
+    'dc.sl.lg.rbi': 'R rectifier, B battery, I inverter; thin lines: static and maintenance bypass',
     'dc.sl.lg.tx': 'two circles: transformer',
     'dc.ev.t': 'Power events',
     'dc.ev.i': 'Device events of the last 24 hours on the power chain, rebuilt from the device logs (the UPS card, the transfer switch controller and the generator controller, on the site\'s time source). FIN records their arrival; EKO reads FIN every 60 s.',
@@ -309,7 +310,7 @@
     'dc.tg.show': 'Show in model',
     'dc.tg.details': 'Details',
     'dc.tg.ack': 'Acknowledge in EKO',
-    'dc.tg.ackN': 'Acknowledge in EKO ({n})',
+    'dc.tg.ackN': 'Acknowledged in EKO ({n})',
     'dc.tg.ackConfirm': 'Press again to acknowledge {n}',
     'dc.tg.openWo': 'Open {w}',
     'dc.tg.none': 'No active alarms',
@@ -1032,8 +1033,7 @@
     'dc.pc.battery': 'البطارية {m} دقيقة',
     'dc.pc.work': 'مخطط · {wo}',
     'dc.pc.board': 'لوحة الميكانيكا',
-    'dc.pc.boardIn': 'المرافق والمولد',
-    'dc.pc.boardKw': '{v} ك.و، دون دعم UPS',
+    'dc.pc.mechL': '{id}: الشبكة العامة | والمولدات (مفترض) | {v} ك.و، مجموع | عداداتها (مفترض)؛ | غير مدعومة بـ UPS',
     'dc.pc.hallOne': '{v} ك.و · التغذية {f} فقط',
     'dc.pc.leg.on': 'متصل: موصول بالطاقة',
     'dc.pc.leg.standby': 'متقطع: في الاستعداد',
@@ -1114,9 +1114,11 @@
     'dc.sl.open': 'مفتوح',
     'dc.sl.lg.ass': 'مائل، A: مفترض (لا يوجد مخطط للموقع)',
     'dc.sl.lg.read': 'موضع مقروء من الموقع',
-    'dc.sl.lg.inf': 'مربع متقطع: مستنتج من نقطة أخرى',
-    'dc.sl.lg.hatch': 'مظلل: غير مراقب، لا يظهر موضع',
-    'dc.sl.lg.rbi': 'R مقوم، B بطارية، I عاكس',
+    'dc.sl.lg.st': 'الحالات (تُقرأ كل {n} ث):',
+    'dc.sl.lg.inf': 'متقطع: مستنتج من نقطة أخرى',
+    'dc.sl.lg.hatch': 'مظلل: غير مراقب، {n} أجهزة، لا يظهر موضع',
+    'dc.sl.lg.dot': 'نقطة: تلتقي المغذيات؛ فجوة: تتقاطع',
+    'dc.sl.lg.rbi': 'R مقوم، B بطارية، I عاكس؛ الخطوط الرفيعة: التحويل الساكن وتجاوز الصيانة',
     'dc.sl.lg.tx': 'دائرتان: محول',
     'dc.ev.t': 'أحداث الطاقة',
     'dc.ev.i': 'أحداث الأجهزة خلال آخر 24 ساعة في سلسلة الطاقة، معاد بناؤها من سجلات الأجهزة (بطاقة UPS ووحدة تحكم مفتاح التحويل ووحدة تحكم المولد، على مصدر الوقت في الموقع). يسجل FIN وصولها؛ ويقرأ EKO من FIN كل 60 ث.',
@@ -1283,7 +1285,7 @@
     'dc.tg.show': 'إظهار في النموذج',
     'dc.tg.details': 'التفاصيل',
     'dc.tg.ack': 'إقرار في EKO',
-    'dc.tg.ackN': 'إقرار في EKO ({n})',
+    'dc.tg.ackN': 'تم الإقرار في EKO ({n})',
     'dc.tg.ackConfirm': 'اضغط مرة أخرى للإقرار بعدد {n}',
     'dc.tg.openWo': 'فتح {w}',
     'dc.tg.none': 'لا توجد إنذارات نشطة',
@@ -2382,7 +2384,7 @@
       return [word(E, h), h.feeds.length < 2 ? t(E, 'dc.pc.hallOne', { v: num(h.itKw), f: h.feeds }) : t(E, 'dc.pc.of', { v: num(h.itKw), c: num(h.capKw) })]
         .concat(tr && tr.hall === n.hall ? [tr.rack.id] : []);
     }
-    if(n.kind === 'board') return [E.t('dc.pc.board'), n.id + ': ' + E.t('dc.pc.boardIn'), t(E, 'dc.pc.boardKw', { v: num(n.kw) })];
+    if(n.kind === 'board') return [E.t('dc.pc.board')].concat(t(E, 'dc.pc.mechL', { id: n.id, v: num(n.kw) }).split('|').map(l => l.trim()));
     if(work) return [n.id, t(E, 'dc.pc.work', { wo: work.wo })];
     const lines = [n.id];
     if(n.capKw) lines.push(t(E, 'dc.pc.of', { v: num(n.kw), c: num(n.capKw) }));
@@ -2746,9 +2748,9 @@
     const defs = '<defs><pattern id="dcHatchP" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V4" class="dcHatchL"/></pattern></defs>';
     return `<svg class="dcChain dcSl" dir="ltr"${tr ? ' data-trace="1"' : ''} ${zoomStyle(E, 900)} viewBox="0 0 ${W} ${Y.hall + 64}" role="img" aria-label="${esc(E.t('dc.sl.t'))}">${defs}${out.join('')}</svg>`;
   }
-  const slLegend = (E, tr) => `<div class="dcLegend dcSlLeg"><span data-k="ass"><b>A</b> ${esc(E.t('dc.sl.lg.ass'))}</span><span data-state="on">${esc(E.t('dc.pc.leg.on'))}</span>
+  const slLegend = (E, tr) => `<div class="dcLegend dcSlLeg"><span data-k="ass"><b>A</b> ${esc(E.t('dc.sl.lg.ass'))}</span><span>${esc(t(E, 'dc.sl.lg.st', { n: E.data.dataCentre.records.readS.EPMS }))}</span><span data-state="on">${esc(E.t('dc.pc.leg.on'))}</span>
     <span data-state="standby">${esc(E.t('dc.pc.leg.standby'))}</span><span data-state="off">${esc(E.t('dc.pc.leg.off'))}</span><span data-k="read">${esc(E.t('dc.sl.lg.read'))}</span>
-    <span data-k="inf">${esc(E.t('dc.sl.lg.inf'))}</span><span data-k="hatch">${esc(E.t('dc.sl.lg.hatch'))}</span><span>${esc(E.t('dc.sl.lg.rbi'))}</span><span>${esc(E.t('dc.sl.lg.tx'))}</span>${tr
+    <span data-k="inf">${esc(E.t('dc.sl.lg.inf'))}</span><span data-k="hatch">${esc(t(E, 'dc.sl.lg.hatch', { n: E.data.dataCentre.depends.unmonitoredN }))}</span><span>${esc(E.t('dc.sl.lg.dot'))}</span><span>${esc(E.t('dc.sl.lg.rbi'))}</span><span>${esc(E.t('dc.sl.lg.tx'))}</span>${tr
     ? `<span data-state="pathA">${esc(E.t('dc.pc.leg.a'))}</span><span data-state="pathB">${esc(E.t('dc.pc.leg.b'))}</span>` : ''}</div>`;
 
   /* ----------------------------------------------------------- power events */
@@ -4580,7 +4582,7 @@
     const todo = g.kids.filter(a => canAck(E, a)), armed = E.state.dcAlArm === root.id;
     const target = invTarget(E, root);
     const inv = target ? `<span class="dcInvW">${invBtn(E, target, 'btnP')}${target === root ? '' : `<span class="dcTgDim">${esc(t(E, 'dc.inv.goSub', { a: iso(E, target.asset) }))}</span>`}</span>` : '';
-    const actions = `<div class="dcTgActs">${inv}${todo.length ? `<button type="button" class="btnG btnSm" data-act="dcAlAckGroup" data-v="${esc(root.id)}" aria-pressed="${armed}">${esc(t(E, armed ? 'dc.tg.ackConfirm' : 'dc.tg.ackN', { n: todo.length }))}</button>` : ''}${showBtn(E, root.asset)}</div>`;
+    const actions = `<div class="dcTgActs">${inv}${whBtn(E, root.asset)}${todo.length ? `<button type="button" class="btnG btnSm" data-act="dcAlAckGroup" data-v="${esc(root.id)}" aria-pressed="${armed}">${esc(t(E, armed ? 'dc.tg.ackConfirm' : 'dc.tg.ackN', { n: todo.length }))}</button>` : ''}${showBtn(E, root.asset)}</div>`;
     const shown = open || filtered ? kids : kids.slice(0, TG_FIRST), rest = kids.slice(TG_FIRST);
     const more = filtered || !rest.length ? '' : `${toggle.replace('dcTgAll', 'dcTgMore')}${esc(open ? t(E, 'dc.tg.hideOther', { n: rest.length }) : t(E, 'dc.tg.other', { n: rest.length, list: tgRest(E, rest) }))}</button>`;
     return `<div class="dcTgGroup" data-root="${esc(root.asset)}">${tgRow(E, root, { root: true, sentence, actions })}
