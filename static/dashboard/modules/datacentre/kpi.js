@@ -442,11 +442,11 @@
   /* ---------- the page ---------- */
   P.WIDGETS.dcKpi = E => {
     if(!dcOf(E) || !K(E)) return `<div class="pwarea dcKp" data-pg="dc-kpi"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
-    const tab = tabOf(E), p = periodOf(E), month = tab === 'water', both = tab === 'thermal' || tab === 'util', env = envelope(E, p);
+    const tab = tabOf(E), p = periodOf(E), month = tab === 'water', env = envelope(E, p);
     const tabs = `<div class="pftabs dcTabs" role="tablist">${['energy', 'thermal', 'util', 'water'].map(id => `<button type="button" class="pftab" role="tab" aria-selected="${tab === id}" data-act="dcKpTab" data-v="${id}">${esc(E.t('dc.kpi.tab.' + id))}</button>`).join('')}</div>`;
-    const room = both ? `<label class="dcKpRoom"><span>${esc(E.t('dc.kpi.room'))}</span><select class="dcSel" data-chg="dcKpRoom" aria-label="${esc(E.t('dc.kpi.room'))}"><option value=""${E.state.dcKpRoom ? '' : ' selected'}>${esc(E.t('dc.kpi.roomAll'))}</option>${(dcOf(E).halls || []).map(h => `<option value="${esc(h.id)}"${E.state.dcKpRoom === h.id ? ' selected' : ''}>${esc(hallName(E, h.id))}</option>`).join('')}</select>${info(E, [E.t('dc.kpi.roomI1'), E.t('dc.kpi.roomI2'), E.t('dc.kpi.roomI3')], 'dc-kp-room')}</label>` : '';
+    const room = `<label class="dcKpRoom"><span>${esc(E.t('dc.kpi.room'))}</span><select class="dcSel" data-chg="dcKpRoom" aria-label="${esc(E.t('dc.kpi.room'))}"><option value=""${E.state.dcKpRoom ? '' : ' selected'}>${esc(E.t('dc.kpi.roomAll'))}</option>${(dcOf(E).halls || []).map(h => `<option value="${esc(h.id)}"${E.state.dcKpRoom === h.id ? ' selected' : ''}>${esc(hallName(E, h.id))}</option>`).join('')}</select>${info(E, [E.t('dc.kpi.roomI1'), E.t('dc.kpi.roomI2'), E.t('dc.kpi.roomI3')], 'dc-kp-room')}</label>`;
     const periods = month ? `<span class="dcKpLead">${esc(t(E, 'dc.kpi.mtdLead', { t: hhmm(E.nowMs()) }))}</span>`
-      : `${room}<span class="dcKpSpan">${esc(iso(E, span(E, p)))}</span><span class="dcKpPer"><span>${esc(E.t('dc.kpi.period'))}</span>${[['1h', 'p1'], ['24h', 'p24']].map(([v, k]) => `<button type="button" class="btnG btnSm" data-act="dcKpP" data-v="${v}" aria-pressed="${(p === 24 ? '24h' : '1h') === v}">${esc(E.t('dc.kpi.' + k))}</button>`).join('')}</span><span class="dcKpCorr">${later(E, 'dc.kpi.corr')}</span>`;
+      : `${room}<span class="dcKpSpan">${esc(iso(E, span(E, p)))}</span><span class="dcKpPer"><span>${esc(E.t('dc.kpi.period'))}</span>${[['1h', 'p1'], ['24h', 'p24']].map(([v, k]) => `<button type="button" class="btnG btnSm" data-act="dcKpP" data-v="${v}" aria-pressed="${(p === 24 ? '24h' : '1h') === v}">${esc(E.t('dc.kpi.' + k))}</button>`).join('')}</span><span class="dcKpCorr">${U.subOn('corr') ? `<button type="button" class="btnG btnSm" data-act="dcKpCorr">${esc(E.t('dc.kpi.corr'))}</button>` : later(E, 'dc.kpi.corr')}</span>`;
     const body = tab === 'thermal' ? thermalTab(E) : tab === 'util' ? utilTab(E) : tab === 'water' ? waterTab(E) : energyTab(E);
     return `<div class="pwarea dcPower dcKp" data-pg="dc-kpi">${banner(E, env)}<div class="dcKpFilter">${periods}</div>${tabs}${body}<p class="dcMeta dcKpFoot">${esc(t(E, 'dc.kpi.src', { t: hhmm(E.nowMs()) }))}</p></div>`;
   };
@@ -462,6 +462,7 @@
     dcKpRack: el => { const E = window.EKO; Object.assign(E.state, { dcHall: el.dataset.hall, dcRow: el.dataset.row, dcRack: el.dataset.v, dcRoOpen: null, dcCfd: false, dcThFrom: 'kpi' }); E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcKpHall: el => { const E = window.EKO; Object.assign(E.state, { dcHall: el.dataset.v, dcRow: null, dcRack: null, dcRoOpen: null, dcCfd: false, dcThFrom: 'kpi' }); E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcKpRow: el => { const E = window.EKO; Object.assign(E.state, { dcHall: el.dataset.hall, dcRow: el.dataset.v, dcRack: null, dcRoOpen: null, dcCfd: false, dcThFrom: 'kpi' }); E.go('dc-thermal', 'datacentre', 'thermal'); },
-    dcKpCap: () => window.EKO.go('dc-capacity', 'datacentre', 'capacity')
+    dcKpCap: () => window.EKO.go('dc-capacity', 'datacentre', 'capacity'),
+    dcKpCorr: () => window.EKO.go('dc-corr', 'datacentre', 'corr')
   });
 })();

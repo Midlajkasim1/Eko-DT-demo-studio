@@ -1291,7 +1291,7 @@
 .dashboard-native-container .dcRcCb{ all:unset; box-sizing:border-box; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:1px 10px; inline-size:100%; padding:7px 10px; border:1px solid var(--bd2); border-radius:8px; cursor:pointer; font-size:12.5px; color:var(--t1) }
 .dashboard-native-container .dcRcCb:hover{ border-color:var(--dcRcAcc) }
 .dashboard-native-container .dcRcCb:focus-visible{ outline:2px solid var(--dcRcAcc); outline-offset:2px }
-.dashboard-native-container .dcRcCh[data-on="1"] .dcRcCb{ border-color:var(--dcRcAcc); box-shadow:0 0 0 1px var(--dcRcAcc); background:var(--s2) }
+.dashboard-native-container .dcRcCh[data-on="1"] .dcRcCb{ border-color:var(--dcRcAcc); box-shadow:0 0 0 1px var(--dcRcAcc) }
 .dashboard-native-container .dcRcT{ color:var(--t2); font-size:12px; white-space:nowrap }
 .dashboard-native-container .dcRcR{ justify-self:end; font-weight:500; white-space:nowrap }
 .dashboard-native-container .dcRcW{ grid-column:1 / -1; font-size:13px; font-weight:500 }

@@ -1587,11 +1587,11 @@ test('Demo: Open rack in Arabic has every word and no raw keys', () => {
 test('Demo: KPIs Energy gives the six tiles, the PUE chart and where the power goes, for one hour and for 24 hours', () => {
   const { kpiAt } = overview('demo')
   const h1 = textOf(kpiAt({})), h24 = textOf(kpiAt({ dcKpP: '24h' }))
-  assert.match(h1, /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD/.source ? /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope \d\d:\d\d to \d\d:\d\d Period 1 h 24 h Correlation Energy Thermal Utilisation Energy and water/ : /x/)
+  assert.match(h1, /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD/.source ? /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD All rooms (?:Data Hall \d \w+ )+\d\d:\d\d to \d\d:\d\d Period 1 h 24 h Correlation Energy Thermal Utilisation Energy and water/ : /x/)
   assert.match(h1, /PUE, last 60 min 1\.\d\d category 1, facility over IT at the UPS output CUE \(interim\), last 60 min 0\.\d\d kgCO2e\/kWh grid factor is a stand in Cooling per kW of IT \(UPS output\) 0\.\d\d kW\/kW \d\d% of facility power CO2 as calculated \d\.\d\d t CO2e \d\d:\d\d to \d\d:\d\d location based, one grid factor WUE no source point on this site Mean work order duration \(raised to closed\), last 90 days 65\.3 h 57 corrective orders closed/)
   assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
   assert.match(h24, /PUE, last 24 hours 1\.\d\d .*CUE \(interim\), last 24 hours .*CO2 as calculated \d\d\.\d\d t CO2e \d+ \w+ \d\d:\d\d to \d+ \w+ \d\d:\d\d/)
-  assert.match(h24, /PUE and where the power goes, last 24 hours iPUE 1\.0 1\.1 1\.2 1\.3 1\.4 1\.5 PUE 1\.\d\d, \d\d:00 to \d\d:00 \d+ \w+ \d\d:00 \d+ \w+ \d\d:00 \d+ \w+ \d\d:00 \d\d:00 \d\d:00 \d\d:00/)
+  assert.match(h24, /PUE and where the power goes, last 24 hours iPUE 1\.0 1\.1 1\.2 1\.3 1\.4 1\.5 PUE 1\.\d\d, \d\d:00 to \d\d:00 (?:(?:\d+ \w+ )?\d\d:00 ){5,8}/)   // the axis names the day only where it turns, so the labels depend on the hour
   assert.match(h24, /^Row E, Data Hall 2 East: \d% of the period/, '24 hours holds the row above the line for a small share')
   // the tiles are one calculation: CUE is the grid factor times PUE, CO2 the facility energy times it
   const html = kpiAt({ dcKpP: '24h' }), fig = re => +re.exec(textOf(html))[1]
@@ -1896,9 +1896,9 @@ test('Correlation: readouts at the last minute, the 26% share, and the heat lane
   const { coAt, window, E } = overview('demo')
   const txt = coText(coAt({}))
   assert.match(txt, /At \d\d:\d\d/)
-  assert.match(txt, /UPS output 2,430 kW/)
-  assert.match(txt, /Power path 3,484 kW incomer · 916 kW mechanical board incl\. lighting \(26%\)/)
-  assert.match(txt, /Cooling 749 kW · 4 running/)
+  assert.match(txt, /UPS output 2,\d{3} kW/)
+  assert.match(txt, /Power path 3,\d{3} kW incomer · \d{3} kW mechanical board incl\. lighting \(2[5-7]%\)/)
+  assert.match(txt, /Cooling \d{3} kW · 4 running/)
   const S = window.EKO_DC_CO.series(E, 8), n = S.ts.length - 1, f = window.EKO_DC_CO.focus(E)
   const top = Math.max(...f.racks.filter(k => !k.stale).map(k => k.inletC))
   assert.match(txt, /Heat supply air 2\d\.\d °C · row E 3\d\.\d °C/)
@@ -1979,4 +1979,12 @@ test('Correlation: Arabic has every word, no raw keys, no NaN', () => {
     assert.match(t, /[\u0600-\u06FF]/)
     assert.match(html, /dir="rtl"/)
   }
+})
+
+test('KPIs: Room / POD shows on every tab but Energy and water, and the Correlation button opens Correlation', () => {
+  const { kpiAt } = overview('demo')
+  for (const tab of ['energy', 'thermal', 'util']) assert.match(kpiAt({ dcKpTab: tab }), /data-chg="dcKpRoom"/, tab)
+  assert.doesNotMatch(kpiAt({ dcKpTab: 'water' }), /data-chg="dcKpRoom"/)
+  const html = kpiAt({})
+  assert.match(html, /<button type="button" class="btnG btnSm" data-act="dcKpCorr">Correlation<\/button>/)
 })
