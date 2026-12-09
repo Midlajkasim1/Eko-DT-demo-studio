@@ -3570,6 +3570,22 @@
     pop.style.left = Math.max(4, Math.min(left, c.width - p.width - 4)) - card.clientLeft + 'px';
     pop.style.top = ((under + p.height > c.height || low) && over > 0 ? over : under) - card.clientTop + 'px';
   }
+  /* the mouse wheel zooms a power drawing, up in and down out, around the pointer. At the end of the range the wheel scrolls the page again.
+     Chrome makes a document wheel listener passive unless it says otherwise. */
+  if(window.document && window.document.addEventListener){
+    window.document.addEventListener('wheel', ev => { const E = window.EKO, n = ev.target;
+      if(!E || !E.state || !n || !n.closest || ev.defaultPrevented || ev.ctrlKey) return;
+      const dr = n.closest('.dcPcCard .dcDraw'); if(!dr || !dr.querySelector('.dcChain')) return;
+      const z = E.state.dcZoom || 1, nz = Math.min(3, Math.max(0.5, z * Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015))));
+      if(Math.abs(nz - z) < 0.001) return;
+      ev.preventDefault();
+      const r = dr.getBoundingClientRect(), cx = ev.clientX - r.left, fx = (dr.scrollLeft + cx) / Math.max(1, dr.scrollWidth);
+      E.set({ dcZoom: nz });
+      const keep = () => { const d = document.querySelector('.dcPcCard .dcDraw'); if(d) d.scrollLeft = fx * d.scrollWidth - cx; };
+      keep(); if(window.requestAnimationFrame) window.requestAnimationFrame(keep);
+    }, { passive: false, signal: window.EKO_DASHBOARD_LIFETIME || undefined });
+  }
+
   /* a set's menu closes on Escape and on a press anywhere else */
   if(window.document && window.document.addEventListener){
     const shut = () => { const E = window.EKO; E.state.dcGnMenu = null; setTimeout(() => E.set({}), 0); };

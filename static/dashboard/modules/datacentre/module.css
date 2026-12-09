@@ -96,6 +96,12 @@
 .dashboard-native-container .dcTrChip{ display:inline-flex; align-items:center; gap:6px; margin-inline-start:12px; padding:2px 4px 2px 10px; border:1px solid var(--link); border-radius:6px; font-weight:400; font-size:var(--txSubSz) }
 .dashboard-native-container .pwarea.dcPower > *{ flex:none }
 .dashboard-native-container .dcPcCard{ container-type:inline-size }
+/* the surfaces as the demo has them: a pale page, the drawing card a step darker, and the boxes inside it white (the light theme page is #F4F6F9 in the demo) */
+.dashboard-native-container[data-theme="light"] .pwarea.dcPower{ background:#F4F6F9 }
+.dashboard-native-container .pwarea.dcPower .dcBanner{ background:var(--s2) }
+.dashboard-native-container .pwarea.dcPower .dcPcCard{ background:var(--s1) }
+.dashboard-native-container .pwarea.dcPower .dcNode rect:first-child, .dashboard-native-container .pwarea.dcPower .dcGen, .dashboard-native-container .pwarea.dcPower .dcGenSym circle{ fill:var(--s2) }
+.dashboard-native-container .pwarea.dcPower .dcPcCard .dcSel, .dashboard-native-container .pwarea.dcPower .dcPcCard .dcEvRow, .dashboard-native-container .pwarea.dcPower .dcSide{ background:var(--s2) }
 .dashboard-native-container .dcPcBody{ flex:none; display:flex; gap:12px; align-items:flex-start; margin-block-start:6px }
 .dashboard-native-container .dcPcCard > .dcLegend, .dashboard-native-container .dcEv > *{ flex:none }
 .dashboard-native-container .dcDraw{ flex:1 1 0; min-width:0; overflow:auto }

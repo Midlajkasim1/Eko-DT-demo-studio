@@ -638,6 +638,32 @@ test('Demo: the work order request waits for the acknowledgement, and the demo c
   assert.doesNotMatch(triageAt(window.EKO.state).panel, /data-al="dc-RK-DC-H2-E15"/, 'the cleared alarm has left the list')
 })
 
+test('Demo: the mouse wheel zooms the Power chain drawing, and the page scrolls again at the end of the range', () => {
+  const listeners = {}
+  const { window } = overview('demo', 'en', { querySelector: () => null, addEventListener: (type, fn, opt) => (listeners[type] ||= []).push({ fn, opt }) })
+  assert.ok(listeners.wheel.every(l => l.opt.passive === false), 'a passive listener could not stop the page scrolling')
+  window.EKO = { state: {}, set: patch => Object.assign(window.EKO.state, patch) }
+  const draw = { querySelector: () => ({}), getBoundingClientRect: () => ({ left: 100 }), scrollLeft: 0, scrollWidth: 1000 }
+  const over = { closest: sel => (/dcPcCard \.dcDraw/.test(sel) ? draw : null) }
+  const wheel = (deltaY, target = over) => { const ev = { target, deltaY, deltaMode: 0, clientX: 300, prevented: false, preventDefault() { this.prevented = true } }; listeners.wheel.forEach(l => l.fn(ev)); return ev }
+  assert.ok(wheel(-100).prevented); assert.ok(window.EKO.state.dcZoom > 1, 'up zooms in')
+  const inZoom = window.EKO.state.dcZoom
+  assert.ok(wheel(100).prevented); assert.ok(window.EKO.state.dcZoom < inZoom, 'down zooms out')
+  assert.ok(!wheel(-100, { closest: () => null }).prevented, 'away from the drawing the page scrolls as usual')
+  window.EKO.state.dcZoom = 3
+  assert.ok(!wheel(-100).prevented, 'at the largest zoom the wheel is left to the page')
+  window.EKO.state.dcZoom = 0.5
+  assert.ok(!wheel(100).prevented, 'at the smallest zoom too')
+})
+
+test('Demo: the Power chain surfaces are the demo\'s: a pale page, a grey drawing card, white boxes in it', () => {
+  const css = fs.readFileSync(root + 'static/dashboard/modules/datacentre/module.css', 'utf8')
+  assert.match(css, /\[data-theme="light"\] \.pwarea\.dcPower\{ background:#F4F6F9 \}/)
+  assert.match(css, /\.pwarea\.dcPower \.dcPcCard\{ background:var\(--s1\) \}/)
+  assert.match(css, /\.pwarea\.dcPower \.dcNode rect:first-child[^{]*\{ fill:var\(--s2\) \}/)
+  assert.match(css, /\.pwarea\.dcPower \.dcBanner\{ background:var\(--s2\) \}/)
+})
+
 test('Demo: ending an investigation asks once while a note is typed and not sent', () => {
   const listeners = {}
   const { window, data, triageAt } = overview('demo', 'en', { querySelector: () => null, addEventListener: (type, fn) => (listeners[type] ||= []).push(fn) })
