@@ -446,13 +446,22 @@ window.EKO_DC_DEMO = (function(){
   /* the Efficiency rules, set with the site: the PUE band (k standard deviations, minutes in a row, a shorter run is near the limit), chiller cycles, PDU feed spread */
   eff: { drift: { k: 2, forMin: 30, nearMin: 5 }, cycle: { maxCycles: 3, windowH: 2 }, feed: { spreadPct: 30, forMin: 60 }, kwPerTon: 3.517 } };
 
+  /* the DCIM change feed, labelled demo: what the DCIM's asset list gives for one rack (the rack, the lowest U position, the height in U, the kind,
+     the nameplate kW, and the DCIM role that made it, never a person). The time is days before today at a clock time. The rack contents before a
+     change are the table every rack uses (rackContents). The flag rule is designed and shown as an example only. */
+  const dcim = { source: ['DCIM (demo feed)', 'DCIM (تغذية تجريبية)'],
+    changes: [
+      { id: 'DC-1041', agoD: 3, at: '09:10', rack: 'RK-DC-H2-E15', op: 'add', u: 35, h: 2, kind: 'server', kw: 0.9, role: 'itAdmin' },
+      { id: 'DC-1042', agoD: 2, at: '14:30', rack: 'RK-DC-H1-C10', op: 'remove', u: 17, h: 2, kind: 'server', kw: 0.8, role: 'itAdmin' },
+      { id: 'DC-1043', agoD: 1, at: '11:05', rack: 'RK-DC-H1-D12', op: 'move', u: 9, h: 2, to: 37, kind: 'server', kw: 0.7, role: 'itAdmin' }],
+    rule: { rack: 'RK-DC-H2-B07', riseKw: 1.1, thresholdKw: 1.0, windowD: 7 } };
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd, kpi,
+    thermal, cfd, kpi, dcim,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */

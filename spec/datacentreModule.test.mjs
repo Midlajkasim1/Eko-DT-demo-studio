@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -160,8 +160,9 @@ function overview(mode, lang = 'en', document) {
   const capAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-capacity'].widgets[0].type]({ ...E, state })
   const effAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-eff'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const effRules = nowMs => window.EKO_DC_EF.rules({ ...E, nowMs: () => nowMs })
+  const rcAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-rc'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1754,4 +1755,42 @@ test('Demo: Efficiency in Arabic has every word and no raw keys', () => {
   for (const tab of ['chart', 'rules']) for (const n of [now, () => Date.parse('2026-12-09T22:28:00')]) assert.doesNotMatch(effAt({ dcEfTab: tab }, n), /dc\.ef\.|dc\.kpi\.|undefined|NaN|\[object/)
   assert.match(textOf(effAt({}, now)), /^لا نتيجة كفاءة في آخر 24 س · PUE 1\.\d\d خلال آخر 60 دقيقة عادي PUE، آخر 60 دقيقة/)
   assert.match(textOf(effAt({ dcEfTab: 'rules' }, now)), /انحراف PUE .* لا نتائج .* تكرار تشغيل المبردات وإيقافها/)
+})
+
+test('Rack changes: the three DCIM changes, one verdict each, and the elevation', () => {
+  const { rcAt, window } = overview('demo')
+  const txt = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const first = rcAt({})
+  assert.equal((first.match(/class="dcRcCb"/g) || []).length, 3)
+  assert.match(txt(first), /RK-DC-H2-E15 · Data Hall 2 East/)
+  const add = txt(rcAt({ dcRcSel: 'DC-1041' }))
+  assert.match(add, /Cooling: RK-DC-H2-E15 in rack inlet alarm and Data Hall 2 East in thermal alarm, review before adding load/)
+  assert.match(add, /0 kW of 350 kW design/)
+  assert.match(add, /7 before, 5 after/)
+  assert.match(add, /U1 to U2, U37 to U39/)
+  assert.match(add, /Designed, shown as an example/)
+  const rem = txt(rcAt({ dcRcSel: 'DC-1042' }))
+  assert.match(rem, /Removal: 0\.8 kW less on the rack and the row; positions freed/)
+  assert.match(rem, /7 before, 9 after/)
+  assert.match(rem, /U1 to U2, U17 to U18, U35 to U39/)
+  const mv = txt(rcAt({ dcRcSel: 'DC-1043' }))
+  assert.match(mv, /Moved inside the rack: power and heat unchanged/)
+  assert.match(mv, /7 before, 7 after/)
+  assert.match(mv, /Free after the change: U1 to U2, U9 to U10, U35 to U36, U39/)
+  const html = rcAt({ dcRcSel: 'DC-1041' })
+  assert.equal((html.match(/data-state="new"/g) || []).length >= 1, true)
+  assert.match(rcAt({ dcRcSel: 'DC-1042' }), /data-state="removed"/)
+  assert.match(rcAt({ dcRcSel: 'DC-1043' }), /data-state="movedTo"/)
+  assert.match(rcAt({ dcRcSel: 'DC-1043' }), /data-state="movedFrom"/)
+  assert.ok(window.EKO_PLUGIN_ACTS.dcRcSel, 'the change cards are buttons with an act')
+})
+
+test('Rack changes: Arabic has every word, no raw keys, no NaN', () => {
+  const { rcAt } = overview('demo', 'ar')
+  for (const id of ['DC-1041', 'DC-1042', 'DC-1043']) {
+    const h = rcAt({ dcRcSel: id })
+    const t = h.replace(/<[^>]+>/g, ' ')
+    assert.doesNotMatch(t, /dc\.rc\.|NaN|undefined/)
+    assert.match(t, /[؀-ۿ]/)
+  }
 })

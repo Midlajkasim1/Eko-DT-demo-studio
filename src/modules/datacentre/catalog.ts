@@ -14,6 +14,7 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/thermal-rack.js',
     '/static/dashboard/modules/datacentre/kpi.js',
     '/static/dashboard/modules/datacentre/efficiency.js',
+    '/static/dashboard/modules/datacentre/rackchg.js',
     '/static/dashboard/modules/datacentre/cfd.js',
     '/static/dashboard/modules/datacentre/rack-open.js'],
   demoData: true,
@@ -28,5 +29,6 @@ export const datacentreModule = {
     { id: 'gens', label: 'Generators' },
     { id: 'eff', label: 'Efficiency' },
     { id: 'kpi', label: 'KPIs' },
+    { id: 'rc', label: 'Rack changes (DCIM)' },
   ],
 } as const satisfies PluginModule
