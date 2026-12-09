@@ -104,7 +104,7 @@
               <dt>${esc(E.t('dc.cp.rkCoolL'))}</dt><dd>${esc(iso(E, t(E, 'dc.cp.rkCool', { k: num(ck, 1), c: num(Math.round(r.coolKw)), p: num(ck / r.coolKw * 100, 1) })))}</dd></dl>
               <p class="dcCpCap">${esc(t(E, 'dc.cp.rkCoolB', { f: num(fan, 2) }))}</p>`}
           <p>${esc(E.t('dc.cp.rkInlet'))} <b>${esc(iso(E, num(x.inletC, 1) + ' ' + deg))}</b>${x.stale ? ' · ' + esc(E.t('dc.cp.stale')) : ''}</p>
-          ${U.subOn('thermal') ? `<p><button type="button" class="btnG btnSm" data-act="dcCpOpenRack" data-hall="${esc(r.id)}" data-row="${esc(x.row)}">${esc(E.t('dc.cp.open'))}</button></p>` : ''}`;
+          ${U.subOn('thermal') ? `<p><button type="button" class="btnG btnSm" data-act="dcCpOpenRack" data-hall="${esc(r.id)}" data-row="${esc(x.row)}" data-v="${esc(rk)}">${esc(E.t('dc.cp.open'))}</button></p>` : ''}`;
       }
     }
     const r = hid && rows.find(q => q.id === hid);

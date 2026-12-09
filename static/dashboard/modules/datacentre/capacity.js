@@ -406,8 +406,10 @@
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     /* a hall's name opens the Thermal page at that hall */
-    dcCpHall: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.state.dcThFrom = 'capacity'; E.go('dc-thermal', 'datacentre', 'thermal'); },
-    dcCpOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.state.dcThFrom = 'capacity'; E.state.dcCpMax = false; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcCpHall: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.state.dcRack = null; E.state.dcThFrom = 'capacity'; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcCpOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.state.dcThFrom = 'capacity'; E.state.dcCpMax = false;
+      /* the rack's own card opens on the right, as the demo does */
+      E.state.dcRack = el.dataset.v || null; E.go('dc-thermal', 'datacentre', 'thermal'); },
     /* a hall pressed on the plan is chosen and its bars marked; a second press lets it go. A rack pressed on the large plan shows its card */
     dcCpPlanHall: el => { const E = window.EKO, v = el.dataset.v; E.set({ dcCpSelHall: E.state.dcCpSelHall === v ? null : v, dcCpRack: null }); },
     dcCpRack: el => window.EKO.set({ dcCpRack: window.EKO.state.dcCpRack === el.dataset.v ? null : el.dataset.v }),

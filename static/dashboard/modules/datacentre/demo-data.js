@@ -288,24 +288,60 @@ window.EKO_DC_DEMO = (function(){
   const FITTED = { 'RK-DC-H2-E15': [[35, 2, 'server']] };
   const ROSE = ['RK-DC-H2-E14', 'RK-DC-H2-E15', 'RK-DC-H2-E16', 'RK-DC-H2-E18', 'RK-DC-H2-E19'];
   const STALE = ['RK-DC-H2-B12'];
+  /* the largest 15 min rise in the last hour, K: the five that rose over 5 K, the other racks on an alarm, and the warm hall's row E and D */
+  const RISE = { 'RK-DC-H2-E14': 5.3, 'RK-DC-H2-E15': 5.1, 'RK-DC-H2-E16': 5.2, 'RK-DC-H2-E18': 5.6, 'RK-DC-H2-E19': 5.4 };
+  const riseOf = (id, hall) => RISE[id] != null ? RISE[id] : SET[id] != null ? 3.1 : hall === 'H2E' ? 2.0 : 0;
+  /* minutes since the sensor last reported, for the rack whose reading is stale */
+  const STALE_MIN = { 'RK-DC-H2-B12': 24 };
   /* rack power (strip A plus strip B, kW): a fixed spread that adds up to the hall's IT load */
   const share = (i, r) => 0.7 + ((i * 29 + r * 7) % 25) / 25 * 0.6;
+  /* a rack that has a rear outlet reading draws about 0.92 kW a kelvin of its inlet to outlet rise; the rest of the hall's IT load is
+     shared over the other racks by the fixed spread */
+  const inletOf = (h, row, i, r) => { const id = h.prefix + row + String(i + 1).padStart(2, '0'); return SET[id] != null ? SET[id] : +(h.lowC + ((i * 37 + r * 11) % 20) / 20 * h.spanC).toFixed(1); };
+  const heatKw = (h, row, i, r) => { const id = h.prefix + row + String(i + 1).padStart(2, '0'); return READ[id] && !STRIPS[id] ? +((READ[id][2] - inletOf(h, row, i, r)) * 0.92).toFixed(1) : null; };
   const thermal = {
     supplyLimitC: 21.0, chillers: { running: 4, total: 6 },
     halls: thermalHalls.map(h => {
       const itKw = halls.find(x => x.id === h.hall).itKw;
-      const total = h.rows.reduce((sum, row, r) => sum + Array.from({ length: RACKS_PER_ROW }, (_, i) => share(i, r)).reduce((a, b) => a + b, 0), 0);
+      let fixed = 0, spread = 0;
+      h.rows.forEach((row, r) => Array.from({ length: RACKS_PER_ROW }, (_, i) => { const f = heatKw(h, row, i, r); if(f != null) fixed += f; else spread += share(i, r); }));
       return { hall: h.hall, supplyC: h.supplyC, noteEn: h.noteEn, noteAr: h.noteAr,
         rows: h.rows.map((row, r) => ({ id: row, racks: Array.from({ length: RACKS_PER_ROW }, (_, i) => {
           const id = h.prefix + row + String(i + 1).padStart(2, '0');
-          const inletC = SET[id] != null ? SET[id] : +(h.lowC + ((i * 37 + r * 11) % 20) / 20 * h.spanC).toFixed(1);
-          const kw = +(itKw * share(i, r) / total).toFixed(1);
+          const inletC = inletOf(h, row, i, r);
+          const f = heatKw(h, row, i, r);
+          const kw = f != null ? f : +((itKw - fixed) * share(i, r) / spread).toFixed(1);
           const read = READ[id] && { midC: READ[id][0], botC: READ[id][1], outC: READ[id][2] };
           const strips = STRIPS[id] && { strips: STRIPS[id], kw: +(STRIPS[id][0] + STRIPS[id][1]).toFixed(1) };
-          return Object.assign({ id, inletC, kw }, read, strips, ROSE.includes(id) ? { rose: true } : null, STALE.includes(id) ? { stale: true } : null);
+          /* the rear outlet: read on the racks that carry an alarm, the inlet plus the rack's heat on the others (about 1 K a kW) */
+          const outC = read ? read.outC : +(inletC + kw).toFixed(1);
+          return Object.assign({ id, inletC, kw, outC, riseK: riseOf(id, h.hall) }, read, strips, ROSE.includes(id) ? { rose: true } : null,
+            STALE.includes(id) ? { stale: true, staleMin: STALE_MIN[id] } : null);
         }) })) };
     })
   };
+
+  /* the airflow model of Data Hall 2 East: a stored run of what the readings give (the base run) and a stored run with row E at 8 kW
+     a rack. The figures are a sample made here from the measured inlets: the model reads warm over the middle of each row, as a
+     coarse model with assumed units does. modelled top and bottom inlet, °C. A run does not change when the dashboard is opened. */
+  const cfd = (function(){
+    const hall = thermal.halls.find(h => h.hall === 'H2E'), AMP = { D: 8.5, E: 11.5, F: 9.5 }, racks = {}, scn = {};
+    hall.rows.forEach(row => {
+      const bump = row.racks.map((k, i) => Math.pow(Math.sin(Math.PI * (i + 0.5) / row.racks.length), 1.3));
+      row.racks.forEach((k, i) => {
+        const wobble = ((i * 53 + row.id.charCodeAt(0) * 7) % 11 - 5) / 10;
+        const top = +(k.inletC + 2.2 + AMP[row.id] * bump[i] + wobble * 0.8).toFixed(1);
+        racks[k.id] = { top, bot: +(top - 3.3 - 4 * bump[i]).toFixed(1) };
+      });
+      if(row.id !== 'E') return;
+      /* row E at 8 kW a rack: the hottest rack falls 1.9 K and the row 1.5 K on the mean, the most where the model reads warmest */
+      const tops = row.racks.map(k => racks[k.id].top), hot = tops.indexOf(Math.max(...tops)), m = bump.reduce((a, v) => a + v, 0) / bump.length;
+      const b = 0.4 / (bump[hot] - m), a = 1.5 - b * m;
+      row.racks.forEach((k, i) => { scn[k.id] = +(racks[k.id].top - (a + b * bump[i])).toFixed(1); });
+    });
+    return { model: 'v1', units: 4, withinK: 3, calibratedShare: 0.8, hall: 'H2E', racks, scn,
+      runs: { base: { run: '8 min 47 s', closure: 99.8 }, row: { run: '9 min 23 s', closure: 99.0, kw: 8.0, row: 'E' } } };
+  })();
 
   /* power quality: the events the EPMS power quality meters of eight feeds logged in the last 24 h, and their ten minute
      voltage and current THD. agoS: seconds before the present ten minutes. type: sag, swell, int (interruption), tra (transient).
@@ -402,7 +438,7 @@ window.EKO_DC_DEMO = (function(){
     halls,
     capacity,
     power,
-    thermal,
+    thermal, cfd,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */

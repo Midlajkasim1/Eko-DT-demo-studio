@@ -282,8 +282,8 @@ test('Demo: Thermal lists the halls, the hot row and the racks of a row, and agr
   assert.equal((row.match(/class="dcRack"/g) || []).length, 30)
   assert.equal((row.match(/class="dcRack" data-band="(high|crit)"/g) || []).length, 15)
   assert.equal((row.match(/data-rose="1"/g) || []).length, 5)
-  for (const [, id] of row.matchAll(/data-act="openAsset" data-asset="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
-  assert.match(thermal({ dcHall: 'H2W', dcRow: 'B' }), /data-band="stale"[^>]*data-asset="RK-DC-H2-B12"/)
+  for (const [, id] of row.matchAll(/data-act="dcRack" data-v="([^"]+)"/g)) assert.ok(data.assets.some(a => a.id === id), id)
+  assert.match(thermal({ dcHall: 'H2W', dcRow: 'B' }), /data-band="stale"[^>]*data-v="RK-DC-H2-B12"/)
 })
 
 const textOf = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
@@ -520,11 +520,11 @@ test('Demo: investigation steps 3 and 4 give the path, the rack evidence and the
 
   const four = triageAt({ dcInv: rack.id, dcInvStep: 4 }).panel
   const text = plain(four)
-  assert.match(text, /Inlet, top · middle · bottom 31\.1 · 27\.8 · 23\.6 °C Outlet \(rear\) 44\.5 °C Strips A 4\.3 kW · B 4\.3 kW/)
+  assert.match(text, /Inlet, top · middle · bottom 31\.1 · 27\.8 · 23\.6 °C Outlet \(rear\) 44\.5 °C Strips A 6\.2 kW · B 6\.2 kW/)
   assert.match(text, /Feed A: PDU-H2E-A online Feed B: PDU-H2E-B online/)
   assert.match(text, /Top inlet 31\.1 °C, above the recommended 27 °C; middle 27\.8 °C; bottom 23\.6 °C; outlet 44\.5 °C\./)
   assert.match(text, /by the warm sensor: U33 to U36 server, U37 to U39 blanking panel, U40 cable manager, U41 switch, U42 patch panel\./)
-  assert.match(text, /Load 8\.5 kW: feed A 4\.3 kW, feed B 4\.3 kW\. Warmest 1 of \d+ racks in row E\./)
+  assert.match(text, /Load 12\.3 kW: feed A 6\.2 kW, feed B 6\.2 kW\. Warmest 1 of \d+ racks in row E\./)
   assert.match(text, /Site procedure for this alarm [\s\S]*Check the rack's blanking panels/)
   assert.match(text, /WO-4131 Corrective repair Closed repair 33 h 59 min PM-4024 Planned maintenance Closed PM-4023/)
   assert.match(text, /Mean work order duration \(raised to closed\) for this asset, last 90 days: 33 h 59 min \(1 order\)/)
@@ -582,7 +582,7 @@ test('Demo: the work order request waits for the acknowledgement, and the demo c
   assert.equal(window.EKO.state.dcInvStep, 5)
   let text = plain(panel())
   assert.match(text, /EKO sends a request to CAFM and writes nothing to the plant\./)
-  assert.match(text, /Asset RK-DC-H2-E15 Row E, Data Hall 2 East Alarm Rack inlet above the recommended envelope, since [\d:]+ Priority P2 · High Readings at [\d:]+ Top 31\.1 °C, middle 27\.8 °C, bottom 23\.6 °C, outlet 44\.5 °C; strips A 4\.3 kW, B 4\.3 kW/)
+  assert.match(text, /Asset RK-DC-H2-E15 Row E, Data Hall 2 East Alarm Rack inlet above the recommended envelope, since [\d:]+ Priority P2 · High Readings at [\d:]+ Top 31\.1 °C, middle 27\.8 °C, bottom 23\.6 °C, outlet 44\.5 °C; strips A 6\.2 kW, B 6\.2 kW/)
   assert.match(text, /CFD scenario None opened Note for the technician \(optional\)/)
   assert.match(panel(), /data-act="dcInvWo" aria-pressed="false">Submit request/)
 
@@ -961,7 +961,7 @@ test('Demo: the Schematic panel says what the chosen item is, what it depends on
   window.EKO.data = data
   window.EKO_PLUGIN_ACTS.dcScRack({ dataset: { v: rack } })
   assert.deepEqual(went, [['dc-thermal', 'datacentre', 'thermal']])
-  assert.deepEqual([window.EKO.state.dcHall, window.EKO.state.dcRow, window.EKO.state.assetSel], ['H2E', 'E', rack])
+  assert.deepEqual([window.EKO.state.dcHall, window.EKO.state.dcRow, window.EKO.state.dcRack], ['H2E', 'E', rack])
   assert.ok(data.assets.some(a => a.id === rack))
 })
 
@@ -1298,7 +1298,7 @@ test('Demo: Capacity draws the plan, the peak chart and the large plan with its 
   const hall = textOf(/<aside class="dcCpMaxC"[\s\S]*?<\/aside>/.exec(capAt({ dcCpMax: true, dcCpSelHall: 'H2E' }))[0])
   assert.match(hall, /^Data Hall 2 East Power 748 \/ 1,000 kW Cooling 778 \/ 1,050 kW Space 85 of 90 positions in use Its bars are marked/)
   const rack = textOf(/<aside class="dcCpMaxC"[\s\S]*?<\/aside>/.exec(capAt({ dcCpMax: true, dcCpRack: 'RK-DC-H2-E15' }))[0])
-  assert.match(rack, /^RK-DC-H2-E15 Data Hall 2 East, row E Position in use Power 9\.0 kW, strip rated 22\.2 kW Cooling share 9\.4 kW of the hall's 778 kW cooling load \(1\.2%\) Basis: .* 1\.04 Inlet 31\.1 °C Open in Thermal$/)
+  assert.match(rack, /^RK-DC-H2-E15 Data Hall 2 East, row E Position in use Power 13\.0 kW, strip rated 22\.2 kW Cooling share 13\.5 kW of the hall's 778 kW cooling load \(1\.7%\) Basis: .* 1\.04 Inlet 31\.1 °C Open in Thermal$/)
   const free = /class="dcCpRk" data-b="\w+" data-free="1" data-lit="1"/
   const spot = big.match(/class="dcCpRk" data-b="\w+" data-free="1" x="([\d.]+)" y="([\d.]+)"/)
   assert.ok(spot)
@@ -1364,9 +1364,10 @@ test('Demo: opening Thermal from Capacity offers a way back, and leaving Thermal
   const { window, data, thermal } = overview('demo')
   window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
   assert.doesNotMatch(thermal({}), /dcThBack/)
-  window.EKO_PLUGIN_ACTS.dcCpOpenRack({ dataset: { hall: 'H1E', row: 'R03' } })
+  window.EKO_PLUGIN_ACTS.dcCpOpenRack({ dataset: { hall: 'H1E', row: 'R03', v: 'RK-DC-H1-E03' } })
   assert.deepEqual([window.EKO.state.dcHall, window.EKO.state.dcRow, window.EKO.state.dcThFrom], ['H1E', 'R03', 'capacity'])
   assert.deepEqual(window.EKO.went, ['dc-thermal', 'datacentre', 'thermal'])
+  assert.equal(window.EKO.state.dcRack, 'RK-DC-H1-E03', "the rack's own card opens")
   assert.match(textOf(thermal({ dcThFrom: 'capacity' })), /‹? ?Back to Capacity/)
   assert.match(thermal({ dcThFrom: 'capacity' }), /data-act="dcThBack"/)
   window.EKO_PLUGIN_ACTS.dcThBack({ dataset: {} })
@@ -1379,4 +1380,115 @@ test('Demo: What if in Arabic has every word and no raw keys', () => {
   const html = capAt({ dcCpTab: 'wi' })
   assert.doesNotMatch(html, /dc\.cp\.|dc\.th\.|undefined|NaN|\[object/)
   assert.match(html, /dcCpWi/)
+})
+
+test('Demo: Thermal has the room select, the path, the folding legend and hall cards with the room to add', () => {
+  const { thermal } = overview('demo')
+  const site = textOf(thermal({}))
+  assert.match(site, /Room \/ POD All rooms Data Hall 1 West Data Hall 1 East Data Hall 2 West Data Hall 2 East/)
+  assert.match(site, /Rack temperature 18 to 27 °C above 27 °C above 32 °C below 18 °C Hall alarm state Hall outline: hall alarm state normal medium alarm high alarm critical alarm A feed only hall on one feed \(configuration, not an alarm\) · the hall dots use the same colours Marks selected: white outline stale dot: rose more than 5 K in 15 min \(the site's rule, assumed\) Colours: measured/)
+  // the cards of the site view carry the lines the Overview keeps behind its info
+  assert.match(site, /Data Hall 1 West 515 \/ 1,000 kW Hottest rack inlet 22\.6 °C, band 18 to 27 Feeds A and B available 1 alarm Room to add 485 kW of power, 514 kW of cooling/)
+  assert.match(site, /A feed only 536 \/ 1,000 kW Hottest rack inlet 22\.8 °C, band 18 to 27 Feed A only Room to add 464 kW of power, 493 kW of cooling/)
+  assert.match(site, /Data Hall 2 East 748 \/ 1,000 kW Hottest rack inlet 31\.1 °C, band 18 to 27 15 racks above the envelope Feeds A and B available 16 alarms Room to add 252 kW of power; cooling 0 available while in thermal alarm, a rule, not a measured figure \(778 of 1,050 kW installed\)/)
+  // a group folds: its body goes and the others stay
+  const folded = textOf(thermal({ dcLegOff: { hall: true } }))
+  assert.doesNotMatch(folded, /Hall outline/)
+  assert.match(folded, /Rack temperature 18 to 27 °C/)
+  assert.match(thermal({ dcLegOff: { hall: true } }), /data-act="dcLegG" data-v="hall" aria-expanded="false"/)
+  // the select, the path
+  const hall = thermal({ dcHall: 'H2E' })
+  assert.match(hall, /<option value="H2E" selected>/)
+  assert.match(textOf(hall), /D E F Choose a row Site › Data Hall 2 East .* Cooling units No unit record for this hall; one supply air point\./)
+  const row = thermal({ dcHall: 'H2E', dcRow: 'E' })
+  assert.match(textOf(row), /Rack data from the site DCIM, synced \d\d:\d\d \(simulated here\) 01 24\.2/)
+  assert.doesNotMatch(textOf(row), /Hot spots by row/)
+  assert.match(row, /data-act="dcRow" data-v="E" data-sev="high" aria-pressed="true"/)
+})
+
+test('Demo: a rack opens in its own card with its figures, its alarm and the ways on', () => {
+  const { thermal, window, data } = overview('demo')
+  const card = state => textOf(thermal(state).split('<div class="alcard dcCard dcRk">')[1] || '')
+  const e15 = card({ dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15' })
+  assert.match(e15, /^Back to Row E RK-DC-H2-E15 Data Hall 2 East, Row E Open rack High Not acknowledged in EKO 31\.1 °C, limit 27 °C Inlet 31\.1 °C Outlet 44\.5 °C Delta T 13\.4 K Power draw 12\.3 kW Largest 15 min rise, last hour \+5\.1 K Rack data from the site DCIM, synced \d\d:\d\d \(simulated here\) Show in model Details Trace feeds/)
+  assert.match(thermal({ dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15' }), /<span class="dcCrumb dcPathR"|class="dcCrumb dcPathR">› <bdi dir="ltr">RK-DC-H2-E15/)
+  assert.match(card({ dcHall: 'H1W', dcRow: 'B', dcRack: 'RK-DC-H1-B10' }), /Medium Not acknowledged in EKO 78%, limit 60% Inlet 20\.4 °C Outlet 28\.4 °C Delta T 8\.0 K Power draw 7\.4 kW Largest 15 min rise, last hour \+0\.0 K/)
+  // the stale rack shows its age and no figure it cannot read
+  assert.match(card({ dcHall: 'H2W', dcRow: 'B', dcRack: 'RK-DC-H2-B12' }), /Inlet \d\d\.\d °C, 24 min ago Outlet - Delta T - Power draw - Largest 15 min rise, last hour - Rack data/)
+  // a normal rack has no alarm line
+  assert.doesNotMatch(card({ dcHall: 'H2E', dcRow: 'D', dcRack: 'RK-DC-H2-D22' }), /Not acknowledged in EKO/)
+  // the acts: a tile opens the rack, Back goes to its row, the legend group folds, Trace feeds goes to the Power chain and back
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = window.EKO.state
+  A.dcRack({ dataset: { v: 'RK-DC-H2-E15' } })
+  assert.deepEqual([S.dcHall, S.dcRow, S.dcRack], ['H2E', 'E', 'RK-DC-H2-E15'])
+  A.dcRkBack({ dataset: {} })
+  assert.equal(S.dcRack, null); assert.equal(S.dcRow, 'E')
+  A.dcLegG({ dataset: { v: 'marks' } }); assert.equal(S.dcLegOff.marks, true)
+  A.dcLegG({ dataset: { v: 'marks' } }); assert.equal(S.dcLegOff.marks, false)
+  A.dcRkTrace({ dataset: { v: 'RK-DC-H2-E15' } })
+  assert.deepEqual([S.dcTrace, S.dcTrHall, S.dcTrRow, S.dcPcFrom, ...window.EKO.went], ['RK-DC-H2-E15', 'H2E', 'E', 'thermal', 'dc-power', 'datacentre', 'power'])
+  assert.match(textOf(window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-power'].widgets[0].type]({ data, lang: 'en', state: S, t: k => window.EKO_I18N.en[k] ?? k, nowMs: () => Date.now(), navName: () => 'Power chain' })), /Back to Thermal/)
+  A.dcPcBack({ dataset: {} })
+  assert.deepEqual([S.dcPcFrom, ...window.EKO.went], [null, 'dc-thermal', 'datacentre', 'thermal'])
+  assert.equal(S.dcRack, 'RK-DC-H2-E15', 'the rack is still open when Thermal comes back')
+  // choosing a hall or a row forgets the rack
+  A.dcHall({ dataset: { v: 'H1W' } }); assert.equal(S.dcRack, null)
+})
+
+test('Demo: Thermal in Arabic has every word and no raw keys', () => {
+  const { thermal, window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  for (const st of [{}, { dcHall: 'H2E' }, { dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15' }, { dcHall: 'H2W', dcRow: 'B', dcRack: 'RK-DC-H2-B12' }])
+    assert.doesNotMatch(thermal(st), /dc\.thr\.|dc\.th\.|undefined|NaN|\[object/)
+})
+
+test('Demo: the CFD panel shows the scenarios, the pictures, the row table and the racks the model and the sensors disagree on', () => {
+  const { thermal, window, data } = overview('demo')
+  const open = { dcHall: 'H2E', dcRow: 'E', dcCfd: true }
+  const panel = state => { const h = thermal(state); return textOf(h.slice(h.indexOf('CFD (open source'))) }
+  assert.doesNotMatch(thermal({ dcHall: 'H2E' }), /CFD \(open source/)
+  const E0 = state => ({ data, lang: 'en', state, nowMs: () => Date.now(), t: k => window.EKO_I18N.en[k] ?? k })
+  assert.match(window.EKO_DC_TH.cfdButton(E0({})), /data-act="dcCfdOpen">CFD model</, 'the button is on while the panel is shut')
+  assert.equal(window.EKO_DC_TH.cfdButton(E0(open)), '', 'and gone while it is open')
+  const p = panel(open)
+  assert.match(p, /^CFD \(open source solver on this machine\) .*Back to Thermal Colour the racks by Sensors \(measured\) CFD model \(modelled\) A computer simulation of air flow in Data Hall 2 East, run on this machine; it is compared with the sensors and used to test what if cases\. Scenarios, Data Hall 2 East Model v1 Coarse model for comparing scenarios; not calibrated against this room\. model v1 \(4 units assumed at the hall ends\)/)
+  assert.match(p, /Base run, the readings at \d\d:\d\d modelled · Inputs: readings at \d\d:\d\d; run 8 min 47 s; energy closure 99\.8 % Row E: the base the scenario compares with Row E at 8\.0 kW a rack modelled · Inputs: readings at \d\d:\d\d; run 9 min 23 s; energy closure 99\.0 % Row E: worst inlet -1\.9 K, mean -1\.5 K against the base run; not calibrated: for comparison Runs are off in this demo; the stored results are shown\./)
+  assert.match(p, /Pictures of the air .*Plane at 1\.8 m .*Warm air envelope/)
+  assert.match(p, /Row E, Data Hall 2 East: measured and modelled inlet, °C Row D Row E Row F Rack Measured top Modelled top Modelled bottom Difference, K E01 24\.2 \d\d\.\d \d\d\.\d \+\d+\.\d/)
+  assert.match(p, /Measured against modelled 81 racks over 3 K · as measured at \d\d:\d\d/)
+  // with a rack open the way back says so
+  assert.match(panel({ ...open, dcRack: 'RK-DC-H2-E15' }), /Back to rack/)
+  // the rack tiles of the hall carry the modelled figure and the difference, and the note says which run
+  const row = thermal(open)
+  assert.match(textOf(row), /Lower figure: modelled top inlet, Base run, the readings at \d\d:\d\d, model v1/)
+  assert.equal((row.match(/class="dcCfdM"/g) || []).length, 30, 'every rack with a reading')
+  assert.doesNotMatch(thermal({ dcHall: 'H2E', dcRow: 'E' }), /dcCfdM/)
+  // the scenario changes row E only: the base figure of rack 15 against the scenario's
+  const base = /E15 31\.0|E15 \d\d\.\d (\d\d\.\d)/.exec(panel(open))
+  const scn = /E15 \d\d\.\d (\d\d\.\d)/.exec(panel({ ...open, dcCfdScn: 'row' }))
+  assert.ok(base && scn && +base[1] > +scn[1], 'row E at 8 kW is cooler than the base run')
+  assert.equal(/Row D.*?D15 \d\d\.\d (\d\d\.\d)/.exec(panel({ ...open, dcCfdRow: 'D' }))[1], /Row D.*?D15 \d\d\.\d (\d\d\.\d)/.exec(panel({ ...open, dcCfdRow: 'D', dcCfdScn: 'row' }))[1], 'the other rows keep the base run')
+  // the list opens and is sorted by the size of the difference
+  const list = panel({ ...open, dcCfdVs: true })
+  assert.match(list, /RK-DC-H2-\w\d\d \+\d+\.\d K/)
+  const ds = [...list.matchAll(/RK-DC-H2-\w\d\d \+?(-?\d+\.\d) K/g)].map(m => Math.abs(+m[1]))
+  assert.ok(ds.length === 81 && ds.every((v, i) => !i || ds[i - 1] >= v), 'sorted, all 81')
+  // the acts
+  window.EKO = { state: {}, data, go: () => {}, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = window.EKO.state
+  A.dcHall({ dataset: { v: 'H1W' } }); A.dcCfdOpen({ dataset: {} })
+  assert.deepEqual([S.dcCfd, S.dcHall, S.dcRack], [true, 'H2E', null], 'the panel is the airflow model hall\'s')
+  A.dcCfdScn({ dataset: { v: 'row' } }); assert.equal(S.dcCfdScn, 'row')
+  A.dcCfdRack({ dataset: { v: 'RK-DC-H2-F07' } })
+  assert.deepEqual([S.dcCfd, S.dcHall, S.dcRow, S.dcRack], [false, 'H2E', 'F', 'RK-DC-H2-F07'])
+  A.dcCfdOpen({ dataset: {} }); A.dcCfdClose({ dataset: {} }); assert.equal(S.dcCfd, false)
+  A.dcCfdOpen({ dataset: {} }); A.dcRack({ dataset: { v: 'RK-DC-H2-E15' } }); assert.equal(S.dcCfd, false, 'a rack tile leaves the panel')
+})
+
+test('Demo: the CFD panel in Arabic has every word and no raw keys', () => {
+  const { thermal, window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  for (const st of [{ dcHall: 'H2E', dcRow: 'E', dcCfd: true }, { dcHall: 'H2E', dcRow: 'D', dcCfd: true, dcCfdScn: 'row', dcCfdVs: true, dcCfdPic: 'plane', dcRack: 'RK-DC-H2-E15' }])
+    assert.doesNotMatch(thermal(st), /dc\.cfd\.|dc\.thr\.|undefined|NaN|\[object/)
 })

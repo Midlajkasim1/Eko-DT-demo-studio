@@ -1992,8 +1992,8 @@
 
   /* the module's own clicks; app.js adds them to its actions without replacing any of its own */
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
-    dcHall: el => window.EKO.set({ dcHall: el.dataset.v || null, dcRow: null }),
-    dcRow: el => window.EKO.set({ dcHall: el.dataset.hall || window.EKO.state.dcHall, dcRow: el.dataset.v || null }),
+    dcHall: el => { const v = el.dataset.v !== undefined ? el.dataset.v : el.value; window.EKO.set({ dcHall: v || null, dcRow: null, dcRack: null, dcCfd: false }); },
+    dcRow: el => window.EKO.set({ dcHall: el.dataset.hall || window.EKO.state.dcHall, dcRow: el.dataset.v || null, dcRack: null }),
     /* Power chain: its tab, the rack trace (a select's change) and the drawing's zoom */
     dcPcTab: el => window.EKO.set({ dcPcTab: el.dataset.v }),
     /* Generators: its tabs, one set's menu and the fold under the outage */
@@ -2005,7 +2005,7 @@
     dcTrRack: el => window.EKO.set({ dcTrace: el.value || null }),
     dcTrClear: () => window.EKO.set({ dcTrace: null, dcTrHall: null, dcTrRow: null }),
     dcThBack: () => { const E = window.EKO, from = E.state.dcThFrom; if(!from) return; E.state.dcThFrom = null; E.go('dc-' + from, 'datacentre', from); },
-    dcOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.state.dcRack = null; E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcZoom: el => { const z = window.EKO.state.dcZoom || 1, v = el.dataset.v;
       window.EKO.set({ dcZoom: v === 'in' ? Math.min(3, z * 1.25) : v === 'out' ? Math.max(0.5, z / 1.25) : 1 }); },
     /* the drawing's side card: a node's or a hall's, one at a time */
@@ -2016,7 +2016,7 @@
     dcShow: el => { const E = window.EKO, id = el.dataset.asset;
       E.go(E.overviewId(), 'overview', null);
       setTimeout(() => { if(window.EKO !== E) return; E.set({ assetSel: id, paint: id }); E.engine.flyTo(id); }, 700); },
-    dcHcThermal: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcHcThermal: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.state.dcRack = null; E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcHcTrace: el => window.EKO.set({ dcTrHall: el.dataset.v, dcTrRow: null, dcTrace: null, dcHc: null }),
     dcEvLadder: () => window.EKO.set({ dcEvShut: !window.EKO.state.dcEvShut }),
     dcEvShowed: () => window.EKO.set({ dcEvShowed: !window.EKO.state.dcEvShowed }),
@@ -2283,7 +2283,7 @@
   }
 
   /* ------------------------------------------------------------- data halls */
-  function hallCard(E, hall){
+  function hallCard(E, hall, full){
     const dc = E.data.dataCentre;
     const alarms = active(E).filter(a => hallOf(E, a.asset) === hall.id);
     const top = worst(alarms);
@@ -2300,10 +2300,12 @@
     const share = Math.max(0, Math.min(100, hall.itKw / (hall.capKw || 1) * 100));
     return `<div class="dcHall" data-hall="${esc(hall.id)}">
       <div class="dcHallN"><span class="dcDot" data-tone="${top ? top.sev : 'ok'}" aria-hidden="true"></span><span>${esc(word(E, hall))}</span>
-        ${single && !hall.planned ? `<span class="dcFeed">${esc(t(E, 'dc.h.one', { feed: hall.feeds }))}</span>` : ''}${info(E, lines, 'dc-hall-' + hall.id)}</div>
+        ${full && single ? `<span class="dcFeed">${esc(t(E, 'dc.thr.feedChip', { f: hall.feeds }))}</span>` : single && !hall.planned ? `<span class="dcFeed">${esc(t(E, 'dc.h.one', { feed: hall.feeds }))}</span>` : ''}${full ? '' : info(E, lines, 'dc-hall-' + hall.id)}</div>
       <div class="dcHallV"><b>${esc(num(hall.itKw))}</b> / ${esc(num(hall.capKw))} ${esc(E.t('dc.u.kW'))}</div>
       <div class="dcBar" aria-hidden="true"><i style="inline-size:${share.toFixed(1)}%"></i></div>
-      <div class="dcHallL"${hall.inletC > dc.band.recommendedC[1] ? ' data-hot="1"' : ''}>${esc(line)}</div></div>`;
+      ${full ? lines.map((l, i) => i === lines.length - 1 && window.EKO_DC_TH ? window.EKO_DC_TH.roomLine(E, hall.id, l) : l).filter(Boolean)
+          .map((l, i) => `<p class="dcHallX"${i === 1 && hall.racksAbove ? ' data-hot="1"' : ''}>${esc(l)}</p>`).join('')
+        : `<div class="dcHallL"${hall.inletC > dc.band.recommendedC[1] ? ' data-hot="1"' : ''}>${esc(line)}</div>`}</div>`;
   }
 
   function halls(E){
@@ -2549,28 +2551,58 @@
     }));
     return out.sort((a, b) => b.top.inletC - a.top.inletC).slice(0, 5);
   }
+  /* the legend: three groups that fold, kept while the dashboard is open */
   function legend(E){
+    const off = E.state.dcLegOff || {};
     const sw = k => `<span class="dcSw" data-band="${k}"><i></i>${esc(E.t('dc.th.band.' + k))}</span>`;
-    return `<section class="dcLeg"><div class="dcH"><span>${esc(E.t('dc.th.legend'))}</span>${info(E, [E.t('dc.th.legendI')], 'dc-th-leg')}</div>
-      <div class="dcSws">${['ok', 'high', 'crit', 'low'].map(sw).join('')}<span class="dcSw" data-band="stale"><i></i>${esc(E.t('dc.th.stale'))}</span><span class="dcSw dcRoseSw"><i></i>${esc(E.t('dc.th.rose'))}</span></div></section>`;
+    const ol = (k, key) => `<span class="dcSw dcOl" data-tone="${k}"><i></i>${esc(E.t(key))}</span>`;
+    const group = (id, title, body) => `<section class="dcLegG" data-open="${off[id] ? 0 : 1}"><button type="button" class="dcLegH" data-act="dcLegG" data-v="${id}" aria-expanded="${!off[id]}">
+        <span>${esc(title)}</span><i aria-hidden="true"></i></button>${off[id] ? '' : `<div class="dcLegB">${body}</div>`}</section>`;
+    return `<div class="dcLeg">
+      ${group('rack', E.t('dc.th.legend'), `<div class="dcSws">${['ok', 'high', 'crit', 'low'].map(sw).join('')}${info(E, [E.t('dc.th.legendI')], 'dc-th-leg')}</div>`)}
+      ${group('hall', E.t('dc.thr.lgHall'), `<div class="dcSws"><span>${esc(E.t('dc.thr.outline'))}</span>${ol('ok', 'dc.thr.normal')}${ol('medium', 'dc.thr.medium')}${ol('high', 'dc.thr.high')}${ol('critical', 'dc.thr.critical')}</div>
+        <p class="dcLegN"><span class="dcFeed">${esc(t(E, 'dc.thr.feedChip', { f: 'A' }))}</span> ${esc(E.t('dc.thr.oneFeed'))}</p><p class="dcLegN">· ${esc(E.t('dc.thr.dots'))}</p>`)}
+      ${group('marks', E.t('dc.thr.lgMarks'), `<div class="dcSws"><span class="dcSw dcSelSw"><i></i>${esc(E.t('dc.thr.selected'))}</span><span class="dcSw" data-band="stale"><i></i>${esc(E.t('dc.th.stale'))}</span></div>
+        <p class="dcLegN"><span class="dcSw dcRoseSw"><i></i></span> ${esc(E.t('dc.thr.rose'))}</p>`)}
+      <p class="dcLegN dcLegC">${esc(E.t('dc.thr.measured'))}</p></div>`;
   }
+  /* the rack on screen: the one its card is open on */
+  const cardRack = E => {
+    const dc = E.data.dataCentre, id = E.state.dcRack;
+    if(!id || !dc || !dc.thermal) return null;
+    for(const h of dc.thermal.halls) for(const r of h.rows){ const k = r.racks.find(x => x.id === id); if(k) return { rack: k, row: r, hall: h }; }
+    return null;
+  };
   function thermalChooser(E){
     const dc = E.data.dataCentre, sel = E.state.dcHall && dc.halls.find(h => h.id === E.state.dcHall);
-    if(!sel) return `<div class="dcHallList">${dc.halls.map(h => {
+    const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+    const room = `<div class="dcRoom"><label for="dcRoomSel">${esc(E.t('dc.thr.room'))}</label><select id="dcRoomSel" class="dcSel" data-chg="dcHall">${opt('', E.t('dc.thr.allRooms'), !sel)}${dc.halls.map(h => opt(h.id, word(E, h), sel && sel.id === h.id)).join('')}</select>${info(E, [E.t('dc.thr.roomI')], 'dc-th-room')}</div>`;
+    if(!sel) return room + `<div class="dcHallList">${dc.halls.map(h => {
       const th = thermalOf(E, h.id), racks = th ? racksOf(th) : [];
       const over = racks.filter(k => !k.stale && k.inletC > dc.band.recommendedC[1]).length;
       const top = Math.max(...racks.filter(k => !k.stale).map(k => k.inletC));
       return `<button type="button" class="dcHallRow" data-act="dcHall" data-v="${esc(h.id)}" data-sev="${hallTone(E, h.id)}">
         <span class="dcHallRowN">${esc(word(E, h))}</span><b>${esc(num(top, 1) + ' ' + unitWord(E, '°C'))}</b>
         <span class="dcHallRowS">${esc(over ? t(E, 'dc.h.over', { n: over }) : E.t('dc.th.within'))}</span></button>`;
-    }).join('')}</div>`;
-    const th = thermalOf(E, sel.id), row = th && th.rows.find(r => r.id === E.state.dcRow);
-    const crumbs = `<p class="dcCrumb"><button type="button" class="dcBack" data-act="dcHall" data-v="">${esc(E.t('dc.th.site'))}</button> › <b>${esc(word(E, sel))}</b></p>`;
-    const chips = th ? `<div class="dcChips">${th.rows.map(r => `<button type="button" class="dcChip" data-act="dcRow" data-v="${esc(r.id)}" aria-pressed="${!!row && row.id === r.id}">${esc(r.id)}</button>`).join('')}</div>` : '';
-    const racks = row ? `<div class="dcRackGrid" role="list" aria-label="${esc(t(E, 'dc.th.row', { r: row.id }))}">${row.racks.map(k => `<button type="button" role="listitem" class="dcRack" data-band="${band(E, k)}"${k.rose ? ' data-rose="1"' : ''} ${openAsset(k.id)} title="${esc(k.id)}">
-        <span dir="ltr">${esc(k.id.slice(-3))}</span><b>${k.stale ? '--' : esc(num(k.inletC, 1))}</b></button>`).join('')}</div>`
+    }).join('')}</div>${path(E, sel, null, null)}`;
+    const th = thermalOf(E, sel.id), row = th && th.rows.find(r => r.id === E.state.dcRow), cur = cardRack(E);
+    const chips = th ? `<div class="dcChips">${th.rows.map(r => `<button type="button" class="dcChip" data-act="dcRow" data-v="${esc(r.id)}" data-sev="${esc(rowTone(E, r))}" aria-pressed="${!!row && row.id === r.id}">${esc(r.id)}</button>`).join('')}</div>` : '';
+    const note = window.EKO_DC_CFD ? window.EKO_DC_CFD.note(E, sel.id) : '';
+    const sync = note ? `<p class="dcSync">${esc(note)}</p>` : `<p class="dcSync">${esc(t(E, 'dc.thr.sync', { t: hhmm(Math.floor(E.nowMs() / 900000) * 900000) }))}${info(E, [E.t('dc.thr.syncI')], 'dc-th-sync')}</p>`;
+    const racks = row ? sync + `<div class="dcRackGrid" role="list" aria-label="${esc(t(E, 'dc.th.row', { r: row.id }))}">${row.racks.map(k => `<button type="button" role="listitem" class="dcRack" data-band="${band(E, k)}"${k.rose ? ' data-rose="1"' : ''} data-act="dcRack" data-v="${esc(k.id)}" aria-pressed="${!!cur && cur.rack.id === k.id}" title="${esc(k.id)}">
+        <span dir="ltr">${esc(k.id.slice(-2))}</span><b>${k.stale ? '--' : esc(num(k.inletC, 1))}</b>${window.EKO_DC_CFD ? window.EKO_DC_CFD.tile(E, k, row.id, sel.id) : ''}</button>`).join('')}</div>`
       : `<p class="dcNone">${esc(E.t('dc.th.chooseRow'))}</p>`;
-    return crumbs + chips + racks;
+    return room + chips + racks + path(E, sel, row, cur);
+  }
+  /* a row's state: the highest priority among the alarms of its racks */
+  const rowTone = (E, row) => { const ids = new Set(row.racks.map(k => k.id)); const a = worst(active(E).filter(x => ids.has(x.asset))); return a ? a.sev : 'ok'; };
+  /* Site, hall, row, rack: each one but the last presses back to its level */
+  function path(E, sel, row, cur){
+    const part = (act, v, label, hall) => `<button type="button" class="dcBack" data-act="${act}" data-v="${esc(v)}"${hall ? ` data-hall="${esc(hall)}"` : ''}>${label}</button>`;
+    const parts = [sel ? part('dcHall', '', esc(E.t('dc.th.site'))) : `<b>${esc(E.t('dc.th.site'))}</b>`];
+    if(sel) parts.push(`<span class="dcDot" data-tone="${hallTone(E, sel.id)}" aria-hidden="true"></span>` + (row ? part('dcHall', sel.id, esc(word(E, sel))) : `<b>${esc(word(E, sel))}</b>`));
+    if(row) parts.push(cur ? part('dcRow', row.id, esc(t(E, 'dc.th.row', { r: row.id })), sel.id) : `<b>${esc(t(E, 'dc.th.row', { r: row.id }))}</b>`);
+    return `<p class="dcCrumb dcPath">${parts.join(' › ')}</p>${cur ? `<p class="dcCrumb dcPathR">› <bdi dir="ltr">${esc(cur.rack.id)}</bdi></p>` : ''}`;
   }
   function hotSpots(E){
     const rows = hotRows(E), dc = E.data.dataCentre;
@@ -2583,7 +2615,7 @@
   }
   P.WIDGETS.dcThermalSummary = E => {
     const dc = E.data.dataCentre;
-    const inner = dc && dc.thermal ? thermalChooser(E) + legend(E) + hotSpots(E) : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
+    const inner = dc && dc.thermal ? thermalChooser(E) + legend(E) + (E.state.dcRow && E.state.dcHall ? '' : hotSpots(E)) : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
     /* where another page of the module opened this one from, and the way back */
     const from = E.state.dcThFrom, back = from && subOn(from) ? `<p class="dcThBack"><button type="button" class="btnG btnSm dcBackTo" data-act="dcThBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(t(E, 'dc.th.back', { p: E.t('dc.nav.' + from) }))}</button></p>` : '';
     return C().summaryShell(E, E.t('dc.th.t'), `<div class="dcThermal">${back}${inner}</div>`);
@@ -2602,15 +2634,21 @@
       ${line('dc.th.over', String(over))}
       ${line('dc.th.chillers', t(E, 'dc.th.of', { a: dc.thermal.chillers.running, b: dc.thermal.chillers.total }))}
       ${line('dc.th.dew', E.t('dc.th.notMetered'))}
-      ${word(E, th, 'note') ? `<p class="dcMeta">${esc(word(E, th, 'note'))}</p>` : ''}</div>`;
+      ${word(E, th, 'note') ? `<p class="dcMeta">${esc(word(E, th, 'note'))}</p>` : ''}
+      <h4 class="dcSub">${esc(E.t('dc.thr.units'))}</h4><p class="dcMeta">${esc(E.t('dc.thr.noUnits'))}</p></div>`;
   }
   P.WIDGETS.dcThermalPanel = E => {
-    const dc = E.data.dataCentre, sel = dc && E.state.dcHall && dc.halls.find(h => h.id === E.state.dcHall);
+    const dc = E.data.dataCentre, sel = dc && E.state.dcHall && dc.halls.find(h => h.id === E.state.dcHall), TH = window.EKO_DC_TH;
+    const CF = window.EKO_DC_CFD, cfd = !!(sel && CF && CF.on(E) && sel.id === dc.cfd.hall);
+    const rk = sel && TH && !cfd ? cardRack(E) : null;
     const body = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>`
+      : cfd ? CF.panel(E)
+      : rk ? TH.rackCard(E, rk)
       : sel ? hallDetail(E, sel)
       : `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.th.pick'))}</span></div>
-          ${dc.halls.map(h => hallCard(E, h).replace('<div class="dcHall"', `<div class="dcHall dcPick" data-act="dcHall" data-v="${esc(h.id)}" role="button" tabindex="0"`)).join('')}</div>`;
-    return C().modShell(E, E.t(sel ? 'dc.th.hall' : 'dc.h.t'), '', C().mkEye ? C().mkEye(E) : '', body, 'alarms', true);
+          ${dc.halls.map(h => hallCard(E, h, true).replace('<div class="dcHall"', `<div class="dcHall dcPick" data-act="dcHall" data-v="${esc(h.id)}" role="button" tabindex="0"`)).join('')}</div>`;
+    const head = (TH ? TH.cfdButton(E) : '') + (C().mkEye ? C().mkEye(E) : '');
+    return C().modShell(E, E.t(cfd ? 'dc.cfd.t' : rk ? 'dc.thr.rack' : sel ? 'dc.th.hall' : 'dc.h.t'), '', cfd ? '' : head, body, 'alarms', true);
   };
 
   /* ------------------------------------------------------------ side cards */
@@ -2815,7 +2853,8 @@
   const PC_TABS = ['chain', 'single', 'events'];
   P.WIDGETS.dcPower = E => {
     const dc = E.data.dataCentre;
-    const head = `<div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'power'))}</span></div>`;
+    const back = E.state.dcPcFrom === 'thermal' && subOn('thermal') ? `<button type="button" class="btnG btnSm dcBackTo" data-act="dcPcBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t('dc.thr.backP'))}</button>` : '';
+    const head = `<div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'power'))}</span>${back}</div>`;
     if(!dc || !dc.power) return `<div class="pwarea dcPower" data-pg="dc-power">${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const tab = PC_TABS.includes(E.state.dcPcTab) ? E.state.dcPcTab : 'chain';
     const tr = tab !== 'events' && E.state.dcTrace ? traceOf(E, E.state.dcTrace) : null;
@@ -2833,7 +2872,7 @@
         <div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
-    return `<div class="pwarea dcPower" data-pg="dc-power">${powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
+    return `<div class="pwarea dcPower" data-pg="dc-power">${back ? `<p class="dcThBack">${back}</p>` : ''}${powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
   };
 
   /* ---------------------------------------------------------- power quality */
@@ -4623,5 +4662,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord };
 })();

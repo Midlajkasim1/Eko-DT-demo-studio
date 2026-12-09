@@ -446,9 +446,8 @@
     dcScRack: el => {
       const E = window.EKO, id = el.dataset.v, row = facts(E).rowOfRack(id);
       if(!row) return;
-      E.state.dcHall = row.hall; E.state.dcRow = row.row;
+      E.state.dcHall = row.hall; E.state.dcRow = row.row; E.state.dcRack = id;
       E.go('dc-thermal', 'datacentre', 'thermal');
-      E.set({ assetSel: id, apTab: 'alarms', apAlarmId: null });
     }
   });
 })();

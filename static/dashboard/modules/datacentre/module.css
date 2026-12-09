@@ -1011,3 +1011,83 @@
 .dashboard-native-container .dcCpNw{ white-space:nowrap }
 .dashboard-native-container .dcCpWiR .dcCpLeg span{ align-items:flex-start }
 .dashboard-native-container .dcCpWiK{ flex-direction:column }
+
+/* Thermal: the room select, the path, the folding legend, the rack tiles and the rack's card */
+.dashboard-native-container .dcRoom{ display:flex; align-items:center; gap:8px; font-size:var(--txSubSz); color:var(--t2) }
+.dashboard-native-container .dcRoom .dcSel{ flex:1; min-width:0 }
+.dashboard-native-container .dcPath{ margin-block-start:2px }
+.dashboard-native-container .dcPath .dcDot{ display:inline-block; margin-inline-end:4px; vertical-align:middle }
+.dashboard-native-container .dcPathR{ color:var(--t2) }
+.dashboard-native-container .dcSync{ margin:0; display:flex; align-items:flex-start; gap:6px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcChip[data-sev="critical"]{ border-color:#ef4444 }
+.dashboard-native-container .dcChip[data-sev="high"]{ border-color:#f97316 }
+.dashboard-native-container .dcChip[data-sev="medium"]{ border-color:#eab308 }
+.dashboard-native-container .dcRack[aria-pressed="true"]{ outline:2px solid var(--t1); outline-offset:0 }
+.dashboard-native-container .dcLeg{ display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .dcLegG{ border-block-end:1px solid var(--bd2) }
+.dashboard-native-container .dcLegH{ display:flex; justify-content:space-between; align-items:center; width:100%; padding:7px 0; border:0; background:none; color:var(--t1); font:inherit; font-weight:600; cursor:pointer }
+.dashboard-native-container .dcLegH i{ width:0; height:0; border:4px solid transparent; border-block-end-color:var(--t2); border-block-start-width:0 }
+.dashboard-native-container .dcLegG[data-open="0"] .dcLegH i{ border-block-end-width:0; border-block-start:4px solid var(--t2) }
+.dashboard-native-container .dcLegB{ padding-block-end:8px }
+.dashboard-native-container .dcLegB .dcSws{ margin-block-start:0 }
+.dashboard-native-container .dcLegN{ margin:4px 0 0; color:var(--t2); font-size:11px }
+.dashboard-native-container .dcLegC{ margin-block-start:8px }
+.dashboard-native-container .dcOl i{ background:none; border:2px solid var(--t3) }
+.dashboard-native-container .dcOl[data-tone="ok"] i{ border-color:#22c55e }
+.dashboard-native-container .dcOl[data-tone="medium"] i{ border-color:#eab308 }
+.dashboard-native-container .dcOl[data-tone="high"] i{ border-color:#f97316 }
+.dashboard-native-container .dcOl[data-tone="critical"] i{ border-color:#ef4444 }
+.dashboard-native-container .dcSelSw i{ background:none; box-shadow:0 0 0 2px var(--t1) }
+.dashboard-native-container .dcLegN .dcRoseSw{ display:inline-flex }
+.dashboard-native-container .dcHallX{ margin:4px 0 0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcHallX[data-hot="1"]{ color:#c2410c }
+.dashboard-native-container .dcSub{ margin:12px 0 0; color:var(--t3); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase }
+.dashboard-native-container .dcCfdBtn{ margin-inline-end:6px }
+.dashboard-native-container .dcRk .dcRkBack{ margin:0 0 8px }
+.dashboard-native-container .dcRkWho{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
+.dashboard-native-container .dcRkWho .btnP{ margin-inline-start:auto }
+.dashboard-native-container .dcRkWho .dcId{ font-family:'JetBrains Mono',monospace; font-size:var(--txSubSz) }
+.dashboard-native-container .dcRkWho span{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRkAl{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:8px 0 2px; font-size:var(--txSubSz) }
+.dashboard-native-container .dcRkAl[data-sev="high"] b{ color:#c2410c }
+.dashboard-native-container .dcRkAl[data-sev="critical"] b{ color:#b91c1c }
+.dashboard-native-container .dcRkSt{ color:var(--t2) }
+.dashboard-native-container .dcRk .dcKv b{ font-size:15px }
+.dashboard-native-container .dcRk .dcSync{ margin-block:10px }
+
+/* Thermal: the airflow model panel and the rack tile with the modelled figure */
+.dashboard-native-container .dcRack i{ font-style:italic; font-size:9px; opacity:.85 }
+.dashboard-native-container .dcRack em{ font-style:normal; font-size:9px; opacity:.85 }
+.dashboard-native-container .dcCfdP{ display:flex; flex-direction:column; gap:10px }
+.dashboard-native-container .dcCfdP .dcRkBack{ margin:0 }
+.dashboard-native-container .dcCap{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcCfdSgs{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcCfdSg, .dashboard-native-container .dcCfdChip{ padding:4px 10px; border:1px solid var(--bd2); border-radius:6px; background:var(--s2); color:var(--t1); font:inherit; cursor:pointer }
+.dashboard-native-container .dcCfdSg[aria-pressed="true"], .dashboard-native-container .dcCfdSc[aria-pressed="true"]{ border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) }
+.dashboard-native-container .dcCfdChip{ cursor:default; border-color:var(--acc); font-weight:600 }
+.dashboard-native-container .dcCfdVer{ display:flex; align-items:center; gap:8px; margin:0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcCfdScs{ display:flex; flex-direction:column; gap:8px }
+.dashboard-native-container .dcCfdSc{ display:flex; flex-direction:column; gap:3px; padding:8px 30px 8px 10px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcCfdSc b{ font-size:var(--txSubSz) }
+.dashboard-native-container .dcCfdSc span{ color:var(--t2); font-size:11px }
+.dashboard-native-container .dcCfdScW{ position:relative; display:flex; flex-direction:column }
+.dashboard-native-container .dcCfdScW > :not(.dcCfdSc){ position:absolute; inset-block-start:8px; inset-inline-end:8px }
+.dashboard-native-container .dcCfdP .alcardt{ white-space:normal }
+.dashboard-native-container .dcCfdTiles{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px }
+.dashboard-native-container .dcCfdTile{ display:flex; flex-direction:column; gap:4px; padding:6px; border:1px solid var(--bd2); border-radius:6px; background:var(--s2); color:var(--t2); font:inherit; font-size:11px; cursor:pointer }
+.dashboard-native-container .dcCfdWide{ width:100% }
+.dashboard-native-container .dcCfdPic{ display:block; width:100%; height:auto }
+.dashboard-native-container .dcCfdScale{ display:flex; align-items:center; gap:10px; margin:8px 0 0; color:var(--t2); font-size:10px }
+.dashboard-native-container .dcCfdScale i{ flex:1; height:8px; border-radius:2px }
+.dashboard-native-container .dcCfdWrap{ overflow:auto; max-height:360px }
+.dashboard-native-container .dcCfdT{ width:100%; border-collapse:collapse; font-size:var(--txSubSz) }
+.dashboard-native-container .dcCfdT th{ position:sticky; inset-block-start:0; padding:4px 6px; background:var(--s2); color:var(--t2); font-weight:500; text-align:end }
+.dashboard-native-container .dcCfdT td{ padding:3px 6px; border-block-start:1px solid var(--bd2); text-align:end; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcCfdT th:first-child, .dashboard-native-container .dcCfdT td:first-child{ text-align:start }
+.dashboard-native-container .dcCfdBig{ font-weight:700 }
+.dashboard-native-container .dcCfdVs{ margin:0 }
+.dashboard-native-container .dcCfdVs span{ display:flex; flex-direction:column; align-items:flex-start; gap:2px }
+.dashboard-native-container .dcCfdVs em{ font-style:normal; font-weight:400; color:var(--t2); font-size:11px }
+.dashboard-native-container .dcLegH[aria-expanded="true"].dcCfdVs i{ border-block-end-width:4px }
+.dashboard-native-container .dcCfdVl{ display:flex; flex-direction:column; gap:4px; max-height:300px; overflow:auto }
+.dashboard-native-container .dcCfdBigBox{ position:fixed; inset-block-start:10%; inset-inline:12%; z-index:50; padding:14px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 12px 40px rgba(0, 0, 0, .25) }
