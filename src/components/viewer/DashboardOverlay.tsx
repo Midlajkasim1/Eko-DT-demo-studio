@@ -892,7 +892,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         // real position and would float at an arbitrary spot.
         if (!bimId) return HIDDEN
         entry = locatedNow(bimId)
-        if (!entry || entry.model.object?.visible === false) return HIDDEN   // unknown, or its model is isolated away
+        if (!entry || entry.model.object?.visible === false || levelHidden.get(entry.model)?.has(entry.localId)) return HIDDEN
       }
 
       const world = worldBoxOf(entry).getCenter(new THREE.Vector3())
