@@ -1233,3 +1233,48 @@
 .dashboard-native-container .dcKpWr b{ font-weight:600; text-align:end }
 .dashboard-native-container .dcKpFoot{ margin-block-start:14px }
 .dashboard-native-container .dcKpLead{ color:var(--t2) }
+
+/* ---- Efficiency ---- */
+.dashboard-native-container .dcKpTiles4{ grid-template-columns:repeat(4, minmax(0, 1fr)) }
+@media (max-width:1180px){ .dashboard-native-container .dcKpTiles4{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+.dashboard-native-container .dcEf .dcBanner{ flex-wrap:nowrap }
+.dashboard-native-container .dcEfTag{ margin-inline-start:auto; padding:1px 8px; border:1px solid var(--bd2); border-radius:6px; color:var(--t2); font-size:11px; font-weight:500; white-space:nowrap }
+.dashboard-native-container .dcAction[data-sev="finding"]{ background:var(--s1); border-color:var(--bd2); box-shadow:inset 3px 0 0 var(--t3) }
+[dir="rtl"] .dashboard-native-container .dcAction[data-sev="finding"], .dashboard-native-container[dir="rtl"] .dcAction[data-sev="finding"]{ box-shadow:inset -3px 0 0 var(--t3) }
+.dashboard-native-container .dcEfSvg{ margin-block-start:4px }
+.dashboard-native-container .dcEfBand{ fill:color-mix(in srgb, #2b6fd0 24%, transparent); stroke:none }
+.dashboard-native-container .dcEfAir{ fill:none; stroke:#5b5ea6; stroke-width:1.5; stroke-dasharray:5 3 }
+.dashboard-native-container .dcEfFind{ fill:color-mix(in srgb, var(--t3) 28%, transparent) }
+.dashboard-native-container .dcEfLeg{ display:flex; flex-wrap:wrap; gap:6px 18px; margin:8px 0 2px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcEfLeg > span{ display:inline-flex; align-items:center; gap:6px }
+.dashboard-native-container .dcEfKey{ display:inline-block; inline-size:18px; block-size:10px; border-radius:2px }
+.dashboard-native-container .dcEfKey[data-k="pue"]{ block-size:2px; background:#2b6fd0 }
+.dashboard-native-container .dcEfKey[data-k="band"]{ background:color-mix(in srgb, #2b6fd0 24%, transparent) }
+.dashboard-native-container .dcEfKey[data-k="air"]{ block-size:0; border-block-start:2px dashed #5b5ea6; border-radius:0 }
+.dashboard-native-container .dcEfKey[data-k="find"], .dashboard-native-container .dcEfKey[data-k="fire"]{ inline-size:10px; background:var(--t3) }
+.dashboard-native-container .dcEfKey[data-k="near"]{ inline-size:10px; background:color-mix(in srgb, var(--t3) 55%, transparent) }
+.dashboard-native-container .dcEfKey[data-k="excl"]{ inline-size:10px; background:repeating-linear-gradient(45deg, var(--t3) 0 2px, transparent 2px 4px) }
+.dashboard-native-container .dcEfLegR{ margin-block-start:10px }
+.dashboard-native-container .dcEfRules{ display:flex; flex-direction:column }
+.dashboard-native-container .dcEfRule{ display:grid; grid-template-columns:10px minmax(0, 1fr) minmax(0, 1fr) auto auto; align-items:start; gap:2px 14px; padding:10px 0 8px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcEfRule:last-child{ border-block-end:0 }
+.dashboard-native-container .dcEfDot{ inline-size:6px; block-size:6px; margin-block-start:7px; border-radius:50%; background:#22a06b }
+.dashboard-native-container .dcEfDot[data-tone="finding"]{ background:var(--t3) }
+.dashboard-native-container .dcEfName{ display:flex; flex-direction:column; gap:2px; min-inline-size:0 }
+.dashboard-native-container .dcEfName b{ font-weight:600 }
+.dashboard-native-container .dcEfName span{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcEfState, .dashboard-native-container .dcEfCount{ padding-block-start:3px; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcEfCount{ white-space:nowrap }
+.dashboard-native-container .dcEfRule[data-on="1"] .dcEfState, .dashboard-native-container .dcEfRule[data-on="1"] .dcEfCount{ color:var(--t1) }
+.dashboard-native-container .dcEfStrip{ position:relative; grid-column:1 / -1; display:block; block-size:36px; margin-block-start:6px }
+.dashboard-native-container .dcEfStrip::before{ content:''; position:absolute; inset-inline:0; inset-block-start:0; block-size:12px; border-radius:2px; background:color-mix(in srgb, var(--t3) 16%, transparent) }
+.dashboard-native-container .dcEfStrip i{ position:absolute; inset-block-start:0; block-size:12px; border-radius:2px; background:var(--t3) }
+.dashboard-native-container .dcEfStrip i[data-k="near"]{ background:color-mix(in srgb, var(--t3) 55%, transparent) }
+.dashboard-native-container .dcEfStrip i[data-k="excl"]{ background:repeating-linear-gradient(45deg, var(--t3) 0 2px, transparent 2px 4px) }
+.dashboard-native-container .dcEfTk{ position:absolute; inset-block-start:17px; color:var(--t2); font-size:11px; font-style:normal; font-weight:400; white-space:nowrap; transform:translateX(-50%) }
+[dir="rtl"] .dashboard-native-container .dcEfTk, .dashboard-native-container[dir="rtl"] .dcEfTk{ transform:translateX(50%) }
+.dashboard-native-container .dcEfTkS{ inset-inline-start:0; transform:none }
+.dashboard-native-container .dcEfTkE{ inset-inline-end:0; transform:none }
+[dir="rtl"] .dashboard-native-container .dcEfTkS, .dashboard-native-container[dir="rtl"] .dcEfTkS, [dir="rtl"] .dashboard-native-container .dcEfTkE, .dashboard-native-container[dir="rtl"] .dcEfTkE{ transform:none }
+.dashboard-native-container .dcEfSvg .dcKpTx{ font-size:12px }
+.dashboard-native-container .dcEfSvg .dcKpLb{ font-size:13px }

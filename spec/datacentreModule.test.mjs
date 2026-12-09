@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.kpi'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -158,8 +158,10 @@ function overview(mode, lang = 'en', document) {
   const gensAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-gens'].widgets[0].type]({ ...E, state, navName: () => 'Generators' })
   const schemAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-schem'].widgets[0].type]({ ...E, state })
   const capAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-capacity'].widgets[0].type]({ ...E, state })
+  const effAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-eff'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  const effRules = nowMs => window.EKO_DC_EF.rules({ ...E, nowMs: () => nowMs })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1677,4 +1679,79 @@ test('Demo: KPIs in Arabic has every word and no raw keys', () => {
     assert.doesNotMatch(html, /dc\.kpi\.|dc\.cp\.|undefined|NaN|\[object/)
   }
   assert.match(textOf(kpiAt({})), /^الصف .*القاعة|PUE، آخر 60 دقيقة/)
+})
+
+const pops = html => [...html.matchAll(/data-info="([^"]*)"/g)].map(m => m[1].replace(/\n/g, ' // ').replace(/&quot;/g, '"').replace(/&amp;/g, '&'))
+const popStub = w => { w.EKO_TIP = { info: text => `<i data-info="${text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></i>` } }
+
+test('Demo: Efficiency in a normal day gives the status line, four tiles that match KPIs, the chart and three quiet rules', () => {
+  const { effAt, kpiAt, window } = overview('demo'), now = () => Date.parse('2026-12-12T10:28:00')
+  popStub(window)
+  const html = effAt({}, now), h = textOf(html)
+  assert.match(h, /^No efficiency finding in the last 24 h · PUE 1\.\d\d over the last 60 minutes Normal PUE, last 60 min 1\.\d\d category 1, facility over IT at the UPS output CUE, last 60 min 0\.\d\d kgCO2e\/kWh grid factor is a stand in Cooling energy \/ IT energy \(CLF\), last 60 min 0\.\d\d cooling and fans over IT at the UPS output Cooling system, estimated 1\.\d kW per ton chillers, pumps and fans over the IT heat; no chilled water flow meter on this site; design curve not in the site data PUE and the outdoor air, last 24 hours Anomaly rules, last 24 h PUE and the outdoor air, last 24 hours PUE Outdoor air, °C 1\.35 1\.40 1\.45 28 16 /)
+  assert.match(h, /1\.\d\d at 10:28 11 Dec 10:38 .*PUE rises and falls with the outdoor air; the band is the same hour yesterday PUE Band, same hour yesterday Outdoor air$/)
+  assert.equal(html.includes('data-sev="ok"'), true); assert.equal(html.includes('data-sev="finding"'), false)
+  assert.equal((html.match(/class="dcKpLine"/g) || []).length, 1); assert.ok(html.includes('class="dcEfBand"') && html.includes('class="dcEfAir"'))
+  assert.equal(html.includes('dcEfFind'), false, 'no finding window to shade')
+  // the tiles are the KPIs page's own numbers at the same minute
+  const k = textOf(kpiAt({}, now)), fig = (t, re) => +re.exec(t)[1]
+  assert.equal(fig(h, /PUE, last 60 min (\d\.\d\d)/), fig(k, /PUE, last 60 min (\d\.\d\d)/))
+  assert.equal(fig(h, /CUE, last 60 min (\d\.\d\d)/), fig(k, /CUE \(interim\), last 60 min (\d\.\d\d)/))
+  assert.equal(fig(h, /last 60 min (\d\.\d\d) cooling and fans/), fig(k, /Cooling per kW of IT \(UPS output\) (\d\.\d\d)/))
+  const clf = fig(h, /last 60 min (\d\.\d\d) cooling and fans/), kwt = fig(h, /estimated (\d\.\d) kW per ton/)
+  assert.ok(Math.abs(kwt - clf * 3.517) < 0.06, 'kW per ton = cooling per kW of IT x 3.517')
+  // the popovers
+  const p = pops(html)
+  assert.ok(p[0].startsWith('the last 60 minutes, over the IT at the UPS output (the racks plus the PDU losses)') && /PUE 1\.\d\d = incomer [\d,]+ kWh \/ UPS output [\d,]+ kWh, 09:28 to 10:28\./.test(p[0]))
+  assert.match(p[1], /^Grid factor x PUE, last 60 minutes: 0\.4 x 1\.\d\d = 0\.\d\d kgCO2e per kWh of IT\. The KPIs page's CUE at 1 h is the same calculation\./)
+  assert.match(p[2], /^CLF, cooling load factor: cooling plant and fan kWh over IT kWh at the UPS output, last 60 minutes: [\d,]+ \/ [\d,]+ kWh = 0\.\d\d\./)
+  assert.match(p[3], /times 3\.517 kW of heat per ton of refrigeration = 1\.\d kW per ton\./)
+  assert.match(p[4], /^air-cooled chillers without economisers: no free cooling at the 7 °C chilled water.*WUE: not configured; the chillers are air-cooled, with no water meter for cooling\./)
+  // the rules
+  const r = effAt({ dcEfTab: 'rules' }, now), t = textOf(r)
+  assert.match(t, /Anomaly rules, last 24 h PUE drift PUE outside the band of the same hour yesterday no finding in 24 h · interim PUE 1\.\d\d, band 1\.\d\d 0 findings .* Chiller short cycling a chiller starting and stopping more than 3 times in 2 h \(limit from the site data\) no finding in 24 h 0 findings .* PDU feed imbalance \(A and B\) one feed of a PDU pair carrying much more than the other \(spread over 30% for 60 min\) no finding in 24 h 0 findings .* finding near the limit rule paused or no data \(PDU-H1E-B maintenance window 08:58 to 12:58\)$/)
+  const rp = pops(r)
+  assert.equal(rp[4].startsWith('Each rule describes what the histories show and says nothing about what comes next // No finding in the last 24 h // Rule based, configured per site'), true, 'the No finding line is the Normal state')
+  assert.match(rp[5], /^Rule: interim PUE \(trailing 60 min, category 1\) above the mean plus 2 standard deviations of the same clock hour 24 h earlier, for 30 minutes in a row\./)
+  assert.match(rp[5], /Longest run above the band in 24 h: \d+ min/)
+  assert.match(rp[6], /^Rule: a chiller with more than 3 start and stop cycles in any 2 h .*6 chillers; 4 running; no start or stop in 24 h; no chiller over 3 cycles in 2 h/, 'a day after the trip it is out of the 24 hours')
+  assert.match(pops(effAt({ dcEfTab: 'rules' }))[6], /6 chillers; 4 running; 1 stop \(CH-DC-GF-03 trip, \d\d:\d\d\) and 1 start \(standby\) in 24 h; no chiller over 3 cycles in 2 h/, 'the trip and the standby start are counted')
+  assert.match(rp[7], /Data Hall 1 East: PDU-H1E-A 544 kW, PDU-H1E-B 0 kW; in a maintenance window now, excluded .*Data Hall 2 East: PDU-H2E-A 379 kW, PDU-H2E-B 379 kW; largest spread 0%/)
+  assert.match(rp[7], /Excludes: a pair with either PDU in a maintenance window \(PDU-H1E-B, WO-7299, 08:58 to 12:58\)/)
+  assert.equal(rp.some(x => /No finding in the last 24 h/.test(x)), true)
+  assert.equal((r.match(/data-k="excl"/g) || []).length, 2, 'the PDU window is drawn on its strip, and in the legend')
+})
+
+test('Demo: Efficiency with a finding says so in the status line, the row and the chart, and nowhere says No finding', () => {
+  const { effAt, window } = overview('demo'), now = () => Date.parse('2026-12-09T22:28:00')
+  popStub(window)
+  const html = effAt({}, now), h = textOf(html)
+  assert.match(h, /^PUE drift: finding 14:06 to 14:\d\d · PUE 1\.\d\d over the last 60 minutes Finding PUE, last 60 min/)
+  assert.match(html, /<button type="button" class="dcAction" data-sev="finding" data-act="dcEfTab" data-v="rules"/)
+  assert.ok(html.includes('class="dcEfFind"'), 'the window is shaded in the finding style')
+  assert.match(h, /PUE Band, same hour yesterday Outdoor air Finding$/)
+  const r = effAt({ dcEfTab: 'rules' }, now), t = textOf(r)
+  assert.match(t, /PUE drift PUE outside the band of the same hour yesterday finding: above the band from 14:06 to 14:\d\d 1 finding /)
+  assert.match(t, /Chiller short cycling .* no finding in 24 h 0 findings .* PDU feed imbalance/)
+  assert.equal((r.match(/data-n="1"/g) || []).length, 2, 'the strip and the count of that row')
+  assert.equal(pops(r).some(x => /No finding in the last 24 h/.test(x)), false)
+  assert.equal(r.includes('data-tone="finding"'), true)
+  assert.equal(/class="dcAction"[^>]*data-sev="(critical|high|medium)"/.test(html), false, 'a finding is not an alarm colour')
+})
+
+test('Demo: Efficiency acts open the rules tab from the banner and keep the tab', () => {
+  const { window, data } = overview('demo')
+  window.EKO = { state: {}, data, set: patch => Object.assign(window.EKO.state, patch) }
+  const A = window.EKO_PLUGIN_ACTS
+  A.dcEfTab({ dataset: { v: 'rules' } }); assert.equal(window.EKO.state.dcEfTab, 'rules')
+  A.dcEfTab({ dataset: { v: 'chart' } }); assert.equal(window.EKO.state.dcEfTab, 'chart')
+  A.dcEfTab({ dataset: { v: 'x' } }); assert.equal(window.EKO.state.dcEfTab, 'chart')
+})
+
+test('Demo: Efficiency in Arabic has every word and no raw keys', () => {
+  const { effAt, window } = overview('demo', 'ar'), now = () => Date.parse('2026-12-12T10:28:00')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  for (const tab of ['chart', 'rules']) for (const n of [now, () => Date.parse('2026-12-09T22:28:00')]) assert.doesNotMatch(effAt({ dcEfTab: tab }, n), /dc\.ef\.|dc\.kpi\.|undefined|NaN|\[object/)
+  assert.match(textOf(effAt({}, now)), /^لا نتيجة كفاءة في آخر 24 س · PUE 1\.\d\d خلال آخر 60 دقيقة عادي PUE، آخر 60 دقيقة/)
+  assert.match(textOf(effAt({ dcEfTab: 'rules' }, now)), /انحراف PUE .* لا نتائج .* تكرار تشغيل المبردات وإيقافها/)
 })

@@ -216,9 +216,9 @@
     if(memo.key !== anchor + '|' + c.itKw){ memo.key = anchor + '|' + c.itKw; memo.m = new Map(); }
     let x = memo.m.get(h);
     if(x) return x;
-    const d = new Date(h), hod = d.getHours(), day = (h - new Date(d.getFullYear(), 0, 1).getTime()) / DAY, shape = Math.sin(TAU * (hod - 15) / 24);
+    const d = new Date(h), hod = d.getHours(), day = (h - new Date(d.getFullYear(), 0, 1).getTime()) / DAY, shape = Math.sin(TAU * (hod - 15) / 24), air = Math.cos(TAU * (hod - K(E).outdoor.peakHour) / 24);
     const it = c.itKw * (1 - c.growthPerMonth * Math.max(0, (anchor - h) / (30 * DAY))) * (1 + c.swing.it * shape + 0.004 * hash(h / HOUR));
-    const cool = it * (c.coolRatio + c.swing.cool * shape + c.season * (1 + Math.cos(TAU * (day - 200) / 365)) / 2 + 0.004 * hash(h / HOUR + 9));
+    const cool = it * (c.coolRatio + c.swing.cool * air + c.season * (1 + Math.cos(TAU * (day - 200) / 365)) / 2 + 0.004 * (0.92 * hash(hod + 9) + 0.08 * hash(h / HOUR + 9)));
     const loss = it * c.lossRatio;
     x = { it, cool, loss, house: c.houseKw, total: it + cool + loss + c.houseKw };
     memo.m.set(h, x);
@@ -450,6 +450,9 @@
     const body = tab === 'thermal' ? thermalTab(E) : tab === 'util' ? utilTab(E) : tab === 'water' ? waterTab(E) : energyTab(E);
     return `<div class="pwarea dcPower dcKp" data-pg="dc-kpi">${banner(E, env)}<div class="dcKpFilter">${periods}</div>${tabs}${body}<p class="dcMeta dcKpFoot">${esc(t(E, 'dc.kpi.src', { t: hhmm(E.nowMs()) }))}</p></div>`;
   };
+
+  /* the hourly loads, for the Efficiency page: one calculation behind both */
+  window.EKO_DC_KP = { hourLoad, energy, hourStart, HOUR };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     dcKpTab: el => window.EKO.set({ dcKpTab: el.dataset.v }),

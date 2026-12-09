@@ -183,6 +183,7 @@
     'dc.nav.capacity': 'Capacity',
     'dc.th.back': 'Back to {p}',
     'dc.nav.gens': 'Generators',
+    'dc.nav.eff': 'Efficiency',
     'dc.nav.kpi': 'KPIs',
     'dc.gen.range': '{a} to {b}',
     'dc.gen.banner': '{r} of {n} generators standing by; first set dry {h} h',
@@ -1161,6 +1162,7 @@
     'dc.nav.capacity': 'السعة',
     'dc.th.back': 'العودة إلى {p}',
     'dc.nav.gens': 'المولدات',
+    'dc.nav.eff': 'الكفاءة',
     'dc.nav.kpi': 'المؤشرات',
     'dc.gen.range': 'من {a} إلى {b}',
     'dc.gen.banner': '{r} من {n} مولدات في الاحتياط؛ أول مجموعة تجف خلال {h} س',
@@ -1972,7 +1974,7 @@
           { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
           { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
-          { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' } ] });
+          { id: 'eff', label: 'dc.nav.eff', pageId: 'dc-eff' }, { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' } ] });
   }
   L['dc-triage'] = { schemaVersion: 1, pageId: 'dc-triage', archetype: 'categoryLanding', site: 'marsa', askChips: [],
     widgets: [
@@ -2121,6 +2123,8 @@
   L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   /* drawn by kpi.js */
+  L['dc-eff'] = { schemaVersion: 1, pageId: 'dc-eff', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcEff', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-kpi'] = { schemaVersion: 1, pageId: 'dc-kpi', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcKpi', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-capacity'] = { schemaVersion: 1, pageId: 'dc-capacity', archetype: 'detailPage', site: 'marsa', askChips: [],

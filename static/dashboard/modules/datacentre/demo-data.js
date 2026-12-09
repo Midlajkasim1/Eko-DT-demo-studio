@@ -439,8 +439,12 @@ window.EKO_DC_DEMO = (function(){
      distribution losses per kW of it; houseKw: lighting and house load; swing: the day's shape (peak mid afternoon), as a share;
      season: how much more cooling the summer needs than the winter; growthPerMonth: IT growth, so a year ago was lower. gridFactor, kgCO2e per kWh: a stand-in.
      contractKw: the contracted maximum demand (assumed); orders: the corrective work orders behind the mean duration */
-  const kpi = { itKw: 2422, coolRatio: 0.369, lossRatio: 0.0566, houseKw: 34, swing: { it: 0.012, cool: 0.02 }, season: 0.05, growthPerMonth: 0.004,
-    gridFactor: 0.4, contractKw: 6500, orders: 57 };
+  const kpi = { itKw: 2422, coolRatio: 0.332, lossRatio: 0.0566, houseKw: 34, swing: { it: 0.012, cool: 0.022 }, season: 0.05, growthPerMonth: 0.004,
+    gridFactor: 0.4, contractKw: 6500, orders: 57,
+  /* the outdoor air (BMS sensor): its daily low and high and the hour of the high; the cooling follows it */
+  outdoor: { minC: 16, maxC: 28, peakHour: 15 },
+  /* the Efficiency rules, set with the site: the PUE band (k standard deviations, minutes in a row, a shorter run is near the limit), chiller cycles, PDU feed spread */
+  eff: { drift: { k: 2, forMin: 30, nearMin: 5 }, cycle: { maxCycles: 3, windowH: 2 }, feed: { spreadPct: 30, forMin: 60 }, kwPerTon: 3.517 } };
 
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
