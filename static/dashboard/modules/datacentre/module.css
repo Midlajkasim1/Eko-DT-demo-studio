@@ -1609,3 +1609,63 @@
 .dashboard-native-container .dcCduRel > div{ display:flex; flex-wrap:wrap; gap:6px }
 .dashboard-native-container .dcCduNone{ color:var(--t2); font-size:12px }
 .dashboard-native-container .dcCduPart .dcMeta{ margin:8px 0 0 }
+/* Liquid cooling (CDU) part 3: alarm investigation, Walkthroughs menu and bar, fault playback, leak scenario */
+.dashboard-native-container .dcCduTop .dcCduWkw{ position:relative; margin-inline-start:auto }
+.dashboard-native-container .dcCduWkB{ display:inline-flex; align-items:center; gap:6px }
+.dashboard-native-container .dcCduChev{ inline-size:0; block-size:0; border-inline:4px solid transparent; border-block-start:5px solid currentColor }
+.dashboard-native-container .dcCduWkm{ position:absolute; inset-block-start:calc(100% + 4px); inset-inline-end:0; z-index:30; min-inline-size:280px; display:flex; flex-direction:column; padding:4px; background:var(--s1); border:1px solid var(--bd2); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25) }
+.dashboard-native-container .dcCduWki{ display:flex; flex-direction:column; align-items:flex-start; gap:1px; padding:7px 10px; border:0; border-radius:6px; background:none; color:var(--t1); font:inherit; font-size:13px; text-align:start; cursor:pointer }
+.dashboard-native-container .dcCduWki:hover:not(:disabled){ background:var(--s2, var(--bd1)) }
+.dashboard-native-container .dcCduWki:focus-visible{ outline:2px solid #2b6fd0; outline-offset:-2px }
+.dashboard-native-container .dcCduWki:disabled{ color:var(--t3, var(--t2)); cursor:not-allowed }
+.dashboard-native-container .dcCduWki[aria-current="true"]{ font-weight:600 }
+.dashboard-native-container .dcCduWk{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 6px; padding:6px 10px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); font-size:13px }
+.dashboard-native-container .dcCduWk .btnG{ margin-inline-start:auto }
+.dashboard-native-container .dcCduAtB{ inline-size:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcCduAtB:hover > span:last-child{ text-decoration:underline }
+.dashboard-native-container .dcCduAtB:focus-visible{ outline:2px solid #2b6fd0; outline-offset:2px; border-radius:4px }
+.dashboard-native-container .dcCduBack{ align-self:flex-start; margin-block-end:6px }
+.dashboard-native-container .dcCduInv{ display:flex; flex-direction:column }
+.dashboard-native-container .dcCduIt{ display:flex; align-items:flex-start; gap:8px; margin:6px 0 0; font-size:14px; font-weight:600; line-height:1.3 }
+.dashboard-native-container .dcCduH4{ margin:12px 0 4px; font-size:12px; font-weight:600; color:var(--t2); letter-spacing:.02em }
+.dashboard-native-container .dcCduInv p, .dashboard-native-container .dcCduWi p, .dashboard-native-container .dcCduLkB p{ margin:0 0 6px; font-size:13px }
+.dashboard-native-container .dcCduInv .dcMeta, .dashboard-native-container .dcCduWi .dcMeta, .dashboard-native-container .dcCduLkB .dcMeta{ margin:4px 0 0 }
+.dashboard-native-container .dcCduCk{ margin:0; padding-inline-start:18px; display:flex; flex-direction:column; gap:3px; font-size:13px }
+.dashboard-native-container .dcCduWi{ display:flex; flex-direction:column; align-items:flex-start }
+.dashboard-native-container .dcCduPipe.dcCduPath path{ stroke-width:3.5 }
+.dashboard-native-container .dcCduBox.dcCduPathB{ border-color:#2b6fd0; box-shadow:0 0 0 1px #2b6fd0 }
+.dashboard-native-container .dcCduTrip i{ background:#ef4444 }
+.dashboard-native-container .dcCduSr{ position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.dashboard-native-container .dcCduBox .ekPriIc{ flex:none; inline-size:12px; block-size:12px; margin-inline-end:4px; vertical-align:-2px }
+.dashboard-native-container .dcCduBox.dcCduLk, .dashboard-native-container .dcCduBox.dcCduLkr, .dashboard-native-container .dcCduBox.dcCduLkz{ gap:0; line-height:1.2 }
+.dashboard-native-container .dcCduLkCard .alcardt, .dashboard-native-container .dcCduWi .alcardt{ white-space:normal; flex:1 1 0; min-inline-size:0 }
+.dashboard-native-container .dcCduLkl{ display:inline-flex; align-items:center; font-weight:600; color:var(--t1) }
+.dashboard-native-container button.dcCduBox.dcCduLk, .dashboard-native-container button.dcCduBox.dcCduLkr, .dashboard-native-container button.dcCduBox.dcCduLk.dcCduPathB, .dashboard-native-container button.dcCduBox.dcCduLkr.dcCduPathB{ border-color:#ef4444; box-shadow:0 0 0 1px #ef4444 }
+.dashboard-native-container .dcCduZone{ fill:none; stroke:#ef4444; stroke-width:1.5; stroke-dasharray:5 4; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcCduZl{ display:inline-flex; align-items:center; gap:6px; margin-inline-start:12px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcCduZl i{ display:inline-block; flex:none; inline-size:18px; block-size:10px; border:1.5px dashed #ef4444; border-radius:3px }
+.dashboard-native-container .dcCduLkCard{ display:flex; flex-direction:column; gap:6px }
+.dashboard-native-container .dcCduLkSt{ display:flex; align-items:baseline; gap:8px; margin:0; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcCduLkSt b{ font-size:13px; font-weight:600; color:var(--t1) }
+.dashboard-native-container .dcCduLkB{ display:flex; flex-direction:column; gap:6px; min-block-size:0 }
+.dashboard-native-container .dcCduLkTr{ display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:1px solid var(--bd1); border-radius:6px }
+.dashboard-native-container .dcCduLkRow{ display:grid; grid-template-columns:96px minmax(0, 1fr); align-items:center; gap:8px; font-size:12px; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcCduLkSp{ inline-size:100%; block-size:24px; direction:ltr }
+.dashboard-native-container .dcCduLkSp path{ fill:none; stroke:#2b6fd0; stroke-width:1.6; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcCduLkLv path{ stroke:#8b5cf6 }
+.dashboard-native-container .dcCduLkAt{ stroke:#ef4444; stroke-width:1; stroke-dasharray:2 2; vector-effect:non-scaling-stroke }
+.dashboard-native-container .dcCduLkCk, .dashboard-native-container .dcCduLkOp{ margin:0; padding:0; display:flex; flex-direction:column; gap:6px }
+.dashboard-native-container .dcCduLkCk{ list-style:none }
+.dashboard-native-container .dcCduLkOp{ padding-inline-start:18px }
+.dashboard-native-container .dcCduLkCk li{ display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:0 10px; padding:5px 8px; border:1px solid var(--bd1); border-radius:6px; font-size:13px }
+.dashboard-native-container .dcCduLkCk li > .dcMeta{ grid-column:1 / -1 }
+.dashboard-native-container .dcCduLkT{ font-weight:500 }
+.dashboard-native-container .dcCduLkV{ font-weight:600; white-space:nowrap }
+.dashboard-native-container .dcCduLkV.dcCduLkNa{ font-weight:500; color:var(--t2) }
+.dashboard-native-container .dcCduLkOp li > * + *{ margin-block-start:4px }
+.dashboard-native-container .dcCduLkCard .dcCduActs{ align-items:center; margin-block-start:auto; padding-block-start:4px }
+@media (pointer:coarse){ .dashboard-native-container .dcCduLkCard .dcCduActs .btnG, .dashboard-native-container .dcCduLkCard .dcCduActs .btnP, .dashboard-native-container .dcCduWki, .dashboard-native-container .dcCduInv .btnG, .dashboard-native-container .dcCduWi .btnG{ min-block-size:44px } }
+.dashboard-native-container .dcCduRk .ekPriIc{ inline-size:10px; block-size:10px; margin-inline-end:3px; vertical-align:-1px }
+.dashboard-native-container .dcCduRk .dcCduBi{ line-height:1.1 }
+.dashboard-native-container .dcCduBox .ekPriIc.ekPriIc[data-sev]::before{ inline-size:11px; block-size:11px; width:11px; height:11px }
+.dashboard-native-container .dcCduRk .ekPriIc.ekPriIc[data-sev]::before{ width:10px; height:10px }

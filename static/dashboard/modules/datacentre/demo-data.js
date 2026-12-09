@@ -514,6 +514,11 @@ window.EKO_DC_DEMO = (function(){
     tank: { levelPct: 82, lowPct: 40, emptyPct: 10, weekAgoPct: 84.5 },
     fillsAgoH: [140, 83.3, 51.6],
     leak: { zones: ['LD-AI-Z1', 'LD-AI-Z2', 'LD-AI-Z3'].map(id => ({ id, state: 'OK' })), tray: 'OK' },
+    /* the leak scenario of the Walkthroughs menu: a rope zone goes Critical under the row manifold; the lines are the last 15 minutes (assumed) */
+    leakDemo: { reader: 'CDU-AI-01', rack: 'RK-AI-05', zone: 'LD-AI-Z2', state: 'Critical', alarmAt: 10,
+      zones: [{ id: 'LD-AI-Z1', racks: ['RK-AI-01', 'RK-AI-02', 'RK-AI-03'] }, { id: 'LD-AI-Z2', racks: ['RK-AI-04', 'RK-AI-05', 'RK-AI-06'] }, { id: 'LD-AI-Z3', racks: ['RK-AI-07', 'RK-AI-08'] }],
+      dpBar: [1.20, 1.20, 1.20, 1.20, 1.20, 1.20, 1.20, 1.20, 1.20, 1.19, 1.18, 1.17, 1.16, 1.16, 1.15],
+      levelPct: [82, 82, 82, 82, 82, 82, 82, 82, 82, 82, 81.6, 81.2, 80.8, 80.4, 80] },
     room: { airC: 27.0, rhPct: 45, dewPointC: null },
     coolantOnline: { ph: 9.1, condUsCm: 1850 },
     feeds: { A: 'OK', B: 'OK' },

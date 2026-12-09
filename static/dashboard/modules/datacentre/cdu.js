@@ -350,7 +350,86 @@
     ["b_bs_dry", "Dry coolers with adiabatic assist; the assist runs in the hot hours, and when it is off the pod uses no water (assumed). Water meter on the assist supply: {l} L/h this hour", "مبردات جافة مع مساعد أديباتي؛ يعمل المساعد في الساعات الحارة، وحين يكون متوقفا لا تستهلك الوحدة مياه (مفترض). عداد المياه على إمداد المساعد: {l} ل/س هذه الساعة"],
     ["b_bs_fwl", "Warm facility water so the dry coolers can reject the liquid heat with the adiabatic assist at a Gulf design point, with no chiller (assumed)", "مياه منشأة دافئة لتتمكن المبردات الجافة من طرد حرارة السائل بمساعدة المساعد الأديباتي عند نقطة تصميم خليجية، دون مبرد (مفترض)"],
     ["b_bs_man", "A row manifold with flow and temperature sensing per rack (assumed)", "مشعب صف مع استشعار التدفق والحرارة لكل خزانة (مفترض)"],
-    ["u_lph", "L/h", "ل/س"]
+    ["u_lph", "L/h", "ل/س"],
+    ["wk", "Walkthroughs", "جولات العرض"],
+    ["wkMenu", "Walkthroughs, demo", "جولات العرض، تجريبي"],
+    ["wkHeat", "Heat path", "مسار الحرارة"],
+    ["wkPow", "Power path", "مسار الطاقة"],
+    ["wkFault", "CDU fault playback", "تشغيل عطل CDU"],
+    ["wkLeak", "Leak scenario", "سيناريو التسرب"],
+    ["wkIrk", "Alternative design: in-rack CDUs (illustrative)", "تصميم بديل: وحدة CDU في كل خزانة (توضيحي)"],
+    ["wk3d", "Needs the 3D view, which is not on screen here", "يحتاج إلى العرض ثلاثي الأبعاد، وهو غير ظاهر هنا"],
+    ["vw3d", "3D view", "العرض ثلاثي الأبعاد"],
+    ["vwDiag", "diagram", "المخطط"],
+    ["vwHere", "this view", "هذا العرض"],
+    ["wkBar", "Walkthrough: {n} · showing the {v}", "جولة: {n} · يُعرض {v}"],
+    ["wkExit", "Exit walkthrough", "إنهاء الجولة"],
+    ["wkInfoLeak", "Demo leak under the row manifold at RK-AI-05. No alarm is raised on the site and nothing is written; Exit walkthrough or Esc returns to the view you were on.", "تسرب تجريبي تحت مشعب الصف عند RK-AI-05. لا يُرفع أي إنذار في الموقع ولا يُكتب شيء؛ إنهاء الجولة أو Esc يعيدك إلى العرض الذي كنت فيه."],
+    ["wkInfoFault", "Illustrative: the duty CDU stops and the standby takes over. No alarm is raised on the site and no site count changes.", "توضيحي: تتوقف وحدة CDU العاملة وتتولى الاحتياطية الحمل. لا يُرفع أي إنذار في الموقع ولا يتغير أي عدد فيه."],
+    ["invBack", "Back to Liquid cooling", "العودة إلى التبريد السائل"],
+    ["invT", "Investigation", "التحقيق"],
+    ["invRaised", "Raised {t}, active {d}", "رُفع {t}، نشط منذ {d}"],
+    ["reads", "What EKO reads", "ما يقرؤه EKO"],
+    ["where", "Where", "الموقع"],
+    ["check", "What to check", "ما الذي يجب فحصه"],
+    ["act", "What the operator does", "ما يفعله المشغل"],
+    ["wo", "Raise request (simulated)", "رفع الطلب (محاكاة)"],
+    ["woDone", "Request drafted at {t}, simulated: not sent to CAFM", "صيغ الطلب عند {t}، محاكاة: لم يُرسل إلى CAFM"],
+    ["invClr", "The alarm clears when its condition ends; EKO cannot clear it.", "يزول الإنذار عندما ينتهي شرطه؛ لا يستطيع EKO مسحه."],
+    ["rd.fills", "Fill pump starts: {n} in 7 days; the rule raises above {x} times the commissioning rate of {b} a week.", "تشغيل مضخة التعبئة: {n} مرات في 7 أيام؛ ترفع القاعدة الإنذار فوق {x} أضعاف معدل التشغيل الأولي البالغ {b} في الأسبوع."],
+    ["wh.fills", "{a} make-up tank and fill pump", "خزان التعويض ومضخة التعبئة في {a}"],
+    ["ck.fills", "Look for coolant on the floor and in the drip trays along the row|Compare the tank level fall ({l} % in 7 days) with the top ups logged|Check the quick disconnects and the manifold joints at the last change", "ابحث عن سائل تبريد على الأرض وفي صواني التقطير على طول الصف|قارن انخفاض مستوى الخزان ({l} ٪ في 7 أيام) بمرات التعبئة المسجلة|افحص الوصلات السريعة ووصلات المشعب عند آخر تغيير"],
+    ["rd.gen", "{c}: rule {id}, checked on the CDU points every {s} s.", "{c}: القاعدة {id}، تُفحص على نقاط CDU كل {s} ث."],
+    ["wh.gen", "{a}", "{a}"],
+    ["ck.gen", "Read the CDU controller's own alarm list for this condition|Check the related points on the loop view", "اقرأ قائمة إنذارات وحدة تحكم CDU لهذا الشرط|افحص النقاط ذات الصلة في عرض الحلقة"],
+    ["rowOpen", "Open the investigation for {id}", "فتح التحقيق في {id}"],
+    ["k_wiT", "What if {a} trips", "ماذا لو فُصلت {a}"],
+    ["k_wiCard1", "{a} served {r} through {m}.", "{a} كانت تخدم {r} عبر {m}."],
+    ["k_wiCard2", "{b} takes over the {k} kW to liquid; the secondary supply holds {s} °C (modelled).", "{b} تتولى {k} ك.و إلى السائل؛ ويبقى إمداد الحلقة الثانوية عند {s} °م (نموذج)."],
+    ["k_wiCard3", "No alarm record is created and no site count changes.", "لا يُنشأ أي سجل إنذار ولا يتغير أي عدد في الموقع."],
+    ["k_clear", "Clear", "مسح"],
+    ["k_lkReset", "Reset", "إعادة الضبط"],
+    ["k_lkT", "Leak under the row manifold at {r}", "تسرب تحت مشعب الصف عند {r}"],
+    ["k_lkStep", "Step {i} of {n}", "الخطوة {i} من {n}"],
+    ["k_lkInfo", "**What EKO reads:** the leak detector's state (OK, Warning or Critical) from the CDU controller, with its zone and the time it changed.\n**What EKO does not do:** no valve control and no command to the CDU or its pumps; EKO reads the plant and never writes to it. Acknowledged in EKO is recorded in EKO (who, role, when); nothing is sent to the plant.\n**This demo:** page state on the illustrative pod; no alarm record, no site count changed.", "**ما يقرؤه EKO:** حالة كاشف التسرب (طبيعي أو تحذير أو حرج) من وحدة تحكم CDU، مع منطقته ووقت تغيرها.\n**ما لا يفعله EKO:** لا تحكم في الصمامات ولا أي أمر إلى وحدة CDU أو مضخاتها؛ يقرأ EKO المنشأة ولا يكتب إليها أبدا. التسجيل في EKO يُحفظ في EKO (من، والدور، ومتى)؛ ولا يُرسل شيء إلى المنشأة.\n**هذا العرض:** حالة صفحة على الوحدة التوضيحية؛ لا سجل إنذار ولا يتغير أي عدد في الموقع."],
+    ["k_critical", "Critical", "حرج"],
+    ["k_lkBack", "Back", "رجوع"],
+    ["k_lkNext", "Next", "التالي"],
+    ["k_lkFinish", "Finish", "إنهاء"],
+    ["k_s1T", "Leak detected", "اكتشاف تسرب"],
+    ["k_s1a", "The leak rope under {m} at {r} reports Critical, zone {z}.", "حبل كشف التسرب تحت {m} عند {r} يبلغ عن حالة حرجة، المنطقة {z}."],
+    ["k_s1b", "Read from {c} at {t} (demo clock).", "قُرئ من {c} عند {t} (ساعة العرض)."],
+    ["k_s1c", "A leak detector reports one of three states: OK, Warning or Critical.", "يبلغ كاشف التسرب عن إحدى ثلاث حالات: طبيعي أو تحذير أو حرج."],
+    ["k_s2T", "What it affects", "ما الذي يتأثر"],
+    ["k_s2a", "{r}, and the racks beside it: the rope reports a zone, not a rack, so zone {z} covers {l} (zone layout assumed).", "{r} والخزائن المجاورة لها: يبلغ الحبل عن منطقة وليس عن خزانة، لذلك تغطي المنطقة {z} الخزائن {l} (تقسيم المناطق مفترض)."],
+    ["k_s2b", "Secondary differential pressure {a} to {b} bar over the last minutes (assumed): coolant leaving the loop.", "فرق ضغط الحلقة الثانوية من {a} إلى {b} بار في الدقائق الأخيرة (مفترض): سائل التبريد يخرج من الحلقة."],
+    ["k_s2c", "Reservoir level {a} to {b} % (assumed).", "مستوى الخزان من {a} إلى {b} ٪ (مفترض)."],
+    ["k_s2t", "Last {n} min (assumed)", "آخر {n} دقيقة (مفترض)"],
+    ["k_s2dp", "ΔP {v} bar", "ΔP {v} بار"],
+    ["k_s2lv", "Level {v} %", "المستوى {v} ٪"],
+    ["k_s3T", "What to check", "ما الذي يجب فحصه"],
+    ["k_c1", "Isolation valves for {r}", "صمامات العزل للخزانة {r}"],
+    ["k_c1v", "Not in the data", "غير موجودة في البيانات"],
+    ["k_c1n", "No valve point for this rack in the demo data; with one, EKO shows its state from the CDU controller or the BMS.", "لا توجد نقطة صمام لهذه الخزانة في بيانات العرض؛ ومع وجودها يعرض EKO حالتها من وحدة تحكم CDU أو BMS."],
+    ["k_c2", "Drip tray under {r}", "صينية التقطير تحت {r}"],
+    ["k_c2v", "Check on site", "افحص في الموقع"],
+    ["k_c2n", "No drip tray sensor in the demo data.", "لا يوجد مستشعر لصينية التقطير في بيانات العرض."],
+    ["k_c3", "Standby {s}", "الوحدة الاحتياطية {s}"],
+    ["k_c3n", "Ready to take the loop; level {l} %, from the CDU controller.", "جاهزة لتولي الحلقة؛ المستوى {l} ٪، من وحدة تحكم CDU."],
+    ["k_c3nn", "Not ready; level {l} %, from the CDU controller.", "غير جاهزة؛ المستوى {l} ٪، من وحدة تحكم CDU."],
+    ["k_s4T", "What the operator does", "ما يفعله المشغل"],
+    ["k_o1", "Acknowledge it in EKO: EKO records who, role and when; nothing is sent to the CDU or the BMS.", "سجّله في EKO: يسجل EKO من سجّله ودوره ومتى؛ ولا يُرسل شيء إلى وحدة CDU أو BMS."],
+    ["k_ack", "Acknowledge in EKO", "إقرار في EKO"],
+    ["k_acked", "Acknowledged in EKO by {u} ({r}) at {t}", "سجّله {u} ({r}) في EKO عند {t}"],
+    ["k_ackCf", "Note the leak in EKO? Nothing is sent to the CDU or the BMS.", "تسجيل التسرب في EKO؟ لا يُرسل شيء إلى وحدة CDU أو BMS."],
+    ["k_o2", "Raise a work order request for {r}.", "رفع طلب أمر عمل للخزانة {r}."],
+    ["k_o3", "The source system clears the alarm when the leak is dry: the detector returns to OK and EKO shows the clear. EKO cannot clear it.", "يمسح النظام المصدر الإنذار عندما يجف التسرب: يعود الكاشف إلى طبيعي ويعرض EKO المسح. لا يستطيع EKO مسحه."],
+    ["k_you", "you", "أنت"],
+    ["k_zoneL", "Rope zone {z} (assumed)", "منطقة الحبل {z} (مفترضة)"],
+    ["k_lvlV", "Level {v} %", "المستوى {v} ٪"],
+    ["k_dpDip", "From {v} bar (assumed)", "من {v} بار (مفترض)"],
+    ["k_tookOver", "Took over", "تولت الحمل"],
+    ["k_tripped", "Stopped", "متوقفة"]
   ];
   WORDS.forEach(([k, en, ar]) => { I.en['dc.cdu.' + k] = en; I.ar['dc.cdu.' + k] = ar; });
 
@@ -379,10 +458,15 @@
     return r.length ? Object.assign({}, X.lab, r[r.length - 1], { dateMs: parseDate(r[r.length - 1].date), nextDueMs }) : Object.assign({}, X.lab, { dateMs: now - X.lab.agoD * 864e5, nextDueMs });
   }
 
+  /* ---------- the walkthrough on this page: 'fault' (the duty CDU stops) or 'leak' (four steps) ---------- */
+  const LK_N = 4;
+  const wkOf = E => { const k = E.state && E.state.dcCduWk, X = cduOf(E); return k === 'fault' || (k === 'leak' && X && X.leakDemo) ? k : ''; };
+  const lkOf = E => wkOf(E) === 'leak' ? Math.min(LK_N, Math.max(1, +E.state.dcCduLk || 1)) : 0;
+
   /* ---------- the point values P01 to P39 at the page clock ---------- */
   function V(E){
     const X = cduOf(E), sec = X.interval.s, now = E.nowMs(), H = 36e5, D = 864e5;
-    return {
+    const v = {
       now, P01: X.secondary.supplyC, P02: X.sensors.supplyC.slice(), P03: X.secondary.returnC, P04: X.pressures.supplyBar, P05: X.pressures.returnBar, P06: X.secondary.dpBar,
       P07: X.racks.reduce((s, r) => s + r.flowLpm, 0), P08: X.facility.supplyC, P09: X.facility.returnC, P11: X.facility.flowLpm, P12: X.valve.cmdPct, P13: X.valve.fbPct,
       pumps: X.pumps.map(p => Object.assign({}, p)), P19: X.filter.dpBar, P20: X.tank.levelPct, fills: X.fillsAgoH.map(h => now - h * H),
@@ -393,6 +477,13 @@
       last: Math.floor(now / (sec * 1000)) * sec * 1000 - X.interval.lastAgoS * 1000, weekAgo: X.tank.weekAgoPct,
       lastChangeover: now - X.changeover.agoH * H, lab: labNow(E, X, now)
     };
+    /* a walkthrough changes the values on this page only: nothing is written to the site's data */
+    const k = wkOf(E), LD = X.leakDemo;
+    if(k === 'leak'){ const z = v.zones.find(q => q.id === LD.zone); if(z) z.state = LD.state; v.codes.push({ code: 'LEAK ' + LD.zone, rule: 'A01' });
+      if(lkOf(E) >= 2){ v.P06 = LD.dpBar[LD.dpBar.length - 1]; v.P20 = LD.levelPct[LD.levelPct.length - 1]; } }
+    if(k === 'fault'){ const d = v.cdus.find(q => q.role === 'duty'), sb = v.cdus.find(q => q.role === 'standby'); d.run = false; d.ready = false; sb.run = true;
+      v.pumps.forEach(p => { if(p.cdu === d.id){ p.run = false; p.speedPct = 0; } if(p.cdu === sb.id && /A$/.test(p.id)){ p.run = true; p.speedPct = 70; } }); }
+    return v;
   }
 
   /* ---------- the calculated values C01 to C18 ---------- */
@@ -514,7 +605,7 @@
       T('sup', w(E, 'tSup'), num(v.P01, 1), u(E, 'c'), w(E, 'tSupR', { p: num(sp), a: num(sp + a04) }), popLines(E, v, false, '', w(E, 'fSup', { a: num(v.P02[0], 1), b: num(v.P02[1], 1), c: num(v.P02[2], 1), sp: num(c.C14, 1) })), 'dew'),
       T('ret', w(E, 'tRet'), num(v.P03, 1), u(E, 'c'), w(E, 'tRetR', { d: num(c.C02, 1) }), popLines(E, v, true, 'P01, P03', w(E, 'fRet', { r: num(v.P03, 1), s: num(v.P01, 1), d: num(c.C02, 1) })), 'app', true),
       T('flow', w(E, 'tFlow'), num(v.P07), u(E, 'lpm'), w(E, 'tFlowR', { k: num(c.C03, 2), m: num(minF) }), popLines(E, v, true, 'P07', w(E, 'fFlow', { f: num(v.P07), k: num(v.it), q: num(c.C03, 3), m: num(minF), r: X.rackLimits.minFlowLpm })), 'fkw', true),
-      T('dp', w(E, 'tDp'), num(v.P06, v.P06 * 10 % 1 ? 2 : 1), u(E, 'bar'), w(E, 'tDpR', { p: num(v.ctl.pumpSp, 1), a: num(X.site.dpLowBar, 1) }), popLines(E, v, false, '', w(E, 'fDp')), 'fil'),
+      T('dp', w(E, 'tDp'), num(v.P06, v.P06 * 10 % 1 ? 2 : 1), u(E, 'bar'), lkOf(E) >= 2 ? w(E, 'k_dpDip', { v: num(X.leakDemo.dpBar[0], 1) }) : w(E, 'tDpR', { p: num(v.ctl.pumpSp, 1), a: num(X.site.dpLowBar, 1) }), popLines(E, v, false, '', w(E, 'fDp')), 'fil'),
       T('app', w(E, 'tApp'), num(c.C01, 1), u(E, 'k'), w(E, 'tAppR', { b: num(b.approachK, 1), lo: b.lo, hi: b.hi }), popLines(E, v, true, 'P01, P08', w(E, 'fApp', { s: num(v.P01, 1), f: num(v.P08, 1), a: num(c.C01, 1), d: (c.C16.app >= 0 ? '+' : '') + num(c.C16.app, 1) })), 'app', true),
       T('heat', w(E, 'tHeat'), num(c.C04), u(E, 'kw'), w(E, 'tHeatR', { p: num(c.C05), k: num(v.it), h: num(c.C06) }),
         popLines(E, v, true, 'P07, P01, P03', w(E, 'fHeat', { f: num(v.P07), r: num(cool.densityKgL, 3), c: num(cool.cpKjKgK, 2), d: num(c.C02, 1), q: num(c.C04, 1), p: num(c.C05, 1), k: num(v.it), cap: num(c.cap), h: num(c.C06) })), 'fkw', true)
@@ -536,12 +627,17 @@
   function box(E, o){
     const pc = (a, b) => (a / b * 100).toFixed(2) + '%', sel = selOf(E) === o.id;
     const lines = (o.lines || []).filter(Boolean).map(l => `<span class="dcCduBv">${esc(l)}</span>`).join('');
-    return `<button type="button" class="dcCduBox${o.cls ? ' ' + o.cls : ''}${sel ? ' dcCduOn' : ''}${o.dim ? ' dcCduDim' : ''}" data-box="${esc(o.id)}" data-act="dcCduSel" data-v="${esc(o.id)}" aria-pressed="${sel}" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" style="left:${pc(o.x, VW)};top:${pc(o.y, VH)};width:${pc(o.w, VW)};height:${pc(o.h, VH)}">`
-      + `<span class="dcCduBi">${esc(o.title)}</span>${lines}${o.state ? `<span class="dcCduBs${o.sb ? ' dcCduSb' : ''}"><i></i>${esc(o.state)}</span>` : ''}</button>`;
+    const pri = `<span class="ekPriIc" data-sev="critical" data-ack="0" aria-hidden="true"></span>`;
+    const crit = o.crit ? `<span class="dcCduBv dcCduLkl">${pri}${esc(o.crit)}</span>` : '';
+    return `<button type="button" class="dcCduBox${o.cls ? ' ' + o.cls : ''}${sel ? ' dcCduOn' : ''}${o.path ? ' dcCduPathB' : ''}${o.dim ? ' dcCduDim' : ''}" data-box="${esc(o.id)}" data-act="dcCduSel" data-v="${esc(o.id)}" aria-pressed="${sel}" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" style="left:${pc(o.x, VW)};top:${pc(o.y, VH)};width:${pc(o.w, VW)};height:${pc(o.h, VH)}">`
+      + `<span class="dcCduBi">${o.icon ? pri + `<span class="dcCduSr">${esc(w(E, 'k_critical'))}, </span>` : ''}${esc(o.title)}</span>${lines}${crit}${o.state ? `<span class="dcCduBs${o.sb ? ' dcCduSb' : ''}${o.trip ? ' dcCduTrip' : ''}"><i></i>${esc(o.state)}</span>` : ''}</button>`;
   }
   function drawing(E, v, c){
-    const X = cduOf(E), boxes = [], pipe = [], lab = [], sel = selOf(E), L = links(E);
-    const lit = sel ? new Set([sel].concat(L.filter(l => l.to === sel).map(l => l.from), L.filter(l => l.from === sel).map(l => l.to))) : null;
+    const X = cduOf(E), boxes = [], pipe = [], lab = [], sel = selOf(E), L = links(E), wk = wkOf(E), lk = lkOf(E), LD = X.leakDemo, Z = lk ? LD.zones.find(z => z.id === LD.zone) : null;
+    const d0 = X.cdus.find(q => q.role === 'duty'), s0 = X.cdus.find(q => q.role === 'standby');
+    /* a walkthrough lights its own path: the fault, the CDUs with the manifold and the racks; the leak, its reader, the manifold and the racks of its zone */
+    const PATH = wk === 'fault' ? new Set([d0.id, s0.id, X.manifold].concat(X.racks.map(r => r.id))) : lk ? new Set([LD.reader, X.manifold].concat(Z.racks)) : null, isP = id => !!PATH && PATH.has(id);
+    const lit = PATH || (sel ? new Set([sel].concat(L.filter(l => l.to === sel).map(l => l.from), L.filter(l => l.from === sel).map(l => l.to))) : null);
     const dim = id => !!lit && !lit.has(id);
     const dry = { x: 10, y: 20, w: 180, h: 90 }, fwl = { x: 10, y: 195, w: 180, h: 90 }, man = { x: 570, y: 40, w: 130, h: 350 };
     const rk = i => ({ x: 770, y: 40 + i * 44.4, w: 220, h: 40 });
@@ -549,15 +645,20 @@
     boxes.push(box(E, { id: X.facility.id, title: w(E, 'p_fwl'), lines: [w(E, 'p_fwlV', { s: X.facility.supplyC, c: X.facility.cls })], cls: 'dcCduFwl', dim: dim(X.facility.id), x: fwl.x, y: fwl.y, w: fwl.w, h: fwl.h }));
     const cb = [{ x: 290, y: 30, w: 230, h: 165 }, { x: 290, y: 235, w: 230, h: 165 }];
     X.cdus.forEach((cd, i) => {
-      const duty = cd.role === 'duty', pumps = v.pumps.filter(p => p.cdu === cd.id), run = pumps.filter(p => p.run).length, sp = Math.max(0, ...pumps.map(p => p.speedPct));
+      const duty = cd.role === 'duty', trip = wk === 'fault' && duty, took = wk === 'fault' && !duty, act = trip ? false : duty || took, rd = !!lk && LD.reader === cd.id;
+      const pumps = v.pumps.filter(p => p.cdu === cd.id), run = pumps.filter(p => p.run).length, sp = Math.max(0, ...pumps.map(p => p.speedPct));
       const leak = cd.leak === 'none' ? w(E, 'p_noneV') : cd.leak;
-      boxes.push(box(E, { id: cd.id, title: cd.id, cls: 'dcCduCdu', sb: !duty, dim: dim(cd.id), state: duty ? w(E, 'p_duty') : w(E, cd.ready ? 'p_standbyR' : 'p_standbyN'),
-        lines: [duty ? w(E, 'p_hxL') : null, duty ? w(E, 'p_pumpsV', { r: run, n: pumps.length, s: sp }) : null, duty ? w(E, 'p_filtV', { v: num(cd.filterDpBar, 2) }) : null, w(E, 'p_leakV', { v: leak })], x: cb[i].x, y: cb[i].y, w: cb[i].w, h: cb[i].h }));
+      boxes.push(box(E, { id: cd.id, title: cd.id, cls: 'dcCduCdu' + (rd ? ' dcCduLk' : ''), sb: !act, trip, path: isP(cd.id), dim: dim(cd.id),
+        state: trip ? w(E, 'k_tripped') : took ? w(E, 'k_tookOver') : duty ? w(E, 'p_duty') : w(E, cd.ready ? 'p_standbyR' : 'p_standbyN'),
+        lines: [duty ? w(E, 'p_hxL') : null, duty || took ? w(E, 'p_pumpsV', { r: run, n: pumps.length, s: sp }) : null, duty ? w(E, 'p_filtV', { v: num(cd.filterDpBar, 2) }) : null, rd ? null : w(E, 'p_leakV', { v: leak }),
+          rd && lk >= 2 ? w(E, 'k_lvlV', { v: num(LD.levelPct[LD.levelPct.length - 1], 1) }) : null],
+        crit: rd ? w(E, 'p_leakV', { v: w(E, 'k_critical') }) : null, x: cb[i].x, y: cb[i].y, w: cb[i].w, h: cb[i].h }));
     });
-    boxes.push(box(E, { id: X.manifold, title: w(E, 'p_man'), cls: 'dcCduMan', dim: dim(X.manifold), lines: [X.manifold, w(E, 'p_manV'), w(E, 'p_manF', { f: num(v.P07) })], x: man.x, y: man.y, w: man.w, h: man.h }));
-    X.racks.forEach((r, i) => boxes.push(box(E, { id: r.id, title: r.id, cls: 'dcCduRk', dim: dim(r.id), lines: [w(E, 'p_rackV', { k: num(r.kw), f: num(r.flowLpm) })], ...rk(i) })));
+    boxes.push(box(E, { id: X.manifold, title: w(E, 'p_man'), cls: 'dcCduMan', path: isP(X.manifold), dim: dim(X.manifold), lines: [X.manifold, w(E, 'p_manV'), w(E, 'p_manF', { f: num(v.P07) })], x: man.x, y: man.y, w: man.w, h: man.h }));
+    X.racks.forEach((r, i) => boxes.push(box(E, { id: r.id, title: r.id, cls: 'dcCduRk' + (lk && r.id === LD.rack ? ' dcCduLkr' : lk && Z.racks.includes(r.id) ? ' dcCduLkz' : ''), icon: !!(lk && Z.racks.includes(r.id)), path: isP(r.id), dim: dim(r.id), lines: [w(E, 'p_rackV', { k: num(r.kw), f: num(r.flowLpm) })], ...rk(i) })));
     /* a pipe belongs to the two parts it joins; with a part selected, the pipes that do not touch it drop back */
-    const pp = (ends, cls, d, tri) => pipe.push(`<g class="dcCduPipe ${cls}${sel && !ends.includes(sel) ? ' dcCduDim' : ''}" data-ends="${ends.join(' ')}"><path d="${d}" vector-effect="non-scaling-stroke"/>${tri || ''}</g>`);
+    const pp = (ends, cls, d, tri) => { const off = PATH ? !ends.every(e => PATH.has(e)) : !!sel && !ends.includes(sel);
+      pipe.push(`<g class="dcCduPipe ${cls}${off ? ' dcCduDim' : PATH ? ' dcCduPath' : ''}" data-ends="${ends.join(' ')}"><path d="${d}" vector-effect="non-scaling-stroke"/>${tri || ''}</g>`); };
     const tri = (x, y, dir, s) => { s = s || 5; const P2 = dir === 'r' ? [[x + s, y], [x - s, y - s], [x - s, y + s]] : dir === 'l' ? [[x - s, y], [x + s, y - s], [x + s, y + s]] : dir === 'd' ? [[x, y + s], [x - s, y - s], [x + s, y - s]] : [[x, y - s], [x - s, y + s], [x + s, y + s]];
       return `<polygon points="${P2.map(p => p.join(',')).join(' ')}"/>`; };
     const txt = (x, y, t, a, dimmed) => lab.push(`<text class="dcCduPl${dimmed ? ' dcCduDim' : ''}" x="${x}" y="${y}" text-anchor="${a}">${esc(t)}</text>`);
@@ -568,18 +669,22 @@
     txt(dry.x + 82, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.supplyC) + ' ' + u(E, 'c'), 'end', !!sel && !dEnds.includes(sel)); txt(dry.x + 108, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.returnC) + ' ' + u(E, 'c'), 'start', !!sel && !dEnds.includes(sel));
     const fcy = fwl.y + fwl.h / 2;
     X.cdus.forEach((cd, i) => {
-      const duty = cd.role === 'duty', cy = cb[i].y + cb[i].h / 2, st = duty ? '' : ' dcCduStby', xm = (fwl.x + fwl.w + cb[i].x) / 2 + (duty ? -6 : 6);
+      const duty = cd.role === 'duty', act = wk === 'fault' ? !duty : duty, cy = cb[i].y + cb[i].h / 2, st = act ? '' : ' dcCduStby', xm = (fwl.x + fwl.w + cb[i].x) / 2 + (duty ? -6 : 6);
       const e1 = [X.facility.id, cd.id], e2 = [cd.id, X.manifold];
-      pp(e1, 'dcCduSup' + st, `M${fwl.x + fwl.w} ${fcy - 5}H${xm - 5}V${cy - 5}H${cb[i].x}`, duty ? tri(cb[i].x - 12, cy - 5, 'r') : '');
-      pp(e1, 'dcCduRet' + st, `M${cb[i].x} ${cy + 5}H${xm + 5}V${fcy + 5}H${fwl.x + fwl.w}`, duty ? tri(fwl.x + fwl.w + 12, fcy + 5, 'l') : '');
+      pp(e1, 'dcCduSup' + st, `M${fwl.x + fwl.w} ${fcy - 5}H${xm - 5}V${cy - 5}H${cb[i].x}`, act ? tri(cb[i].x - 12, cy - 5, 'r') : '');
+      pp(e1, 'dcCduRet' + st, `M${cb[i].x} ${cy + 5}H${xm + 5}V${fcy + 5}H${fwl.x + fwl.w}`, act ? tri(fwl.x + fwl.w + 12, fcy + 5, 'l') : '');
       const xa = cb[i].x + cb[i].w, xb = man.x, xc = (xa + xb) / 2;
-      pp(e2, 'dcCduSup' + st, `M${xa} ${cy - 7}H${xb}`, duty ? tri(xc, cy - 7, 'r') : '');
-      pp(e2, 'dcCduRet' + st, `M${xb} ${cy + 7}H${xa}`, duty ? tri(xc, cy + 7, 'l') : '');
-      if(duty){ const d2 = !!sel && !e2.includes(sel); txt(xc, cy - 14, num(v.P01, 1) + ' ' + u(E, 'c'), 'middle', d2); txt(xc, cy + 25, num(v.P03, 1) + ' ' + u(E, 'c'), 'middle', d2); }
+      pp(e2, 'dcCduSup' + st, `M${xa} ${cy - 7}H${xb}`, act ? tri(xc, cy - 7, 'r') : '');
+      pp(e2, 'dcCduRet' + st, `M${xb} ${cy + 7}H${xa}`, act ? tri(xc, cy + 7, 'l') : '');
+      if(act){ const d2 = !!sel && !e2.includes(sel); txt(xc, cy - 14, num(v.P01, 1) + ' ' + u(E, 'c'), 'middle', d2); txt(xc, cy + 25, num(v.P03, 1) + ' ' + u(E, 'c'), 'middle', d2); }
     });
     X.racks.forEach((r, i) => { const b = rk(i), cy = b.y + b.h / 2, e = [X.manifold, r.id];
       pp(e, 'dcCduSup dcCduStub', `M${man.x + man.w} ${cy - 4}H${b.x}`, tri(b.x - 7, cy - 4, 'r', 3.5)); pp(e, 'dcCduRet dcCduStub', `M${b.x} ${cy + 4}H${man.x + man.w}`); });
-    return `<div class="dcCduScroll"><div class="dcCduCv${sel ? ' dcCduSelOn' : ''}" dir="ltr"><svg class="dcCduLn" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">${pipe.join('')}</svg>`
+    /* the leak's rope zone: a dashed outline round the racks it covers */
+    let zone = '';
+    if(Z){ const ix = Z.racks.map(id => X.racks.findIndex(r => r.id === id)).filter(i => i >= 0);
+      if(ix.length){ const a = rk(Math.min(...ix)), b = rk(Math.max(...ix)); zone = `<rect class="dcCduZone" data-zone="${esc(Z.id)}" x="${a.x - 6}" y="${a.y - 3}" width="${a.w + 12}" height="${b.y + b.h + 3 - (a.y - 3)}"/>`; } }
+    return `<div class="dcCduScroll"><div class="dcCduCv${sel ? ' dcCduSelOn' : ''}" dir="ltr"><svg class="dcCduLn" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">${zone}${pipe.join('')}</svg>`
       + `<svg class="dcCduLb" viewBox="0 0 ${VW} ${VH}" aria-hidden="true">${lab.join('')}</svg>${boxes.join('')}</div></div>`;
   }
 
@@ -627,19 +732,20 @@
     return info(E, [w(E, 'srcInfo'), w(E, 'needT') + ': ' + w(E, 'needSum', { a: NEED.length, n: NEED.length })].concat(NEED.map(x => w(E, 'need.' + x[0]) + ': ' + w(E, 'shown'))), 'dc-cdu-src');
   }
 
+  /* acknowledging in EKO takes two presses; the record says who, role and when, and nothing goes to the CDU or the BMS */
+  function ackBox(E, id, cf, doneKey, label){
+    const n = (E.state.dcCduNoted || {})[id];
+    if(n) return `<p class="dcCduNoted" data-k="noted">${esc(w(E, doneKey, { u: n.who, r: n.role, t: iso(E, at(E, n.at)) }))}</p>`;
+    if(E.state.dcCduArm === id) return `<div class="dcCduAsk" role="alert"><b>${esc(cf)}</b><span class="dcCduActs"><button type="button" class="btnP btnSm" data-act="dcCduAck" data-id="${id}" aria-pressed="true">${esc(label)}</button><button type="button" class="btnG btnSm" data-act="dcCduDisarm">${esc(w(E, 'cancel'))}</button></span></div>`;
+    return `<button type="button" class="btnG btnSm" data-act="dcCduAck" data-id="${id}" aria-pressed="false">${esc(label)}</button>`;
+  }
+
   /* ---------- zone D: the alarms of this pod and the control state ---------- */
   function zoneD(E, v, c, A){
     const X = cduOf(E), sep = E.lang === 'ar' ? '، ' : ', ';
-    const noted = E.state.dcCduNoted || {}, armed = E.state.dcCduArm;
-    const ackBox = a => {
-      const n = noted[a.id];
-      if(n) return `<p class="dcCduNoted" data-k="noted">${esc(w(E, 'noted', { u: n.who, r: n.role, t: iso(E, at(E, n.at)) }))}</p>`;
-      if(armed === a.id) return `<div class="dcCduAsk" role="alert"><b>${esc(w(E, 'noteCf', { t: ruleText(E, a.rule) }))}</b><span class="dcCduActs"><button type="button" class="btnP btnSm" data-act="dcCduAck" data-id="${a.id}" aria-pressed="true">${esc(w(E, 'note'))}</button><button type="button" class="btnG btnSm" data-act="dcCduDisarm">${esc(w(E, 'cancel'))}</button></span></div>`;
-      return `<button type="button" class="btnG btnSm" data-act="dcCduAck" data-id="${a.id}" aria-pressed="false">${esc(w(E, 'note'))}</button>`;
-    };
-    const rows = A.length ? `<ul class="dcCduAl">${A.map(a => `<li class="dcCduAr" data-al="${a.id}" data-p="${a.pri}"><div class="dcCduAt">${priTag(E, a.pri)}<span>${esc(ruleText(E, a.rule))}</span></div>`
+    const rows = A.length ? `<ul class="dcCduAl">${A.map(a => `<li class="dcCduAr" data-al="${a.id}" data-p="${a.pri}"><button type="button" class="dcCduAt dcCduAtB" data-act="dcCduOv" data-v="inv:${a.id}" aria-label="${esc(ruleText(E, a.rule) + ': ' + w(E, 'rowOpen', { id: a.id }))}" title="${esc(w(E, 'rowOpen', { id: a.id }))}">${priTag(E, a.pri)}<span>${esc(ruleText(E, a.rule))}</span></button>`
       + `<p class="dcMeta">${esc([w(E, 'bySrc.' + a.by), dayAt(E, a.at) + sep + dur(E, v.now - a.at)].join(' · '))}</p>`
-      + `<div class="dcCduAa">${ackBox(a)}<span class="dcMeta">${esc(w(E, a.by === 'eko' ? 'ackEko' : 'ackCdu'))}</span></div></li>`).join('')}</ul>` : `<p class="dcNone">${esc(w(E, 'none'))}</p>`;
+      + `<div class="dcCduAa">${ackBox(E, a.id, w(E, 'noteCf', { t: ruleText(E, a.rule) }), 'noted', w(E, 'note'))}<span class="dcMeta">${esc(w(E, a.by === 'eko' ? 'ackEko' : 'ackCdu'))}</span></div></li>`).join('')}</ul>` : `<p class="dcNone">${esc(w(E, 'none'))}</p>`;
     const ctl = v.ctl, d = v.cdus.find(q => q.role === 'duty'), s = v.cdus.find(q => q.role === 'standby'), lead = v.cdus.find(q => q.run) || d, other = v.cdus.find(q => !q.run) || s;
     const kv = [[w(E, 'ctlPump'), w(E, 'ctlPumpV', { m: w(E, { DP: 'mDP', flow: 'mFlow', temp: 'mTemp', speed: 'mSpeed' }[ctl.pumpMode] || 'mDP'), v: num(ctl.pumpSp, 1), u: u(E, ctl.pumpMode === 'DP' ? 'bar' : 'lpm') })],
       [w(E, 'ctlValve'), ctl.valveMode === 'supply' ? w(E, 'ctlValveV', { v: num(ctl.valveSpC) }) : w(E, 'ctlValveA', { v: num(ctl.valveSpK || 0, 1) })],
@@ -745,7 +851,7 @@
   }
 
   /* ---------- the right column's cards: the alarm rules, and the three drawers an engineer adds a record with ---------- */
-  const ovOf = E => { const o = E.state.dcCduOv; return o === 'rules' || ['dr:lab', 'dr:base', 'dr:log'].includes(o) ? o : ''; };
+  const ovOf = E => { const o = E.state.dcCduOv; return o === 'rules' || ['dr:lab', 'dr:base', 'dr:log'].includes(o) || /^inv:A\d\d$/.test(o || '') ? o : ''; };
   const xBtn = (E, label) => `<button type="button" class="iconbtn icon26 dcCduX" data-act="dcCduOv" data-v="" aria-label="${esc(label)}" title="${esc(label)}">×</button>`;
   const delayText = (E, sec) => !sec ? w(E, 'dImm') : sec % 60 ? w(E, 'dS', { n: sec }) : w(E, 'dM', { n: sec / 60 });
   function rulesCard(E){
@@ -768,29 +874,99 @@
       + `${FORM.bad.length ? `<p class="dcCduBad" role="alert">${esc(w(E, 'badF'))}</p>` : ''}${FORM.ask ? `<p class="dcCduBad" role="alert">${esc(w(E, 'dirtyQ'))}</p>` : ''}`
       + `<div class="dcCduActs"><button type="button" class="btnP btnSm" data-act="dcCduSave" data-v="${kind}">${esc(w(E, 'save'))}</button>${FORM.ask ? `<button type="button" class="btnG btnSm" data-act="dcCduDiscard">${esc(w(E, 'discard'))}</button>` : `<button type="button" class="btnG btnSm" data-act="dcCduCancel">${esc(w(E, 'cancel'))}</button>`}</div></div>`;
   }
-  const overlay = E => { const o = ovOf(E); return o === 'rules' ? rulesCard(E) : o ? drawer(E, o.slice(3)) : ''; };
-  const whoOf = E => { const u = E.data && E.data.user; return (u && (E.lang === 'ar' ? u.nameAr || u.name : u.name)) || w(E, 'you'); };
+  /* the investigation of one alarm: what EKO reads, where, what to check, what the operator does */
+  function invCard(E, id){
+    const v = V(E), c = calc(E, v), a = alarms(E, v, c).find(q => q.id === id), X = cduOf(E); if(!a) return '';
+    const fl = a.k === 'fills', sep = E.lang === 'ar' ? '، ' : ', ', wo = (E.state.dcCduWo || {})[a.id], duty = (v.cdus.find(q => q.run) || v.cdus[0]).id;
+    const lines = (fl ? w(E, 'ck.fills', { l: num(c.C15.loss, 1) }) : w(E, 'ck.gen')).split('|');
+    const reads = fl ? w(E, 'rd.fills', { n: c.C15.wk, x: X.site.fillsX, b: X.baseline.fillsWeek }) : w(E, 'rd.gen', { c: ruleText(E, a.rule), id: a.id, s: X.interval.s });
+    return `<div class="alcard dcCard dcCduOv dcCduInv" data-ov="inv" data-al="${a.id}" aria-live="polite"><button type="button" class="btnG btnSm dcCduBack" data-act="dcCduOv" data-v="">${esc((E.lang === 'ar' ? '› ' : '‹ ') + w(E, 'invBack'))}</button>`
+      + `<div class="dcH"><span class="alcardt">${esc(w(E, 'invT'))}</span><span class="dcCduSp"></span>${xBtn(E, w(E, 'drClose'))}</div>`
+      + `<h3 class="dcCduIt">${priTag(E, a.pri)} <span>${esc(ruleText(E, a.rule))}</span></h3>`
+      + `<p class="dcMeta">${esc([w(E, 'bySrc.' + a.by), w(E, 'invRaised', { t: dayAt(E, a.at), d: dur(E, v.now - a.at) })].join(' · '))}</p>`
+      + `<h4 class="dcCduH4">${esc(w(E, 'reads'))}</h4><p>${esc(reads)}</p>`
+      + `<h4 class="dcCduH4">${esc(w(E, 'where'))}</h4><p>${esc(w(E, fl ? 'wh.fills' : 'wh.gen', { a: iso(E, duty) }))}</p>`
+      + `<h4 class="dcCduH4">${esc(w(E, 'check'))}</h4><ul class="dcCduCk">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`
+      + `<h4 class="dcCduH4">${esc(w(E, 'act'))}</h4><div class="dcCduAa">${ackBox(E, a.id, w(E, 'noteCf', { t: ruleText(E, a.rule) }), 'noted', w(E, 'note'))}`
+      + `${wo ? `<p class="dcCduNoted" data-k="wo">${esc(w(E, 'woDone', { t: iso(E, at(E, wo)) }))}</p>` : `<button type="button" class="btnG btnSm" data-act="dcCduWo" data-id="${a.id}">${esc(w(E, 'wo'))}</button>`}</div>`
+      + `<p class="dcMeta">${esc(w(E, a.by === 'eko' ? 'ackEko' : 'ackCdu'))}</p><p class="dcMeta">${esc(w(E, 'invClr'))}</p></div>`;
+  }
+  const overlay = E => { const o = ovOf(E); return o === 'rules' ? rulesCard(E) : /^inv:/.test(o) ? invCard(E, o.slice(4)) : o ? drawer(E, o.slice(3)) : ''; };
+  const whoOf = E => { const u = E.data && E.data.user; return (u && (E.lang === 'ar' ? u.nameAr || u.name : u.name)) || w(E, 'k_you'); };
   const roleOf = E => { const r = E.role ? E.role() : 'engineer', k = { technician: 'roleTechnician', engineer: 'roleEngineer', executive: 'roleExecutive', manager: 'roleManager', security: 'roleSecurity', partner: 'rolePartner', superuser: 'roleSuperUser' }[r]; return k && E.t(k) !== k ? E.t(k) : r; };
+
+  /* ---------- the Walkthroughs menu, its bar and the two cards (the three 3D ones are listed and not offered) ---------- */
+  const WK = { heat: { t: 'wkHeat', v: '3d' }, pow: { t: 'wkPow', v: '3d' }, fault: { t: 'wkFault', v: '' }, leak: { t: 'wkLeak', v: 'diagram' }, irk: { t: 'wkIrk', v: '3d' } };
+  const vwWord = (E, k) => w(E, k === '3d' ? 'vw3d' : k === 'diagram' ? 'vwDiag' : 'vwHere');
+  function walkBtn(E){
+    const open = !!E.state.dcCduMenu, it = k => { const dis = WK[k].v === '3d';
+      return `<button type="button" class="dcCduWki" data-act="dcCduWalk" data-v="${k}"${dis ? ' disabled' : ''}${wkOf(E) === k ? ' aria-current="true"' : ''}><span>${esc(w(E, WK[k].t))}<span class="dcMeta"> · ${esc(vwWord(E, WK[k].v))}</span></span>${dis ? `<span class="dcMeta">${esc(w(E, 'wk3d'))}</span>` : ''}</button>`; };
+    return `<span class="dcCduWkw"><button type="button" class="btnG btnSm dcCduWkB" data-act="dcCduMenu" aria-expanded="${open}"${open ? ' aria-controls="dcCduWkm"' : ''} aria-label="${esc(w(E, 'wkMenu'))}"><span>${esc(w(E, 'wk'))}</span><span class="dcCduChev" aria-hidden="true"></span></button>`
+      + `${open ? `<div class="dcCduWkm" id="dcCduWkm" role="group" aria-label="${esc(w(E, 'wkMenu'))}">${['heat', 'pow', 'fault', 'leak', 'irk'].map(it).join('')}</div>` : ''}</span>`;
+  }
+  function walkBar(E){
+    const k = wkOf(E); if(!k) return '';
+    return `<div class="dcCduWk" data-wk="${k}" role="status"><span>${esc(w(E, 'wkBar', { n: w(E, WK[k].t), v: vwWord(E, WK[k].v || 'diagram') }))}</span>${info(E, [w(E, k === 'leak' ? 'wkInfoLeak' : 'wkInfoFault')], 'dc-cdu-wk-' + k)}`
+      + `<button type="button" class="btnG btnSm dcCduWkX" data-act="dcCduWkX">${esc(w(E, 'wkExit'))}</button></div>`;
+  }
+  /* what if the duty CDU stops: what it served, who takes over, and that no alarm is raised on the site */
+  function faultCard(E, v, c){
+    const X = cduOf(E), a = X.cdus.find(q => q.role === 'duty'), b = X.cdus.find(q => q.role === 'standby'), rs = X.racks.map(r => r.id);
+    return `<div class="alcard dcCard dcCduWi" data-k="fault" aria-live="polite"><div class="dcH"><span class="alcardt">${esc(w(E, 'k_wiT', { a: iso(E, a.id) }))}</span></div>`
+      + `<p>${esc(w(E, 'k_wiCard1', { a: iso(E, a.id), m: iso(E, X.manifold), r: w(E, 'b_racksR', { a: iso(E, rs[0]), b: iso(E, rs[rs.length - 1]), n: rs.length }) }))}</p>`
+      + `<p>${esc(w(E, 'k_wiCard2', { b: iso(E, b.id), k: num(c.C04), s: num(v.P01) }))}</p><p class="dcMeta">${esc(w(E, 'k_wiCard3'))}</p>`
+      + `<button type="button" class="btnG btnSm dcCduWkX" data-act="dcCduWkX">${esc(w(E, 'k_clear'))}</button></div>`;
+  }
+  const spark = (a, cls, at) => { const n = a.length, lo = Math.min(...a), hi = Math.max(...a), sp = hi - lo || 1, X = i => (i / (n - 1) * 236 + 2).toFixed(1), Y = x => (22 - (x - lo) / sp * 18).toFixed(1);
+    return `<svg class="dcCduLkSp ${cls}" viewBox="0 0 240 26" preserveAspectRatio="none" aria-hidden="true"><line class="dcCduLkAt" x1="${X(at)}" x2="${X(at)}" y1="0" y2="26"/><path d="${a.map((x, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(x)).join('')}"/></svg>`; };
+  /* the leak scenario, one step at a time: what EKO reads, what it affects, what to check, what the operator does */
+  function leakCard(E, v){
+    const X = cduOf(E), L = X.leakDemo, Z = L.zones.find(z => z.id === L.zone), i = lkOf(E), sb = X.cdus.find(q => q.role === 'standby'), sep = E.lang === 'ar' ? '، ' : ', ', n = L.dpBar.length;
+    const rk = iso(E, L.rack), zn = iso(E, L.zone), dp0 = L.dpBar[0], dp1 = L.dpBar[n - 1], lv0 = L.levelPct[0], lv1 = L.levelPct[n - 1], P = t => `<p>${esc(t)}</p>`;
+    const wo = (E.state.dcCduWo || {}).leak, started = E.state.dcCduLkAt || v.now;
+    let body = '';
+    if(i === 1) body = P(w(E, 'k_s1a', { m: iso(E, X.manifold), r: rk, z: zn })) + P(w(E, 'k_s1b', { c: iso(E, L.reader), t: iso(E, at(E, started)) })) + `<p class="dcMeta">${esc(w(E, 'k_s1c'))}</p>`;
+    else if(i === 2) body = P(w(E, 'k_s2a', { r: rk, z: zn, l: Z.racks.map(r => iso(E, r)).join(sep) })) + P(w(E, 'k_s2b', { a: num(dp0, 2), b: num(dp1, 2) })) + P(w(E, 'k_s2c', { a: num(lv0), b: num(lv1) }))
+      + `<div class="dcCduLkTr"><span class="dcMeta">${esc(w(E, 'k_s2t', { n }))}</span><div class="dcCduLkRow"><span>${esc(w(E, 'k_s2dp', { v: num(dp1, 2) }))}</span>${spark(L.dpBar, 'dcCduLkDp', L.alarmAt)}</div>`
+      + `<div class="dcCduLkRow"><span>${esc(w(E, 'k_s2lv', { v: num(lv1, 1) }))}</span>${spark(L.levelPct, 'dcCduLkLv', L.alarmAt)}</div></div>`;
+    else if(i === 3){ const row = (k, t, val, nt, na) => `<li data-k="${k}"><span class="dcCduLkT">${esc(t)}</span><span class="dcCduLkV${na ? ' dcCduLkNa' : ''}">${esc(val)}</span><span class="dcMeta">${esc(nt)}</span></li>`;
+      body = `<ul class="dcCduLkCk">${row('valve', w(E, 'k_c1', { r: rk }), w(E, 'k_c1v'), w(E, 'k_c1n'), true)}${row('tray', w(E, 'k_c2', { r: rk }), w(E, 'k_c2v'), w(E, 'k_c2n'), true)}`
+        + `${row('standby', w(E, 'k_c3', { s: iso(E, sb.id) }), w(E, sb.ready ? 'p_standbyR' : 'p_standbyN'), w(E, sb.ready ? 'k_c3n' : 'k_c3nn', { l: num(sb.levelPct) }))}</ul>`; }
+    else body = `<ol class="dcCduLkOp"><li><p>${esc(w(E, 'k_o1'))}</p>${ackBox(E, 'leak', w(E, 'k_ackCf'), 'k_acked', w(E, 'k_ack'))}</li>`
+      + `<li><p>${esc(w(E, 'k_o2', { r: rk }))}</p>${wo ? `<p class="dcCduNoted" data-k="wo">${esc(w(E, 'woDone', { t: iso(E, at(E, wo)) }))}</p>` : `<button type="button" class="btnG btnSm" data-act="dcCduWo" data-id="leak">${esc(w(E, 'wo'))}</button>`}</li><li><p>${esc(w(E, 'k_o3'))}</p></li></ol>`;
+    return `<div class="alcard dcCard dcCduLkCard" data-k="leak" data-step="${i}" aria-live="polite"><div class="dcH"><span class="alcardt">${esc(w(E, 'k_lkT', { r: rk }))}</span>${info(E, w(E, 'k_lkInfo').replace(/\*\*/g, '').split('\n'), 'dc-cdu-lk')}</div>`
+      + `<p class="dcCduLkSt"><span>${esc(w(E, 'k_lkStep', { i, n: LK_N }))}</span><b>${esc(w(E, 'k_s' + i + 'T'))}</b></p><div class="dcCduLkB">${body}</div>`
+      + `<div class="dcCduActs"><button type="button" class="btnG btnSm" data-act="dcCduLk" data-v="back"${i > 1 ? '' : ' disabled'}>${esc(w(E, 'k_lkBack'))}</button><button type="button" class="btnP btnSm dcCduLkNx" data-act="dcCduLk" data-v="${i < LK_N ? 'next' : 'reset'}">${esc(w(E, i < LK_N ? 'k_lkNext' : 'k_lkFinish'))}</button>`
+      + `<span class="dcCduSp"></span><button type="button" class="btnG btnSm" data-act="dcCduLk" data-v="reset">${esc(w(E, 'k_lkReset'))}</button></div></div>`;
+  }
+  const walkCard = (E, v, c) => { const k = wkOf(E); return k === 'leak' ? leakCard(E, v) : k === 'fault' ? faultCard(E, v, c) : ''; };
+  /* ending a walkthrough puts the page back as it was: the leak's own notes and request go with it */
+  const endWalk = E => { if(!E.state.dcCduWk) return {};
+    const n = Object.assign({}, E.state.dcCduNoted), o = Object.assign({}, E.state.dcCduWo); delete n.leak; delete o.leak;
+    return { dcCduWk: null, dcCduLk: 0, dcCduLkAt: null, dcCduMenu: false, dcCduNoted: n, dcCduWo: o, dcCduArm: E.state.dcCduArm === 'leak' ? null : E.state.dcCduArm }; };
 
   P.WIDGETS.dcCdu = E => {
     if(!cduOf(E)) return `<div class="pwarea dcCdu" data-pg="dc-cdu"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
-    return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}</div>`
-      + `${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
-      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || partCard(E, v, c) || zoneD(E, v, c, A)}</aside></div></div>`;
+    return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}${walkBtn(E)}</div>`
+      + `${walkBar(E)}${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${lkOf(E) ? `<span class="dcCduZl"><i aria-hidden="true"></i>${esc(w(E, 'k_zoneL', { z: iso(E, cduOf(E).leakDemo.zone) }))}</span>` : ''}${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
+      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || walkCard(E, v, c) || partCard(E, v, c) || zoneD(E, v, c, A)}</aside></div></div>`;
   };
 
   /* Esc closes the rules card or a drawer (an edited drawer asks first); what is typed in a drawer is kept as it is typed */
   if(typeof document !== 'undefined'){
     document.addEventListener('keydown', ev => {
       const E = window.EKO;
-      if(ev.key !== 'Escape' || !E || !E.state || ev.defaultPrevented || !document.querySelector('.dcCdu') || document.querySelector('.ipop[aria-expanded="true"]') || !(ovOf(E) || E.state.dcCduSel)) return;
+      if(ev.key !== 'Escape' || !E || !E.state || ev.defaultPrevented || !document.querySelector('.dcCdu') || document.querySelector('.ipop[aria-expanded="true"]') || !(ovOf(E) || E.state.dcCduSel || E.state.dcCduWk || E.state.dcCduMenu)) return;
       ev.preventDefault();
+      if(E.state.dcCduMenu){ E.set({ dcCduMenu: false }); setTimeout(() => { const b = document.querySelector('.dcCduWkB'); if(b) b.focus(); }, 40); return; }
+      if(!ovOf(E) && E.state.dcCduWk){ E.set(endWalk(E)); setTimeout(() => { const b = document.querySelector('.dcCduWkB'); if(b) b.focus(); }, 40); return; }
       if(!ovOf(E)){ const id = E.state.dcCduSel; E.set({ dcCduSel: null }); setTimeout(() => { const b = document.querySelector('.dcCduBox[data-box="' + id + '"]'); if(b) b.focus(); }, 40); return; }
       if(ovOf(E) !== 'rules' && FORM.dirty && !FORM.ask){ FORM.ask = true; E.set({}); return; }
-      formReset(''); E.set({ dcCduOv: null });
-      setTimeout(() => { const b = document.querySelector('.dcCduRulesB'); if(b) b.focus(); }, 60);
+      const was = ovOf(E); formReset(''); E.set({ dcCduOv: null });
+      setTimeout(() => { const b = document.querySelector(/^inv:/.test(was) ? '.dcCduAtB[data-v="' + was + '"]' : '.dcCduRulesB'); if(b) b.focus(); }, 60);
     });
+    document.addEventListener('click', ev => { const E = window.EKO; if(!E || !E.state || !E.state.dcCduMenu || (ev.target && ev.target.closest && ev.target.closest('.dcCduWkw'))) return; E.set({ dcCduMenu: false }); });
     document.addEventListener('input', ev => { const t = ev.target; if(t && t.dataset && t.dataset.f && FORM.kind && t.closest && t.closest('.dcCduDr')){ FORM.v[t.dataset.f] = t.value; FORM.dirty = true; } });
   }
 
@@ -801,11 +977,21 @@
     dcCduRange: el => window.EKO.set({ dcCduRange: el.dataset.v }),
     /* pressing a part selects it (its links light, the rest drops back, its card opens); pressing it again in the drawing, or the card's close, lets go */
     dcCduSel: el => { const E = window.EKO, v = el.dataset.v || null, was = E.state.dcCduSel, nx = v && v === was && el.closest && el.closest('.dcCduCv') ? null : v; formReset('');
-      E.set({ dcCduSel: nx, dcCduOv: null });
+      E.set(Object.assign({ dcCduSel: nx, dcCduOv: null }, endWalk(E)));
       setTimeout(() => { const t = document.querySelector('.dcCduBox[data-box="' + (nx || was) + '"]'); if(t) t.focus(); }, 40); },
     dcCduTab: el => window.EKO.set({ dcCduTab: el.dataset.v }),
-    dcCduOv: el => { const E = window.EKO, v = el.dataset.v || null; if(!v || !v.startsWith('dr:')) formReset(''); E.set(v ? { dcCduOv: v, dcCduSel: null } : { dcCduOv: v });
-      setTimeout(() => { const t = document.querySelector(v ? '.dcCduOv input, .dcCduOv .dcCduX' : '.dcCduRulesB'); if(t) t.focus(); }, 60); },
+    dcCduOv: el => { const E = window.EKO, v = el.dataset.v || null, was = ovOf(E); if(!v || !v.startsWith('dr:')) formReset(''); E.set(v ? Object.assign({ dcCduOv: v, dcCduSel: null }, endWalk(E)) : { dcCduOv: v });
+      setTimeout(() => { const t = document.querySelector(v ? '.dcCduOv input, .dcCduOv .dcCduBack, .dcCduOv .dcCduX' : /^inv:/.test(was) ? '.dcCduAtB[data-v="' + was + '"]' : '.dcCduRulesB'); if(t) t.focus(); }, 60); },
+    dcCduWo: el => { const E = window.EKO, id = el.dataset.id; if(id) E.set({ dcCduWo: Object.assign({}, E.state.dcCduWo, { [id]: E.nowMs() }) }); },
+    dcCduMenu: () => { const E = window.EKO, open = !E.state.dcCduMenu; E.set({ dcCduMenu: open }); if(open) setTimeout(() => { const b = document.querySelector('.dcCduWkm button:not([disabled])'); if(b) b.focus(); }, 40); },
+    /* a walkthrough replaces the open card and the selected part; it changes values on this page only */
+    dcCduWalk: el => { const E = window.EKO, k = el.dataset.v; if(!WK[k] || WK[k].v === '3d') return; formReset('');
+      E.set(Object.assign(endWalk(E), { dcCduWk: k, dcCduLk: k === 'leak' ? 1 : 0, dcCduLkAt: E.nowMs(), dcCduMenu: false, dcCduOv: null, dcCduSel: null }));
+      setTimeout(() => { const b = document.querySelector('.dcCduWkX'); if(b) b.focus(); }, 60); },
+    dcCduWkX: () => { const E = window.EKO; E.set(endWalk(E)); setTimeout(() => { const b = document.querySelector('.dcCduWkB'); if(b) b.focus(); }, 60); },
+    dcCduLk: el => { const E = window.EKO, v = el.dataset.v, i = lkOf(E); if(!i) return;
+      if(v === 'back') E.set({ dcCduLk: Math.max(1, i - 1) }); else if(v === 'next') E.set({ dcCduLk: Math.min(LK_N, i + 1) }); else { E.set(endWalk(E)); setTimeout(() => { const b = document.querySelector('.dcCduWkB'); if(b) b.focus(); }, 60); return; }
+      setTimeout(() => { const b = document.querySelector('.dcCduLkNx'); if(b) b.focus(); }, 60); },
     /* acknowledging takes two presses: the record is in EKO and cannot be taken back; nothing goes to the CDU or the BMS */
     dcCduAck: el => { const E = window.EKO, id = el.dataset.id; if(!id) return;
       if(E.state.dcCduArm !== id){ E.set({ dcCduArm: id }); setTimeout(() => { if(window.EKO === E && E.state.dcCduArm === id) E.set({ dcCduArm: null }); }, 8000); return; }

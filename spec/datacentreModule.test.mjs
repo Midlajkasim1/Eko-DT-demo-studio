@@ -2445,3 +2445,135 @@ test('Liquid cooling (CDU): the part cards have no banned wording or maker names
     if (lang === 'ar') assert.match(card(d.html()), /يعتمد على/)
   }
 })
+
+const inv = html => cdText((html.match(/<div class="alcard dcCard dcCduOv dcCduInv"[\s\S]*?<\/aside>/) || [''])[0])
+const lkc = html => cdText((html.match(/<div class="alcard dcCard dcCduLkCard"[\s\S]*?<\/aside>/) || [''])[0])
+
+test('Liquid cooling (CDU): an alarm row opens its investigation, with what EKO reads, where, what to check and what the operator does', () => {
+  const { fire, html, E2 } = cduDrive()
+  assert.match(html(), /<button type="button" class="dcCduAt dcCduAtB" data-act="dcCduOv" data-v="inv:A19" aria-label="Fill events above baseline: Open the investigation for A19"/)
+  fire('dcCduOv', { v: 'inv:A19' })
+  let h = html(), t = inv(h)
+  assert.doesNotMatch(h, /class="alcard dcCard dcCduD"/)
+  assert.match(t, /^‹ Back to Liquid cooling Investigation ×/)
+  assert.match(t, /Fill events above baseline/)
+  assert.match(t, /What EKO reads Fill pump starts: 3 in 7 days; the rule raises above 2 times the commissioning rate of 1 a week\./)
+  assert.match(t, /Where .*make-up tank and fill pump/)
+  assert.match(t, /What to check Look for coolant on the floor[\s\S]*Compare the tank level fall \(2\.5 % in 7 days\)[\s\S]*Check the quick disconnects/)
+  assert.equal((h.match(/<ul class="dcCduCk">[\s\S]*?<\/ul>/)[0].match(/<li>/g) || []).length, 3)
+  assert.match(t, /What the operator does Acknowledge in EKO Raise request \(simulated\)/)
+  assert.match(t, /The alarm clears when its condition ends; EKO cannot clear it\./)
+  // acknowledge: two presses, the same record as on the alarms panel
+  fire('dcCduAck', { id: 'A19' }); assert.match(inv(html()), /Acknowledge "Fill events above baseline" in EKO\?/)
+  fire('dcCduAck', { id: 'A19' }); assert.match(inv(html()), /Acknowledged in EKO by .+ at \d\d:\d\d/)
+  // the request is simulated and says so
+  assert.doesNotMatch(inv(html()), /Request drafted/)
+  fire('dcCduWo', { id: 'A19' }); assert.match(inv(html()), /Request drafted at \d\d:\d\d, simulated: not sent to CAFM/)
+  fire('dcCduOv', { v: '' }); h = html()
+  assert.match(h, /class="alcard dcCard dcCduD"/); assert.match(cdText(h), /Acknowledged in EKO by/)
+  // an alarm that is not active, or a made up id, falls back to the alarms panel
+  fire('dcCduOv', { v: 'inv:A01' }); assert.match(html(), /class="alcard dcCard dcCduD"/); assert.doesNotMatch(html(), /dcCduInv/)
+  E2.state.dcCduOv = 'inv:nonsense'; assert.match(html(), /class="alcard dcCard dcCduD"/)
+})
+
+test('Liquid cooling (CDU): the Walkthroughs menu lists five, offers the CDU fault and the leak, and states why the 3D ones are not offered', () => {
+  const { fire, html, E2 } = cduDrive()
+  assert.match(html(), /class="btnG btnSm dcCduWkB" data-act="dcCduMenu" aria-expanded="false"/); assert.doesNotMatch(html(), /dcCduWkm/)
+  fire('dcCduMenu'); const h = html(), items = [...h.matchAll(/<button type="button" class="dcCduWki"[\s\S]*?<\/button>/g)].map(m => m[0])
+  assert.match(h, /aria-expanded="true" aria-controls="dcCduWkm"/); assert.equal(items.length, 5)
+  assert.deepEqual(items.map(i => /data-v="(\w+)"/.exec(i)[1]), ['heat', 'pow', 'fault', 'leak', 'irk'])
+  assert.deepEqual(items.map(i => / disabled/.test(i)), [true, true, false, false, true])
+  assert.match(cdText(items[0]), /^Heat path · 3D view Needs the 3D view, which is not on screen here$/)
+  assert.match(cdText(items[2]), /^CDU fault playback · this view$/); assert.match(cdText(items[3]), /^Leak scenario · diagram$/)
+  assert.match(cdText(items[4]), /^Alternative design: in-rack CDUs \(illustrative\) · 3D view/)
+  fire('dcCduWalk', { v: 'heat' }); assert.equal(E2.state.dcCduWk, undefined)   // a 3D walkthrough cannot be started
+  fire('dcCduMenu'); assert.doesNotMatch(html(), /dcCduWkm/)
+})
+
+test('Liquid cooling (CDU): the CDU fault playback stops the duty CDU, lights the path, and changes nothing on the site', () => {
+  const { fire, html, E2, data } = cduDrive(), before = JSON.stringify(data)
+  fire('dcCduWalk', { v: 'fault' })
+  let h = html()
+  assert.equal(E2.state.dcCduWk, 'fault')
+  assert.match(cdText(h.match(/<div class="dcCduWk"[\s\S]*?<\/div>/)[0]), /^Walkthrough: CDU fault playback · showing the diagram .*Exit walkthrough$/)
+  const box = id => cdText(h.match(new RegExp('<button type="button" class="dcCduBox[^"]*" data-box="' + id + '"[\\s\\S]*?</button>'))[0])
+  assert.match(box('CDU-AI-01'), /Pumps 0 of 2 · 0 % .*Stopped/); assert.match(box('CDU-AI-02'), /Pumps 1 of 2 · 70 % .*Took over/)
+  assert.match(h, /class="dcCduBox dcCduCdu dcCduPathB[^"]*" data-box="CDU-AI-02"|class="dcCduBox dcCduCdu[^"]*dcCduPathB[^"]*" data-box="CDU-AI-02"/)
+  const dimmed = [...h.matchAll(/class="dcCduBox[^"]*dcCduDim[^"]*" data-box="([^"]+)"/g)].map(m => m[1]); assert.deepEqual(dimmed.sort(), ['DRY-AI', 'FWL-AI'])
+  const t = cdText(h.match(/<div class="alcard dcCard dcCduWi"[\s\S]*?<\/aside>/)[0])
+  assert.match(t, /^What if CDU-AI-01 trips CDU-AI-01 served RK-AI-01 to RK-AI-08 \(8 racks\) through MAN-AI-01\./)
+  assert.match(t, /CDU-AI-02 takes over the 816 kW to liquid; the secondary supply holds 42 °C \(modelled\)\./)
+  assert.match(t, /No alarm record is created and no site count changes\. Clear$/)
+  assert.doesNotMatch(h, /class="alcard dcCard dcCduD"/)
+  assert.equal(JSON.stringify(data), before)
+  fire('dcCduWkX'); h = html()
+  assert.equal(E2.state.dcCduWk, null); assert.doesNotMatch(h, /dcCduWi|class="dcCduWk"|dcCduPathB/); assert.match(box('CDU-AI-01'), /Pumps 1 of 2 · 70 %.*Duty, running/)
+  assert.match(h, /class="alcard dcCard dcCduD"/)
+})
+
+test('Liquid cooling (CDU): the leak scenario goes through four steps, shows the leak on the drawing and the dip in the tile, and ends clean', () => {
+  const { fire, html, E2, data } = cduDrive(), before = JSON.stringify(data)
+  fire('dcCduWalk', { v: 'leak' })
+  let h = html(), t = lkc(h)
+  assert.match(cdText(h.match(/<div class="dcCduWk"[\s\S]*?<\/div>/)[0]), /^Walkthrough: Leak scenario · showing the diagram/)
+  assert.match(t, /^Leak under the row manifold at RK-AI-05 .*Step 1 of 4 Leak detected/)
+  assert.match(t, /The leak rope under MAN-AI-01 at RK-AI-05 reports Critical, zone LD-AI-Z2\./)
+  assert.match(t, /Read from CDU-AI-01 at \d\d:\d\d \(demo clock\)\./); assert.match(t, /A leak detector reports one of three states: OK, Warning or Critical\./)
+  assert.match(t, /Back Next Reset/); assert.match(h, /data-act="dcCduLk" data-v="back" disabled/)
+  // the drawing: the reader and the rack outlined, the zone's racks marked, a dashed zone, the path lit
+  assert.match(cdText(h.match(/<button type="button" class="dcCduBox[^"]*" data-box="CDU-AI-01"[\s\S]*?<\/button>/)[0]), /Leak Critical/)
+  assert.match(h, /class="dcCduBox dcCduRk dcCduLkr[^"]*" data-box="RK-AI-05"/); assert.match(h, /class="dcCduBox dcCduRk dcCduLkz[^"]*" data-box="RK-AI-04"/); assert.match(h, /class="dcCduBox dcCduRk dcCduLkz[^"]*" data-box="RK-AI-06"/)
+  assert.equal((h.match(/class="dcCduZone" data-zone="LD-AI-Z2"/g) || []).length, 1)
+  assert.match(h, /class="dcCduBox dcCduRk[^"]*dcCduDim[^"]*" data-box="RK-AI-01"/); assert.doesNotMatch(h, /class="dcCduBox dcCduRk[^"]*dcCduDim[^"]*" data-box="RK-AI-05"/)
+  assert.match(cdText(h.match(/<span class="alcardt">Loop view[\s\S]*?<\/div>/i) ? h.match(/<span class="alcardt">Loop view[\s\S]*?<\/div>/i)[0] : h), /Rope zone LD-AI-Z2 \(assumed\)/)
+  assert.equal(cduChips(h).leak.st, 'alarm'); assert.match(cduChips(h).leak.text, /Leak LD-AI-Z2 Critical/)
+  assert.doesNotMatch(cduTiles(h).dp, /From 1\.2 bar/)
+  fire('dcCduLk', { v: 'next' }); h = html(); t = lkc(h)
+  assert.match(t, /Step 2 of 4 What it affects/); assert.match(t, /RK-AI-05, and the racks beside it: .*zone LD-AI-Z2 covers RK-AI-04, RK-AI-05, RK-AI-06 \(zone layout assumed\)\./)
+  assert.match(t, /Secondary differential pressure 1\.20 to 1\.15 bar over the last minutes \(assumed\)/); assert.match(t, /Reservoir level 82 to 80 % \(assumed\)/)
+  assert.match(t, /Last 15 min \(assumed\) ΔP 1\.15 bar Level 80\.0 % /); assert.equal((h.match(/class="dcCduLkSp /g) || []).length, 2)
+  assert.match(cduTiles(h).dp, /^Differential pressure 1\.15 bar/); assert.match(cduTiles(h).dp, /From 1\.2 bar \(assumed\)/)
+  assert.match(cdText(h.match(/<button type="button" class="dcCduBox[^"]*" data-box="CDU-AI-01"[\s\S]*?<\/button>/)[0]), /Level 80\.0 % Leak Critical/)
+  fire('dcCduLk', { v: 'next' }); t = lkc(html())
+  assert.match(t, /Step 3 of 4 What to check/); assert.match(t, /Isolation valves for RK-AI-05 Not in the data No valve point for this rack in the demo data/)
+  assert.match(t, /Drip tray under RK-AI-05 Check on site No drip tray sensor in the demo data\./); assert.match(t, /Standby CDU-AI-02 Standby, ready Ready to take the loop; level 81 %, from the CDU controller\./)
+  fire('dcCduLk', { v: 'next' }); h = html(); t = lkc(h)
+  assert.match(t, /Step 4 of 4 What the operator does/); assert.match(t, /Acknowledge in EKO .*Raise a work order request for RK-AI-05\. Raise request \(simulated\)/)
+  assert.match(t, /The source system clears the alarm when the leak is dry/); assert.match(t, /Back Finish Reset/); assert.doesNotMatch(h, /disabled/)
+  fire('dcCduAck', { id: 'leak' }); assert.match(lkc(html()), /Note the leak in EKO\? Nothing is sent to the CDU or the BMS\./)
+  fire('dcCduAck', { id: 'leak' }); assert.match(lkc(html()), /Acknowledged in EKO by .+ \(.+\) at \d\d:\d\d/)
+  fire('dcCduWo', { id: 'leak' }); assert.match(lkc(html()), /Request drafted at \d\d:\d\d, simulated: not sent to CAFM/)
+  fire('dcCduLk', { v: 'back' }); assert.equal(E2.state.dcCduLk, 3); fire('dcCduLk', { v: 'next' })
+  assert.equal(JSON.stringify(data), before)   // no alarm record, nothing written
+  fire('dcCduLk', { v: 'reset' }); h = html()
+  assert.equal(E2.state.dcCduWk, null); assert.equal(E2.state.dcCduNoted.leak, undefined); assert.equal(E2.state.dcCduWo.leak, undefined)
+  assert.doesNotMatch(h, /dcCduLkCard|dcCduZone|dcCduLkr|class="dcCduWk"/); assert.doesNotMatch(cduChips(h).leak.text, /Critical/); assert.match(cduChips(h).leak.text, /fill starts/); assert.match(cduTiles(h).dp, /^Differential pressure 1\.2 bar/)
+  assert.match(cdText(h), /Acknowledge in EKO/)
+})
+
+test('Liquid cooling (CDU): pressing a part or opening a card ends a walkthrough; starting another replaces it', () => {
+  const { fire, html, E2, window } = cduDrive()
+  fire('dcCduWalk', { v: 'leak' }); fire('dcCduLk', { v: 'next' }); fire('dcCduWalk', { v: 'fault' })
+  assert.equal(E2.state.dcCduWk, 'fault'); assert.equal(E2.state.dcCduLk, 0); assert.doesNotMatch(html(), /dcCduLkCard|dcCduZone/)
+  window.EKO_PLUGIN_ACTS.dcCduSel({ dataset: { v: 'RK-AI-02' }, closest: () => null })
+  assert.equal(E2.state.dcCduWk, null); assert.match(html(), /dcCduPart/); assert.doesNotMatch(html(), /dcCduWi/)
+  fire('dcCduWalk', { v: 'leak' }); assert.equal(E2.state.dcCduSel, null); assert.doesNotMatch(html(), /dcCduPart/)
+  fire('dcCduOv', { v: 'rules' }); assert.equal(E2.state.dcCduWk, null); assert.match(html(), /data-ov="rules"/)
+  fire('dcCduWalk', { v: 'leak' }); assert.equal(E2.state.dcCduOv, null)
+  fire('dcCduMenu'); fire('dcCduMenu'); assert.equal(E2.state.dcCduMenu, false)
+})
+
+test('Liquid cooling (CDU): the investigation and walkthrough cards have no banned wording, no maker names, no raw keys, in English and Arabic', () => {
+  const BANNED = [/\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /due to/i, /because of/i, /root cause/i, /siemens|desigo|vertiv|schneider|nvidia|khazna|dowfrost|coolchip|gb200|nvl72|reinhausen|\bJ2\b/i, /الوحيد|فريد من نوعه/, /بسبب/, /[–—!]/, /NaN|undefined|dc\.cdu\.|\{\w+\}|\*\*/]
+  for (const lang of ['en', 'ar']) {
+    const d = cduDrive('demo', lang)
+    const seen = []
+    d.fire('dcCduOv', { v: 'inv:A19' }); seen.push(d.html()); d.fire('dcCduAck', { id: 'A19' }); seen.push(d.html()); d.fire('dcCduWo', { id: 'A19' }); seen.push(d.html())
+    d.fire('dcCduMenu'); seen.push(d.html())
+    d.fire('dcCduWalk', { v: 'fault' }); seen.push(d.html())
+    d.fire('dcCduWalk', { v: 'leak' }); for (let i = 1; i <= 4; i++) { seen.push(d.html()); d.fire('dcCduLk', { v: 'next' }) }
+    d.fire('dcCduAck', { id: 'leak' }); seen.push(d.html()); d.fire('dcCduAck', { id: 'leak' }); d.fire('dcCduWo', { id: 'leak' }); seen.push(d.html())
+    for (const h of seen) { const txt = cdText(h) + ' ' + pops(h).join(' '); for (const re of BANNED) assert.doesNotMatch(txt, re, lang) }
+    if (lang === 'ar') { d.fire('dcCduWkX'); d.fire('dcCduWalk', { v: 'fault' }); assert.match(cdText(d.html()), /ماذا لو فُصلت/); assert.match(lkc((d.fire('dcCduWalk', { v: 'leak' }), d.html())), /الخطوة 1 من 4/) }
+  }
+})
