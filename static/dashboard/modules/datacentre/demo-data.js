@@ -378,10 +378,26 @@ window.EKO_DC_DEMO = (function(){
 
   const wave = (base, swing, n) => Array.from({ length: n }, (_, i) => +(base + swing * Math.sin(i / n * Math.PI * 2)).toFixed(3));
 
+  /* Capacity: the plan limit (percent of design power), the growth assumed for the days-to-limit range (percent a year),
+     the 7 day peak of each hall's racks, its rack positions (used of all), the cooling the plant is rated for with the
+     in-hall fans' share of the IT heat added to each hall's load, and the rated power of one rack strip. All assumptions
+     of the site, shown as such. daily: each hall's daily peak for the last 31 days, the last one the 7 day peak, falling
+     back at the growth assumed. free: the rack positions with no rack in them, the ones that carry no alarm and are
+     not silent, taken in a fixed order. */
+  const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, stripRatedKw: 22.2, halls: {} };
+  [['H1W', 538.7, 69], ['H1E', 560.2, 70], ['H2W', 602.7, 79], ['H2E', 781.6, 85]].forEach(([id, peakKw, used]) => {
+    const racks = thermal.halls.find(h => h.hall === id).rows.reduce((all, row) => all.concat(row.racks), []);
+    const quiet = racks.filter(r => !r.stale && !RECORDS.some(a => a.asset === r.id));
+    const order = racks.map((r, k) => [(k * 37 + 11) % racks.length, r]).sort((x, y) => x[0] - y[0]).map(x => x[1]).filter(r => quiet.includes(r));
+    capacity.halls[id] = { peakKw, used, of: racks.length, daily: Array.from({ length: 31 }, (_, k) => +(peakKw * Math.pow(1 + capacity.growthPct / 100, (k - 30) / 365)).toFixed(1)),
+      free: order.slice(0, racks.length - used).map(r => r.id) };
+  });
+
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
+    capacity,
     power,
     thermal,
     pq,

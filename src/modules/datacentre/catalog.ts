@@ -8,7 +8,9 @@ export const datacentreModule = {
   scripts: ['/static/dashboard/modules/datacentre/demo-data.js', '/static/dashboard/modules/datacentre/module.js',
     '/static/dashboard/modules/datacentre/schematic.js',
     '/static/dashboard/modules/datacentre/schematic-panel.js',
-    '/static/dashboard/modules/datacentre/schematic-trace.js'],
+    '/static/dashboard/modules/datacentre/schematic-trace.js',
+    '/static/dashboard/modules/datacentre/capacity.js',
+    '/static/dashboard/modules/datacentre/capacity-plan.js'],
   demoData: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
@@ -17,6 +19,7 @@ export const datacentreModule = {
     { id: 'schem', label: 'Schematic' },
     { id: 'thermal', label: 'Thermal' },
     { id: 'triage', label: 'Alarm Center' },
+    { id: 'capacity', label: 'Capacity' },
     { id: 'gens', label: 'Generators' },
   ],
 } as const satisfies PluginModule

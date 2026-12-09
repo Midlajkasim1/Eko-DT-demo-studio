@@ -180,6 +180,7 @@
     'dc.nav.pq': 'Power quality',
     'dc.nav.schem': 'Schematic',
     'dc.nav.triage': 'Alarm Center',
+    'dc.nav.capacity': 'Capacity',
     'dc.nav.gens': 'Generators',
     'dc.gen.range': '{a} to {b}',
     'dc.gen.banner': '{r} of {n} generators standing by; first set dry {h} h',
@@ -1155,6 +1156,7 @@
     'dc.nav.pq': 'جودة الطاقة',
     'dc.nav.schem': 'المخطط',
     'dc.nav.triage': 'مركز الإنذارات',
+    'dc.nav.capacity': 'السعة',
     'dc.nav.gens': 'المولدات',
     'dc.gen.range': 'من {a} إلى {b}',
     'dc.gen.banner': '{r} من {n} مولدات في الاحتياط؛ أول مجموعة تجف خلال {h} س',
@@ -1965,7 +1967,7 @@
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
           { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
-          { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' } ] });
+          { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' } ] });
   }
   L['dc-triage'] = { schemaVersion: 1, pageId: 'dc-triage', archetype: 'categoryLanding', site: 'marsa', askChips: [],
     widgets: [
@@ -2112,6 +2114,8 @@
     widgets: [ { id: 'page', type: 'dcSchem', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-capacity'] = { schemaVersion: 1, pageId: 'dc-capacity', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcCap', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
 
   /* the Overview keeps the page id every other part of the dashboard opens; only what it shows is the module's */
   L['marsa-overview'] = { schemaVersion: 1, pageId: 'marsa-overview', archetype: 'categoryLanding', site: 'marsa', askChips: [],

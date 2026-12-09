@@ -868,3 +868,94 @@
 .dashboard-native-container .dcScChk{ display:inline-flex; align-items:center; gap:6px; max-inline-size:100%; min-block-size:28px; padding:3px 6px;
   border:1px solid var(--bd1); border-radius:6px; background:var(--s2); color:var(--t1); font:inherit; font-size:12px; text-align:start; cursor:pointer }
 
+/* Capacity: the section buttons, the tables, and the bars of what each hall can still take */
+.dashboard-native-container .dcCpAdd{ display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:0 0 10px }
+.dashboard-native-container .dcCpSecs{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding-block-end:10px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcCpChip{ padding:6px 12px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--t2); font:inherit; font-weight:500; cursor:pointer }
+.dashboard-native-container .dcCpChip:hover{ color:var(--t1) }
+.dashboard-native-container .dcCpChip[aria-pressed="true"]{ border-color:var(--bd2); background:var(--s1); color:var(--t1) }
+.dashboard-native-container .dcCpCard{ scroll-margin-block-start:8px }
+.dashboard-native-container .dcCpWrap{ overflow-x:auto }
+.dashboard-native-container .dcCpT{ inline-size:100%; border-collapse:collapse; font-size:12px }
+.dashboard-native-container .dcCpT th, .dashboard-native-container .dcCpT td{ padding:7px 6px; border-block-end:1px solid var(--bd1); text-align:start; vertical-align:top }
+.dashboard-native-container .dcCpT thead th{ color:var(--t2); font-weight:500 }
+.dashboard-native-container .dcCpT tbody th{ font-weight:500 }
+.dashboard-native-container .dcCpT .dcCpN{ text-align:end; white-space:nowrap }
+.dashboard-native-container .dcCpHall{ padding:0; border:0; background:none; color:var(--link, var(--acc)); font:inherit; cursor:pointer; text-align:start }
+.dashboard-native-container .dcCpHall:hover{ text-decoration:underline }
+.dashboard-native-container .dcCpCap{ color:var(--t2); font-size:11px }
+.dashboard-native-container .dcCpHalls{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px 22px; align-content:start }
+.dashboard-native-container .dcCpHN{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 4px; font-weight:600 }
+.dashboard-native-container .dcCpTag{ padding:1px 6px; border:1px solid var(--bd2); border-radius:4px; color:var(--t1); font-size:11px; font-weight:400 }
+.dashboard-native-container .dcCpRow{ margin:0 0 8px }
+.dashboard-native-container .dcCpRL{ display:flex; align-items:baseline; gap:6px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcCpRL .dcCpRV{ margin-inline-start:auto; color:var(--t1) }
+.dashboard-native-container .dcCpBind{ color:var(--t1); font-weight:600 }
+.dashboard-native-container .dcCpBar{ position:relative; display:block; block-size:6px; border-radius:3px; background:var(--bd1) }
+.dashboard-native-container .dcCpBar i{ position:absolute; inset-block:0; inset-inline-start:0; border-radius:3px; background:var(--t3) }
+.dashboard-native-container .dcCpBar[data-bind="1"] i{ background:var(--acc) }
+.dashboard-native-container .dcCpBar b{ position:absolute; inset-block:-3px; inline-size:1px; background:var(--t1) }
+.dashboard-native-container .dcCpSub{ margin:3px 0 0; color:var(--t2); font-size:11px }
+
+/* Capacity: the plan beside the bars, the large plan, and the peak chart */
+.dashboard-native-container .dcCpTwo{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(300px, 36%); gap:18px; align-items:start }
+@media (max-width: 1100px){ .dashboard-native-container .dcCpTwo{ grid-template-columns:minmax(0, 1fr) } }
+.dashboard-native-container .dcCpHallBars[data-sel="1"]{ outline:1px solid var(--acc); outline-offset:6px; border-radius:4px }
+.dashboard-native-container .dcCpPlanH{ display:flex; align-items:center; gap:6px; margin:0 0 6px }
+.dashboard-native-container .dcCpPlanT{ display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:none; color:var(--t1); font:inherit; font-weight:600; cursor:pointer }
+.dashboard-native-container .dcCpExp{ margin-inline-start:auto; display:inline-flex; padding:3px; border:0; border-radius:4px; background:none; color:var(--t2); cursor:pointer }
+.dashboard-native-container .dcCpExp:hover{ color:var(--t1); background:var(--s2) }
+.dashboard-native-container .dcCpExp svg{ fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round }
+.dashboard-native-container .dcCpPlanSvg{ display:block; inline-size:100%; block-size:auto; border:1px solid var(--bd1); border-radius:6px; background:var(--s1) }
+.dashboard-native-container .dcCpSite{ fill:none; stroke:var(--t3); stroke-width:.4; stroke-dasharray:2 1.500 }
+.dashboard-native-container .dcCpBlk rect, .dashboard-native-container .dcCpBlk0{ fill:var(--s2); stroke:var(--bd2); stroke-width:.3 }
+.dashboard-native-container .dcCpBlk text{ fill:var(--t2); font-size:5px }
+.dashboard-native-container .dcCpHn{ fill:var(--t1); font-size:5px; font-weight:700 }
+.dashboard-native-container .dcCpHs{ fill:var(--t2); font-size:4.600px }
+.dashboard-native-container .dcCpHr{ fill:var(--s2); stroke:var(--bd2); stroke-width:.3 }
+.dashboard-native-container .dcCpHr[data-sel="1"]{ stroke:var(--acc); stroke-width:.9 }
+.dashboard-native-container .dcCpRl{ fill:var(--t2); font-size:3.600px }
+.dashboard-native-container .dcCpRk{ fill:color-mix(in srgb, var(--t3) 55%, var(--s1)) }
+.dashboard-native-container .dcCpRk[data-b="high"], .dashboard-native-container .dcCpLeg i[data-b="high"]{ fill:#f97316; background:#f97316 }
+.dashboard-native-container .dcCpRk[data-b="over"], .dashboard-native-container .dcCpLeg i[data-b="over"]{ fill:#ef4444; background:#ef4444 }
+.dashboard-native-container .dcCpRk[data-b="stale"]{ fill:none; stroke:var(--t2); stroke-width:.3; stroke-dasharray:.8 .6 }
+.dashboard-native-container .dcCpRk[data-free="1"]{ fill:var(--s1); stroke:var(--t2); stroke-width:.3 }
+.dashboard-native-container .dcCpRk[data-lit="1"]{ stroke:var(--t1); stroke-width:.8 }
+.dashboard-native-container .dcCpHit{ fill:transparent; cursor:pointer }
+.dashboard-native-container .dcCpHit:focus-visible{ stroke:var(--acc); stroke-width:.8; outline:none }
+.dashboard-native-container .dcCpMk{ stroke:var(--s1); stroke-width:.5; pointer-events:none }
+.dashboard-native-container .dcCpMk[data-sev="critical"], .dashboard-native-container .dcCpLegMk i{ fill:#ef4444; background:#ef4444 }
+.dashboard-native-container .dcCpMk[data-sev="high"]{ fill:#f97316 }
+.dashboard-native-container .dcCpMk[data-sev="medium"]{ fill:#eab308 }
+.dashboard-native-container .dcCpLeg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-block-start:6px; color:var(--t2); font-size:11px }
+.dashboard-native-container .dcCpLeg span{ display:inline-flex; align-items:center; gap:4px }
+.dashboard-native-container .dcCpLeg i{ display:inline-block; inline-size:8px; block-size:8px; border-radius:1px; background:color-mix(in srgb, var(--t3) 55%, var(--s1)) }
+.dashboard-native-container .dcCpLeg i[data-b="stale"]{ background:none; border:1px dashed var(--t2) }
+.dashboard-native-container .dcCpLeg i[data-free="1"]{ background:var(--s1); border:1px solid var(--t2) }
+.dashboard-native-container .dcCpLegMk i{ border-radius:50% }
+.dashboard-native-container .dcCpMax{ position:fixed; z-index:30; display:flex; flex-direction:column; border:1px solid var(--bd2); background:var(--s1) }
+.dashboard-native-container .dcCpMax header{ display:flex; align-items:center; gap:12px; padding:10px 14px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcCpMax header .btnG{ margin-inline-start:auto }
+.dashboard-native-container .dcCpMaxB{ display:grid; grid-template-columns:minmax(0, 1fr) 320px; flex:1; min-block-size:0 }
+.dashboard-native-container .dcCpMaxP{ display:flex; flex-direction:column; min-block-size:0; padding:12px }
+.dashboard-native-container .dcCpMaxP .dcCpPlanSvg{ flex:1; min-block-size:0; block-size:100%; border:0 }
+.dashboard-native-container .dcCpMaxC{ padding:14px; border-inline-start:1px solid var(--bd1); overflow-y:auto }
+.dashboard-native-container .dcCpMaxC h4{ margin:0 0 4px }
+.dashboard-native-container .dcCpCap{ margin:0 0 8px; color:var(--t2); font-size:12px }
+.dashboard-native-container .dcCpPos{ margin:0 0 8px; font-weight:600 }
+.dashboard-native-container .dcCpDl{ display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0 0 8px; font-size:12px }
+.dashboard-native-container .dcCpDl dt{ color:var(--t2) }
+.dashboard-native-container .dcCpDl dd{ margin:0 }
+.dashboard-native-container .dcCpChart{ display:block; inline-size:100%; block-size:auto; direction:ltr }
+.dashboard-native-container .dcCpAx{ fill:var(--t2); font-size:11px }
+.dashboard-native-container .dcCpGl{ stroke:var(--bd1) }
+.dashboard-native-container .dcCpGl[data-plan="1"]{ stroke:var(--t3); stroke-dasharray:4 3 }
+.dashboard-native-container .dcCpNow{ stroke:var(--t3) }
+.dashboard-native-container .dcCpTl{ fill:none; stroke:var(--acc); stroke-width:1.600 }
+.dashboard-native-container .dcCpProj{ stroke:#8b5cf6; stroke-width:1.300; stroke-dasharray:5 4 }
+.dashboard-native-container .dcCpD80{ fill:#8b5cf6 }
+.dashboard-native-container .dcCpNote{ fill:var(--t1); font-size:11px }
+.dashboard-native-container .dcCpKey{ display:flex; flex-wrap:wrap; gap:4px 16px; margin:6px 0 0; color:var(--t2); font-size:12px }
+.dashboard-native-container .dcCpKey span{ display:inline-flex; align-items:center; gap:6px }
+.dashboard-native-container .dcCpKey i{ inline-size:10px; block-size:10px; background:var(--acc); border-radius:1px }
+.dashboard-native-container .dcCpKey i[data-dash="1"]{ inline-size:16px; block-size:0; background:none; border-block-start:2px dashed #8b5cf6 }

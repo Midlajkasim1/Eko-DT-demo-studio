@@ -109,12 +109,12 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain, Power quality, Schematic, Thermal, Alarm Center and Generators are Data Centre subpages that are on by default and can be switched off', () => {
+test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity and Generators are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -157,7 +157,8 @@ function overview(mode, lang = 'en', document) {
   }
   const gensAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-gens'].widgets[0].type]({ ...E, state, navName: () => 'Generators' })
   const schemAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-schem'].widgets[0].type]({ ...E, state })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt }
+  const capAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-capacity'].widgets[0].type]({ ...E, state })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1132,7 +1133,7 @@ test('Overview text has both languages and no dashes or exclamation marks the cl
   const code = fs.readFileSync(folder + 'demo-data.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const texts = code.match(/'[^'\n]*'/g).join('\n')
   assert.doesNotMatch(texts, /[—–!]/)
-  for (const script of ['module.js', 'schematic.js', 'schematic-panel.js', 'schematic-trace.js']) {
+  for (const script of ['module.js', 'schematic.js', 'schematic-panel.js', 'schematic-trace.js', 'capacity.js', 'capacity-plan.js']) {
     assert.doesNotMatch(fs.readFileSync(folder + script, 'utf8'), /DC-GF|Data Hall \d|UPS-2B|2\.38/, 'sample names stay in demo-data.js: ' + script)
   }
 })
@@ -1217,3 +1218,99 @@ test('Demo: the Not known tab opens its groups, and Same path states what is red
   }
 })
 
+test('Demo: Capacity gives the headline, four figures, the stranded table, the bars and the detail', () => {
+  const { capAt, data, window } = overview('demo')
+  const all = capAt({}), text = textOf(all)
+  assert.match(text, /^Data Hall 2 East: cooling held at 0 headroom while its thermal alarm stands \(rule\); power 80% in 57 to 110 days Add a data hall/)
+  assert.match(all, /^<div class="pwarea dcPower dcCp" data-pg="dc-capacity"><button type="button" class="dcAction" data-sev="high" data-act="openAsset" data-asset="SA-H2E"/)
+  assert.match(text, /Site IT load 2\.38 MW plan limit 3\.2 MW · design 4\.0 MW Most loaded hall 75% Data Hall 2 East Days to 80 percent power 75 days range 57 to 110 days Stranded capacity 1,234 kW all halls, the rule of the table below/)
+  // the tile and the table are one sum, and the table is the rule: the smallest of power, cooling (0 in thermal alarm) and the free positions
+  assert.match(text, /Data Hall 1 West 328 Space bound 485 514 157 Data Hall 1 East 311 Space bound 464 493 153 Data Hall 2 West 343 Space bound 423 450 80 Data Hall 2 East 252 Cooling bound · 0 available while in thermal alarm 252 0 44/)
+  const rows = [...all.matchAll(/<th scope="row"><button[^>]*>[^<]*<\/button><\/th><td class="dcCpN"><b>([\d,]+)<\/b>/g)].map(m => +m[1].replace(',', ''))
+  assert.equal(rows.length, 4)
+  assert.equal(rows.reduce((a, b) => a + b, 0), 1234)
+  assert.match(text, /Data Hall 1 East A feed only Power 536 \/ 1,000 kW Cooling 557 \/ 1,050 kW Space binds first 70 \/ 90 positions/)
+  assert.match(text, /Data Hall 2 East Power 748 \/ 1,000 kW Cooling binds first 778 \/ 1,050 kW 0 available while in thermal alarm Space 85 \/ 90 positions/)
+  assert.equal((all.match(/class="dcCpBind"/g) || []).length, 4, 'one bar a hall binds first')
+  assert.match(all, /<span class="dcCpBar" data-bind="1"><i style="inline-size:76\.\d+%"><\/i><b style="inset-inline-start:80%"><\/b><\/span>/)
+  // the days follow the 7 day peak at 12% a year, the range at 16 and 8
+  assert.match(text, /Data Hall 1 West 515 \/ 1,000 \(52%\) 536 \/ 1,050 \(51%\) 69 \/ 90 \(77%\) 485 · 514 485 design 328 of space 973 to 1,875/)
+  assert.match(text, /Data Hall 2 West 577 \/ 1,000 \(58%\) 600 \/ 1,050 \(57%\) 79 \/ 90 \(88%\) 423 · 450 423 design 343 of space 696 to 1,343/)
+  assert.match(text, /Data Hall 2 East 748 \/ 1,000 \(75%\) 778 \/ 1,050 \(74%\) 85 \/ 90 \(94%\) 252 · 0 available while in thermal alarm, a rule, not a measured figure \(778 of 1,050 kW installed\) 252 design 252 of cooling 57 to 110/)
+  // the What if tab is not built yet: it is there, and off
+  assert.match(all, /role="tab" aria-selected="false" disabled/)
+  // the hall's name opens Thermal at that hall
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  window.EKO_PLUGIN_ACTS.dcCpHall({ dataset: { v: 'H2W' } })
+  assert.deepEqual([window.EKO.state.dcHall, ...window.EKO.went], ['H2W', 'dc-thermal', 'datacentre', 'thermal'])
+  // with the alarm gone the cooling comes back and space binds in the hall
+  const calm = overview('demo')
+  calm.data.alarms.forEach(a => { if (a.asset === 'SA-H2E') a.normal = true })
+  const after = textOf(calm.capAt({}))
+  assert.match(after, /^Data Hall 2 East: space binds; power 80% in 57 to 110 days/)
+  assert.match(after, /Data Hall 2 East 208 Space bound 252 272 44/)
+  assert.doesNotMatch(after, /0 available while in thermal alarm/)
+})
+
+test('Demo: Capacity in Arabic has every word and no raw keys', () => {
+  const { capAt, window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  const html = capAt({})
+  assert.doesNotMatch(html, /dc\.cp\.|undefined|NaN|\[object/)
+  assert.match(textOf(html), /السعة العالقة/)
+})
+
+test('Demo: Capacity draws the plan, the peak chart and the large plan with its cards', () => {
+  const { capAt, data, window } = overview('demo')
+  const small = capAt({}), text = textOf(small)
+  // the plan: four halls of 90 positions, each pressable, the alarms with a place on it, the legend
+  assert.equal((small.match(/class="dcCpRk"/g) || []).length, 360)
+  assert.equal((small.match(/data-act="dcCpPlanHall"/g) || []).length, 4)
+  assert.equal((small.match(/class="dcCpMk"/g) || []).length, 21, 'the alarms of racks, the hall, chillers and the UPS room')
+  assert.equal((small.match(/data-b="high"/g) || []).length, 15 + 1, 'the 15 racks above 27 °C, and the legend')
+  assert.match(text, /Plan ▴ Electrical 1 Electrical 2 .* Hall 1 Hall 2 West .* 18 to 27 °C above 27 °C above 32 °C stale Dot: alarm, colour by priority/)
+  assert.doesNotMatch(small, /data-free="1"/, 'free positions are outlined on the large plan only')
+  assert.doesNotMatch(small, /class="dcCpMax"/)
+  // the peak chart: 30 days back to 120 ahead, each hall's line, and the day the plan limit is reached
+  assert.match(text, /Peak power against design, 30 days back, and days to 80 percent .*40% 60% 80% .*-30 days Today \+30 days \+60 days \+90 days \+120 days/)
+  assert.equal((small.match(/class="dcCpTl"/g) || []).length, 4)
+  assert.match(text, /Data Hall 2 East: 80 percent in 57 to 110 days Data Hall 2 East Data Hall 2 West Data Hall 1 East Data Hall 1 West -30 days .* Daily peak \(rack strips\) At the assumed growth, 12% a year \(8 to 16%\), projection/)
+  assert.match(small, /<circle class="dcCpD80"/)
+  assert.match(text, /Stranded capacity Power, cooling and space per hall Peak power against design Detail per hall/)
+  // a hall pressed on the plan is chosen and its bars marked; pressed again, let go
+  window.EKO = { state: {}, data, go: () => {}, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const press = (act, v) => window.EKO_PLUGIN_ACTS[act]({ dataset: v == null ? {} : { v } })
+  press('dcCpPlanHall', 'H2W')
+  assert.equal(window.EKO.state.dcCpSelHall, 'H2W')
+  const chosen = capAt({ dcCpSelHall: 'H2W' })
+  assert.match(chosen, /class="dcCpHr" data-sel="1"/)
+  assert.equal((chosen.match(/class="dcCpHallBars" data-sel="1"/g) || []).length, 1)
+  press('dcCpPlanHall', 'H2W')
+  assert.equal(window.EKO.state.dcCpSelHall, null)
+  // the plan folds
+  assert.doesNotMatch(capAt({ dcCpPlanOff: true }), /class="dcCpPlanSvg"/)
+  // the large plan: free positions outlined and each rack pressable
+  const big = capAt({ dcCpMax: true }), bigText = textOf(/<div class="dcCpMax"[\s\S]*$/.exec(big)[0])
+  assert.match(bigText, /^Site plan: power, cooling and space Press a hall to select it/)
+  assert.match(bigText, /free position Dot: alarm, colour by priority Press a rack or a hall on the plan\.$/)
+  assert.equal((big.match(/data-act="dcCpRack"/g) || []).length, 360)
+  assert.equal((big.match(/class="dcCpRk" data-b="\w+" data-free="1"/g) || []).length, 21 + 20 + 11 + 5, 'the free positions of the four halls')
+  const hall = textOf(/<aside class="dcCpMaxC"[\s\S]*?<\/aside>/.exec(capAt({ dcCpMax: true, dcCpSelHall: 'H2E' }))[0])
+  assert.match(hall, /^Data Hall 2 East Power 748 \/ 1,000 kW Cooling 778 \/ 1,050 kW Space 85 of 90 positions in use Its bars are marked/)
+  const rack = textOf(/<aside class="dcCpMaxC"[\s\S]*?<\/aside>/.exec(capAt({ dcCpMax: true, dcCpRack: 'RK-DC-H2-E15' }))[0])
+  assert.match(rack, /^RK-DC-H2-E15 Data Hall 2 East, row E Position in use Power 9\.0 kW, strip rated 22\.2 kW Cooling share 9\.4 kW of the hall's 778 kW cooling load \(1\.2%\) Basis: .* 1\.04 Inlet 31\.1 °C Open in Thermal$/)
+  const free = /class="dcCpRk" data-b="\w+" data-free="1" data-lit="1"/
+  const spot = big.match(/class="dcCpRk" data-b="\w+" data-free="1" x="([\d.]+)" y="([\d.]+)"/)
+  assert.ok(spot)
+  const freeId = /data-act="dcCpRack" data-v="([^"]+)" x="([\d.]+)" y="([\d.]+)"/g
+  const ids = [...big.matchAll(freeId)].filter(m => Math.abs(+m[2] + 0.5 - +spot[1]) < 0.01 && Math.abs(+m[3] + 0.4 - +spot[2]) < 0.01).map(m => m[1])
+  assert.equal(ids.length, 1)
+  assert.match(textOf(/<aside class="dcCpMaxC"[\s\S]*?<\/aside>/.exec(capAt({ dcCpMax: true, dcCpRack: ids[0] }))[0]), /Free position Takes about 7\.\d kW at the hall's present density/)
+  // opening and closing the large plan, and leaving a rack's card
+  press('dcCpMax')
+  assert.equal(window.EKO.state.dcCpMax, true)
+  press('dcCpRack', 'RK-DC-H2-E15')
+  assert.equal(window.EKO.state.dcCpRack, 'RK-DC-H2-E15')
+  press('dcCpMaxX')
+  assert.deepEqual([window.EKO.state.dcCpMax, window.EKO.state.dcCpRack], [false, null])
+})
