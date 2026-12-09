@@ -1451,6 +1451,7 @@
       const ov = vp && document.getElementById('ovp');
       if(ov){ ov.style.bottom = ''; if(sb.firstElementChild && ov.dataset.min !== '1') ov.style.bottom = Math.ceil(vp.getBoundingClientRect().bottom - sb.firstElementChild.getBoundingClientRect().top + 8) + 'px'; } }
     if(document.getElementById('enginehost')) window.EKO_V.mountEngine(E);
+    else if(E.engine && E.engine.cancelStyle) E.engine.cancelStyle();   /* a page without the model never restyles it */
     clock();
     const pal = $('palin'); if(pal){ pal.focus(); pal.setSelectionRange(pal.value.length, pal.value.length); }
     const drop = document.querySelector('.dlgdrop.dropMid');

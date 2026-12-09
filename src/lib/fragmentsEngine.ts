@@ -688,13 +688,21 @@ export async function initFragmentsEngine(
   const HEAVY_MODELS = 24
   const heavyScene = () => (fragments.models?.list.size ?? 0) >= HEAVY_MODELS
 
+  const lodModeOf = new WeakMap<object, FRAGS.LodMode>()
   const setTemplateStreaming = (on: boolean) => {
     // A large federation stays on the normal LOD. Pinning every mesh is what blanks the view.
     const full = on && !heavyScene()
     const mode = full ? FRAGS.LodMode.ALL_GEOMETRY : FRAGS.LodMode.DEFAULT
-    for (const model of fragments.models.list.values()) {
-      if (typeof (model as any).setLodMode !== 'function') continue
-      void withRetry(() => (model as any).setLodMode(mode))
+    // Each LOD change rebuilds every tile of the model, so leaving a template keeps full geometry
+    if (on || heavyScene()) {
+      for (const model of fragments.models.list.values()) {
+        if (typeof (model as any).setLodMode !== 'function') continue
+        if ((lodModeOf.get(model) ?? FRAGS.LodMode.DEFAULT) === mode) continue
+        lodModeOf.set(model, mode)
+        void withRetry(async () => { await (model as any).setLodMode(mode); return true }).then(done => {
+          if (!done && lodModeOf.get(model) === mode) lodModeOf.delete(model)
+        })
+      }
     }
     // In template mode: raise graphics quality to the finest detail threshold
     // and shorten the update interval so the worker pushes full-resolution tiles

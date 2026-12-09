@@ -129,6 +129,7 @@
         pendingStyle = id;
         styleTimer = setTimeout(function () { styleTimer = 0; pendingStyle = null; applyStyle(id); }, STYLE_DELAY_MS);
       },
+      cancelStyle: cancelStyle,
       setAssetColor: noop,
       clearAssetColors: noop,
 
