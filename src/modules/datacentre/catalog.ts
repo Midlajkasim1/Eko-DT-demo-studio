@@ -12,6 +12,7 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/capacity.js',
     '/static/dashboard/modules/datacentre/capacity-plan.js',
     '/static/dashboard/modules/datacentre/thermal-rack.js',
+    '/static/dashboard/modules/datacentre/kpi.js',
     '/static/dashboard/modules/datacentre/cfd.js',
     '/static/dashboard/modules/datacentre/rack-open.js'],
   demoData: true,
@@ -24,5 +25,6 @@ export const datacentreModule = {
     { id: 'triage', label: 'Alarm Center' },
     { id: 'capacity', label: 'Capacity' },
     { id: 'gens', label: 'Generators' },
+    { id: 'kpi', label: 'KPIs' },
   ],
 } as const satisfies PluginModule

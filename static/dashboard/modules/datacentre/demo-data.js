@@ -422,7 +422,7 @@ window.EKO_DC_DEMO = (function(){
      of the site, shown as such. daily: each hall's daily peak for the last 31 days, the last one the 7 day peak, falling
      back at the growth assumed. free: the rack positions with no rack in them, the ones that carry no alarm and are
      not silent, taken in a fixed order. */
-  const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, stripRatedKw: 22.2, halls: {},
+  const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, pduKw: 1100, upsKw: 2200, stripRatedKw: 22.2, halls: {},
     /* for the What if: the chillers the design needs (N), one chiller's cooling, those able to run now (running and standing by),
        and each UPS's usable battery energy, kWh (assumed) */
     chillers: { n: 4, capKw: 1400, available: 5 }, batteryKwh: { 'UPS-1A': 363.75, 'UPS-1B': 360, 'UPS-2A': 356.25, 'UPS-2B': 285 } };
@@ -434,13 +434,21 @@ window.EKO_DC_DEMO = (function(){
       free: order.slice(0, racks.length - used).map(r => r.id) };
   });
 
+  /* the site's energy as the KPIs page reads it: the loads of every clock hour are made from these (page code, kpi.js), so the
+     tiles, the charts and the tables all add up. itKw: IT at the UPS output; coolRatio, lossRatio: cooling and UPS and
+     distribution losses per kW of it; houseKw: lighting and house load; swing: the day's shape (peak mid afternoon), as a share;
+     season: how much more cooling the summer needs than the winter; growthPerMonth: IT growth, so a year ago was lower. gridFactor, kgCO2e per kWh: a stand-in.
+     contractKw: the contracted maximum demand (assumed); orders: the corrective work orders behind the mean duration */
+  const kpi = { itKw: 2422, coolRatio: 0.369, lossRatio: 0.0566, houseKw: 34, swing: { it: 0.012, cool: 0.02 }, season: 0.05, growthPerMonth: 0.004,
+    gridFactor: 0.4, contractKw: 6500, orders: 57 };
+
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd,
+    thermal, cfd, kpi,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */

@@ -109,12 +109,12 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
   }
 })
 
-test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity and Generators are Data Centre subpages that are on by default and can be switched off', () => {
+test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.kpi'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.kpi'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -158,7 +158,8 @@ function overview(mode, lang = 'en', document) {
   const gensAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-gens'].widgets[0].type]({ ...E, state, navName: () => 'Generators' })
   const schemAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-schem'].widgets[0].type]({ ...E, state })
   const capAt = state => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-capacity'].widgets[0].type]({ ...E, state })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt }
+  const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1576,4 +1577,104 @@ test('Demo: Open rack in Arabic has every word and no raw keys', () => {
   const base = { dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15', dcRoOpen: 'RK-DC-H2-E15', dcRoAl: 'dc-RK-DC-H2-E15' }
   for (const tab of ['elev', 'power', 'thermal', 'cfd'])
     assert.doesNotMatch(thermal({ ...base, dcRoTab: tab, dcRoU: 35 }), /dc\.ro\.|dc\.thr\.|dc\.cfd\.|undefined|NaN|\[object/)
+})
+
+test('Demo: KPIs Energy gives the six tiles, the PUE chart and where the power goes, for one hour and for 24 hours', () => {
+  const { kpiAt } = overview('demo')
+  const h1 = textOf(kpiAt({})), h24 = textOf(kpiAt({ dcKpP: '24h' }))
+  assert.match(h1, /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD/.source ? /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope \d\d:\d\d to \d\d:\d\d Period 1 h 24 h Correlation Energy Thermal Utilisation Energy and water/ : /x/)
+  assert.match(h1, /PUE, last 60 min 1\.\d\d category 1, facility over IT at the UPS output CUE \(interim\), last 60 min 0\.\d\d kgCO2e\/kWh grid factor is a stand in Cooling per kW of IT \(UPS output\) 0\.\d\d kW\/kW \d\d% of facility power CO2 as calculated \d\.\d\d t CO2e \d\d:\d\d to \d\d:\d\d location based, one grid factor WUE no source point on this site Mean work order duration \(raised to closed\), last 90 days 65\.3 h 57 corrective orders closed/)
+  assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
+  assert.match(h24, /PUE, last 24 hours 1\.\d\d .*CUE \(interim\), last 24 hours .*CO2 as calculated \d\d\.\d\d t CO2e \d+ \w+ \d\d:\d\d to \d+ \w+ \d\d:\d\d/)
+  assert.match(h24, /PUE and where the power goes, last 24 hours iPUE 1\.0 1\.1 1\.2 1\.3 1\.4 1\.5 PUE 1\.\d\d, \d\d:00 to \d\d:00 \d+ \w+ \d\d:00 \d+ \w+ \d\d:00 \d+ \w+ \d\d:00 \d\d:00 \d\d:00 \d\d:00/)
+  assert.match(h24, /^Row E, Data Hall 2 East: \d% of the period/, '24 hours holds the row above the line for a small share')
+  // the tiles are one calculation: CUE is the grid factor times PUE, CO2 the facility energy times it
+  const html = kpiAt({ dcKpP: '24h' }), fig = re => +re.exec(textOf(html))[1]
+  const pue = fig(/PUE, last 24 hours (\d\.\d\d)/), cue = fig(/CUE \(interim\), last 24 hours (\d\.\d\d)/)
+  assert.ok(Math.abs(cue - 0.4 * pue) < 0.011, 'CUE = 0.4 x PUE')
+  // the split bar adds up to the whole hour
+  const widths = [...html.matchAll(/<i data-k="\w+" style="inline-size:([\d.]+)%"/g)].map(m => +m[1])
+  assert.equal(widths.length, 4); assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) - 100) < 0.05)
+  assert.equal((html.match(/class="dcKpLine"/g) || []).length, 1, 'one PUE line over the 24 hours')
+  assert.equal(kpiAt({}).includes('class="dcKpLine"'), false, 'one hour is a dot on the axis')
+})
+
+test('Demo: KPIs Thermal gives the worst inlet, the hours each row spent in each band and the 24 hour chart', () => {
+  const { kpiAt, thermal } = overview('demo')
+  const one = textOf(kpiAt({ dcKpTab: 'thermal' }))
+  assert.match(one, /Room \/ POD All rooms Data Hall 1 West Data Hall 1 East Data Hall 2 West Data Hall 2 East .* Worst inlet now 31\.1 °C RK-DC-H2-E15 row E, Data Hall 2 East above the recommended envelope Thermal Show in model Time in the ASHRAE envelope, by row Data Hall 1 West Row A 100% · 0% · 0% Row B 100% · 0% · 0% Row C 100% · 0% · 0% Data Hall 1 East Row D/)
+  assert.match(one, /Data Hall 2 East Row D 100% · 0% · 0% Row E (\d\d)% · (\d\d)% · 0% above 27 °C since \d\d:\d\d · rack alarms since \d\d:\d\d Row F 100% · 0% · 0% Recommended 18 to 27 °C Allowable A1 27 to 32 °C Outside the allowable \(above 32 °C or below 15 °C\)/)
+  const [, rec1, alw1] = /Data Hall 2 East Row D .*? Row E (\d+)% · (\d+)% · 0%/.exec(one); assert.equal(+rec1 + +alw1, 100)
+  const day = textOf(kpiAt({ dcKpTab: 'thermal', dcKpP: '24h' })), [, rec24, alw24] = /Data Hall 2 East Row D .*? Row E (\d+)% · (\d+)% · 0%/.exec(day)
+  assert.ok(+alw24 <= 3 && +alw24 > 0 && +alw1 > +alw24, 'the same minutes are a larger share of an hour than of a day')
+  assert.match(day, /Time in the ASHRAE envelope per row, last 24 hours 100% 50% 0% A B C Data Hall 1 West D E F Data Hall 1 East A B C Data Hall 2 West D E F Data Hall 2 East/)
+  // the room select keeps that room's rows in the bars; the chart and the banner stay the site's
+  const room = textOf(kpiAt({ dcKpTab: 'thermal', dcKpRoom: 'H2E' }))
+  assert.match(room, /Time in the ASHRAE envelope, by row Data Hall 2 East Row D 100% · 0% · 0% Row E .* Row F 100% · 0% · 0% Recommended/)
+  assert.doesNotMatch(room.split('Time in the ASHRAE envelope per row')[0], /Data Hall 1 West Row A/)
+  assert.match(room, /Time in the ASHRAE envelope per row, last 24 hours .*Data Hall 1 West/)
+  assert.match(room, /^Row E, Data Hall 2 East: \d+% of the period/)
+  // the banner and the worst inlet tile open the rack in Thermal, and Thermal offers the way back to KPIs
+  const html = kpiAt({ dcKpTab: 'thermal' })
+  assert.match(html, /data-act="dcKpRack" data-v="RK-DC-H2-E\d\d" data-hall="H2E" data-row="E"/)
+  assert.match(html, /<button type="button" class="dcAction" data-sev="high" data-act="dcKpRack"/)
+  assert.match(textOf(thermal({ dcHall: 'H2E', dcRow: 'E', dcThFrom: 'kpi' })), /Back to KPIs/)
+})
+
+test('Demo: KPIs Utilisation reuses the Capacity figures for the room and works out each row by the same rules', () => {
+  const { kpiAt, capAt } = overview('demo')
+  const all = textOf(kpiAt({ dcKpTab: 'util' })), room = textOf(kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }))
+  assert.match(room, /Days to 80 percent power 75 days Data Hall 2 East · range 57 to 110 days Capacity Power, cooling and space by room and row Room or row Power Cooling Space Limit Data Hall 2 East 75% 74% 94% cooling Row D \d+% \d+% \d+% \w+ Row E \d+% \d+% \d+% \w+ Row F \d+% \d+% \d+% \w+ Bold: the limit · framed: 80% or more \(the capacity plan's line\)/)
+  assert.match(textOf(capAt({})), /Days to 80 percent power 75 days/, 'the same figure as the Capacity page')
+  for (const h of ['Data Hall 1 West', 'Data Hall 1 East', 'Data Hall 2 West']) assert.ok(all.includes(h + ' '))
+  // a row's share of the hall is its own: the three rows of H2E average to the hall's
+  const html = kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }), cells = [...html.matchAll(/data-lim="(\d)" data-hi="(\d)" style="--dcKpV:([\d.]+)%"><span>(\d+)%/g)]
+  assert.equal(cells.length, 12, 'four lines of three cells')
+  const p = i => +cells[i * 3][4], mean = (p(1) + p(2) + p(3)) / 3
+  assert.ok(Math.abs(mean - p(0)) < 1.5, 'rows average to the room: ' + [p(0), p(1), p(2), p(3)])
+  for (let i = 0; i < 4; i++) { const v = [0, 1, 2].map(k => +cells[i * 3 + k][4]); assert.equal(cells.slice(i * 3, i * 3 + 3).filter(c => c[1] === '1').length >= 1, true); assert.equal(cells.slice(i * 3, i * 3 + 3).every((c, k) => c[2] === (v[k] >= 80 ? '1' : '0')), true, 'framed from 80 %') }
+})
+
+test('Demo: KPIs Energy and water adds the month, the days and the months, and every row of By period agrees with the tiles', () => {
+  const { kpiAt } = overview('demo')
+  const w = textOf(kpiAt({ dcKpTab: 'water' }))
+  assert.match(w, /Site totals, month to date to \d\d:\d\d; the periods are rows of the table below Energy Thermal Utilisation Energy and water Facility energy [\d,.]+ MWh month to date, to \d\d:00 IT energy [\d,.]+ MWh month to date, at the UPS output Period PUE 1\.\d\d month to date, category 1 Last 28 days run rate \d\d\.\d MWh a day mean of the 28 full days to \d+ \w+ Peak hourly demand this month [\d,]+ kW \d\d% of the 6,500 kW contracted maximum \(assumed\)/)
+  assert.match(w, /Daily energy, last 30 days MWh 0 50 100 .*Monthly energy, last 12 months MWh 0 1,500 3,000 .*Jan.*Dec.*By period Period Facility, MWh IT, MWh Period PUE 1 h [\d.]+ [\d.]+ 1\.\d\d 24 h [\d,.]+ [\d,.]+ 1\.\d\d 30 d [\d,.]+ [\d,.]+ 1\.\d\d 12 m [\d,.]+ [\d,.]+ 1\.\d\d Water WUE not metered Water use not metered Point needed/)
+  const n = re => +re.exec(w)[1].replace(/,/g, '')
+  const fac = n(/Facility energy ([\d,.]+) MWh/), it = n(/IT energy ([\d,.]+) MWh/), pue = n(/Period PUE (\d\.\d\d)/)
+  assert.ok(Math.abs(fac / it - pue) < 0.012, 'period PUE = facility over IT')
+  assert.ok(Math.abs(n(/30 d ([\d,.]+)/) / 30 - n(/mean of the 28 full days to \d+ \w+ |run rate (\d\d\.\d)/)) < 40)
+  const run = n(/Last 28 days run rate (\d\d\.\d)/), d30 = n(/30 d ([\d,.]+)/)
+  assert.ok(Math.abs(d30 / 30 - run) < 1.5, 'the 30 day row and the 28 day run rate are one level')
+  const day = textOf(kpiAt({ dcKpTab: 'thermal' })), one = n(/1 h ([\d.]+)/), h1 = textOf(kpiAt({}))
+  assert.equal((kpiAt({ dcKpTab: 'water' }).match(/class="dcKpBf"/g) || []).length, 42, '30 days and 12 months')
+  assert.equal((kpiAt({ dcKpTab: 'water' }).match(/data-partial="1"/g) || []).length, 4, 'today and this month so far, both bars')
+  // the 24 h row is the 24 h tile
+  const t24 = textOf(kpiAt({ dcKpP: '24h' })), by = /24 h [\d,.]+ [\d,.]+ (\d\.\d\d)/.exec(w)[1], tile = /PUE, last 24 hours (\d\.\d\d)/.exec(t24)[1]
+  assert.equal(by, tile); assert.ok(one > 2 && one < 5); assert.ok(day.length > 0 && h1.length > 0)
+})
+
+test('Demo: KPIs acts change the tab, the period and the room, and open Thermal with the way back', () => {
+  const { window, data, thermal, kpiAt } = overview('demo')
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = window.EKO.state
+  A.dcKpTab({ dataset: { v: 'util' } }); assert.equal(S.dcKpTab, 'util')
+  A.dcKpP({ dataset: { v: '24h' } }); assert.equal(S.dcKpP, '24h'); A.dcKpP({ dataset: { v: '1h' } }); assert.equal(S.dcKpP, '1h')
+  A.dcKpRoom({ value: 'H2E' }); assert.equal(S.dcKpRoom, 'H2E'); A.dcKpRoom({ value: '' }); assert.equal(S.dcKpRoom, '')
+  A.dcKpRack({ dataset: { v: 'RK-DC-H2-E15', hall: 'H2E', row: 'E' } })
+  assert.deepEqual([S.dcHall, S.dcRow, S.dcRack, S.dcThFrom, ...window.EKO.went], ['H2E', 'E', 'RK-DC-H2-E15', 'kpi', 'dc-thermal', 'datacentre', 'thermal'])
+  A.dcKpHall({ dataset: { v: 'H1W' } }); assert.deepEqual([S.dcHall, S.dcRow, S.dcRack, S.dcThFrom], ['H1W', null, null, 'kpi'])
+  A.dcKpRow({ dataset: { hall: 'H2E', v: 'F' } }); assert.deepEqual([S.dcHall, S.dcRow, S.dcRack], ['H2E', 'F', null])
+  A.dcThBack({ dataset: {} }); assert.deepEqual(window.EKO.went, ['dc-kpi', 'datacentre', 'kpi'], 'Back returns to KPIs')
+  A.dcKpCap({ dataset: {} }); assert.deepEqual(window.EKO.went, ['dc-capacity', 'datacentre', 'capacity'])
+})
+
+test('Demo: KPIs in Arabic has every word and no raw keys', () => {
+  const { kpiAt, window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  for (const tab of ['energy', 'thermal', 'util', 'water']) for (const dcKpP of ['1h', '24h']) {
+    const html = kpiAt({ dcKpTab: tab, dcKpP, dcKpRoom: tab === 'util' ? 'H2E' : '' })
+    assert.doesNotMatch(html, /dc\.kpi\.|dc\.cp\.|undefined|NaN|\[object/)
+  }
+  assert.match(textOf(kpiAt({})), /^الصف .*القاعة|PUE، آخر 60 دقيقة/)
 })
