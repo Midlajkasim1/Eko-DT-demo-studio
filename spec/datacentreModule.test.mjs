@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -162,8 +162,9 @@ function overview(mode, lang = 'en', document) {
   const effRules = nowMs => window.EKO_DC_EF.rules({ ...E, nowMs: () => nowMs })
   const rcAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-rc'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const dhAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-health'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  const coAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-corr'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, E }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1872,4 +1873,110 @@ test('Data health: Arabic has every word, no raw keys, no NaN', () => {
     assert.match(t, /[\u0600-\u06FF]/)
   }
   assert.match(dhAt({}).replace(/<[^>]+>/g, ' '), /متوسطة/)
+})
+
+const coText = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+test('Correlation: banner names the chiller trip, and the page has the seven marks in time order', () => {
+  const { coAt, window, data } = overview('demo')
+  const html = coAt({}), txt = coText(html), U = window.EKO_DC_UI
+  const trip = data.alarms.find(a => /^CH-/.test(a.asset) && a.kind === 'tripped')
+  assert.match(txt, new RegExp('Chiller trip at ' + U.hhmm(U.raisedMs(trip)) + '; 7 alarm marks over the last 8 hours'))
+  assert.match(txt, /IT load, power path, cooling and heat on one time axis/)
+  const tags = [...html.matchAll(/class="dcCoTag"[^>]*data-k="(\w+)"/g)].map(m => m[1])
+  assert.deepEqual(tags, ['dip', 'flood', 'fan', 'trip', 'row', 'sa', 'flood'])
+  assert.match(txt, /UTIL-01 lost, cleared/); assert.match(txt, /Flood, 20 in 10 min/); assert.match(txt, /Flood, 17 in 10 min/)
+  assert.match(txt, /FAN-DC-RF-07/); assert.match(txt, /CH-DC-GF-03 trip/); assert.match(txt, /Row E first inlet alarm/); assert.match(txt, /SA-H2E/)
+  assert.match(html, /class="dcAction"[^>]*data-act="openAsset" data-asset="CH-DC-GF-03"/)   // the banner opens the tripped chiller
+  for (const l of ['UPS output', 'Power path', 'Cooling', 'Heat']) assert.ok(txt.includes(l), l)
+  assert.equal((html.match(/class="dcCoLane"/g) || []).length, 4)
+})
+
+test('Correlation: readouts at the last minute, the 26% share, and the heat lane ends on the live values', () => {
+  const { coAt, window, E } = overview('demo')
+  const txt = coText(coAt({}))
+  assert.match(txt, /At \d\d:\d\d/)
+  assert.match(txt, /UPS output 2,430 kW/)
+  assert.match(txt, /Power path 3,484 kW incomer · 916 kW mechanical board incl\. lighting \(26%\)/)
+  assert.match(txt, /Cooling 749 kW · 4 running/)
+  const S = window.EKO_DC_CO.series(E, 8), n = S.ts.length - 1, f = window.EKO_DC_CO.focus(E)
+  const top = Math.max(...f.racks.filter(k => !k.stale).map(k => k.inletC))
+  assert.match(txt, /Heat supply air 2\d\.\d °C · row E 3\d\.\d °C/)
+  assert.equal(S.ts.length, 480)
+  assert.ok(Math.abs(S.sa[n] - f.supplyC) < 0.2 && Math.abs(S.row[n] - top) < 0.2)
+  assert.ok(Math.abs(S.mech[n] / S.inc[n] - 0.26) < 0.01)
+})
+
+test('Correlation: the heat lane is the hall and row of the worst inlet alarm', () => {
+  const { window, E } = overview('demo')
+  const f = window.EKO_DC_CO.focus(E)
+  assert.equal(f.hall, 'H2E'); assert.equal(f.row, 'E')
+})
+
+test('Correlation: the utility dip is a gap on the incomer, and a minute inside it reads "on generators"', () => {
+  const { coAt, window, E } = overview('demo')
+  const S = window.EKO_DC_CO.series(E, 8)
+  assert.ok(S.gap && S.gap[0] < S.gap[1])
+  const i = S.ts.findIndex(t => t >= S.gap[0] + 60000)
+  assert.ok(i > 0 && S.ts[i] < S.gap[1])
+  assert.equal(S.inc[i], 0)
+  assert.ok(S.it[i] > 0)                                        // the IT load carries on
+  const html = coAt({ dcCoCur: S.ts[i] }), txt = coText(html)
+  assert.match(txt, /Power path .*generators/i)
+  assert.doesNotMatch(txt, /NaN|undefined/)
+  assert.match(html, /class="dcCoGap"/)
+  const o = window.EKO_DC_CO.readouts(E, S, S.ts.length - 1)
+  assert.match(o.pw, /incomer/)
+})
+
+test('Correlation: 24 h period keeps the same marks and shows the day on the first label', () => {
+  const { coAt, window, E } = overview('demo')
+  const html = coAt({ dcCoP: '24h' }), txt = coText(html)
+  assert.match(txt, /7 alarm marks over the last 24 hours/)
+  assert.equal(window.EKO_DC_CO.series(E, 24).ts.length, 1440)
+  assert.equal((html.match(/class="dcCoTag"/g) || []).length, 7)
+})
+
+test('Correlation: a pinned minute shows its readings and the way back, the last minute does not', () => {
+  const { coAt, window, E } = overview('demo')
+  const S = window.EKO_DC_CO.series(E, 8), at = S.ts[S.ts.length - 100]
+  const pinned = coAt({ dcCoCur: at }), live = coAt({})
+  assert.match(pinned, /data-act="dcCoCur"/); assert.match(coText(pinned), /Back to the last minute/)
+  assert.doesNotMatch(live, /data-act="dcCoCur"/)
+  assert.match(coText(pinned), new RegExp('At ' + window.EKO_DC_UI.hhmm(at)))
+  const last = coAt({ dcCoCur: S.ts[S.ts.length - 1] })
+  assert.doesNotMatch(last, /data-act="dcCoCur"/)
+})
+
+test('Correlation: the What happened button hands over the chart window', () => {
+  const { coAt, window, E } = overview('demo')
+  const html = coAt({}), S = window.EKO_DC_CO.series(E, 8)
+  assert.match(html, /data-act="dcWhOpen"[^>]*data-from="corr"/)
+  assert.ok(html.includes('data-wf="' + S.ts[0] + '"') && html.includes('data-wt="' + S.ts[S.ts.length - 1] + '"'))
+})
+
+test('Correlation: popovers say what the lane is and where the figure is read from; no maker names', () => {
+  const { coAt, window } = overview('demo')
+  popStub(window)
+  const html = coAt({}), p = pops(html).join(' || ')
+  assert.ok(pops(html).length >= 5)
+  assert.match(p, /UPS|power path/i); assert.match(p, /chiller/i)
+  assert.doesNotMatch(p + coText(html), /J2|Schneider|Siemens|ABB|Vertiv|Eaton|Carrier|Trane|dc\.co\.|NaN|undefined/)
+})
+
+test('Correlation: Live mode with no alarms still draws, with the all-clear banner and no marks', () => {
+  const { coAt } = overview('live')
+  const html = coAt({}), txt = coText(html)
+  assert.doesNotMatch(txt, /NaN|undefined|dc\.co\./)
+  assert.doesNotMatch(html, /class="dcCoTag"[^>]*data-k="(trip|fan|row|sa)"/)
+})
+
+test('Correlation: Arabic has every word, no raw keys, no NaN', () => {
+  const { coAt } = overview('demo', 'ar')
+  for (const st of [{}, { dcCoP: '24h' }]) {
+    const html = coAt(st), t = coText(html)
+    assert.doesNotMatch(t, /dc\.co\.|NaN|undefined/)
+    assert.match(t, /[\u0600-\u06FF]/)
+    assert.match(html, /dir="rtl"/)
+  }
 })

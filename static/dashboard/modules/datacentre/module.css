@@ -1378,3 +1378,72 @@
 .dashboard-native-container .dcDhChg li{ display:grid; grid-template-columns:54px 64px minmax(0, 1fr); gap:10px; align-items:baseline; padding:8px 4px; border-block-end:1px solid var(--bd1); font-size:13px }
 .dashboard-native-container .dcDhChg li:last-child{ border-block-end:0 }
 .dashboard-native-container .dcDhSrc{ font-weight:500; color:var(--t2) }
+
+/* ---- Correlation ---- */
+.dashboard-native-container .dcCo{ --dcCoLw:182px; --dcCoLink:#2b6fd0 }
+.dashboard-native-container .dcCoTop{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; min-block-size:32px }
+.dashboard-native-container .dcCoSpan{ color:var(--t2); font-size:13px; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcCoPer{ display:inline-flex; align-items:center; gap:8px; margin-inline-start:auto }
+.dashboard-native-container .dcCoPerL{ font-size:13px; color:var(--t2) }
+.dashboard-native-container .dcCoSeg{ display:inline-flex; gap:0 }
+.dashboard-native-container .dcCoSeg .btnG{ border-radius:0 }
+.dashboard-native-container .dcCoSeg .btnG:first-child{ border-start-start-radius:6px; border-end-start-radius:6px }
+.dashboard-native-container .dcCoSeg .btnG:last-child{ border-start-end-radius:6px; border-end-end-radius:6px }
+.dashboard-native-container .dcCoSeg .btnG[aria-pressed="true"]{ border-color:var(--dcCoLink); box-shadow:inset 0 0 0 1px var(--dcCoLink); background:var(--s2) }
+.dashboard-native-container .dcCoCard .dcH .alcardt{ font-size:17px; font-weight:600 }
+.dashboard-native-container .dcCoChart{ position:relative; padding-inline-start:var(--dcCoLw); margin-block-start:6px; overflow-x:clip }
+.dashboard-native-container .dcCoTags{ position:relative }
+.dashboard-native-container .dcCoTag{ all:unset; box-sizing:border-box; position:absolute; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; block-size:18px; padding:0 6px;
+  font-size:12px; color:var(--t1); background:var(--s2); border:1px solid var(--bd1); border-radius:4px; cursor:pointer; z-index:2 }
+.dashboard-native-container .dcCoTag time{ font-variant-numeric:tabular-nums }
+.dashboard-native-container span.dcCoTag{ cursor:default }
+.dashboard-native-container .dcCoTag:hover{ border-color:var(--t2) }
+.dashboard-native-container .dcCoTag:focus-visible{ outline:2px solid var(--dcCoLink); outline-offset:1px }
+.dashboard-native-container .dcCoTag[data-k="trip"]{ border-color:var(--t1); font-weight:600 }
+.dashboard-native-container .dcCoTag[data-k="dip"]{ border-style:dashed; color:var(--t2) }
+.dashboard-native-container .dcCoTag[data-k="dip"]:is(button)::after{ content:' ›'; color:var(--dcCoLink) }
+.dashboard-native-container .dcCoLane{ position:relative; margin-block-end:6px }
+.dashboard-native-container .dcCoLl{ position:absolute; inset-block:0; left:calc(-1 * var(--dcCoLw)); inline-size:calc(var(--dcCoLw) - 12px); display:flex; flex-direction:column; gap:1px; justify-content:center; font-size:12px; color:var(--t2); z-index:3 }
+.dashboard-native-container .dcCoLl b{ color:var(--t1); font-size:13px; font-weight:600 }
+.dashboard-native-container .dcCoLt{ display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.dashboard-native-container .dcCoLt .btnG{ min-block-size:24px; padding-block:0; padding-inline:8px; font-size:12px }
+.dashboard-native-container .dcCoKey{ display:flex; flex-wrap:wrap; gap:2px 10px }
+.dashboard-native-container .dcCoKey span{ display:inline-flex; align-items:center; gap:5px }
+.dashboard-native-container .dcCoKey i{ display:inline-block; inline-size:14px; block-size:0; border-block-start:2px solid var(--t1) }
+.dashboard-native-container .dcCoKey i.dcCoS2{ border-block-start:2px dashed var(--dcCoLink) }
+.dashboard-native-container .dcCoKey i.dcCoS3{ border-block-start:2px dotted var(--t2) }
+.dashboard-native-container .dcCoPlot{ position:relative; block-size:clamp(62px, 10.4vh, 118px); background:var(--s2); border:1px solid var(--bd1); border-radius:6px }
+.dashboard-native-container .dcCoPlot svg{ position:absolute; inset-inline:0; inset-block-start:17px; inline-size:100%; block-size:calc(100% - 34px); overflow:visible }
+.dashboard-native-container .dcCoPlot path{ fill:none; vector-effect:non-scaling-stroke; stroke-linejoin:round }
+.dashboard-native-container .dcCoP1{ stroke:var(--t1); stroke-width:1.6 }
+.dashboard-native-container .dcCoP2{ stroke:var(--dcCoLink); stroke-width:1.6; stroke-dasharray:5 3 }
+.dashboard-native-container .dcCoP3{ stroke:var(--t2); stroke-width:1.4; stroke-dasharray:2 3 }
+.dashboard-native-container .dcCoGap{ fill:var(--t3); opacity:.2 }
+.dashboard-native-container .dcCoAx{ position:absolute; inset-inline-start:4px; font-size:12px; color:var(--t3); font-variant-numeric:tabular-nums; pointer-events:none; z-index:1 }
+.dashboard-native-container .dcCoAx[data-e="hi"]{ inset-block-start:1px }
+.dashboard-native-container .dcCoAx[data-e="lo"]{ inset-block-end:1px }
+.dashboard-native-container .dcCoAx2{ inset-inline-start:auto; inset-inline-end:4px }
+.dashboard-native-container .dcCoOver{ position:absolute; inset-block-start:0; inset-block-end:24px; inset-inline-start:var(--dcCoLw); inset-inline-end:0; pointer-events:none; z-index:1 }
+.dashboard-native-container .dcCoMk{ position:absolute; inset-block-end:0; inline-size:0; border-inline-start:1px solid var(--t3) }
+.dashboard-native-container .dcCoMk[data-k="trip"]{ border-inline-start:2px solid var(--t1) }
+.dashboard-native-container .dcCoMk[data-k="dip"]{ border-inline-start:1px dashed var(--t2) }
+.dashboard-native-container .dcCoAck{ position:absolute; block-size:0; border-block-start:2px solid var(--t2) }
+.dashboard-native-container .dcCoAck::after{ content:""; position:absolute; inset-inline-end:-1px; inset-block-start:-5px; block-size:8px; border-inline-end:2px solid var(--t2) }
+.dashboard-native-container .dcCoCur{ position:absolute; inset-block-end:0; inline-size:0; border-inline-start:1px dashed var(--dcCoLink) }
+.dashboard-native-container .dcCoHit{ position:absolute; inset-block-end:24px; inset-inline-start:var(--dcCoLw); inset-inline-end:0; z-index:2; cursor:crosshair }
+.dashboard-native-container .dcCoHit:focus-visible{ outline:2px solid var(--dcCoLink); outline-offset:2px; border-radius:6px }
+.dashboard-native-container .dcCoTip{ position:absolute; z-index:4; min-inline-size:220px; padding:8px 10px; border-radius:8px; background:var(--s1); border:1px solid var(--bd2);
+  box-shadow:0 4px 14px rgba(0, 0, 0, .12); font-size:12px; color:var(--t1); pointer-events:none; display:flex; flex-direction:column; gap:3px }
+.dashboard-native-container .dcCoTip[hidden]{ display:none }
+.dashboard-native-container .dcCoTip em{ font-style:normal; color:var(--t2) }
+.dashboard-native-container .dcCoAxis{ position:relative; block-size:18px; margin-block-start:-2px }
+.dashboard-native-container .dcCoAxis span{ position:absolute; transform:translateX(-50%); font-size:12px; color:var(--t2); font-variant-numeric:tabular-nums; white-space:nowrap }
+.dashboard-native-container .dcCoAxis span:last-child{ transform:translateX(-100%) }
+.dashboard-native-container .dcCoRos{ display:grid; gap:2px; margin-block-start:10px }
+.dashboard-native-container .dcCoRoh{ display:flex; align-items:center; gap:6px; margin:0 0 2px; color:var(--t2); font-size:13px }
+.dashboard-native-container .dcCoRoh .btnG{ min-block-size:24px; padding-block:0; padding-inline:8px; font-size:12px; display:inline-flex; align-items:center; gap:5px }
+.dashboard-native-container .dcCoRo{ display:flex; align-items:center; gap:8px; margin:0; font-size:13px; min-block-size:24px }
+.dashboard-native-container .dcCoRol{ color:var(--t2); min-inline-size:150px }
+.dashboard-native-container .dcCoRov{ font-weight:600; color:var(--t1) }
+.dashboard-native-container .dcTgRow[data-mk]{ outline:2px solid var(--t2); outline-offset:-2px }
+@media (max-width:1180px){ .dashboard-native-container .dcCo{ --dcCoLw:132px } .dashboard-native-container .dcCoTag{ block-size:24px } }

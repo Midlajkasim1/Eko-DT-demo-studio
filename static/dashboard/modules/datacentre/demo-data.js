@@ -476,13 +476,18 @@ window.EKO_DC_DEMO = (function(){
       { en: 'Power monitoring system', ar: 'نظام مراقبة الطاقة', servesEn: ['UPS', 'PDU', 'transfer switches', 'utility incomer'], servesAr: ['UPS', 'PDU', 'مفاتيح التحويل', 'مدخل الشبكة العامة'] },
       { en: 'Cooling optimisation results', ar: 'نتائج تحسين التبريد', servesEn: ['cooling optimisation, planned integration'], servesAr: ['تحسين التبريد، تكامل مخطط'] },
       { en: 'DCIM (rack power and environment)', ar: 'DCIM (طاقة الخزائن والبيئة)', servesEn: ['rack inlet and outlet', 'rack power'], servesAr: ['دخول الخزائن وخروجها', 'طاقة الخزائن'] } ] };
+  /* Correlation: the minute lines the demo plant does not hold. The loads come from the KPIs hourly loads (the line steps on the hour, as
+     the lane note says). The chillers draw this share of the cooling load (the rest is pumps and fans). The heat lane is drawn from
+     the alarms: steady until the chiller trip, then up to the alarm limit by the minute the alarm waited for, then on to the reading
+     now over rampMin minutes. The supply air sits supplyBelowC under its limit until then. wobbleC is each sensor's steady noise. */
+  const corr = { chillerShare: 0.85, supplyBelowC: 1.5, supplyRampMin: 15, rowRampMin: 25, wobbleC: 0.08 };
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd, kpi, dcim, health,
+    thermal, cfd, kpi, dcim, health, corr,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */

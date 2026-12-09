@@ -186,6 +186,7 @@
     'dc.nav.eff': 'Efficiency',
     'dc.nav.rc': 'Rack changes (DCIM)',
     'dc.nav.health': 'Data health',
+    'dc.nav.corr': 'Correlation',
     'dc.nav.kpi': 'KPIs',
     'dc.gen.range': '{a} to {b}',
     'dc.gen.banner': '{r} of {n} generators standing by; first set dry {h} h',
@@ -409,11 +410,13 @@
     'dc.wh.print': 'Printable page',
     'dc.wh.q': 'Question as understood:',
     'dc.wh.qA': 'Events around {x}',
+    'dc.wh.qW': 'Events in the chart window',
     'dc.wh.sum': 'Summary',
     'dc.wh.win': 'Window {f} to {t}',
     'dc.wh.winA': 'default: from the last reading inside limits, {f}, to 15 min after the last related event',
     'dc.wh.winT': 'default: 15 min each side of {t}, to the end of the recorded sequence',
     'dc.wh.winS': 'nothing new today on this asset or a chain through it: the last 30 minutes',
+    'dc.wh.winW': "the chart's window: {a} to {b}",
     'dc.wh.winU': 'set in 5 min steps; Default restores the default window',
     'dc.wh.less': '5 min less',
     'dc.wh.more': '5 min more',
@@ -1167,6 +1170,7 @@
     'dc.nav.eff': 'الكفاءة',
     'dc.nav.rc': 'تغييرات الخزائن (DCIM)',
     'dc.nav.health': 'سلامة البيانات',
+    'dc.nav.corr': 'الارتباط الزمني',
     'dc.nav.kpi': 'المؤشرات',
     'dc.gen.range': 'من {a} إلى {b}',
     'dc.gen.banner': '{r} من {n} مولدات في الاحتياط؛ أول مجموعة تجف خلال {h} س',
@@ -1390,11 +1394,13 @@
     'dc.wh.print': 'صفحة للطباعة',
     'dc.wh.q': 'السؤال كما فُهم:',
     'dc.wh.qA': 'الأحداث حول {x}',
+    'dc.wh.qW': 'الأحداث في نافذة المخطط',
     'dc.wh.sum': 'الملخص',
     'dc.wh.win': 'النافذة من {f} إلى {t}',
     'dc.wh.winA': 'الافتراضي: من آخر قراءة ضمن الحدود، {f}، إلى 15 د بعد آخر حدث مرتبط',
     'dc.wh.winT': 'الافتراضي: 15 د على جانبي {t}، حتى نهاية التسلسل المسجل',
     'dc.wh.winS': 'لا جديد اليوم على هذا الأصل أو على سلسلة تمر به: آخر 30 دقيقة',
+    'dc.wh.winW': 'نافذة المخطط: من {a} إلى {b}',
     'dc.wh.winU': 'مضبوطة بخطوات 5 د؛ الافتراضي يعيد النافذة الافتراضية',
     'dc.wh.less': '5 د أقل',
     'dc.wh.more': '5 د أكثر',
@@ -1979,7 +1985,7 @@
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
           { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
           { id: 'eff', label: 'dc.nav.eff', pageId: 'dc-eff' }, { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' },
-          { id: 'rc', label: 'dc.nav.rc', pageId: 'dc-rc' }, { id: 'health', label: 'dc.nav.health', pageId: 'dc-health' } ] });
+          { id: 'corr', label: 'dc.nav.corr', pageId: 'dc-corr' }, { id: 'rc', label: 'dc.nav.rc', pageId: 'dc-rc' }, { id: 'health', label: 'dc.nav.health', pageId: 'dc-health' } ] });
   }
   L['dc-triage'] = { schemaVersion: 1, pageId: 'dc-triage', archetype: 'categoryLanding', site: 'marsa', askChips: [],
     widgets: [
@@ -2134,6 +2140,8 @@
     widgets: [ { id: 'page', type: 'dcRc', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-health'] = { schemaVersion: 1, pageId: 'dc-health', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcDh', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-corr'] = { schemaVersion: 1, pageId: 'dc-corr', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcCo', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-kpi'] = { schemaVersion: 1, pageId: 'dc-kpi', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcKpi', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-capacity'] = { schemaVersion: 1, pageId: 'dc-capacity', archetype: 'detailPage', site: 'marsa', askChips: [],
@@ -3655,7 +3663,11 @@
     const onPath = e => !path || e.assets.some(x => path.set.has(x));
     let from, to, rule, lead = null;
     const ladder = all.filter(e => e.step);
-    if(!S.asset){
+    if(S.win){
+      /* a window given by the page that opened the answer (Correlation): every record inside it, on no one asset's path */
+      from = S.win[0]; to = S.win[1];
+      rule = t(E, 'dc.wh.winW', { a: whT(E, from), b: whT(E, to) });
+    } else if(!S.asset){
       const t0 = ladder.length ? ladder[0].t : now;
       from = Math.floor(t0 / MIN) * MIN - 15 * MIN;
       to = Math.max(t0 + 15 * MIN, ...ladder.map(e => e.t));
@@ -4075,7 +4087,7 @@
   const whDup = E => !!whState && whState.from === 'events' && !whState.asset && E.state.pageId === 'dc-power' && E.state.dcPcTab === 'events';
   function whHtml(E){
     const S = whState, A = whAnswer(E), dc = E.data.dataCentre, story = whStory(E, A), dup = whDup(E);
-    const q = S.asset ? t(E, 'dc.wh.qA', { x: S.asset }) : t(E, 'dc.wh.qA', { x: whT(E, Math.floor((A.all.find(e => e.step) || { t: E.nowMs() }).t / 60000) * 60000) });
+    const q = S.win ? E.t('dc.wh.qW') : S.asset ? t(E, 'dc.wh.qA', { x: S.asset }) : t(E, 'dc.wh.qA', { x: whT(E, Math.floor((A.all.find(e => e.step) || { t: E.nowMs() }).t / 60000) * 60000) });
     const off = key => `<button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t(key))}</button>`;
     const n = A.lines.length;
     const counts = [t(E, n === 1 ? 'dc.wh.cnt1' : 'dc.wh.cnt', { n, f: whT(E, A.from), t: whT(E, A.to), l: whSources(E, A) || dc.records.sources.join(', ') }),
@@ -4138,9 +4150,9 @@
     document.querySelectorAll('.dcPower').forEach(page => { if(whState && whDup(E)) page.dataset.wh = '1'; else delete page.dataset.wh; });
     document.querySelectorAll('.dcLadder').forEach(table => { if(whState && !whState.asset) table.dataset.wh = '1'; else delete table.dataset.wh; });
   }
-  function whOpen(E, asset, from){
+  function whOpen(E, asset, from, win){
     whRet = null;
-    whState = { asset: asset || null, from: from || null, tab: null, adj: 0, all: false, off: false, stand: false, mark: null, page: E.state.pageId };
+    whState = { asset: asset || null, from: from || null, win: win || null, tab: null, adj: 0, all: false, off: false, stand: false, mark: null, page: E.state.pageId };
     E.set({ dcAlMenu: null, assetSel: null });
     whPaint(E);
     const x = document.querySelector('.dcWh .dcWhX'); if(x) x.focus({ preventScroll: true });
@@ -4193,7 +4205,7 @@
   const WH_ACTS = {
     dcWhTab: el => { if(!whState) return; whState.tab = el.dataset.v; whRepaint(window.EKO); },
     dcWhFind: el => whFind(window.EKO, el.dataset.v),
-    dcWhOpen: el => whOpen(window.EKO, el.dataset.asset, el.dataset.from),
+    dcWhOpen: el => whOpen(window.EKO, el.dataset.asset, el.dataset.from, el.dataset.wf ? [+el.dataset.wf, +el.dataset.wt] : null),
     dcWhClose: () => { whState = null; whPaint(window.EKO); },
     dcWhWin: el => { const v = +el.dataset.v; if(!whState) return; whState.adj = v === 0 ? 0 : whState.adj + v; whRepaint(window.EKO); },
     dcWhFold: el => { if(!whState) return; whState[el.dataset.v] = !whState[el.dataset.v]; whRepaint(window.EKO); },
@@ -4692,5 +4704,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime };
 })();
