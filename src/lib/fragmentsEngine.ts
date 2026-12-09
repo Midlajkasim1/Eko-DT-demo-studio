@@ -58,6 +58,8 @@ export interface FragmentsEngine {
   components: OBC.Components
   dispose: () => Promise<void>
   setLightingParams: (params: RenderSettings) => void
+  /** Light frames until the tiles of a layer or floor change have arrived */
+  settleView: () => void
   /** Dark backdrop for every style. On only while the dashboard is open in dark mode. */
   setDashboardDark: (on: boolean) => void
   /** The project's camera tuning; undefined puts the defaults back */
@@ -366,6 +368,29 @@ export async function initFragmentsEngine(
   let savedAoEnabled = false
   let savedEdgeEnabled = false
   let savedSsrEnabled = false
+  /** When a page switch's light frames began, or 0 */
+  let settlingSince = 0
+  let settleTimer: ReturnType<typeof setTimeout> | null = null
+  let lastTileAt = 0
+  const SETTLE_QUIET_MS = 250
+  const SETTLE_MAX_MS = 1500
+  const pauseHeavyPasses = () => {
+    if (!activeTemplate) {
+      if (ssaoPass && ssaoPass.enabled) { savedAoEnabled = true; ssaoPass.enabled = false; renderPass.enabled = true }
+      if (edgePass && edgePass.enabled) { savedEdgeEnabled = true; edgePass.enabled = false }
+      if (ssrPass && ssrPass.enabled) { savedSsrEnabled = true; ssrPass.enabled = false }
+    }
+    world.renderer.three.shadowMap.autoUpdate = false
+  }
+  const resumeHeavyPasses = () => {
+    if (!activeTemplate) {
+      if (savedAoEnabled && ssaoPass) { ssaoPass.enabled = true; renderPass.enabled = false }
+      if (savedEdgeEnabled && edgePass) { edgePass.enabled = true }
+      if (savedSsrEnabled && ssrPass) { ssrPass.enabled = true; savedSsrEnabled = false }
+      world.renderer.three.shadowMap.autoUpdate = true
+      world.renderer.three.shadowMap.needsUpdate = true
+    }
+  }
   /** The template driving the scene, or null when the project settings do */
   let activeTemplate: TemplateScene | null = null
   /** Which template id is on the scene, so a Studio slider can retune without rebuilding it. */
@@ -663,37 +688,6 @@ export async function initFragmentsEngine(
   const HEAVY_MODELS = 24
   const heavyScene = () => (fragments.models?.list.size ?? 0) >= HEAVY_MODELS
 
-  /** A new style's shaders link in the background, and the last picture stays on screen until they are ready. */
-  let shadersPending = 0
-  let compileTarget: THREE.WebGLRenderTarget | null = null
-  const warmShaders = () => {
-    const gl = world.renderer.three
-    let camera: THREE.Camera | undefined
-    // The world's camera getter throws until the camera is set, which is after the first style
-    try { camera = world.camera.three } catch { return }
-    if (!camera || typeof gl.compileAsync !== 'function' || heavyScene()) return
-    compileTarget ??= new THREE.WebGLRenderTarget(1, 1)
-    const previous = gl.getRenderTarget()
-    // The model is always drawn into a composer target, which decides the colour space and tone mapping
-    gl.setRenderTarget(compileTarget)
-    let job: Promise<unknown>
-    try {
-      job = gl.compileAsync(world.scene.three, camera)
-    } catch {
-      return
-    } finally {
-      gl.setRenderTarget(previous)
-    }
-    const token = ++shadersPending
-    const release = () => {
-      if (shadersPending !== token) return
-      shadersPending = 0
-      requestFrame()
-    }
-    job.then(release, release)
-    setTimeout(release, 3000)
-  }
-
   const setTemplateStreaming = (on: boolean) => {
     // A large federation stays on the normal LOD. Pinning every mesh is what blanks the view.
     const full = on && !heavyScene()
@@ -702,13 +696,15 @@ export async function initFragmentsEngine(
       if (typeof (model as any).setLodMode !== 'function') continue
       void withRetry(() => (model as any).setLodMode(mode))
     }
-    // In template mode: raise graphics quality to the finest detail threshold,
-    // which stops LOD stand-in boxes from showing up as black blocks against a
-    // washed or white-model surface. On exit, restore graphicsQuality=0 so the
-    // project's own performance profile takes over again.
+    // In template mode: raise graphics quality to the finest detail threshold
+    // and shorten the update interval so the worker pushes full-resolution tiles
+    // roughly every frame. This is what stops LOD stand-in boxes from showing up
+    // as black blocks against a washed or white-model surface — exactly what the
+    // Ellisdon reference viewer does (graphicsQuality=1, maxUpdateRate=16).
+    // On exit, restore the defaults (graphicsQuality=0, maxUpdateRate=100) so
+    // the project's own performance profile takes over again.
     fragments.settings.graphicsQuality = full ? 1 : 0
-    // A 16 ms rate re-uploaded tiles on almost every frame
-    fragments.settings.maxUpdateRate = 100
+    fragments.settings.maxUpdateRate = full ? 16 : 100
   }
 
   /**
@@ -1090,7 +1086,6 @@ export async function initFragmentsEngine(
       }
 
       if (dashboardDark) paintDashboardBackdrop()
-      warmShaders()
       requestFrame()
       return
     }
@@ -1517,7 +1512,7 @@ export async function initFragmentsEngine(
       }
     })
     if (dashboardDark) paintDashboardBackdrop()
-    warmShaders()
+    if (settlingSince) pauseHeavyPasses()
     requestFrame()
   }
 
@@ -1743,7 +1738,6 @@ export async function initFragmentsEngine(
 
   world.renderer.update = () => {
     if (!world.renderer.enabled || !world.renderer.currentWorld) return
-    if (shadersPending) return
 
     const shouldDraw = rendererNeedsUpdate || frameDirty || cameraChanged || keepsDrawing()
     frameDirty = false
@@ -1795,7 +1789,7 @@ export async function initFragmentsEngine(
       const moving = progressiveRenderingEnabled && (cameraMoving || now - cameraChangedAt < MOTION_SETTLE_MS)
       const burst = softwareGl && progressiveRenderingEnabled && !parkedSinceTemplateFrame
       parkedSinceTemplateFrame = false
-      const light = moving || burst
+      const light = moving || burst || settlingSince > 0
       if (templateAoPass) templateAoPass.enabled = !light
       if (templateInkPass) templateInkPass.enabled = !light
       trackMotionFrame(moving, now)
@@ -2033,6 +2027,23 @@ export async function initFragmentsEngine(
   world.scene.three.add(shadowPlane)
 
   const fragments = new FRAGS.FragmentsModels()
+  {
+    // The library restarts one timer per tile it applies; this keeps its timing with one timer per batch
+    const meshes = fragments.models as unknown as { _onUpdate?: () => void }
+    let tileTimer: ReturnType<typeof setTimeout> | null = null
+    const tilesDone = () => {
+      const wait = fragments.settings.maxUpdateRate + 1 - (performance.now() - lastTileAt)
+      if (wait > 0) { tileTimer = setTimeout(tilesDone, wait); return }
+      tileTimer = null
+      void fragments.update()
+    }
+    if (typeof meshes._onUpdate === 'function') {
+      meshes._onUpdate = () => {
+        lastTileAt = performance.now()
+        if (!tileTimer) tileTimer = setTimeout(tilesDone, fragments.settings.maxUpdateRate + 1)
+      }
+    }
+  }
 
   // Per-project camera tuning (ProjectMeta.navigation). The defaults are the speeds set where the camera is created.
   const NEAR_MIN = 0.1
@@ -2539,13 +2550,7 @@ export async function initFragmentsEngine(
     if (progressiveRestoreTimer) { clearTimeout(progressiveRestoreTimer); progressiveRestoreTimer = null }
     
     // Disable heavy passes during camera movement for better FPS. A template does this per frame in its render path.
-    if (!activeTemplate) {
-      if (ssaoPass && ssaoPass.enabled) { savedAoEnabled = true; ssaoPass.enabled = false; renderPass.enabled = true }
-      if (edgePass && edgePass.enabled) { savedEdgeEnabled = true; edgePass.enabled = false }
-      if (ssrPass && ssrPass.enabled) { savedSsrEnabled = true; ssrPass.enabled = false }
-    }
-    
-    world.renderer.three.shadowMap.autoUpdate = false
+    pauseHeavyPasses()
   })
 
   world.camera.controls.addEventListener('controlend', () => {
@@ -2554,13 +2559,7 @@ export async function initFragmentsEngine(
     if (!progressiveRenderingEnabled) return
     if (progressiveRestoreTimer) clearTimeout(progressiveRestoreTimer)
     progressiveRestoreTimer = setTimeout(() => {
-      if (!activeTemplate) {
-        if (savedAoEnabled && ssaoPass) { ssaoPass.enabled = true; renderPass.enabled = false }
-        if (savedEdgeEnabled && edgePass) { edgePass.enabled = true }
-        if (savedSsrEnabled && ssrPass) { ssrPass.enabled = true; savedSsrEnabled = false }
-        world.renderer.three.shadowMap.autoUpdate = true
-        world.renderer.three.shadowMap.needsUpdate = true
-      }
+      if (!settlingSince) resumeHeavyPasses()
       progressiveRestoreTimer = null
       requestFrame()
     }, 150)
@@ -2745,6 +2744,7 @@ export async function initFragmentsEngine(
 
   const dispose = async () => {
     loopReady = false
+    if (settleTimer) clearTimeout(settleTimer)
     components.enabled = false
     removeOrbitFollow()
     darkBackdrop.dispose()
@@ -2765,5 +2765,26 @@ export async function initFragmentsEngine(
   // Everything a template reads is built now
   if (RENDER_DEFAULTS.templateId !== 'default') setLightingParams(RENDER_DEFAULTS)
 
-  return { fragments, world, components, dispose, setLightingParams, setDashboardDark, setNavigation }
+  const settleView = () => {
+    if (!progressiveRenderingEnabled) return
+    if (!settlingSince && !cameraMoving) pauseHeavyPasses()
+    settlingSince = performance.now()
+    const check = () => {
+      const now = performance.now()
+      if (now - Math.max(lastTileAt, settlingSince) < SETTLE_QUIET_MS && now - settlingSince < SETTLE_MAX_MS) {
+        settleTimer = setTimeout(check, SETTLE_QUIET_MS)
+        return
+      }
+      settleTimer = null
+      settlingSince = 0
+      // A drag under way gets its full frame when it ends
+      if (!cameraMoving) resumeHeavyPasses()
+      requestFrame()
+    }
+    if (settleTimer) clearTimeout(settleTimer)
+    settleTimer = setTimeout(check, SETTLE_QUIET_MS)
+    requestFrame()
+  }
+
+  return { fragments, world, components, dispose, setLightingParams, setDashboardDark, setNavigation, settleView }
 }

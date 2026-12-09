@@ -1324,6 +1324,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const levelKey = levelId + (alone ? '|alone' : '')
       if (!force && levelKey === lastLevelId) return
       lastLevelId = levelKey
+      engine.settleView?.()
       const seq = ++levelSeq
       for (const model of engine.fragments?.models?.list?.values() ?? []) {
         const m = model as any
@@ -2821,6 +2822,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')
       if (!force && key === lastLayerKey) return
       lastLayerKey = key
+      engine.settleView?.()
       const shown = layerVisibility(models, layerId, { keepContext, spacesVisible: spacesShown() })
       const fragList = engine.fragments?.models?.list
       for (const m of models) {
