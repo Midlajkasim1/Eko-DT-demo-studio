@@ -2700,3 +2700,171 @@ test('Liquid cooling (CDU): the outdoor air shows in the loop view header and on
   assert.match(ta, /الهواء الخارجي، هذه الساعة/); assert.match(ta, /نحو [\d,٬،.]+ ل\/س \(محسوب\)/)
   for (const s of [t, ta, line[1]]) assert.doesNotMatch(s, /NaN|undefined|dc\.cdu\.|\{\w+\}/)
 })
+
+/* ---- Add a data hall ---- */
+function ahDrive(lang = 'en') {
+  const typed = {}, doc = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => Object.entries(typed).map(([f, value]) => ({ dataset: { f }, value })) }
+  const o = overview('demo', lang, doc)
+  popStub(o.window)
+  o.window.setTimeout = () => 0
+  const E2 = { ...o.E, state: {}, navName: () => 'Power chain', set(p) { Object.assign(this.state, p) } }
+  o.window.EKO = E2
+  const fire = (act, data = {}) => o.window.EKO_PLUGIN_ACTS[act]({ dataset: data, closest: () => null })
+  const W = id => o.window.EKO_P.WIDGETS[o.window.EKO_LAYOUTS[id].widgets[0].type](E2)
+  const ov = () => o.window.EKO_P.WIDGETS[o.window.EKO_LAYOUTS['marsa-overview'].widgets.find(w => w.id === 'panel').type](E2)
+  const health = () => { E2.state.dcDhTab = 'hall'; return W('dc-health') }
+  return { ...o, E2, fire, typed, cap: () => W('dc-capacity'), power: () => W('dc-power'), health, ov }
+}
+const ahDlg = h => cdText((h.match(/<div class="dcAhOv"[\s\S]*?<\/div><\/div><\/div>(?=<|$)/) || h.match(/<div class="dcAhOv"[\s\S]*$/) || [''])[0])
+const ahAdd = (d, name = 'Data Hall 3', kw = '1000', tplKey = 'h2e') => {
+  d.fire('dcAhOpen'); if (tplKey === 'pod') d.fire('dcAhTpl', { v: 'pod' })
+  d.fire('dcAhStep', { v: 'next' }); d.typed.name = name; d.typed.kw = kw
+  d.fire('dcAhStep', { v: 'next' }); d.fire('dcAhAdd')
+}
+
+test('Add a data hall: the button opens the dialog at step 1 with the copy template and what it carries', () => {
+  const d = ahDrive(), h0 = d.cap()
+  assert.match(h0, /<button type="button" class="btnG btnSm dcAhAdd" data-act="dcAhOpen">Add a data hall</)
+  assert.doesNotMatch(h0, /dcAhOv/)
+  d.fire('dcAhOpen')
+  const h = d.cap(), t = ahDlg(h)
+  assert.match(h, /role="dialog" aria-modal="true"/)
+  assert.match(t, /^Add a data hall 1 Template 2 Details 3 Review × Copy of/); assert.match(h, /aria-label="Step 1 of 3"/)
+  assert.match(h, /data-v="h2e"[^>]*>|aria-checked="true" data-act="dcAhTpl" data-v="h2e"/)
+  assert.match(t, /Copy of Data Hall 2 East Racks, rows, sensors, alarm rules and layout of Data Hall 2 East/)
+  assert.match(t, /Assets \d+ racks in \d+ rows, 1 supply air unit, 2 PDUs, 2 UPS/)
+  assert.match(t, /Points per rack 6: inlet top, mid and bottom, outlet, strips A and B/)
+  assert.match(t, /Alarm rules Rack inlet above 27 °C \(recommended\); Rack inlet above 32 °C \(allowable\); Supply air above 21 °C; Sensor not reporting/)
+  assert.match(t, /Points it adds 534 points/)
+  assert.match(h, /data-act="dcAhX"/)
+})
+
+test('Add a data hall: the pod template is labelled illustrative and counts its own points', () => {
+  const d = ahDrive(); d.fire('dcAhOpen'); d.fire('dcAhTpl', { v: 'pod' })
+  const t = ahDlg(d.cap())
+  assert.match(t, /Liquid cooled pod template illustrative/)
+  assert.match(t, /Assets 8 racks in 1 row, 2 CDUs, the row manifold, 2 PDUs, 2 UPS/)
+  assert.match(t, /Points per rack 9: the six rack points plus flow, supply and return from the manifold/)
+  assert.match(t, /Alarm rules The CDU rules of the Liquid cooling page; Sensor not reporting/)
+  assert.match(t, /Points it adds 112 points/)
+  assert.equal(d.E2.state.dcAh.cool, 'cdu')
+})
+
+test('Add a data hall: step 2 checks the name and the load, and keeps what was typed when going back', () => {
+  const d = ahDrive(); d.fire('dcAhOpen'); d.fire('dcAhStep', { v: 'next' })
+  let h = d.cap(); assert.match(h, /aria-label="Step 2 of 3"/); assert.match(h, /data-f="name"[^>]*value="Data Hall 3"/)
+  assert.match(ahDlg(h), /Feeds UPS-3A and UPS-3B, new, planned/); assert.match(ahDlg(h), /Data source FIN instance FIN-H3 \(new\)/)
+  d.typed.name = '   '; d.typed.kw = '1000'; d.fire('dcAhStep', { v: 'next' })
+  assert.equal(d.E2.state.dcAh.step, 2); assert.match(ahDlg(d.cap()), /Enter a name/)
+  d.typed.name = 'Hall X'; d.typed.kw = '50'; d.fire('dcAhStep', { v: 'next' })
+  assert.equal(d.E2.state.dcAh.step, 2); assert.match(ahDlg(d.cap()), /Enter a design load from 100 to 5,000 kW/)
+  d.typed.kw = '5001'; d.fire('dcAhStep', { v: 'next' }); assert.equal(d.E2.state.dcAh.step, 2)
+  d.typed.kw = '1,000'; d.fire('dcAhStep', { v: 'next' }); assert.equal(d.E2.state.dcAh.step, 3); assert.equal(d.E2.state.dcAh.kw, 1000)
+  d.fire('dcAhStep', { v: 'back' }); assert.equal(d.E2.state.dcAh.step, 2); assert.match(d.cap(), /data-f="name"[^>]*value="Hall X"/)
+  d.fire('dcAhCool', { v: 'cdu' }); assert.equal(d.E2.state.dcAh.cool, 'cdu'); assert.equal(d.E2.state.dcAh.name, 'Hall X')
+  d.typed.kw = '٢٥٠٠'; d.fire('dcAhStep', { v: 'next' }); assert.equal(d.E2.state.dcAh.kw, 2500)
+})
+
+test('Add a data hall: the Review is a Scenario result with the plant checks, neutral and in figures', () => {
+  const d = ahDrive(); d.fire('dcAhOpen'); d.fire('dcAhStep', { v: 'next' }); d.typed.name = 'Data Hall 3'; d.typed.kw = '1000'; d.fire('dcAhStep', { v: 'next' })
+  const h = d.cap(), t = ahDlg(h)
+  assert.match(h, /aria-label="Step 3 of 3"/); assert.match(t, /^Add a data hall 1 Template 2 Details 3 Review × Scenario result/)
+  assert.match(t, /Scenario result · Data Hall 3, 1,000 kW design IT, added to the site design: none of the 4 checks over the limit, 2 not checked · calculated \d\d:\d\d/)
+  assert.match(t, /Generators At the limit: no spare set at design 12 sets needed at design \(7,750 kW over 650 kW\) of 12 installed, N\+0/)
+  assert.match(t, /Chillers Near the limit 5 needed at 46 °C \(5,440 kW over 1,215 kW a chiller\) of 6 installed, N\+1/)
+  assert.match(t, /New UPS pair Not checked UPS-3A and UPS-3B: no rating yet/)
+  assert.match(t, /Upstream path Not checked switchboard section and transfer switch for UPS-3A and UPS-3B: to design/)
+  assert.match(t, /Not checked here: the utility supply and the fuel autonomy at design\./)
+  assert.doesNotMatch(t, /Finding \(not an alarm\)/)
+  assert.match(t, /Phased view Stage Site design IT Design facility load Generators Chillers Now 4,000 kW 6,200 kW Spare at design Spare at design With Data Hall 3 5,000 kW 7,750 kW At the limit: no spare set at design Near the limit/)
+  assert.match(t, /What will appear, and where Data Hall 3 · Copy of Data Hall 2 East · Chilled water loop/)
+  assert.match(t, /Capacity: its row, 1,000 kW design and 0 kW used; the site design total 5\.0 MW/)
+  assert.match(t, /Data health: FIN-H3 \(new\) for this hall, 534 points expected, 0 reporting/)
+  assert.match(t, /Kept on this page for the demo/)
+  assert.doesNotMatch((h.match(/<div class="dcAhOv"[\s\S]*$/) || [''])[0], /data-sev=/)
+  assert.match(h, /data-act="dcAhAdd"[^>]*>Add hall \(demo\)</)
+  // a hall too big for the plant: over the limit, the finding names it, still no alarm colour
+  d.fire('dcAhStep', { v: 'back' }); d.typed.kw = '2000'; d.fire('dcAhStep', { v: 'next' })
+  const t2 = ahDlg(d.cap())
+  assert.match(t2, /added to the site design: 1 of 4 checks over the limit, 2 not checked/)
+  assert.match(t2, /Finding \(not an alarm\) · 1 of 2 site plant checks over the limit at design with Data Hall 3/)
+  assert.match(t2, /Generators Over the limit 15 sets needed at design \(9,300 kW over 650 kW\) of 12 installed, 3 short/)
+  assert.match(t2, /Chillers At the limit: no spare chiller at design 6 needed at 46 °C/)
+})
+
+test('Add a data hall: the pod template says the liquid share is not taken off the chillers check', () => {
+  const d = ahDrive(); d.fire('dcAhOpen'); d.fire('dcAhTpl', { v: 'pod' }); d.fire('dcAhStep', { v: 'next' }); d.typed.name = 'Pod hall'; d.typed.kw = '1000'; d.fire('dcAhStep', { v: 'next' })
+  const h = d.cap(); assert.match(h, /For the liquid cooled template the share that goes to liquid is not taken off here \(to confirm\)/)
+  assert.match(ahDlg(h), /Pod hall · Liquid cooled pod template · CDU \(liquid\)/); assert.match(ahDlg(h), /112 points expected/)
+})
+
+test('Add a data hall: adding it shows one named hall on Capacity, Overview, Power chain and Data health', () => {
+  const d = ahDrive(); ahAdd(d)
+  assert.equal(d.E2.state.dcAh, null); assert.equal(d.E2.state.dcHall.name, 'Data Hall 3'); assert.equal(d.E2.state.dcHall.pts, 534)
+  const cap = d.cap(), line = cdText((cap.match(/<div class="dcCpAdd">[\s\S]*?<\/div>/) || [''])[0])
+  assert.doesNotMatch(cap, /dcAhOv/)
+  assert.match(line, /Data Hall 3 demo added from "Copy of Data Hall 2 East" on \d+ \w+; FIN-H3 \(new\); no live data yet · Site design with the new hall: 5\.0 MW · Site plant check: none of 2 over the limit Remove the demo hall/)
+  assert.match(cdText(cap), /plan limit 4\.0 MW · design 5\.0 MW · includes 1 planned hall/)
+  assert.match(cdText(cap), /Data Hall 3 commissioning 0 \/ 1,000 \(0%\) no data 0 \/ 85 no data no data no data no data/)
+  const ov = d.ov(), card = cdText((ov.match(/<div class="dcHall dcAhHall"[\s\S]*?<\/button>/) || [''])[0])
+  assert.match(card, /Data Hall 3 No data · 1,000 kW design planned Commissioning, no live data yet/)
+  assert.match(ov, /data-act="goSub" data-mod="datacentre" data-sub="capacity" data-page="dc-capacity"/)
+  const pc = d.power(), strip = cdText((pc.match(/<div class="dcAhPc"[\s\S]*?<\/div>/) || [''])[0])
+  assert.match(strip, /Planned: Data Hall 3 \(demo hall\) ATS-A upstream section not designed UPS-3A planned PDU-H3E-A planned ATS-B upstream section not designed UPS-3B planned PDU-H3E-B planned/)
+  assert.match(pc, /title="Planned, drawn dashed: not in service, no readings"/)
+  assert.match(cdText(d.health()), /Data Hall 3 planned FIN-H3 \(new\) 534 \/ 0/)
+  // the Single line tab and the other pages are untouched by the strip
+  d.E2.state.dcPcTab = 'single'; assert.doesNotMatch(d.power(), /dcAhPc/)
+})
+
+test('Add a data hall: with no hall, no other page changes', () => {
+  const d = ahDrive()
+  assert.doesNotMatch(d.ov(), /dcAhHall/); assert.doesNotMatch(d.power(), /dcAhPc/); assert.doesNotMatch(d.health(), /FIN-H3/)
+  assert.doesNotMatch(cdText(d.cap()), /includes 1 planned hall|commissioning/)
+  assert.match(cdText(d.cap()), /plan limit 3\.2 MW · design 4\.0 MW/)
+})
+
+test('Add a data hall: Remove asks once, then takes the hall off every page; the check can be reopened and read', () => {
+  const d = ahDrive(); ahAdd(d, 'Hall Z', '1200')
+  d.fire('dcAhCheck'); let h = d.cap(); assert.equal(d.E2.state.dcAh.view, true)
+  assert.match(ahDlg(h), /^Add a data hall × Scenario result · Hall Z, 1,200 kW design IT/)
+  assert.doesNotMatch(h, /data-act="dcAhAdd"|data-act="dcAhStep"/); assert.match(h, /data-act="dcAhX" data-focus="1">Close</); assert.doesNotMatch(ahDlg(h), /What will appear, and where/)
+  d.fire('dcAhX'); assert.equal(d.E2.state.dcAh, null); assert.ok(d.E2.state.dcHall)
+  d.fire('dcAhRm'); h = d.cap()
+  assert.match(cdText(h), /Remove Hall Z\? It is kept on this page; nothing else changes\. Remove Keep it/); assert.ok(d.E2.state.dcHall)
+  d.fire('dcAhRmNo'); assert.ok(d.E2.state.dcHall); assert.doesNotMatch(d.cap(), /dcAhAsk/)
+  d.fire('dcAhRm'); d.fire('dcAhRmGo')
+  assert.equal(d.E2.state.dcHall, null); assert.match(d.cap(), /data-act="dcAhOpen"/)
+  assert.doesNotMatch(d.ov(), /dcAhHall/); assert.doesNotMatch(d.power(), /dcAhPc/); assert.doesNotMatch(d.health(), /FIN-H3/)
+  d.fire('dcAhRm'); assert.equal(d.E2.state.dcAhRm, true); d.fire('dcAhOpen'); assert.equal(d.E2.state.dcAh.step, 1)
+})
+
+test('Add a data hall: a closed dialog, a stray step or a project without the module does nothing', () => {
+  const d = ahDrive()
+  d.fire('dcAhStep', { v: 'next' }); d.fire('dcAhTpl', { v: 'pod' }); d.fire('dcAhAdd'); d.fire('dcAhCool', { v: 'cdu' })
+  assert.equal(d.E2.state.dcHall, undefined); assert.ok(!d.E2.state.dcAh)
+  d.fire('dcAhOpen'); d.fire('dcAhAdd'); assert.equal(d.E2.state.dcHall, undefined)   // not on the Review yet
+  d.fire('dcAhX'); assert.equal(d.E2.state.dcAh, null)
+  const AH = d.window.EKO_DC_AH, none = { ...d.E2, data: {} }
+  assert.equal(AH.on(none), false); assert.equal(AH.dialog(none), ''); assert.equal(AH.bar(none), ''); assert.equal(AH.ovCard(none), ''); assert.equal(AH.strip(none), '')
+})
+
+test('Add a data hall: no banned wording, no raw keys, no alarm colour, in English and Arabic', () => {
+  const BANNED = [/\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /\bcost\b/i, /root cause/i, /[–—!]/, /الوحيد|فريد من نوعه|تكلفة/, /NaN|undefined|dc\.ah\.|\{\w+\}|\*\*|\bJ2\b|khazna|siemens|vertiv|schneider/i]
+  for (const lang of ['en', 'ar']) {
+    const d = ahDrive(lang), seen = []
+    d.fire('dcAhOpen'); seen.push(ahDlg(d.cap()))
+    d.fire('dcAhTpl', { v: 'pod' }); seen.push(ahDlg(d.cap())); d.fire('dcAhTpl', { v: 'h2e' })
+    d.fire('dcAhStep', { v: 'next' }); seen.push(ahDlg(d.cap()))
+    d.typed.name = ''; d.fire('dcAhStep', { v: 'next' }); seen.push(ahDlg(d.cap()))
+    d.typed.name = 'Data Hall 3'; d.typed.kw = '40'; d.fire('dcAhStep', { v: 'next' }); seen.push(ahDlg(d.cap()))
+    for (const kw of ['1000', '3000']) { d.typed.kw = kw; d.fire('dcAhStep', { v: 'next' }); seen.push(ahDlg(d.cap()) + ' ' + pops((d.cap().match(/<div class="dcAhOv"[\s\S]*$/) || [''])[0]).join(' ')); d.fire('dcAhStep', { v: 'back' }) }
+    d.typed.kw = '1000'; d.fire('dcAhStep', { v: 'next' }); d.fire('dcAhAdd')
+    d.fire('dcAhRm'); const AH = d.window.EKO_DC_AH, bar = AH.bar(d.E2), card = AH.ovCard(d.E2)
+    seen.push(cdText(bar) + ' ' + pops(bar).join(' '), cdText(card) + ' ' + pops(card).join(' '), cdText(AH.strip(d.E2)), cdText(AH.dhRow(d.E2)), cdText(AH.row(d.E2)))
+    d.fire('dcAhRmNo'); d.fire('dcAhCheck'); seen.push(ahDlg(d.cap()))
+    for (const s of seen) for (const re of BANNED) assert.doesNotMatch(s.replace(/feed only/g, 'feed').replace(/ ! /g, ' '), re, lang + ' ' + re)
+    const dlgHtml = (d.cap().match(/<div class="dcAhOv"[\s\S]*$/) || [''])[0]; assert.doesNotMatch(dlgHtml, /data-sev=/)
+    if (lang === 'ar') { assert.match(seen[0], /^إضافة قاعة بيانات 1 القالب 2 التفاصيل 3 المراجعة/); assert.match(seen[seen.length - 1], /نتيجة السيناريو/); assert.match(seen[seen.length - 5], /قيد التشغيل التجريبي/) }
+  }
+})

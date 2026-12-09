@@ -427,10 +427,14 @@ window.EKO_DC_DEMO = (function(){
      of the site, shown as such. daily: each hall's daily peak for the last 31 days, the last one the 7 day peak, falling
      back at the growth assumed. free: the rack positions with no rack in them, the ones that carry no alarm and are
      not silent, taken in a fixed order. */
+  /* "Add a data hall": the facts the new hall's template and plant check use (assumed, as the demo's): the points each part brings,
+     the design day and the site design heat the chillers are sized for, the names of the new feeds and the data source */
+  const addHall = { defaultName: 'Data Hall 3', perRack: 6, supplyAirPts: 4, pduPts: 5, upsPts: 5, podPer: 9, cduPts: 9, facilityPts: 2, podRacks: 8, podCdus: 2,
+    designDayC: 46, designHeatKw: 4400, minKw: 100, maxKw: 5000, ups: ['UPS-3A', 'UPS-3B'], pdus: ['PDU-H3E-A', 'PDU-H3E-B'], fin: 'FIN-H3', baseHall: 'H2E' };
   const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, pduKw: 1100, upsKw: 2200, stripRatedKw: 22.2, halls: {},
     /* for the What if: the chillers the design needs (N), one chiller's cooling, those able to run now (running and standing by),
        and each UPS's usable battery energy, kWh (assumed) */
-    chillers: { n: 4, capKw: 1400, available: 5 }, batteryKwh: { 'UPS-1A': 363.75, 'UPS-1B': 360, 'UPS-2A': 356.25, 'UPS-2B': 285 } };
+    chillers: { n: 4, capKw: 1400, available: 5, installed: 6, ratedAtC: 35, deratePerK: 0.012 }, batteryKwh: { 'UPS-1A': 363.75, 'UPS-1B': 360, 'UPS-2A': 356.25, 'UPS-2B': 285 } };
   [['H1W', 538.7, 69], ['H1E', 560.2, 70], ['H2W', 602.7, 79], ['H2E', 781.6, 85]].forEach(([id, peakKw, used]) => {
     const racks = thermal.halls.find(h => h.hall === id).rows.reduce((all, row) => all.concat(row.racks), []);
     const quiet = racks.filter(r => !r.stale && !RECORDS.some(a => a.asset === r.id));
@@ -567,7 +571,7 @@ window.EKO_DC_DEMO = (function(){
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
-    capacity,
+    capacity, addHall,
     power,
     thermal, cfd, kpi, dcim, health, corr, pts, cdu,
     pq,

@@ -11,6 +11,7 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/schematic-trace.js',
     '/static/dashboard/modules/datacentre/capacity.js',
     '/static/dashboard/modules/datacentre/capacity-plan.js',
+    '/static/dashboard/modules/datacentre/addhall.js',
     '/static/dashboard/modules/datacentre/thermal-rack.js',
     '/static/dashboard/modules/datacentre/kpi.js',
     '/static/dashboard/modules/datacentre/efficiency.js',

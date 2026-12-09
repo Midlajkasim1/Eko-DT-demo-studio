@@ -2346,7 +2346,7 @@
   function halls(E){
     const dc = E.data.dataCentre;
     return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.h.t'))}</span>${info(E, [E.t('dc.h.i')], 'dc-halls')}</div>
-      ${dc ? dc.halls.map(h => hallCard(E, h)).join('') : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`}</div>`;
+      ${dc ? dc.halls.map(h => hallCard(E, h)).join('') + (window.EKO_DC_AH ? window.EKO_DC_AH.ovCard(E) : '') : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`}</div>`;
   }
 
   /* ------------------------------------------------------------- site alarms */
@@ -2909,7 +2909,7 @@
         <button type="button" class="btnG btnSm" data-act="dcTrClear">${esc(E.t('dc.tr.clear'))}</button></span>` : '';
       card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}
           <span class="dcGrow"></span>${tracePicker(E, tr)}${zoomBar(E)}</div>
-        <div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
+        ${!single && window.EKO_DC_AH ? window.EKO_DC_AH.strip(E) : ''}<div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
     return `<div class="pwarea dcPower" data-pg="dc-power">${back ? `<p class="dcThBack">${back}</p>` : ''}${window.EKO_DC_WI && window.EKO_DC_WI.on(E) ? window.EKO_DC_WI.bar(E) : powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;

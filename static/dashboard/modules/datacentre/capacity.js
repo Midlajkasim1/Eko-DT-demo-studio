@@ -235,11 +235,11 @@
   }
 
   function tiles(E, rows, top, str){
-    const C = E.data.dataCentre.capacity, cap = rows.reduce((s, r) => s + r.cap, 0), tot = rows.reduce((s, r) => s + r.it, 0);
+    const C = E.data.dataCentre.capacity, AH = window.EKO_DC_AH, cap = rows.reduce((s, r) => s + r.cap, 0) + (AH ? AH.extraKw(E) : 0), tot = rows.reduce((s, r) => s + r.it, 0);
     const tile = (key, value, unit, sub, lines) => `<div class="dcTile"><div class="dcH"><span>${esc(E.t('dc.cp.' + key))}</span>${info(E, lines, 'dc-cp-' + key)}</div>
       <p class="dcGnV"><b>${esc(iso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p><p class="dcGnSub">${esc(sub)}</p></div>`;
     return `<div class="dcTiles">
-      ${tile('site', num(tot / 1000, 2), E.t('dc.cp.mw'), t(E, 'dc.cp.siteL', { p: num(cap / 1000 * C.planPct / 100, 1), c: num(cap / 1000, 1) }),
+      ${tile('site', num(tot / 1000, 2), E.t('dc.cp.mw'), t(E, 'dc.cp.siteL', { p: num(cap / 1000 * C.planPct / 100, 1), c: num(cap / 1000, 1) }) + (AH && AH.incl(E) ? ' · ' + AH.incl(E) : ''),
         [t(E, 'dc.cp.siteCap', { c: num(cap / 1000, 1) }), t(E, 'dc.cp.itSite', { k: num(round(tot)) })])}
       ${tile('top', num(round(top.powerPct)) + '%', '', hallName(E, top.id), [t(E, 'dc.cp.topI', { q: num(round(top.peakPct)), d: C.peakDays })])}
       ${tile('days', top.days.mid ? num(top.days.mid) : E.t('dc.cp.now'), top.days.mid ? E.t('dc.cp.d') : '', top.days.mid ? t(E, 'dc.cp.daysL', { lo: num(top.days.lo), hi: num(top.days.hi) }) : '',
@@ -387,7 +387,7 @@
       <td>${esc(iso(E, kw(r.kw)))} <span class="dcCpCap">${esc(E.t('dc.cp.of.' + r.cause))}</span></td>
       <td>${esc(iso(E, rng(E, r.days)))}</td></tr>`).join('');
     const heads = ['hall', 'power', 'cool', 'space', 'heads', 'feed', 'str', 'days'].map(k => [E.t('dc.cp.d.' + k)]);
-    return card(E, 3, E.t('dc.cp.detT'), [E.t('dc.cp.foot')], table(heads, body));
+    return card(E, 3, E.t('dc.cp.detT'), [E.t('dc.cp.foot')], table(heads, body + (window.EKO_DC_AH ? window.EKO_DC_AH.row(E) : '')));
   }
 
   P.WIDGETS.dcCap = E => {
@@ -400,8 +400,8 @@
     const tabs = `<div class="pftabs dcTabs" role="tablist">${[['hall', 'dc.cp.tblT'], ['wi', 'dc.cp.wiT']].map(([id, key]) => `<button type="button" class="pftab" role="tab" aria-selected="${tab === id}" data-act="dcCpTab" data-v="${id}">${esc(E.t(key))}</button>`).join('')}</div>`;
     const chips = `<div class="dcCpSecs" role="group" aria-label="${esc(E.t('dc.cp.secs'))}">${secs.map(s => `<button type="button" class="dcCpChip" data-act="dcCpSec" data-v="${s[0]}" aria-pressed="${s[0] === sel}">${esc(s[1])}</button>`).join('')}</div>`;
     return `<div class="pwarea dcPower dcCp" data-pg="dc-capacity">${banner(E, top)}
-      <div class="dcCpAdd">${later(E, 'dc.cp.add')}${info(E, [E.t('dc.cp.addI')], 'dc-cp-add')}</div>
-      ${tiles(E, rows, top, str)}${tabs}${tab === 'wi' ? whatIf(E, rows, top) : chips + secs.map(s => s[2]).join('') + (E.state.dcCpMax && CP.max ? CP.max(E, rows) : '')}</div>`;
+      <div class="dcCpAdd">${window.EKO_DC_AH && window.EKO_DC_AH.on(E) ? window.EKO_DC_AH.bar(E) : later(E, 'dc.cp.add') + info(E, [E.t('dc.cp.addI')], 'dc-cp-add')}</div>
+      ${tiles(E, rows, top, str)}${tabs}${tab === 'wi' ? whatIf(E, rows, top) : chips + secs.map(s => s[2]).join('') + (E.state.dcCpMax && CP.max ? CP.max(E, rows) : '')}${window.EKO_DC_AH ? window.EKO_DC_AH.dialog(E) : ''}</div>`;
   };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {

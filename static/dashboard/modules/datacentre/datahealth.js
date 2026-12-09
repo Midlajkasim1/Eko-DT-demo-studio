@@ -181,7 +181,7 @@
   function tabHall(E, f){
     const rows = f.halls.map(h => `<tr data-hall="${esc(h.id)}"><th scope="row">${esc(hallName(E, h.id))}</th><td>${esc(w(E, 'fin01'))}</td><td class="dcDhN">${esc(num(h.exp))} / ${esc(num(h.rep))}</td></tr>`).join('');
     return card(E, 'hall', w(E, 'tHall'), '', [w(E, 'fed'), w(E, 'srcHall', { t: iso(E, hhmmss(E.nowMs())), s: 60 })],
-      `<div class="mnttblwrap"><table class="mnttbl dcDhTb">${head(['cHall', 'cFin', 'cExp'].map(k => w(E, k)))}<tbody>${rows}</tbody></table></div><p class="dcMeta">${esc(w(E, 'hallFoot'))}</p>`);
+      `<div class="mnttblwrap"><table class="mnttbl dcDhTb">${head(['cHall', 'cFin', 'cExp'].map(k => w(E, k)))}<tbody>${rows}${window.EKO_DC_AH ? window.EKO_DC_AH.dhRow(E) : ''}</tbody></table></div><p class="dcMeta">${esc(w(E, 'hallFoot'))}</p>`);
   }
 
   const TABS = [['int', 'tInt'], ['src', 'tSrc'], ['chg', 'tChg'], ['slots', 'tSlots'], ['hall', 'tHall']];
