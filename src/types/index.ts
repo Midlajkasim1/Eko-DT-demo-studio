@@ -486,6 +486,8 @@ export interface ProjectApiSettings {
   finInterval?: number
   finDirectMode?: boolean
   finLivePoints?: Record<string, string>
+  /** Warning, Good, On Target, Acceptable and optional Problem percentage cutoffs when no FIN status point is mapped. */
+  energyPerformanceBands?: number[]
   finEndpoints?: Record<string, string>
   finWorkorderExpr?: string
   finMeterProfile?: FinMeterProfile

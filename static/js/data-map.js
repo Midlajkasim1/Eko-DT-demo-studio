@@ -776,7 +776,7 @@
         var src = SYSTEM_POINTS[c.labelEn];
         if (!src) return;
         value(c, ['v'], [src[0]]);
-        own(c, ['capEn', 'capAr', 'tone', 'u'], src);
+        own(c, ['capEn', 'capAr', 'tone', 'u', 'statusDot'], src);
       });
     });
     return { owned: owned, clear: clear };
@@ -1067,14 +1067,18 @@
     }
     if (mapsKey(p, 'current_month') && site.power) site.power.energyFromFin = true;
     var perf = asNum(p.energy_performance);
-    if (perf != null && perf <= 500) {
+    if (perf != null && perf >= 0 && perf <= 500) {
       set(el, "performancePct", trunc1(perf));
     } else if (el) {
       el.performancePct = null;
     }
     /* A mapped FIN KPI status takes priority; an unavailable mapped status stays empty. */
-    var perfStatus = el && el.performancePct != null ? liveStatus('kpi_energy_performance',
-      window.EKO_ENERGY_PERF ? window.EKO_ENERGY_PERF.status(el.performancePct) : null) : null;
+    var perfStatus = null;
+    if (el && el.performancePct != null) {
+      var statusKey = 'kpi_energy_performance';
+      var manualStatus = finMapped(p, statusKey) ? null : window.EKO_ENERGY_PERF?.status(perf, injected?.energyPerformanceBands);
+      perfStatus = liveStatus(statusKey, manualStatus ?? null);
+    }
     if (el) {
       var perfState = !mapsKey(p, 'energy_performance') ? 'unmapped' : el.performancePct == null ? 'unavailable' : 'ok';
       if (el.perfState !== perfState || el.perfWordEn !== (perfStatus ? perfStatus.en : null)
@@ -1204,7 +1208,8 @@
           if (c.labelEn === "ENERGY PERFORMANCE") {
             if ((!realMode || sampleFill) && !mapsKey(p, 'energy_performance')) return;
             var performanceCard = { v: enPerf, u: '%', capEn: perfStatus ? perfStatus.en : null,
-              capAr: perfStatus ? perfStatus.ar : null, tone: perfStatus ? perfStatus.tone : 'ok' };
+              capAr: perfStatus ? perfStatus.ar : null, tone: perfStatus ? perfStatus.tone : 'ok',
+              statusDot: perfStatus ? perfStatus.dot : 'mute' };
             Object.keys(performanceCard).forEach(function (key) {
               if (c[key] !== performanceCard[key]) { c[key] = performanceCard[key]; changed = true; }
             });

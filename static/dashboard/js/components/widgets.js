@@ -428,7 +428,7 @@ window.EKO_C = (function(){
           ${hasVal && hasSpark ? `<div class="scrow"><svg viewBox="0 0 90 20" width="90" height="20" aria-hidden="true">
             <polyline points="${pts}" fill="none" stroke="var(--domEnergy)" stroke-width="1.5"/></svg>
           ${cmp ? note(deltaTxt) : ''}</div>` : ''}
-          <div class="scrow epw">${hasVal ? (st ? note(ar ? st.ar : st.en, st.tone) : '') : note(E.t(d.perfState === 'unmapped' ? 'sumNotConf' : 'enPerfUnavail'))}
+          <div class="scrow epw">${hasVal ? (st ? note(ar ? st.ar : st.en, st.tone === 'ok' ? 'pos' : st.tone) : '') : note(E.t(d.perfState === 'unmapped' ? 'sumNotConf' : 'enPerfUnavail'))}
             ${hasVal && cmp ? note(E.t('enPerfVs_' + cmp.mode)) : ''}</div></div>`;
     };
     const gaugeIds = { 'HVAC SHARE OF LOAD': 'hvacShare', 'LOAD FACTOR': 'loadFactor' };

@@ -812,10 +812,11 @@
     return ['phase', ({ a: '1', b: '2', c: '3' })[label] || label];
   }
 
-  function meterMetric(readings, metric, aliases, source) {
+  function meterMetric(readings, metric, aliases, source, requireSource) {
     var units = PMU_UNITS[metric];
     var words = aliases.map(meterWords);
     var selecting = typeof source === 'string' && /^p:\{project\}:r:[\w.-]+$/.test(source);
+    if (requireSource && !selecting) return null;
     var ranked = [];
     for (var i = 0; i < readings.length; i++) {
       var rd = readings[i];
@@ -913,13 +914,17 @@
           });
           if (!(selected.length || tagged || discovered)) return;
           var readings = points.map(meterReading).filter(Boolean);
+          var sharedEquipment = new Set(selected.map(function (link) { return link.name; })).size > 1;
           (selected.length ? selected : [{ name: name }]).forEach(function (link) {
             var metrics = {};
             var pfReadings = mappedPowerFactor.get(safeGet(link.measurements, 'power_factor')) || readings;
             Object.keys(pointMap).forEach(function (key) {
-              if (Array.isArray(pointMap[key])) {
-                metrics[key] = meterMetric(key === 'power_factor' ? pfReadings : readings, key, pointMap[key], safeGet(link.measurements, key));
-              }
+              if (!Array.isArray(pointMap[key])) return;
+              var source = safeGet(link.measurements, key);
+              // Separate meter rows on one FIN equipment need separate energy and power sources.
+              if (sharedEquipment && key === 'total_energy' && !source) source = link.point;
+              var requireSource = sharedEquipment && (key === 'active_power' || key === 'total_energy');
+              metrics[key] = meterMetric(key === 'power_factor' ? pfReadings : readings, key, pointMap[key], source, requireSource);
             });
             meters.set(link.name, metrics);
           });

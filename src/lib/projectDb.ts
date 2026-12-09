@@ -9,6 +9,7 @@ import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
 import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
+import type { ExportedPointApprovals } from '@/lib/exportPointApprovals'
 import { isArchivePath, loadViewerAssets } from '@/lib/viewerAssets'
 import { defaultDashboardSetup, resolveDashboardSetup } from '@/lib/dashboard/setup'
 import { readProjectJson, type ProjectFileRead } from '@/lib/projectFile'
@@ -534,7 +535,7 @@ const shipsAsset = (meta: ProjectMeta, path: string) =>
   !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
 
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
-export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
+export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
@@ -593,7 +594,9 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // holds equipment_classes / meter_profile / realtime_endpoints and an audited
   // live_point_ids set that the modal does not model, so overwriting them from
   // apiSettings would drop backend-only mappings and revive retired point IDs.
-  zip.file('backend/config.json', JSON.stringify(exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), meta.apiSettings), null, 2))
+  const siteConfig = exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), meta.apiSettings)
+  if (pointApprovals) siteConfig.point_control_approvals = pointApprovals
+  zip.file('backend/config.json', JSON.stringify(siteConfig, null, 2))
 
   // The lightweight distribution: the three launchers (Windows, macOS, Ubuntu; they prepare Python, Docker, Ollama and the model on the first start), the guide and the
   // file check, then SHA256SUMS.txt over everything above (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.

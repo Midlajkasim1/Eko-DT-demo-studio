@@ -2,9 +2,7 @@
    Pure functions, no DOM and no FIN access: data-map.js feeds it the FIN readings, widgets.js draws what it returns. Loaded in the browser as
    window.EKO_ENERGY_PERF and by the unit tests as a module.
 
-   THRESHOLDS are the client's table. Change them here only:
-     below 60 Unhealthy | 60 to below 70 Poor | 70 to below 80 Acceptable / Good | 80 to 90 Excellent | above 90 Unhealthy
-   The last rule (above 90 is also Unhealthy) is the client's wording and is NOT yet confirmed by them: to change it, edit OVER. */
+   Projects can save a separate cutoff for Problem. Older settings use the Acceptable cutoff for both. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -13,30 +11,38 @@
   'use strict';
 
   var STATUS = {
-    unhealthy: { key: 'unhealthy', en: 'Unhealthy', ar: 'غير سليم', tone: 'warn', dot: 'crit' },
-    poor: { key: 'poor', en: 'Poor', ar: 'ضعيف', tone: 'warn', dot: 'warn' },
-    acceptable: { key: 'acceptable', en: 'Acceptable / Good', ar: 'مقبول / جيد', tone: 'pos', dot: 'ok' },
-    excellent: { key: 'excellent', en: 'Excellent', ar: 'ممتاز', tone: 'pos', dot: 'ok' }
+    warning: { key: 'warning', en: 'Warning (Investigate)', ar: 'تحذير (يحتاج إلى تحقق)', tone: 'warn', dot: 'warn' },
+    good: { key: 'good', en: 'Good', ar: 'جيد', tone: 'pos', dot: 'ok' },
+    onTarget: { key: 'onTarget', en: 'On Target', ar: 'ضمن الهدف', tone: 'pos', dot: 'ok' },
+    acceptable: { key: 'acceptable', en: 'Acceptable', ar: 'مقبول', tone: 'pos', dot: 'ok' },
+    problem: { key: 'problem', en: 'Problem (Action needed)', ar: 'مشكلة (تتطلب إجراءً)', tone: 'crit', dot: 'crit' }
   };
   /* ascending: the first band the value falls in. below = exclusive upper bound, atMost = inclusive upper bound */
   var BANDS = [
-    { below: 60, status: 'unhealthy' },
-    { below: 70, status: 'poor' },
-    { below: 80, status: 'acceptable' },
-    { atMost: 90, status: 'excellent' }
+    { below: 80, status: 'warning' },
+    { below: 90, status: 'good' },
+    { below: 110, status: 'onTarget' },
+    { atMost: 120, status: 'acceptable' }
   ];
-  var OVER = 'unhealthy';
+  var OVER = 'problem';
 
   /* A reading is a finite number; null, undefined, '', booleans, NaN and Infinity get no status (0 is a real reading) */
   function isReading(v) { return typeof v === 'number' && isFinite(v); }
 
-  function status(v) {
+  function status(v, limits) {
     if (!isReading(v)) return null;
+    var custom = Array.isArray(limits) && (limits.length === BANDS.length || limits.length === BANDS.length + 1) &&
+      Array.from(limits).every(function (limit, i) {
+        return isReading(limit) && limit >= 0 && (i === 0 || limit > limits[i - 1] ||
+          (i === BANDS.length && limit === limits[i - 1]));
+      });
     for (var i = 0; i < BANDS.length; i++) {
       var b = BANDS[i];
-      if (b.below != null ? v < b.below : v <= b.atMost) return STATUS[b.status];
+      var cutoff = custom ? limits[i] : (b.below ?? b.atMost);
+      if (b.below != null ? v < cutoff : v <= cutoff) return STATUS[b.status];
     }
-    return STATUS[OVER];
+    var problemAbove = custom ? (limits[BANDS.length] ?? limits[BANDS.length - 1]) : BANDS[BANDS.length - 1].atMost;
+    return v > problemAbove ? STATUS[OVER] : null;
   }
 
   var HOUR = 3600000, DAY = 86400000;

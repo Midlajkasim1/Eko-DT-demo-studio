@@ -3,6 +3,7 @@ import type { FinResource } from '@/lib/finProjects'
 import { newRowId, parseImport, type JsonObject } from '@/lib/mappingRows'
 import type { ItemResult } from '@/lib/mappingValidation'
 import { StatusBadge, type EditorState } from '@/components/project/FinMappingEditors'
+import { DEFAULT_ENERGY_PERFORMANCE_BANDS, energyPerformanceBandsProblem } from '@/lib/finSettings'
 import {
   GROUP_MARSA,
   GROUP_UNUSED,
@@ -64,6 +65,35 @@ interface FinPointMappingProps {
    *  Its rows stay, so they are still saved. */
   hideSaving?: boolean
   focusKeys?: readonly string[]
+  energyPerformanceBands?: { value?: number[]; onChange: (bands: number[]) => void }
+}
+
+const ENERGY_PERFORMANCE_LIMIT_LABELS = [
+  'Warning (Investigate) below (%)', 'Good below (%)', 'On Target below (%)',
+  'Acceptable through (%)', 'Problem (Action needed) above (%)',
+]
+
+function EnergyPerformanceBandsEditor({ value, onChange }: NonNullable<FinPointMappingProps['energyPerformanceBands']>) {
+  const saved = Array.isArray(value) ? value : DEFAULT_ENERGY_PERFORMANCE_BANDS
+  const bands = saved.length === 4 ? [...saved, saved[3]] : saved
+  const problem = energyPerformanceBandsProblem(value)
+  return (
+    <details className="fmt-measurements">
+      <summary>Manual status bands</summary>
+      <p className="fpm-sub">Used when no FIN status point is mapped.</p>
+      <div className="fmt-sources">
+        {ENERGY_PERFORMANCE_LIMIT_LABELS.map((label, cutoff) => (
+          <label key={label}>{label}
+            <input className="fpm-keyin" type="number" min="0" step="any"
+              value={Number.isFinite(bands[cutoff]) ? bands[cutoff] : ''}
+              onChange={e => onChange(DEFAULT_ENERGY_PERFORMANCE_BANDS.map((_, i) => i === cutoff ? e.currentTarget.valueAsNumber : bands[i]))} />
+          </label>
+        ))}
+      </div>
+      <p className="fpm-sub">Above the Acceptable cutoff and through the Problem cutoff, the dashboard shows the percentage with a blank status.</p>
+      {problem && <p className="fpm-warn" role="alert">{problem}</p>}
+    </details>
+  )
 }
 
 /** Why a chosen point does not look like this reading: a flag or text where a number is read, or another unit */
@@ -208,7 +238,7 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys }: FinPointMappingProps) {
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys, energyPerformanceBands }: FinPointMappingProps) {
   const [rows, setRows] = useState<Row[]>(() =>
     rowsFrom(block, value, focusKeys ? [...(suggestedKeys ?? []), ...focusKeys] : suggestedKeys))
   const [open, setOpen] = useState<number | null>(null)
@@ -349,6 +379,9 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
             onPick={v => { setText(r.id, v); setOpen(null) }}
             onClose={() => setOpen(null)}
           />
+        )}
+        {block === 'live' && r.key === 'kpi_energy_performance' && energyPerformanceBands && (
+          <EnergyPerformanceBandsEditor {...energyPerformanceBands} />
         )}
       </div>
     )
