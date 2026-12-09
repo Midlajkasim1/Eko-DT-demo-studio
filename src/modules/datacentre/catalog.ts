@@ -12,7 +12,8 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/capacity.js',
     '/static/dashboard/modules/datacentre/capacity-plan.js',
     '/static/dashboard/modules/datacentre/thermal-rack.js',
-    '/static/dashboard/modules/datacentre/cfd.js'],
+    '/static/dashboard/modules/datacentre/cfd.js',
+    '/static/dashboard/modules/datacentre/rack-open.js'],
   demoData: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [

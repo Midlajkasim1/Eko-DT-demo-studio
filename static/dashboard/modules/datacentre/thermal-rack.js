@@ -83,7 +83,9 @@
   }
   const kv = (E, label, value, tone, extra) => `<div class="dcKv"${tone ? ` data-sev="${tone}"` : ''}><span>${esc(label)}${extra || ''}</span><b>${value}</b></div>`;
 
+  TH.limitText = limitText;
   TH.rackCard = (E, o) => {
+    if(window.EKO_DC_RO && window.EKO_DC_RO.on(E)) return window.EKO_DC_RO.panel(E, o);
     const { rack: k, row, hall } = o, dc = E.data.dataCentre, h = dc.halls.find(x => x.id === hall.hall), b = dc.band;
     const al = worst(active(E).filter(a => a.asset === k.id));
     const tone = k.stale ? '' : k.inletC > b.allowableC ? 'critical' : k.inletC > b.recommendedC[1] ? 'high' : '';
@@ -107,7 +109,7 @@
     return `<div class="alcard dcCard dcRk">
       <p class="dcRkBack"><button type="button" class="btnG btnSm dcBackTo" data-act="dcRkBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(t(E, 'dc.thr.back', { r: row.id }))}</button></p>
       <div class="dcRkWho"><b class="dcId" dir="ltr">${esc(k.id)}</b><span>${esc(t(E, 'dc.thr.where', { hall: word(E, h), r: row.id }))}</span>
-        <button type="button" class="btnP btnSm" disabled title="${esc(E.t('dc.thr.later'))}">${esc(E.t('dc.thr.open'))}</button></div>
+        <button type="button" class="btnP btnSm" ${window.EKO_DC_RO ? 'data-act="dcRkOpen"' : `disabled title="${esc(E.t('dc.thr.later'))}"`}>${esc(E.t('dc.thr.open'))}</button></div>
       ${tag}${k.stale ? `<p class="dcRkAl dcRkSt">${esc(t(E, 'dc.thr.staleL', { n: k.staleMin || 0 }))}</p>` : ''}${lines}${sync}${buttons}</div>`;
   };
 
@@ -118,8 +120,8 @@
     return null;
   };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
-    dcRack: el => { const E = window.EKO, at = find(E, el.dataset.v); if(at) E.set({ dcHall: at.hall, dcRow: at.row, dcRack: el.dataset.v, dcCfd: false }); },
-    dcRkBack: () => window.EKO.set({ dcRack: null }),
+    dcRack: el => { const E = window.EKO, at = find(E, el.dataset.v); if(at) E.set({ dcHall: at.hall, dcRow: at.row, dcRack: el.dataset.v, dcCfd: false, dcRoOpen: null }); },
+    dcRkBack: () => window.EKO.set({ dcRack: null, dcRoOpen: null }),
     dcLegG: el => { const E = window.EKO, off = Object.assign({}, E.state.dcLegOff); off[el.dataset.v] = !off[el.dataset.v]; E.set({ dcLegOff: off }); },
     /* the rack's A and B paths on the Power chain, and the way back */
     dcRkTrace: el => {

@@ -315,7 +315,9 @@ window.EKO_DC_DEMO = (function(){
           const strips = STRIPS[id] && { strips: STRIPS[id], kw: +(STRIPS[id][0] + STRIPS[id][1]).toFixed(1) };
           /* the rear outlet: read on the racks that carry an alarm, the inlet plus the rack's heat on the others (about 1 K a kW) */
           const outC = read ? read.outC : +(inletC + kw).toFixed(1);
-          return Object.assign({ id, inletC, kw, outC, riseK: riseOf(id, h.hall) }, read, strips, ROSE.includes(id) ? { rose: true } : null,
+          /* middle and bottom: the sensors read cooler down the rack, towards the hall's supply air */
+          const levels = STALE.includes(id) ? null : { midC: +(inletC - 0.35 * (inletC - h.supplyC)).toFixed(1), botC: +(inletC - 0.78 * (inletC - h.supplyC)).toFixed(1) };
+          return Object.assign({ id, inletC, kw, outC, riseK: riseOf(id, h.hall) }, levels, read, strips, ROSE.includes(id) ? { rose: true } : null,
             STALE.includes(id) ? { stale: true, staleMin: STALE_MIN[id] } : null);
         }) })) };
     })
@@ -443,6 +445,8 @@ window.EKO_DC_DEMO = (function(){
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */
     rackSensor: { pollS: 60, onDelayPolls: 2 },
+    /* the last 24 h of a rack's four sensors, one reading every 15 min; the wobble is each sensor's steady noise, C; a rack that rose runs up over the last hour */
+    rackDay: { points: 96, stepMin: 15, wobbleC: { top: 0.35, mid: 0.3, bot: 0.25, out: 0.4 }, riseShare: { top: 1, mid: 0.6, bot: 0.35, out: 1.2 } },
     rackUnits: 42, rackContents: CONTENTS, rackFitted: FITTED, rackWorkOrders: RACK_WOS,
     /* an order that is open now, named by what it is for */
     openOrders: { 'RK-DC-H2-E16': [ { id: 'WO-7311', status: 'asgn', ago: 13, en: 'Row E airflow check after the chiller trip (blanking panels, floor grilles)', ar: 'فحص تدفق الهواء في الصف E بعد فصل المبرد (ألواح التغطية، شبكات الأرضية)' } ] },

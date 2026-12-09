@@ -4387,27 +4387,38 @@
     return `<p>${esc(invResult(E, a, 3))}</p>${up.length ? `<p>${esc(t(E, 'dc.inv.path', { p: names.join(E.lang === 'ar' ? ' ← ' : ' → ') }))}</p>` : ''}
       <p class="dcTgDim">${esc(E.t('dc.inv.noDraw'))}</p><div class="dcTgActs">${whBtn(E, a.asset)}</div>`;
   }
-  function invEvidenceStep(E, a){
-    const dc = E.data.dataCentre, at = rackOf(E, a.asset), R = invReadings(E, a), unit = unitWord(E, '°C'), hi = dc.band.recommendedC[1];
-    const rows = [['evIn', esc([R.top, R.mid, R.bot].join(' · ') + ' ' + unit)], ['evOut', esc(R.out + ' ' + unit)],
-      ['evStr', esc(t(E, 'dc.inv.evStrV', { a: R.a, b: R.b }))], ['evFeeds', invFeeds(E, a)]];
+  const invBox = (kindOf, title, html, extra) => `<section class="dcInvBox" data-k="${kindOf}"${extra || ''}><h5>${esc(title)}</h5>${html}</section>`;
+  /* the rack's work orders, the open one first */
+  function invOrdersBox(E, a){
+    const wos = invOrders(E, a);
+    const orders = wos.list.length ? `<ul class="dcInvWos">${wos.list.map(o => `<li><span class="dcMono" dir="ltr">${esc(o.id)}</span><span>${esc(o.name)}</span><span class="dcTgChip">${esc(o.state)}</span>${o.cm ? `<span class="dcTgDim">${esc(t(E, 'dc.inv.rep', { d: invLength(E, o.closed - o.opened) }))}</span>` : ''}</li>`).join('')}</ul>`
+      + (wos.n ? `<p class="dcTgDim">${esc(t(E, wos.n === 1 ? 'dc.inv.mttr1' : 'dc.inv.mttr', { m: invLength(E, wos.mean), n: wos.n }))}</p>` : '')
+      : `<p>${esc(E.t('dc.inv.woNone'))}</p>`;
+    return invBox('wo', E.t('dc.inv.woT'), orders);
+  }
+  /* what the rack's alarm found, the site procedure for it and the rack's work orders */
+  function invBoxes(E, a){
+    const dc = E.data.dataCentre, at = rackOf(E, a.asset), R = invReadings(E, a), hi = dc.band.recommendedC[1];
     const ranked = dc.thermal.halls.find(h => h.hall === at.hall).rows.find(r => r.id === at.row).racks.filter(k => !k.stale).sort((p, q) => q.inletC - p.inletC);
     const rank = ranked.findIndex(k => k.id === a.asset) + 1;
     const found = [at.rack.stale ? t(E, 'dc.inv.fStale', { t: tgTime(E, Date.parse(a.silentSince) || raisedMs(a)), m: R.mid, b: R.bot, o: R.out })
         : t(E, at.rack.inletC > hi ? 'dc.inv.fTop' : 'dc.inv.fTopOk', { t: R.top, hi, m: R.mid, b: R.bot, o: R.out }),
       t(E, 'dc.inv.fSlots', { s: invSlots(E, a) }), t(E, 'dc.inv.fLoad', { k: R.kw, a: R.a, b: R.b }),
       rank ? t(E, 'dc.inv.fRank', { n: rank, m: ranked.length, r: iso(E, at.row) }) : ''].filter(Boolean);
-    const wos = invOrders(E, a);
-    const orders = wos.list.length ? `<ul class="dcInvWos">${wos.list.map(o => `<li><span class="dcMono" dir="ltr">${esc(o.id)}</span><span>${esc(o.name)}</span><span class="dcTgChip">${esc(o.state)}</span>${o.cm ? `<span class="dcTgDim">${esc(t(E, 'dc.inv.rep', { d: invLength(E, o.closed - o.opened) }))}</span>` : ''}</li>`).join('')}</ul>`
-      + (wos.n ? `<p class="dcTgDim">${esc(t(E, wos.n === 1 ? 'dc.inv.mttr1' : 'dc.inv.mttr', { m: invLength(E, wos.mean), n: wos.n }))}</p>` : '')
-      : `<p>${esc(E.t('dc.inv.woNone'))}</p>`;
-    const box = (kindOf, title, html, extra) => `<section class="dcInvBox" data-k="${kindOf}"${extra || ''}><h5>${esc(title)}</h5>${html}</section>`;
-    return box('read', t(E, 'dc.inv.evT', { t: tgTime(E, E.nowMs()) }), `<p class="dcTgDim">${esc(E.t('dc.inv.evSrc'))}</p><dl class="dcInvDl">${rows.map(([k, html]) => `<dt>${esc(E.t('dc.inv.' + k))}</dt><dd>${html}</dd>`).join('')}</dl>`)
-      + box('find', E.t('dc.inv.find'), found.map(s => `<p>${esc(s)}</p>`).join(''), ` data-sev="${esc(tgSev(a))}"`)
-      + box('proc', E.t('dc.inv.proc'), `<p class="dcTgDim">${esc(E.t('dc.inv.procI'))}</p><p>${esc(word(E, dc.procedures[invKind(a)]))}</p>`)
-      + box('wo', E.t('dc.inv.woT'), orders)
+    return invBox('find', E.t('dc.inv.find'), found.map(s => `<p>${esc(s)}</p>`).join(''), ` data-sev="${esc(tgSev(a))}"`)
+      + invBox('proc', E.t('dc.inv.proc'), `<p class="dcTgDim">${esc(E.t('dc.inv.procI'))}</p><p>${esc(word(E, dc.procedures[invKind(a)]))}</p>`)
+      + invOrdersBox(E, a);
+  }
+  function invEvidenceStep(E, a){
+    const R = invReadings(E, a), unit = unitWord(E, '°C');
+    const rows = [['evIn', esc([R.top, R.mid, R.bot].join(' · ') + ' ' + unit)], ['evOut', esc(R.out + ' ' + unit)],
+      ['evStr', esc(t(E, 'dc.inv.evStrV', { a: R.a, b: R.b }))], ['evFeeds', invFeeds(E, a)]];
+    return invBox('read', t(E, 'dc.inv.evT', { t: tgTime(E, E.nowMs()) }), `<p class="dcTgDim">${esc(E.t('dc.inv.evSrc'))}</p><dl class="dcInvDl">${rows.map(([k, html]) => `<dt>${esc(E.t('dc.inv.' + k))}</dt><dd>${html}</dd>`).join('')}</dl>`)
+      + invBoxes(E, a)
       + `<div class="dcTgActs"><button type="button" class="btnG btnSm" ${openAsset(a.asset)}>${esc(E.t('dc.inv.rack'))}</button></div>`;
   }
+  /* the boxes under an Open rack's tabs: the alarm's finding and procedure where the rack has an alarm, and its work orders */
+  const rackBoxes = (E, id) => { const a = worst(active(E).filter(x => x.asset === id)); return a ? invBoxes(E, a) : invOrdersBox(E, { asset: id }); };
   /* step 5: the request as it is filled from the investigation, and what it held once sent */
   function invOrderStep(E, a){
     const dc = E.data.dataCentre, w = a.dcWo, R = invReadings(E, a, w && w.rack);
@@ -4662,5 +4673,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime };
 })();

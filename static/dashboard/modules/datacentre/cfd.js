@@ -32,14 +32,19 @@
     ['cardI', 'Inputs: rack heat per rack and hall supply air read at {t}; cooling unit airflows assumed. Energy closure is not an accuracy figure. What this calculation gives if these inputs hold; no likelihood is attached. Demo data.', 'المدخلات: حرارة كل خزانة وهواء إمداد القاعة بقراءات {t}؛ تدفقات وحدات التبريد مفترضة. إغلاق الطاقة ليس رقم دقة. ما يعطيه هذا الحساب إن بقيت المدخلات؛ لا يُنسب إليه احتمال. بيانات تجريبية.'],
     ['off', 'Runs are off in this demo; the stored results are shown.', 'التشغيل معطّل في هذا العرض؛ تُعرض النتائج المخزَّنة.'],
     ['picT', 'Pictures of the air', 'صور الهواء'],
-    ['picI', 'Drawn from the stored result of the chosen scenario on a fixed 18 to 40 °C scale that is not the alarm palette. The air path and the clip pictures come from the solver and are not stored in this demo.', 'مرسومة من النتيجة المخزَّنة للسيناريو المختار على مقياس ثابت من 18 إلى 40 °م ليس لوحة الإنذار. صورتا مسارات الهواء والمقطع تأتيان من المحلل وغير مخزَّنتين في هذا العرض.'],
+    ['picI', 'The pictures are drawn from the finished case after each run: the air paths from the supply faces, the surfaces at 27 and 32 °C, the plane at 1.8 m and one turn around the room. Temperatures are on a fixed 18 to 40 °C scale that is not the alarm palette; air above 40 °C shows as 40 °C.', 'تُرسم الصور من الحالة المنتهية بعد كل تشغيل: مسارات الهواء من أسطح الإمداد، والأسطح عند 27 و32 °م، والمستوى عند 1.8 م، ودورة واحدة حول الغرفة. الحرارة على مقياس ثابت من 18 إلى 40 °م ليس لوحة الإنذار؛ ويظهر الهواء فوق 40 °م كأنه 40 °م.'],
+    ['streamlines', 'Air paths', 'مسارات الهواء'],
+    ['clip', 'Clip, one turn', 'مقطع، دورة واحدة'],
+    ['clipN', 'the clip plays in this view', 'يعمل المقطع في هذه النافذة'],
+    ['openV', 'Open {v} large', 'افتح {v} كبيرًا'],
+    ['inp', 'Inputs: readings at {t}; run {r}; energy closure {c} %', 'المدخلات: قراءات {t}؛ زمن التشغيل {r}؛ إغلاق الطاقة {c} %'],
+    ['solver', 'open source, run on this computer', 'مفتوح المصدر، يعمل على هذا الجهاز'],
+    ['cap', 'Modelled, computed on this machine · {s} · model {v} · {a} · {sv} · fixed 18 to 40 °C scale; air above 40 °C shows as 40 °C', 'مُحاكى، محسوب على هذا الجهاز · {s} · النموذج {v} · {a} · {sv} · مقياس ثابت من 18 إلى 40 °م؛ يظهر الهواء فوق 40 °م كأنه 40 °م'],
     ['plane', 'Plane at 1.8 m', 'مستوى 1.8 م'],
     ['env', 'Warm air envelope', 'غلاف الهواء الدافئ'],
     ['planeT', 'Modelled air temperature, 1.8 m', 'حرارة الهواء المُحاكاة، 1.8 م'],
-    ['envC', 'Racks whose modelled top inlet is above 27 °C and above 32 °C', 'الخزائن التي يتجاوز دخولها العلوي المُحاكى 27 °م و32 °م'],
     ['big', 'Open large', 'افتح كبيرًا'],
     ['close', 'Close', 'إغلاق'],
-    ['scale', '18 to 40 °C', '18 إلى 40 °م'],
     ['tblT', 'Row {r}, {hall}: measured and modelled inlet, °C', 'الصف {r}، {hall}: الدخول المقيس والمُحاكى، °م'],
     ['tblI', 'Modelled cells are scenario results of the chosen scenario, in plain text and never in an alarm colour. A difference over 3 K is bold. Measured cells are readings from the demo engine.', 'الخلايا المُحاكاة نتائج سيناريو المختار، بنص عادي وبلا لون إنذار. الفرق فوق 3 K بخط عريض. الخلايا المقيسة قراءات من محرك العرض.'],
     ['row', 'Row {r}', 'الصف {r}'],
@@ -91,21 +96,15 @@
   }
   const diffs = (E, c) => [].concat(...table(E, c).map(r => r.racks.filter(x => !x.k.stale && x.base).map(x => ({ id: x.k.id, row: r.row, d: x.base.top - x.k.inletC })))); /* the base run: what the model reads against the sensors */
 
-  /* a colour on the fixed 18 to 40 °C neutral ramp (a viridis-like ramp, never the alarm palette) */
-  const STOPS = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
-  function ramp(v){
-    const x = Math.max(0, Math.min(1, (v - 18) / 22)) * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(x)), f = x - i;
-    return 'rgb(' + [0, 1, 2].map(n => Math.round(STOPS[i][n] + (STOPS[i + 1][n] - STOPS[i][n]) * f)).join(',') + ')';
-  }
-  function picture(E, c, kind){
-    const rows = table(E, c), W = 300, cw = 9, ch = 16, gap = 8, h = rows.length * (ch + gap) + 6;
-    const cells = rows.map((r, ri) => r.racks.map((x, i) => {
-      const v = x.m ? x.m.top : x.k.inletC, fill = kind === 'plane' ? ramp(v) : v > 32 ? '#5b4b8a' : v > 27 ? '#b3a7d6' : '#e3e8f0';
-      return `<rect x="${4 + i * (cw + 0.4)}" y="${4 + ri * (ch + gap)}" width="${cw}" height="${ch}" rx="1.5" fill="${fill}"><title>${esc(x.k.id + ' ' + num(v, 1) + ' °C')}</title></rect>`;
-    }).join('') + `<text x="${W - 2}" y="${14 + ri * (ch + gap)}" text-anchor="end" font-size="8" fill="currentColor">${esc(r.row)}</text>`).join('');
-    return `<svg class="dcCfdPic" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(E.t(kind === 'plane' ? 'dc.cfd.planeT' : 'dc.cfd.envC'))}">${cells}</svg>`;
-  }
-  const scaleBar = E => `<p class="dcCfdScale" dir="ltr"><i style="background:linear-gradient(90deg,${STOPS.map(s => 'rgb(' + s.join(',') + ')').join(',')})"></i><span>18</span><span>27</span><span>32</span><span>40 °C</span></p>`;
+  /* the stored pictures of the two runs (drawn by the solver's render step, copied from the finished case): four per run and the
+     plane at 1.8 m, each with a small copy for the tile */
+  const PICS = '/static/dashboard/modules/datacentre/cfd/';
+  const VIEWS = [['streamlines', 'streamlines.png', 'thumb_streamlines.png', 'dc.cfd.streamlines'], ['iso27', 'iso27.png', 'thumb_iso27.png', 'dc.cfd.env'],
+    ['slice18', 'slice18.png', 'thumb_slice18.png', 'dc.cfd.plane'], ['turntable', 'turntable.gif', 'thumb_turntable.png', 'dc.cfd.clip']];
+  const SLICE = ['slice', 'slice.png', 'slice.png', 'dc.cfd.planeT'];
+  const viewOf = id => id === 'slice' ? SLICE : VIEWS.find(v => v[0] === id) || null;
+  const capOf = (E, c, s) => t(E, 'dc.cfd.cap', { s: label(E, c, s), v: c.model, a: t(E, 'dc.cfd.inp', { t: nowHm(E), r: c.runs[s].run, c: num(c.runs[s].closure, 1) }), sv: E.t('dc.cfd.solver') });
+  const img = (scn, f) => PICS + scn + '/' + f;
 
   function panel(E){
     const c = cfdOf(E), dc = E.data.dataCentre, hall = hallName(E, c.hall), scn = scnOf(E);
@@ -123,9 +122,9 @@
       <p class="dcMeta">${esc(E.t('dc.cfd.coarse'))}</p>
       <p class="dcMeta">${esc(t(E, 'dc.cfd.units', { v: c.model, n: c.units }))}${info(E, [E.t('dc.cfd.unitsI')], 'dc-cfd-units')}</p>
       <div class="dcCfdScs">${card('base')}${card('row')}</div><p class="dcMeta">${esc(E.t('dc.cfd.off'))}</p></div>`;
-    const pic = (kind, key) => `<button type="button" class="dcCfdTile" data-act="dcCfdPic" data-v="${kind}" title="${esc(E.t('dc.cfd.big'))}">${picture(E, c, kind)}<span>${esc(E.t(key))}</span></button>`;
-    const pictures = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cfd.picT'))}</span>${info(E, [E.t('dc.cfd.picI')], 'dc-cfd-pic')}</div>
-      <div class="dcCfdTiles">${pic('plane', 'dc.cfd.plane')}${pic('env', 'dc.cfd.env')}</div>${scaleBar(E)}</div>`;
+    const tile = v => `<button type="button" class="dcCfdTile" data-act="dcCfdPic" data-v="${v[0]}" aria-label="${esc(t(E, 'dc.cfd.openV', { v: E.t(v[3]) }))}"><span class="dcCfdImg"><img src="${img(scn, v[2])}" alt="" loading="lazy">${v[0] === 'turntable' ? '<i class="dcCfdPlay" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3.5v9l7-4.5z"/></svg></i>' : ''}</span><span>${esc(E.t(v[3]))}</span></button>`;
+    const pictures = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cfd.picT'))}</span>${info(E, [capOf(E, c, scn), E.t('dc.cfd.picI')], 'dc-cfd-pic')}</div>
+      <div class="dcCfdTiles">${VIEWS.map(tile).join('')}</div></div>`;
     const rid = table(E, c).some(r => r.row === E.state.dcCfdRow) ? E.state.dcCfdRow : c.runs.row.row, rowData = table(E, c).find(x => x.row === rid);
     const tbl = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(t(E, 'dc.cfd.tblT', { r: rid, hall }))}</span>${info(E, [E.t('dc.cfd.tblI')], 'dc-cfd-tbl')}</div>
       <div class="dcChips">${table(E, c).map(r => `<button type="button" class="dcChip" data-act="dcCfdRow" data-v="${r.row}" aria-pressed="${r.row === rid}">${esc(t(E, 'dc.cfd.row', { r: r.row }))}</button>`).join('')}</div>
@@ -133,14 +132,16 @@
       ${rowData.racks.map(x => { const d = x.m ? x.m.top - x.k.inletC : null;
         return `<tr><td><button type="button" class="dcBack" data-act="dcCfdRack" data-v="${esc(x.k.id)}" dir="ltr">${esc(x.k.id.slice(-3))}</button></td><td dir="ltr">${x.k.stale ? '--' : esc(num(x.k.inletC, 1))}</td>
           <td dir="ltr">${x.m ? esc(num(x.m.top, 1)) : '--'}</td><td dir="ltr">${x.m ? esc(num(x.m.bot, 1)) : '--'}</td><td dir="ltr"${d != null && Math.abs(d) > c.withinK ? ' class="dcCfdBig"' : ''}>${d == null || x.k.stale ? '--' : esc(sgn(d))}</td></tr>`; }).join('')}</tbody></table></div></div>`;
-    const planeCard = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cfd.planeT'))}</span></div>
-      <button type="button" class="dcCfdTile dcCfdWide" data-act="dcCfdPic" data-v="plane" title="${esc(E.t('dc.cfd.big'))}">${picture(E, c, 'plane')}</button></div>`;
+    const planeCard = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cfd.planeT'))}</span>${info(E, [capOf(E, c, scn)], 'dc-cfd-slice')}</div>
+      <button type="button" class="dcCfdTile dcCfdWide" data-act="dcCfdPic" data-v="slice" aria-label="${esc(t(E, 'dc.cfd.openV', { v: E.t('dc.cfd.planeT') }))}"><span class="dcCfdImg"><img src="${img(scn, SLICE[1])}" alt="${esc(E.t('dc.cfd.planeT') + ', ' + label(E, c, scn))}" loading="lazy"></span></button></div>`;
     const all = diffs(E, c), within = all.filter(x => Math.abs(x.d) <= c.withinK).length, over = all.length - within, open = !!E.state.dcCfdVs;
     const vs = `<div class="alcard dcCard"><button type="button" class="dcLegH dcCfdVs" data-act="dcCfdVs" aria-expanded="${open}"><span><b>${esc(E.t('dc.cfd.vs'))}</b><em>${esc(t(E, 'dc.cfd.over', { n: over, k: c.withinK, t: nowHm(E) }))}</em></span><i aria-hidden="true"></i></button>
       ${open ? `<p class="dcMeta">${esc(t(E, 'dc.cfd.vsI', { p: Math.round(c.calibratedShare * 100), k: c.withinK, a: within, b: all.length }))}</p><div class="dcCfdVl">${all.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).filter(x => Math.abs(x.d) > c.withinK)
         .map(x => `<button type="button" class="dcHotRow" data-act="dcCfdRack" data-v="${esc(x.id)}"><span dir="ltr">${esc(x.id)}</span><b dir="ltr">${esc(sgn(x.d))} K</b></button>`).join('')}</div>` : ''}</div>`;
-    const big = E.state.dcCfdPic ? `<div class="dcCfdBigBox" role="dialog" aria-label="${esc(E.t(E.state.dcCfdPic === 'plane' ? 'dc.cfd.planeT' : 'dc.cfd.env'))}"><div class="dcH"><span class="alcardt">${esc(E.t(E.state.dcCfdPic === 'plane' ? 'dc.cfd.planeT' : 'dc.cfd.env'))}</span>
-      <button type="button" class="btnG btnSm" data-act="dcCfdPic" data-v="">${esc(E.t('dc.cfd.close'))}</button></div>${picture(E, c, E.state.dcCfdPic)}${E.state.dcCfdPic === 'plane' ? scaleBar(E) : `<p class="dcMeta">${esc(E.t('dc.cfd.envC'))}</p>`}</div>` : '';
+    const bv = viewOf(E.state.dcCfdPic), clip = bv && bv[0] === 'turntable';
+    const big = bv ? `<div class="dcCfdOv" data-act="dcCfdPicBg"><div class="dcCfdOvBox" role="dialog" aria-modal="true" aria-label="${esc(E.t(bv[3]))}"><div class="dcCfdOvH"><h2>${esc(E.t(bv[0] === 'slice18' ? 'dc.cfd.planeT' : bv[3]))}</h2>
+      <button type="button" class="btnG btnSm" data-act="dcCfdPic" data-v="" id="dcCfdOvX">${esc(E.t('dc.cfd.close'))}</button></div>
+      <div class="dcCfdOvI"><img src="${img(scn, bv[1])}" alt="${esc(E.t(bv[3]) + '. ' + capOf(E, c, scn))}"></div><p class="dcMeta">${esc(capOf(E, c, scn))}${clip ? ' · ' + esc(E.t('dc.cfd.clipN')) : ''}</p></div></div>` : '';
     return `<div class="dcCfdP"><p class="dcRkBack"><button type="button" class="btnG btnSm dcBackTo" data-act="dcCfdClose"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t(back))}</button></p>
       <p class="dcCap">${esc(E.t('dc.cfd.colour'))}</p><div class="dcCfdSgs">${seg('sensors', 'dc.cfd.sensors')}${seg('model', 'dc.cfd.model')}</div>
       <p class="dcMeta">${esc(t(E, 'dc.cfd.lead', { hall }))}</p>${scenarios}${pictures}${tbl}${planeCard}${vs}${big}</div>`;
@@ -148,6 +149,11 @@
   CF.panel = panel;
   CF.on = E => !!(E.state.dcCfd && cfdOf(E));
 
+  function setPic(v){
+    const E = window.EKO, back = E.state.dcCfdPic;
+    E.set({ dcCfdPic: v });
+    if(window.requestAnimationFrame && window.document) window.requestAnimationFrame(() => { const d = window.document, n = v ? d.getElementById('dcCfdOvX') : back && d.querySelector('.dcCfdTile[data-v="' + back + '"]'); if(n && n.focus) n.focus({ preventScroll: true }); });
+  }
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     /* the panel is the one hall's: pressing the button chooses it */
     dcCfdOpen: () => {
@@ -161,7 +167,9 @@
     dcCfdScn: el => window.EKO.set({ dcCfdScn: el.dataset.v === 'row' ? 'row' : 'base' }),
     dcCfdRow: el => window.EKO.set({ dcCfdRow: el.dataset.v }),
     dcCfdVs: () => window.EKO.set({ dcCfdVs: !window.EKO.state.dcCfdVs }),
-    dcCfdPic: el => window.EKO.set({ dcCfdPic: el.dataset.v || null }),
+    /* a picture opens large; Close, Esc or a press outside it returns, and the focus goes back to the tile */
+    dcCfdPic: el => setPic(el.dataset.v || null),
+    dcCfdPicBg: (el, ev) => { if(ev && ev.target === el) setPic(null); },
     /* a rack of the table or the list: Thermal at that rack */
     dcCfdRack: el => {
       const E = window.EKO, c = cfdOf(E), id = el.dataset.v;
@@ -170,7 +178,7 @@
   });
   if(window.document && window.document.addEventListener){
     window.document.addEventListener('keydown', ev => { const E = window.EKO;
-      if(ev.key === 'Escape' && E && E.state && E.state.dcCfdPic && !ev.defaultPrevented){ ev.preventDefault(); ev.stopPropagation(); E.set({ dcCfdPic: null }); }
+      if(ev.key === 'Escape' && E && E.state && E.state.dcCfdPic && !ev.defaultPrevented){ ev.preventDefault(); ev.stopPropagation(); setPic(null); }
     }, { signal: window.EKO_DASHBOARD_LIFETIME || undefined });
   }
 })();

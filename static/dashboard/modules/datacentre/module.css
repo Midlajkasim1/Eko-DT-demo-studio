@@ -1076,9 +1076,10 @@
 .dashboard-native-container .dcCfdTiles{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px }
 .dashboard-native-container .dcCfdTile{ display:flex; flex-direction:column; gap:4px; padding:6px; border:1px solid var(--bd2); border-radius:6px; background:var(--s2); color:var(--t2); font:inherit; font-size:11px; cursor:pointer }
 .dashboard-native-container .dcCfdWide{ width:100% }
-.dashboard-native-container .dcCfdPic{ display:block; width:100%; height:auto }
-.dashboard-native-container .dcCfdScale{ display:flex; align-items:center; gap:10px; margin:8px 0 0; color:var(--t2); font-size:10px }
-.dashboard-native-container .dcCfdScale i{ flex:1; height:8px; border-radius:2px }
+.dashboard-native-container .dcCfdImg{ position:relative; display:block; background:#fff; border-radius:4px; overflow:hidden }
+.dashboard-native-container .dcCfdImg img{ display:block; width:100%; height:auto }
+.dashboard-native-container .dcCfdPlay{ position:absolute; inset-block-end:6px; inset-inline-end:6px; display:flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:rgba(40, 44, 52, .72); color:#fff }
+.dashboard-native-container .dcCfdPlay svg{ fill:currentColor }
 .dashboard-native-container .dcCfdWrap{ overflow:auto; max-height:360px }
 .dashboard-native-container .dcCfdT{ width:100%; border-collapse:collapse; font-size:var(--txSubSz) }
 .dashboard-native-container .dcCfdT th{ position:sticky; inset-block-start:0; padding:4px 6px; background:var(--s2); color:var(--t2); font-weight:500; text-align:end }
@@ -1090,4 +1091,61 @@
 .dashboard-native-container .dcCfdVs em{ font-style:normal; font-weight:400; color:var(--t2); font-size:11px }
 .dashboard-native-container .dcLegH[aria-expanded="true"].dcCfdVs i{ border-block-end-width:4px }
 .dashboard-native-container .dcCfdVl{ display:flex; flex-direction:column; gap:4px; max-height:300px; overflow:auto }
-.dashboard-native-container .dcCfdBigBox{ position:fixed; inset-block-start:10%; inset-inline:12%; z-index:50; padding:14px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 12px 40px rgba(0, 0, 0, .25) }
+.dashboard-native-container .dcCfdOv{ position:fixed; inset:0; z-index:200; display:flex; align-items:flex-start; justify-content:center; padding:36px 24px 0; background:rgba(15, 18, 24, .55) }
+.dashboard-native-container .dcCfdOvBox{ display:flex; flex-direction:column; gap:10px; max-width:min(1500px, 96vw); max-height:calc(100vh - 150px); padding:14px; border-radius:8px; background:#fff; color:#222; box-shadow:0 12px 40px rgba(0, 0, 0, .35) }
+.dashboard-native-container .dcCfdOvH{ display:flex; align-items:center; justify-content:space-between; gap:12px }
+.dashboard-native-container .dcCfdOvH h2{ margin:0; font-size:14px; font-weight:600 }
+.dashboard-native-container .dcCfdOvI{ min-height:0; overflow:auto; text-align:center }
+.dashboard-native-container .dcCfdOvI img{ max-width:100%; max-height:calc(100vh - 290px); height:auto }
+.dashboard-native-container .dcCfdOvBox .dcMeta{ margin:0; color:#555 }
+
+/* Thermal: Open rack */
+.dashboard-native-container .dcRo .dcRkWho{ margin-block-end:8px }
+.dashboard-native-container .dcRoFigs{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px }
+.dashboard-native-container .dcRoFig{ display:flex; flex-direction:column; padding:4px 6px; border:1px solid var(--bd2); border-radius:6px; background:var(--s2); font-size:11px; color:var(--t2) }
+.dashboard-native-container .dcRoFig b{ color:var(--t1); font-size:15px }
+.dashboard-native-container .dcRoFig em{ font-style:normal }
+.dashboard-native-container .dcRoFig[data-sev="high"] b{ color:#c2410c }
+.dashboard-native-container .dcRoFig[data-sev="critical"] b{ color:#b91c1c }
+.dashboard-native-container .dcRoStrips{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-block-start:4px }
+.dashboard-native-container .dcRoStrips .dcKv{ border:0; padding-block:4px }
+.dashboard-native-container .dcRoAl{ margin-block:8px; padding:8px 10px; border:1px solid var(--bd2); border-inline-start:3px solid #f97316; border-radius:6px; background:var(--s1) }
+.dashboard-native-container .dcRoAl[data-sev="critical"]{ border-inline-start-color:#ef4444 }
+.dashboard-native-container .dcRoAl[data-sev="medium"]{ border-inline-start-color:#eab308 }
+.dashboard-native-container .dcRoAlH{ display:flex; align-items:center; gap:8px; width:100%; padding:0; border:0; background:none; color:var(--t1); font:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container .dcRoAlH b{ flex:1; font-weight:600 }
+.dashboard-native-container .dcRoAlH time{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRoAlH i{ width:0; height:0; border:4px solid transparent; border-block-start-color:var(--t2); border-block-end-width:0 }
+.dashboard-native-container .dcRoAlH[aria-expanded="true"] i{ border-block-start-width:0; border-block-end:4px solid var(--t2) }
+.dashboard-native-container .dcRoAlS{ display:flex; flex-wrap:wrap; gap:2px 12px; margin:4px 0 0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRoAlB h5{ margin:8px 0 2px; color:var(--t3); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase }
+.dashboard-native-container .dcRoAlB p{ margin:0 0 4px }
+.dashboard-native-container .dcRoBtns{ margin-block:8px }
+.dashboard-native-container .dcRoTabs{ margin-block-start:8px }
+.dashboard-native-container .dcRoBody{ padding-block:8px }
+.dashboard-native-container .dcRoEl{ display:grid; grid-template-columns:minmax(80px, 120px) 1fr; gap:12px }
+.dashboard-native-container .dcRoRack{ position:relative; display:grid; grid-template-rows:repeat(42, 8px); grid-template-columns:28px 1fr; gap:0; padding:2px; border:1px solid var(--bd2); border-radius:4px; background:var(--s2) }
+.dashboard-native-container .dcRoU{ grid-column:1; align-self:center; color:var(--t2); font-size:9px }
+.dashboard-native-container .dcRoItem{ grid-column:2; padding:0; border:1px solid var(--s2); border-radius:1px; background:var(--t3); cursor:pointer }
+.dashboard-native-container .dcRoItem[data-kind="blank"]{ background:transparent; border:1px dashed var(--t3) }
+.dashboard-native-container .dcRoItem[data-kind="cable"], .dashboard-native-container .dcRoK[data-kind="cable"] i{ background:color-mix(in srgb, var(--t3) 55%, var(--s2)) }
+.dashboard-native-container .dcRoItem[data-kind="switch"], .dashboard-native-container .dcRoK[data-kind="switch"] i{ background:color-mix(in srgb, var(--t3) 80%, var(--t1)) }
+.dashboard-native-container .dcRoItem[data-kind="patch"], .dashboard-native-container .dcRoK[data-kind="patch"] i{ background:color-mix(in srgb, var(--t3) 65%, var(--t1)) }
+.dashboard-native-container .dcRoItem[data-sel="1"]{ outline:2px solid var(--t1); outline-offset:-1px }
+.dashboard-native-container .dcRoKey{ display:flex; flex-direction:column; gap:6px; font-size:var(--txSubSz) }
+.dashboard-native-container .dcRoK{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container .dcRoK i{ width:14px; height:8px; background:var(--t3) }
+.dashboard-native-container .dcRoK[data-kind="blank"] i{ background:transparent; border:1px dashed var(--t3) }
+.dashboard-native-container .dcRoLine{ align-items:center }
+.dashboard-native-container .dcRoLine span:first-child{ flex:1 }
+.dashboard-native-container .dcRoSpark{ inline-size:90px; block-size:20px; color:var(--t2) }
+.dashboard-native-container .dcRoBand{ position:relative; block-size:28px; margin-block:6px 0 }
+.dashboard-native-container .dcRoBand i{ position:absolute; inset-block-start:4px; block-size:8px; background:var(--s3) }
+.dashboard-native-container .dcRoBand i[data-b="ok"]{ background:var(--t3) }
+.dashboard-native-container .dcRoBand i[data-b="hi"]{ background:#fb923c }
+.dashboard-native-container .dcRoBand b{ position:absolute; inset-block-start:0; inline-size:3px; block-size:16px; margin-inline-start:-1px; background:#c2410c }
+.dashboard-native-container .dcRoBand span{ position:absolute; inset-block-start:16px; transform:translateX(-50%); color:var(--t2); font-size:10px }
+.dashboard-native-container .dcRoBoxes{ display:flex; flex-direction:column; gap:8px }
+.dashboard-native-container .dcRoBoxes .dcInvBox{ padding:8px 10px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1) }
+.dashboard-native-container .dcRoBoxes .dcInvBox h5{ margin:0 0 4px; color:var(--t3); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase }
+.dashboard-native-container .dcRoBoxes .dcInvBox p{ margin:0 0 4px; font-size:var(--txSubSz) }

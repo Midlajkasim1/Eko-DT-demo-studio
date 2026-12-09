@@ -1454,7 +1454,8 @@ test('Demo: the CFD panel shows the scenarios, the pictures, the row table and t
   const p = panel(open)
   assert.match(p, /^CFD \(open source solver on this machine\) .*Back to Thermal Colour the racks by Sensors \(measured\) CFD model \(modelled\) A computer simulation of air flow in Data Hall 2 East, run on this machine; it is compared with the sensors and used to test what if cases\. Scenarios, Data Hall 2 East Model v1 Coarse model for comparing scenarios; not calibrated against this room\. model v1 \(4 units assumed at the hall ends\)/)
   assert.match(p, /Base run, the readings at \d\d:\d\d modelled · Inputs: readings at \d\d:\d\d; run 8 min 47 s; energy closure 99\.8 % Row E: the base the scenario compares with Row E at 8\.0 kW a rack modelled · Inputs: readings at \d\d:\d\d; run 9 min 23 s; energy closure 99\.0 % Row E: worst inlet -1\.9 K, mean -1\.5 K against the base run; not calibrated: for comparison Runs are off in this demo; the stored results are shown\./)
-  assert.match(p, /Pictures of the air .*Plane at 1\.8 m .*Warm air envelope/)
+  assert.match(p, /Pictures of the air Air paths Warm air envelope Plane at 1\.8 m Clip, one turn Row E, Data Hall 2 East/)
+  assert.match(p, /Modelled air temperature, 1\.8 m/)
   assert.match(p, /Row E, Data Hall 2 East: measured and modelled inlet, °C Row D Row E Row F Rack Measured top Modelled top Modelled bottom Difference, K E01 24\.2 \d\d\.\d \d\d\.\d \+\d+\.\d/)
   assert.match(p, /Measured against modelled 81 racks over 3 K · as measured at \d\d:\d\d/)
   // with a rack open the way back says so
@@ -1486,9 +1487,93 @@ test('Demo: the CFD panel shows the scenarios, the pictures, the row table and t
   A.dcCfdOpen({ dataset: {} }); A.dcRack({ dataset: { v: 'RK-DC-H2-E15' } }); assert.equal(S.dcCfd, false, 'a rack tile leaves the panel')
 })
 
+test('Demo: the CFD pictures are the stored renders of the chosen run, open large with their caption and close again', () => {
+  const { thermal, window, data } = overview('demo')
+  const cfdDir = new URL('../static/dashboard/modules/datacentre/cfd/', import.meta.url)
+  const open = { dcHall: 'H2E', dcRow: 'E', dcCfd: true }
+  const P = '/static/dashboard/modules/datacentre/cfd/'
+  const html = thermal(open), srcs = [...html.matchAll(/<img src="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(srcs, ['thumb_streamlines', 'thumb_iso27', 'thumb_slice18', 'thumb_turntable'].map(f => P + 'base/' + f + '.png').concat(P + 'base/slice.png'), 'four tiles and the slice, of the base run')
+  assert.deepEqual([...thermal({ ...open, dcCfdScn: 'row' }).matchAll(/<img src="([^"]+)"/g)].map(m => m[1].split('/').slice(-2, -1)[0]), Array(5).fill('row'), 'the row run has its own')
+  assert.equal((html.match(/class="dcCfdPlay"/g) || []).length, 1, 'only the clip carries the play mark')
+  for (const sc of ['base', 'row'])
+    for (const f of ['streamlines.png', 'iso27.png', 'slice18.png', 'turntable.gif', 'slice.png', 'thumb_streamlines.png', 'thumb_iso27.png', 'thumb_slice18.png', 'thumb_turntable.png'])
+      assert.ok(fs.statSync(new URL(sc + '/' + f, cfdDir)).size > 10000, sc + '/' + f + ' is shipped with the module')
+  // open large: the picture, its title, the caption and Close
+  const big = (pic, scn) => { const h = thermal({ ...open, dcCfdPic: pic, dcCfdScn: scn }); const i = h.indexOf('<div class="dcCfdOv"'); return { h: h.slice(i), t: textOf(h.slice(i)) } }
+  assert.equal(thermal(open).includes('dcCfdOv'), false, 'nothing is large until a picture is pressed')
+  const cap = /Modelled, computed on this machine · Base run, the readings at \d\d:\d\d · model v1 · Inputs: readings at \d\d:\d\d; run 8 min 47 s; energy closure 99\.8 % · open source, run on this computer · fixed 18 to 40 °C scale; air above 40 °C shows as 40 °C/
+  const a = big('streamlines', 'base'); assert.match(a.t, /^Air paths Close .*Modelled, computed/); assert.match(a.t, cap); assert.ok(a.h.includes(P + 'base/streamlines.png"'))
+  assert.match(big('slice', 'row').t, /^Modelled air temperature, 1\.8 m Close Modelled, computed on this machine · Row E at 8\.0 kW a rack · model v1 · Inputs: readings at \d\d:\d\d; run 9 min 23 s; energy closure 99\.0 %/)
+  assert.match(big('turntable', 'base').t, /the clip plays in this view$/)
+  assert.ok(big('turntable', 'row').h.includes(P + 'row/turntable.gif"'))
+  assert.match(big('slice18', 'base').t, /^Modelled air temperature, 1\.8 m Close/)
+  // the acts
+  window.EKO = { state: {}, data, go: () => {}, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = window.EKO.state
+  A.dcCfdPic({ dataset: { v: 'iso27' } }); assert.equal(S.dcCfdPic, 'iso27')
+  A.dcCfdPicBg({}, { target: {} }); assert.equal(S.dcCfdPic, 'iso27', 'a press inside the picture box keeps it')
+  const bg = {}; A.dcCfdPicBg(bg, { target: bg }); assert.equal(S.dcCfdPic, null, 'a press outside closes it')
+  A.dcCfdPic({ dataset: { v: 'slice' } }); A.dcCfdPic({ dataset: { v: '' } }); assert.equal(S.dcCfdPic, null)
+})
+
 test('Demo: the CFD panel in Arabic has every word and no raw keys', () => {
   const { thermal, window } = overview('demo', 'ar')
   assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
-  for (const st of [{ dcHall: 'H2E', dcRow: 'E', dcCfd: true }, { dcHall: 'H2E', dcRow: 'D', dcCfd: true, dcCfdScn: 'row', dcCfdVs: true, dcCfdPic: 'plane', dcRack: 'RK-DC-H2-E15' }])
+  for (const st of [{ dcHall: 'H2E', dcRow: 'E', dcCfd: true }, { dcHall: 'H2E', dcRow: 'D', dcCfd: true, dcCfdScn: 'row', dcCfdVs: true, dcCfdPic: 'turntable', dcRack: 'RK-DC-H2-E15' }, { dcHall: 'H2E', dcCfd: true, dcCfdPic: 'slice' }])
     assert.doesNotMatch(thermal(st), /dc\.cfd\.|dc\.thr\.|undefined|NaN|\[object/)
+})
+
+test('Demo: Open rack shows the figures, the alarm line and the four tabs, with the finding, procedure and work orders under them', () => {
+  const { thermal, window, data } = overview('demo')
+  const card = state => textOf(thermal(state).split('<div class="alcard dcCard dcRk dcRo">')[1] || 'NONE')
+  const base = { dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15', dcRoOpen: 'RK-DC-H2-E15' }
+  assert.equal(card({ ...base, dcRoOpen: null }), 'NONE', 'the rack card is shown until the rack is opened')
+  assert.equal(card({ ...base, dcRoOpen: 'RK-DC-H2-E14' }), 'NONE', 'another rack was the one opened')
+  const e = card(base)
+  assert.match(e, /^RK-DC-H2-E15 Data Hall 2 East, Row E Top 31\.1 °C Middle 27\.8 °C Bottom 23\.6 °C Outlet 44\.5 °C Strip A 6\.2 kW Strip B 6\.2 kW Rack data from the site DCIM, synced \d\d:\d\d \(simulated here\) Rack inlet above the recommended envelope \d\d:\d\d Not acknowledged in EKO 31\.1 °C, limit 27 °C Close rack Details Trace feeds Show in model Elevation Power Thermal CFD U42 U36 U30 U24 U18 U12 U6 U1 Rack positions, U42 to U1 Blanking panel Server Cable manager Switch Patch panel Hover a position for its name; select it to see it here\. Finding Top inlet 31\.1 °C/)
+  assert.equal((e.match(/synced/g) || []).length, 1, 'the DCIM sync line once')
+  assert.match(e, /Site procedure for this alarm .*Work orders on this rack WO-4131 Corrective repair Closed repair 33 h 59 min/)
+  // the elevation: one button for each thing in the rack, the one pressed is named
+  const html = thermal({ ...base, dcRoU: 35 })
+  assert.equal((html.match(/class="dcRoItem"/g) || []).length, 25, 'one button for each server, blanking panel, cable manager, switch and patch panel, the fitted server in place of the panel it covers')
+  assert.match(card({ ...base, dcRoU: 35 }), /Server, U35 to U36 Finding/)
+  assert.match(card({ ...base, dcRoU: 40 }), /Cable manager, U40 Finding/)
+  // the alarm opens in place
+  const al = card({ ...base, dcRoAl: 'dc-RK-DC-H2-E15' })
+  assert.match(al, /What it means Rack inlet above the recommended envelope What to do Check the rack's blanking panels .* Acknowledge in EKO Recorded in EKO only; acknowledge at the source too where the site procedure asks\. Open in Alarm Center Investigate Close rack/)
+  // power
+  const pw = card({ ...base, dcRoTab: 'power' })
+  assert.match(pw, /Rack power Strip A \(feed A\) 6\.2 kW · 50% of the rack Strip B \(feed B\) 6\.2 kW · 50% of the rack Rack total 12\.3 kW · one strip rated 22\.2 kVA Feeds Feed A PDU-H2E-A online · \d+ kW, \d+% loaded Feed B PDU-H2E-B online · \d+ kW, \d+% loaded No maintenance window on this room's feeds Finding/)
+  assert.match(card({ dcHall: 'H1W', dcRow: 'B', dcRack: 'RK-DC-H1-B10', dcRoOpen: 'RK-DC-H1-B10', dcRoTab: 'power' }), /Strip A \(feed A\) 1\.6 kW · 22% of the rack Strip B \(feed B\) 5\.8 kW · 78% of the rack/)
+  assert.match(card({ dcHall: 'H1E', dcRow: 'E', dcRack: 'RK-DC-H1-E15', dcRoOpen: 'RK-DC-H1-E15', dcRoTab: 'power' }), /Feed B PDU-H1E-B in its maintenance window Maintenance window on PDU-H1E-B: WO-7299/)
+  // thermal: four lines with their 24 h, the rank and the band
+  const th = card({ ...base, dcRoTab: 'thermal' })
+  assert.match(th, /Last 24 h Inlet, top 31\.1 °C Inlet, middle 27\.8 °C Inlet, bottom 23\.6 °C Outlet \(rear\) 44\.5 °C Rank in row E 1 of 30, the warmest ASHRAE band, top inlet 15 18 27 32 31\.1 °C: above the recommended 27 °C, under the allowable 32 °C Finding/)
+  assert.equal((thermal({ ...base, dcRoTab: 'thermal' }).match(/<svg class="dcRoSpark"/g) || []).length, 4)
+  assert.match(card({ dcHall: 'H2E', dcRow: 'D', dcRack: 'RK-DC-H2-D22', dcRoOpen: 'RK-DC-H2-D22', dcRoTab: 'thermal' }), /Rank in row D \d+ of 30 ASHRAE band, top inlet 15 18 27 32 24.7 °C: within the recommended 18 to 27 °C Work orders on this rack/)
+  assert.match(card({ dcHall: 'H2W', dcRow: 'B', dcRack: 'RK-DC-H2-B12', dcRoOpen: 'RK-DC-H2-B12', dcRoTab: 'thermal' }), /No reading for 24 min: the 24 h lines and the band are not shown\./)
+  // cfd
+  assert.match(card({ ...base, dcRoTab: 'cfd' }), /Modelled inlet, model v1 Coarse model for comparing scenarios; not calibrated against this room\. Open the hall's CFD panel Modelled values come from the hall model; open the hall's CFD panel for the pictures\. Measured top now 31\.1 °C · modelled, model v1 · open source, run on this computer Modelled top \d+\.\d °C, bottom \d+\.\d °C: \+\d+\.\d K against the sensor Base run, the readings at \d\d:\d\d modelled/)
+  // the acts
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = window.EKO.state
+  A.dcRack({ dataset: { v: 'RK-DC-H2-E15' } }); A.dcRkOpen({ dataset: {} })
+  assert.equal(S.dcRoOpen, 'RK-DC-H2-E15')
+  A.dcRoTab({ dataset: { v: 'power' } }); assert.equal(S.dcRoTab, 'power')
+  A.dcRoU({ dataset: { v: '35' } }); assert.equal(S.dcRoU, 35); A.dcRoU({ dataset: { v: '35' } }); assert.equal(S.dcRoU, null, 'pressed again lets go')
+  A.dcRoAl({ dataset: { v: 'dc-RK-DC-H2-E15' } }); assert.equal(S.dcRoAl, 'dc-RK-DC-H2-E15'); A.dcRoAl({ dataset: { v: 'dc-RK-DC-H2-E15' } }); assert.equal(S.dcRoAl, null)
+  A.dcRoAlarm({ dataset: { v: 'dc-RK-DC-H2-E15' } })
+  assert.deepEqual([S.dcAlSel, ...window.EKO.went], ['dc-RK-DC-H2-E15', 'dc-triage', 'datacentre', 'triage'])
+  A.dcRoCfd({ dataset: {} }); assert.equal(S.dcCfd, true); assert.equal(S.dcRack, 'RK-DC-H2-E15', 'the rack stays open under the panel')
+  A.dcRoClose({ dataset: {} }); assert.equal(S.dcRoOpen, null)
+  A.dcRack({ dataset: { v: 'RK-DC-H2-E14' } }); A.dcRkOpen({ dataset: {} }); A.dcRack({ dataset: { v: 'RK-DC-H2-E16' } }); assert.equal(S.dcRoOpen, null, 'another rack tile shuts it')
+})
+
+test('Demo: Open rack in Arabic has every word and no raw keys', () => {
+  const { thermal, window } = overview('demo', 'ar')
+  assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))
+  const base = { dcHall: 'H2E', dcRow: 'E', dcRack: 'RK-DC-H2-E15', dcRoOpen: 'RK-DC-H2-E15', dcRoAl: 'dc-RK-DC-H2-E15' }
+  for (const tab of ['elev', 'power', 'thermal', 'cfd'])
+    assert.doesNotMatch(thermal({ ...base, dcRoTab: tab, dcRoU: 35 }), /dc\.ro\.|dc\.thr\.|dc\.cfd\.|undefined|NaN|\[object/)
 })
