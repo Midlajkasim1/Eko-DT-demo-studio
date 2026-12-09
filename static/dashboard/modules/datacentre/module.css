@@ -1759,3 +1759,24 @@
   .dashboard-native-container .dcAhF, .dashboard-native-container .dcAhKv > div{ grid-template-columns:1fr }
   .dashboard-native-container .dcAhPlL li{ grid-template-columns:1fr auto }
 }
+
+/* ---- CFD as a page of its own ---- */
+.dashboard-native-container .dcCfdPg{ display:flex; flex-direction:column; gap:12px }
+.dashboard-native-container .dcCfdHl{ padding:14px 16px }
+.dashboard-native-container .dcCfdHl .alcardt{ font-size:15px; font-weight:500; letter-spacing:0 }
+.dashboard-native-container .dcCfdPg .dcCfdScs{ flex-direction:row; flex-wrap:wrap }
+.dashboard-native-container .dcCfdPg .dcCfdScW{ flex:0 1 520px; min-inline-size:min(100%, 320px) }
+.dashboard-native-container .dcCfdTv{ display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:12px; align-items:start }
+.dashboard-native-container .dcCfdPg .dcCfdWrap{ max-height:none; overflow-x:auto }
+.dashboard-native-container .dcCfdPg .dcCfdT{ table-layout:auto }
+.dashboard-native-container .dcCfdPg .dcCfdT th, .dashboard-native-container .dcCfdPg .dcCfdT td{ padding:6px 10px }
+.dashboard-native-container .dcCfdPg .dcCfdT th:first-child{ inline-size:auto }
+.dashboard-native-container .pwarea.dcCfdPg > *{ flex:none; min-inline-size:0 }
+.dashboard-native-container .dcCfdOpen{ padding:0; border:0; background:none; color:var(--link, #0069a8); font:inherit; font-family:var(--fB), sans-serif; font-size:12px; font-weight:400; cursor:pointer }
+.dashboard-native-container .dcCfdOpen:hover{ text-decoration:underline }
+.dashboard-native-container .dcCfdPg .dcCfdTiles{ grid-template-columns:repeat(4, minmax(0, 1fr)) }
+.dashboard-native-container .dcCfdPg .dcCfdWide{ inline-size:min(100%, 640px) }
+@media (max-width: 1100px){
+  .dashboard-native-container .dcCfdTv{ grid-template-columns:minmax(0, 1fr) }
+  .dashboard-native-container .dcCfdPg .dcCfdTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) }
+}

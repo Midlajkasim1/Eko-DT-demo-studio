@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -2866,5 +2866,66 @@ test('Add a data hall: no banned wording, no raw keys, no alarm colour, in Engli
     for (const s of seen) for (const re of BANNED) assert.doesNotMatch(s.replace(/feed only/g, 'feed').replace(/ ! /g, ' '), re, lang + ' ' + re)
     const dlgHtml = (d.cap().match(/<div class="dcAhOv"[\s\S]*$/) || [''])[0]; assert.doesNotMatch(dlgHtml, /data-sev=/)
     if (lang === 'ar') { assert.match(seen[0], /^إضافة قاعة بيانات 1 القالب 2 التفاصيل 3 المراجعة/); assert.match(seen[seen.length - 1], /نتيجة السيناريو/); assert.match(seen[seen.length - 5], /قيد التشغيل التجريبي/) }
+  }
+})
+
+/* ---- CFD as a page of its own ---- */
+function cfdPage(lang = 'en', state = {}) {
+  const o = overview('demo', lang)
+  popStub(o.window)
+  const E2 = { ...o.E, state: { ...state }, go: (...a) => { E2.went = a }, set(p) { Object.assign(this.state, p) } }
+  o.window.EKO = E2
+  const fire = (act, data = {}) => o.window.EKO_PLUGIN_ACTS[act]({ dataset: data, closest: () => null })
+  const html = () => o.window.EKO_P.WIDGETS[o.window.EKO_LAYOUTS['dc-cfd'].widgets[0].type](E2)
+  return { ...o, E2, fire, html }
+}
+
+test('CFD page: a menu entry between KPIs and Correlation, with its own page and words in both languages', () => {
+  const o = overview('demo'), sub = o.window.EKO_LAYOUTS && Object.keys(o.window.EKO_LAYOUTS).includes('dc-cfd')
+  assert.ok(sub, 'dc-cfd layout')
+  const ids = M.pluginModule('datacentre').subpages.map(s => s.id)
+  assert.equal(ids.indexOf('cfd'), ids.indexOf('kpi') + 1)
+  assert.equal(o.window.EKO_I18N.en['dc.nav.cfd'], 'CFD'); assert.equal(o.window.EKO_I18N.ar['dc.nav.cfd'], 'CFD')
+})
+
+test('CFD page: headline, scenarios, row table with Open in Thermal, folded list, pictures and plane', () => {
+  const d = cfdPage(), h = d.html(), t = cdText(h)
+  assert.match(t, /^CFD study, Data Hall 2 East: modelled, not a reading /)
+  assert.doesNotMatch(h, /data-act="dcCfdClose"|Colour the racks by|data-act="dcCfdSrc"/, 'no panel back chip or colour switch on the page')
+  assert.match(t, /Scenarios, Data Hall 2 East Model v1 Coarse model for comparing scenarios; not calibrated against this room\./)
+  assert.match(t, /Base run, the readings at \d\d:\d\d/); assert.match(t, /Row E at 8\.0 kW a rack/)
+  assert.match(t, /Runs are off in this demo; the stored results are shown\./)
+  assert.match(t, /Row E, Data Hall 2 East: measured and modelled inlet, °C Row D Row E Row F Rack Measured top Modelled top Modelled bottom Difference, K Open in Thermal/)
+  assert.ok((h.match(/class="dcCfdOpen" data-act="dcCfdRack"/g) || []).length >= 10, 'one Open in Thermal a rack')
+  assert.match(t, /Measured against modelled \d+ racks over 3 K · as measured at \d\d:\d\d/)
+  assert.match(t, /Pictures of the air/); assert.match(t, /Air paths/); assert.match(t, /Modelled air temperature, 1\.8 m/)
+  assert.ok(h.indexOf('dcCfdTv') > h.indexOf('dcCfdScs') && h.indexOf('Pictures of the air') > h.indexOf('dcCfdTv'), 'order: scenarios, table and list, pictures')
+  assert.doesNotMatch(h, /data-sev=|dcCfdOv/)
+})
+
+test('CFD page: the choices share the panel state, a picture opens large, a rack opens in Thermal with a way back', () => {
+  const d = cfdPage()
+  d.fire('dcCfdScn', { v: 'row' }); d.fire('dcCfdRow', { v: 'F' }); d.fire('dcCfdVs')
+  let h = d.html(), t = cdText(h)
+  assert.equal(d.E2.state.dcCfdScn, 'row'); assert.match(t, /Row F, Data Hall 2 East: measured and modelled inlet/)
+  assert.match(h, /data-act="dcCfdScn" data-v="row" aria-pressed="true"/); assert.match(h, /aria-expanded="true"/)
+  d.fire('dcCfdPic', { v: 'streamlines' }); h = d.html()
+  assert.match(h, /class="dcCfdOv"[\s\S]*role="dialog" aria-modal="true"/); assert.match(h, /cfd\/row\/streamlines\.png/)
+  d.fire('dcCfdPic', { v: '' }); assert.doesNotMatch(d.html(), /dcCfdOv/)
+  d.E2.state.pageId = 'dc-cfd'; d.fire('dcCfdPic', { v: 'slice' })
+  d.fire('dcCfdRack', { v: 'RK-DC-H2-F07' })
+  const S = d.E2.state
+  assert.deepEqual([S.dcHall, S.dcRow, S.dcRack, S.dcThFrom, S.dcCfd, S.dcCfdPic], ['H2E', 'F', 'RK-DC-H2-F07', 'cfd', false, null])
+  assert.deepEqual(d.E2.went, ['dc-thermal', 'datacentre', 'thermal'])
+})
+
+test('CFD page: Arabic has every word, no raw keys, and no banned wording or alarm colour in English or Arabic', () => {
+  const BANNED = [/\bfirst\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /root cause/i, /!/, /NaN|undefined|dc\.cfd\.|dc\.nav\.|\{\w+\}|\*\*|\bJ2\b|khazna|siemens|vertiv|schneider|openfoam/i]
+  for (const lang of ['en', 'ar']) {
+    const d = cfdPage(lang); d.fire('dcCfdVs'); d.fire('dcCfdPic', { v: 'iso27' })
+    const h = d.html(), t = cdText(h) + ' ' + pops(h).join(' ')
+    for (const re of BANNED) assert.doesNotMatch(t, re, lang + ' ' + re)
+    assert.doesNotMatch(h, /data-sev=/)
+    if (lang === 'ar') { assert.match(t, /^دراسة CFD، .+: مُحاكاة، وليست قراءة/); assert.match(t, /فتح في الحرارة/); assert.match(t, /المقيس مقابل المُحاكى/) }
   }
 })

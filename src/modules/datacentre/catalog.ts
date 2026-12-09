@@ -37,6 +37,7 @@ export const datacentreModule = {
     { id: 'gens', label: 'Generators' },
     { id: 'eff', label: 'Efficiency' },
     { id: 'kpi', label: 'KPIs' },
+    { id: 'cfd', label: 'CFD' },
     { id: 'corr', label: 'Correlation' },
     { id: 'points', label: 'Points used' },
     { id: 'rc', label: 'Rack changes (DCIM)' },

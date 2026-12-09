@@ -48,6 +48,8 @@
     ['tblT', 'Row {r}, {hall}: measured and modelled inlet, °C', 'الصف {r}، {hall}: الدخول المقيس والمُحاكى، °م'],
     ['tblI', 'Modelled cells are scenario results of the chosen scenario, in plain text and never in an alarm colour. A difference over 3 K is bold. Measured cells are readings from the demo engine.', 'الخلايا المُحاكاة نتائج سيناريو المختار، بنص عادي وبلا لون إنذار. الفرق فوق 3 K بخط عريض. الخلايا المقيسة قراءات من محرك العرض.'],
     ['row', 'Row {r}', 'الصف {r}'],
+    ['hl', 'CFD study, {hall}: modelled, not a reading', 'دراسة CFD، {hall}: مُحاكاة، وليست قراءة'],
+    ['openT', 'Open in Thermal', 'فتح في الحرارة'],
     ['cRack', 'Rack', 'الخزانة'],
     ['cMeas', 'Measured top', 'العلوي المقيس'],
     ['cTop', 'Modelled top', 'العلوي المُحاكى'],
@@ -106,7 +108,7 @@
   const capOf = (E, c, s) => t(E, 'dc.cfd.cap', { s: label(E, c, s), v: c.model, a: t(E, 'dc.cfd.inp', { t: nowHm(E), r: c.runs[s].run, c: num(c.runs[s].closure, 1) }), sv: E.t('dc.cfd.solver') });
   const img = (scn, f) => PICS + scn + '/' + f;
 
-  function panel(E){
+  function panel(E, pg){
     const c = cfdOf(E), dc = E.data.dataCentre, hall = hallName(E, c.hall), scn = scnOf(E);
     const back = E.state.dcRack ? 'dc.cfd.backR' : 'dc.cfd.backT';
     const seg = (v, key) => `<button type="button" class="dcCfdSg" data-act="dcCfdSrc" data-v="${v}" aria-pressed="${(E.state.dcCfdSrc || 'sensors') === v}">${esc(E.t(key))}</button>`;
@@ -128,10 +130,10 @@
     const rid = table(E, c).some(r => r.row === E.state.dcCfdRow) ? E.state.dcCfdRow : c.runs.row.row, rowData = table(E, c).find(x => x.row === rid);
     const tbl = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(t(E, 'dc.cfd.tblT', { r: rid, hall }))}</span>${info(E, [E.t('dc.cfd.tblI')], 'dc-cfd-tbl')}</div>
       <div class="dcChips">${table(E, c).map(r => `<button type="button" class="dcChip" data-act="dcCfdRow" data-v="${r.row}" aria-pressed="${r.row === rid}">${esc(t(E, 'dc.cfd.row', { r: r.row }))}</button>`).join('')}</div>
-      <div class="dcCfdWrap"><table class="dcCfdT"><thead><tr><th>${esc(E.t('dc.cfd.cRack'))}</th><th>${esc(E.t('dc.cfd.cMeas'))}</th><th>${esc(E.t('dc.cfd.cTop'))}</th><th>${esc(E.t('dc.cfd.cBot'))}</th><th>${esc(E.t('dc.cfd.cDiff'))}</th></tr></thead><tbody>
+      <div class="dcCfdWrap"><table class="dcCfdT"><thead><tr><th>${esc(E.t('dc.cfd.cRack'))}</th><th>${esc(E.t('dc.cfd.cMeas'))}</th><th>${esc(E.t('dc.cfd.cTop'))}</th><th>${esc(E.t('dc.cfd.cBot'))}</th><th>${esc(E.t('dc.cfd.cDiff'))}</th>${pg ? `<th><span class="dcCduSr">${esc(E.t('dc.cfd.openT'))}</span></th>` : ''}</tr></thead><tbody>
       ${rowData.racks.map(x => { const d = x.m ? x.m.top - x.k.inletC : null;
         return `<tr><td><button type="button" class="dcBack" data-act="dcCfdRack" data-v="${esc(x.k.id)}" dir="ltr">${esc(x.k.id.slice(-3))}</button></td><td dir="ltr">${x.k.stale ? '--' : esc(num(x.k.inletC, 1))}</td>
-          <td dir="ltr">${x.m ? esc(num(x.m.top, 1)) : '--'}</td><td dir="ltr">${x.m ? esc(num(x.m.bot, 1)) : '--'}</td><td dir="ltr"${d != null && Math.abs(d) > c.withinK ? ' class="dcCfdBig"' : ''}>${d == null || x.k.stale ? '--' : esc(sgn(d))}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+          <td dir="ltr">${x.m ? esc(num(x.m.top, 1)) : '--'}</td><td dir="ltr">${x.m ? esc(num(x.m.bot, 1)) : '--'}</td><td dir="ltr"${d != null && Math.abs(d) > c.withinK ? ' class="dcCfdBig"' : ''}>${d == null || x.k.stale ? '--' : esc(sgn(d))}</td>${pg ? `<td><button type="button" class="dcCfdOpen" data-act="dcCfdRack" data-v="${esc(x.k.id)}">${esc(E.t('dc.cfd.openT'))}</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
     const planeCard = `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cfd.planeT'))}</span>${info(E, [capOf(E, c, scn)], 'dc-cfd-slice')}</div>
       <button type="button" class="dcCfdTile dcCfdWide" data-act="dcCfdPic" data-v="slice" aria-label="${esc(t(E, 'dc.cfd.openV', { v: E.t('dc.cfd.planeT') }))}"><span class="dcCfdImg"><img src="${img(scn, SLICE[1])}" alt="${esc(E.t('dc.cfd.planeT') + ', ' + label(E, c, scn))}" loading="lazy"></span></button></div>`;
     const all = diffs(E, c), within = all.filter(x => Math.abs(x.d) <= c.withinK).length, over = all.length - within, open = !!E.state.dcCfdVs;
@@ -142,11 +144,21 @@
     const big = bv ? `<div class="dcCfdOv" data-act="dcCfdPicBg"><div class="dcCfdOvBox" role="dialog" aria-modal="true" aria-label="${esc(E.t(bv[3]))}"><div class="dcCfdOvH"><h2>${esc(E.t(bv[0] === 'slice18' ? 'dc.cfd.planeT' : bv[3]))}</h2>
       <button type="button" class="btnG btnSm" data-act="dcCfdPic" data-v="" id="dcCfdOvX">${esc(E.t('dc.cfd.close'))}</button></div>
       <div class="dcCfdOvI"><img src="${img(scn, bv[1])}" alt="${esc(E.t(bv[3]) + '. ' + capOf(E, c, scn))}"></div><p class="dcMeta">${esc(capOf(E, c, scn))}${clip ? ' · ' + esc(E.t('dc.cfd.clipN')) : ''}</p></div></div>` : '';
+    if(pg) return { scenarios, pictures, tbl, planeCard, vs, big };
     return `<div class="dcCfdP"><p class="dcRkBack"><button type="button" class="btnG btnSm dcBackTo" data-act="dcCfdClose"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t(back))}</button></p>
       <p class="dcCap">${esc(E.t('dc.cfd.colour'))}</p><div class="dcCfdSgs">${seg('sensors', 'dc.cfd.sensors')}${seg('model', 'dc.cfd.model')}</div>
       <p class="dcMeta">${esc(t(E, 'dc.cfd.lead', { hall }))}</p>${scenarios}${pictures}${tbl}${planeCard}${vs}${big}</div>`;
   }
   CF.panel = panel;
+  /* the study as a page of its own (menu entry CFD): the scenarios across the top, the row table beside the folded list of
+     disagreements, then the pictures and the plane. The same state keys as the panel, so a choice made in either shows in both */
+  P.WIDGETS.dcCfdPg = E => {
+    const c = cfdOf(E);
+    if(!c) return `<div class="pwarea dcCfdPg" data-pg="dc-cfd"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
+    const p = panel(E, true);
+    return `<div class="pwarea dcCfdPg dcCfdP" data-pg="dc-cfd"><div class="alcard dcCard dcCfdHl"><span class="alcardt">${esc(t(E, 'dc.cfd.hl', { hall: hallName(E, c.hall) }))}</span></div>
+      ${p.scenarios}<div class="dcCfdTv">${p.tbl}${p.vs}</div>${p.pictures}${p.planeCard}${p.big}</div>`;
+  };
   CF.on = E => !!(E.state.dcCfd && cfdOf(E));
 
   function setPic(v){
@@ -173,6 +185,10 @@
     /* a rack of the table or the list: Thermal at that rack */
     dcCfdRack: el => {
       const E = window.EKO, c = cfdOf(E), id = el.dataset.v;
+      /* from the CFD page the rack opens on the Thermal page, with the way back to this one */
+      if(E.state.pageId === 'dc-cfd'){
+        for(const r of thOf(E, c).rows) if(r.racks.some(k => k.id === id)){ Object.assign(E.state, { dcHall: c.hall, dcRow: r.id, dcRack: id, dcRoOpen: null, dcCfd: false, dcCfdPic: null, dcThFrom: 'cfd' }); E.go('dc-thermal', 'datacentre', 'thermal'); return; }
+      }
       for(const r of thOf(E, c).rows) if(r.racks.some(k => k.id === id)){ E.set({ dcHall: c.hall, dcRow: r.id, dcRack: id, dcCfd: false, dcCfdPic: null }); return; }
     }
   });
