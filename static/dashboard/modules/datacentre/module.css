@@ -1340,3 +1340,41 @@
 .dashboard-native-container .dcRcSug{ margin:0; font-size:12.5px; color:var(--t2) }
 @media (max-width:1024px){ .dashboard-native-container .dcRcBody{ grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) } .dashboard-native-container .dcRcSide{ grid-column:1 / -1 } }
 @media (max-width:600px){ .dashboard-native-container .dcRcBody{ grid-template-columns:minmax(0, 1fr) } }
+
+/* ---- Data health ---- */
+.dashboard-native-container .dcDhBn{ margin:0; box-shadow:none }
+.dashboard-native-container .dcDhBn[data-sev="medium"]{ background:color-mix(in srgb, #eab308 14%, var(--s1)); border-color:color-mix(in srgb, #eab308 40%, transparent) }
+.dashboard-native-container .dcDhBn[data-sev="ok"]{ box-shadow:inset 3px 0 0 var(--t3) }
+.dashboard-native-container .dcDhBn b{ font-weight:500 }
+.dashboard-native-container .dcDhPr{ position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.dashboard-native-container .dcDhTiles{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px }
+@media (max-width:1180px){ .dashboard-native-container .dcDhTiles{ grid-template-columns:repeat(3, minmax(0, 1fr)) } }
+@media (max-width:700px){ .dashboard-native-container .dcDhTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+.dashboard-native-container .dcDhTile .dcH span{ white-space:normal; font-size:13px; font-weight:600; letter-spacing:.02em }
+.dashboard-native-container .dcDhTile .dcGnV b{ font-size:34px; font-weight:600; line-height:1.15 }
+.dashboard-native-container .dcDhLinks{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 10px; margin:2px 0 0 }
+.dashboard-native-container .dcDhGo{ all:unset; box-sizing:border-box; cursor:pointer; font-size:12.5px; color:var(--accent, #0b72b9) }
+.dashboard-native-container .dcDhGo:hover{ text-decoration:underline }
+.dashboard-native-container .dcDhGo:focus-visible{ outline:2px solid var(--accent, #0b72b9); outline-offset:2px }
+.dashboard-native-container .dcDhGo span{ margin-inline-start:3px }
+.dashboard-native-container .dcDhCard .dcH .alcardt{ font-size:17px; font-weight:600 }
+.dashboard-native-container .dcDhTb{ inline-size:100%; table-layout:auto }
+.dashboard-native-container .dcDhTb th, .dashboard-native-container .dcDhTb td{ text-align:start; vertical-align:middle }
+.dashboard-native-container .dcDhTb thead th{ font-weight:400; color:var(--t2) }
+.dashboard-native-container .dcDhTb tbody th{ font-weight:400; white-space:normal }
+.dashboard-native-container .dcDhN{ font-variant-numeric:tabular-nums; white-space:nowrap }
+.dashboard-native-container .dcDhSt, .dashboard-native-container .dcDhBd{ display:inline-flex; align-items:center; block-size:20px; padding:0 8px; border:1px solid var(--bd2); border-radius:4px; background:var(--s1); font-size:12.5px; color:var(--t1); white-space:nowrap }
+.dashboard-native-container .dcDhSt[data-st="deg"], .dashboard-native-container .dcDhBd[data-b="amber"]{ background:color-mix(in srgb, #eab308 16%, var(--s1)); border-color:color-mix(in srgb, #eab308 45%, transparent) }
+.dashboard-native-container .dcDhSt[data-st="off"], .dashboard-native-container .dcDhBd[data-b="red"]{ background:color-mix(in srgb, #f97316 16%, var(--s1)); border-color:color-mix(in srgb, #f97316 45%, transparent) }
+.dashboard-native-container .dcDhLog{ display:inline-flex; gap:1px; vertical-align:middle }
+.dashboard-native-container .dcDhLog i{ inline-size:6px; block-size:14px; border-radius:1px; background:color-mix(in srgb, var(--t3) 55%, var(--s1)) }
+.dashboard-native-container .dcDhLog i[data-b="green"]{ background:#1e7d57 }
+.dashboard-native-container .dcDhLog i[data-b="amber"]{ background:#a8741a }
+.dashboard-native-container .dcDhLog i[data-b="red"]{ background:#d4561a }
+.dashboard-native-container .dcDhScale td{ border-block-end:0; padding-block-start:2px }
+.dashboard-native-container .dcDhScale span{ display:flex; justify-content:space-between; inline-size:calc(24 * 7px); font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcDhScale b{ font-weight:400 }
+.dashboard-native-container .dcDhChg{ list-style:none; margin:0; padding:0 }
+.dashboard-native-container .dcDhChg li{ display:grid; grid-template-columns:54px 64px minmax(0, 1fr); gap:10px; align-items:baseline; padding:8px 4px; border-block-end:1px solid var(--bd1); font-size:13px }
+.dashboard-native-container .dcDhChg li:last-child{ border-block-end:0 }
+.dashboard-native-container .dcDhSrc{ font-weight:500; color:var(--t2) }

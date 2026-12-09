@@ -455,13 +455,34 @@ window.EKO_DC_DEMO = (function(){
       { id: 'DC-1042', agoD: 2, at: '14:30', rack: 'RK-DC-H1-C10', op: 'remove', u: 17, h: 2, kind: 'server', kw: 0.8, role: 'itAdmin' },
       { id: 'DC-1043', agoD: 1, at: '11:05', rack: 'RK-DC-H1-D12', op: 'move', u: 9, h: 2, to: 37, kind: 'server', kw: 0.7, role: 'itAdmin' }],
     rule: { rack: 'RK-DC-H2-B07', riseKw: 1.1, thresholdKw: 1.0, windowD: 7 } };
+  /* Data health: the sources, how often each reports and what each holds, the change feed since the shift began, and the systems a
+     site lists as slots. The points of the rack sensors are six a rack, counted from the racks; BMS and power points are counts
+     of the points mapped from those systems. A change is placed as minutes after the shift start (06:00, 14:00 or 22:00). */
+  const health = {
+    shifts: ['06:00', '14:00', '22:00'], perRack: 6, dcimEveryMin: 15, cafmRecords: 8, flat: 0, outOfRange: 0, never: 0, offline: 0,
+    sources: [
+      { id: 'rack', en: 'Rack sensors (demo engine; DCIM in production)', ar: 'مستشعرات الخزائن (المحرك التجريبي؛ DCIM في التشغيل الفعلي)', kind: 'points', lastMin: 1, everyMin: 1 },
+      { id: 'bms', en: 'BMS (demo feed)', ar: 'نظام إدارة المبنى (تغذية تجريبية)', kind: 'points', points: 128, lastMin: 2, everyMin: 5 },
+      { id: 'epms', en: 'Power monitoring (demo feed)', ar: 'مراقبة الطاقة (تغذية تجريبية)', kind: 'points', points: 135, lastMin: 1, everyMin: 1 },
+      { id: 'cafm', en: 'CAFM (demo feed)', ar: 'نظام إدارة الصيانة (تغذية تجريبية)', kind: 'records', lastMin: 6, everyMin: 15 } ],
+    changes: [
+      { after: 15, src: 'DCIM', en: 'RK-DC-H2-C29 added to Row C, Data Hall 2 West', ar: 'أضيفت RK-DC-H2-C29 إلى الصف C، قاعة البيانات 2 الغربية' },
+      { after: 42, src: 'DCIM', en: 'RK-DC-H1-E24 moved from Row D to Row E, Data Hall 1 East', ar: 'نقلت RK-DC-H1-E24 من الصف D إلى الصف E، قاعة البيانات 1 الشرقية' },
+      { after: 70, src: 'BMS', en: 'Point SA-H2E renamed in the BMS, the old name retired', ar: 'أعيدت تسمية النقطة SA-H2E في BMS وأوقف الاسم القديم' },
+      { after: 95, src: 'CAFM', en: 'Asset ACU-DC-GF-01 filter record updated', ar: 'حدث سجل فلتر الأصل ACU-DC-GF-01' },
+      { after: 140, src: 'DCIM', en: 'Strip record added for RK-DC-H1-B10', ar: 'أضيف سجل القضيب لـ RK-DC-H1-B10' } ],
+    slots: [
+      { en: 'Building management system', ar: 'نظام إدارة المبنى', servesEn: ['chillers', 'roof fans', 'supply air'], servesAr: ['المبردات', 'مراوح السطح', 'هواء الإمداد'] },
+      { en: 'Power monitoring system', ar: 'نظام مراقبة الطاقة', servesEn: ['UPS', 'PDU', 'transfer switches', 'utility incomer'], servesAr: ['UPS', 'PDU', 'مفاتيح التحويل', 'مدخل الشبكة العامة'] },
+      { en: 'Cooling optimisation results', ar: 'نتائج تحسين التبريد', servesEn: ['cooling optimisation, planned integration'], servesAr: ['تحسين التبريد، تكامل مخطط'] },
+      { en: 'DCIM (rack power and environment)', ar: 'DCIM (طاقة الخزائن والبيئة)', servesEn: ['rack inlet and outlet', 'rack power'], servesAr: ['دخول الخزائن وخروجها', 'طاقة الخزائن'] } ] };
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd, kpi, dcim,
+    thermal, cfd, kpi, dcim, health,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */

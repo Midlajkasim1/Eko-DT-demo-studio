@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -161,8 +161,9 @@ function overview(mode, lang = 'en', document) {
   const effAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-eff'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const effRules = nowMs => window.EKO_DC_EF.rules({ ...E, nowMs: () => nowMs })
   const rcAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-rc'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  const dhAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-health'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1793,4 +1794,82 @@ test('Rack changes: Arabic has every word, no raw keys, no NaN', () => {
     assert.doesNotMatch(t, /dc\.rc\.|NaN|undefined/)
     assert.match(t, /[؀-ۿ]/)
   }
+})
+
+test('Data health: status line, five tiles and the five tabs', () => {
+  const { dhAt, window } = overview('demo')
+  const txt = h => h.replace(/<[^>]+>/g, ' ').replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ')
+  const first = dhAt({})
+  const f = txt(first)
+  assert.match(f, /Medium 99\.96% of points online; 1 source needs attention/)
+  assert.match(f, /POINTS ONLINE 99\.96% 2,422 of 2,423 points/)
+  assert.match(f, /STALE 1 no data within 3 times the interval RK-DC-H2-B12 ›/)
+  assert.match(f, /OFFLINE 0/)
+  assert.match(f, /FLATLINED · OUT OF RANGE 0 · 0/)
+  assert.match(f, /NEVER ONLINE 0/)
+  assert.match(f, /Rack sensors \(demo engine; DCIM in production\) RK-DC-H2-B12 › Degraded 1 min of 1 99\.95%/)
+  assert.match(f, /BMS \(demo feed\) Demo feed 2 min of 5 100%/)
+  assert.match(f, /CAFM \(demo feed\) Demo feed 6 min of 15 no points \(work orders\)/)
+  assert.doesNotMatch(f, /Forecast|J2/, 'no forecast row and no internal team code on this site')
+  assert.equal((first.match(/class="pftab"/g) || []).length, 5)
+  assert.match(first, /data-hall="H2W" data-row="B"/, 'the stale link opens the rack on Thermal')
+  assert.equal((first.match(/class="dcDhLog"><i/g) || []).length, 4)
+  assert.match(first.split('data-src="rack"')[1].split('</tr>')[0], /<i data-b="amber"><\/i><\/span>/, 'the degraded source marks its latest hour')
+  const src = txt(dhAt({ dcDhTab: 'src' }))
+  assert.match(src, /BMS Points \d\d:\d\d 128 5 min EPMS Points \d\d:\d\d 135 1 min Rack sensors Points \d\d:\d\d 2,160 1 min DCIM Records \d\d:\d\d 360 15 min CAFM Records \d\d:\d\d 8 15 min/)
+  assert.match(txt(dhAt({ dcDhTab: 'slots' })), /Building management system chillers, roof fans, supply air Not connected in this demo/)
+  assert.doesNotMatch(txt(dhAt({ dcDhTab: 'slots' })), /Siemens|Schneider|Honeywell|Johnson/)
+  const hall = txt(dhAt({ dcDhTab: 'hall' }))
+  assert.match(hall, /Data Hall 1 West FIN-01 540 \/ 540 Data Hall 1 East FIN-01 540 \/ 540 Data Hall 2 West FIN-01 540 \/ 539 Data Hall 2 East FIN-01 540 \/ 540/)
+  popStub(window)
+  const hp = pops(dhAt({ dcDhTab: 'hall' })).join(' ')
+  assert.match(hp, /confirmed with the FIN platform team at design/)
+  assert.doesNotMatch(hp, /J2/)
+  assert.match(hp, /Source: Rack sensors \(demo engine; DCIM in production\), through FIN-01\. Read: \d\d:\d\d:\d\d, every 60 s\./)
+  const ip = pops(dhAt({}))
+  assert.match(ip[ip.length - 1], /Bands: green 75% and over, amber 50 to 74%, red under 50%.*Source: site configuration, not a reading.*Demo data\./)
+  assert.ok(ip.every(p => /Demo data\.$/.test(p)), 'every popover ends with the demo line')
+  assert.ok(window.EKO_PLUGIN_ACTS.dcDhTab && window.EKO_PLUGIN_ACTS.dcDhRack)
+})
+
+test('Data health: changes since the shift start, newest first', () => {
+  const { dhAt } = overview('demo')
+  const d = new Date(); d.setHours(13, 23, 0, 0)
+  const html = dhAt({ dcDhTab: 'chg' }, () => d.getTime()), t = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  assert.match(t, /Changes since 06:00/)
+  const rows = [...html.matchAll(/<time class="dcDhN">([^<]+)<\/time><span class="dcDhSrc">([^<]+)<\/span><span>([^<]+)<\/span>/g)].map(m => m.slice(1))
+  const times = rows.map(r => r[0]), sorted = times.slice().sort().reverse()
+  assert.deepEqual(times, sorted)
+  const own = rows.filter(r => r[1] !== 'CAFM' || !/opened/.test(r[2]))
+  assert.deepEqual(own.map(r => r.join(' ')), ['08:20 DCIM Strip record added for RK-DC-H1-B10', '07:35 CAFM Asset ACU-DC-GF-01 filter record updated', '07:10 BMS Point SA-H2E renamed in the BMS, the old name retired',
+    '06:42 DCIM RK-DC-H1-E24 moved from Row D to Row E, Data Hall 1 East', '06:15 DCIM RK-DC-H2-C29 added to Row C, Data Hall 2 West'])
+  const e = new Date(); e.setHours(6, 5, 0, 0)
+  assert.match(dhAt({ dcDhTab: 'chg' }, () => e.getTime()).replace(/<[^>]+>/g, ' '), /No changes since 06:00/)
+})
+
+test('Data health: the counts follow the stale sensors, and 100 is never shown while one is missing', () => {
+  const { dhAt, data } = overview('demo')
+  const racks = data.dataCentre.thermal.halls.flatMap(h => h.rows.flatMap(r => r.racks))
+  const txt = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  racks.forEach(r => { delete r.stale })
+  const ok = dhAt({})
+  assert.match(txt(ok), /100% of points online; every source reporting/)
+  assert.doesNotMatch(txt(ok), /Medium/)
+  assert.doesNotMatch(ok, /class="dcAction dcDhBn"/)
+  racks[0].stale = true; racks[1].stale = true
+  const two = txt(dhAt({}))
+  assert.match(two, /99\.92% of points online; 1 source needs attention/)
+  assert.match(two, /POINTS ONLINE 99\.92% 2,421 of 2,423 points/)
+  assert.match(two, /STALE 2/)
+  assert.match(dhAt({ dcDhTab: 'hall' }).replace(/<[^>]+>/g, ' '), /540 \/ 538/)
+})
+
+test('Data health: Arabic has every word, no raw keys, no NaN', () => {
+  const { dhAt } = overview('demo', 'ar')
+  for (const tab of ['int', 'src', 'chg', 'slots', 'hall']) {
+    const h = dhAt({ dcDhTab: tab }), t = h.replace(/<[^>]+>/g, ' ')
+    assert.doesNotMatch(t, /dc\.dh\.|NaN|undefined/)
+    assert.match(t, /[\u0600-\u06FF]/)
+  }
+  assert.match(dhAt({}).replace(/<[^>]+>/g, ' '), /متوسطة/)
 })

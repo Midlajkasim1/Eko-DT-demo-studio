@@ -15,6 +15,7 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/kpi.js',
     '/static/dashboard/modules/datacentre/efficiency.js',
     '/static/dashboard/modules/datacentre/rackchg.js',
+    '/static/dashboard/modules/datacentre/datahealth.js',
     '/static/dashboard/modules/datacentre/cfd.js',
     '/static/dashboard/modules/datacentre/rack-open.js'],
   demoData: true,
@@ -30,5 +31,6 @@ export const datacentreModule = {
     { id: 'eff', label: 'Efficiency' },
     { id: 'kpi', label: 'KPIs' },
     { id: 'rc', label: 'Rack changes (DCIM)' },
+    { id: 'health', label: 'Data health' },
   ],
 } as const satisfies PluginModule
