@@ -308,6 +308,49 @@
     ["alTip", "Rule {id}", "القاعدة {id}"]
 ,
     ["noteCf", "Acknowledge \"{t}\" in EKO? Nothing is sent to the CDU or the BMS.", "تسجيل «{t}» في EKO؟ لا يُرسل شيء إلى وحدة CDU أو BMS."]
+,
+    ["b_dep", "Depends on", "يعتمد على"],
+    ["b_feeds", "Feeds", "يغذي"],
+    ["b_nothing", "Nothing in this illustration", "لا شيء في هذا التوضيح"],
+    ["b_close", "Close the card", "إغلاق البطاقة"],
+    ["b_cHx", "Heat exchanger", "المبادل الحراري"],
+    ["b_cHxV", "Plate", "لوحي"],
+    ["b_cPumps", "Pumps running", "المضخات العاملة"],
+    ["b_cSpeed", "Pump speed", "سرعة المضخة"],
+    ["b_cValve", "Valve", "الصمام"],
+    ["b_cFilt", "Filter ΔP", "ΔP المرشح"],
+    ["b_cLeak", "Leak", "التسرب"],
+    ["b_cLevel", "Reservoir level", "مستوى الخزان"],
+    ["b_cReady", "Ready", "جاهزة"],
+    ["b_yes", "Yes", "نعم"],
+    ["b_no", "No", "لا"],
+    ["b_cSup", "Secondary supply / return", "إمداد / عودة الحلقة الثانوية"],
+    ["b_cDp", "Differential pressure setpoint", "نقطة ضبط فرق الضغط"],
+    ["b_cFlow", "Flow", "التدفق"],
+    ["b_cHeat", "Heat to liquid", "الحرارة إلى السائل"],
+    ["b_cUnits", "Units", "الوحدات"],
+    ["b_cFans", "Fans", "المراوح"],
+    ["b_cAssist", "Adiabatic assist", "المساعد الأديباتي"],
+    ["b_cWater", "Water this hour", "المياه هذه الساعة"],
+    ["b_cFSup", "Supply / return", "الإمداد / العودة"],
+    ["b_cClass", "Class", "الفئة"],
+    ["b_cClassV", "{c}, supply limit {v} °C", "{c}، حد الإمداد {v} °م"],
+    ["b_cTotal", "Total flow", "إجمالي التدفق"],
+    ["b_cPer", "Sensed per rack", "القياس لكل خزانة"],
+    ["b_cPerV", "Flow, supply and return, {n} racks", "التدفق والإمداد والعودة، {n} خزائن"],
+    ["b_cLoad", "IT load", "حمل تقنية المعلومات"],
+    ["b_cRackSup", "Supply / return", "الإمداد / العودة"],
+    ["b_racksR", "{a} to {b} ({n} racks)", "{a} إلى {b} ({n} خزائن)"],
+    ["b_rDuty", "Duty", "عاملة"],
+    ["b_rStby", "Standby", "احتياطية"],
+    ["b_basis", "Assumed: {b}", "مفترض: {b}"],
+    ["b_bs_cduD", "Coolant distribution unit, duty; rating and pump power assumed. Points a CDU controller commonly reports: plate heat exchanger, two pumps (one running), pump speed, valve, filter differential pressure, leak and reservoir level; values assumed", "وحدة توزيع سائل التبريد، عاملة؛ السعة وقدرة المضخة مفترضتان. النقاط التي تبلغ عنها وحدة تحكم CDU عادة: المبادل الحراري اللوحي، ومضختان (إحداهما تعمل)، وسرعة المضخة، والصمام، وفرق ضغط المرشح، والتسرب، ومستوى الخزان؛ القيم مفترضة"],
+    ["b_bs_cduS", "Coolant distribution unit, standby; it takes the load if the duty unit stops. The standby unit reports ready with its pumps stopped; values assumed", "وحدة توزيع سائل التبريد، احتياطية؛ تتولى الحمل إذا توقفت الوحدة العاملة. تبلغ الوحدة الاحتياطية أنها جاهزة ومضختاها متوقفتان؛ القيم مفترضة"],
+    ["b_bs_rack", "The same architecture is described as scaling from 100 kW to over 1 MW a rack; 120 kW a rack assumed", "تُوصف البنية نفسها بأنها تتسع من 100 ك.و إلى أكثر من 1 م.و للخزانة؛ المفترض 120 ك.و للخزانة"],
+    ["b_bs_dry", "Dry coolers with adiabatic assist; the assist runs in the hot hours, and when it is off the pod uses no water (assumed). Water meter on the assist supply: {l} L/h this hour", "مبردات جافة مع مساعد أديباتي؛ يعمل المساعد في الساعات الحارة، وحين يكون متوقفا لا تستهلك الوحدة مياه (مفترض). عداد المياه على إمداد المساعد: {l} ل/س هذه الساعة"],
+    ["b_bs_fwl", "Warm facility water so the dry coolers can reject the liquid heat with the adiabatic assist at a Gulf design point, with no chiller (assumed)", "مياه منشأة دافئة لتتمكن المبردات الجافة من طرد حرارة السائل بمساعدة المساعد الأديباتي عند نقطة تصميم خليجية، دون مبرد (مفترض)"],
+    ["b_bs_man", "A row manifold with flow and temperature sensing per rack (assumed)", "مشعب صف مع استشعار التدفق والحرارة لكل خزانة (مفترض)"],
+    ["u_lph", "L/h", "ل/س"]
   ];
   WORDS.forEach(([k, en, ar]) => { I.en['dc.cdu.' + k] = en; I.ar['dc.cdu.' + k] = ar; });
 
@@ -480,50 +523,105 @@
 
   /* ---------- zone C: the loop drawn as boxes and pipes (1000 x 430, boxes in per cent, pipes in the same units) ---------- */
   const VW = 1000, VH = 430;
+  /* the parts and how they connect: dry coolers, facility water, each CDU, the manifold, each rack; the standby CDU's links are marked */
+  function links(E){
+    const X = cduOf(E), out = [{ from: X.dry.id, to: X.facility.id }];
+    X.cdus.forEach(c => { out.push({ from: X.facility.id, to: c.id }); out.push({ from: c.id, to: X.manifold, standby: c.role !== 'duty' }); });
+    X.racks.forEach(r => out.push({ from: X.manifold, to: r.id }));
+    return out;
+  }
+  const selOf = E => { const X = cduOf(E), id = E.state.dcCduSel; return id && partIds(X).includes(id) ? id : null; };
+  const partIds = X => [X.dry.id, X.facility.id, X.manifold].concat(X.cdus.map(c => c.id), X.racks.map(r => r.id));
+  /* a part of the drawing is a button: pressing it selects it, lights its links and opens its card in the right column */
   function box(E, o){
-    const pc = (a, b) => (a / b * 100).toFixed(2) + '%';
+    const pc = (a, b) => (a / b * 100).toFixed(2) + '%', sel = selOf(E) === o.id;
     const lines = (o.lines || []).filter(Boolean).map(l => `<span class="dcCduBv">${esc(l)}</span>`).join('');
-    return `<div class="dcCduBox${o.cls ? ' ' + o.cls : ''}" data-box="${esc(o.id)}" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" style="left:${pc(o.x, VW)};top:${pc(o.y, VH)};width:${pc(o.w, VW)};height:${pc(o.h, VH)}">`
-      + `<span class="dcCduBi">${esc(o.title)}</span>${lines}${o.state ? `<span class="dcCduBs${o.sb ? ' dcCduSb' : ''}"><i></i>${esc(o.state)}</span>` : ''}</div>`;
+    return `<button type="button" class="dcCduBox${o.cls ? ' ' + o.cls : ''}${sel ? ' dcCduOn' : ''}${o.dim ? ' dcCduDim' : ''}" data-box="${esc(o.id)}" data-act="dcCduSel" data-v="${esc(o.id)}" aria-pressed="${sel}" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" style="left:${pc(o.x, VW)};top:${pc(o.y, VH)};width:${pc(o.w, VW)};height:${pc(o.h, VH)}">`
+      + `<span class="dcCduBi">${esc(o.title)}</span>${lines}${o.state ? `<span class="dcCduBs${o.sb ? ' dcCduSb' : ''}"><i></i>${esc(o.state)}</span>` : ''}</button>`;
   }
   function drawing(E, v, c){
-    const X = cduOf(E), boxes = [], pipe = [], lab = [];
+    const X = cduOf(E), boxes = [], pipe = [], lab = [], sel = selOf(E), L = links(E);
+    const lit = sel ? new Set([sel].concat(L.filter(l => l.to === sel).map(l => l.from), L.filter(l => l.from === sel).map(l => l.to))) : null;
+    const dim = id => !!lit && !lit.has(id);
     const dry = { x: 10, y: 20, w: 180, h: 90 }, fwl = { x: 10, y: 195, w: 180, h: 90 }, man = { x: 570, y: 40, w: 130, h: 350 };
     const rk = i => ({ x: 770, y: 40 + i * 44.4, w: 220, h: 40 });
-    boxes.push(box(E, { id: X.dry.id, title: w(E, 'p_dry'), lines: [X.dry.id + ' · ' + w(E, 'p_dryV', { n: X.dry.units, a: w(E, X.dry.assist ? 'on' : 'off') })], cls: 'dcCduDry', x: dry.x, y: dry.y, w: dry.w, h: dry.h }));
-    boxes.push(box(E, { id: X.facility.id, title: w(E, 'p_fwl'), lines: [w(E, 'p_fwlV', { s: X.facility.supplyC, c: X.facility.cls })], cls: 'dcCduFwl', x: fwl.x, y: fwl.y, w: fwl.w, h: fwl.h }));
+    boxes.push(box(E, { id: X.dry.id, title: w(E, 'p_dry'), lines: [X.dry.id + ' · ' + w(E, 'p_dryV', { n: X.dry.units, a: w(E, X.dry.assist ? 'on' : 'off') })], cls: 'dcCduDry', dim: dim(X.dry.id), x: dry.x, y: dry.y, w: dry.w, h: dry.h }));
+    boxes.push(box(E, { id: X.facility.id, title: w(E, 'p_fwl'), lines: [w(E, 'p_fwlV', { s: X.facility.supplyC, c: X.facility.cls })], cls: 'dcCduFwl', dim: dim(X.facility.id), x: fwl.x, y: fwl.y, w: fwl.w, h: fwl.h }));
     const cb = [{ x: 290, y: 30, w: 230, h: 165 }, { x: 290, y: 235, w: 230, h: 165 }];
     X.cdus.forEach((cd, i) => {
       const duty = cd.role === 'duty', pumps = v.pumps.filter(p => p.cdu === cd.id), run = pumps.filter(p => p.run).length, sp = Math.max(0, ...pumps.map(p => p.speedPct));
       const leak = cd.leak === 'none' ? w(E, 'p_noneV') : cd.leak;
-      boxes.push(box(E, { id: cd.id, title: cd.id, cls: 'dcCduCdu', sb: !duty, state: duty ? w(E, 'p_duty') : w(E, cd.ready ? 'p_standbyR' : 'p_standbyN'),
+      boxes.push(box(E, { id: cd.id, title: cd.id, cls: 'dcCduCdu', sb: !duty, dim: dim(cd.id), state: duty ? w(E, 'p_duty') : w(E, cd.ready ? 'p_standbyR' : 'p_standbyN'),
         lines: [duty ? w(E, 'p_hxL') : null, duty ? w(E, 'p_pumpsV', { r: run, n: pumps.length, s: sp }) : null, duty ? w(E, 'p_filtV', { v: num(cd.filterDpBar, 2) }) : null, w(E, 'p_leakV', { v: leak })], x: cb[i].x, y: cb[i].y, w: cb[i].w, h: cb[i].h }));
     });
-    boxes.push(box(E, { id: X.manifold, title: w(E, 'p_man'), cls: 'dcCduMan', lines: [X.manifold, w(E, 'p_manV'), w(E, 'p_manF', { f: num(v.P07) })], x: man.x, y: man.y, w: man.w, h: man.h }));
-    X.racks.forEach((r, i) => boxes.push(box(E, { id: r.id, title: r.id, cls: 'dcCduRk', lines: [w(E, 'p_rackV', { k: num(r.kw), f: num(r.flowLpm) })], ...rk(i) })));
-    const pp = (cls, d, tri) => pipe.push(`<g class="dcCduPipe ${cls}"><path d="${d}" vector-effect="non-scaling-stroke"/>${tri || ''}</g>`);
+    boxes.push(box(E, { id: X.manifold, title: w(E, 'p_man'), cls: 'dcCduMan', dim: dim(X.manifold), lines: [X.manifold, w(E, 'p_manV'), w(E, 'p_manF', { f: num(v.P07) })], x: man.x, y: man.y, w: man.w, h: man.h }));
+    X.racks.forEach((r, i) => boxes.push(box(E, { id: r.id, title: r.id, cls: 'dcCduRk', dim: dim(r.id), lines: [w(E, 'p_rackV', { k: num(r.kw), f: num(r.flowLpm) })], ...rk(i) })));
+    /* a pipe belongs to the two parts it joins; with a part selected, the pipes that do not touch it drop back */
+    const pp = (ends, cls, d, tri) => pipe.push(`<g class="dcCduPipe ${cls}${sel && !ends.includes(sel) ? ' dcCduDim' : ''}" data-ends="${ends.join(' ')}"><path d="${d}" vector-effect="non-scaling-stroke"/>${tri || ''}</g>`);
     const tri = (x, y, dir, s) => { s = s || 5; const P2 = dir === 'r' ? [[x + s, y], [x - s, y - s], [x - s, y + s]] : dir === 'l' ? [[x - s, y], [x + s, y - s], [x + s, y + s]] : dir === 'd' ? [[x, y + s], [x - s, y - s], [x + s, y - s]] : [[x, y - s], [x - s, y + s], [x + s, y + s]];
       return `<polygon points="${P2.map(p => p.join(',')).join(' ')}"/>`; };
-    const txt = (x, y, t, a) => lab.push(`<text class="dcCduPl" x="${x}" y="${y}" text-anchor="${a}">${esc(t)}</text>`);
+    const txt = (x, y, t, a, dimmed) => lab.push(`<text class="dcCduPl${dimmed ? ' dcCduDim' : ''}" x="${x}" y="${y}" text-anchor="${a}">${esc(t)}</text>`);
     /* the facility loop: the dry coolers down to the loop (supply), back up (return) */
-    pp('dcCduSup', `M${dry.x + 95 - 5} ${dry.y + dry.h}V${fwl.y}`, tri(dry.x + 90, (dry.y + dry.h + fwl.y) / 2, 'd'));
-    pp('dcCduRet', `M${dry.x + 95 + 5} ${fwl.y}V${dry.y + dry.h}`, tri(dry.x + 100, (dry.y + dry.h + fwl.y) / 2, 'u'));
-    txt(dry.x + 82, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.supplyC) + ' ' + u(E, 'c'), 'end'); txt(dry.x + 108, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.returnC) + ' ' + u(E, 'c'), 'start');
+    const dEnds = [X.dry.id, X.facility.id];
+    pp(dEnds, 'dcCduSup', `M${dry.x + 95 - 5} ${dry.y + dry.h}V${fwl.y}`, tri(dry.x + 90, (dry.y + dry.h + fwl.y) / 2, 'd'));
+    pp(dEnds, 'dcCduRet', `M${dry.x + 95 + 5} ${fwl.y}V${dry.y + dry.h}`, tri(dry.x + 100, (dry.y + dry.h + fwl.y) / 2, 'u'));
+    txt(dry.x + 82, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.supplyC) + ' ' + u(E, 'c'), 'end', !!sel && !dEnds.includes(sel)); txt(dry.x + 108, (dry.y + dry.h + fwl.y) / 2 + 4, num(X.facility.returnC) + ' ' + u(E, 'c'), 'start', !!sel && !dEnds.includes(sel));
     const fcy = fwl.y + fwl.h / 2;
     X.cdus.forEach((cd, i) => {
       const duty = cd.role === 'duty', cy = cb[i].y + cb[i].h / 2, st = duty ? '' : ' dcCduStby', xm = (fwl.x + fwl.w + cb[i].x) / 2 + (duty ? -6 : 6);
-      pp('dcCduSup' + st, `M${fwl.x + fwl.w} ${fcy - 5}H${xm - 5}V${cy - 5}H${cb[i].x}`, duty ? tri(cb[i].x - 12, cy - 5, 'r') : '');
-      pp('dcCduRet' + st, `M${cb[i].x} ${cy + 5}H${xm + 5}V${fcy + 5}H${fwl.x + fwl.w}`, duty ? tri(fwl.x + fwl.w + 12, fcy + 5, 'l') : '');
+      const e1 = [X.facility.id, cd.id], e2 = [cd.id, X.manifold];
+      pp(e1, 'dcCduSup' + st, `M${fwl.x + fwl.w} ${fcy - 5}H${xm - 5}V${cy - 5}H${cb[i].x}`, duty ? tri(cb[i].x - 12, cy - 5, 'r') : '');
+      pp(e1, 'dcCduRet' + st, `M${cb[i].x} ${cy + 5}H${xm + 5}V${fcy + 5}H${fwl.x + fwl.w}`, duty ? tri(fwl.x + fwl.w + 12, fcy + 5, 'l') : '');
       const xa = cb[i].x + cb[i].w, xb = man.x, xc = (xa + xb) / 2;
-      pp('dcCduSup' + st, `M${xa} ${cy - 7}H${xb}`, duty ? tri(xc, cy - 7, 'r') : '');
-      pp('dcCduRet' + st, `M${xb} ${cy + 7}H${xa}`, duty ? tri(xc, cy + 7, 'l') : '');
-      if(duty){ txt(xc, cy - 14, num(v.P01, 1) + ' ' + u(E, 'c'), 'middle'); txt(xc, cy + 25, num(v.P03, 1) + ' ' + u(E, 'c'), 'middle'); }
+      pp(e2, 'dcCduSup' + st, `M${xa} ${cy - 7}H${xb}`, duty ? tri(xc, cy - 7, 'r') : '');
+      pp(e2, 'dcCduRet' + st, `M${xb} ${cy + 7}H${xa}`, duty ? tri(xc, cy + 7, 'l') : '');
+      if(duty){ const d2 = !!sel && !e2.includes(sel); txt(xc, cy - 14, num(v.P01, 1) + ' ' + u(E, 'c'), 'middle', d2); txt(xc, cy + 25, num(v.P03, 1) + ' ' + u(E, 'c'), 'middle', d2); }
     });
-    X.racks.forEach((r, i) => { const b = rk(i), cy = b.y + b.h / 2;
-      pp('dcCduSup dcCduStub', `M${man.x + man.w} ${cy - 4}H${b.x}`, tri(b.x - 7, cy - 4, 'r', 3.5)); pp('dcCduRet dcCduStub', `M${b.x} ${cy + 4}H${man.x + man.w}`); });
-    return `<div class="dcCduScroll"><div class="dcCduCv" dir="ltr"><svg class="dcCduLn" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">${pipe.join('')}</svg>`
+    X.racks.forEach((r, i) => { const b = rk(i), cy = b.y + b.h / 2, e = [X.manifold, r.id];
+      pp(e, 'dcCduSup dcCduStub', `M${man.x + man.w} ${cy - 4}H${b.x}`, tri(b.x - 7, cy - 4, 'r', 3.5)); pp(e, 'dcCduRet dcCduStub', `M${b.x} ${cy + 4}H${man.x + man.w}`); });
+    return `<div class="dcCduScroll"><div class="dcCduCv${sel ? ' dcCduSelOn' : ''}" dir="ltr"><svg class="dcCduLn" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">${pipe.join('')}</svg>`
       + `<svg class="dcCduLb" viewBox="0 0 ${VW} ${VH}" aria-hidden="true">${lab.join('')}</svg>${boxes.join('')}</div></div>`;
   }
+
+  /* the card of the pressed part: its own points, what it depends on, what it feeds, and the basis of the figures */
+  function partCard(E, v, c){
+    const id = selOf(E); if(!id) return '';
+    const X = cduOf(E), L = links(E), kw = n => num(n) + ' ' + u(E, 'kw'), dc = n => num(n, 1) + ' ' + u(E, 'c');
+    const cd = X.cdus.find(q => q.id === id), rk = X.racks.find(q => q.id === id);
+    let title = id, name = '', rows = [], basis = '';
+    if(cd){
+      const pumps = v.pumps.filter(p => p.cdu === cd.id), duty = cd.role === 'duty';
+      name = w(E, duty ? 'b_rDuty' : 'b_rStby'); basis = w(E, duty ? 'b_bs_cduD' : 'b_bs_cduS');
+      rows = [[w(E, 'b_cHx'), w(E, 'b_cHxV')], [w(E, 'b_cPumps'), pumps.filter(p => p.run).length + ' / ' + pumps.length], [w(E, 'b_cSpeed'), Math.max(0, ...pumps.map(p => p.speedPct)) + ' %'], [w(E, 'b_cValve'), cd.valvePct + ' %'],
+        [w(E, 'b_cFilt'), num(cd.filterDpBar, 2) + ' ' + u(E, 'bar')], [w(E, 'b_cLeak'), cd.leak === 'none' ? w(E, 'p_noneV') : cd.leak], [w(E, 'b_cLevel'), cd.levelPct + ' %'], [w(E, 'b_cReady'), w(E, cd.ready ? 'b_yes' : 'b_no')]];
+      if(duty) rows = rows.concat([[w(E, 'b_cSup'), dc(v.P01) + ' / ' + dc(v.P03)], [w(E, 'b_cDp'), num(v.ctl.pumpSp, 1) + ' ' + u(E, 'bar')], [w(E, 'b_cFlow'), num(v.P07) + ' ' + u(E, 'lpm')], [w(E, 'b_cHeat'), kw(c.C04)]]);
+    } else if(rk){
+      basis = w(E, 'b_bs_rack');
+      rows = [[w(E, 'b_cLoad'), kw(rk.kw)], [w(E, 'b_cHeat'), kw(rk.kw * c.C05 / 100)], [w(E, 'b_cFlow'), num(rk.flowLpm) + ' ' + u(E, 'lpm')], [w(E, 'b_cRackSup'), dc(v.P01) + ' / ' + dc(v.P03)]];
+    } else if(id === X.dry.id){
+      title = w(E, 'p_dry'); name = id; basis = w(E, 'b_bs_dry', { l: num(X.dry.meter.lph) });
+      rows = [[w(E, 'b_cUnits'), Array.from({ length: X.dry.units }, (_, i) => X.dry.id + '-0' + (i + 1)).join(', ')], [w(E, 'b_cFans'), kw(X.dry.fansKw)], [w(E, 'b_cAssist'), w(E, X.dry.assist ? 'on' : 'off')], [w(E, 'b_cWater'), X.dry.meter.id + ': ' + num(X.dry.meter.lph) + ' ' + u(E, 'lph')]];
+    } else if(id === X.facility.id){
+      title = w(E, 'p_fwl'); name = id; basis = w(E, 'b_bs_fwl');
+      rows = [[w(E, 'b_cFSup'), dc(X.facility.supplyC) + ' / ' + dc(X.facility.returnC)], [w(E, 'b_cClass'), w(E, 'b_cClassV', { c: X.facility.cls, v: X.facility.classLimitC })]];
+    } else {
+      title = w(E, 'p_man'); name = id; basis = w(E, 'b_bs_man');
+      rows = [[w(E, 'b_cTotal'), num(v.P07) + ' ' + u(E, 'lpm')], [w(E, 'b_cFSup'), dc(v.P01) + ' / ' + dc(v.P03)], [w(E, 'b_cPer'), w(E, 'b_cPerV', { n: X.racks.length })]];
+    }
+    const stby = new Set(L.filter(l => l.standby).map(l => l.from));
+    const names = (ids, standbyMark) => {
+      if(!ids.length) return `<span class="dcCduNone">${esc(w(E, 'b_nothing'))}</span>`;
+      const racks = ids.filter(i => /^RK-/.test(i)), rest = ids.filter(i => !/^RK-/.test(i));
+      const b = i => `<button type="button" class="btnG btnSm" data-act="dcCduSel" data-v="${esc(i)}">${esc(i + (standbyMark && stby.has(i) ? ' (' + w(E, 'b_rStby') + ')' : ''))}</button>`;
+      return rest.map(b).join('') + (racks.length > 2 ? `<span class="dcCduNone">${esc(w(E, 'b_racksR', { a: iso(E, racks[0]), b: iso(E, racks[racks.length - 1]), n: racks.length }))}</span>` : racks.map(b).join(''));
+    };
+    const up = [...new Set(L.filter(l => l.to === id).map(l => l.from))], down = [...new Set(L.filter(l => l.from === id).map(l => l.to))];
+    return `<div class="alcard dcCard dcCduPart" data-part="${esc(id)}"><div class="dcH"><span class="alcardt">${esc(title)}</span><span class="dcMeta dcCduPn">${esc(name)}</span><span class="dcCduSp"></span><button type="button" class="iconbtn icon26 dcCduX" data-act="dcCduSel" data-v="" aria-label="${esc(w(E, 'b_close'))}" title="${esc(w(E, 'b_close'))}">×</button></div>`
+      + `<dl class="dcCduKv">${rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(/^[\d(A-Z]/.test(String(x)) ? iso(E, x) : x)}</dd></div>`).join('')}</dl>`
+      + `<div class="dcCduRel"><span class="dcMeta">${esc(w(E, 'b_dep'))}</span><div>${names(up, false)}</div></div><div class="dcCduRel"><span class="dcMeta">${esc(w(E, 'b_feeds'))}</span><div>${names(down, true)}</div></div>`
+      + `${basis ? `<p class="dcMeta">${esc(w(E, 'b_basis', { b: basis }))}</p>` : ''}</div>`;
+  }
+
   const NEED = [['supRet', 'S17 S18'], ['flow', 'S17 S18'], ['dp', 'S17 S18'], ['pumps', 'S16 S17'], ['filter', 'S17'], ['level', 'S17'], ['leak', 'S16 S17'], ['valve', 'S17 S18'], ['fac', 'S17'], ['ph', 'S16'], ['glycol', 'S10'], ['dew', 'S17'], ['ctl', 'S16 S17']];
   function loopInfo(E){
     return info(E, [w(E, 'srcInfo'), w(E, 'needT') + ': ' + w(E, 'needSum', { a: NEED.length, n: NEED.length })].concat(NEED.map(x => w(E, 'need.' + x[0]) + ': ' + w(E, 'shown'))), 'dc-cdu-src');
@@ -679,15 +777,16 @@
     const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
     return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}</div>`
       + `${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
-      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || zoneD(E, v, c, A)}</aside></div></div>`;
+      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || partCard(E, v, c) || zoneD(E, v, c, A)}</aside></div></div>`;
   };
 
   /* Esc closes the rules card or a drawer (an edited drawer asks first); what is typed in a drawer is kept as it is typed */
   if(typeof document !== 'undefined'){
     document.addEventListener('keydown', ev => {
       const E = window.EKO;
-      if(ev.key !== 'Escape' || !E || !E.state || ev.defaultPrevented || !document.querySelector('.dcCdu') || document.querySelector('.ipop[aria-expanded="true"]') || !ovOf(E)) return;
+      if(ev.key !== 'Escape' || !E || !E.state || ev.defaultPrevented || !document.querySelector('.dcCdu') || document.querySelector('.ipop[aria-expanded="true"]') || !(ovOf(E) || E.state.dcCduSel)) return;
       ev.preventDefault();
+      if(!ovOf(E)){ const id = E.state.dcCduSel; E.set({ dcCduSel: null }); setTimeout(() => { const b = document.querySelector('.dcCduBox[data-box="' + id + '"]'); if(b) b.focus(); }, 40); return; }
       if(ovOf(E) !== 'rules' && FORM.dirty && !FORM.ask){ FORM.ask = true; E.set({}); return; }
       formReset(''); E.set({ dcCduOv: null });
       setTimeout(() => { const b = document.querySelector('.dcCduRulesB'); if(b) b.focus(); }, 60);
@@ -700,8 +799,12 @@
     dcCduMetric: el => { const E = window.EKO; E.set({ dcCduMetric: el.dataset.v });
       if(el.closest('.dcCduTile')) setTimeout(() => { const z = document.querySelector('.dcCduE'); if(z) z.scrollIntoView({ block: 'nearest' }); }, 40); },
     dcCduRange: el => window.EKO.set({ dcCduRange: el.dataset.v }),
+    /* pressing a part selects it (its links light, the rest drops back, its card opens); pressing it again in the drawing, or the card's close, lets go */
+    dcCduSel: el => { const E = window.EKO, v = el.dataset.v || null, was = E.state.dcCduSel, nx = v && v === was && el.closest && el.closest('.dcCduCv') ? null : v; formReset('');
+      E.set({ dcCduSel: nx, dcCduOv: null });
+      setTimeout(() => { const t = document.querySelector('.dcCduBox[data-box="' + (nx || was) + '"]'); if(t) t.focus(); }, 40); },
     dcCduTab: el => window.EKO.set({ dcCduTab: el.dataset.v }),
-    dcCduOv: el => { const E = window.EKO, v = el.dataset.v || null; if(!v || !v.startsWith('dr:')) formReset(''); E.set({ dcCduOv: v });
+    dcCduOv: el => { const E = window.EKO, v = el.dataset.v || null; if(!v || !v.startsWith('dr:')) formReset(''); E.set(v ? { dcCduOv: v, dcCduSel: null } : { dcCduOv: v });
       setTimeout(() => { const t = document.querySelector(v ? '.dcCduOv input, .dcCduOv .dcCduX' : '.dcCduRulesB'); if(t) t.focus(); }, 60); },
     /* acknowledging takes two presses: the record is in EKO and cannot be taken back; nothing goes to the CDU or the BMS */
     dcCduAck: el => { const E = window.EKO, id = el.dataset.id; if(!id) return;

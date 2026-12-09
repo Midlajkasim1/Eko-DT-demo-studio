@@ -2381,3 +2381,67 @@ test('Liquid cooling (CDU): no banned wording, no maker names, no NaN on the tab
     if (lang === 'ar') assert.match(cdText(d.html()), /قواعد الإنذار/)
   }
 })
+
+const card = html => cdText((html.match(/<div class="alcard dcCard dcCduPart"[\s\S]*?<\/aside>/) || [''])[0])
+const diag = { closest: sel => (sel === '.dcCduCv' ? {} : null) }
+
+test('Liquid cooling (CDU): every part of the loop view is a button; pressing one opens its card and lights its links', () => {
+  const { html, E2, window } = cduDrive(), act = (v, inDrawing) => window.EKO_PLUGIN_ACTS.dcCduSel({ dataset: { v }, closest: inDrawing ? diag.closest : () => null })
+  const h0 = html()
+  assert.equal((h0.match(/<button type="button" class="dcCduBox[^"]*" data-box=/g) || []).length, 13)
+  assert.doesNotMatch(h0, /dcCduDim|dcCduPart/)
+  act('CDU-AI-01', true)
+  let h = html()
+  assert.equal(E2.state.dcCduSel, 'CDU-AI-01')
+  assert.match(h, /data-box="CDU-AI-01" data-act="dcCduSel" data-v="CDU-AI-01" aria-pressed="true"/)
+  const dimmed = [...h.matchAll(/class="dcCduBox[^"]*dcCduDim[^"]*" data-box="([^"]+)"/g)].map(m => m[1])
+  assert.ok(!dimmed.includes('CDU-AI-01') && !dimmed.includes('FWL-AI') && !dimmed.includes('MAN-AI-01'))
+  assert.ok(dimmed.includes('DRY-AI') && dimmed.includes('CDU-AI-02') && dimmed.includes('RK-AI-03'), dimmed.join())
+  assert.equal((h.match(/<g class="dcCduPipe[^"]*dcCduDim"/g) || []).length > 20, true)
+  const t = card(h)
+  assert.match(t, /^CDU-AI-01 Duty ×/)
+  assert.match(t, /Heat exchanger Plate Pumps running 1 \/ 2 Pump speed 70 % Valve 48 % Filter ΔP 0\.12 bar Leak none Reservoir level 82 % Ready Yes/)
+  assert.match(t, /Secondary supply \/ return 42\.0 °C \/ 52\.0 °C Differential pressure setpoint 1\.2 bar Flow 1,224 L\/min Heat to liquid 816 kW/)
+  assert.match(t, /Depends on FWL-AI Feeds MAN-AI-01 \(Standby\)|Depends on FWL-AI Feeds MAN-AI-01/)
+  assert.match(t, /Assumed: Coolant distribution unit, duty/)
+  assert.doesNotMatch(h, /class="alcard dcCard dcCduD"/)
+  act('CDU-AI-01', true); assert.equal(E2.state.dcCduSel, null); assert.match(html(), /class="alcard dcCard dcCduD"/)
+})
+
+test('Liquid cooling (CDU): the cards of the standby CDU, a rack, the dry coolers, facility water and the manifold, and the links between them', () => {
+  const { html, window, E2 } = cduDrive(), act = v => window.EKO_PLUGIN_ACTS.dcCduSel({ dataset: { v }, closest: () => null })
+  act('CDU-AI-02'); let t = card(html())
+  assert.match(t, /^CDU-AI-02 Standby/); assert.match(t, /Pumps running 0 \/ 2 Pump speed 0 % Valve 0 % Filter ΔP 0\.10 bar Leak none Reservoir level 81 % Ready Yes/)
+  assert.doesNotMatch(t, /Secondary supply/)
+  act('RK-AI-05'); t = card(html())
+  assert.match(t, /^RK-AI-05 .*IT load 120 kW Heat to liquid 102 kW Flow 153 L\/min Supply \/ return 42\.0 °C \/ 52\.0 °C/)
+  assert.match(t, /Depends on MAN-AI-01 Feeds Nothing in this illustration/)
+  act('DRY-AI'); t = card(html())
+  assert.match(t, /^Dry coolers DRY-AI × Units DRY-AI-01, DRY-AI-02, DRY-AI-03, DRY-AI-04 Fans 26 kW Adiabatic assist Off Water this hour WM-AI-01: 0 L\/h/)
+  assert.match(t, /Depends on Nothing in this illustration Feeds FWL-AI/)
+  act('FWL-AI'); t = card(html())
+  assert.match(t, /^Facility water FWL-AI × Supply \/ return 38\.0 °C \/ 48\.0 °C Class W40, supply limit 40 °C Depends on DRY-AI Feeds CDU-AI-01 CDU-AI-02/)
+  act('MAN-AI-01'); t = card(html())
+  assert.match(t, /^Row manifold MAN-AI-01 × Total flow 1,224 L\/min Supply \/ return 42\.0 °C \/ 52\.0 °C Sensed per rack Flow, supply and return, 8 racks/)
+  assert.match(t, /Depends on CDU-AI-01 CDU-AI-02 Feeds RK-AI-01 to RK-AI-08 \(8 racks\)/)
+  assert.match(html(), /data-act="dcCduSel" data-v="CDU-AI-02">CDU-AI-02<\/button>/)
+  // opening the rules card lets the part go, and pressing a part closes the rules card
+  window.EKO_PLUGIN_ACTS.dcCduOv({ dataset: { v: 'rules' } }); assert.equal(E2.state.dcCduSel, null)
+  act('RK-AI-01'); assert.equal(E2.state.dcCduOv, null); assert.match(card(html()), /^RK-AI-01/)
+  act(''); assert.equal(E2.state.dcCduSel, null)
+  act('NOT-A-PART'); assert.doesNotMatch(html(), /dcCduPart/)
+})
+
+test('Liquid cooling (CDU): the part cards have no banned wording or maker names, in English and Arabic', () => {
+  const BANNED = [/\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /siemens|desigo|vertiv|schneider|nvidia|khazna|dowfrost|coolchip|gb200|nvl72|reinhausen|\bJ2\b/i, /الوحيد|فريد من نوعه/, /[–—!]/, /NaN|undefined|dc\.cdu\.|\{\w+\}/]
+  for (const lang of ['en', 'ar']) {
+    const d = cduDrive('demo', lang)
+    for (const id of ['DRY-AI', 'FWL-AI', 'CDU-AI-01', 'CDU-AI-02', 'MAN-AI-01', 'RK-AI-01', 'RK-AI-08']) {
+      d.window.EKO_PLUGIN_ACTS.dcCduSel({ dataset: { v: id }, closest: () => null })
+      const h = d.html(), txt = card(h) + ' ' + pops(h).join(' ')
+      assert.ok(card(h).length > 40, id)
+      for (const re of BANNED) assert.doesNotMatch(txt, re, lang + ' ' + id)
+    }
+    if (lang === 'ar') assert.match(card(d.html()), /يعتمد على/)
+  }
+})

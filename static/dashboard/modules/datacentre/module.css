@@ -1598,3 +1598,14 @@
 .dashboard-native-container .dcCduD .dcH .ipop{ margin-inline-start:0 }
 .dashboard-native-container .dcCduD .dcCduRulesB{ margin-inline-start:auto }
 .dashboard-native-container .dcCduOv .dcH{ align-items:flex-start }
+.dashboard-native-container button.dcCduBox{ align-items:flex-start; justify-content:center; color:var(--t1); font-family:inherit; text-align:start; cursor:pointer }
+.dashboard-native-container button.dcCduMan{ justify-content:flex-start }
+.dashboard-native-container button.dcCduBox:hover{ border-color:var(--t2) }
+.dashboard-native-container button.dcCduBox:focus-visible{ outline:2px solid #2b6fd0; outline-offset:1px }
+.dashboard-native-container .dcCduBox.dcCduOn{ border-color:#2b6fd0; box-shadow:0 0 0 1px #2b6fd0 }
+.dashboard-native-container .dcCduBox.dcCduDim, .dashboard-native-container .dcCduPipe.dcCduDim, .dashboard-native-container .dcCduPl.dcCduDim{ opacity:.35 }
+.dashboard-native-container .dcCduPn{ margin:0 }
+.dashboard-native-container .dcCduRel{ display:flex; flex-direction:column; gap:4px; margin-block-start:10px }
+.dashboard-native-container .dcCduRel > div{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcCduNone{ color:var(--t2); font-size:12px }
+.dashboard-native-container .dcCduPart .dcMeta{ margin:8px 0 0 }
