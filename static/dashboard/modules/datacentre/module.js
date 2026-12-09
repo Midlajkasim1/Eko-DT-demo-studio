@@ -181,6 +181,7 @@
     'dc.nav.schem': 'Schematic',
     'dc.nav.triage': 'Alarm Center',
     'dc.nav.capacity': 'Capacity',
+    'dc.th.back': 'Back to {p}',
     'dc.nav.gens': 'Generators',
     'dc.gen.range': '{a} to {b}',
     'dc.gen.banner': '{r} of {n} generators standing by; first set dry {h} h',
@@ -1157,6 +1158,7 @@
     'dc.nav.schem': 'المخطط',
     'dc.nav.triage': 'مركز الإنذارات',
     'dc.nav.capacity': 'السعة',
+    'dc.th.back': 'العودة إلى {p}',
     'dc.nav.gens': 'المولدات',
     'dc.gen.range': 'من {a} إلى {b}',
     'dc.gen.banner': '{r} من {n} مولدات في الاحتياط؛ أول مجموعة تجف خلال {h} س',
@@ -2002,6 +2004,7 @@
     dcTrRow: el => window.EKO.set({ dcTrRow: el.value || null, dcTrace: null }),
     dcTrRack: el => window.EKO.set({ dcTrace: el.value || null }),
     dcTrClear: () => window.EKO.set({ dcTrace: null, dcTrHall: null, dcTrRow: null }),
+    dcThBack: () => { const E = window.EKO, from = E.state.dcThFrom; if(!from) return; E.state.dcThFrom = null; E.go('dc-' + from, 'datacentre', from); },
     dcOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.go('dc-thermal', 'datacentre', 'thermal'); },
     dcZoom: el => { const z = window.EKO.state.dcZoom || 1, v = el.dataset.v;
       window.EKO.set({ dcZoom: v === 'in' ? Math.min(3, z * 1.25) : v === 'out' ? Math.max(0.5, z / 1.25) : 1 }); },
@@ -2581,7 +2584,9 @@
   P.WIDGETS.dcThermalSummary = E => {
     const dc = E.data.dataCentre;
     const inner = dc && dc.thermal ? thermalChooser(E) + legend(E) + hotSpots(E) : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
-    return C().summaryShell(E, E.t('dc.th.t'), `<div class="dcThermal">${inner}</div>`);
+    /* where another page of the module opened this one from, and the way back */
+    const from = E.state.dcThFrom, back = from && subOn(from) ? `<p class="dcThBack"><button type="button" class="btnG btnSm dcBackTo" data-act="dcThBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(t(E, 'dc.th.back', { p: E.t('dc.nav.' + from) }))}</button></p>` : '';
+    return C().summaryShell(E, E.t('dc.th.t'), `<div class="dcThermal">${back}${inner}</div>`);
   };
 
   function hallDetail(E, hall){

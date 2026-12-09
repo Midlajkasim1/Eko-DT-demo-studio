@@ -61,7 +61,7 @@
         row.racks.forEach((rk, k) => {
           const y = f1(y0 + k * PH + Math.floor(k / PER) * GG), free = r.freeSet.has(rk.id);
           cell.set(rk.id, { x: cx, y, w: CW, h: CH, hall: r.id, row: row.id });
-          out.push(`<rect class="dcCpRk" data-b="${bandOf(E, rk)}"${o.free && free ? ' data-free="1"' : ''}${o.selRack === rk.id ? ' data-lit="1"' : ''} x="${cx}" y="${y}" width="${CW}" height="${CH}"/>`);
+          out.push(`<rect class="dcCpRk" data-b="${bandOf(E, rk)}"${o.free && free ? ' data-free="1"' : ''}${o.selRack === rk.id ? ' data-lit="1"' : ''}${o.mark && o.mark.has(rk.id) ? ' data-wi="1"' : ''} x="${cx}" y="${y}" width="${CW}" height="${CH}"/>`);
         });
         const lx = f1(cx + CW / 2);
         out.push(`<text class="dcCpRl" x="${lx}" y="${y0 - 2.5}" text-anchor="middle">${esc(row.id)}</text><text class="dcCpRl" x="${lx}" y="${f1(y0 + 30 * PH + 5 * GG + 2)}" text-anchor="middle">${esc(row.id)}</text>`);
@@ -104,7 +104,7 @@
               <dt>${esc(E.t('dc.cp.rkCoolL'))}</dt><dd>${esc(iso(E, t(E, 'dc.cp.rkCool', { k: num(ck, 1), c: num(Math.round(r.coolKw)), p: num(ck / r.coolKw * 100, 1) })))}</dd></dl>
               <p class="dcCpCap">${esc(t(E, 'dc.cp.rkCoolB', { f: num(fan, 2) }))}</p>`}
           <p>${esc(E.t('dc.cp.rkInlet'))} <b>${esc(iso(E, num(x.inletC, 1) + ' ' + deg))}</b>${x.stale ? ' · ' + esc(E.t('dc.cp.stale')) : ''}</p>
-          ${U.subOn('thermal') ? `<p><button type="button" class="btnG btnSm" data-act="dcOpenRack" data-hall="${esc(r.id)}" data-row="${esc(x.row)}">${esc(E.t('dc.cp.open'))}</button></p>` : ''}`;
+          ${U.subOn('thermal') ? `<p><button type="button" class="btnG btnSm" data-act="dcCpOpenRack" data-hall="${esc(r.id)}" data-row="${esc(x.row)}">${esc(E.t('dc.cp.open'))}</button></p>` : ''}`;
       }
     }
     const r = hid && rows.find(q => q.id === hid);

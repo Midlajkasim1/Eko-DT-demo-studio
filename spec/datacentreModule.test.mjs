@@ -1237,8 +1237,8 @@ test('Demo: Capacity gives the headline, four figures, the stranded table, the b
   assert.match(text, /Data Hall 1 West 515 \/ 1,000 \(52%\) 536 \/ 1,050 \(51%\) 69 \/ 90 \(77%\) 485 · 514 485 design 328 of space 973 to 1,875/)
   assert.match(text, /Data Hall 2 West 577 \/ 1,000 \(58%\) 600 \/ 1,050 \(57%\) 79 \/ 90 \(88%\) 423 · 450 423 design 343 of space 696 to 1,343/)
   assert.match(text, /Data Hall 2 East 748 \/ 1,000 \(75%\) 778 \/ 1,050 \(74%\) 85 \/ 90 \(94%\) 252 · 0 available while in thermal alarm, a rule, not a measured figure \(778 of 1,050 kW installed\) 252 design 252 of cooling 57 to 110/)
-  // the What if tab is not built yet: it is there, and off
-  assert.match(all, /role="tab" aria-selected="false" disabled/)
+  // both tabs are pressable, the first is on
+  assert.match(all, /role="tab" aria-selected="true" data-act="dcCpTab" data-v="hall"[^>]*>Power, cooling and space per hall<\/button>\s*<button type="button" class="pftab" role="tab" aria-selected="false" data-act="dcCpTab" data-v="wi"/)
   // the hall's name opens Thermal at that hall
   window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
   window.EKO_PLUGIN_ACTS.dcCpHall({ dataset: { v: 'H2W' } })
@@ -1313,4 +1313,70 @@ test('Demo: Capacity draws the plan, the peak chart and the large plan with its 
   assert.equal(window.EKO.state.dcCpRack, 'RK-DC-H2-E15')
   press('dcCpMaxX')
   assert.deepEqual([window.EKO.state.dcCpMax, window.EKO.state.dcCpRack], [false, null])
+})
+
+test('Demo: Capacity What if answers from the hall, the racks and the kW, and marks the free positions used', () => {
+  const { capAt } = overview('demo')
+  const wi = st => textOf(/<div class="alcard dcCard dcCpCard dcCpWi"[\s\S]*$/.exec(capAt({ dcCpTab: 'wi', dcCpWi: st }))[0])
+  // default: the tightest hall, 5 racks at 8 kW, cooling binds because the hall is in thermal alarm
+  const d = wi({})
+  assert.match(d, /Cooling binds first: 820 kW against 778 kW usable while in thermal alarm \(1,050 kW installed\)/)
+  assert.match(d, /5 racks at 8 kW: 40 kW more IT in Data Hall 2 East/)
+  assert.match(d, /Over the cooling available by 42 kW/)
+  assert.match(d, /Space 85 › 90 \/ 90 positions/)
+  // a quiet hall: space binds first, still within the limit
+  assert.match(wi({ hall: 'H1W' }), /Space binds first and is still within the limit: 74 of 90 positions after the change/)
+  // too many dense racks: power binds, and the racks do not fit
+  const big = wi({ hall: 'H1W', kw: 20, n: 30 })
+  assert.match(big, /Power binds first: 1,115 of 1,000 kW after the change/)
+  assert.match(big, /Only 21 free positions in Data Hall 1 West: 30 racks do not fit/)
+  assert.match(big, /Over the design power by 115 kW|Over the hall's design power by 115 kW/)
+  // a rack bigger than a strip
+  assert.match(wi({ hall: 'H2W', kw: 45, n: 5 }), /A 45 kW rack is more than one strip carries \(22\.2 kVA\)/)
+  // the plan marks the positions
+  const html = capAt({ dcCpTab: 'wi' })
+  assert.equal((html.match(/<rect class="dcCpRk"[^>]*data-wi="1"/g) || []).length, 5)
+  assert.match(html, /data-act="dcCpWi"/)
+})
+
+test('Demo: the What if controls change the scenario and stay inside their limits', () => {
+  const { window, data, capAt } = overview('demo')
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  const A = window.EKO_PLUGIN_ACTS, S = () => window.EKO.state.dcCpWi
+  A.dcCpTab({ dataset: { v: 'wi' } })
+  assert.equal(window.EKO.state.dcCpTab, 'wi')
+  A.dcCpWi({ dataset: { k: 'hall', v: 'H1E' } })
+  assert.equal(S().hall, 'H1E')
+  A.dcCpWi({ dataset: { k: 'n', d: '5' } }); assert.equal(S().n, 10)
+  A.dcCpWi({ dataset: { k: 'kw', d: '-1' } }); assert.equal(S().kw, 7)
+  A.dcCpWi({ dataset: { k: 'kw', set: '20' } }); assert.equal(S().kw, 20)
+  for (let i = 0; i < 30; i++) A.dcCpWi({ dataset: { k: 'n', d: '5' } })
+  assert.equal(S().n, 90, 'racks stop at 90')
+  for (let i = 0; i < 30; i++) A.dcCpWi({ dataset: { k: 'kw', d: '-1' } })
+  assert.equal(S().kw, 5, 'kW stops at 5')
+  const html = capAt(window.EKO.state)
+  assert.match(textOf(html), /Only 21 free positions in Data Hall 1 East|free positions in Data Hall 1 East/)
+  assert.match(html, /data-act="dcCpWi" data-k="kw" data-set="20" aria-pressed="false"/)
+  assert.match(html, /data-act="dcCpWi" data-k="hall" data-v="H1E" aria-pressed="true"/)
+})
+
+test('Demo: opening Thermal from Capacity offers a way back, and leaving Thermal forgets it', () => {
+  const { window, data, thermal } = overview('demo')
+  window.EKO = { state: {}, data, go: (...a) => { window.EKO.went = a }, set: patch => Object.assign(window.EKO.state, patch), nowMs: () => Date.now() }
+  assert.doesNotMatch(thermal({}), /dcThBack/)
+  window.EKO_PLUGIN_ACTS.dcCpOpenRack({ dataset: { hall: 'H1E', row: 'R03' } })
+  assert.deepEqual([window.EKO.state.dcHall, window.EKO.state.dcRow, window.EKO.state.dcThFrom], ['H1E', 'R03', 'capacity'])
+  assert.deepEqual(window.EKO.went, ['dc-thermal', 'datacentre', 'thermal'])
+  assert.match(textOf(thermal({ dcThFrom: 'capacity' })), /‹? ?Back to Capacity/)
+  assert.match(thermal({ dcThFrom: 'capacity' }), /data-act="dcThBack"/)
+  window.EKO_PLUGIN_ACTS.dcThBack({ dataset: {} })
+  assert.deepEqual(window.EKO.went, ['dc-capacity', 'datacentre', 'capacity'])
+  assert.equal(window.EKO.state.dcThFrom, null)
+})
+
+test('Demo: What if in Arabic has every word and no raw keys', () => {
+  const { capAt } = overview('demo', 'ar')
+  const html = capAt({ dcCpTab: 'wi' })
+  assert.doesNotMatch(html, /dc\.cp\.|dc\.th\.|undefined|NaN|\[object/)
+  assert.match(html, /dcCpWi/)
 })

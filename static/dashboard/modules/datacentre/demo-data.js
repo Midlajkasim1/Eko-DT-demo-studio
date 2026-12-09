@@ -384,7 +384,10 @@ window.EKO_DC_DEMO = (function(){
      of the site, shown as such. daily: each hall's daily peak for the last 31 days, the last one the 7 day peak, falling
      back at the growth assumed. free: the rack positions with no rack in them, the ones that carry no alarm and are
      not silent, taken in a fixed order. */
-  const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, stripRatedKw: 22.2, halls: {} };
+  const capacity = { planPct: 80, growthPct: 12, growthRange: [8, 16], peakDays: 7, fanShare: 0.04, designCoolKw: 1050, stripRatedKw: 22.2, halls: {},
+    /* for the What if: the chillers the design needs (N), one chiller's cooling, those able to run now (running and standing by),
+       and each UPS's usable battery energy, kWh (assumed) */
+    chillers: { n: 4, capKw: 1400, available: 5 }, batteryKwh: { 'UPS-1A': 363.75, 'UPS-1B': 360, 'UPS-2A': 356.25, 'UPS-2B': 285 } };
   [['H1W', 538.7, 69], ['H1E', 560.2, 70], ['H2W', 602.7, 79], ['H2E', 781.6, 85]].forEach(([id, peakKw, used]) => {
     const racks = thermal.halls.find(h => h.hall === id).rows.reduce((all, row) => all.concat(row.racks), []);
     const quiet = racks.filter(r => !r.stale && !RECORDS.some(a => a.asset === r.id));

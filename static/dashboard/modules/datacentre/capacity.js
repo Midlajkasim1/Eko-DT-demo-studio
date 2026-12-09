@@ -120,7 +120,64 @@
     ['today', 'Today', 'اليوم'],
     ['d80', '{h}: 80 percent in {lo} to {hi} days', '{h}: 80 بالمئة خلال {lo} إلى {hi} يوما'],
     ['trP', 'At the assumed growth, {g}% a year ({lo} to {hi}%), projection', 'بالنمو المفترض، {g}% سنويًا ({lo} إلى {hi}%)، إسقاط'],
-    ['hallN', 'Hall {n}', 'قاعة {n}']
+    ['hallN', 'Hall {n}', 'قاعة {n}'],
+    ['wiScn', 'Scenario result', 'نتيجة السيناريو'],
+    ['wiOver', '{r} binds first: {a} of {c} {u} after the change', '{r} يقيّد أولا: {a} من {c} {u} بعد التغيير'],
+    ['wiFit', '{r} binds first and is still within the limit: {a} of {c} {u} after the change', '{r} يقيّد أولا وما زال ضمن الحد: {a} من {c} {u} بعد التغيير'],
+    ['wiOverC', 'Cooling binds first: {a} kW against {c} kW usable while in thermal alarm ({i} kW installed)', 'التبريد يقيّد أولًا: {a} ك.و مقابل {c} ك.و متاحة أثناء الإنذار الحراري ({i} ك.و مركبة)'],
+    ['wiUse', '({c} usable in thermal alarm)', '({c} متاحة أثناء الإنذار الحراري)'],
+    ['wiSum', '{n} racks at {k} kW: {a} kW more IT in {h}', '{n} خزانة بقدرة {k} ك.و: {a} ك.و إضافية من تقنية المعلومات في {h}'],
+    ['k1', 'Before', 'قبل'],
+    ['k2', 'Added, within the limit', 'المضاف، ضمن الحد'],
+    ['k3', 'Added, above 90 percent', 'المضاف، فوق 90 بالمئة'],
+    ['k4', 'Added, over the limit', 'المضاف، فوق الحد'],
+    ['wiDet', 'Line by line: chillers, battery minutes, strips', 'سطرا بسطر: المبردات ودقائق البطارية والقضبان'],
+    ['wiN', 'Racks', 'الخزائن'],
+    ['wiKw', 'kW per rack', 'كيلوواط لكل خزانة'],
+    ['wiHall', 'Hall', 'القاعة'],
+    ['wiPreset', 'Typical', 'قيم شائعة'],
+    ['wiPick', 'Press a hall to choose it', 'اضغط قاعة لاختيارها'],
+    ['wiPlan', 'Where the {n} racks go in {h}: the first free positions in row order (an assumption; the operator places them)', 'أين تذهب الخزائن الـ{n} في {h}: أول المواضع الشاغرة بترتيب الصفوف (افتراض؛ المشغّل يضعها)'],
+    ['wiPlanOnly', 'Only {f} free positions in {h}: {n} racks do not fit', '{f} مواضع شاغرة فقط في {h}: لا تتسع {n} خزانة'],
+    ['tblS', 'State', 'الحالة'],
+    ['tblC', 'Check', 'الفحص'],
+    ['stOk', 'Headroom available', 'هامش متاح'],
+    ['stWarn', 'Near the limit', 'قرب الحد'],
+    ['stCrit', 'Over the limit', 'فوق الحد'],
+    ['stAl', 'Alarm active, review', 'إنذار نشط، راجع'],
+    ['less', 'Fewer', 'أقل'],
+    ['more', 'More', 'أكثر'],
+    ['step', 'Steps of {n}', 'خطوات {n}'],
+    ['adv', 'Advisory: a planning estimate on the present load. Nothing is written to the plant.', 'استشاري: تقدير تخطيطي على الحمل الحالي. لا يُكتب شيء إلى المعدات.'],
+    ['nPlus', 'N+{n}', 'N+{n}'],
+    ['nMinus', 'N-{n}', 'N-{n}'],
+    ['pP', 'Power headroom left: {k} kW', 'هامش الطاقة المتبقي: {k} ك.و'],
+    ['pOver', 'Over the hall\'s design power by {k} kW', 'فوق طاقة القاعة التصميمية بمقدار {k} ك.و'],
+    ['cP', 'Cooling headroom left: {k} kW', 'هامش التبريد المتبقي: {k} ك.و'],
+    ['cOver', 'Over the cooling available by {k} kW', 'فوق التبريد المتاح بمقدار {k} ك.و'],
+    ['fP', 'One feed can still carry the hall, {k} kW to spare', 'ما زالت تغذية واحدة تحمل القاعة، مع {k} ك.و احتياط'],
+    ['fOver', 'Loses A and B redundancy: one feed would be {k} kW short (the {w} binds)', 'تفقد احتياطية A و B: ستنقص تغذية واحدة {k} ك.و (يقيدها {w})'],
+    ['sOver', 'Space: only {n} rack positions free', 'المساحة: {n} موقع خزانة فارغ فحسب'],
+    ['sNone', 'Space: no rack positions free; the racks would need another hall or denser racks in place', 'المساحة: لا مواقع خزائن فارغة؛ تحتاج الخزائن إلى قاعة أخرى أو خزائن أكثف في مكانها'],
+    ['sAll', 'Space: the {n} free positions are all used', 'المساحة: تُستخدم المواقع الفارغة الـ{n} كلها'],
+    ['sSome', 'Space: {m} of the {n} free positions used', 'المساحة: تُستخدم {m} من المواقع الفارغة الـ{n}'],
+    ['ch2', 'Chillers at today\'s load after the change: {s}', 'المبردات عند حمل اليوم بعد التغيير: {s}'],
+    ['ch3', 'Chillers at today\'s load after the change: {s}; the design N would need review', 'المبردات عند حمل اليوم بعد التغيير: {s}؛ يحتاج N التصميمي إلى مراجعة'],
+    ['upsL', 'One UPS carries {h} alone if its partner UPS is lost: {l} of {c} kW after the change', 'يحمل UPS واحد {h} وحده إذا فُقد UPS الشريك: {l} من {c} ك.و بعد التغيير'],
+    ['batt', '; battery about {m} min on {u}, a linear estimate (minimum {min} min)', '؛ البطارية نحو {m} د على {u}، تقدير خطي (الحد الأدنى {min} د)'],
+    ['battLow', '; battery about {m} min on {u}, a linear estimate, under the {min} min minimum', '؛ البطارية نحو {m} د على {u}، تقدير خطي، دون الحد الأدنى {min} د'],
+    ['strip', 'A rack at {k} kW is {p}% of one {r} kVA strip (limit used: {l}%): the A and B feeds hold at the rack', 'خزانة {k} ك.و تساوي {p}% من شريط واحد {r} ك.ف.أ (الحد المستخدم: {l}%): تبقى التغذيتان A وB عند الخزانة'],
+    ['stripW', 'A rack at {k} kW is {p}% of one {r} kVA strip, over the {l}% limit used: it needs larger strips to keep A and B', 'خزانة {k} ك.و تساوي {p}% من شريط واحد {r} ك.ف.أ، فوق الحد المستخدم {l}%: تحتاج أشرطة أكبر للإبقاء على A وB'],
+    ['stripOver', 'A {k} kW rack is more than one strip carries ({r} kVA): it needs larger strips to keep A and B', 'خزانة {k} ك.و أكثر مما يحمله شريط واحد ({r} ك.ف.أ): تحتاج أشرطة أكبر لتبقى A وB'],
+    ['air', 'Per rack airflow is not checked here; for racks above the hall\'s average density, run a CFD case before placing them', 'لا يُفحص تدفق الهواء لكل خزانة هنا؛ للخزائن الأعلى من متوسط كثافة القاعة، شغّل حالة CFD قبل وضعها'],
+    ['alN', '; in alarm now: {l}, review before adding load', '؛ في إنذار الآن: {l}، راجع قبل إضافة الحمل'],
+    ['pri.critical', 'Critical', 'حرج'],
+    ['pri.high', 'High', 'مرتفع'],
+    ['pri.medium', 'Medium', 'متوسط'],
+    ['pri.planned', 'Planned', 'مخطط'],
+    ['pri.normal', 'Normal', 'عادي'],
+    ['feed', 'One feed', 'تغذية واحدة'],
+    ['ups', 'One UPS carrying the hall pair', 'UPS واحد يحمل زوج القاعات']
   ];
   WORDS.forEach(([k, en, ar]) => { I.en['dc.cp.' + k] = en; I.ar['dc.cp.' + k] = ar; });
 
@@ -249,6 +306,76 @@
     return card(E, 2, E.t('dc.cp.trT'), [E.t('dc.cp.trI'), E.t('dc.cp.trI2')], svg + key);
   }
 
+  /* What if: n racks of k kW into one hall. Power, cooling (the in-hall fans' heat added), one feed, space and the UPS pair that
+     carries the hall; the chillers' N, the battery minutes and the strips line by line. The result is the resource that
+     reaches the highest share of its limit. Advisory: a planning estimate on the present load. */
+  const PRANK = { critical: 3, high: 2, medium: 1, planned: 0 };
+  function whatIf(E, rows, top){
+    const dc = E.data.dataCentre, C = dc.capacity, S = dc.schematic.ups, st = E.state.dcCpWi || {};
+    const W = { hall: rows.some(r => r.id === st.hall) ? st.hall : top.id, n: st.n || 5, kw: st.kw || 8 };
+    const r = rows.find(q => q.id === W.hall), add = W.n * W.kw, fan = r.coolKw / r.it, kw = E.t('dc.cp.kw'), n0 = v => num(round(v));
+    const pHead = r.power - add, cHead = (r.al ? 0 : r.coolRaw) - add * fan, fHead = r.power - add;
+    /* the chillers: at today's load after the change, against what is able to run */
+    const heat = rows.reduce((s, q) => s + q.coolKw, 0), need = Math.max(C.chillers.n, Math.ceil((heat + add) / C.chillers.capKw)), chExtra = C.chillers.available - need;
+    const chIds = (dc.depends && dc.depends.cooling && dc.depends.cooling.chillers) || [];
+    /* the UPS pair of the hall carries the hall's pair of halls alone if its partner is lost (assumed 1.5 % losses) */
+    const no = r.id.slice(1, 2), pair = rows.filter(q => q.id.slice(1, 2) === no), upsIds = Object.keys(S.inputKw).filter(id => id.slice(4, 5) === no);
+    const before = pair.reduce((s, q) => s + q.it, 0) * 1.015, after = before + add * 1.015;
+    const weak = upsIds.slice().sort((a, b) => C.batteryKwh[a] - C.batteryKwh[b])[0], upsMin = weak ? C.batteryKwh[weak] / after * 60 : null;
+    const stripSh = W.kw / C.stripRatedKw * 100, LIM = 80;
+    const al = (row, ids) => {
+      const list = active(E).filter(a => ids.includes(a.asset) && PRANK[a.sev] != null).sort((a, b) => PRANK[b.sev] - PRANK[a.sev]);
+      if(!list.length) return row;
+      const l = list.map(a => iso(E, a.asset) + ' (' + E.t('dc.cp.pri.' + a.sev) + ')').join(E.lang === 'ar' ? '، ' : ', ');
+      return [row[0] === 'ok' ? 'al' : row[0], row[1] + t(E, 'dc.cp.alN', { l })];
+    };
+    const res = [
+      [pHead < 0 ? 'crit' : 'ok', t(E, pHead < 0 ? 'dc.cp.pOver' : 'dc.cp.pP', { k: n0(Math.abs(pHead)) })],
+      [cHead < 0 ? 'crit' : 'ok', t(E, cHead < 0 ? 'dc.cp.cOver' : 'dc.cp.cP', { k: n0(Math.abs(cHead)) })],
+      [fHead < 0 ? 'warn' : 'ok', fHead < 0 ? t(E, 'dc.cp.fOver', { k: n0(-fHead), w: E.t('dc.cp.lim.design') }) : t(E, 'dc.cp.fP', { k: n0(fHead) })],
+      [W.n > r.free ? 'warn' : 'ok', W.n > r.free ? t(E, r.free ? 'dc.cp.sOver' : 'dc.cp.sNone', { n: r.free }) : t(E, W.n === r.free ? 'dc.cp.sAll' : 'dc.cp.sSome', { n: r.free, m: W.n })],
+      al([chExtra < 0 ? 'crit' : chExtra === 0 ? 'warn' : 'ok', t(E, pHead < 0 ? 'dc.cp.ch3' : 'dc.cp.ch2', { s: t(E, chExtra >= 0 ? 'dc.cp.nPlus' : 'dc.cp.nMinus', { n: Math.abs(chExtra) }) })], chIds),
+      al([after > S.ratedKw ? 'crit' : after > S.ratedKw * 0.9 || (upsMin != null && upsMin < S.minMin) ? 'warn' : 'ok',
+        t(E, 'dc.cp.upsL', { h: t(E, 'dc.cp.hallN', { n: no }), l: n0(after), c: n0(S.ratedKw) }) + (upsMin != null ? t(E, upsMin < S.minMin ? 'dc.cp.battLow' : 'dc.cp.batt', { m: n0(upsMin), u: weak, min: S.minMin }) : '')], upsIds),
+      [stripSh > 100 ? 'crit' : stripSh > LIM ? 'warn' : 'ok', t(E, stripSh > 100 ? 'dc.cp.stripOver' : stripSh > LIM ? 'dc.cp.stripW' : 'dc.cp.strip', { k: W.kw, r: num(C.stripRatedKw, 1), p: n0(stripSh), l: LIM })]
+    ].concat(W.kw > r.it / r.used * 1.25 ? [['neutral', E.t('dc.cp.air')]] : []);
+    /* the bars: before, what is added, the limit; one result by the highest share of its limit */
+    const bars = [
+      { k: 'power', lbl: E.t('dc.cp.power'), before: r.it, after: r.it + add, cap: r.cap, unit: kw },
+      { k: 'cool', lbl: E.t('dc.cp.cool'), before: r.coolKw, after: r.coolKw + add * fan, cap: r.al ? r.coolKw : r.coolCap, inst: r.al ? r.coolCap : null, unit: kw },
+      { k: 'feed', lbl: E.t('dc.cp.feed'), before: r.it, after: r.it + add, cap: r.cap, unit: kw },
+      { k: 'space', lbl: E.t('dc.cp.space'), before: r.used, after: r.used + W.n, cap: r.of, unit: E.t('dc.cp.pos') },
+      { k: 'ups', lbl: E.t('dc.cp.ups'), before, after, cap: S.ratedKw, unit: kw }
+    ];
+    const state = b => b.after > b.cap ? 'over' : b.after > b.cap * 0.9 ? 'near' : 'ok';
+    const share = bars.map(b => b.after / b.cap), B = bars[share.indexOf(Math.max(...share))];
+    const verdict = B.inst ? t(E, 'dc.cp.wiOverC', { a: n0(B.after), c: n0(B.cap), i: n0(B.inst) })
+      : t(E, state(B) === 'over' ? 'dc.cp.wiOver' : 'dc.cp.wiFit', { r: B.lbl, a: n0(B.after), c: n0(B.cap), u: B.unit });
+    const line = b => {
+      const span = Math.max(b.inst || b.cap, b.after) || 1, a = b.before / span * 100, d = Math.max(0, b.after - b.before) / span * 100, c = b.cap / span * 100;
+      return `<div class="dcCpWb" data-k="${b.k}" data-s="${state(b)}"><span class="dcCpWbl">${esc(b.lbl)}</span><span class="dcCpWbt" aria-hidden="true"><i data-p="before" style="inline-size:${a.toFixed(1)}%"></i><i data-p="after" style="inset-inline-start:${a.toFixed(1)}%;inline-size:${d.toFixed(1)}%"></i><b style="inset-inline-start:${c.toFixed(1)}%"></b></span>
+        <span class="dcCpWbv">${esc(iso(E, n0(b.before) + ' › ' + n0(b.after) + ' / ' + n0(b.inst || b.cap) + ' ' + b.unit + (b.inst ? ' ' + t(E, 'dc.cp.wiUse', { c: n0(b.cap) }) : '')))}</span></div>`;
+    };
+    const mark = s => `<span class="dcCpWm" data-s="${s}" aria-hidden="true"></span>`;
+    const tone = tn => tn === 'crit' ? 'over' : tn === 'warn' ? 'near' : tn === 'neutral' ? 'nc' : 'ok';
+    const word = tn => E.t(tn === 'crit' ? 'dc.cp.stCrit' : tn === 'warn' ? 'dc.cp.stWarn' : tn === 'al' ? 'dc.cp.stAl' : 'dc.cp.stOk');
+    const step = (k, v, d, lbl, unit) => `<div class="dcCpStp"><span class="dcCpStl">${esc(lbl)}</span><div class="dcCpStc"><button type="button" class="btnG dcCpStb" data-act="dcCpWi" data-k="${k}" data-d="${-d}" aria-label="${esc(E.t('dc.cp.less'))}" title="${esc(t(E, 'dc.cp.step', { n: d }))}">−</button>
+      <b class="dcCpStv">${esc(String(v))}${unit ? ` <span>${esc(unit)}</span>` : ''}</b><button type="button" class="btnG dcCpStb" data-act="dcCpWi" data-k="${k}" data-d="${d}" aria-label="${esc(E.t('dc.cp.more'))}" title="${esc(t(E, 'dc.cp.step', { n: d }))}">+</button></div></div>`;
+    const presets = `<div class="dcCpPre" role="group" aria-label="${esc(E.t('dc.cp.wiPreset'))}"><span class="dcCpCap">${esc(E.t('dc.cp.wiPreset'))}</span>${[5, 8, 13, 20].map(v => `<button type="button" class="dcCpSeg" data-act="dcCpWi" data-k="kw" data-set="${v}" aria-pressed="${W.kw === v}">${v} ${esc(kw)}</button>`).join('')}</div>`;
+    const halls = `<div class="dcCpStp"><span class="dcCpStl">${esc(E.t('dc.cp.wiHall'))}</span><div class="dcCpHb" role="group" aria-label="${esc(E.t('dc.cp.h.hall'))}">${rows.map(q => `<button type="button" class="dcCpSeg" data-act="dcCpWi" data-k="hall" data-v="${esc(q.id)}" aria-pressed="${q.id === W.hall}">${esc(hallName(E, q.id))}</button>`).join('')}</div></div>`;
+    const free = r.racks.filter(k => k.free), marked = new Set(free.slice(0, W.n).map(k => k.id));
+    const plan = CP.plan ? CP.plan(E, rows, { free: true, selHall: W.hall, hallAct: 'dcCpWiHall', mark: marked }) : '';
+    const note = free.length < W.n ? t(E, 'dc.cp.wiPlanOnly', { f: free.length, h: hallName(E, r.id), n: W.n }) : t(E, 'dc.cp.wiPlan', { n: W.n, h: hallName(E, r.id) });
+    const legend = `<p class="dcCpLeg dcCpWiK"><span><i data-wi="1"></i>${esc(note)}</span><span><i data-free="1"></i>${esc(E.t('dc.cp.kFree'))}</span></p>`;
+    const key = `<p class="dcCpKey">${[['dc.cp.k1', 'before'], ['dc.cp.k2', 'ok'], ['dc.cp.k3', 'near'], ['dc.cp.k4', 'over']].map(([k, s]) => `<span><i data-k="${s}"></i>${esc(E.t(k))}</span>`).join('')}</p>`;
+    const table = `<details class="dcCpDet"><summary>${esc(E.t('dc.cp.wiDet'))}</summary><div class="dcCpWrap"><table class="dcCpT"><thead><tr><th scope="col">${esc(E.t('dc.cp.tblS'))}</th><th scope="col">${esc(E.t('dc.cp.tblC'))}</th></tr></thead><tbody>${res.map(([tn, s]) => `<tr><td class="dcCpNw">${mark(tone(tn))}${esc(word(tn))}</td><td>${esc(s)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    return `<div class="alcard dcCard dcCpCard dcCpWi"><div class="dcH"><span class="alcardt">${esc(E.t('dc.cp.wiT'))}</span>${info(E, [E.t('dc.cp.adv')], 'dc-cp-wi')}</div>
+      <div class="dcCpVerd"><p class="dcCpScn">${esc(E.t('dc.cp.wiScn'))}</p><p class="dcCpVt">${mark(state(B))}<b>${esc(verdict)}</b></p><p class="dcCpCap">${esc(t(E, 'dc.cp.wiSum', { n: W.n, k: W.kw, a: num(add), h: hallName(E, r.id) }))}</p></div>
+      <div class="dcCpWiG"><div class="dcCpWiL">${step('n', W.n, 5, E.t('dc.cp.wiN'))}<div class="dcCpStp dcCpKw">${step('kw', W.kw, 5, E.t('dc.cp.wiKw'), kw)}${presets}</div>${halls}
+        <div class="dcCpWbs">${bars.map(line).join('')}</div>${key}${table}</div>
+        <div class="dcCpWiR"><p class="dcCpCap">${esc(E.t('dc.cp.wiPick'))}</p>${plan}${legend}</div></div></div>`;
+  }
+
   function detail(E, rows){
     const kw = n => num(round(n));
     const body = rows.map(r => `<tr><th scope="row">${esc(hallName(E, r.id))}</th>
@@ -269,20 +396,31 @@
     const top = rows.slice().sort((a, b) => b.powerPct - a.powerPct)[0], str = rows.reduce((s, r) => s + r.kw, 0);
     const secs = [[0, E.t('dc.cp.s1'), stranded(E, rows, str)], [1, E.t('dc.cp.s2'), perHall(E, rows)], [2, E.t('dc.cp.s3'), chart(E, rows)], [3, E.t('dc.cp.s4'), detail(E, rows)]];
     const sel = secs.some(s => s[0] === E.state.dcCpSec) ? E.state.dcCpSec : 0;
-    const tabs = `<div class="pftabs dcTabs" role="tablist"><button type="button" class="pftab" role="tab" aria-selected="true">${esc(E.t('dc.cp.tblT'))}</button>
-      <button type="button" class="pftab" role="tab" aria-selected="false" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t('dc.cp.wiT'))}</button></div>`;
+    const tab = E.state.dcCpTab === 'wi' ? 'wi' : 'hall';
+    const tabs = `<div class="pftabs dcTabs" role="tablist">${[['hall', 'dc.cp.tblT'], ['wi', 'dc.cp.wiT']].map(([id, key]) => `<button type="button" class="pftab" role="tab" aria-selected="${tab === id}" data-act="dcCpTab" data-v="${id}">${esc(E.t(key))}</button>`).join('')}</div>`;
     const chips = `<div class="dcCpSecs" role="group" aria-label="${esc(E.t('dc.cp.secs'))}">${secs.map(s => `<button type="button" class="dcCpChip" data-act="dcCpSec" data-v="${s[0]}" aria-pressed="${s[0] === sel}">${esc(s[1])}</button>`).join('')}</div>`;
     return `<div class="pwarea dcPower dcCp" data-pg="dc-capacity">${banner(E, top)}
       <div class="dcCpAdd">${later(E, 'dc.cp.add')}${info(E, [E.t('dc.cp.addI')], 'dc-cp-add')}</div>
-      ${tiles(E, rows, top, str)}${tabs}${chips}${secs.map(s => s[2]).join('')}${E.state.dcCpMax && CP.max ? CP.max(E, rows) : ''}</div>`;
+      ${tiles(E, rows, top, str)}${tabs}${tab === 'wi' ? whatIf(E, rows, top) : chips + secs.map(s => s[2]).join('') + (E.state.dcCpMax && CP.max ? CP.max(E, rows) : '')}</div>`;
   };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     /* a hall's name opens the Thermal page at that hall */
-    dcCpHall: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcCpHall: el => { const E = window.EKO; E.state.dcHall = el.dataset.v; E.state.dcRow = null; E.state.dcThFrom = 'capacity'; E.go('dc-thermal', 'datacentre', 'thermal'); },
+    dcCpOpenRack: el => { const E = window.EKO; E.state.dcHall = el.dataset.hall; E.state.dcRow = el.dataset.row; E.state.dcThFrom = 'capacity'; E.state.dcCpMax = false; E.go('dc-thermal', 'datacentre', 'thermal'); },
     /* a hall pressed on the plan is chosen and its bars marked; a second press lets it go. A rack pressed on the large plan shows its card */
     dcCpPlanHall: el => { const E = window.EKO, v = el.dataset.v; E.set({ dcCpSelHall: E.state.dcCpSelHall === v ? null : v, dcCpRack: null }); },
     dcCpRack: el => window.EKO.set({ dcCpRack: window.EKO.state.dcCpRack === el.dataset.v ? null : el.dataset.v }),
+    dcCpTab: el => window.EKO.set({ dcCpTab: el.dataset.v, dcCpMax: false }),
+    /* the What if: a stepper, a preset, or the hall; the plan's hall press is the same as the hall's button */
+    dcCpWi: el => {
+      const E = window.EKO, W = Object.assign({}, E.state.dcCpWi), k = el.dataset.k;
+      if(k === 'hall') W.hall = el.dataset.v;
+      else if(el.dataset.set) W[k] = +el.dataset.set;
+      else { const cur = W[k] || (k === 'n' ? 5 : 8); W[k] = Math.max(5, Math.min(k === 'n' ? 90 : 60, cur + (+el.dataset.d || 0))); }
+      E.set({ dcCpWi: W });
+    },
+    dcCpWiHall: el => { const E = window.EKO; E.set({ dcCpWi: Object.assign({}, E.state.dcCpWi, { hall: el.dataset.v }) }); },
     dcCpPlanTg: () => { const E = window.EKO; E.set({ dcCpPlanOff: !E.state.dcCpPlanOff }); },
     dcCpMax: () => { window.EKO.set({ dcCpMax: true }); if(window.setTimeout) window.setTimeout(() => { const b = window.document.querySelector('.dcCpMax [data-act="dcCpMaxX"]'); if(b) b.focus(); }, 0); },
     dcCpMaxX: () => window.EKO.set({ dcCpMax: false, dcCpRack: null }),
@@ -297,6 +435,8 @@
   const before = window.EKO_PLUGIN_AFTER;
   window.EKO_PLUGIN_AFTER = E => {
     if(before) before(E);
+    /* the way back from Thermal lasts while Thermal is on screen */
+    if(E.state.pageId !== 'dc-thermal') E.state.dcThFrom = null;
     const m = window.document.querySelector('.dcCpMax'), host = m && m.closest('.dcCp') && m.closest('.dcCp').parentElement;
     if(!m || !host) return;
     const r = host.getBoundingClientRect(), top = Math.max(0, r.top), bottom = Math.min(window.innerHeight - 56, r.bottom);   /* the viewer's bar floats over the foot of the screen */
