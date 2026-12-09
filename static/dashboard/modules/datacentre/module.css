@@ -1569,3 +1569,32 @@
 @container (max-width:1100px){ .dashboard-native-container .dcCduStrip{ grid-template-columns:repeat(4, minmax(0, 1fr)) } .dashboard-native-container .dcCduTiles{ grid-template-columns:repeat(3, minmax(0, 1fr)) } }
 @container (max-width:900px){ .dashboard-native-container .dcCduBody{ grid-template-columns:minmax(0, 1fr) } }
 @container (max-width:640px){ .dashboard-native-container .dcCduStrip{ grid-template-columns:repeat(2, minmax(0, 1fr)) } .dashboard-native-container .dcCduTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+.dashboard-native-container .dcCduRow{ align-items:center }
+.dashboard-native-container .dcCduSp{ flex:1 1 auto }
+.dashboard-native-container .dcCduSub{ display:flex; flex-direction:column; gap:6px; margin-block-start:8px }
+.dashboard-native-container .dcCduSub .dcMeta{ margin:0 }
+.dashboard-native-container .dcCduTb{ inline-size:100%; border-collapse:collapse; font-size:13px }
+.dashboard-native-container .dcCduTb th, .dashboard-native-container .dcCduTb td{ padding:6px 8px; text-align:start; vertical-align:top; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcCduTb thead th{ font-weight:400; color:var(--t2) }
+.dashboard-native-container .dcCduTb tbody th{ font-weight:400 }
+.dashboard-native-container .dcCduTb tr[data-out="1"] td, .dashboard-native-container .dcCduTb tr[data-out="1"] th{ background:color-mix(in srgb, #eab308 10%, transparent) }
+.dashboard-native-container .dcCduLog{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column }
+.dashboard-native-container .dcCduLog li{ display:grid; grid-template-columns:130px minmax(0, 1fr) auto; gap:4px 10px; padding:6px 0; border-block-end:1px solid var(--bd1); font-size:13px }
+.dashboard-native-container .dcCduAa{ display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-block-start:6px }
+.dashboard-native-container .dcCduNoted{ margin:0; font-size:12px; color:var(--t1) }
+.dashboard-native-container .dcCduAsk{ display:flex; flex-direction:column; gap:6px; padding:8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s2, var(--bd1)); font-size:13px }
+.dashboard-native-container .dcCduActs{ display:flex; flex-wrap:wrap; gap:8px; margin-block-start:6px }
+.dashboard-native-container .dcCduAsk .dcCduActs{ margin:0 }
+.dashboard-native-container .dcCduOv .dcH{ margin-block-end:4px }
+.dashboard-native-container .dcCduX{ flex:none }
+.dashboard-native-container .dcCduForm{ display:flex; flex-direction:column; gap:8px; margin-block-start:8px }
+.dashboard-native-container .dcCduFl{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcCduFl input{ padding:6px 8px; border:1px solid var(--bd2); border-radius:6px; background:var(--s1); color:var(--t1); font:inherit; font-size:13px }
+.dashboard-native-container .dcCduFl[data-bad="1"] input{ border-color:#ef4444 }
+.dashboard-native-container .dcCduBad{ margin:6px 0 0; color:#ef4444; font-size:12px }
+.dashboard-native-container .dcCduRt th:first-child{ inline-size:auto }
+.dashboard-native-container .dcCduOv .alcardt, .dashboard-native-container .dcCduD .alcardt{ white-space:normal; min-inline-size:0 }
+.dashboard-native-container .dcCduRulesB{ flex:none; white-space:nowrap }
+.dashboard-native-container .dcCduD .dcH .ipop{ margin-inline-start:0 }
+.dashboard-native-container .dcCduD .dcCduRulesB{ margin-inline-start:auto }
+.dashboard-native-container .dcCduOv .dcH{ align-items:flex-start }

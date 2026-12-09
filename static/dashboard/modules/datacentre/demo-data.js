@@ -523,6 +523,7 @@ window.EKO_DC_DEMO = (function(){
     rackLimits: { maxSupplyC: 45, minFlowLpm: 140 },
     site: { dewMarginK: 3, dpLowBar: 0.8, pressHighBar: 6, pressLowBar: 0.8, facSupplyHighC: 40, valveDevPct: 10, valveFullPct: 95, spreadK: 1, fillsX: 2, approachDriftK: 1.0, online: { phLo: 8.0, phHi: 10.5, condHi: 3000 } },
     lab: { agoD: 21, nextInD: 71, lab: 'Site laboratory (assumed)', ref: 'LAB-AI-2610', inhibitor: 'IAT', glycolPct: 26.5, ph: 9.4, reserveMl: 6.2, cuPpm: 0.4, fePpm: 0.6, hardPpm: 12, clPpm: 4, so4Ppm: 6 },
+    labBasis: 'OCP PG25 guidelines, Table 14 in-use limits; pH 8.0 to 10.5 for an IAT inhibitor',
     labLimits: [ { k: 'glycolPct', lo: 24, hi: 29, u: '%' }, { k: 'ph', lo: 8.0, hi: 10.5, u: '' }, { k: 'reserveMl', lo: 4, u: 'mL' }, { k: 'cuPpm', hi: 3, u: 'ppm' }, { k: 'fePpm', hi: 3, u: 'ppm' },
                  { k: 'hardPpm', hi: 50, u: 'ppm' }, { k: 'clPpm', hi: 25, u: 'ppm' }, { k: 'so4Ppm', hi: 25, u: 'ppm' } ],
     baseline: { agoD: 138, phase: 'Integrated systems test (assumed)', ref: 'CX-AI-L5', hydroBar: 9, hydroMin: 60, hydro: 'pass', flush: 'pass', fillsWeek: 1,

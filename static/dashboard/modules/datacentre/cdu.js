@@ -205,6 +205,109 @@
     ["bySrc.eko", "EKO rule", "قاعدة EKO"],
     ["bySrc.both", "CDU controller and EKO rule, shown once", "وحدة تحكم CDU وقاعدة EKO، يظهر مرة واحدة"],
     ["p_noneV", "none", "لا يوجد"]
+,
+    ["labT", "Last lab result", "آخر نتيجة مختبر"],
+    ["labSub", "{d} · {lab} · {ref}", "{d} · {lab} · {ref}"],
+    ["colP", "Parameter", "المعيار"],
+    ["colR", "Result", "النتيجة"],
+    ["colL", "In use limit", "حد الاستخدام"],
+    ["colS", "State", "الحالة"],
+    ["within", "Within", "ضمن الحد"],
+    ["outside", "Outside", "خارج الحد"],
+    ["lp.glycolPct", "Glycol", "الغليكول"],
+    ["lp.ph", "pH ({i})", "الأس الهيدروجيني ({i})"],
+    ["lp.reserveMl", "Reserve alkalinity", "القلوية الاحتياطية"],
+    ["lp.cuPpm", "Copper", "النحاس"],
+    ["lp.fePpm", "Iron", "الحديد"],
+    ["lp.hardPpm", "Hardness", "العسر"],
+    ["lp.clPpm", "Chloride", "الكلوريد"],
+    ["lp.so4Ppm", "Sulfate", "الكبريتات"],
+    ["lim", "{a} to {b}", "{a} إلى {b}"],
+    ["limLo", "above {a}", "فوق {a}"],
+    ["limHi", "below {b}", "تحت {b}"],
+    ["labNext", "Next sample due {d}", "العينة التالية مستحقة {d}"],
+    ["labOnline", "Online now: pH {p}, conductivity {c} µS/cm, turbidity not fitted", "القياس المباشر الآن: الأس الهيدروجيني {p}، الموصلية {c} ميكروسيمنز/سم، العكارة غير مركبة"],
+    ["labSrc", "Limits: {b}", "الحدود: {b}"],
+    ["addLab", "Add lab result", "إضافة نتيجة مختبر"],
+    ["addBase", "Add baseline", "إضافة مرجع"],
+    ["logItem", "Log item", "تسجيل بند"],
+    ["engOnly", "Engineers add records", "يضيف المهندسون السجلات"],
+    ["cmms", "Open in CAFM", "فتح في CAFM"],
+    ["cmmsTip", "The CAFM link is set per site; there is none in this demo", "رابط CAFM يُضبط لكل موقع؛ لا يوجد في هذا العرض"],
+    ["baseT", "Commissioning baseline", "مرجع التشغيل الأولي"],
+    ["baseSub", "{d} · {ph} · {ref}", "{d} · {ph} · {ref}"],
+    ["band", "Load band {lo} to {hi} % (now {n} %)", "نطاق الحمل {lo} إلى {hi} ٪ (الآن {n} ٪)"],
+    ["colV", "Value", "القيمة"],
+    ["colB", "Commissioning", "التشغيل الأولي"],
+    ["colN", "Now", "الآن"],
+    ["colD", "Drift", "الانحراف"],
+    ["bApp", "Approach", "الاقتراب"],
+    ["bDt", "ΔT", "ΔT"],
+    ["bFlow", "Flow", "التدفق"],
+    ["bSpeed", "Pump speed for this flow", "سرعة المضخة لهذا التدفق"],
+    ["bDp", "Differential pressure", "فرق الضغط"],
+    ["bFil", "Filter ΔP", "ΔP المرشح"],
+    ["bFills", "Fill events a week", "مرات التعبئة في الأسبوع"],
+    ["baseTests", "Hydrostatic {b} bar for {m} min: {h} · flush: {f} · failure mode tests: {n} of {t} pass", "اختبار الضغط {b} بار لمدة {m} دقيقة: {h} · الغسل: {f} · اختبارات أنماط العطل: {n} من {t} ناجحة"],
+    ["pass", "pass", "ناجح"],
+    ["fail", "fail", "راسب"],
+    ["mtHours", "Run hours", "ساعات التشغيل"],
+    ["mtPump", "Pump", "المضخة"],
+    ["mtRun", "Running", "تعمل"],
+    ["mtStop", "Stopped", "متوقفة"],
+    ["mtChg", "Last pump changeover {d}, {n} days ago, weekly", "آخر تبديل للمضخات {d}، قبل {n} أيام، أسبوعيا"],
+    ["mtFil", "Filter last cleaned {d}; loading {p} %", "آخر تنظيف للمرشح {d}؛ الامتلاء {p} ٪"],
+    ["mtNext", "Next service {d}", "الخدمة التالية {d}"],
+    ["mtLog", "Maintenance and fill log", "سجل الصيانة والتعبئة"],
+    ["lg.topup", "Top up {l} L", "تعبئة {l} لتر"],
+    ["lg.changeover", "Pump changeover", "تبديل المضخات"],
+    ["lg.filter", "Filter cleaned", "تنظيف المرشح"],
+    ["lg.other", "{t}", "{t}"],
+    ["lgBy", "{by} · {wo}", "{by} · {wo}"],
+    ["drLab", "Add lab result", "إضافة نتيجة مختبر"],
+    ["drBase", "Add baseline", "إضافة مرجع"],
+    ["drLog", "Log item", "تسجيل بند"],
+    ["save", "Save", "حفظ"],
+    ["cancel", "Cancel", "إلغاء"],
+    ["discard", "Discard the entries", "تجاهل الإدخالات"],
+    ["dirtyQ", "The entries are not saved.", "الإدخالات غير محفوظة."],
+    ["badF", "Check the marked fields", "راجع الحقول المعلَّمة"],
+    ["saved", "Added by {u} ({r}) at {t}. Records are added, never changed.", "أضافه {u} ({r}) عند {t}. تُضاف السجلات ولا تُغيَّر."],
+    ["fDate", "Date", "التاريخ"],
+    ["fLab", "Laboratory", "المختبر"],
+    ["fRef", "Report reference", "مرجع التقرير"],
+    ["fBand", "Load band, lower % (for example 90)", "نطاق الحمل، الحد الأدنى ٪ (مثلا 90)"],
+    ["fItem", "Item", "البند"],
+    ["fWo", "Work order reference", "مرجع أمر العمل"],
+    ["fL", "Top up, litres", "التعبئة، لتر"],
+    ["fSpeed", "Pump speed %", "سرعة المضخة ٪"],
+    ["fFlowL", "Flow L/min", "التدفق ل/د"],
+    ["fDpB", "Differential pressure bar", "فرق الضغط بار"],
+    ["fAppK", "Approach K", "الاقتراب ك"],
+    ["fDtK", "ΔT K", "ΔT ك"],
+    ["drClose", "Close", "إغلاق"],
+    ["rulesT", "Alarm rules (illustrative, site defaults)", "قواعد الإنذار (توضيحية، إعدادات الموقع الافتراضية)"],
+    ["gCdu", "Raised by the CDU controller (EKO checks the same points)", "ترفعها وحدة تحكم CDU (ويفحص EKO النقاط نفسها)"],
+    ["gEko", "EKO rules (the CDU does not raise these)", "قواعد EKO (لا ترفعها وحدة CDU)"],
+    ["colId", "Rule", "القاعدة"],
+    ["colCond", "Condition and default", "الشرط والقيمة الافتراضية"],
+    ["colPri", "Priority", "الأولوية"],
+    ["states", "States, not alarms: dew point override on, pump changeover overdue, coolant sample due or overdue, maintenance due, CDU in manual or local mode.", "حالات وليست إنذارات: تجاوز نقطة الندى يعمل، تبديل المضخات متأخر، عينة سائل التبريد مستحقة أو متأخرة، صيانة مستحقة، وحدة CDU في الوضع اليدوي أو المحلي."],
+    ["srcDef", "Default from: {s}", "القيمة الافتراضية من: {s}"],
+    ["mtInfo", "Filter loading is C11: (filter ΔP minus its clean value) ÷ (alarm limit minus clean value). Days since the pump changeover is C17, from the pump run states.", "امتلاء المرشح هو C11: (ΔP المرشح ناقص قيمته نظيفا) ÷ (حد الإنذار ناقص القيمة نظيفا). الأيام منذ تبديل المضخات هي C17، من حالات تشغيل المضخات."],
+    ["baseInfo", "Drift is C16: the value now minus the commissioning value at the same 10 % load band.", "الانحراف هو C16: القيمة الآن ناقص قيمة التشغيل الأولي عند نطاق الحمل نفسه بخطوة 10 ٪."],
+    ["rulesBtn", "Alarm rules ({n})", "قواعد الإنذار ({n})"],
+    ["labDemo", "Site laboratory (assumed)", "مختبر الموقع (مفترض)"],
+    ["note", "Acknowledge in EKO", "إقرار في EKO"],
+    ["noted", "Acknowledged in EKO by {u} ({r}) at {t}. Nothing is sent to the CDU or the BMS.", "أقرّ به {u} ({r}) في EKO عند {t}. لا يُرسل شيء إلى وحدة CDU أو BMS."],
+    ["ackCdu", "CDU controller acknowledgement: not acknowledged (as the CDU reports it)", "إقرار وحدة تحكم CDU: غير مُقَر (كما تبلغ عنه وحدة CDU)"],
+    ["ackEko", "EKO rule: the source has no acknowledgement", "قاعدة EKO: لا إقرار في المصدر"],
+    ["tabC", "Coolant", "سائل التبريد"],
+    ["tabB", "Baseline", "المرجع"],
+    ["tabM", "Maintenance", "الصيانة"],
+    ["alTip", "Rule {id}", "القاعدة {id}"]
+,
+    ["noteCf", "Acknowledge \"{t}\" in EKO? Nothing is sent to the CDU or the BMS.", "تسجيل «{t}» في EKO؟ لا يُرسل شيء إلى وحدة CDU أو BMS."]
   ];
   WORDS.forEach(([k, en, ar]) => { I.en['dc.cdu.' + k] = en; I.ar['dc.cdu.' + k] = ar; });
 
@@ -218,9 +321,19 @@
   const hms = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
   const MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'] };
   const dayAt = (E, ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON[E.lang === 'ar' ? 'ar' : 'en'][d.getMonth()] + ' ' + iso(E, at(E, ms)); };
+  const dateAt = (E, ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON[E.lang === 'ar' ? 'ar' : 'en'][d.getMonth()] + ' ' + d.getFullYear(); };
   function dur(E, ms){
     const m = Math.max(0, Math.round(ms / 60000)), dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
     return dd ? dd + ' ' + w(E, 'd') + ' ' + hh + ' ' + w(E, 'h') : hh ? hh + ' ' + w(E, 'h') + ' ' + mm + ' ' + w(E, 'min') : mm + ' ' + w(E, 'min');
+  }
+
+  const recsOf = E => E.state.dcCduRecs || { lab: [], base: [], log: [] };
+  const localDate = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+  const parseDate = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN; };
+  /* the lab result in use: the last one an engineer added, else the site's own */
+  function labNow(E, X, now){
+    const r = recsOf(E).lab, nextDueMs = now + X.lab.nextInD * 864e5;
+    return r.length ? Object.assign({}, X.lab, r[r.length - 1], { dateMs: parseDate(r[r.length - 1].date), nextDueMs }) : Object.assign({}, X.lab, { dateMs: now - X.lab.agoD * 864e5, nextDueMs });
   }
 
   /* ---------- the point values P01 to P39 at the page clock ---------- */
@@ -235,7 +348,7 @@
       cdus: X.cdus.map(c => ({ id: c.id, role: c.role, ready: c.ready, run: c.role === 'duty', comms: 'OK', rated: c.ratedKw })),
       it: X.racks.reduce((s, r) => s + r.kw, 0), racks: X.racks.length,
       last: Math.floor(now / (sec * 1000)) * sec * 1000 - X.interval.lastAgoS * 1000, weekAgo: X.tank.weekAgoPct,
-      lastChangeover: now - X.changeover.agoH * H, lab: Object.assign({}, X.lab, { nextDueMs: now + X.lab.nextInD * D })
+      lastChangeover: now - X.changeover.agoH * H, lab: labNow(E, X, now)
     };
   }
 
@@ -419,8 +532,16 @@
   /* ---------- zone D: the alarms of this pod and the control state ---------- */
   function zoneD(E, v, c, A){
     const X = cduOf(E), sep = E.lang === 'ar' ? '، ' : ', ';
+    const noted = E.state.dcCduNoted || {}, armed = E.state.dcCduArm;
+    const ackBox = a => {
+      const n = noted[a.id];
+      if(n) return `<p class="dcCduNoted" data-k="noted">${esc(w(E, 'noted', { u: n.who, r: n.role, t: iso(E, at(E, n.at)) }))}</p>`;
+      if(armed === a.id) return `<div class="dcCduAsk" role="alert"><b>${esc(w(E, 'noteCf', { t: ruleText(E, a.rule) }))}</b><span class="dcCduActs"><button type="button" class="btnP btnSm" data-act="dcCduAck" data-id="${a.id}" aria-pressed="true">${esc(w(E, 'note'))}</button><button type="button" class="btnG btnSm" data-act="dcCduDisarm">${esc(w(E, 'cancel'))}</button></span></div>`;
+      return `<button type="button" class="btnG btnSm" data-act="dcCduAck" data-id="${a.id}" aria-pressed="false">${esc(w(E, 'note'))}</button>`;
+    };
     const rows = A.length ? `<ul class="dcCduAl">${A.map(a => `<li class="dcCduAr" data-al="${a.id}" data-p="${a.pri}"><div class="dcCduAt">${priTag(E, a.pri)}<span>${esc(ruleText(E, a.rule))}</span></div>`
-      + `<p class="dcMeta">${esc([w(E, 'bySrc.' + a.by), dayAt(E, a.at) + sep + dur(E, v.now - a.at)].join(' · '))}</p></li>`).join('')}</ul>` : `<p class="dcNone">${esc(w(E, 'none'))}</p>`;
+      + `<p class="dcMeta">${esc([w(E, 'bySrc.' + a.by), dayAt(E, a.at) + sep + dur(E, v.now - a.at)].join(' · '))}</p>`
+      + `<div class="dcCduAa">${ackBox(a)}<span class="dcMeta">${esc(w(E, a.by === 'eko' ? 'ackEko' : 'ackCdu'))}</span></div></li>`).join('')}</ul>` : `<p class="dcNone">${esc(w(E, 'none'))}</p>`;
     const ctl = v.ctl, d = v.cdus.find(q => q.role === 'duty'), s = v.cdus.find(q => q.role === 'standby'), lead = v.cdus.find(q => q.run) || d, other = v.cdus.find(q => !q.run) || s;
     const kv = [[w(E, 'ctlPump'), w(E, 'ctlPumpV', { m: w(E, { DP: 'mDP', flow: 'mFlow', temp: 'mTemp', speed: 'mSpeed' }[ctl.pumpMode] || 'mDP'), v: num(ctl.pumpSp, 1), u: u(E, ctl.pumpMode === 'DP' ? 'bar' : 'lpm') })],
       [w(E, 'ctlValve'), ctl.valveMode === 'supply' ? w(E, 'ctlValveV', { v: num(ctl.valveSpC) }) : w(E, 'ctlValveA', { v: num(ctl.valveSpK || 0, 1) })],
@@ -430,7 +551,7 @@
       [w(E, 'ctlPr'), w(E, 'ctlPrV', { s: R3(E, c.C09), a: c.pa, n: c.pr })], [w(E, 'ctlCr'), w(E, 'ctlPrV', { s: R3(E, c.C10), a: c.ca, n: c.cr })],
       [w(E, 'ctlFeeds'), Object.keys(v.P30).every(f => v.P30[f] === 'OK') ? w(E, 'feedsOk') : w(E, 'feedsX', { f: Object.keys(v.P30).filter(f => v.P30[f] !== 'OK').join(', ') })],
       [w(E, 'ctlAge'), w(E, 'ctlAgeV', { s: X.interval.s, t: iso(E, hms(v.last)) })]];
-    return `<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">${esc(w(E, 'zD'))}</span>${info(E, [w(E, 'zDinfo')], 'dc-cdu-d')}</div>${rows}`
+    return `<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">${esc(w(E, 'zD'))}</span>${info(E, [w(E, 'zDinfo')], 'dc-cdu-d')}<button type="button" class="btnG btnSm dcCduRulesB" data-act="dcCduOv" data-v="rules">${esc(w(E, 'rulesBtn', { n: X.rules.length }))}</button></div>${rows}`
       + `<div class="dcH dcCduH2"><span class="alcardt">${esc(w(E, 'ctl'))}</span>${info(E, [w(E, 'ctlInfo')], 'dc-cdu-ctl')}</div>`
       + `<dl class="dcCduKv">${kv.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`;
   }
@@ -481,25 +602,123 @@
     g.push(tx(m.l, H - 6, xl[0], 'start'), tx(W - m.r, H - 6, xl[1], 'end'));
     return `<svg class="dcKpSvg dcCduSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w(E, METRIC.find(q => q[0] === M)[1]) + ', ' + w(E, 'modelled'))}">${g.join('')}</svg>`;
   }
-  function zoneE(E, v, c){
-    return `<div class="alcard dcCard dcCduE" data-zone="E"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span></div>`
-      + `<div class="dcCduRow">${seg('dcCduMetric', metricOf(E), METRIC.map(([k, t]) => [k, w(E, t)]), w(E, 'tabT'))}${seg('dcCduRange', rangeOf(E), [['24', w(E, 'r24')], ['7', w(E, 'r7')], ['30', w(E, 'r30')]], w(E, 'tabT'))}</div>`
-      + `${chart(E, v, c)}<p class="dcMeta">${esc(w(E, 'modelled'))}</p></div>`;
+  const TABS = [['trends', 'tabT'], ['coolant', 'tabC'], ['baseline', 'tabB'], ['maint', 'tabM']];
+  const tabOf = E => TABS.some(x => x[0] === E.state.dcCduTab) ? E.state.dcCduTab : 'trends';
+  const isEng = E => !E.role || E.role() === 'engineer' || E.role() === 'superuser';
+  const addBtn = (E, k, label) => isEng(E) ? `<button type="button" class="btnG btnSm" data-act="dcCduOv" data-v="dr:${k}">${esc(label)}</button>` : `<button type="button" class="btnG btnSm" disabled title="${esc(w(E, 'engOnly'))}">${esc(label)}</button>`;
+  const limText = (E, q) => q.lo != null && q.hi != null ? w(E, 'lim', { a: num(q.lo, q.lo % 1 ? 1 : 0), b: num(q.hi, q.hi % 1 ? 1 : 0) }) : q.lo != null ? w(E, 'limLo', { a: num(q.lo) }) : w(E, 'limHi', { b: num(q.hi) });
+  function coolant(E, v){
+    const X = cduOf(E), L = v.lab, bad = labOut(X, L);
+    const rows = X.labLimits.map(q => `<tr data-k="${q.k}"${bad.includes(q.k) ? ' data-out="1"' : ''}><th scope="row">${esc(w(E, 'lp.' + q.k, { i: L.inhibitor || 'IAT' }))}</th><td>${esc(num(+L[q.k], String(L[q.k]).includes('.') ? 1 : 0) + (q.u ? NB + q.u : ''))}</td>`
+      + `<td>${esc(limText(E, q) + (q.u ? NB + q.u : ''))}</td><td>${bad.includes(q.k) ? `<span class="dcCduPri" data-p="medium"><span class="ekPriIc" data-sev="medium" data-ack="0" aria-hidden="true"></span>${esc(w(E, 'outside'))}</span>` : esc(w(E, 'within'))}</td></tr>`).join('');
+    return `<div class="dcCduSub"><div class="dcCduRow"><b>${esc(w(E, 'labT'))}</b><span class="dcMeta">${esc(w(E, 'labSub', { d: dateAt(E, L.dateMs), lab: L.lab === X.lab.lab ? w(E, 'labDemo') : L.lab, ref: iso(E, L.ref) }))}</span>${info(E, [w(E, 'labSrc', { b: X.labBasis })], 'dc-cdu-lab')}<span class="dcCduSp"></span>${addBtn(E, 'lab', w(E, 'addLab'))}</div>`
+      + `<table class="dcCduTb"><thead><tr><th scope="col">${esc(w(E, 'colP'))}</th><th scope="col">${esc(w(E, 'colR'))}</th><th scope="col">${esc(w(E, 'colL'))}</th><th scope="col">${esc(w(E, 'colS'))}</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<p class="dcMeta">${esc(w(E, 'labNext', { d: dateAt(E, L.nextDueMs) }))} · ${esc(w(E, 'labOnline', { p: num(v.P27, 1), c: num(v.P28) }))}</p></div>`;
   }
+  function baseline(E, v, c){
+    const X = cduOf(E), B = X.baseline, b = c.band, runP = v.pumps.find(p => p.run) || { speedPct: 0 };
+    const R = (k, base, now, unit, d, dg) => `<tr><th scope="row">${esc(w(E, k))}</th><td>${esc(num(base, dg) + (unit ? NB + unit : ''))}</td><td>${esc(num(now, dg) + (unit ? NB + unit : ''))}</td><td>${d == null ? '' : esc((d > 0 ? '+' : '') + num(d, dg) + (unit ? NB + unit : ''))}</td></tr>`;
+    const recs = recsOf(E).base.map(r => `<li>${esc(dayAt(E, r.at) + ' · ' + w(E, 'band', { lo: r.lo, hi: r.lo + 10, n: num(c.load) }) + ' · ' + w(E, 'saved', { u: r.who, r: r.role, t: iso(E, at(E, r.at)) }))}</li>`).join('');
+    return `<div class="dcCduSub"><div class="dcCduRow"><b>${esc(w(E, 'baseT'))}</b>${info(E, [w(E, 'baseInfo')], 'dc-cdu-base')}<span class="dcMeta">${esc(w(E, 'baseSub', { d: dateAt(E, v.now - B.agoD * 864e5), ph: B.phase, ref: iso(E, B.ref) }))}</span><span class="dcCduSp"></span>${addBtn(E, 'base', w(E, 'addBase'))}</div>`
+      + `<p class="dcMeta">${esc(w(E, 'band', { lo: b.lo, hi: b.hi, n: num(c.load) }))}</p>`
+      + `<table class="dcCduTb"><thead><tr><th scope="col">${esc(w(E, 'colV'))}</th><th scope="col">${esc(w(E, 'colB'))}</th><th scope="col">${esc(w(E, 'colN'))}</th><th scope="col">${esc(w(E, 'colD'))}</th></tr></thead><tbody>`
+      + `${R('bApp', b.approachK, c.C01, u(E, 'k'), c.C16.app, 1)}${R('bDt', b.dtK, c.C02, u(E, 'k'), null, 1)}${R('bFlow', b.flowLpm, v.P07, u(E, 'lpm'), null, 0)}${R('bSpeed', b.speedPct, runP.speedPct, u(E, 'pct'), c.C16.speed, 0)}`
+      + `${R('bDp', b.dpBar, v.P06, u(E, 'bar'), c.C16.dp, 1)}${R('bFil', b.filterBar, v.P19, u(E, 'bar'), null, 2)}${R('bFills', B.fillsWeek, c.C15.wk, '', null, 0)}</tbody></table>`
+      + `<p class="dcMeta">${esc(w(E, 'baseTests', { b: B.hydroBar, m: B.hydroMin, h: w(E, B.hydro), f: w(E, B.flush), n: B.tests.filter(t => t.r === 'pass').length, t: B.tests.length }))}</p>${recs ? `<ul class="dcCduLog">${recs}</ul>` : ''}</div>`;
+  }
+  function maint(E, v, c){
+    const X = cduOf(E);
+    const hrs = v.pumps.map(p => `<tr><th scope="row">${esc(iso(E, p.id))}</th><td>${esc(num(p.hours) + NB + w(E, 'h'))}</td><td>${esc(w(E, p.run ? 'mtRun' : 'mtStop'))}</td></tr>`).join('');
+    const log = recsOf(E).log.map(r => ({ k: 'other', at: r.at, by: r.who + ' (' + r.role + ')', wo: r.wo, l: r.l, t: r.item }))
+      .concat(X.log.map(r => ({ k: r.k, at: v.now - r.agoH * 36e5, by: r.by, wo: r.wo, l: r.l }))).sort((a, b) => b.at - a.at)
+      .map(r => `<li><span class="dcMeta">${esc(dayAt(E, r.at))}</span><span>${esc(r.k === 'other' ? (r.t || '') + (r.l ? ' · ' + w(E, 'lg.topup', { l: r.l }) : '') : w(E, 'lg.' + r.k, { l: r.l }))}</span><span class="dcMeta">${esc(w(E, 'lgBy', { by: r.by, wo: iso(E, r.wo || '') }))}</span></li>`).join('');
+    return `<div class="dcCduSub"><div class="dcCduRow"><b>${esc(w(E, 'mtHours'))}</b>${info(E, [w(E, 'mtInfo')], 'dc-cdu-mt')}<span class="dcCduSp"></span>${addBtn(E, 'log', w(E, 'logItem'))}<button type="button" class="btnG btnSm" disabled title="${esc(w(E, 'cmmsTip'))}">${esc(w(E, 'cmms'))}</button></div>`
+      + `<table class="dcCduTb"><tbody>${hrs}</tbody></table>`
+      + `<p class="dcMeta">${esc(w(E, 'mtChg', { d: dayAt(E, v.lastChangeover), n: c.C17 }))}</p><p class="dcMeta">${esc(w(E, 'mtFil', { d: dateAt(E, v.now - X.filter.cleanedAgoD * 864e5), p: num(c.C11) }))}</p><p class="dcMeta">${esc(w(E, 'mtNext', { d: dateAt(E, v.now + X.nextServiceInD * 864e5) }))}</p>`
+      + `<div class="dcH dcCduH2"><span class="alcardt">${esc(w(E, 'mtLog'))}</span></div><ul class="dcCduLog">${log}</ul></div>`;
+  }
+  function trendsBody(E, v, c){
+    return `<div class="dcCduRow">${seg('dcCduMetric', metricOf(E), METRIC.map(([k, t]) => [k, w(E, t)]), w(E, 'tabT'))}${seg('dcCduRange', rangeOf(E), [['24', w(E, 'r24')], ['7', w(E, 'r7')], ['30', w(E, 'r30')]], w(E, 'tabT'))}</div>${chart(E, v, c)}<p class="dcMeta">${esc(w(E, 'modelled'))}</p>`;
+  }
+  function zoneE(E, v, c){
+    const tab = tabOf(E), body = tab === 'coolant' ? coolant(E, v) : tab === 'baseline' ? baseline(E, v, c) : tab === 'maint' ? maint(E, v, c) : trendsBody(E, v, c);
+    return `<div class="alcard dcCard dcCduE" data-zone="E" data-tab="${tab}"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span></div>`
+      + `<div class="pftabs dcTabs" role="tablist" aria-label="${esc(w(E, 'zE'))}">${TABS.map(([k, t]) => `<button type="button" class="pftab" role="tab" data-act="dcCduTab" data-v="${k}" aria-selected="${tab === k}">${esc(w(E, t))}</button>`).join('')}</div>${body}</div>`;
+  }
+
+  /* ---------- the right column's cards: the alarm rules, and the three drawers an engineer adds a record with ---------- */
+  const ovOf = E => { const o = E.state.dcCduOv; return o === 'rules' || ['dr:lab', 'dr:base', 'dr:log'].includes(o) ? o : ''; };
+  const xBtn = (E, label) => `<button type="button" class="iconbtn icon26 dcCduX" data-act="dcCduOv" data-v="" aria-label="${esc(label)}" title="${esc(label)}">×</button>`;
+  const delayText = (E, sec) => !sec ? w(E, 'dImm') : sec % 60 ? w(E, 'dS', { n: sec }) : w(E, 'dM', { n: sec / 60 });
+  function rulesCard(E){
+    const X = cduOf(E), row = r => `<tr data-r="${r.id}" data-by="${r.by}" title="${esc(w(E, 'alTip', { id: r.id }))}"><th scope="row">${esc(ruleText(E, r))}<span class="dcMeta"> · ${esc(delayText(E, r.delayS))} · ${esc(w(E, 'srcDef', { s: iso(E, r.src) }))}</span></th><td>${priTag(E, r.pri)}</td></tr>`;
+    const grp = (by, t) => `<div class="dcH dcCduH2"><span class="alcardt">${esc(w(E, t))}</span></div><table class="dcCduTb dcCduRt"><thead><tr><th scope="col">${esc(w(E, 'colCond'))}</th><th scope="col">${esc(w(E, 'colPri'))}</th></tr></thead><tbody>${X.rules.filter(r => r.by === by).map(row).join('')}</tbody></table>`;
+    return `<div class="alcard dcCard dcCduOv" data-ov="rules"><div class="dcH"><span class="alcardt">${esc(w(E, 'rulesT'))}</span><span class="dcCduSp"></span>${xBtn(E, w(E, 'drClose'))}</div>${grp('cdu', 'gCdu')}${grp('eko', 'gEko')}<p class="dcMeta">${esc(w(E, 'states'))}</p></div>`;
+  }
+  const FORMS = { lab: [['date', 'fDate', 'date'], ['lab', 'fLab', 'text'], ['ref', 'fRef', 'text'], ['glycolPct', 'lp.glycolPct', 'num'], ['ph', 'lp.ph', 'num'], ['reserveMl', 'lp.reserveMl', 'num'], ['cuPpm', 'lp.cuPpm', 'num'], ['fePpm', 'lp.fePpm', 'num'], ['hardPpm', 'lp.hardPpm', 'num'], ['clPpm', 'lp.clPpm', 'num'], ['so4Ppm', 'lp.so4Ppm', 'num']],
+    base: [['date', 'fDate', 'date'], ['lo', 'fBand', 'num'], ['approachK', 'fAppK', 'num'], ['dtK', 'fDtK', 'num'], ['flowLpm', 'fFlowL', 'num'], ['speedPct', 'fSpeed', 'num'], ['dpBar', 'fDpB', 'num']],
+    log: [['date', 'fDate', 'date'], ['item', 'fItem', 'text'], ['wo', 'fWo', 'text'], ['l', 'fL', 'numOpt']] };
+  /* what is typed so far lives here, not in the page state: a render must not lose it */
+  const FORM = { kind: '', v: {}, dirty: false, ask: false, bad: [] };
+  const formReset = kind => { FORM.kind = kind || ''; FORM.v = {}; FORM.dirty = false; FORM.ask = false; FORM.bad = []; };
+  function drawer(E, kind){
+    const F = FORMS[kind], title = { lab: 'drLab', base: 'drBase', log: 'drLog' }[kind]; if(!F) return '';
+    if(FORM.kind !== kind) formReset(kind);
+    const today = localDate(E.nowMs());
+    return `<div class="alcard dcCard dcCduOv dcCduDr" data-ov="dr" data-kind="${kind}" role="dialog" aria-label="${esc(w(E, title))}"><div class="dcH"><span class="alcardt">${esc(w(E, title))}</span><span class="dcCduSp"></span>${xBtn(E, w(E, 'drClose'))}</div>`
+      + `<div class="dcCduForm">${F.map(([k, lb, ty]) => `<label class="dcCduFl"${FORM.bad.includes(k) ? ' data-bad="1"' : ''}><span>${esc(w(E, lb, { i: 'IAT' }))}</span><input type="text" inputmode="${ty === 'text' ? 'text' : ty === 'date' ? 'numeric' : 'decimal'}" data-f="${k}" value="${esc(FORM.v[k] != null ? FORM.v[k] : ty === 'date' ? today : '')}" dir="ltr"></label>`).join('')}</div>`
+      + `${FORM.bad.length ? `<p class="dcCduBad" role="alert">${esc(w(E, 'badF'))}</p>` : ''}${FORM.ask ? `<p class="dcCduBad" role="alert">${esc(w(E, 'dirtyQ'))}</p>` : ''}`
+      + `<div class="dcCduActs"><button type="button" class="btnP btnSm" data-act="dcCduSave" data-v="${kind}">${esc(w(E, 'save'))}</button>${FORM.ask ? `<button type="button" class="btnG btnSm" data-act="dcCduDiscard">${esc(w(E, 'discard'))}</button>` : `<button type="button" class="btnG btnSm" data-act="dcCduCancel">${esc(w(E, 'cancel'))}</button>`}</div></div>`;
+  }
+  const overlay = E => { const o = ovOf(E); return o === 'rules' ? rulesCard(E) : o ? drawer(E, o.slice(3)) : ''; };
+  const whoOf = E => { const u = E.data && E.data.user; return (u && (E.lang === 'ar' ? u.nameAr || u.name : u.name)) || w(E, 'you'); };
+  const roleOf = E => { const r = E.role ? E.role() : 'engineer', k = { technician: 'roleTechnician', engineer: 'roleEngineer', executive: 'roleExecutive', manager: 'roleManager', security: 'roleSecurity', partner: 'rolePartner', superuser: 'roleSuperUser' }[r]; return k && E.t(k) !== k ? E.t(k) : r; };
 
   P.WIDGETS.dcCdu = E => {
     if(!cduOf(E)) return `<div class="pwarea dcCdu" data-pg="dc-cdu"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
     return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}</div>`
       + `${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${loopInfo(E)}</div>${drawing(E, v, c)}</div>`
-      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${zoneD(E, v, c, A)}</aside></div></div>`;
+      + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || zoneD(E, v, c, A)}</aside></div></div>`;
   };
+
+  /* Esc closes the rules card or a drawer (an edited drawer asks first); what is typed in a drawer is kept as it is typed */
+  if(typeof document !== 'undefined'){
+    document.addEventListener('keydown', ev => {
+      const E = window.EKO;
+      if(ev.key !== 'Escape' || !E || !E.state || ev.defaultPrevented || !document.querySelector('.dcCdu') || document.querySelector('.ipop[aria-expanded="true"]') || !ovOf(E)) return;
+      ev.preventDefault();
+      if(ovOf(E) !== 'rules' && FORM.dirty && !FORM.ask){ FORM.ask = true; E.set({}); return; }
+      formReset(''); E.set({ dcCduOv: null });
+      setTimeout(() => { const b = document.querySelector('.dcCduRulesB'); if(b) b.focus(); }, 60);
+    });
+    document.addEventListener('input', ev => { const t = ev.target; if(t && t.dataset && t.dataset.f && FORM.kind && t.closest && t.closest('.dcCduDr')){ FORM.v[t.dataset.f] = t.value; FORM.dirty = true; } });
+  }
 
   window.EKO_DC_CDU = { V, calc, alarms, chips, cduOf };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     dcCduMetric: el => { const E = window.EKO; E.set({ dcCduMetric: el.dataset.v });
       if(el.closest('.dcCduTile')) setTimeout(() => { const z = document.querySelector('.dcCduE'); if(z) z.scrollIntoView({ block: 'nearest' }); }, 40); },
     dcCduRange: el => window.EKO.set({ dcCduRange: el.dataset.v }),
+    dcCduTab: el => window.EKO.set({ dcCduTab: el.dataset.v }),
+    dcCduOv: el => { const E = window.EKO, v = el.dataset.v || null; if(!v || !v.startsWith('dr:')) formReset(''); E.set({ dcCduOv: v });
+      setTimeout(() => { const t = document.querySelector(v ? '.dcCduOv input, .dcCduOv .dcCduX' : '.dcCduRulesB'); if(t) t.focus(); }, 60); },
+    /* acknowledging takes two presses: the record is in EKO and cannot be taken back; nothing goes to the CDU or the BMS */
+    dcCduAck: el => { const E = window.EKO, id = el.dataset.id; if(!id) return;
+      if(E.state.dcCduArm !== id){ E.set({ dcCduArm: id }); setTimeout(() => { if(window.EKO === E && E.state.dcCduArm === id) E.set({ dcCduArm: null }); }, 8000); return; }
+      E.set({ dcCduArm: null, dcCduNoted: Object.assign({}, E.state.dcCduNoted, { [id]: { who: whoOf(E), role: roleOf(E), at: E.nowMs() } }) }); },
+    dcCduDisarm: () => window.EKO.set({ dcCduArm: null }),
+    dcCduSave: el => { const E = window.EKO, kind = el.dataset.v, F = FORMS[kind]; if(!F) return;
+      if(typeof document !== 'undefined') document.querySelectorAll('.dcCduDr input[data-f]').forEach(i => { FORM.v[i.dataset.f] = i.value; });
+      const today = localDate(E.nowMs()), val = k => String(FORM.v[k] == null ? (k === 'date' ? today : '') : FORM.v[k]).trim();
+      const bad = F.filter(([k, , ty]) => { const x = val(k); if(ty === 'date') return !/^\d{4}-\d\d-\d\d$/.test(x) || isNaN(parseDate(x)); if(ty === 'num') return !/^-?\d+(\.\d+)?$/.test(x); if(ty === 'numOpt') return x !== '' && !/^\d+(\.\d+)?$/.test(x); return !x; }).map(f => f[0]);
+      if(bad.length){ FORM.bad = bad; E.set({}); return; }
+      const rec = { who: whoOf(E), role: roleOf(E), at: E.nowMs() };
+      F.forEach(([k, , ty]) => { const x = val(k); rec[k] = ty === 'num' || (ty === 'numOpt' && x) ? parseFloat(x) : x; });
+      const recs = recsOf(E); formReset('');
+      E.set({ dcCduRecs: Object.assign({}, recs, { [kind]: recs[kind].concat([rec]) }), dcCduOv: null }); },
+    dcCduCancel: () => { const E = window.EKO; if(FORM.dirty){ FORM.ask = true; E.set({}); return; } formReset(''); E.set({ dcCduOv: null }); },
+    dcCduDiscard: () => { formReset(''); window.EKO.set({ dcCduOv: null }); },
     dcCduChip: el => { const E = window.EKO, z = el.dataset.zone; if(el.dataset.v === 'dew') E.set({ dcCduMetric: 'dew' });
       setTimeout(() => { const t = document.querySelector('.dcCdu [data-zone="' + z + '"]'); if(t) t.scrollIntoView({ block: 'nearest' }); }, 40); }
   });

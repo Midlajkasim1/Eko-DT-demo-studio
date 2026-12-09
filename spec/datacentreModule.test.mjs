@@ -2238,3 +2238,146 @@ test('Liquid cooling (CDU): Live mode with no plant data says Not configured, an
   assert.match(cdText(cduAt({})), /Not configured/)
   assert.ok(window.EKO_LAYOUTS['dc-cdu'])
 })
+
+// the acts of the CDU page, driven on a page-state copy of the harness's E (no timers, a stub document for the drawer's inputs)
+function cduDrive(mode = 'demo', lang = 'en', role) {
+  const typed = {}, doc = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => Object.entries(typed).map(([f, value]) => ({ dataset: { f }, value })) }
+  const o = overview(mode, lang, doc)
+  popStub(o.window)
+  o.window.setTimeout = () => 0
+  const E2 = { ...o.E, state: {}, set(p) { Object.assign(this.state, p) } }
+  if (role) E2.role = () => role
+  o.window.EKO = E2
+  const acts = o.window.EKO_PLUGIN_ACTS
+  const fire = (act, data = {}) => acts[act]({ dataset: data, closest: () => null })
+  const html = () => o.window.EKO_P.WIDGETS.dcCdu(E2)
+  return { ...o, E2, fire, html, typed, data: o.data }
+}
+const sub = html => cdText(html.match(/<div class="dcCduSub">[\s\S]*?<\/div><\/div>/)?.[0] || html)
+
+test('Liquid cooling (CDU): Coolant tab shows the lab result against its limits, and the online reading', () => {
+  const { fire, html } = cduDrive()
+  fire('dcCduTab', { v: 'coolant' })
+  const h = html(), t = cdText(h.match(/data-tab="coolant"[\s\S]*?<\/table>[\s\S]*?<\/p>/)[0])
+  assert.match(t, /Last lab result \d+ \w+ \d{4} · Site laboratory \(assumed\) · LAB-AI-2610/)
+  assert.match(t, /Glycol 26\.5 % 24 to 29 % Within/)
+  assert.match(t, /pH \(IAT\) 9\.4 8 to 10\.5 Within/)
+  assert.match(t, /Reserve alkalinity 6\.2 mL above 4 mL Within/)
+  assert.match(t, /Copper 0\.4 ppm below 3 ppm Within/)
+  assert.equal((h.match(/<tr data-k="\w+"/g) || []).length, 8)
+  assert.doesNotMatch(h, /data-out="1"/)
+  assert.match(cdText(h), /Next sample due \d+ \w+ \d{4} · Online now: pH 9\.1, conductivity 1,850 µS\/cm, turbidity not fitted/)
+})
+
+test('Liquid cooling (CDU): Baseline tab compares now with commissioning at the same load band', () => {
+  const { fire, html } = cduDrive()
+  fire('dcCduTab', { v: 'baseline' })
+  const t = cdText(html().match(/data-tab="baseline"[\s\S]*?<\/ul>|data-tab="baseline"[\s\S]*?<\/p><\/div>/)[0])
+  assert.match(t, /Load band 90 to 100 % \(now 100 %\)/)
+  assert.match(t, /Approach 3\.4 K 4\.0 K \+0\.6 K/)
+  assert.match(t, /ΔT 10\.0 K 10\.0 K/)
+  assert.match(t, /Flow 1,224 L\/min 1,224 L\/min/)
+  assert.match(t, /Pump speed for this flow 68 % 70 % \+2 %/)
+  assert.match(t, /Fill events a week 1 3/)
+  assert.match(t, /Hydrostatic 9 bar for 60 min: pass · flush: pass · failure mode tests: 4 of 4 pass/)
+})
+
+test('Liquid cooling (CDU): Maintenance tab has run hours, the changeover, filter and service dates and the log, newest first', () => {
+  const { fire, html } = cduDrive()
+  fire('dcCduTab', { v: 'maint' })
+  const h = html(), t = cdText(h.match(/data-tab="maint"[\s\S]*$/)[0])
+  assert.match(t, /CDU-AI-01 pump A 6,240 h Running/); assert.match(t, /CDU-AI-02 pump B 395 h Stopped/)
+  assert.match(t, /Last pump changeover .*, 5 days ago, weekly/)
+  assert.match(t, /Filter last cleaned .*; loading 47 %/); assert.match(t, /Next service \d+ \w+ \d{4}/)
+  const log = [...h.match(/<ul class="dcCduLog">[\s\S]*?<\/ul>/)[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map(m => cdText(m[0]))
+  assert.equal(log.length, 5)
+  assert.match(log[0], /Top up 4 L Shift technician · WO-AI-0412/); assert.match(log[2], /Pump changeover/); assert.match(log[4], /Filter cleaned Mechanical contractor · WO-AI-0233/)
+  assert.match(h, /<button type="button" class="btnG btnSm" disabled title="[^"]*">Open in CAFM<\/button>/)
+})
+
+test('Liquid cooling (CDU): the alarm rules card lists the 26 rules in two groups and replaces the alarms panel', () => {
+  const { fire, html } = cduDrive()
+  assert.match(html(), /class="btnG btnSm dcCduRulesB" data-act="dcCduOv" data-v="rules">Alarm rules \(26\)</)
+  fire('dcCduOv', { v: 'rules' })
+  const h = html()
+  assert.doesNotMatch(h, /dcCard dcCduD"/)
+  assert.equal((h.match(/<tr data-r="A\d\d"/g) || []).length, 26)
+  const cdu = h.match(/data-by="cdu"/g).length, eko = h.match(/data-by="eko"/g).length
+  assert.equal(cdu + eko, 26); assert.ok(cdu > 8 && eko > 8)
+  const t = cdText(h.match(/<div class="alcard dcCard dcCduOv" data-ov="rules">[\s\S]*?<\/div><\/div>$|<div class="alcard dcCard dcCduOv" data-ov="rules">[\s\S]*?<\/aside>/)[0])
+  assert.match(t, /Leak detector Critical · immediate · Default from: OCP Deschutes; vendor Critical/)
+  assert.match(t, /TCS supply more than 2 K above setpoint · after 2 min/)
+  assert.match(t, /Facility valve at 95 % or more for 10 min · after 10 min/)
+  assert.match(t, /Fill events above baseline · immediate/)
+  fire('dcCduOv', { v: '' })
+  assert.match(html(), /dcCard dcCduD"/)
+})
+
+test('Liquid cooling (CDU): acknowledging takes two presses, records who and when in EKO, and nothing else changes', () => {
+  const { fire, html, E2, data } = cduDrive(), before = JSON.stringify(data.alarms)
+  assert.match(html(), /data-act="dcCduAck" data-id="A19" aria-pressed="false">Acknowledge in EKO</)
+  fire('dcCduAck', { id: 'A19' })
+  let h = html()
+  assert.match(h, /role="alert"><b>Acknowledge "Fill events above baseline" in EKO\? Nothing is sent to the CDU or the BMS\.<\/b>/)
+  assert.doesNotMatch(h, /data-k="noted"/)
+  fire('dcCduDisarm'); assert.doesNotMatch(html(), /role="alert"><b>Acknowledge/)
+  fire('dcCduAck', { id: 'A19' }); fire('dcCduAck', { id: 'A19' })
+  h = html()
+  assert.match(cdText(h.match(/<p class="dcCduNoted" data-k="noted">[\s\S]*?<\/p>/)[0]), /Acknowledged in EKO by .+ \(.+\) at \d\d:\d\d\. Nothing is sent to the CDU or the BMS\./)
+  assert.match(cdText(h), /EKO rule: the source has no acknowledgement/)
+  assert.equal(E2.state.dcCduArm, null)
+  assert.equal(JSON.stringify(data.alarms), before)   // the site's alarms are untouched
+})
+
+test('Liquid cooling (CDU): a drawer checks its fields, adds a record, and an out of limit lab result raises its rule', () => {
+  const { fire, html, typed, E2 } = cduDrive()
+  fire('dcCduTab', { v: 'coolant' }); fire('dcCduOv', { v: 'dr:lab' })
+  let h = html()
+  assert.match(h, /role="dialog" aria-label="Add lab result"/); assert.equal((h.match(/<input type="text"/g) || []).length, 11)
+  assert.match(h, /<input type="text" inputmode="numeric" data-f="date" value="\d{4}-\d\d-\d\d" dir="ltr">/)
+  fire('dcCduSave', { v: 'lab' })
+  h = html(); assert.match(h, /role="alert">Check the marked fields/); assert.match(h, /data-bad="1"/)
+  Object.assign(typed, { lab: 'Site laboratory', ref: 'LAB-AI-2700', glycolPct: '26', ph: '7.2', reserveMl: '6', cuPpm: '0.5', fePpm: '0.5', hardPpm: '10', clPpm: '4', so4Ppm: '6' })
+  fire('dcCduSave', { v: 'lab' })
+  assert.equal(E2.state.dcCduOv, null); assert.equal(E2.state.dcCduRecs.lab.length, 1)
+  h = html()
+  assert.match(cdText(h.match(/data-tab="coolant"[\s\S]*?<\/table>/)[0]), /LAB-AI-2700[\s\S]*pH \(IAT\) 7\.2 8 to 10\.5 Outside/)
+  assert.match(h, /data-r|data-al="A23" data-p="medium"/); assert.match(cdText(h), /Lab result outside in use limits/)
+  assert.equal(cduChips(h).loop.st, 'alarm'); assert.match(cduChips(h).loop.text, /Lab result outside limits/)
+})
+
+test('Liquid cooling (CDU): the log and baseline drawers add records; an unsaved drawer asks before it closes; others cannot add', () => {
+  const { fire, html, typed, E2 } = cduDrive()
+  fire('dcCduTab', { v: 'maint' }); fire('dcCduOv', { v: 'dr:log' })
+  Object.assign(typed, { item: 'Strainer check', wo: 'WO-AI-0500', l: '' })
+  fire('dcCduSave', { v: 'log' })
+  assert.match(cdText(html().match(/<ul class="dcCduLog">[\s\S]*?<\/ul>/)[0]), /^\d+ \w+ \d\d:\d\d Strainer check [^·]+ \(.+\) · WO-AI-0500 Top up/ ? /./ : /Strainer check/)
+  assert.equal(E2.state.dcCduRecs.log.length, 1)
+  for (const k of Object.keys(typed)) delete typed[k]
+  fire('dcCduTab', { v: 'baseline' }); fire('dcCduOv', { v: 'dr:base' })
+  Object.assign(typed, { lo: '90', approachK: '3.5', dtK: '10', flowLpm: '1224', speedPct: '68', dpBar: '1.2' })
+  fire('dcCduSave', { v: 'base' })
+  assert.match(cdText(html().match(/<ul class="dcCduLog">[\s\S]*?<\/ul>/)[0]), /Load band 90 to 100 % \(now 100 %\)/)
+  fire('dcCduOv', { v: 'dr:lab' })
+  assert.match(html(), /data-act="dcCduCancel">Cancel</)
+  fire('dcCduCancel'); assert.equal(E2.state.dcCduOv, null)
+  const t = cduDrive('demo', 'en', 'technician')
+  t.fire('dcCduTab', { v: 'coolant' })
+  assert.match(t.html(), /<button type="button" class="btnG btnSm" disabled title="Engineers add records">Add lab result<\/button>/)
+})
+
+test('Liquid cooling (CDU): no banned wording, no maker names, no NaN on the tabs and cards, in English and Arabic', () => {
+  const BANNED = [/\bcompliant\b/i, /\bcertified\b/i, /real time/i, /\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /due to/i, /because of/i, /root cause/i,
+    /siemens|desigo|sentron|vertiv|schneider|eaton|nvidia|khazna|dowfrost|coolchip|gb200|nvl72|reinhausen|\bJ2\b/i, /الوقت الحقيقي|الوقت الفعلي/, /الوحيد|فريد من نوعه/, /بسبب/, /[–—!]/, /NaN|undefined|dc\.cdu\.|\*\*|\{\w+\}/]
+  for (const lang of ['en', 'ar']) {
+    const d = cduDrive('demo', lang)
+    for (const [tab, ov] of [['trends', null], ['coolant', null], ['baseline', null], ['maint', null], ['coolant', 'dr:lab'], ['baseline', 'dr:base'], ['maint', 'dr:log'], ['trends', 'rules']]) {
+      d.fire('dcCduTab', { v: tab }); d.fire('dcCduOv', { v: ov || '' })
+      const h = d.html(), txt = cdText(h) + ' ' + pops(h).join(' ')
+      for (const re of BANNED) assert.doesNotMatch(txt, re, lang + ' ' + tab + ' ' + ov)
+    }
+    d.fire('dcCduOv', { v: '' }); d.fire('dcCduAck', { id: 'A19' })
+    for (const re of BANNED) assert.doesNotMatch(cdText(d.html()), re, lang + ' armed')
+    if (lang === 'ar') assert.match(cdText(d.html()), /قواعد الإنذار/)
+  }
+})
