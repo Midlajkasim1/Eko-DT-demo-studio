@@ -1669,3 +1669,14 @@
 .dashboard-native-container .dcCduRk .dcCduBi{ line-height:1.1 }
 .dashboard-native-container .dcCduBox .ekPriIc.ekPriIc[data-sev]::before{ inline-size:11px; block-size:11px; width:11px; height:11px }
 .dashboard-native-container .dcCduRk .ekPriIc.ekPriIc[data-sev]::before{ width:10px; height:10px }
+.dashboard-native-container .dcWiBar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 8px; padding:6px 10px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); font-size:13px }
+.dashboard-native-container .dcWiBar .btnG{ margin-inline-start:auto }
+.dashboard-native-container .dcWiL{ display:flex; align-items:flex-start; gap:8px }
+.dashboard-native-container .dcWiDot{ flex:none; inline-size:8px; block-size:8px; margin-block-start:6px; border-radius:50%; background:var(--t3, #8a8f98) }
+.dashboard-native-container .dcWiGo{ margin-block-start:8px }
+.dashboard-native-container .dcWiIn{ margin:4px 0 0 }
+.dashboard-native-container .dcNode[data-wi="out"] rect{ stroke-dasharray:6 4 }
+.dashboard-native-container .dcNode[data-wi="out"], .dashboard-native-container .dcNode[data-wi="lost"]{ opacity:.5 }
+.dashboard-native-container .dcNode[data-wi="single"] rect{ stroke-dasharray:2 3 }
+.dashboard-native-container .dcLink[data-wi="dead"]{ opacity:.25; stroke-dasharray:3 4 }
+.dashboard-native-container .dcWiCard .dcCpWrap{ margin-block-start:8px; overflow-x:auto }

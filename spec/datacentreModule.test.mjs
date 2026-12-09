@@ -2577,3 +2577,108 @@ test('Liquid cooling (CDU): the investigation and walkthrough cards have no bann
     if (lang === 'ar') { d.fire('dcCduWkX'); d.fire('dcCduWalk', { v: 'fault' }); assert.match(cdText(d.html()), /ماذا لو فُصلت/); assert.match(lkc((d.fire('dcCduWalk', { v: 'leak' }), d.html())), /الخطوة 1 من 4/) }
   }
 })
+
+function wiDrive(lang = 'en') {
+  const doc = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }
+  const o = overview('demo', lang, doc)
+  popStub(o.window)
+  o.window.setTimeout = () => 0
+  const E2 = { ...o.E, state: {}, navName: () => 'Power chain', set(p) { Object.assign(this.state, p) } }
+  o.window.EKO = E2
+  const fire = (act, data = {}) => o.window.EKO_PLUGIN_ACTS[act]({ dataset: data, closest: () => null })
+  const html = () => o.window.EKO_P.WIDGETS[o.window.EKO_LAYOUTS['dc-power'].widgets[0].type](E2)
+  return { ...o, E2, fire, html }
+}
+const wiCard = h => cdText((h.match(/<aside class="dcNc alcard dcWiCard"[\s\S]*?<\/aside>/) || [''])[0])
+const wiTiles = h => cdText((h.match(/<div class="dcTiles">[\s\S]*?<\/div><div class="pftabs|<div class="dcTiles">[\s\S]*?<div class="pftabs/) || [''])[0])
+
+test('Power chain What if: every tile offers one what if that names its asset; the chiller one goes to Capacity', () => {
+  const { html, fire, E2 } = wiDrive(), h = html()
+  assert.equal((h.match(/class="btnG btnSm dcWiGo"/g) || []).length, 4)
+  assert.match(h, /data-act="dcWi" data-v="GEN-DC-GF-01">What if GEN-DC-GF-01 is out</)
+  assert.match(h, /data-act="dcWi" data-v="UPS-2B">What if UPS-2B is out</)
+  assert.match(h, /data-act="dcWi" data-v="PDU-H1E-A">What if PDU-H1E-A is out</)
+  assert.match(h, /data-act="dcWiCap">What if racks are added: Capacity</)
+  let to = null; E2.go = (...a) => { to = a }
+  fire('dcWiCap'); assert.equal(E2.state.dcCpTab, 'wi'); assert.deepEqual(to, ['dc-capacity', 'datacentre', 'capacity'])
+})
+
+test('Power chain What if: one UPS out puts its pair on the halls alone, with the battery from the discharge table, in neutral words', () => {
+  const { html, fire, E2, data } = wiDrive(), before = JSON.stringify(data)
+  fire('dcWi', { v: 'UPS-2B' })
+  const h = html(), t = wiCard(h)
+  assert.equal(E2.state.dcWi, 'UPS-2B')
+  assert.match(cdText(h.match(/<div class="dcWiBar"[\s\S]*?<\/div>/)[0]), /^What if UPS-2B is out .*Exit what if$/)
+  assert.doesNotMatch(h, /class="dcBanner"/)
+  assert.match(t, /^Scenario result .*UPS-2B UPS system, feed B \(assumed\)/)
+  assert.match(t, /Scenario result · UPS-2B out \(assumed\), at the present loads · calculated \d\d:\d\d/)
+  assert.match(t, /UPS-2A carries Data Hall 2 West and Data Hall 2 East alone: 1,344 of 2,200 kW \(61%\), battery est. 20 min \(calculated from the maker's discharge table\)/)
+  assert.match(t, /Loses redundancy, one feed left: Data Hall 2 West \(A\), Data Hall 2 East \(A\)/)
+  assert.match(t, /Already on one feed now \(maintenance window\): Data Hall 1 East \(A\)/)
+  assert.match(t, /Hall Feeds Power headroom Data Hall 1 West A and B feeds 485 kW Data Hall 1 East On feed A 464 kW Data Hall 2 West On feed A 424 kW Data Hall 2 East On feed A 252 kW/)
+  assert.match(t, /Advisory: the engine's view of the present load\. Nothing is written to the plant\./)
+  assert.match(h, /<g class="dcNode"[^>]*data-wi="out"[^>]*>(?:(?!<\/g>)[\s\S])*UPS-2B/)
+  assert.doesNotMatch(wiCard(h), /dcNodeMark|data-sev/); assert.doesNotMatch((h.match(/<aside class="dcNc alcard dcWiCard"[\s\S]*?<\/aside>/) || [''])[0], /data-sev/)
+  assert.equal(JSON.stringify(data), before)
+  // the tiles say the state after the loss, with a neutral mark and no what if links
+  const tiles = h.match(/<div class="dcTiles">[\s\S]*?<\/div><\/div>/)[0]
+  assert.doesNotMatch(tiles, /data-sev|dcWiGo/); assert.equal((tiles.match(/in what if/g) || []).length, 4)
+  assert.match(cdText(tiles), /UPS feeds UPS-2B out; UPS-2A carries its halls alone/)
+  fire('dcWiX'); const h2 = html(); assert.equal(E2.state.dcWi, null)
+  assert.doesNotMatch(h2, /dcWiBar|dcWiCard|data-wi=/); assert.match(h2, /class="dcBanner"/); assert.equal((h2.match(/dcWiGo/g) || []).length, 4)
+})
+
+test('Power chain What if: a PDU out takes a hall of one feed to no supply, and the tile reads it in words', () => {
+  const { html, fire } = wiDrive()
+  fire('dcWi', { v: 'PDU-H1E-A' })
+  const h = html(), t = wiCard(h)
+  assert.match(t, /Loses its supply: Data Hall 1 East/); assert.doesNotMatch(t, /Already on one feed/)
+  assert.match(t, /Data Hall 1 East No feed No feed/)
+  assert.match(cdText(h.match(/<div class="dcTiles">[\s\S]*?<\/div><\/div>/)[0]), /Hall feeds Data Hall 1 East: no supply in what if/)
+  assert.match(h, /data-wi="lost"/); assert.match(h, /data-wi="dead"/)
+  assert.match(cdText(h.match(/<g class="dcNode"[^>]*data-v="H1E"[\s\S]*?<\/g>/)[0]), /Data Hall 1 East no supply/)
+})
+
+test('Power chain What if: generators, transfer switches, the utility and the mechanical board each say what follows', () => {
+  const { html, fire } = wiDrive()
+  fire('dcWi', { v: 'GEN-DC-GF-01' }); let t = wiCard(html())
+  assert.match(t, /Generators: N\+1, 3,706 kW above the present facility load/); assert.match(t, /Every hall keeps A and B|No hall loses a feed it has now/)
+  assert.match(cdText(html().match(/<div class="dcTiles">[\s\S]*?<\/div><\/div>/)[0]), /Generators N\+1 with 11 of 12 sets ready/)
+  fire('dcWi', { v: 'ATS-A' }); t = wiCard(html())
+  assert.match(t, /UPS-1A and UPS-2A ride through on battery, then lose feed A; the 12 sets cannot reach them through this switch/)
+  assert.match(t, /Loses its supply: Data Hall 1 East/); assert.match(t, /Loses redundancy, one feed left: Data Hall 1 West \(B\), Data Hall 2 West \(B\), Data Hall 2 East \(B\)/)
+  assert.match(cdText(html().match(/<div class="dcTiles">[\s\S]*?<\/div><\/div>/)[0]), /Feed A lost: UPS-1A, UPS-2A/)
+  fire('dcWi', { v: 'UTIL-01' }); t = wiCard(html())
+  assert.match(t, /Utility lost: 12 sets start and pick up in about 10 s; UPS ride through on battery, shortest UPS-2B at 25 min; the mechanical board \(906 kW\) waits for the generators/)
+  assert.match(t, /No hall loses a feed it has now/)
+  fire('dcWi', { v: 'ATS-M' }); t = wiCard(html())
+  assert.match(t, /The mechanical board loses its supply: 906 kW of chillers, pumps and fans; the halls keep their feeds, the cooling stops \(assumed\)/)
+  fire('dcWi', { v: 'UPS-1A' }); t = wiCard(html())
+  assert.match(t, /UPS-1B carries Data Hall 1 West alone \(Data Hall 1 East has no feed\): 524 of 2,200 kW \(24%\), battery est. 5\d min/)
+})
+
+test('Power chain What if: a node press gives the card back, an unknown id does nothing, the events tab gives way to the chain', () => {
+  const { html, fire, E2 } = wiDrive()
+  fire('dcWi', { v: 'nonsense' }); assert.equal(E2.state.dcWi, undefined)
+  fire('dcWi', { v: 'hall:H1W' }); assert.equal(E2.state.dcWi, undefined)
+  E2.state.dcPcTab = 'events'; fire('dcWi', { v: 'UPS-1B' }); assert.equal(E2.state.dcPcTab, 'chain')
+  E2.state.dcNd = 'ATS-A'; fire('dcWi', { v: 'UPS-1B' }); assert.equal(E2.state.dcNd, null)
+  fire('dcWiX'); E2.state.dcNd = 'UPS-1B'
+  assert.match(html(), /data-act="dcWi" data-v="UPS-1B">What if this node is out</)
+  const w2 = wiDrive(); w2.fire('dcWi', { v: 'UPS-1B' }); w2.window.EKO_PLUGIN_ACTS.dcNode({ dataset: { v: 'ATS-B' } })
+  assert.equal(w2.E2.state.dcWi, null); assert.doesNotMatch(w2.html(), /dcWiCard/); assert.match(w2.html(), /data-card="nd"/)
+})
+
+test('Power chain What if: no banned wording, no raw keys, no alarm colour, in English and Arabic', () => {
+  const BANNED = [/\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /\bpredict/i, /\bprevent/i, /due to/i, /because of/i, /root cause/i, /[–—!]/, /الوحيد|بسبب/, /NaN|undefined|dc\.wi\.|\{\w+\}|\*\*/]
+  for (const lang of ['en', 'ar']) {
+    const d = wiDrive(lang)
+    for (const id of ['UPS-2B', 'UPS-1A', 'PDU-H1E-A', 'PDU-H2W-B', 'ATS-A', 'ATS-B', 'ATS-M', 'UTIL-01', 'GEN-DC-GF-01']) {
+      d.fire('dcWi', { v: id })
+      const h = d.html(), txt = (cdText(h) + ' ' + pops(h).join(' ')).replace(/feed only/g, 'feed').replace(/ ! /g, ' ') // the drawing's own wording and alarm mark, not the what-if's
+      for (const re of BANNED) assert.doesNotMatch(txt, re, lang + ' ' + id + ' ' + re)
+      assert.doesNotMatch((h.match(/<aside class="dcNc alcard dcWiCard"[\s\S]*?<\/aside>/) || [''])[0], /data-sev/, id)
+    }
+    if (lang === 'ar') { assert.match(wiCard(d.html()), /نتيجة السيناريو/); assert.match(cdText(d.html()), /ماذا لو خرجت ⁦?GEN-DC-GF-01⁩? من الخدمة/) }
+  }
+})

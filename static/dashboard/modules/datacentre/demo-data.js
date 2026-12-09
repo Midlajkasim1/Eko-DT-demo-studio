@@ -149,6 +149,11 @@ window.EKO_DC_DEMO = (function(){
           ({ id: 'GEN-DC-GF-' + String(i + 1).padStart(2, '0'), fuelPct, fuelL, runH, testAgoH, testMin, testPct, bankAgoDays })),
       notes: [ { asset: 'GEN-DC-GF-04', en: 'test due in 6 h', ar: 'اختبار مستحق خلال 6 ساعات' },
         { asset: 'GEN-DC-GF-09', en: 'low load in tests', ar: 'حمل منخفض في الاختبارات' } ] },
+    /* the UPS rating (kW) and the maker's discharge table the battery minutes are read from: kW per string at the UPS output against
+       minutes to the end voltage, the strings in service for a UPS with no `strings`, and the test health of the batteries (all test
+       values for the demo, not a maker's figures) */
+    upsCapKw: 2200,
+    battery: { table: [[100, 60], [150, 40], [200, 30], [300, 18], [450, 10], [600, 6]], health: 0.95, strings: 5 },
     nodes: [
       { id: 'GEN', col: 0, kind: 'gens' },
       { id: 'UTIL-01', col: 0, type: 'util', kw: 3454, capKw: 6500 },

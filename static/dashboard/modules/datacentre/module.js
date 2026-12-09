@@ -2029,8 +2029,8 @@
     dcZoom: el => { const z = window.EKO.state.dcZoom || 1, v = el.dataset.v;
       window.EKO.set({ dcZoom: v === 'in' ? Math.min(3, z * 1.25) : v === 'out' ? Math.max(0.5, z / 1.25) : 1 }); },
     /* the drawing's side card: a node's or a hall's, one at a time */
-    dcNode: el => window.EKO.set({ dcNd: el.dataset.v, dcHc: null }),
-    dcHallCard: el => window.EKO.set({ dcHc: el.dataset.v, dcNd: null }),
+    dcNode: el => window.EKO.set({ dcNd: el.dataset.v, dcHc: null, dcWi: null }),
+    dcHallCard: el => window.EKO.set({ dcHc: el.dataset.v, dcNd: null, dcWi: null }),
     dcCardClose: () => window.EKO.set({ dcNd: null, dcHc: null }),
     /* the page has no model of its own: the Overview opens, then the camera moves */
     dcShow: el => { const E = window.EKO, id = el.dataset.asset;
@@ -2407,11 +2407,14 @@
   /* one tile per redundancy group: neutral with its words; coloured, and opening the record, while an alarm stands on it */
   function powerTiles(E){
     const dc = E.data.dataCentre;
-    const tile = (id, text, note, alarm) => `<div class="dcTile"${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}>
+    /* in a what if the tiles say the state after the loss, with a neutral mark; otherwise each offers its what if */
+    const WI = window.EKO_DC_WI, wi = !!(WI && WI.on(E));
+    const tile = (id, text, note, alarm, key) => `<div class="dcTile"${alarm && !wi ? ` data-sev="${esc(alarm.sev)}"` : ''}${wi ? ' data-wi="1"' : ''}>
       <div class="dcH"><span>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}</div>
-      ${alarm ? `<button type="button" class="dcTileV" ${openAsset(alarm.asset)}>${esc(text)}</button>` : `<p class="dcTileV">${esc(text)}</p>`}</div>`;
-    return `<div class="dcTiles">${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset)))))
-      .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null)}</div>`;
+      ${wi ? `<p class="dcTileV">${esc(WI.tileText(E, key) || text)}</p><p class="dcMeta dcWiIn">${esc(E.t('dc.wi.in'))}</p>`
+        : alarm ? `<button type="button" class="dcTileV" ${openAsset(alarm.asset)}>${esc(text)}</button>` : `<p class="dcTileV">${esc(text)}</p>`}${!wi && WI ? WI.tileGo(E, key) : ''}</div>`;
+    return `<div class="dcTiles">${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset))), g.id))
+      .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null, 'halls')}</div>`;
   }
 
   /* the drawing: five columns left to right in both languages (a power flow drawing), in one SVG */
@@ -2425,6 +2428,7 @@
     }
     if(n.kind === 'hall'){
       const h = dc.halls.find(x => x.id === n.hall);
+      if(window.EKO_DC_WI && window.EKO_DC_WI.hallLost(E, n.hall)) return [word(E, h), E.t('dc.wi.noSupply')];
       return [word(E, h), h.feeds.length < 2 ? t(E, 'dc.pc.hallOne', { v: num(h.itKw), f: h.feeds }) : t(E, 'dc.pc.of', { v: num(h.itKw), c: num(h.capKw) })]
         .concat(tr && tr.hall === n.hall ? [tr.rack.id] : []);
     }
@@ -2463,10 +2467,11 @@
       let y = TOP + free;
       nodes.forEach((n, i) => { pos[n.id] = { x: col * GAP, y, h: sizes[i], n }; y += sizes[i] + 14 + free; });
     });
+    const WM = window.EKO_DC_WI ? window.EKO_DC_WI.marks(E) : null;
     const links = P0.links.map(([from, to, state]) => {
       const a = pos[from], b = pos[to]; if(!a || !b) return '';
       const x1 = a.x + NODE_W, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mx = (x1 + x2) / 2;
-      return `<path class="dcLink" data-state="${state || 'on'}"${pathAttr(tr, from + '>' + to)} d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+      return `<path class="dcLink" data-state="${state || 'on'}"${WM && WM.dead.has(from + '>' + to) ? ' data-wi="dead"' : ''}${pathAttr(tr, from + '>' + to)} d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
     }).join('');
     const nodes = Object.values(pos).map(({ x, y, h, n }) => {
       const alarm = worst(active(E).filter(a => a.asset === n.id));
@@ -2480,7 +2485,7 @@
           + g.notes.map((note, i) => `<text x="${x + 14}" y="${top + 58 + i * 2 * LINE}" class="dcNodeS" dir="ltr">• ${esc(note.asset)}</text><text x="${x + 22}" y="${top + 58 + LINE + i * 2 * LINE}" class="dcNodeS">${rtl(E, esc(word(E, note)))}</text>`).join('');
       }
       const act = n.kind === 'gens' ? '' : n.kind === 'hall' ? press(E, 'dcHallCard', n.hall) : press(E, 'dcNode', n.id);
-      return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
+      return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${WM && WM.node[n.id] ? ` data-wi="${WM.node[n.id]}"` : ''}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
         <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${markAt(alarm, x + NODE_W - 10, y - 6)}</g>`;
     }).join('');
     const heads = COLS.map((c, col) => `<text x="${col * GAP}" y="14" class="dcColT">${esc(E.t('dc.pc.col.' + c).toLocaleUpperCase())}</text>`).join('');
@@ -2715,7 +2720,7 @@
     return cardOf(E, 'nd', `<p class="dcNcWho">${record ? `<button type="button" class="dcNcTag" dir="ltr" ${openAsset(id)}>${esc(id)}</button>` : `<b class="dcMono" dir="ltr">${esc(id)}</b>`} <span>${esc(what)}</span></p>
       ${lines.map(l => `<p class="dcNcLine">${esc(l)}</p>`).join('')}
       <p class="dcNcAl" data-sev="${esc(alarm ? alarm.sev : 'ok')}"><i aria-hidden="true"></i><span>${esc(alarm ? word(E, alarm, 'title') || word(E, alarm, 'plain') : E.t('dc.nd.none'))}</span></p>
-      ${menu}<div class="dcNcBtns">${later(E, 'dc.nd.wi')}</div>`);
+      ${menu}<div class="dcNcBtns"><button type="button" class="btnG btnSm" data-act="dcWi" data-v="${esc(id)}">${esc(E.t('dc.nd.wi'))}</button></div>`);
   }
   /* a hall: how it is fed, its load and its warmest rack inlet */
   function hallSide(E, id){
@@ -2899,7 +2904,7 @@
     if(tab === 'events') card = powerEvents(E);
     else {
       const single = tab === 'single';
-      const side = E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
+      const WI = window.EKO_DC_WI, side = WI && WI.on(E) ? WI.card(E) : E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
       const chip = tr ? `<span class="dcTrChip"><b>${esc(E.t('dc.tr.chip'))}</b> <span dir="ltr">${esc(tr.rack.id)}</span>
         <button type="button" class="btnG btnSm" data-act="dcTrClear">${esc(E.t('dc.tr.clear'))}</button></span>` : '';
       card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}
@@ -2907,7 +2912,7 @@
         <div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
-    return `<div class="pwarea dcPower" data-pg="dc-power">${back ? `<p class="dcThBack">${back}</p>` : ''}${powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
+    return `<div class="pwarea dcPower" data-pg="dc-power">${back ? `<p class="dcThBack">${back}</p>` : ''}${window.EKO_DC_WI && window.EKO_DC_WI.on(E) ? window.EKO_DC_WI.bar(E) : powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
   };
 
   /* ---------------------------------------------------------- power quality */
