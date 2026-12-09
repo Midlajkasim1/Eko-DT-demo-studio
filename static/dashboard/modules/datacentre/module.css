@@ -1447,3 +1447,55 @@
 .dashboard-native-container .dcCoRov{ font-weight:600; color:var(--t1) }
 .dashboard-native-container .dcTgRow[data-mk]{ outline:2px solid var(--t2); outline-offset:-2px }
 @media (max-width:1180px){ .dashboard-native-container .dcCo{ --dcCoLw:132px } .dashboard-native-container .dcCoTag{ block-size:24px } }
+
+/* ---- Points used ---- */
+.dashboard-native-container .dcPtTop{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:0 0 4px }
+.dashboard-native-container .dcPtTtl{ margin:0; font-size:18px; font-weight:600; letter-spacing:.02em }
+.dashboard-native-container .dcPtNote{ margin:0; font-size:13px; color:var(--t1) }
+.dashboard-native-container .dcPtTiles{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px }
+.dashboard-native-container .dcPtTile .dcH span{ white-space:normal; font-size:13px; font-weight:400; color:var(--t2) }
+.dashboard-native-container .dcPtTile .dcGnV{ font-size:24px; font-weight:600; line-height:1.2 }
+.dashboard-native-container .dcPtRecV{ font-size:20px }
+.dashboard-native-container .dcPtV{ margin:4px 0 0; min-block-size:30px; display:flex; align-items:center }
+.dashboard-native-container .dcPtChips{ display:flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcPtChip{ display:inline-flex; align-items:center; gap:5px; block-size:26px; padding:0 8px; border:1px solid var(--bd2); border-radius:6px; font-size:13px; white-space:nowrap }
+.dashboard-native-container .dcPtChip b{ font-weight:600 }
+.dashboard-native-container .dcPtBody{ display:grid; grid-template-columns:minmax(0, 1fr) 280px; gap:10px; align-items:start }
+.dashboard-native-container .dcPtBody .dcCard{ margin:0 }
+.dashboard-native-container .dcPtScroll{ overflow:auto; max-block-size:min(72vh, 760px) }
+.dashboard-native-container .dcPtT{ inline-size:100%; border-collapse:collapse; font-size:13px }
+.dashboard-native-container .dcPtT th, .dashboard-native-container .dcPtT td{ padding:8px 10px; text-align:start; vertical-align:top }
+.dashboard-native-container .dcPtT thead th{ position:sticky; inset-block-start:0; z-index:1; background:var(--s1); font-weight:400; color:var(--t2); vertical-align:bottom; border-block-end:1px solid var(--bd2) }
+.dashboard-native-container .dcPtT tbody > tr.dcPtUr > th, .dashboard-native-container .dcPtT tbody > tr.dcPtUr > td{ border-block-end:1px solid var(--bd2) }
+.dashboard-native-container .dcPtT tbody th{ font-weight:400 }
+.dashboard-native-container .dcPtNum{ text-align:end !important; white-space:nowrap; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcPtUb{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; cursor:pointer; min-block-size:22px; font-size:13px; color:var(--t1) }
+.dashboard-native-container .dcPtUb:hover .dcPtUn > span:first-child{ text-decoration:underline }
+.dashboard-native-container .dcPtUb:focus-visible{ outline:2px solid var(--accent, #0b72b9); outline-offset:2px; border-radius:4px }
+.dashboard-native-container .dcPtCar{ flex:none; inline-size:0; block-size:0; border-block:4px solid transparent; border-inline-start:6px solid var(--t2) }
+.dashboard-native-container .dcPtUr[data-open="1"] .dcPtCar{ border-inline-start-color:transparent; border-block-start:6px solid var(--t2); border-block-end:0; border-inline:4px solid transparent }
+.dashboard-native-container .dcPtUn{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px }
+.dashboard-native-container .dcPtIl{ display:inline-flex; align-items:center; block-size:18px; padding:0 6px; border:1px dashed var(--t3); border-radius:6px; font-size:12px; color:var(--t2); white-space:nowrap }
+.dashboard-native-container .dcPtSrc{ display:flex; flex-direction:column; gap:2px }
+.dashboard-native-container .dcPtSrc > span:nth-child(n+2){ color:var(--t2) }
+.dashboard-native-container .dcPtPodC{ font-weight:400; color:var(--t2); white-space:normal; max-inline-size:110px }
+.dashboard-native-container .dcPtDet > td{ padding:0 10px 10px; background:var(--s1) }
+.dashboard-native-container .dcPtGt{ inline-size:100%; border-collapse:collapse; font-size:13px }
+.dashboard-native-container .dcPtGt th{ position:static; padding:6px 8px; font-weight:400; color:var(--t2); text-align:start; border-block-end:1px solid var(--bd2) }
+.dashboard-native-container .dcPtGt td{ padding:5px 8px; border-block-end:1px solid color-mix(in srgb, var(--bd2) 50%, transparent) }
+.dashboard-native-container .dcPtRefs{ color:var(--t2); white-space:nowrap }
+.dashboard-native-container .dcPtTot th, .dashboard-native-container .dcPtTot td{ font-weight:600; border-block-start:1px solid var(--bd2) }
+.dashboard-native-container .dcPtTot th .dcMeta{ display:block; font-weight:400; margin:2px 0 0 }
+.dashboard-native-container .dcPtTot td[colspan]{ font-weight:400; color:var(--t2) }
+.dashboard-native-container .dcPtHl{ list-style:none; margin:6px 0; padding:0; display:flex; flex-direction:column; gap:6px }
+.dashboard-native-container .dcPtHr{ display:grid; grid-template-columns:minmax(0, 1fr) 70px auto; align-items:center; gap:8px; font-size:13px }
+.dashboard-native-container .dcPtHb{ block-size:8px; border-radius:4px; background:color-mix(in srgb, var(--t3) 25%, var(--s1)); overflow:hidden }
+.dashboard-native-container .dcPtHb i{ display:block; block-size:100%; border-radius:4px; background:#2f63b0 }
+.dashboard-native-container .dcPtHv{ min-inline-size:34px; text-align:end; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcPtPod{ margin:8px 0 0; padding-block-start:8px; border-block-start:1px solid var(--bd2); font-size:13px; color:var(--t2) }
+@container (max-width:1180px){ .dashboard-native-container .dcPtBody{ grid-template-columns:minmax(0, 1fr) } .dashboard-native-container .dcPtT{ min-inline-size:820px } }
+@container (max-width:760px){ .dashboard-native-container .dcPtTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+.dashboard-native-container .dcPtScroll{ scroll-padding-block-start:44px }
+.dashboard-native-container .dcPt{ display:flex; flex-direction:column; gap:10px; padding-block-end:48px; container-type:inline-size }
+.dashboard-native-container .dcPtSrc{ min-inline-size:200px }
+.dashboard-native-container .dcPtT thead th:first-child, .dashboard-native-container .dcPtT tbody > tr > th:first-child{ min-inline-size:150px }

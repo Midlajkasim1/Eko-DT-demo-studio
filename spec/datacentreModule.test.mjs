@@ -111,10 +111,10 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
   const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
-  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
-  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
+  assert.deepEqual(subs({ subpages: { 'datacentre.gens': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.eff', 'datacentre.kpi', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(M.resolveDashboardSetup(settings('medical')).subpages.filter(s => s.startsWith('datacentre')), [])
 })
 
@@ -163,8 +163,9 @@ function overview(mode, lang = 'en', document) {
   const rcAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-rc'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const dhAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-health'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   const coAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-corr'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
+  const ptAt = (state) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-points'].widgets[0].type]({ ...E, state })
   const kpiAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-kpi'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
-  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, E }
+  return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, ptAt, E }
 }
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
@@ -1987,4 +1988,102 @@ test('KPIs: Room / POD shows on every tab but Energy and water, and the Correlat
   assert.doesNotMatch(kpiAt({ dcKpTab: 'water' }), /data-chg="dcKpRoom"/)
   const html = kpiAt({})
   assert.match(html, /<button type="button" class="btnG btnSm" data-act="dcKpCorr">Correlation<\/button>/)
+})
+
+const ptText = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+const USES = ['triage', 'what', 'power', 'thermal', 'cdu', 'capacity', 'eff', 'kpi', 'cfd']
+
+test('Points used: the four tiles, and no switch or commercial wording on the page', () => {
+  const { ptAt } = overview('demo')
+  const html = ptAt({}), txt = ptText(html)
+  assert.match(txt, /^Points used Points already in the BMS or EPMS are read once, through FIN\. EKO adds no sensors\./)
+  assert.match(txt, /Points read by EKO 2,331 Shared points counted once/)
+  assert.match(txt, /By source system DCIM 2,160 BMS 50 EPMS 121 FIN rules add no points/)
+  assert.match(txt, /Raw or aggregate Raw 2,292 Aggregate 39 Aggregates: totals the BMS or EPMS keeps/)
+  assert.match(txt, /Read, not counted as points 6 record kinds Alarms, CAFM, rack register/)
+  assert.doesNotMatch(txt, /Count derived|Commercial setting|to be decided/i)
+  assert.equal((html.match(/class="dcTile dcPtTile"/g) || []).length, 4)
+})
+
+test('Points used: the table by use case, and the total row is the site total', () => {
+  const { ptAt } = overview('demo')
+  const html = ptAt({}), rows = Object.fromEntries([...html.matchAll(/<tr class="dcPtUr" data-use="(\w+)"[\s\S]*?<\/tr>/g)].map(m => [m[1], ptText(m[0])]))
+  assert.deepEqual(Object.keys(rows), USES)
+  assert.match(rows.triage, /Alarm Center 1,523 1,523 DCIM 1,440 · BMS 36 · EPMS 47 Raw 1,517 · Aggregate 6 \+ FIN rule, CAFM records 60 s, 5 min What happened, Power chain, Thermal, Capacity, Efficiency, KPIs, CFD study/)
+  assert.match(rows.what, /What happened 430 21 DCIM 360 · BMS 30 · EPMS 40/)
+  assert.match(rows.power, /Power chain 848 774 DCIM 720 · BMS 7 · EPMS 121 Raw 815 · Aggregate 33/)
+  assert.match(rows.thermal, /Thermal 2,214 13 DCIM 2,160 · BMS 50 · EPMS 4/)
+  assert.match(rows.capacity, /Capacity 742 0 /); assert.match(rows.eff, /Efficiency 1,141 0 /); assert.match(rows.kpi, /KPIs 1,085 0 .* 60 s /); assert.match(rows.cfd, /CFD study Data Hall 2 East 271 0 DCIM 270 · BMS 1/)
+  assert.match(rows.cdu, /Liquid cooling \(CDU\) illustrative 47 Not in the site total DCIM 8 · BMS 39/)
+  const tot = ptText(html.match(/<tr class="dcPtTot">[\s\S]*?<\/tr>/)[0])
+  assert.match(tot, /Site total Shared points counted once 8,254 2,331 5,923 points shared with a use case above, counted there/)   // the new column is the site total tile; needed less new is what is shared
+  const need = [...html.matchAll(/data-c="need">([\d,]+)</g)].map(m => +m[1].replace(/,/g, '')), here = [...html.matchAll(/data-c="here"[^>]*>(?:<b>)?([\d,]+)</g)].map(m => +m[1].replace(/,/g, ''))
+  assert.equal(here[here.length - 1], 2331)
+  assert.match(tot, new RegExp((need[need.length - 1] - 2331).toLocaleString('en-US') + ' points shared with a use case above, counted there'))
+})
+
+test('Points used: By hall adds up to the site total; the illustrative pod is apart and not in it', () => {
+  const { ptAt } = overview('demo')
+  const html = ptAt({}), hall = ptText(html.match(/<div class="alcard dcCard dcPtHalls">[\s\S]*?<\/ul>/)[0])
+  assert.match(hall, /By hall Data Hall 1 West 541 Data Hall 1 East 541 Data Hall 2 West 541 Data Hall 2 East 541 Shared plant 167/)
+  assert.equal(541 * 4 + 167, 2331)
+  assert.match(ptText(html), /AI pod \(illustrative\): 47 points, not in the site total/)
+})
+
+test('Points used: a use case opens its point list under the row, with the units each point sits on', () => {
+  const { ptAt } = overview('demo')
+  const closed = ptAt({}), open = ptAt({ dcPtOpen: 'thermal' })
+  assert.doesNotMatch(closed, /class="dcPtDet"/)
+  assert.match(open, /class="dcPtUr" data-use="thermal" data-open="1"/); assert.match(open, /aria-expanded="true"/)
+  const det = ptText(open.match(/<tr class="dcPtDet">[\s\S]*?<\/table>\s*<p[\s\S]*?<\/p>/)[0])
+  assert.match(det, /Rack front inlet, top 360 × racks 360 DCIM Raw 60 s F4-008/)
+  assert.match(det, /Rack power strip kW, A and B 360 × racks × 2 720 DCIM Raw 60 s F3-050, F6-027/)
+  assert.match(det, /Chiller run, standby or trip state 6 × chillers 6 BMS Raw 5 min F4-024/)
+  assert.match(det, /Condenser approach, from the chiller controller 6 × chillers 6 BMS Aggregate/)
+  assert.match(det, /Roof fan run status 20 × roof fans 20 BMS Raw 5 min F4-041/)
+  assert.match(det, /Mechanical board feeder kW 4 × board feeders 4 EPMS/)
+  assert.match(det, /\+ records: FIN alarm records/)
+  assert.doesNotMatch(ptAt({ dcPtOpen: 'nonsense' }), /class="dcPtDet"/)
+  const cfd = ptText(ptAt({ dcPtOpen: 'cfd' }))
+  assert.match(cfd, /360 racks|90 × racks/)                                       // the CFD study counts one hall's racks only
+})
+
+test('Points used: one chiller fewer takes the chiller points out of each use case that reads them', () => {
+  const { ptAt, data, window, E } = overview('demo')
+  const R0 = window.EKO_DC_PT.count(E), by0 = Object.fromEntries(R0.uses.map(x => [x.u.id, [x.need, x.here]]))
+  data.dataCentre.redundancy.find(x => x.id === 'chillers').assets.pop()
+  const R1 = window.EKO_DC_PT.count(E), d = Object.fromEntries(R1.uses.map(x => [x.u.id, [by0[x.u.id][0] - x.need, by0[x.u.id][1] - x.here]]))
+  assert.deepEqual([d.triage, d.what, d.power, d.thermal, d.capacity, d.eff, d.kpi, d.cfd], [[2, 2], [1, 0], [1, 0], [4, 2], [1, 0], [1, 0], [0, 0], [0, 0]])
+  assert.equal(R0.bySrc.BMS - R1.bySrc.BMS, 4); assert.equal(R0.total - R1.total, 4)
+  assert.match(ptText(ptAt({})), /Points read by EKO 2,327 /)
+})
+
+test('Points used: the page popover keeps the space after "table." and the body has no footer line', () => {
+  const { ptAt, window } = overview('demo')
+  popStub(window)
+  const html = ptAt({}), p = pops(html).join(' || ')
+  assert.match(p, /top of the table\. Alarm and status records/)
+  assert.match(p, /Data Centre X traceability matrix \(v2\)/)
+  assert.match(p, /Derived values are not counted \(licence decision open\)/)
+  assert.match(p, /FIN alarm records, raised by FIN rules on the points above \(FIN rule\)/)
+  assert.doesNotMatch(ptText(html), /From the Data Centre X traceability matrix/)
+})
+
+test('Points used: no banned wording, no maker names, no NaN, in English and Arabic with every list open', () => {
+  const BANNED = [/\bcompliant\b/i, /\bcertified\b/i, /real time/i, /\bfirst\b/i, /\bonly\b/i, /\bunique\b/i, /siemens|desigo|sentron|vertiv|schneider|eaton|nvidia|khazna|\bJ2\b/i, /\bprice|\bAED\b|\bcost\b/i,
+    /الوقت الحقيقي|الوقت الفعلي/, /الوحيد|فريد من نوعه/, /درهم|سعر|تكلفة/, /[–—!]/, /NaN|undefined|dc\.pt\./]
+  for (const lang of ['en', 'ar']) {
+    const { ptAt, window } = overview('demo', lang)
+    popStub(window)
+    for (const open of [null, ...USES]) {
+      const html = ptAt({ dcPtOpen: open }), txt = ptText(html) + ' ' + pops(html).join(' ')
+      for (const re of BANNED) assert.doesNotMatch(txt, re, lang + ' ' + open)
+    }
+    if (lang === 'ar') assert.match(ptText(ptAt({})), /النقاط المستخدمة/)
+  }
+})
+
+test('Points used: Live mode with no plant data says Not configured, like the other Data Centre pages', () => {
+  const { ptAt } = overview('live')
+  assert.match(ptText(ptAt({})), /Not configured/)
 })

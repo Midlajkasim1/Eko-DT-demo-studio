@@ -481,13 +481,16 @@ window.EKO_DC_DEMO = (function(){
      the alarms: steady until the chiller trip, then up to the alarm limit by the minute the alarm waited for, then on to the reading
      now over rampMin minutes. The supply air sits supplyBelowC under its limit until then. wobbleC is each sensor's steady noise. */
   const corr = { chillerShare: 0.85, supplyBelowC: 1.5, supplyRampMin: 15, rowRampMin: 25, wobbleC: 0.08 };
+  /* the equipment the Points used page counts that no other page holds: battery strings in each UPS, pumps in each CDU of the
+     illustrative liquid cooling pod, the pod's dry coolers, and the four mechanical board feeders the matrix names */
+  const pts = { stringsPerUps: 5, pumpsPerCdu: 2, dryCoolers: 4, mech: ['MCC-CH-A', 'MCC-CH-B', 'MCC-FAN', 'LV-HOUSE'] };
   const site = {
     /* the alarm flood line: more new alarms than this in 10 minutes; the shift the history is read over, hours */
     floodLine: 10, shiftH: 8,
     halls,
     capacity,
     power,
-    thermal, cfd, kpi, dcim, health, corr,
+    thermal, cfd, kpi, dcim, health, corr, pts,
     pq,
     band: { recommendedC: [18, 27], allowableC: 32 },
     /* how a rack's sensor is read and when its alarm is raised, and the source priorities the site maps to severity */
