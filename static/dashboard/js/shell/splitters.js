@@ -230,6 +230,7 @@ window.EKO_SPLIT = (function(){
     try{ h.setPointerCapture(ev.pointerId); }catch(e){}
     const startW = collapsed(s) ? 0 : widthOf(s);
     drag = { s, h, startX: ev.clientX, startW, raf: 0, lastW: startW, lastRaw: startW };
+    kick();
     document.body.classList.add('spdrag');
     h.classList.add('spactive');
     window.addEventListener('pointermove', onMove);
@@ -297,15 +298,24 @@ window.EKO_SPLIT = (function(){
     h.setAttribute('aria-valuenow', collapsed(s) ? 0 : Math.round(widthOf(s)));
     h.setAttribute('aria-label', E.t(s.labelKey));
   }
+  /* writes a handle's geometry only when it differs; true when it changed */
+  function place(h, display, transform, height){
+    const g = display === 'none' ? 'none' : transform + '|' + height;
+    if(h._g === g) return false;
+    h._g = g;
+    h.style.display = display;
+    if(display !== 'none'){ h.style.transform = transform; h.style.height = height; }
+    return true;
+  }
   function position(s){
     const h = handles[s.id];
     const el = target(s);
-    if(!el || window.innerWidth < 768 || (s.hideWhen && E.state[s.hideWhen])){ if(h) h.style.display = 'none'; return; }
+    if(!el || window.innerWidth < 768 || (s.hideWhen && E.state[s.hideWhen])) return h ? place(h, 'none') : false;
     const r = el.getBoundingClientRect();
-    if(r.height < 40 || r.width < 1){ h.style.display = 'none'; return; }
+    if(r.height < 40 || r.width < 1) return place(h, 'none');
     /* a width the CSS pins (the Studio's laptop band caps the asset panel at its minimum) has nothing to drag: no dead handle */
     const cap = parseFloat(getComputedStyle(el).maxWidth);
-    if(!collapsed(s) && cap <= s.min){ h.style.display = 'none'; return; }
+    if(!collapsed(s) && cap <= s.min) return place(h, 'none');
     /* the REAL rendered edge (so the handle glides with the width
        transition); the summary overlay shrink-wraps, so it alone uses its
        declared width from its start edge */
@@ -313,30 +323,37 @@ window.EKO_SPLIT = (function(){
     let boundaryX;
     if(s.overlay && !collapsed(s)) boundaryX = startSide ? r.left + widthOf(s) : r.right - widthOf(s);
     else boundaryX = startSide ? r.right : r.left;
-    h.style.display = 'block';
-    h.style.transform = 'translate(' + (boundaryX - 7).toFixed(1) + 'px,' + r.top.toFixed(1) + 'px)';
-    h.style.height = r.height.toFixed(1) + 'px';
+    return place(h, 'block', 'translate(' + (boundaryX - 7).toFixed(1) + 'px,' + r.top.toFixed(1) + 'px)', r.height.toFixed(1) + 'px');
+  }
+  /* handles follow their panels every frame only while something moves: a drag, a width transition, a resize */
+  let until = 0;
+  function kick(ms){
+    until = Math.max(until, performance.now() + (ms || 700));
+    if(!loop) loop = requestAnimationFrame(frame);
   }
   function frame(){
-    if(E && window.innerWidth >= 768) DOC().splits.forEach(s => { if(s.enabled !== false) position(s); });
-    loop = requestAnimationFrame(frame);
+    let moved = false;
+    if(E && window.innerWidth >= 768) DOC().splits.forEach(s => { if(s.enabled !== false && position(s)) moved = true; });
+    if(moved) until = Math.max(until, performance.now() + 200);
+    loop = drag || performance.now() < until ? requestAnimationFrame(frame) : 0;
   }
 
   /* state → vars/attributes; the rAF loop only moves handles */
-  function sync(){
+  function sync(reason){
     if(!E) return;
     if(window.innerWidth < 768){
-      Object.values(handles).forEach(h => { h.style.display = 'none'; });
+      Object.values(handles).forEach(h => place(h, 'none'));
       DOC().splits.forEach(unapply);
       return;
     }
+    let moved = false;
     DOC().splits.forEach(s => {
       if(v2() && !drag) cardWatch(s);   /* A03 */
       if(s.enabled === false){
         /* no handle → no drag width: the panel uses its CSS default, and any
            width a handle once saved is forgotten (a saved 90px nav with no
            way to drag it back looked like a broken rail — D59b) */
-        if(handles[s.id]) handles[s.id].style.display = 'none';
+        if(handles[s.id]) place(handles[s.id], 'none');
         unapply(s);
         try{ localStorage.removeItem(lsKey(s)); }catch(e){}
         return;
@@ -344,7 +361,7 @@ window.EKO_SPLIT = (function(){
       const el = target(s);
       const h = ensureHandle(s);
       h.setAttribute('aria-label', E.t(s.labelKey));
-      if(!el){ h.style.display = 'none'; return; }
+      if(!el){ place(h, 'none'); return; }
       /* D59 fix: never re-apply the STORED width while this split is being
          dragged — that re-application every tick was the visible snap-back */
       if(drag && drag.s === s){ /* live width owns the var */ }
@@ -354,8 +371,9 @@ window.EKO_SPLIT = (function(){
         el.toggleAttribute('data-compact', w > 0 && w < s.compactBelow);
       }
       syncAria(s);
-      position(s);
+      if(position(s)) moved = true;
     });
+    if(moved || reason !== 'tick') kick();
     if(!drag) syncWide();   /* A03: present only with the switch on, removed otherwise */
     const reg = document.querySelector('.regwrap');
     if(reg) reg.toggleAttribute('data-compact', reg.getBoundingClientRect().width < 560);
@@ -378,9 +396,8 @@ window.EKO_SPLIT = (function(){
   function init(app){
     E = app;
     sync();
-    setInterval(sync, 300);            /* state/vars/compact (cheap) */
-    window.addEventListener('resize', sync);
-    if(!loop) loop = requestAnimationFrame(frame);   /* handle geometry, every frame */
+    setInterval(() => sync('tick'), 300);            /* state/vars/compact (cheap) */
+    window.addEventListener('resize', () => sync());
   }
   function stop(){
     if(loop){ cancelAnimationFrame(loop); loop = 0; }

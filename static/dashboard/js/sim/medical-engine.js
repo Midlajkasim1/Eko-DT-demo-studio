@@ -20,7 +20,8 @@
   const DAY = 864e5, HOUR = 36e5, MIN = 6e4;
   const V = x => (x && typeof x === 'object' && !Array.isArray(x) && 'v' in x && 'note' in x) ? x.v : x;
   /* deterministic noise: a hash of (seed, key), never a running state, so any hour can be computed on its own */
-  const h32 = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  /* h carries on from an earlier h32: h32(a + b) === h32(b, h32(a)) */
+  const h32 = (s, h = 2166136261) => { for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const mix = a => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const SYS = ['cool', 'ahu', 'heat', 'light', 'dial', 'med'];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -36,7 +37,9 @@
     const N = key => { const u1 = Math.max(1e-12, U(key + '~a')), u2 = U(key + '~b'); return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); };
     const LN = (key, med, spread) => med * Math.exp(spread * N(key));
     const now = Math.floor(nowMs / MIN) * MIN;
-    const midnight = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    let day0 = NaN, day1 = NaN;   /* the local day of the last call: most calls fall in the same day as the one before */
+    const midnight = ms => { if(ms >= day0 && ms < day1) return day0;
+      const d = new Date(ms); d.setHours(0, 0, 0, 0); day0 = d.getTime(); d.setDate(d.getDate() + 1); day1 = d.getTime(); return day0; };
     const today0 = midnight(now);
     const dayStart = k => { const d = new Date(today0); d.setDate(d.getDate() + k); return d.getTime(); };
     const dkey = ms => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -161,8 +164,12 @@
     /* E11: a room's count at a time, on its own (the head count reads it without the room's conditions); room() uses the same */
     const DENS = { clin: 0.09, wait: 0.35, office: 0.08, circ: 0.05, store: 0.01, plant: 0.005, gen: 0, ups: 0 };
     const typeMemo = new Map(), tyOf = name => { if(!typeMemo.has(name)) typeMemo.set(name, typeOf(name)); return typeMemo.get(name); };
-    function occOf(sp, ms, ty){ const hk = Math.floor(ms / HOUR), area = sp.area || 12;
-      return Math.max(bedsIn(sp.gid, ms), Math.round(area * DENS[ty || tyOf(sp.name)] * (isOpen(ms) ? occFrac(ms) : 0.05) * (0.7 + 0.6 * U('ro' + sp.gid + hk)))); }
+    /* U('ro' + gid + hk), with each room's part of the key hashed once */
+    const roKey = new Map(), roomU = (gid, hk) => { let h = roKey.get(gid); if(h === undefined){ h = h32(seed + '|ro' + gid); roKey.set(gid, h); } return mix(h32(String(hk), h)); };
+    /* share: the hour's on-site share, the same for every room, when the caller has it already */
+    function occOf(sp, ms, ty, share){ const hk = Math.floor(ms / HOUR), area = sp.area || 12;
+      if(share == null) share = isOpen(ms) ? occFrac(ms) : 0.05;
+      return Math.max(bedsIn(sp.gid, ms), Math.round(area * DENS[ty || tyOf(sp.name)] * share * (0.7 + 0.6 * roomU(sp.gid, hk)))); }
     /* a room's conditions at a time: its serving AHU (the demo mapping), its type's schedule, the faults */
     function room(sp, ms){
       const ty = typeOf(sp.name), hk = Math.floor(ms / HOUR), w = weather(ms), open = isOpen(ms), o = occFrac(ms), k = Math.round((midnight(ms) - today0) / DAY);
@@ -363,8 +370,8 @@
     const hcCache = new Map();
     function headcount(ms){
       const hk = Math.floor(ms / HOUR); if(hcCache.has(hk)) return hcCache.get(hk);
-      const at = hk * HOUR + HOUR / 2, rooms = []; let pv = 0, staff = 0, beds = 0;
-      ROOMS.forEach(sp => { const ty = tyOf(sp.name), n = occOf(sp, at, ty), b = bedsIn(sp.gid, at), patient = ty === 'wait' || ty === 'clin';
+      const at = hk * HOUR + HOUR / 2, rooms = [], share = isOpen(at) ? occFrac(at) : 0.05; let pv = 0, staff = 0, beds = 0;
+      ROOMS.forEach(sp => { const ty = tyOf(sp.name), n = occOf(sp, at, ty, share), b = bedsIn(sp.gid, at), patient = ty === 'wait' || ty === 'clin';
         rooms.push({ gid: sp.gid, n, beds: b, type: ty, patient }); if(patient) pv += n; else staff += n; beds += b; });
       const out = { at, total: pv + staff, patientsVisitors: pv, staff, bedPatients: beds, capacity: CAPACITY, rooms };
       if(hcCache.size > 400) hcCache.clear(); hcCache.set(hk, out); return out;

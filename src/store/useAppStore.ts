@@ -29,6 +29,9 @@ interface AppState extends RenderSettings {
   reset: () => void
 }
 
+const unchanged = (state: AppState, patch: Partial<AppState>) =>
+  (Object.keys(patch) as (keyof AppState)[]).every(key => Object.is(state[key], patch[key]))
+
 export const useAppStore = create<AppState>((set) => ({
   ...RENDER_DEFAULTS,
   step: 'projects',
@@ -48,10 +51,13 @@ export const useAppStore = create<AppState>((set) => ({
   setRealisticMode: (realisticMode) => set({ realisticMode }),
   // A template owns the whole picture, so the modes it stands in for go off with it
   setTemplate: (templateId) =>
-    set(templateId === 'default'
-      ? { templateId }
-      : { templateId, realisticMode: false, renderLite: false }),
-  setLightingParams: (params) => set((state) => ({ ...state, ...params })),
+    set((state) => {
+      const patch: Partial<AppState> = templateId === 'default'
+        ? { templateId }
+        : { templateId, realisticMode: false, renderLite: false }
+      return unchanged(state, patch) ? state : patch
+    }),
+  setLightingParams: (params) => set((state) => (unchanged(state, params) ? state : { ...state, ...params })),
   setMaterialPickerActive: (materialPickerActive) => set({ materialPickerActive, selectedMaterialElement: null }),
   setRenderPanelActive: (renderPanelActive) => set({ renderPanelActive }),
   setSelectedMaterialElement: (selectedMaterialElement) => set({ selectedMaterialElement }),
