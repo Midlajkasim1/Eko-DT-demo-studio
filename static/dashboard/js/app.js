@@ -686,7 +686,7 @@
     if (played && typeof played.catch === 'function') played.catch(() => {});
   };
   listen(document, 'pointerdown', function unlockAlarm(ev) {
-    if (ev.target.closest && ev.target.closest('.acsnd')) return;
+    if (ev.target.closest && ev.target.closest('.stbody[data-tab="alarms"]')) return;
     const url = '/static/dashboard/assets/sounds/' + (ALARM_SOUNDS.find(s => s.id === alarmSoundId()) || ALARM_SOUNDS[0]).file;
     if (alarmAudio.getAttribute('src') !== url) alarmAudio.src = url;
     alarmAudio.volume = 0;
@@ -1080,17 +1080,34 @@
     } else if(d === 'sec' && window.EKO_SEC){ out += window.EKO_SEC.dialog(E);               /* D180: the security event, camera and bed dialogs */
     } else if(d === 'esgfp' && window.EKO_ESG){ out += window.EKO_ESG.factorPop(E);          /* D176 C7: the factor chip's popover */
     } else if(d === 'addons' || d === 'settings'){
-      /* D129: SETTINGS — Appearance (theme, layout), Administration (modules and add-ons), Security (PIN, audit) */
       const esgOn = !!(window.EKO_ESG && window.EKO_ESG.active(E));   /* E15 port (D175): Targets and Baselines, where ESG is active */
-      const tab = d === 'addons' ? 'administration' : (['appearance', 'system', 'administration', 'security'].concat(esgOn ? ['targets'] : []).includes(E.state.settingsTab) ? E.state.settingsTab : 'appearance');
+      const tabs = [
+        ['appearance', 'stAppearance'], ['alarms', 'alarms'], ['system', 'stSystem'],
+        ['administration', 'accAdmin'], ['security', 'stSecurity'],
+      ];
+      if(esgOn) tabs.push(['targets', 'stTargets']);
+      const tab = d === 'addons' ? 'administration' : (tabs.some(([id]) => id === E.state.settingsTab) ? E.state.settingsTab : 'appearance');
       const segT = (v, lbl, on) => `<button class="seg" data-on="${on}" data-act="theme" data-v="${v}" aria-pressed="${on}">${esc(lbl)}</button>`;
-      const tabBtn = (v, key) => `<button class="seg" role="tab" data-on="${tab === v}" aria-selected="${tab === v}" data-act="settingsTab" data-v="${v}">${esc(E.t(key))}</button>`;
+      const tabBtn = ([v, key]) => `<button class="seg" id="st-tab-${v}" role="tab" data-on="${tab === v}" aria-selected="${tab === v}" aria-controls="st-panel" data-act="settingsTab" data-v="${v}">${esc(E.t(key))}</button>`;
       let body = '';
       if(tab === 'appearance'){
         body = `<div class="strow"><div class="col grow"><b>${esc(E.t('menuTheme'))}</b><span class="tCap">${esc(E.t('themeD'))}</span></div>
             <div class="segbox row">${segT('auto', E.t('thAuto'), E.state.themeMode==='auto')}${segT('light', E.t('thLight'), E.state.themeMode==='light')}${segT('dark', E.t('thDark'), E.state.themeMode==='dark')}</div></div>
           <div class="strow"><div class="col grow"><b>${esc(E.t('stLayout'))}</b><span class="tCap">${esc(E.t('resetD'))}</span></div>
             ${E.state.rlAsk ? `<button class="btnG btnSm accwarn" data-act="resetLayout2">${esc(E.t('resetLayoutConfirm'))}</button>` : `<button class="btnG btnSm" data-act="resetLayout">${esc(E.t('resetLayout'))}</button>`}</div>`;
+      } else if(tab === 'alarms'){
+        const tone = alarmSoundId();
+        body = `<div class="strow">
+            <div class="col grow"><label for="st-alarm-sound"><b>${esc(E.t('alarmSnd'))}</b></label>
+              <span id="st-alarm-sound-help" class="tCap">${esc(E.t('alarmSndTip'))}</span></div>
+            <input type="checkbox" id="st-alarm-sound" data-chg="alarmSnd" aria-describedby="st-alarm-sound-help"${alarmSoundOn() ? ' checked' : ''}>
+          </div>
+          <div class="strow">
+            <label for="st-alarm-tone" class="grow"><b>${esc(E.t('alarmSndPick'))}</b></label>
+            <select id="st-alarm-tone" class="st-alarm-tone" data-chg="alarmSndPick">
+              ${ALARM_SOUNDS.map(sound => `<option value="${sound.id}"${sound.id === tone ? ' selected' : ''}>${esc(E.t(sound.key))}</option>`).join('')}
+            </select>
+          </div>`;
       } else if(tab === 'system'){
         /* D131: System — the connection's sources (heartbeat fields) and the configured integrations (data.integrations), read-only */
         const F = window.EKO_PWA && window.EKO_PWA.feed ? window.EKO_PWA.feed() : { mode:'online', sources:[], hbMs:15000, timeoutMs:5000 };
@@ -1114,8 +1131,8 @@
       <div class="dlg dlgsettings" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(E.t('stTitle'))}">
         <div class="draghandle"></div><div class="dlghead"><h2>${esc(E.t('stTitle'))}</h2>
         <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button></div>
-        <div class="segbox row sttabs" role="tablist">${tabBtn('appearance', 'stAppearance')}${tabBtn('system', 'stSystem')}${tabBtn('administration', 'accAdmin')}${tabBtn('security', 'stSecurity')}${esgOn ? tabBtn('targets', 'stTargets') : ''}</div>
-        <div class="stbody" data-tab="${tab}">${body}</div>
+        <div class="segbox row sttabs" role="tablist">${tabs.map(tabBtn).join('')}</div>
+        <div class="stbody" id="st-panel" role="tabpanel" aria-labelledby="st-tab-${tab}" data-tab="${tab}">${body}</div>
       </div>`;
     } else if(d === 'conn'){
       /* D130: the connection popover — informational, built only from the heartbeat contract:
@@ -1192,16 +1209,7 @@
       <div class="dlg dlgdrop dropMid dlgalerts" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(acTitle)}">
         <div class="draghandle"></div>
         <div class="dlghead achead"><h2>${esc(acTitle)}</h2><span class="acmeta" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(acMeta)}</span>
-          <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button>
-          <div class="acsnd">
-            <label class="acsnd-on" data-tip="${esc(E.t('alarmSndTip'))}">
-              <input type="checkbox" data-chg="alarmSnd" ${alarmSoundOn() ? 'checked' : ''} aria-label="${esc(E.t('alarmSnd'))}">
-              <span>${esc(E.t('alarmSnd'))}</span>
-            </label>
-            <select class="acsnd-pick" data-chg="alarmSndPick" aria-label="${esc(E.t('alarmSndPick'))}">
-              ${ALARM_SOUNDS.map(s => `<option value="${s.id}"${s.id === alarmSoundId() ? ' selected' : ''}>${esc(E.t(s.key))}</option>`).join('')}
-            </select>
-          </div></div>
+          <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button></div>
         <div class="acfilters" role="group" aria-label="${esc(E.t('acSevT'))}">
           ${E.coreUi ? window.EKO_ALUI.markersChip(E.lang) : `<button class="acchip acmaster" data-on="${E.state.markersOn}" data-act="mkToggle" aria-pressed="${E.state.markersOn}"
             data-tip="${esc(E.t(E.state.markersOn ? 'mkHideTip' : 'acMarkersOff'))}">${icon(E.state.markersOn ? 'eye' : 'eyeOff', 13)}<span>${esc(E.t('acOnModel'))}</span></button>`}
@@ -1963,9 +1971,9 @@
     closeDlg(){ E.state.rlAsk = false; E.set({ dlg:null, mobMore:false }); },
     none(){},
 
+    alarmSnd(el){ ls.set('eko-alarm-snd-on', el.checked ? '1' : '0'); if (el.checked) playAlarmSound(); },
+    alarmSndPick(el){ if (ALARM_SOUNDS.some(s => s.id === el.value)) ls.set('eko-alarm-snd', el.value); playAlarmSound(); },
     /* Alarm filters change the display only, never the ribbon. */
-    alarmSnd(el){ ls.set('eko-alarm-snd-on', el.checked ? '1' : '0'); if (el.checked) playAlarmSound(); E.set({}); },
-    alarmSndPick(el){ if (ALARM_SOUNDS.some(s => s.id === el.value)) ls.set('eko-alarm-snd', el.value); playAlarmSound(); E.set({}); },
     fltSev(el){ const s = E.state.alarmF.sev, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
     ackTgl(){ E.set({ showAcked: !E.state.showAcked }); },
