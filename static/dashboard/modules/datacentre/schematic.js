@@ -11,6 +11,7 @@
     ['title', 'Schematic', 'المخطط'],
     ['sub', 'How power, chilled water and air reach each hall', 'كيف تصل الطاقة والمياه المبردة والهواء إلى كل قاعة'],
     ['replay', 'Replay on Power events', 'إعادة العرض في أحداث الطاقة'],
+    ['rpBack', 'Back to Schematic', 'العودة إلى المخطط'],
     ['ass', 'Show assumed links', 'إظهار الروابط المفترضة'],
     ['alarms', 'Active alarms', 'الإنذارات النشطة'],
     ['noAlarms', 'No active alarms', 'لا إنذارات نشطة'],
@@ -587,7 +588,7 @@
     const from = E.state.dcScFrom;
     const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: E.t('dc.nav.' + from.sub) }))}</button>` : '';
     return `<div class="pwarea dcSc" data-pg="dc-schem">
-      <div class="dcScHead">${back}<h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}${T ? SC.banner(E, F, T) : `<span class="dcScSub">${esc(w(E, 'sub'))}</span>`}<span class="dcGrow"></span>${later(E, 'dc.sc.replay')}</div>
+      <div class="dcScHead">${back}<h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}${T ? SC.banner(E, F, T) : `<span class="dcScSub">${esc(w(E, 'sub'))}</span>`}<span class="dcGrow"></span><button type="button" class="btnG btnSm" data-act="dcScRp">${esc(w(E, 'replay'))}</button></div>
       <div class="dcScBody"${T ? ' data-tr="1"' : ''}>${list(E, F)}<div class="dcScMain">${bar0}
         <div class="dcScCv"><svg class="dcScSvg" dir="ltr" viewBox="0 0 ${n1(S.W)} ${S.H}" preserveAspectRatio="${fitting()}" role="group" aria-label="${esc(w(E, 'title') + ': ' + w(E, 'sub'))}" data-view="${view}"${assumedOn(E) ? '' : ' data-noass="1"'}${T ? ` data-tr="${T.dir}"` : ''}><g class="dcScVp" transform="${vp()}">${drawing}</g></svg></div></div>${SC.panel ? SC.panel(E, F) : ''}</div></div>`;
   };
@@ -743,6 +744,14 @@
       resetZoom(); S.focus = id;
       Object.assign(E.state, { dcScSel: id, dcScTr: null, dcScView: view, dcScFrom: from, dcGnMenu: null });
       E.go('dc-schem', 'datacentre', 'schem');
+    },
+    /* the replay of the last power event is on Power events: it starts there, and Back to Schematic comes home */
+    dcScRp: () => {
+      const E = window.EKO, RP = window.EKO_PLUGIN_ACTS && window.EKO_PLUGIN_ACTS.dcRpStart;
+      if(!RP) return;
+      Object.assign(E.state, { dcPcFrom: 'schem', dcPcTab: 'events', dcHc: null, dcNd: null, dcWi: null, dcTrace: null });
+      E.go('dc-power', 'datacentre', 'power');
+      RP({ dataset: { v: 'chain' } });
     },
     dcScBack: () => {
       const E = window.EKO, from = E.state.dcScFrom;

@@ -3089,3 +3089,19 @@ test('Replay: the bar, the chips and the lines have words in English and Arabic,
     assert.ok(r.bar(E2).length > 100 && r.mode(E2).length > 20)
   }
 })
+
+test('Schematic: Replay on Power events opens the Power events replay, and Back to Schematic comes home', () => {
+  const d = rpDrive()
+  const sc = d.schemAt({})
+  assert.match(sc, /<button type="button" class="btnG btnSm" data-act="dcScRp">Replay on Power events<\/button>/, 'the link is a live button')
+  assert.doesNotMatch(sc, /disabled[^>]*>Replay on Power events/)
+  let to = null; d.E2.go = (...a) => { to = a; d.E2.state.pageId = a[0] }
+  d.fire('dcScRp')
+  assert.deepEqual(to, ['dc-power', 'datacentre', 'power'])
+  assert.equal(d.E2.state.dcRp, 1, 'the replay runs'); assert.equal(d.E2.state.dcPcTab, 'events'); assert.equal(d.E2.state.dcPcFrom, 'schem')
+  assert.match(d.html(), /data-act="dcPcBack"[^>]*>[\s\S]*?Back to Schematic</)
+  d.fire('dcPcBack')
+  assert.deepEqual(to, ['dc-schem', 'datacentre', 'schem']); assert.equal(d.E2.state.dcPcFrom, null)
+  d.window.EKO_PLUGIN_AFTER(d.E2); assert.ok(!d.E2.state.dcRp, 'leaving the page ends the replay')
+  const ar = rpDrive('ar'); assert.match(ar.schemAt({}), /data-act="dcScRp">إعادة العرض في أحداث الطاقة</)
+})

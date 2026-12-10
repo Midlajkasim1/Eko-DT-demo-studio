@@ -130,7 +130,7 @@
       Object.assign(E.state, { dcTrHall: at.hall, dcTrRow: at.row, dcTrace: el.dataset.v, dcPcTab: 'chain', dcHc: null, dcNd: null, dcPcFrom: 'thermal', dcRack: el.dataset.v, dcHall: at.hall, dcRow: at.row });
       E.go('dc-power', 'datacentre', 'power');
     },
-    dcPcBack: () => { const E = window.EKO; E.state.dcPcFrom = null; E.go('dc-thermal', 'datacentre', 'thermal'); }
+    dcPcBack: () => { const E = window.EKO, home = E.state.dcPcFrom === 'schem' ? ['dc-schem', 'datacentre', 'schem'] : ['dc-thermal', 'datacentre', 'thermal']; E.state.dcPcFrom = null; E.go(...home); }
   });
 
   const before = window.EKO_PLUGIN_AFTER;

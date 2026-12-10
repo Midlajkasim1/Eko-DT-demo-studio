@@ -2932,7 +2932,7 @@
   const PC_TABS = ['chain', 'single', 'events'];
   P.WIDGETS.dcPower = E => {
     const dc = E.data.dataCentre;
-    const back = E.state.dcPcFrom === 'thermal' && subOn('thermal') ? `<button type="button" class="btnG btnSm dcBackTo" data-act="dcPcBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t('dc.thr.backP'))}</button>` : '';
+    const back = E.state.dcPcFrom === 'schem' && subOn('schem') ? `<button type="button" class="btnG btnSm dcBackTo" data-act="dcPcBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t('dc.sc.rpBack'))}</button>` : E.state.dcPcFrom === 'thermal' && subOn('thermal') ? `<button type="button" class="btnG btnSm dcBackTo" data-act="dcPcBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(E.t('dc.thr.backP'))}</button>` : '';
     const head = `<div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'power'))}</span>${back}</div>`;
     if(!dc || !dc.power) return `<div class="pwarea dcPower" data-pg="dc-power">${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const tab = PC_TABS.includes(E.state.dcPcTab) ? E.state.dcPcTab : 'chain';
