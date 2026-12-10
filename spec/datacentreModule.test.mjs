@@ -2150,6 +2150,13 @@ const cdText = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 const cduChips = html => Object.fromEntries([...html.matchAll(/<button type="button" class="dcCduChip" data-chip="(\w+)" data-st="(\w+)"[\s\S]*?<\/button>/g)].map(m => [m[1], { st: m[2], text: cdText(m[0]) }]))
 const cduTiles = html => Object.fromEntries([...html.matchAll(/<div class="dcTile dcCduTile" data-k="(\w+)">[\s\S]*?<\/p><\/div>/g)].map(m => [m[1], cdText(m[0])]))
 
+test('Demo: Liquid cooling puts the Alarm rules button in the title row of its card, and the four Loop health tabs in the title row beside the title', () => {
+  const { cduAt } = overview('demo')
+  const html = cduAt({})
+  assert.match(html, /<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">[^<]*<\/span>[\s\S]*?<button type="button" class="btnG btnSm dcCduRulesB"[^>]*>Alarm rules \(26\)<\/button><\/div>/)
+  assert.match(html, /<div class="alcard dcCard dcCduE" data-zone="E" data-tab="trends"><div class="dcH"><span class="alcardt">Loop health<\/span><div class="pftabs dcTabs" role="tablist"[^>]*>(<button[^>]*>[^<]*<\/button>){4}<\/div><\/div>/)
+})
+
 test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
   const { cduAt, window } = overview('demo')
   popStub(window)

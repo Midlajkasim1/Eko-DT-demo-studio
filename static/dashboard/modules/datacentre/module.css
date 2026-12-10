@@ -1576,7 +1576,7 @@
 .dashboard-native-container .dcCduTile .dcGnV{ margin:0 }
 .dashboard-native-container .dcCduTile .dcGnV b{ font-size:24px; line-height:1.2 }
 .dashboard-native-container .dcCduCalc{ color:var(--t1) }
-.dashboard-native-container .dcCduBody{ display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:10px; align-items:start }
+.dashboard-native-container .dcCduBody{ display:grid; grid-template-columns:minmax(0, 1fr) clamp(340px, 22%, 360px); gap:10px; align-items:start }
 .dashboard-native-container .dcCduMain{ display:flex; flex-direction:column; gap:10px; min-inline-size:0 }
 .dashboard-native-container .dcCduBody .dcCard{ margin:0 }
 .dashboard-native-container .dcCduScroll{ overflow-x:auto; margin-block-start:6px }
@@ -1607,9 +1607,9 @@
 .dashboard-native-container .dcCduPri .ekPriIc{ inline-size:15px; block-size:15px }
 .dashboard-native-container .dcCduH2{ margin-block-start:14px }
 .dashboard-native-container .dcCduKv{ margin:6px 0 0; display:flex; flex-direction:column }
-.dashboard-native-container .dcCduKv > div{ display:flex; flex-direction:column; gap:1px; padding:6px 0; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcCduKv > div{ display:grid; grid-template-columns:minmax(80px, 38%) minmax(0, 1fr); gap:1px 10px; padding:6px 0; border-block-end:1px solid var(--bd1) }
 .dashboard-native-container .dcCduKv dt{ color:var(--t2); font-size:12px }
-.dashboard-native-container .dcCduKv dd{ margin:0; font-size:13px }
+.dashboard-native-container .dcCduKv dd{ margin:0; font-size:13px; text-align:end }
 .dashboard-native-container .dcCduRow{ display:flex; flex-wrap:wrap; gap:8px; margin-block-start:6px }
 .dashboard-native-container .dcCduSeg{ display:inline-flex; border:1px solid var(--bd2); border-radius:6px; overflow:hidden }
 .dashboard-native-container .dcCduSeg button{ padding:4px 10px; border:0; background:none; color:var(--t2); font:inherit; font-size:13px; cursor:pointer }
@@ -1649,6 +1649,15 @@
 .dashboard-native-container .dcCduRulesB{ flex:none; white-space:nowrap }
 .dashboard-native-container .dcCduD .dcH .ipop{ margin-inline-start:0 }
 .dashboard-native-container .dcCduD .dcCduRulesB{ margin-inline-start:auto }
+/* the Alarm rules button stays inside its card: the title row wraps when the column is narrow */
+.dashboard-native-container .dcCduD > .dcH{ flex-wrap:wrap; row-gap:6px }
+.dashboard-native-container .dcCduD > .dcH .alcardt{ flex:0 1 auto }
+/* the demo's Loop health: the title, and the four tabs as one framed group at the right */
+.dashboard-native-container .dcCduE > .dcH{ flex-wrap:wrap; row-gap:6px }
+.dashboard-native-container .dcCduE > .dcH .pftabs{ margin:0 0 0 auto; display:inline-flex; border:1px solid var(--bd2); border-radius:6px; overflow:hidden; gap:0 }
+.dashboard-native-container .dcCduE > .dcH .pftab{ padding:5px 14px; border:0; border-radius:0; background:var(--s2); color:var(--t2); font-weight:500 }
+.dashboard-native-container .dcCduE > .dcH .pftab[aria-selected="true"]{ background:var(--bd2); color:var(--t1) }
+.dashboard-native-container .dcCduBox{ background:var(--s2) }
 .dashboard-native-container .dcCduOv .dcH{ align-items:flex-start }
 .dashboard-native-container button.dcCduBox{ align-items:flex-start; justify-content:center; color:var(--t1); font-family:inherit; text-align:start; cursor:pointer }
 .dashboard-native-container button.dcCduMan{ justify-content:flex-start }

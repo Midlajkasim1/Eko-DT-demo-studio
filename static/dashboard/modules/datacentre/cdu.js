@@ -860,8 +860,8 @@
   }
   function zoneE(E, v, c){
     const tab = tabOf(E), body = tab === 'coolant' ? coolant(E, v) : tab === 'baseline' ? baseline(E, v, c) : tab === 'maint' ? maint(E, v, c) : trendsBody(E, v, c);
-    return `<div class="alcard dcCard dcCduE" data-zone="E" data-tab="${tab}"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span></div>`
-      + `<div class="pftabs dcTabs" role="tablist" aria-label="${esc(w(E, 'zE'))}">${TABS.map(([k, t]) => `<button type="button" class="pftab" role="tab" data-act="dcCduTab" data-v="${k}" aria-selected="${tab === k}">${esc(w(E, t))}</button>`).join('')}</div>${body}</div>`;
+    return `<div class="alcard dcCard dcCduE" data-zone="E" data-tab="${tab}"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span>`
+      + `<div class="pftabs dcTabs" role="tablist" aria-label="${esc(w(E, 'zE'))}">${TABS.map(([k, t]) => `<button type="button" class="pftab" role="tab" data-act="dcCduTab" data-v="${k}" aria-selected="${tab === k}">${esc(w(E, t))}</button>`).join('')}</div></div>${body}</div>`;
   }
 
   /* ---------- the right column's cards: the alarm rules, and the three drawers an engineer adds a record with ---------- */
