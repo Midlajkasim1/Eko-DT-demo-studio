@@ -1534,6 +1534,8 @@
 .dashboard-native-container .dcPtT tbody th{ font-weight:400 }
 .dashboard-native-container .dcPtNum{ text-align:end !important; white-space:nowrap; font-variant-numeric:tabular-nums }
 .dashboard-native-container .dcPtUb{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; cursor:pointer; min-block-size:22px; font-size:13px; color:var(--t1) }
+/* all:unset takes away the position the shared hit area needs; without it each row button's invisible pointer area spreads over the table and only the last row answers */
+.dashboard-native-container .dcPtUb{ position:relative }
 .dashboard-native-container .dcPtUb:hover .dcPtUn > span:first-child{ text-decoration:underline }
 .dashboard-native-container .dcPtUb:focus-visible{ outline:2px solid var(--accent, #0b72b9); outline-offset:2px; border-radius:4px }
 .dashboard-native-container .dcPtCar{ flex:none; inline-size:0; block-size:0; border-block:4px solid transparent; border-inline-start:6px solid var(--t2) }

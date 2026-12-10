@@ -2163,6 +2163,13 @@ test('Demo: Liquid cooling draws the Loop health chart at the width of its box, 
   assert.match(cduAt({ dcCduCw: 1090 }), /class="dcKpSvg dcCduSvg" viewBox="0 0 1090 170"/)
 })
 
+test('Points used: the use case row buttons keep their own position, so the shared pointer area does not cover the other rows', () => {
+  const css = fs.readFileSync(fileURLToPath(new URL('../static/dashboard/modules/datacentre/module.css', import.meta.url)), 'utf8')
+  assert.match(css, /\.dcPtUb\{ all:unset;/)
+  assert.match(css, /\.dcPtUb\{ position:relative \}/)
+  assert.ok(css.indexOf('.dcPtUb{ position:relative }') > css.indexOf('.dcPtUb{ all:unset;'), 'position comes after all:unset')
+})
+
 test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
   const { cduAt, window } = overview('demo')
   popStub(window)
