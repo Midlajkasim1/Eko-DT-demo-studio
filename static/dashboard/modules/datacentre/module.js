@@ -26,7 +26,7 @@
     'dc.th.rose': 'dot: rose more than 5 K in 15 min',
     'dc.th.hot': 'Hot spots by row',
     'dc.th.hotRow': '{hall}, Row {r}',
-    'dc.th.hotRose': '{rack} · {n} rose more than 5 K in 15 min',
+    'dc.th.hotRose': '{rack} · {n} rose more than 5 K in 15 min (last hour)',
     'dc.th.noHot': 'No rack above the envelope',
     'dc.th.pick': 'Pick a hall',
     'dc.th.hall': 'Hall',
@@ -1019,7 +1019,7 @@
     'dc.th.rose': 'نقطة: ارتفاع أكثر من 5 K خلال 15 دقيقة',
     'dc.th.hot': 'النقاط الساخنة حسب الصف',
     'dc.th.hotRow': '{hall}، الصف {r}',
-    'dc.th.hotRose': '{rack} · {n} ارتفعت أكثر من 5 K خلال 15 دقيقة',
+    'dc.th.hotRose': '{rack} · {n} ارتفعت أكثر من 5 K خلال 15 دقيقة (آخر ساعة)',
     'dc.th.noHot': 'لا توجد خزانة فوق النطاق',
     'dc.th.pick': 'اختر قاعة',
     'dc.th.hall': 'القاعة',
@@ -2355,7 +2355,7 @@
       <div class="dcHallV"><b>${esc(num(hall.itKw))}</b> / ${esc(num(hall.capKw))} ${esc(E.t('dc.u.kW'))}</div>
       <div class="dcBar" aria-hidden="true"><i style="inline-size:${share.toFixed(1)}%"></i></div>
       ${full ? lines.map((l, i) => i === lines.length - 1 && window.EKO_DC_TH ? window.EKO_DC_TH.roomLine(E, hall.id, l) : l).filter(Boolean)
-          .map((l, i) => `<p class="dcHallX"${i === 1 && hall.racksAbove ? ' data-hot="1"' : ''}>${esc(l)}</p>`).join('')
+          .map((l, i) => `<p class="dcHallX"${(i === 0 && hall.inletC > dc.band.recommendedC[1]) || (i === 1 && hall.racksAbove) ? ' data-hot="1"' : ''}>${esc(l)}</p>`).join('')
         : `<div class="dcHallL"${hall.inletC > dc.band.recommendedC[1] ? ' data-hot="1"' : ''}>${esc(line)}</div>`}</div>`;
   }
 
@@ -2717,7 +2717,7 @@
       : rk ? TH.rackCard(E, rk)
       : sel ? hallDetail(E, sel)
       : `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.th.pick'))}</span></div>
-          ${dc.halls.map(h => hallCard(E, h, true).replace('<div class="dcHall"', `<div class="dcHall dcPick" data-act="dcHall" data-v="${esc(h.id)}" role="button" tabindex="0"`)).join('')}</div>`;
+          <div class="dcPickGrid">${dc.halls.map(h => hallCard(E, h, true).replace('<div class="dcHall"', `<div class="dcHall dcPick" data-act="dcHall" data-v="${esc(h.id)}" role="button" tabindex="0"`)).join('')}</div></div>`;
     const head = (TH ? TH.cfdButton(E) : '') + (C().mkEye ? C().mkEye(E) : '');
     return C().modShell(E, E.t(cfd ? 'dc.cfd.t' : rk ? 'dc.thr.rack' : sel ? 'dc.th.hall' : 'dc.h.t'), '', cfd ? '' : head, body, 'alarms', true);
   };

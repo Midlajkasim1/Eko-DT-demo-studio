@@ -278,7 +278,7 @@ test('Demo: Thermal lists the halls, the hot row and the racks of a row, and agr
   assert.match(site, /15 racks above the envelope/)
   assert.equal((site.match(/within the envelope/g) || []).length, 3)
   assert.match(site, /Data Hall 2 East, Row E<\/span><b>31\.1 °C<\/b>/)
-  assert.match(site, /RK-DC-H2-E15 · 5 rose more than 5 K in 15 min/)
+  assert.match(site, /RK-DC-H2-E15 · 5 rose more than 5 K in 15 min \(last hour\)/)
   // every hall's hottest rack is the figure its Overview card shows (a hall on one planned feed shows that line instead)
   for (const hall of data.dataCentre.halls.filter(h => h.feeds.length > 1)) assert.ok(panel.includes(`Hottest inlet ${hall.inletC.toFixed(1)} °C`), hall.id)
 

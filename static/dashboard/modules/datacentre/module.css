@@ -265,6 +265,11 @@
 .dashboard-native-container .dcHot{ display:flex; flex-direction:column; gap:6px }
 .dashboard-native-container .dcHotT{ margin:0; color:var(--t3); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase }
 .dashboard-native-container .dcPick{ cursor:pointer }
+/* the halls of the Thermal side panel: two to a row, no load bar, as in the reference */
+.dashboard-native-container .dcPickGrid{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; padding-block-start:4px }
+.dashboard-native-container .dcPickGrid .dcPick{ margin:0; min-inline-size:0 }
+.dashboard-native-container .dcPickGrid .dcBar{ display:none }
+.dashboard-native-container .dcPickGrid .dcHallN{ flex-wrap:wrap; gap:2px 6px }
 .dashboard-native-container .dcPick:hover{ border-color:var(--t2) }
 .dashboard-native-container .dcKv{ display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-block-end:1px solid var(--bd2); font-size:var(--txSubSz) }
 .dashboard-native-container .dcKv span{ color:var(--t2) }
