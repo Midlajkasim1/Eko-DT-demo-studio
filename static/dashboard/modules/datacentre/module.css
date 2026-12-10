@@ -256,6 +256,17 @@
 .dashboard-native-container .dcThermal [data-band="low"]{ --dcBand:#2dd4bf }
 .dashboard-native-container .dcThermal [data-band="stale"]{ --dcBand:transparent }
 .dashboard-native-container .dcRack[data-band="stale"]{ border:1px dashed var(--t3); color:var(--t2) }
+/* the rack tiles as the demo draws them: an outlined tile, tinted and outlined in the hue when warm or hot (the legend keeps its solid swatches) */
+.dashboard-native-container .dcThermal .dcRack{ padding:4px 2px; border:1px solid var(--bd1); border-radius:6px; background:none; color:var(--t1) }
+.dashboard-native-container .dcThermal .dcRack > span{ color:var(--t3) }
+.dashboard-native-container .dcThermal .dcRack b{ font-size:12px }
+.dashboard-native-container .dcThermal .dcRack:hover{ border-color:var(--t1) }
+.dashboard-native-container .dcThermal .dcRack[data-band="high"]{ border:1.5px solid var(--sevHigh); background:var(--warnT) }
+.dashboard-native-container .dcThermal .dcRack[data-band="high"] b{ color:var(--warnTx) }
+.dashboard-native-container .dcThermal .dcRack[data-band="crit"]{ border:1.5px solid var(--sevCrit); background:var(--critT) }
+.dashboard-native-container .dcThermal .dcRack[data-band="low"]{ border-color:var(--info) }
+.dashboard-native-container .dcThermal .dcRack[data-band="stale"]{ border:1px dashed var(--bd1); background:var(--s2); color:var(--t3) }
+.dashboard-native-container .dcThermal .dcRack[data-band="stale"] b{ color:var(--t3); font-weight:400 }
 .dashboard-native-container .dcRack[data-rose="1"]::after, .dashboard-native-container .dcRoseSw i{ content:''; position:absolute; inset-block-start:2px; inset-inline-end:2px; width:6px; height:6px; border-radius:50%; background:#facc15; box-shadow:0 0 0 1px #111 }
 .dashboard-native-container .dcSws{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-block-start:6px; font-size:11px; color:var(--t2) }
 .dashboard-native-container .dcSw{ display:flex; align-items:center; gap:5px }
