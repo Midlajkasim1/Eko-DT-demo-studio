@@ -2933,7 +2933,7 @@ test('Add a data hall: adding it shows one named hall on Capacity, Overview, Pow
   assert.match(card, /Data Hall 3 No data · 1,000 kW design planned Commissioning, no live data yet/)
   assert.match(ov, /data-act="goSub" data-mod="datacentre" data-sub="capacity" data-page="dc-capacity"/)
   const pc = d.power(), strip = cdText((pc.match(/<div class="dcAhPc"[\s\S]*?<\/div>/) || [''])[0])
-  assert.match(strip, /Planned: Data Hall 3 \(demo hall\) ATS-A upstream section not designed UPS-3A planned PDU-H3E-A planned ATS-B upstream section not designed UPS-3B planned PDU-H3E-B planned/)
+  assert.match(strip, /Planned: Data Hall 3 \(demo hall\) ATS-A UPS-3A planned PDU-H3E-A planned ATS-B UPS-3B planned PDU-H3E-B planned/)
   assert.match(pc, /title="Planned, drawn dashed: not in service, no readings"/)
   assert.match(cdText(d.health()), /Data Hall 3 planned FIN-H3 \(new\) 534 \/ 0/)
   // the Single line tab and the other pages are untouched by the strip

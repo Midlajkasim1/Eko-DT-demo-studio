@@ -256,8 +256,10 @@
   /* Power chain: both paths to the new hall above the drawing, dashed, with a note on the switch end */
   function strip(E){
     const h = hall(E); if(!h) return '';
-    const A = DC(E).addHall, nd = (id, extra) => `<span class="dcAhNd"><b>${esc(id)}</b><i>${esc(extra || w(E, 'planned'))}</i></span>`, arr = '<span class="dcAhAr" aria-hidden="true"></span>';
-    const path = f => `<span class="dcAhPath">${nd('ATS-' + f, w(E, 'upNote'))}${arr}${nd(A.ups[f === 'A' ? 0 : 1])}${arr}${nd(A.pdus[f === 'A' ? 0 : 1])}</span>`;
+    const A = DC(E).addHall, nd = id => `<span class="dcAhNd"><b>${esc(id)}</b><i>${esc(w(E, 'planned'))}</i></span>`, arr = '<span class="dcAhAr" aria-hidden="true"></span>';
+    /* the switch end is an existing box with only its name; the note that its upstream section is not designed is its tooltip */
+    const src = f => `<span class="dcAhNd dcAhSrc" title="${esc(w(E, 'upNote'))}"><b>ATS-${f}</b></span>`;
+    const path = f => `<span class="dcAhPath">${src(f)}${arr}${nd(A.ups[f === 'A' ? 0 : 1])}${arr}${nd(A.pdus[f === 'A' ? 0 : 1])}</span>`;
     return `<div class="dcAhPc" dir="ltr" data-hall="H3E"><span class="dcAhPct"${E.lang === 'ar' ? ' dir="rtl"' : ''} title="${esc(w(E, 'pcL'))}"><span class="dcAhLg" aria-hidden="true"></span>${esc(w(E, 'pcT', { n: h.name }))}</span>${path('A')}${path('B')}</div>`;
   }
   /* Data health: the source of the new hall and the points it expects */
