@@ -2170,6 +2170,20 @@ test('Points used: the use case row buttons keep their own position, so the shar
   assert.ok(css.indexOf('.dcPtUb{ position:relative }') > css.indexOf('.dcPtUb{ all:unset;'), 'position comes after all:unset')
 })
 
+test('Demo: the Capacity plan is drawn from the site model, as the demo draws it: rooms, chillers, generator sets, PDUs and racks at their places', () => {
+  const { capAt } = overview('demo')
+  const small = capAt({}), big = capAt({ dcCpMax: true })
+  assert.match(small, /<svg class="dcCpPlanSvg dcCpGeo" viewBox="0 0 380 \d+"/)
+  assert.equal((small.match(/class="dcCpBlk0" data-kind="cool"/g) || []).length, 6, 'six chillers')
+  assert.equal((small.match(/class="dcCpBlk0" data-kind="gen"/g) || []).length, 12, 'twelve generator sets')
+  assert.equal((small.match(/class="dcCpPdu"/g) || []).length, 8, 'a PDU for each feed of each hall')
+  assert.equal((small.match(/<g class="dcCpBlk">/g) || []).length, 2, 'two electrical rooms')
+  const w = svg => +/class="dcCpRk"[^>]* width="([\d.]+)"/.exec(svg)[1]
+  const bigSvg = /<div class="dcCpMaxP">([\s\S]*?)<\/svg>/.exec(big)[1]
+  assert.ok(w(small) < 6, 'on the small plan a rack keeps its own size')
+  assert.ok(w(bigSvg) > 8, 'on the large plan the racks of a hall spread into cells across its width')
+})
+
 test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
   const { cduAt, window } = overview('demo')
   popStub(window)

@@ -38,10 +38,81 @@
     return rk.stale ? 'stale' : rk.inletC > b.allowableC ? 'over' : rk.inletC > b.recommendedC[1] ? 'high' : 'ok';
   };
 
+  /* the plan as the demo draws it: every room, chiller, generator set and rack at its place on the site model (metres), the
+     racks as one cell each along their row, the row's cells never overlapping. Needs dataCentre.plan; without it the plain layout below draws */
+  function geoPlan(E, rows, o){
+    const dc = E.data.dataCentre, G = dc.plan;
+    if(!G || !rows.every(r => G.rooms.some(q => q.id === r.id))) return null;
+    if(o.fit && !o.fitted){
+      const first = geoPlan(E, rows, Object.assign({}, o, { w: 1000, fitted: true })), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(first || '');
+      if(!vb) return first;
+      /* the large plan is drawn at the width that fills the room it has, so the drawing is near its own scale and its labels keep their size */
+      const cp = window.document && window.document.querySelector('.dcCp'), cw = cp ? cp.clientWidth : 0, chh = cp ? cp.clientHeight : 0;
+      const avW = Math.max(400, (cw || (window.innerWidth || 1500) - 580) - 346), avH = Math.max(300, (chh || (window.innerHeight || 800) - 52 - 137) - 100);
+      const w = Math.round(Math.min(avW, avH * (+vb[1] / +vb[2])));
+      return Math.abs(w - 1000) > 20 ? geoPlan(E, rows, Object.assign({}, o, { w, fitted: true })) : first;
+    }
+    const W = o.w || 380, out = [], cell = new Map(), box = new Map(), rooms = G.rooms, byRoom = id => rooms.find(q => q.id === id);
+    const site = { x0: -30, x1: 30, z0: -27, z1: 26.5 };
+    G.units.forEach(a => { const hx = a.w / 2, hz = a.d / 2; site.x0 = Math.min(site.x0, a.x - hx - 1); site.x1 = Math.max(site.x1, a.x + hx + 1); site.z0 = Math.min(site.z0, a.z - hz - 1); site.z1 = Math.max(site.z1, a.z + hz + 1); });
+    if(o.crop){ const B = rooms.map(r => r.box); site.x0 = Math.min(...B.map(b => b[0])) - 2; site.x1 = Math.max(...B.map(b => b[2])) + 2; site.z0 = Math.min(...B.map(b => b[1])) - 2; site.z1 = Math.max(...B.map(b => b[3])) + 2; }
+    const k = W / (site.x1 - site.x0), top = 34 / k, z0 = site.z0 - top;
+    const H = Math.max(120, Math.round((site.z1 - z0) * k)), X0 = q => f1((q - site.x0) * k), Z0 = q => f1((q - z0) * k), S = q => f1(q * k);
+    out.push(`<rect class="dcCpSite" x="${X0(site.x0)}" y="${Z0(site.z0)}" width="${S(site.x1 - site.x0)}" height="${S(site.z1 - site.z0)}" rx="3"/>`);
+    rooms.filter(r => r.kind !== 'hall').forEach(r => { const b = r.box; out.push(`<g class="dcCpBlk"><rect x="${X0(b[0])}" y="${Z0(b[1])}" width="${S(b[2] - b[0])}" height="${S(b[3] - b[1])}"/><text x="${X0((b[0] + b[2]) / 2)}" y="${f1(Z0((b[1] + b[3]) / 2) + 4)}" text-anchor="middle">${esc(t(E, 'dc.cp.elec', { n: String(r.hall).slice(1) }))}</text></g>`); box.set('ROOM' + String(r.hall).slice(1), [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]); });
+    G.units.forEach(a => { const kind = /^CH/.test(a.id) ? 'cool' : 'gen'; out.push(`<rect class="dcCpBlk0" data-kind="${kind}" x="${X0(a.x - a.w / 2)}" y="${Z0(a.z - a.d / 2)}" width="${S(a.w)}" height="${S(a.d)}"><title>${esc(a.id)}</title></rect>`); box.set(a.id, [a.x, a.z]); });
+    const pdus = ((dc.power && dc.power.nodes) || []).filter(n => n.type === 'pdu');
+    rows.forEach(r => {
+      const rm = byRoom(r.id), b = rm.box, sel = o.selHall === r.id, th = (dc.thermal.halls.find(q => q.hall === r.id) || {}).rows || [];
+      const lines = th.map(row => ({ row, g: G.rows[r.id + ':' + row.id] })).filter(q => q.g).sort((p, q) => p.g.x - q.g.x), n = lines.length || 1, pitch = S(b[2] - b[0]) / n, w = f1(Math.max(3, Math.min(pitch - 3, pitch * 0.7)));
+      out.push(`<g class="dcCpHall" data-hall="${esc(r.id)}"><rect class="dcCpHr" data-sel="${sel ? 1 : 0}" x="${X0(b[0])}" y="${Z0(b[1])}" width="${S(b[2] - b[0])}" height="${S(b[3] - b[1])}"/>`);
+      lines.forEach(({ row, g }, i) => {
+        const gaps = g.z.slice().sort((p, q) => p - q).map((z, j, a) => j ? z - a[j - 1] : 0).filter(d => d > 0.01), dz = gaps.length ? Math.min(...gaps) : 1;
+        /* the large plan spreads the racks of a hall into cells across its width; the small one keeps each rack where it stands, at its own size */
+        const spread = !!o.all, cw = spread ? w : f1(Math.max(1.5, S(g.w) - 0.6)), h = spread ? f1(Math.max(1.5, S(dz) - 1)) : f1(Math.max(1.5, S(g.d || 0.76) - 0.6));
+        const x = spread ? f1(X0(b[0]) + pitch * (i + 0.5) - w / 2) : f1(X0(g.x - g.w / 2));
+        row.racks.forEach((rk, j) => {
+          if(g.z[j] == null) return;
+          const free = r.freeSet.has(rk.id), y = f1(spread ? Z0(g.z[j]) - h / 2 : Z0(g.z[j] - (g.d || 0.76) / 2));
+          cell.set(rk.id, { x, y, w: cw, h, hall: r.id, row: row.id });
+          out.push(`<rect class="dcCpRk" data-b="${bandOf(E, rk)}"${o.free && free ? ' data-free="1"' : ''}${o.selRack === rk.id ? ' data-lit="1"' : ''}${o.mark && o.mark.has(rk.id) ? ' data-wi="1"' : ''} x="${x}" y="${y}" width="${cw}" height="${h}"/>`);
+        });
+        const lx = f1(spread ? x + w / 2 : X0(g.x) + (/^[AD]$/.test(row.id) ? -4 : /^[BE]$/.test(row.id) ? 4 : 0)), zs = g.z.filter(v => v != null);
+        out.push(`<text class="dcCpRl" x="${lx}" y="${f1(Z0(Math.min(...zs)) - 5)}" text-anchor="middle">${esc(row.id)}</text><text class="dcCpRl" x="${lx}" y="${f1(Z0(Math.max(...zs)) + 14)}" text-anchor="middle">${esc(row.id)}</text>`);
+      });
+      pdus.filter(p => p.hall === r.id).forEach(p => { const pw = Math.max(5, S(1.6)), ph = Math.max(4, S(0.5)); out.push(`<rect class="dcCpPdu" x="${f1(p.feed === 'A' ? X0(b[0]) + 1 : X0(b[2]) - pw - 1)}" y="${f1(Z0(b[3]) - ph - 2)}" width="${f1(pw)}" height="${f1(ph)}"><title>${esc(p.id)}</title></rect>`); });
+      out.push('</g>');
+      box.set('HALL:' + r.id, [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+    });
+    const done = new Set();
+    rows.forEach(r => {
+      const b = byRoom(r.id).box, pn = parts(E, r.h);
+      if(!done.has(pn.n)){ done.add(pn.n); const pair = rows.filter(q => parts(E, q.h).n === pn.n).map(q => byRoom(q.id).box); out.push(`<text class="dcCpHn" x="${X0((pair[0][0] + pair[pair.length - 1][2]) / 2)}" y="${f1(Z0(b[1]) - 18)}" text-anchor="middle">${esc(t(E, 'dc.cp.hallN', { n: pn.n }))}</text>`); }
+    });
+    rows.forEach(r => {
+      const b = byRoom(r.id).box, pn = parts(E, r.h);
+      out.push(`<text class="dcCpHs" x="${X0((b[0] + b[2]) / 2)}" y="${f1(Z0(b[1]) - 5)}" text-anchor="middle">${esc(pn.side)}</text>`);
+      out.push(`<rect class="dcCpHit" data-act="${o.hallAct || 'dcCpPlanHall'}" data-v="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(hallName(E, r.id))}" x="${X0(b[0])}" y="${Z0(b[1])}" width="${S(b[2] - b[0])}" height="${S(b[3] - b[1])}"><title>${esc(hallName(E, r.id))}</title></rect>`);
+    });
+    if(o.rackAct) cell.forEach((c, id) => out.push(`<rect class="dcCpHit" data-act="${o.rackAct}" data-v="${esc(id)}" x="${f1(c.x - 0.5)}" y="${f1(c.y - 0.4)}" width="${f1(c.w + 1)}" height="${f1(c.h + 0.8)}" aria-label="${esc(id)}"/>`));
+    const spot = asset => {
+      if(cell.has(asset)){ const c = cell.get(asset); return [c.x + c.w / 2, c.y + c.h / 2, 2]; }
+      const hall = /^SA-(.+)$/.exec(asset), room = /^UPS-(\d)/.exec(asset);
+      const at = (hall && box.get('HALL:' + hall[1])) || box.get(asset) || (room && box.get('ROOM' + room[1]));
+      return at ? [X0(at[0]), Z0(at[1]), 3.2] : null;
+    };
+    const used = new Map();
+    active(E).forEach(al => { const s = spot(al.asset); if(!s) return; const kk = Math.round(s[0] / 2) + ':' + Math.round(s[1] / 2), n = used.get(kk) || 0; used.set(kk, n + 1);
+      out.push(`<circle class="dcCpMk" data-sev="${esc(al.sev)}" cx="${f1(s[0] + (cell.has(al.asset) ? 0 : n * 3))}" cy="${f1(s[1])}" r="${s[2]}"><title>${esc(al.asset)}</title></circle>`); });
+    return `<svg class="dcCpPlanSvg dcCpGeo" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(E.t('dc.cp.plan'))}" dir="ltr">${out.join('')}</svg>`;
+  }
+
   /* the drawing, as the page's one SVG. o: all (every rack can be pressed), free (free positions outlined),
      selHall, selRack, hallAct, rackAct */
   function plan(E, rows, o){
     o = o || {};
+    const geo = geoPlan(E, rows, o);
+    if(geo) return geo;
     const L = layout(E, rows), cell = new Map(), out = [];
     const right = L.right, H = TOP + PT + 30 * PH + 5 * GG + PB + 1 + ELEC + 4;
     const boxX1 = L.blocks.reduce((m, b) => Math.max(m, b.x + b.w), 0) + 3;   /* the demo's dashed site line takes in the chillers and the generator sets */
@@ -117,7 +188,7 @@
   function max(E, rows){
     return `<div class="dcCpMax" role="dialog" aria-modal="true" aria-label="${esc(E.t('dc.cp.maxT'))}"><header><b>${esc(E.t('dc.cp.maxT'))}</b><span class="dcCpCap">${esc(E.t('dc.cp.maxHint'))}</span>
       <button type="button" class="btnG btnSm" data-act="dcCpMaxX" aria-label="${esc(E.t('dc.cp.close'))}">${esc(E.t('dc.cp.close'))}</button></header>
-      <div class="dcCpMaxB"><div class="dcCpMaxP">${plan(E, rows, { all: true, free: true, selHall: E.state.dcCpSelHall, selRack: E.state.dcCpRack, rackAct: 'dcCpRack' })}${legend(E, { free: true })}</div>
+      <div class="dcCpMaxB"><div class="dcCpMaxP">${plan(E, rows, { all: true, free: true, selHall: E.state.dcCpSelHall, selRack: E.state.dcCpRack, rackAct: 'dcCpRack', crop: true, fit: true })}${legend(E, { free: true })}</div>
         <aside class="dcCpMaxC" aria-live="polite">${card(E, rows)}</aside></div></div>`;
   }
 
