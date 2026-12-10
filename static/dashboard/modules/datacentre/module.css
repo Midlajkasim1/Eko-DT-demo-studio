@@ -707,6 +707,15 @@
 
 /* Generators: the four figures, the twelve sets and their records */
 .dashboard-native-container .dcGens .dcBanner{ gap:8px 12px; color:var(--t1) }
+/* the demo's Generators: a plain white line with a soft border, six sets to a row, quiet ids, a framed table head, the info icon beside the title */
+.dashboard-native-container .dcGens .dcBanner{ padding:12px 14px; border-color:var(--bd1); box-shadow:none }
+.dashboard-native-container .dcGnCard > .dcH .ipop{ margin-inline-start:0 }
+.dashboard-native-container .dcGnCard .dcGnGrid{ grid-template-columns:repeat(6, minmax(0, 1fr)) }
+@media (max-width:1500px){ .dashboard-native-container .dcGnCard .dcGnGrid{ grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)) } }
+.dashboard-native-container .dcGnCard .dcGnSet{ border-color:var(--bd1); border-radius:6px }
+.dashboard-native-container .dcGnSetH .dcMono{ color:var(--t3); font-weight:400 }
+.dashboard-native-container .dcGnCard .dcGnT th, .dashboard-native-container .dcGnCard .dcGnT td{ padding:6px 8px }
+.dashboard-native-container .dcGnCard .dcGnT thead th{ background:var(--s2) }
 .dashboard-native-container .dcGnDot{ inline-size:8px; block-size:8px; border-radius:50%; background:var(--dcBar, #22a06b) }
 .dashboard-native-container .dcGnV{ margin:6px 0 0 }
 .dashboard-native-container .dcGnV b{ font-size:26px; font-weight:600 }
