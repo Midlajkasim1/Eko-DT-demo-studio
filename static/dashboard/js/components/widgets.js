@@ -2062,7 +2062,7 @@ window.EKO_C = (function(){
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
-    const controlPoints = (r.points || []).filter(p => p.control);
+    const controlPoints = (r.points || []).filter(p => p?.id && p.control);
     const ctl = controlPoints.length > 0 || (!E.medicalLiveUi && window.EKO_CTL && window.EKO_CTL.showsControl(E, r));
     let tab = E.state.apTab;
     if(!['alarms','activity','analytics','om','warranty','workorder','control'].includes(tab)) tab = 'alarms';
@@ -2238,8 +2238,8 @@ window.EKO_C = (function(){
       body += (medicalCard ? sec(t('apWtyTab')) : '') + rows(dates) + (warranty ? `<div class="pboxes">${docBox(warranty)}</div>` : '') + (!dates && !warranty ? empty('wtyEmpty') : '');
     }
     if(tab === 'control'){
-      /* the Medical card: the controller card (js/ui/control-ui.js); other cards: B's rows; both on the points B's policy matched */
-      body = controlPoints.length ? (medicalCard && window.EKO_CTLUI
+      /* The shared controller card uses the approved points the backend returned. */
+      body = controlPoints.length ? (E.coreUi && window.EKO_CTLUI
           ? window.EKO_CTLUI.html({ assetId: id, tag: id, points: controlPoints, readings: r.points, name: p => trP(p.navName), lang: E.lang })
           : rows(controlPoints.map(p => liveRow(E, trP(p.navName), p.text || p.currentValue, p)).join('')))
         : window.EKO_CTL.controlTab(E, r);

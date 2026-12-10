@@ -1,6 +1,7 @@
 import { PLUGIN_MODULES } from '../../modules/registry'
 import type { DashboardModuleId } from './contracts'
 import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
+import { SYSTEMS_VIEWS } from './systemsViews'
 
 interface DashboardSubpage {
   id: string
@@ -29,10 +30,7 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
     availability: 'Appears in the sidebar in Medical Demo for the Executive and Facility Manager roles.', subpages: [] },
   { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
-    { id: 'hvac', label: 'HVAC & Mechanical' },
-    { id: 'electrical', label: 'Electrical' },
-    { id: 'life', label: 'Life Safety' },
-    { id: 'security', label: 'Security' },
+    ...SYSTEMS_VIEWS,
     { id: 'other', label: 'Other Systems' },
     { id: 'data', label: 'Data Health' },
     { id: 'twin', label: 'Schematic', hospitalOnly: true },
@@ -92,11 +90,17 @@ interface DashboardWidget {
   availability?: string
 }
 
-export const DASHBOARD_WIDGETS: readonly {
+interface DashboardContentPage {
   module: DashboardModuleId
+  subpage?: string
+}
+
+interface DashboardWidgetGroup extends DashboardContentPage {
   label: string
   widgets: readonly DashboardWidget[]
-}[] = [
+}
+
+export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
   { module: 'overview', label: 'Overview', widgets: [
     { id: 'widget.overview.alarmsPanelT', label: 'Alarm List' },
     { id: 'widget.overview.alarmsBySys', label: 'Alarms by System' },
@@ -108,42 +112,42 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.energy.optimization', label: 'Optimization and Action for Energy Saving', fixedPosition: true },
     { id: 'widget.energy.saving', label: 'Energy Saving Breakdown', adnocOnly: true, fixedPosition: true },
   ] },
-  { module: 'energy', label: 'Consumption', widgets: [
+  { module: 'energy', subpage: 'power', label: 'Consumption', widgets: [
     { id: 'widget.power.share', label: 'Distribution Board Share' },
     { id: 'widget.power.trend', label: 'Energy Trend' },
     { id: 'widget.power.boards', label: 'Distribution Boards' },
     { id: 'widget.power.peak', label: 'Peak Demand Trend', excludeAdnoc: true },
   ] },
-  { module: 'energy', label: 'Consumption · Measurement and Verification', widgets: [
+  { module: 'energy', subpage: 'power', label: 'Consumption · Measurement and Verification', widgets: [
     { id: 'widget.power.baseline', label: 'Baseline vs Actual' },
     { id: 'widget.power.meters', label: 'Meter Status' },
   ] },
   { module: 'assets', label: 'Equipment Analytics', widgets: [
     { id: 'widget.asset.history', label: 'Equipment History', availability: 'Includes Actual vs Setpoint when both series are available.' },
   ] },
-  { module: 'spaces', label: 'Heat Map', widgets: [
+  { module: 'spaces', subpage: 'heat', label: 'Heat Map', widgets: [
     { id: 'widget.heat.ranking', label: 'Ranking and Rooms' },
     { id: 'widget.heat.layers', label: 'Heat Map Layers' },
     { id: 'widget.heat.details', label: 'Selected Zone or Room' },
     { id: 'widget.heat.playback', label: 'Heat Map Playback', fixedPosition: true },
   ] },
-  { module: 'energy', label: 'System Benchmark', widgets: [
+  { module: 'energy', subpage: 'bench', label: 'System Benchmark', widgets: [
     { id: 'widget.benchBySys', label: "By System", fixedPosition: true },
     { id: 'widget.ep.bn.tableT', label: "Systems against design" },
     { id: 'widget.ep.bn.chartT', label: "Actual against design" },
     { id: 'widget.bn.provT', label: "Provenance" },
   ] },
-  { module: 'energy', label: 'Forecasting', widgets: [
+  { module: 'energy', subpage: 'fcst', label: 'Forecasting', widgets: [
     { id: 'widget.fcstNext7', label: "NEXT 7 DAYS · kWh / DAY", fixedPosition: true },
     { id: 'widget.ep.fc.mainT', label: "This month and the next 60 days" },
     { id: 'widget.ep.fc.sysT', label: "Forecast by System" },
     { id: 'widget.ep.fc.trustT', label: "Can we trust it?" },
     { id: 'widget.ep.why.T', label: "Why over budget", fixedPosition: true },
   ] },
-  { module: 'systems', label: 'Data Health', widgets: [
+  { module: 'systems', subpage: 'data', label: 'Data Health', widgets: [
     { id: 'widget.p2.d.intT', label: "Integrations" },
   ] },
-  { module: 'spaces', label: 'Occupancy', widgets: [
+  { module: 'spaces', subpage: 'occ', label: 'Occupancy', widgets: [
     { id: 'widget.p2.oc.carpetT', label: "Hour by day", fixedPosition: true },
     { id: 'widget.p2.oc.scT', label: 'Utilisation and Peak Occupancy', fixedPosition: true },
     { id: 'widget.p2.oc.worstT', label: 'Least Used Rooms', fixedPosition: true },
@@ -170,13 +174,13 @@ export const DASHBOARD_WIDGETS: readonly {
   { module: 'security', label: 'Security Overview', widgets: [
     { id: 'widget.security.events', label: 'Ranked Security Events' },
   ] },
-  { module: 'security', label: 'Cameras', widgets: [
+  { module: 'security', subpage: 'cams', label: 'Cameras', widgets: [
     { id: 'widget.sp.cam.gridT', label: "Cameras", fixedPosition: true },
     { id: 'widget.sp.cam.mapT', label: "Level map", fixedPosition: true },
     { id: 'widget.sp.cam.covT', label: "Coverage", fixedPosition: true },
     { id: 'widget.sp.cam.healthT', label: "Camera health", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Access Control', widgets: [
+  { module: 'security', subpage: 'access', label: 'Access Control', widgets: [
     { id: 'widget.p2.cov.T', label: 'Camera Coverage by Door', fixedPosition: true },
     { id: 'widget.sec.acc.recent', label: 'Recent Door Events', fixedPosition: true },
     { id: 'widget.sec.acc.byZone', label: 'Access Events by Zone', fixedPosition: true },
@@ -188,7 +192,7 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.sp.acc.statesT', label: "Door states", fixedPosition: true },
     { id: 'widget.sp.acc.byDoorT', label: "Events by door, 24 hours", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Fire & Life Safety', widgets: [
+  { module: 'security', subpage: 'fire', label: 'Fire & Life Safety', widgets: [
     { id: 'widget.sec.fire.panels', label: 'Fire Panels', fixedPosition: true },
     { id: 'widget.sec.fire.alarmsT', label: 'Fire Alarms', fixedPosition: true },
     { id: 'widget.sec.fire.isoT', label: 'Fire Isolations', fixedPosition: true },
@@ -199,24 +203,24 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.sp.fi.fiT', label: "Faults and isolations", fixedPosition: true },
     { id: 'widget.sp.fi.testT', label: "Detector testing", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Emergency Power', widgets: [
+  { module: 'security', subpage: 'power', label: 'Emergency Power', widgets: [
     { id: 'widget.sec.pw.atsT', label: 'Automatic Transfer Switches', fixedPosition: true },
     { id: 'widget.sp.pw.genT', label: "Generator", fixedPosition: true },
     { id: 'widget.sp.pw.upsT', label: "UPS and transfer switch", fixedPosition: true },
     { id: 'widget.sp.pw.testsT', label: "Generator tests", fixedPosition: true },
     { id: 'widget.sp.pw.chainT', label: "The power chain", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Intrusion & Perimeter', widgets: [
+  { module: 'security', subpage: 'intr', label: 'Intrusion & Perimeter', widgets: [
     { id: 'widget.p2.in.areasT', label: "Areas", fixedPosition: true },
     { id: 'widget.p2.in.bypT', label: "Bypassed inputs", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Security Health', widgets: [
+  { module: 'security', subpage: 'health', label: 'Security Health', widgets: [
     { id: 'widget.p2.h.offT', label: "Offline and faulted devices", fixedPosition: true },
     { id: 'widget.p2.h.genT', label: "Generator test history", fixedPosition: true },
     { id: 'widget.p2.h.fireT', label: 'Fire Detector Test History', fixedPosition: true },
     { id: 'widget.p2.h.repT', label: "Scheduled reports", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Evacuation', widgets: [
+  { module: 'security', subpage: 'evac', label: 'Evacuation', widgets: [
     { id: 'widget.ev.planT', label: "Evacuation Floor Plan", fixedPosition: true },
     { id: 'widget.evac.zoneT', label: "Patients needing assistance", fixedPosition: true },
     { id: 'widget.evac.bedsT', label: "Beds", fixedPosition: true },
@@ -224,17 +228,17 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.evac.fzT', label: "Fire zones", fixedPosition: true },
     { id: 'widget.evac.tlT', label: "Event timeline", fixedPosition: true },
   ] },
-  { module: 'security', label: 'Nurse Call', widgets: [
+  { module: 'security', subpage: 'nurse', label: 'Nurse Call', widgets: [
     { id: 'widget.nc.planT2', label: "The dialysis unit", fixedPosition: true },
     { id: 'widget.nc.callsT', label: "Active calls", fixedPosition: true },
     { id: 'widget.nc.last2T', label: "Calls in the last 2 hours", fixedPosition: true },
     { id: 'widget.nc.bayT', label: "Response times by bay, 24 hours", fixedPosition: true },
     { id: 'widget.nc.hourT', label: "Median response by hour", fixedPosition: true },
   ] },
-  { module: 'esg', label: 'Target vs Actual', widgets: [
+  { module: 'esg', subpage: 'tva', label: 'Target vs Actual', widgets: [
     { id: 'widget.esg.t.tableT', label: "Targets against actuals" },
   ] },
-  { module: 'esg', label: 'Net-Zero Pathway', widgets: [
+  { module: 'esg', subpage: 'nz', label: 'Net-Zero Pathway', widgets: [
     { id: 'widget.esg.nz.s2', label: "Scope 2", fixedPosition: true },
     { id: 'widget.esg.nz.s1', label: "Scope 1", fixedPosition: true },
     { id: 'widget.esg.nz.contrib', label: "Scope 2 by system" },
@@ -242,23 +246,23 @@ export const DASHBOARD_WIDGETS: readonly {
     { id: 'widget.esg.m.T', label: "Reduction measures" },
     { id: 'widget.esg.nz.chartT', label: "Scope 1 and 2 against the pathway" },
   ] },
-  { module: 'esg', label: 'Utility Bills', widgets: [
+  { module: 'esg', subpage: 'bills', label: 'Utility Bills', widgets: [
     { id: 'widget.esg.b.ingT', label: "Bill capture", fixedPosition: true },
     { id: 'widget.esg.b.tableT', label: "Bills against meters" },
     { id: 'widget.esg.w.T', label: "Operational waste" },
   ] },
-  { module: 'esg', label: 'Indoor Environmental Quality', widgets: [
+  { module: 'esg', subpage: 'ieq', label: 'Indoor Environmental Quality', widgets: [
     { id: 'widget.esg.ieq.bandsT', label: "Bands in force" },
     { id: 'widget.esg.ieq.oaT', label: "Outdoor air delivery" },
     { id: 'widget.esg.ieq.tableT', label: "Zones, share of occupied hours", fixedPosition: true },
   ] },
-  { module: 'esg', label: 'Reporting', widgets: [
+  { module: 'esg', subpage: 'rep', label: 'Reporting', widgets: [
     { id: 'widget.esg.r.calT', label: "Submission calendar", fixedPosition: true },
     { id: 'widget.esg.r.packT', label: "Evidence Pack Builder", fixedPosition: true },
     { id: 'widget.esg.r.aiT', label: "Bespoke reports" },
     { id: 'widget.esg.c.T', label: "Credits at risk" },
   ] },
-  { module: 'energy', label: 'Anomalies', widgets: [
+  { module: 'energy', subpage: 'anom', label: 'Anomalies', widgets: [
     { id: 'widget.anomEvidence', label: "Anomaly Evidence" },
     { id: 'widget.anomTod', label: "Time-Of-Day Deviation" },
     { id: 'widget.anomPmuT', label: "PMU Measurements", fixedPosition: true },
@@ -266,11 +270,11 @@ export const DASHBOARD_WIDGETS: readonly {
   { module: 'utilities', label: 'Utility Overview', widgets: [
     { id: 'widget.utilities.alarms', label: 'Active Utility Alarms' },
   ] },
-  { module: 'utilities', label: 'Water', widgets: [
+  { module: 'utilities', subpage: 'water', label: 'Water', widgets: [
     { id: 'widget.wtDaily', label: "Daily Water Usage", fixedPosition: true },
     { id: 'widget.waterAlarmsT', label: "Water Alarms", fixedPosition: true },
   ] },
-  { module: 'utilities', label: 'Gas', widgets: [
+  { module: 'utilities', subpage: 'gas', label: 'Gas', widgets: [
     { id: 'widget.gasDailyT', label: "Daily Gas Consumption", excludeAdnoc: true },
     { id: 'widget.gasBasis', label: "Gas Meter Basis", excludeAdnoc: true },
     { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true, fixedPosition: true },
@@ -280,14 +284,15 @@ export const DASHBOARD_WIDGETS: readonly {
 interface DashboardKpiCard extends DashboardKpiAvailability {
   id: string
   label: string
+  subpage?: string
   availability?: string
   optInLive?: boolean
   optInProfiles?: readonly DashboardKpiProfile[]
 }
 
-interface DashboardKpiGroup extends DashboardKpiAvailability {
-  module: DashboardModuleId
+interface DashboardKpiGroup extends DashboardKpiAvailability, DashboardContentPage {
   label: string
+  parentWidget?: string
   cards: readonly DashboardKpiCard[]
 }
 
@@ -333,18 +338,18 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'saving.pf', label: 'Power Factor Energy Saving' },
     { id: 'saving.imbalance', label: 'Load Imbalance Energy Saving' },
   ] },
-  { module: 'energy', label: 'Energy Saving Totals', profiles: ['adnoc'], cards: [
+  { module: 'energy', label: 'Energy Saving Totals', profiles: ['adnoc'], parentWidget: 'widget.energy.saving', cards: [
     { id: 'saving.totalEnergy', label: 'Total Energy Saving' },
     { id: 'saving.totalCost', label: 'Total Cost Impact' },
   ] },
-  { module: 'energy', label: 'Consumption', cards: [
+  { module: 'energy', subpage: 'power', label: 'Consumption', cards: [
     { id: 'pwCurrentCons', label: "Current Consumption" },
     { id: 'pwMtd', label: "Current Period Energy" },
     { id: 'pwPrevMonth', label: "Previous Period Energy" },
     { id: 'pwCarbon', label: "Carbon Emission" },
     { id: 'pwPeak', label: "Peak Demand" },
   ] },
-  { module: 'energy', label: 'System Benchmark', mode: 'demo', cards: [
+  { module: 'energy', subpage: 'bench', label: 'System Benchmark', mode: 'demo', cards: [
     { id: 'benchIntensity', label: "Site Intensity Today", profiles: ['standard', 'adnoc'] },
     { id: 'benchHighest', label: "Highest System", profiles: ['standard', 'adnoc'] },
     { id: 'benchInBand', label: "In Band", profiles: ['standard', 'adnoc'] },
@@ -353,10 +358,10 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'ep.bn.k.over', label: "Systems Over Design", profiles: ['medicalDemo'] },
     { id: 'ep.bn.k.eui', label: "Building EUI", profiles: ['medicalDemo'] },
   ] },
-  { module: 'energy', label: 'Anomalies', cards: [
+  { module: 'energy', subpage: 'anom', label: 'Anomalies', cards: [
     { id: 'anom.meterEnergy', label: "Meter Consumption Cards" },
   ] },
-  { module: 'energy', label: 'Forecasting', mode: 'demo', cards: [
+  { module: 'energy', subpage: 'fcst', label: 'Forecasting', mode: 'demo', cards: [
     { id: 'fcstPeakDay', label: "Forecast Peak Day", profiles: ['standard', 'adnoc'] },
     { id: 'fcstMonthEnd', label: "Month-end Projection" },
     { id: 'fcstBasis', label: "Basis", profiles: ['standard', 'adnoc'] },
@@ -364,7 +369,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'ep.fc.k.peak', label: "Forecast Peak", profiles: ['medicalDemo'] },
     { id: 'fc.noFcT', label: "Forecast Availability", profiles: ['medicalDemo'] },
   ] },
-  { module: 'energy', label: 'Forecast Fit', profiles: ['medicalDemo'], cards: [
+  { module: 'energy', subpage: 'fcst', label: 'Forecast Fit', profiles: ['medicalDemo'], cards: [
     { id: 'fc.k.cv', label: "CV(RMSE)" },
     { id: 'fc.k.nmbe', label: "NMBE" },
     { id: 'fc.k.r2', label: "R²" },
@@ -375,20 +380,20 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'kGasMeters', label: "Gas Meters" },
     { id: 'kGasConsToday', label: "Gas Consumption Today" },
   ] },
-  { module: 'utilities', label: 'Water', cards: [
+  { module: 'utilities', subpage: 'water', label: 'Water', cards: [
     { id: 'wtToday', label: "Consumption Today" },
     { id: 'wtAvg', label: "7-day Average Draw" },
     { id: 'wtTank', label: "Tank Level" },
     { id: 'wtAutonomy', label: "Days Of Autonomy" },
   ] },
-  { module: 'utilities', label: 'Water Tank and Leaks', cards: [
+  { module: 'utilities', subpage: 'water', label: 'Water Tank and Leaks', cards: [
     { id: 'wtCap', label: "Tank capacity" },
     { id: 'wtVol', label: "Current volume" },
     { id: 'wtRefillFrequency', label: "Refill frequency" },
     { id: 'wtLeakStatus', label: "Current leak status" },
     { id: 'wtLeakEvents', label: "Leakage events (30 days)" },
   ] },
-  { module: 'utilities', label: 'Gas', cards: [
+  { module: 'utilities', subpage: 'gas', label: 'Gas', cards: [
     { id: 'kGasToday', label: "Gas Today" },
     { id: 'gasAvg7', label: "7-day Average" },
     { id: 'gasMtd', label: "Month To Date" },
@@ -406,20 +411,20 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'spOccupied', label: "Zones Occupied" },
     { id: 'spIeq', label: "IAQ Index" },
   ] },
-  { module: 'spaces', label: 'Occupancy', cards: [
+  { module: 'spaces', subpage: 'occ', label: 'Occupancy', cards: [
     { id: 'occ.k.now', label: "Current Occupancy" },
     { id: 'occ.k.cap', label: "Occupancy as a Share of Capacity" },
     { id: 'occ.k.peak', label: "Peak Today So Far" },
     { id: 'occ.k.rooms', label: "Rooms In Use" },
   ] },
-  { module: 'security', label: 'Cameras', cards: [
+  { module: 'security', subpage: 'cams', label: 'Cameras', cards: [
     { id: 'sp.cam.online', label: "Camera Online Rate" },
     { id: 'sp.cam.rec', label: "Recording" },
     { id: 'sp.cam.off', label: "Offline Cameras" },
     { id: 'sp.cam.seen', label: "Last seen" },
     { id: 'sec.cam.totalT', label: "Cameras" },
   ] },
-  { module: 'security', label: 'Access Control', cards: [
+  { module: 'security', subpage: 'access', label: 'Access Control', cards: [
     { id: 'sp.acc.ns', label: "Doors not secure" },
     { id: 'sp.acc.rOff', label: "Readers offline" },
     { id: 'sp.acc.today', label: "Events today" },
@@ -428,14 +433,14 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'sec.acc.held', label: "Doors held open" },
     { id: 'sec.acc.tail', label: "Tailgating" },
   ] },
-  { module: 'security', label: 'Fire & Life Safety', cards: [
+  { module: 'security', subpage: 'fire', label: 'Fire & Life Safety', cards: [
     { id: 'sp.fi.active', label: "Active alarms" },
     { id: 'sp.fi.pre', label: "Pre-alarms" },
     { id: 'sp.fi.faults', label: "Faults" },
     { id: 'sp.fi.iso', label: "Isolations" },
     { id: 'sp.fi.devices', label: "Devices" },
   ] },
-  { module: 'security', label: 'Emergency Power', cards: [
+  { module: 'security', subpage: 'power', label: 'Emergency Power', cards: [
     { id: 'sp.pw.gen', label: "Generator" },
     { id: 'sp.pw.aut', label: "Autonomy" },
     { id: 'sp.pw.xfer', label: "Transfer time" },
@@ -445,7 +450,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'sec.pw.ups', label: "UPS units" },
     { id: 'sec.pw.ats', label: "Transfer switches" },
   ] },
-  { module: 'security', label: 'Evacuation', cards: [
+  { module: 'security', subpage: 'evac', label: 'Evacuation', cards: [
     { id: 'evx.ks.out', label: "Everyone out" },
     { id: 'evx.ks.tr', label: "Transfers done" },
     { id: 'evx.ks.crit', label: "Last critical" },
@@ -457,31 +462,31 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'evac.h.free', label: "Free" },
     { id: 'evac.h.assist', label: "Needs Assistance" },
   ] },
-  { module: 'security', label: 'Nurse Call', cards: [
+  { module: 'security', subpage: 'nurse', label: 'Nurse Call', cards: [
     { id: 'nc.h.active', label: "Active Calls" },
     { id: 'nc.h.oldest', label: "Oldest Call" },
     { id: 'nc.h.last2', label: "Calls, Last 2 Hours" },
     { id: 'nc.h.median', label: "Median Response" },
     { id: 'nc.h.slowest', label: "Slowest Answer, 24 Hours" },
   ] },
-  { module: 'security', label: 'Intrusion & Perimeter', cards: [
+  { module: 'security', subpage: 'intr', label: 'Intrusion & Perimeter', cards: [
     { id: 'p2.in.armed', label: "Armed" },
     { id: 'p2.in.disarmed', label: "Disarmed" },
     { id: 'p2.in.alarm', label: "In Alarm" },
     { id: 'p2.in.bypassed', label: "Bypassed" },
   ] },
-  { module: 'security', label: 'Security Health', cards: [
+  { module: 'security', subpage: 'health', label: 'Security Health', cards: [
     { id: 'p2.h.off', label: "Offline Devices" },
     { id: 'p2.h.lastFire', label: "Last Detector Test" },
     { id: 'p2.h.lastGen', label: "Last Generator Test" },
   ] },
   { module: 'security', label: 'System Status', cards: [
-    { id: 'security.status.fire', label: "Fire" },
-    { id: 'security.status.access', label: "Access" },
-    { id: 'security.status.cctv', label: "CCTV" },
-    { id: 'security.status.intrusion', label: "Intrusion" },
-    { id: 'security.status.power', label: "Emergency power" },
-    { id: 'security.status.nurse', label: "Nurse call" },
+    { id: 'security.status.fire', label: "Fire", subpage: 'fire' },
+    { id: 'security.status.access', label: "Access", subpage: 'access' },
+    { id: 'security.status.cctv', label: "CCTV", subpage: 'cams' },
+    { id: 'security.status.intrusion', label: "Intrusion", subpage: 'intr' },
+    { id: 'security.status.power', label: "Emergency power", subpage: 'power' },
+    { id: 'security.status.nurse', label: "Nurse call", subpage: 'nurse' },
   ] },
   { module: 'security', label: 'Response Summary', cards: [
     { id: 'sw.kpi.open', label: "Open events" },
@@ -490,7 +495,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'sw.kpi.ttc', label: "Time to clear" },
     { id: 'sw.kpi.off', label: "Devices offline" },
   ] },
-  { module: 'systems', label: 'HVAC & Mechanical', cards: [
+  { module: 'systems', subpage: 'hvac', label: 'HVAC & Mechanical', cards: [
     { id: 'systems.hvac.overall-health', label: "Overall Health" },
     { id: 'systems.hvac.air-handling-units', label: "Air Handling Units" },
     { id: 'systems.hvac.rooms-within-humidity-band', label: "Rooms Within Humidity Band" },
@@ -501,7 +506,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'systems.hvac.energy-performance', label: "Energy Performance" },
     { id: 'systems.hvac.comfort-energy-index', label: "Comfort Energy Index" },
   ] },
-  { module: 'systems', label: 'Electrical', cards: [
+  { module: 'systems', subpage: 'electrical', label: 'Electrical', cards: [
     { id: 'systems.electrical.overall-health', label: "Overall Health" },
     { id: 'systems.electrical.ups-online', label: "UPS Online" },
     { id: 'systems.electrical.generator-ready', label: "Generator Ready" },
@@ -512,7 +517,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'systems.electrical.load-factor', label: "Load Factor" },
     { id: 'systems.electrical.peak-demand', label: "Peak Demand" },
   ] },
-  { module: 'systems', label: 'Life Safety', cards: [
+  { module: 'systems', subpage: 'life', label: 'Life Safety', cards: [
     { id: 'systems.life.overall-health', label: "Overall Health" },
     { id: 'systems.life.smoke-detectors-online', label: "Smoke Detectors Online" },
     { id: 'systems.life.fire-system-health', label: "Fire System Health" },
@@ -520,7 +525,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'systems.life.emergency-lighting', label: "Emergency Lighting" },
     { id: 'systems.life.egress-routes', label: "Egress Routes" },
   ] },
-  { module: 'systems', label: 'Security', cards: [
+  { module: 'systems', subpage: 'security', label: 'Security', cards: [
     { id: 'systems.security.overall-health', label: "Overall Health" },
     { id: 'systems.security.cameras-online', label: "Cameras Online" },
     { id: 'systems.security.access-control-health', label: "Access Control Health" },
@@ -528,7 +533,7 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'systems.security.perimeter-integrity', label: "Perimeter Integrity" },
     { id: 'systems.security.forced-held-doors', label: "Forced / Held Doors" },
   ] },
-  { module: 'systems', label: 'Data Health', cards: [
+  { module: 'systems', subpage: 'data', label: 'Data Health', cards: [
     { id: 'p2.d.online', label: "Points Online" },
     { id: 'p2.d.stale', label: "Stale" },
     { id: 'p2.d.offline', label: "Offline" },
@@ -555,12 +560,12 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'esg.k.water', label: "Water Intensity" },
     { id: 'esg.k.cov', label: "Data Coverage" },
   ] },
-  { module: 'esg', label: 'Target vs Actual', cards: [
+  { module: 'esg', subpage: 'tva', label: 'Target vs Actual', cards: [
     { id: 'esg.t.hOn', label: "On Track" },
     { id: 'esg.t.hOff', label: "Off Track" },
     { id: 'esg.t.hOther', label: "KPIs Without Sufficient Data" },
   ] },
-  { module: 'esg', label: 'Target vs Actual Table', cards: [
+  { module: 'esg', subpage: 'tva', label: 'Target vs Actual Table', parentWidget: 'widget.esg.t.tableT', cards: [
     { id: 'esg.kpi.energyIntensity', label: "Energy intensity" },
     { id: 'esg.kpi.coolingShare', label: "Cooling energy share" },
     { id: 'esg.kpi.oohShare', label: "Out of hours energy share" },
@@ -572,17 +577,17 @@ export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
     { id: 'esg.kpi.wasteIntensity', label: "Waste intensity" },
     { id: 'esg.kpi.wasteDiversion', label: "Waste diversion rate" },
   ] },
-  { module: 'esg', label: 'Net-Zero Pathway', cards: [
+  { module: 'esg', subpage: 'nz', label: 'Net-Zero Pathway', cards: [
     { id: 'esg.nz.proT', label: "Pathway To Date" },
     { id: 'esg.nz.nzT', label: "Net Zero Year" },
     { id: 'esg.nz.strandT', label: "Stranding Year" },
   ] },
-  { module: 'esg', label: 'Utility Bills', cards: [
+  { module: 'esg', subpage: 'bills', label: 'Utility Bills', cards: [
     { id: 'esg.b.hMatched', label: "Matched Bills" },
     { id: 'esg.b.hVar', label: "Variance Or Estimated" },
     { id: 'esg.b.hMissing', label: "Missing Bills" },
   ] },
-  { module: 'esg', label: 'Reporting', cards: [
+  { module: 'esg', subpage: 'rep', label: 'Reporting', cards: [
     { id: 'esg.r.hNext', label: "Next Submission" },
     { id: 'esg.r.hRev', label: "Reviewed" },
     { id: 'esg.r.hSub', label: "Submitted" },

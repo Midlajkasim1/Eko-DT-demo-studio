@@ -152,7 +152,7 @@ window.EKO_A = (function(){
      alarms in the panel — same anatomy as the landing, pre-filtered. */
   function systemsPanel(E){
     const ar = E.lang === 'ar';
-    const groups = E.data.systems.groups;
+    const groups = E.data.systems.groups.filter(g => !g.hidden);
     const cur = groups.find(g => g.id === E.state.sub) || null;
     const alarms = (cur ? E.visAlarms().filter(a => E.alarmInGroup(a, cur)) : E.visAlarms());
     const grpLbl = g => ar ? g.labelAr : g.labelEn;
@@ -1054,12 +1054,26 @@ window.EKO_A = (function(){
     const cap = Math.max(4, Math.round(6 + weights[i] * 14));
     return { count: Math.max(0, count), ratio: Math.min(1, count / cap) };
   }
+  function heatZonesForMode(d, mode, floor = 'All'){
+    const roomFloors = floor === 'All' ? null : new Map((d?.rooms || []).map(r => [r.guid, r.floor]));
+    return (d?.zones || []).flatMap(z => {
+      const ids = z.measurePins?.[mode];
+      if(!roomFloors) return [ids ? { ...z, bimIds: ids, bimId: ids[0] || '', gid: undefined } : z];
+      const pins = ids ?? (z.bimIds?.length ? z.bimIds : [z.bimId || z.gid].filter(Boolean));
+      if(!pins.length && z.floor !== floor) return [];
+      const onFloor = pins.filter(id => (roomFloors.get(id) || z.floor) === floor);
+      if(pins.length && !onFloor.length) return [];
+      return [{ ...z, bimIds: onFloor, bimId: onFloor[0] || '', gid: undefined }];
+    });
+  }
   function heatZones(d, s, mode){
     const kind = mode === 'comfort' ? 'iaq' : 'is';
-    return d.zones.filter(z => {
-      if(s.hmFloor !== 'All' && z.floor !== s.hmFloor) return false;
+    const point = { temp: 'tempId', hum: 'rhId', comfort: 'co2Id', energy: 'kwhId' }[mode];
+    return heatZonesForMode(d, mode, s.hmFloor).filter(z => {
       if(mode === 'occ') return !!(z.bimId || z.gid || (z.bimIds && z.bimIds.length));   /* the sample engine's zones name their room gid */
-      return z.sample || z.unit || z.kind === kind;   /* unit: a room zone read from its FIN unit or AHU (data-map.js) */
+      if(z.measurePins?.[mode]?.length) return true;
+      if(z.sourceOnly || z.occupancyOnly) return false;
+      return z.sample || z.unit || z.kind === kind || !!z[point] || heatValue(z, mode) != null;
     });
   }
   function heatValue(z, mode, zones){
@@ -1281,7 +1295,8 @@ window.EKO_A = (function(){
     const floorBar = realFloors.length > 1
       ? `<span class="row gap4 msA">${['All'].concat(realFloors).map(f => fseg(f==='All'?E.t('fltAll'):f, s.hmFloor===f, f)).join('')}</span>`
       : '';
-    const kwhs = (d.zones || []).map(z => z.kwh).filter(v => v != null && isFinite(v));
+    const kwhs = [...new Map((d.zones || []).filter(z => z.kwh != null && isFinite(z.kwh))
+      .map(z => [z.kwhId || z, z.kwh])).values()];
     const siteKwh = kwhs.length ? kwhs.reduce((n, v) => n + v, 0) : ((E.data.metrics || {}).energyTodayKwh);
     const energyArgs = { t: (E.data.basis && E.data.basis.asOf) || '—', kwh: siteKwh == null ? '—' : fmt(siteKwh, 0) };
     const energyKey = energySpan === 'hour' ? 'hmEnergyHourFoot' : energySpan === 'week' ? 'hmEnergyWeekFoot' : energySpan === 'month' ? 'hmEnergyMonthFoot' : 'hmEnergyFoot';
@@ -1372,7 +1387,7 @@ window.EKO_A = (function(){
         const pin = bimId
           ? (pinFn ? pinFn(bimId, key) : `data-bimid="${esc(bimId)}" data-key="${esc(key)}"`)
           : `style="left:${z.rect[0]}%;top:${z.rect[1]}%;width:${Math.max(z.rect[2], 14)}%;height:auto;min-height:72px"`;
-        const tone = heatCell(mode, heatValue(z, mode, heatZones(d, s, mode)), mode==='occ' ? occOf(z, heatZones(d, s, mode)).ratio : null, heatZones(d, s, mode));
+        const tone = heatCell(mode, heatValue(z, mode, zones), mode==='occ' ? occOf(z, zones).ratio : null, zones);
         const onlyDot = showDot && !showLabel && !showValue && !!bimId;
         return `<button class="hmzone${bimId ? ' hmzone3d' : ''}${onlyDot ? ' hmdotonly' : ''}" data-on="${s.hmSel===z.nameEn || s.hmSel===bimId}" data-out="${out}" data-act="hmSel" data-v="${esc(z.nameEn)}" ${pin}>
         ${showDot?`<span class="hmdot" style="background:${tone}"></span>`:''}
@@ -1481,5 +1496,5 @@ window.EKO_A = (function(){
 
   return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
            waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
-           heatMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
+           heatMode, heatZonesForMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

@@ -880,7 +880,7 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
 
       {/* Dashboard Overlay */}
       {step === 'viewing' && (
-        <DashboardOverlay visible={dashboardVisible} engineRef={engineRef} engineReady={isReady} />
+        <DashboardOverlay visible={dashboardVisible} adminMode={adminMode} engineRef={engineRef} engineReady={isReady} />
       )}
 
       {/* Orientation Cube (ViewCube) */}

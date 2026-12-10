@@ -35,8 +35,11 @@ export interface DashboardSetup {
   version: 1
   template: DashboardTemplate
   mode: DashboardMode
+  /** Preset selected when this project applied its layout. */
+  appliedPresetId?: string
   modules?: Partial<Record<DashboardModuleId, boolean>>
   subpages?: Record<string, boolean>
+  lockedPages?: string[]
   kpis?: Record<string, boolean>
   pageNames?: Record<string, string>
   pageOrder?: string[]
@@ -55,6 +58,7 @@ function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
   return DASHBOARD_MODULES.filter(module => {
     const override = setup.modules?.[module.id]
     if (module.tier === 'core') return true
+    if (isDashboardPageLocked(setup, module.id)) return false
     if (typeof override === 'boolean') return override
     if (pluginModule(setup.template)) return (module.id as string) === setup.template
     if (setup.template === 'medical') return module.medicalDefault === true
@@ -87,11 +91,32 @@ function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
 const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
-// KPI cards and widgets share the display overrides stored in project layouts and presets.
-const kpiIds = new Set([
-  ...DASHBOARD_KPIS.flatMap(group => group.cards.map(card => card.id)),
-  ...DASHBOARD_WIDGETS.flatMap(group => group.widgets.map(widget => widget.id)),
+const lockablePageIds = new Set<string>([
+  ...DASHBOARD_MODULES.filter(module => module.tier !== 'core' && !module.tool).map(module => module.id),
+  ...subpageIds,
 ])
+
+export function isDashboardPageLocked(setup: DashboardSetup | undefined, id: string) {
+  return lockablePageIds.has(id) && Array.isArray(setup?.lockedPages) && setup.lockedPages.includes(id)
+}
+
+const itemScopes = new Map<string, { module: DashboardModuleId; subpage?: string; parentWidget?: string }>([
+  ...DASHBOARD_KPIS.flatMap(({ module, subpage, parentWidget, cards }) => cards.map(card =>
+    [card.id, { module, subpage: card.subpage ?? subpage, parentWidget }] as const)),
+  ...DASHBOARD_WIDGETS.flatMap(({ module, subpage, widgets }) => widgets.map(widget =>
+    [widget.id, { module, subpage }] as const)),
+])
+const kpiIds = new Set(itemScopes.keys())
+
+export function disabledDashboardItemParent(id: string, pages: { modules: readonly DashboardModuleId[]; subpages: readonly string[] }, choices: DashboardSetup['kpis']) {
+  const scope = itemScopes.get(id)
+  if (!scope) return undefined
+  if (!pages.modules.includes(scope.module)) return scope.module
+  const subpage = scope.subpage && `${scope.module}.${scope.subpage}`
+  if (subpage && !pages.subpages.includes(subpage)) return subpage
+  if (scope.parentWidget && choices?.[scope.parentWidget] === false) return scope.parentWidget
+  return undefined
+}
 
 export function dashboardKpiGroups(
   module: DashboardModuleId,
@@ -156,14 +181,25 @@ export function orderedItems<T>(items: readonly T[], order: readonly string[] | 
   return [...items].sort((a, b) => (positions.get(key(a)) ?? Infinity) - (positions.get(key(b)) ?? Infinity))
 }
 
-function enabledSubpages(settings: ProjectApiSettings, setup: DashboardSetup, modules: DashboardModuleId[]) {
+function availableSubpages(settings: ProjectApiSettings, modules: DashboardModuleId[], includeUnavailable: boolean) {
   const hospital = hospitalHvacEnabled({ apiSettings: settings })
   const adnoc = adnocDashboard(settings)
   return DASHBOARD_MODULES.filter(module => modules.includes(module.id)).flatMap(module =>
-    module.subpages.filter(page => {
-      const key = `${module.id}.${page.id}`
-      return setup.subpages?.[key] !== false && (!page.hospitalOnly || hospital) && (!page.excludeAdnoc || !adnoc)
-    }).map(page => `${module.id}.${page.id}`))
+    module.subpages.filter(page => includeUnavailable || ((!page.hospitalOnly || hospital) && (!page.excludeAdnoc || !adnoc)))
+      .map(page => `${module.id}.${page.id}`))
+}
+
+/** The Custom editor can select pages for presets even when the active project cannot open them. */
+export function dashboardPageChoices(settings: ProjectApiSettings, setup: DashboardSetup, includeUnavailable = false) {
+  const modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
+  const allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
+  const subpages = allowedSubpages.filter(id => setup.subpages?.[id] !== false && !isDashboardPageLocked(setup, id))
+  const lockedPages = [
+    ...DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
+      (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id),
+    ...allowedSubpages.filter(id => isDashboardPageLocked(setup, id)),
+  ]
+  return { modules, subpages, lockedPages }
 }
 
 // A choice for an id this build does not have (a removed module) is ignored, as its saved name and order are
@@ -207,6 +243,8 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     }
   }
   if (!validVisibility(setup.subpages)) return 'Dashboard Setup needs valid subpage choices.'
+  if (setup.lockedPages !== undefined && (!Array.isArray(setup.lockedPages) ||
+    setup.lockedPages.some(id => !lockablePageIds.has(id)))) return 'Dashboard Setup needs valid add-on choices.'
   if (!validVisibility(setup.kpis)) return 'Dashboard Setup needs valid KPI and widget choices.'
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
@@ -215,7 +253,7 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     return 'Choose an enabled page to open first.'
   }
   if (setup.startSubpage !== undefined && !removedStart &&
-    !enabledSubpages(settings, setup, modules).includes(`${setup.startModule}.${setup.startSubpage}`)) {
+    !dashboardPageChoices(settings, setup).subpages.includes(`${setup.startModule}.${setup.startSubpage}`)) {
     return 'Choose an enabled subpage to open first.'
   }
   return null
@@ -248,15 +286,20 @@ export function bindingKeys(settings: ProjectApiSettings, field: 'finLivePoints'
 export function resolveDashboardSetup(settings: ProjectApiSettings) {
   const setup = settings.dashboard
   if (!supportedSetup(setup)) return null
-  const modules = enabledDashboardModules(setup)
-  const subpages = enabledSubpages(settings, setup, modules)
+  const pages = dashboardPageChoices(settings, setup)
+  const { modules, subpages, lockedPages } = pages
   const startModule = setup.startModule && canOpenFirst(setup.startModule, modules) ? setup.startModule : 'overview'
   const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
-  const hiddenKpis = [...kpiIds].filter(id => setup.kpis?.[id] === false)
-  const enabledKpis = [...kpiIds].filter(id => setup.kpis?.[id] === true)
+  const hiddenKpis: string[] = []
+  const enabledKpis: string[] = []
+  for (const id of kpiIds) {
+    const choice = setup.kpis?.[id]
+    if (choice === false || disabledDashboardItemParent(id, pages, setup.kpis)) hiddenKpis.push(id)
+    else if (choice === true) enabledKpis.push(id)
+  }
   const adnoc = adnocDashboard(settings)
   const liveEnergyWasteKpis = setup.mode === 'live' && !adnoc && modules.includes('energy')
-    ? OPTIONAL_ENERGY_WASTE_KPIS.filter(card => setup.kpis?.[card.id] === true)
+    ? OPTIONAL_ENERGY_WASTE_KPIS.filter(card => enabledKpis.includes(card.id))
     : []
   const bindings: DashboardSetup['bindings'] = {}
   for (const id of Object.keys(DASHBOARD_INPUTS) as DashboardInputId[]) {
@@ -268,6 +311,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     mode: dashboardDataMode(setup),
     modules,
     subpages,
+    lockedPages,
     startModule,
     startSubpage,
     adnoc,

@@ -10,6 +10,7 @@
   const esc = s => window.EKO_C.esc(s);
   const en = { 'cv.anom.title': 'Anomalies', 'cv.anom.sub': 'Meter readings, the evidence behind each anomaly and the time of day it happens.',
     'cv.anom.hint': 'Drag Meter Measurements or a chart by its bar to the edge of another chart or table. Drag a corner to resize. Press Done to save.',
+    'cv.anom.projectHint': 'Drag a table or chart by its bar to the edge of another widget to place them side by side. Drag a corner to resize.',
     'cv.src.anom': 'Electricity meters and the anomaly model',
     'cv.w.at.t': 'Meter {n} energy', 'cv.w.at.d': 'The energy, voltage and power factor of one meter.',
     'cv.w.aev.t': 'Anomaly evidence', 'cv.w.aev.d': 'The energy over the chosen range, by meter and day.',
@@ -17,6 +18,7 @@
     'cv.w.arail.t': 'Meter measurements', 'cv.w.arail.d': 'Current, voltage, frequency, power and energy of every meter.' };
   const ar = { 'cv.anom.title': 'الشذوذ', 'cv.anom.sub': 'قراءات العدادات والأدلة على كل شذوذ ووقت حدوثه من اليوم.',
     'cv.anom.hint': 'اسحب جدول قياسات العدادات أو مخططًا من شريطه إلى الحافة الجانبية لمخطط أو جدول آخر. اسحب الزاوية لتغيير الحجم. اضغط «تم» للحفظ.',
+    'cv.anom.projectHint': 'اسحب جدولاً أو مخططاً من شريطه إلى حافة عنصر آخر لوضعهما جنباً إلى جنب. اسحب الزاوية لتغيير الحجم.',
     'cv.src.anom': 'عدادات الكهرباء ونموذج الشذوذ',
     'cv.w.at.t': 'طاقة العداد {n}', 'cv.w.at.d': 'الطاقة والجهد وعامل القدرة لعداد واحد.',
     'cv.w.aev.t': 'أدلة الشذوذ', 'cv.w.aev.d': 'الطاقة خلال المدى المختار، حسب العداد واليوم.',
@@ -37,7 +39,7 @@
     { id: 'arail', setupId: 'widget.anomPmuT', kind: 'card', cat: 'list', title: 'cv.w.arail.t', desc: 'cv.w.arail.d', source: src, size: { w: 12, h: 6 }, min: CMIN, max: { w: 12, h: 20 }, fillWidth: false, variants: { s: 4, l: 9 }, render: E => parts(E).rail });
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
-    pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets, hint: 'cv.anom.hint',
+    pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets, hint: 'cv.anom.hint', projectHint: 'cv.anom.projectHint',
     /* A full-width table follows the meter tiles. Without tiles it settles into the first row. */
     defaults: { '*': L([['at1', 0, 0, 2, 4], ['at2', 2, 0, 2, 4], ['at3', 4, 0, 2, 4], ['at4', 6, 0, 2, 4], ['at5', 8, 0, 2, 4], ['at6', 10, 0, 2, 4],
       ['arail', 0, 4, 12, 6], ['aev', 0, 10, 12, 8], ['atod', 0, 18, 12, 7]]) },

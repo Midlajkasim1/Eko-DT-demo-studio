@@ -1,5 +1,6 @@
 import type { RenderSettings } from '@/constants/renderSettings'
 import type { DashboardSetup } from '@/lib/dashboard/setup'
+import type { ModelSystemsViews } from '@/lib/dashboard/systemsViews'
 
 export type AppStep =
   | 'projects'
@@ -228,6 +229,27 @@ export interface ProjectNavigation {
   tileNearPlane?: boolean
 }
 
+export type DashboardCanvasPage = 'power' | 'anom'
+export type DashboardCanvasRole = 'operator' | 'executive' | 'engineer' | 'security' | 'fm'
+
+interface DashboardCanvasWidget {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface DashboardCanvasLayout {
+  v: 1
+  set: number
+  at: string | null
+  cols: Partial<Record<'12' | '6', DashboardCanvasWidget[]>>
+  order: string[] | null
+}
+
+export type DashboardCanvasDefaults = Partial<Record<DashboardCanvasPage, Partial<Record<DashboardCanvasRole, DashboardCanvasLayout>>>>
+
 export interface ProjectMeta {
   version: number
   /** 2 once textures live in textures/ instead of inline data URLs. Emitted first
@@ -252,6 +274,7 @@ export interface ProjectMeta {
   renderSettings?: ProjectRenderSettings
   isFinProject?: boolean
   apiSettings?: ProjectApiSettings
+  dashboardLayouts?: DashboardCanvasDefaults
   materialOverrides?: Record<string, MaterialOverride>
   mapConfig?: MapConfig
   mapAssets?: Record<string, MapAsset>
@@ -286,6 +309,8 @@ export interface AssetLink {
   servedRoomGuids?: string[]
   /** Storey of a space */
   level?: string
+  /** Room readings with their own FIN source. Other readings use equip. */
+  heatSources?: RoomHeatSources
   /** A camera's demo clip (V1–V7) or 'none'; absent: the clip in order */
   clip?: string
   /** Where Locate in 3D puts the studio camera for this CCTV. Absent frames the camera body. */
@@ -323,6 +348,8 @@ export interface FinSeverityBands {
 
 /** One reading the heat map can colour by. */
 export type HeatMeasureId = 'temp' | 'comfort' | 'hum' | 'occ' | 'energy'
+export type RoomHeatReading = Exclude<HeatMeasureId, 'occ'>
+export type RoomHeatSources = Partial<Record<RoomHeatReading, string>>
 
 /**
  * How one reading becomes a colour. Absent fields keep that reading's usual scale.
@@ -350,9 +377,9 @@ export interface HeatMeasure {
  * top view, ground floor, nothing faded, colour filling the whole room height.
  */
 export interface HeatmapSetup {
-  /** top looks straight down. inside looks in from a high corner, under the ceiling. */
+  /** Legacy automatic camera mode. Inside looks in from a high corner under the ceiling. */
   camera?: 'top' | 'inside'
-  /** The heatmap top-view camera. Other panels keep the project camera. Absent uses the automatic top look. */
+  /** The Heat Map's saved opening camera. Defaults to an automatic top view. */
   view?: ProjectCamera
   /** A storey id from the model, or ALL. Absent isolates Ground floor. */
   floor?: string
@@ -363,7 +390,7 @@ export interface HeatmapSetup {
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
-  /** Draw the room colour through the walls. The other models stay as they are. Absent is off. */
+  /** Draw room colours and occupancy markers through the walls. Absent is off. */
   seeThrough?: boolean
   /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */
   cutCeiling?: boolean
@@ -514,6 +541,10 @@ export interface ProjectApiSettings {
   heatmap?: HeatmapSetup
   /** Discipline chosen in Dashboard Settings, by model id. Wins over the file name. Stays in project.json. */
   modelDisciplines?: Record<string, string>
+  /** An entry sets the Systems views for a model. An absent entry follows the page defaults. */
+  modelSystemsViews?: ModelSystemsViews
+  /** Legacy Systems view checkbox, read for projects saved before model view assignments. */
+  modelsInBothSystemsViews?: string[]
 }
 
 export type PointControlClass = 'fcu' | 'vav' | 'ahu' | 'fahu' | 'mahu'

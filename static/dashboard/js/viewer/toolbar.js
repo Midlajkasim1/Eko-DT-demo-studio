@@ -29,7 +29,14 @@ window.EKO_VT = (function(){
   /* Every non-default view setting, named for people (D71). */
   const LBL = { all:'layAll', arch:'layArch', elec:'layElec', int:'layInt', mech:'layMech', str:'layStr', plumb:'layPlumb', firefight:'layFireFight', firesafe:'layFireSafe', firealarm:'layFireAlarm', equip:'layEquip', site:'laySite', land:'layLand', other:'layOther' };
   const chosenLayers = d => d.layer?.mode === 'custom' ? d.layer.visibleGroupIds
-    : Array.isArray(d.layer) ? d.layer : (d.layer && d.layer !== 'all' ? [d.layer] : []);
+    : Array.isArray(d.layer) ? d.layer : (typeof d.layer === 'string' && d.layer !== 'all' ? [d.layer] : []);
+  function pickedLayers(E){
+    const d = E.state.dock;
+    if(d.layer?.mode !== 'systems') return chosenLayers(d);
+    const groups = window.EKO_HOST_ENGINE?.listLayers?.();
+    if(groups?.length > 1) return groups.filter(group => group.id !== 'all' && group.visible).map(group => group.id);
+    return d.layer.defaultLayer === 'all' ? layersOf(E).filter(id => id !== 'all') : [d.layer.defaultLayer];
+  }
   const STY = { default:'styDefault', photo:'styPhoto', minimal:'styMinimal', studio:'styStudio', xray:'styXray' };
   const levelName = (E, l) => /^L\d+$/.test(l) ? E.t('lvlName', { n: l.slice(1) }) : l;
   const levelLabel = (E, l) => {
@@ -205,8 +212,9 @@ window.EKO_VT = (function(){
       if (E.coreUi && window.EKO_LAYUI) {
         return back + window.EKO_LAYUI.html({ ...layersPanel(E), lang: E.lang, t });
       }
-      const picked = chosenLayers(d);
-      const rows = layersOf(E).map(l => `<button class="mzopt mzfan vprow" data-act="setLayer" data-v="${C().esc(l)}" data-on="${l === 'all' ? picked.length === 0 : picked.indexOf(l) >= 0}" data-q="${C().esc((l + ' ' + t(LBL[l] || l)).toLowerCase())}">${C().esc(t(LBL[l] || l))}</button>`).join('');
+      const picked = pickedLayers(E), layers = layersOf(E);
+      const all = d.layer?.mode === 'systems' ? layers.every(id => id === 'all' || picked.includes(id)) : picked.length === 0;
+      const rows = layers.map(l => `<button class="mzopt mzfan vprow" data-act="setLayer" data-v="${C().esc(l)}" data-on="${l === 'all' ? all : picked.includes(l)}" data-q="${C().esc((l + ' ' + t(LBL[l] || l)).toLowerCase())}">${C().esc(t(LBL[l] || l))}</button>`).join('');
       return back + `<div class="vpick">${title('dockLayers')}
         <input class="vpq" type="search" placeholder="${C().esc(t('pickLayer'))}" aria-label="${C().esc(t('pickLayer'))}" autocomplete="off">
         <div class="vplist">${rows}</div></div>`;
@@ -405,10 +413,7 @@ window.EKO_VT = (function(){
       JSON.stringify(preset.selection) === JSON.stringify(selection));
     function apply(next, presetId = null){
       const heatmap = E.state.pageId === 'heatmap';
-      const sub = E.state.module === 'systems' ? E.state.sub : null;
-      const pageLayer = heatmap ? ['arch', 'elec', 'int', 'mech']
-        : sub === 'electrical' ? 'elec' : sub === 'hvac' || sub === 'mechanical' ? 'mech' : 'all';
-      dock.layer = next.mode === 'default' ? pageLayer : next;
+      dock.layer = next.mode === 'default' ? E.defaultPageLayer() : next;
       dock.layerContext = heatmap;
       dock.layerPresetId = presetId;
       E.engine?.setLayerVisibility?.(dock.layer, true);
@@ -446,5 +451,5 @@ window.EKO_VT = (function(){
     };
   }
 
-  return { toolbar, extras, body, radial, sheet, chip, readout, syncReset, viewState, wireCanvas, state, tip, byId, phone, avail, list, hidden, levelsOf, layersOf, layersPanel };
+  return { toolbar, extras, body, radial, sheet, chip, readout, syncReset, viewState, wireCanvas, state, tip, byId, phone, avail, list, hidden, levelsOf, layersOf, layersPanel, pickedLayers };
 })();

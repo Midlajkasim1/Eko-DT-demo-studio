@@ -44,19 +44,26 @@
       })),
     };
   }
-  function unavailablePage(nav, module, pageId, sub){
+  function configuredPageGate(nav, module, pageId, sub){
     const setup = configuredDashboard();
-    if(!setup || pageId === 'report-preview') return false;
-    return nav.modules.some(item => {
-      if(item.tool) return false;   /* tool visibility controls the sidebar shortcut */
+    if(!setup || pageId === 'report-preview') return null;
+    for(const item of nav.modules){
+      if(item.tool) continue;   /* tool visibility controls the sidebar shortcut */
       const subs = item.subs || [];
-      if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) return false;
-      if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) return true;
-      if(!setup.subpages) return false;
-      return subs.some(page => ((item.id === module && page.id === sub) ||
-        (page.pageId !== item.pageId && page.pageId === pageId)) &&
-        !setup.subpages.includes(item.id + '.' + page.id));
-    });
+      if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) continue;
+      if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) {
+        return setup.lockedPages?.includes(item.id) && navVisible(item) ? item.id : '#hidden';
+      }
+      if(!setup.subpages) continue;
+      for(const page of subs){
+        const matches = (item.id === module && page.id === sub) || (page.pageId !== item.pageId && page.pageId === pageId);
+        const key = item.id + '.' + page.id;
+        if(matches && !setup.subpages.includes(key)) {
+          return setup.lockedPages?.includes(key) && !page.hidden && navVisible(item) ? key : '#hidden';
+        }
+      }
+    }
+    return null;
   }
   /* The mock floor drawing. The Studio viewer stays the host; only the picture the
      mock pages crop (fire, access, cameras, evacuation) is replaced. */
@@ -194,9 +201,19 @@
       alone: false
     };
   }
+  function pageLayerFor(pageId, module, sub) {
+    if(pageId === 'heatmap') return ['arch', 'elec', 'int', 'mech'];
+    if(pageId === 'sec') return { mode: 'systems', views: ['life', 'security'], defaultLayer: 'all' };
+    if(pageId !== 'systems' || module !== 'systems') return 'all';
+    if(sub === 'hvac' || sub === 'mechanical') return { mode: 'systems', views: ['hvac'], defaultLayer: 'mech' };
+    if(sub === 'electrical') return { mode: 'systems', views: ['electrical'], defaultLayer: 'elec' };
+    if(sub === 'life' || sub === 'security') return { mode: 'systems', views: [sub], defaultLayer: 'all' };
+    return 'all';
+  }
+  const usesMepStyle = layer => layer?.mode === 'systems' && layer.defaultLayer !== 'all';
   function applyHeatView(app, forceLook) {
     var s = heatSetup();
-    var layers = ['arch', 'elec', 'int', 'mech'];
+    var layers = pageLayerFor('heatmap');
     if (app.state.dock) {
       app.state.dock.level = s.floor;
       app.state.dock.floorAlone = s.alone;
@@ -364,15 +381,15 @@
     pageEnabled(module, sub){
       const entry = this.nav.modules.find(item => item.id === module);
       const child = (entry?.subs || []).find(page => page.id === sub);
-      return !unavailablePage(this.nav, module, child?.pageId || entry?.pageId, sub);
+      return !configuredPageGate(this.nav, module, child?.pageId || entry?.pageId, sub);
     },
     landing(){
       const setup = configuredDashboard();
       if(setup) {
         const entry = this.nav.modules.find(m => m.id === setup.startModule);
-        if(entry && entry.id !== 'overview' && (entry.tool || navVisible(entry))) {
+        if(entry && entry.id !== 'overview' && (entry.tool || (navVisible(entry) && !entry.locked))) {
           const sub = (entry.subs || []).find(s => s.id === setup.startSubpage &&
-            !unavailablePage(this.nav, entry.id, s.pageId, s.id));
+            !configuredPageGate(this.nav, entry.id, s.pageId, s.id));
           return { pageId: sub?.pageId || entry.pageId, module: entry.id, sub: sub?.id };
         }
         return { pageId: this.overviewId(), module: 'overview' };
@@ -476,17 +493,16 @@
     stacked(){ return window.matchMedia && matchMedia('(max-width:1023px)').matches; },
 
     go(pageId, module, sub){
+      const targetModule = module ?? this.state.module;
+      const targetSub = sub ?? null;
+      const gate = configuredPageGate(this.nav, targetModule, pageId, targetSub)
+        || window.EKO_ADDONS?.lockFor(this, targetModule, targetSub);
+      if(gate === '#hidden'){ this.go(this.overviewId(), 'overview', null); return; }
+      if(gate){ this.set({ born:'dlg', teaserKey: gate, dlg:'teaser', mobMore:false }); return; }
       /* WP-CORE-07A: arriving on the Alarm Center by any way in shows its list, even if the right panel was collapsed elsewhere */
       if(pageId === 'alarm-center') this.state.panMin = false;
-      if(unavailablePage(this.nav, module ?? this.state.module, pageId, sub)) {
-        this.go(this.overviewId(), 'overview', null);
-        return;
-      }
       if(pageId !== this.state.pageId && this.engine && this.engine.setLabels && !(window.EKO_SCN && window.EKO_SCN.on(this))) this.engine.setLabels(null);   /* E15 port (D182): labels on the model belong to the page that set them */
       if(pageId !== 'sec-evac' && window.EKO_EVACP) window.EKO_EVACP.stopReplay(false);   /* E15 port (E6): the evacuation replay belongs to the Evacuation page */
-      const gate = window.EKO_ADDONS && window.EKO_ADDONS.lockFor(this, module ?? this.state.module, sub);   /* D125: a gated route opens its add-on, never a half page */
-      if(gate === '#hidden'){ this.go(this.overviewId(), 'overview', null); return; }   /* E15 port (D169): a route this site hides goes to its Overview, never an add-on card */
-      if(gate){ this.set({ born:'dlg', teaserKey: gate, dlg:'teaser', mobMore:false }); return; }
       if(pageId !== this.state.pageId) this.state._prev = { pageId: this.state.pageId, module: this.state.module, sub: this.state.sub };
       this.state.bimBack = null;    /* a way back from the model belongs to one visit to it */
       this.state.locFocus = null;   /* any navigation (the logo, a module, search, Back) ends Locate-in-3D focus */
@@ -495,8 +511,6 @@
       if(pageId !== 'sec' && window.EKO_SECW && !(window.EKO_SCN && window.EKO_SCN.on(this))) window.EKO_SECW.leave(this);
       if(this.state.roofView) closeRoofView();   /* ...and the Hospital roof schematic, which stands in the content area */
       if(window.EKO_SURF) window.EKO_SURF.closeAll();          /* R4 (D67) */
-      const targetModule = module ?? this.state.module;
-      const targetSub = sub ?? null;
       const moved = pageId !== this.state.pageId || targetModule !== this.state.module || targetSub !== this.state.sub;
       if (this.medicalLiveUi && this.state.hmPlay && !['energy', 'heatmap'].includes(pageId)) {
         clearInterval(this._hmTimer); this._hmTimer = null;
@@ -510,16 +524,17 @@
                  pageId, module: targetModule, sub: targetSub,
                  mkPop: null, dlg: null, mobMore: false, modelFs: false });
     },
+    defaultPageLayer(){ return pageLayerFor(this.state.pageId, this.state.module, this.state.sub); },
     /* The model's setup for a page: the heat map uses this project's floor and camera; other pages show their layer and go home. */
     pageView(pageId, targetModule, targetSub, from, moved){
       const enteringHeat = pageId === 'heatmap' && from !== 'heatmap';
       const leavingHeat = from === 'heatmap' && pageId !== 'heatmap';
-      /* HVAC & Mechanical share one model. Electrical is the other. Those two open in Studio.
+      /* HVAC and Electrical open in Studio.
          The heat map opens on the style saved in Dashboard Settings, or Studio when none is saved.
          Any other page returns to the style it had. */
-      const mep = pageId !== 'heatmap' && targetModule === 'systems' && (targetSub === 'hvac' || targetSub === 'mechanical' || targetSub === 'electrical');
+      const targetLayer = pageLayerFor(pageId, targetModule, targetSub);
       if (this.state.dock) {
-        if (mep || pageId === 'heatmap') {
+        if (usesMepStyle(targetLayer) || pageId === 'heatmap') {
           if (this.state._styleBeforeMep == null) this.state._styleBeforeMep = this.state.dock.style;
           this.state.dock.style = pageId === 'heatmap' ? heatSetup().style : this.systemsStyle;
         } else if (this.state._styleBeforeMep != null) {
@@ -536,19 +551,14 @@
         this.state.hmRoomView = null;
         this.state.hmSel = null;
         if (this.engine && this.engine.highlightGid) this.engine.highlightGid(null);
-        if (this.state.dock) { this.state.dock.level = 'ALL'; this.state.dock.floorAlone = false; this.state.dock.layer = 'all'; this.state.dock.layerContext = false; }
+        if (this.state.dock) { this.state.dock.level = 'ALL'; this.state.dock.floorAlone = false; this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }
         if (this.engine && this.engine.isolateLevel) this.engine.isolateLevel('ALL', true);
-        if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility('all');
+        if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (this.engine && this.engine.fadeArch) this.engine.fadeArch(false);
         if (this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
         this.state._heatViewed = false;
       } else {
-        let targetLayer = 'all';
-        if (targetModule === 'systems') {
-          if (targetSub === 'hvac' || targetSub === 'mechanical') targetLayer = 'mech';
-          else if (targetSub === 'electrical') targetLayer = 'elec';
-        }
-        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }   /* HVAC and Electrical show only that discipline */
+        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }
         if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (moved && this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
       }
@@ -680,7 +690,7 @@
     if (played && typeof played.catch === 'function') played.catch(() => {});
   };
   listen(document, 'pointerdown', function unlockAlarm(ev) {
-    if (ev.target.closest && ev.target.closest('.acsnd')) return;
+    if (ev.target.closest && ev.target.closest('.stbody[data-tab="alarms"]')) return;
     const url = '/static/dashboard/assets/sounds/' + (ALARM_SOUNDS.find(s => s.id === alarmSoundId()) || ALARM_SOUNDS[0]).file;
     if (alarmAudio.getAttribute('src') !== url) alarmAudio.src = url;
     alarmAudio.volume = 0;
@@ -763,7 +773,10 @@
 
   /* E15: a module the nav shows: not hidden; the partner sees Energy and ESG only; the Executive summary for a money role on a site run by the simulation engine */
   /* an add-on module (nav.js "addon") is in the menu only where the project's Dashboard Setup lists it */
-  const addonOn = m => !m.addon || !!(configuredDashboard()?.modules || []).includes(m.id);
+  function addonOn(m){
+    const setup = configuredDashboard();
+    return !m.addon || !!(setup?.modules.includes(m.id) || setup?.lockedPages?.includes(m.id));
+  }
   const navVisible = m => !m.hidden && addonOn(m) && (!m.tool || !!configuredDashboard()) && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
 
   let routeStyle;
@@ -869,7 +882,7 @@
       const open = E.state.navMin ? !!E.state.exp[m.id] : (E.state.navCollapsed !== m.id && (!!E.state.exp[m.id] || E.state.module === m.id));
       const subs = hasSubs && open ? `<div class="nsubs" data-born="${E.state.born==='nsub:'+m.id?1:0}">${m.subs.filter(s => !s.hidden).map(s =>
         s.locked
-        ? `<button class="nsub" data-lock="true" data-act="teaser" data-teaser="${esc(s.teaser||s.label)}" data-mod="${m.id}">
+        ? `<button class="nsub" data-lock="true" data-act="teaser" data-teaser="${esc(s.teaser||s.label)}" data-mod="${m.id}" data-sub="${s.id}">
              <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>${icon('lock',12)}</button>`
         : `<button class="nsub" data-on="${E.state.sub===s.id}" data-act="goSub" data-mod="${m.id}" data-sub="${s.id}" data-page="${esc(s.pageId)}">
            <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>
@@ -879,7 +892,7 @@
           data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
           <span class="nvib"></span><span class="nvic">${icon(m.icon,17)}</span>
           <span class="nlbl">${esc(E.navName(m.id))}</span>
-          ${m.count === 'alarms' && window.EKO_ACUI ? `<span class="nbadge tMono" data-tip="${esc(E.t('alarmsN', { n: window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E)) }))}">${window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E))}</span>` : ''}
+          ${!m.locked && m.count === 'alarms' && window.EKO_ACUI ? `<span class="nbadge tMono" data-tip="${esc(E.t('alarmsN', { n: window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E)) }))}">${window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E))}</span>` : ''}
           <span class="nlock tipU" data-tip="${esc(E.t('lockedTip'))}">${icon('lock',13)}</span>
           ${hasSubs && !m.locked ? `<span class="nchevb" data-act="navExp" data-mod="${m.id}"><span class="nchevc"><span class="nchev dirx" data-open="${open}">${icon('chevR',12)}</span></span></span>` : ''}
         </button>${subs}</div>`;
@@ -924,7 +937,7 @@
       /* the same rule as the rail: a module this site hides (Medical hides Utilities) is not a phone tab */
       if(!m || !navVisible(m)) return '';
       return `<button data-on="${E.state.module===id?'page':'none'}" data-act="goMod" data-mod="${m.id}" data-page="${esc(m.pageId||'')}">
-        ${icon(m.icon,18)}<span>${esc(E.navName(m.id, null, m.mobile))}</span></button>`;
+        ${icon(m.locked ? 'lock' : m.icon,18)}<span>${esc(E.navName(m.id, null, m.mobile))}</span></button>`;
     };
     return phonePages().map(tab).join('')
       + `<button data-on="${E.state.mobMore?'page':'none'}" data-act="mobMore">${icon('grid',18)}<span>${esc(E.t('mobMore'))}</span></button>`;
@@ -1074,17 +1087,34 @@
     } else if(d === 'sec' && window.EKO_SEC){ out += window.EKO_SEC.dialog(E);               /* D180: the security event, camera and bed dialogs */
     } else if(d === 'esgfp' && window.EKO_ESG){ out += window.EKO_ESG.factorPop(E);          /* D176 C7: the factor chip's popover */
     } else if(d === 'addons' || d === 'settings'){
-      /* D129: SETTINGS — Appearance (theme, layout), Administration (modules and add-ons), Security (PIN, audit) */
       const esgOn = !!(window.EKO_ESG && window.EKO_ESG.active(E));   /* E15 port (D175): Targets and Baselines, where ESG is active */
-      const tab = d === 'addons' ? 'administration' : (['appearance', 'system', 'administration', 'security'].concat(esgOn ? ['targets'] : []).includes(E.state.settingsTab) ? E.state.settingsTab : 'appearance');
+      const tabs = [
+        ['appearance', 'stAppearance'], ['alarms', 'alarms'], ['system', 'stSystem'],
+        ['administration', 'accAdmin'], ['security', 'stSecurity'],
+      ];
+      if(esgOn) tabs.push(['targets', 'stTargets']);
+      const tab = d === 'addons' ? 'administration' : (tabs.some(([id]) => id === E.state.settingsTab) ? E.state.settingsTab : 'appearance');
       const segT = (v, lbl, on) => `<button class="seg" data-on="${on}" data-act="theme" data-v="${v}" aria-pressed="${on}">${esc(lbl)}</button>`;
-      const tabBtn = (v, key) => `<button class="seg" role="tab" data-on="${tab === v}" aria-selected="${tab === v}" data-act="settingsTab" data-v="${v}">${esc(E.t(key))}</button>`;
+      const tabBtn = ([v, key]) => `<button class="seg" id="st-tab-${v}" role="tab" data-on="${tab === v}" aria-selected="${tab === v}" aria-controls="st-panel" data-act="settingsTab" data-v="${v}">${esc(E.t(key))}</button>`;
       let body = '';
       if(tab === 'appearance'){
         body = `<div class="strow"><div class="col grow"><b>${esc(E.t('menuTheme'))}</b><span class="tCap">${esc(E.t('themeD'))}</span></div>
             <div class="segbox row">${segT('auto', E.t('thAuto'), E.state.themeMode==='auto')}${segT('light', E.t('thLight'), E.state.themeMode==='light')}${segT('dark', E.t('thDark'), E.state.themeMode==='dark')}</div></div>
           <div class="strow"><div class="col grow"><b>${esc(E.t('stLayout'))}</b><span class="tCap">${esc(E.t('resetD'))}</span></div>
             ${E.state.rlAsk ? `<button class="btnG btnSm accwarn" data-act="resetLayout2">${esc(E.t('resetLayoutConfirm'))}</button>` : `<button class="btnG btnSm" data-act="resetLayout">${esc(E.t('resetLayout'))}</button>`}</div>`;
+      } else if(tab === 'alarms'){
+        const tone = alarmSoundId();
+        body = `<div class="strow">
+            <div class="col grow"><label for="st-alarm-sound"><b>${esc(E.t('alarmSnd'))}</b></label>
+              <span id="st-alarm-sound-help" class="tCap">${esc(E.t('alarmSndTip'))}</span></div>
+            <input type="checkbox" id="st-alarm-sound" data-chg="alarmSnd" aria-describedby="st-alarm-sound-help"${alarmSoundOn() ? ' checked' : ''}>
+          </div>
+          <div class="strow">
+            <label for="st-alarm-tone" class="grow"><b>${esc(E.t('alarmSndPick'))}</b></label>
+            <select id="st-alarm-tone" class="st-alarm-tone" data-chg="alarmSndPick">
+              ${ALARM_SOUNDS.map(sound => `<option value="${sound.id}"${sound.id === tone ? ' selected' : ''}>${esc(E.t(sound.key))}</option>`).join('')}
+            </select>
+          </div>`;
       } else if(tab === 'system'){
         /* D131: System — the connection's sources (heartbeat fields) and the configured integrations (data.integrations), read-only */
         const F = window.EKO_PWA && window.EKO_PWA.feed ? window.EKO_PWA.feed() : { mode:'online', sources:[], hbMs:15000, timeoutMs:5000 };
@@ -1108,8 +1138,8 @@
       <div class="dlg dlgsettings" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(E.t('stTitle'))}">
         <div class="draghandle"></div><div class="dlghead"><h2>${esc(E.t('stTitle'))}</h2>
         <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button></div>
-        <div class="segbox row sttabs" role="tablist">${tabBtn('appearance', 'stAppearance')}${tabBtn('system', 'stSystem')}${tabBtn('administration', 'accAdmin')}${tabBtn('security', 'stSecurity')}${esgOn ? tabBtn('targets', 'stTargets') : ''}</div>
-        <div class="stbody" data-tab="${tab}">${body}</div>
+        <div class="segbox row sttabs" role="tablist">${tabs.map(tabBtn).join('')}</div>
+        <div class="stbody" id="st-panel" role="tabpanel" aria-labelledby="st-tab-${tab}" data-tab="${tab}">${body}</div>
       </div>`;
     } else if(d === 'conn'){
       /* D130: the connection popover — informational, built only from the heartbeat contract:
@@ -1186,16 +1216,7 @@
       <div class="dlg dlgdrop dropMid dlgalerts" data-born="${E.state.born==='dlg'?1:0}" role="dialog" aria-label="${esc(acTitle)}">
         <div class="draghandle"></div>
         <div class="dlghead achead"><h2>${esc(acTitle)}</h2><span class="acmeta" data-tip="${esc(E.t('alarmsMetaTip'))}">${esc(acMeta)}</span>
-          <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button>
-          <div class="acsnd">
-            <label class="acsnd-on" data-tip="${esc(E.t('alarmSndTip'))}">
-              <input type="checkbox" data-chg="alarmSnd" ${alarmSoundOn() ? 'checked' : ''} aria-label="${esc(E.t('alarmSnd'))}">
-              <span>${esc(E.t('alarmSnd'))}</span>
-            </label>
-            <select class="acsnd-pick" data-chg="alarmSndPick" aria-label="${esc(E.t('alarmSndPick'))}">
-              ${ALARM_SOUNDS.map(s => `<option value="${s.id}"${s.id === alarmSoundId() ? ' selected' : ''}>${esc(E.t(s.key))}</option>`).join('')}
-            </select>
-          </div></div>
+          <button class="iconbtn msA" data-act="closeDlg" aria-label="${esc(E.t('close'))}">${icon('x',14)}</button></div>
         <div class="acfilters" role="group" aria-label="${esc(E.t('acSevT'))}">
           ${E.coreUi ? window.EKO_ALUI.markersChip(E.lang) : `<button class="acchip acmaster" data-on="${E.state.markersOn}" data-act="mkToggle" aria-pressed="${E.state.markersOn}"
             data-tip="${esc(E.t(E.state.markersOn ? 'mkHideTip' : 'acMarkersOff'))}">${icon(E.state.markersOn ? 'eye' : 'eyeOff', 13)}<span>${esc(E.t('acOnModel'))}</span></button>`}
@@ -1361,7 +1382,7 @@
     applyPageOrder();
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
     updateRouteShortcuts();
-    if(unavailablePage(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
+    if(configuredPageGate(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
       E.go(E.overviewId(), 'overview', null);
       return;
     }
@@ -1526,7 +1547,7 @@
       if(E.state.pageId === 'heatmap' && typeof window.EKO_HOST_ENGINE.applySpaceHeat === 'function'){
         const mode = window.EKO_A.heatMode(E.state);
         /* E15: the sample engine's zones name their room gid and their readings rhPct and co2Ppm; the Studio reads bimId, rh and co2 */
-        const zones = ((E.data.heat && E.data.heat.zones) || []).map(z => z.gid && !z.bimId ? Object.assign({}, z, { bimId: z.gid, rh: z.rh ?? z.rhPct, co2: z.co2 ?? z.co2Ppm }) : z);
+        const zones = window.EKO_A.heatZonesForMode(E.data.heat, mode).map(z => z.gid && !z.bimId ? Object.assign({}, z, { bimId: z.gid, rh: z.rh ?? z.rhPct, co2: z.co2 ?? z.co2Ppm }) : z);
         window.EKO_HOST_ENGINE.applySpaceHeat(zones, mode);
       } else if(E.state._heatOn && typeof window.EKO_HOST_ENGINE.clearSpaceHeat === 'function'){
         window.EKO_HOST_ENGINE.clearSpaceHeat();
@@ -1647,14 +1668,15 @@
      The heatmap's own camera and floor stay on that page only. */
   E.releaseHeatView = () => {
     const en = E.engine, H = window.EKO_HOST_ENGINE;
+    const layer = E.state.wall || E.state.pageId === 'heatmap' ? 'all' : E.defaultPageLayer();
     if(H && typeof H.clearSpaceHeat === 'function') H.clearSpaceHeat();
     E.state._heatOn = false;
     E.state._heatViewed = false;
+    if(E.state.dock) Object.assign(E.state.dock, { level: 'ALL', floorAlone: false, layer, layerContext: false });
     if(en && en.fadeArch) en.fadeArch(false);
     if(en && en.isolateLevel) en.isolateLevel('ALL', true);
-    if(en && en.setLayerVisibility) en.setLayerVisibility('all', true);
+    if(en && en.setLayerVisibility) en.setLayerVisibility(layer, true);
     if(en && en.resetView) en.resetView();
-    if(E.state.dock) Object.assign(E.state.dock, { level: 'ALL', floorAlone: false, layer: 'all', layerContext: false });
   };
   /* close=true dismisses the floor menu (a pick). The stepper leaves it open. */
   function showLevel(id, close){
@@ -1686,36 +1708,31 @@
 
   /* Reset is everything back to how the viewer opens: camera, floor, style,
      layers, and the selection too (popup, equipment colour, asset panel).
-     HVAC & Mechanical keep the mech model, Electrical keeps the elec model; those two and the Heat Map return to Studio, every other page to the default style. */
+     The Systems views restore their configured models. */
   function resetViewer(){
-    const mepLayer = E.state.module === 'systems' && E.state.pageId !== 'heatmap'
-      ? (E.state.sub === 'hvac' || E.state.sub === 'mechanical' ? 'mech' : E.state.sub === 'electrical' ? 'elec' : null)
-      : null;
+    const heat = E.state.pageId === 'heatmap';
+    const layer = E.defaultPageLayer();
     E.state.dock.floorAlone = false;   /* Reset goes back to how the viewer opens: the floor filter is cumulative again */
-    E.state.dock.layerContext = E.state.pageId === 'heatmap';   /* only the heat map keeps site and other models around its layers */
-    if(E.state.pageId === 'heatmap'){
+    E.state.dock.layerContext = heat;   /* only the heat map keeps site and other models around its layers */
+    if(heat){
       E.state.hmRoomView = null;
       E.state.hmSel = null;
       if(E.engine && E.engine.highlightGid) E.engine.highlightGid(null);
       applyHeatView(E, true);
-    } else if(E.engine.resetView){
-      E.engine.resetView();
-      if(E.engine.isolateLevel) E.engine.isolateLevel('ALL');
-      if(E.engine.setLayerVisibility) E.engine.setLayerVisibility(mepLayer || 'all');
     } else {
-      if(E.engine.isolateLevel) E.engine.isolateLevel('ALL');
-      if(E.engine.setLayerVisibility) E.engine.setLayerVisibility(mepLayer || 'all');
+      E.engine.resetView?.();
+      E.engine.isolateLevel?.('ALL');
+      E.engine.setLayerVisibility?.(layer);
     }
     if(E.engine.clearMeasure) E.engine.clearMeasure();
     if(E.engine.clearSection) E.engine.clearSection();
     window.dispatchEvent(new Event('eko-tree-reset'));   /* what the model tree hid comes back with the floors and layers */
     if(E.engine.showAllElements) E.engine.showAllElements();
     E.state.elHidden = false;
-    const heat = E.state.pageId === 'heatmap';
     E.set(Object.assign({
       dock: heat
-        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:heatSetup().style, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
-        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: false, alerts:'all', minimap:false },
+        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:heatSetup().style, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer, layerContext:true })
+        : { tool:null, slice:false, bloom:null, style: usesMepStyle(layer) ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer, layerContext: false, alerts:'all', minimap:false },
       histAge:null, measureResult:null
     }, NO_SEL));
   }
@@ -1962,9 +1979,9 @@
     closeDlg(){ E.state.rlAsk = false; E.set({ dlg:null, mobMore:false }); },
     none(){},
 
+    alarmSnd(el){ ls.set('eko-alarm-snd-on', el.checked ? '1' : '0'); if (el.checked) playAlarmSound(); },
+    alarmSndPick(el){ if (ALARM_SOUNDS.some(s => s.id === el.value)) ls.set('eko-alarm-snd', el.value); playAlarmSound(); },
     /* Alarm filters change the display only, never the ribbon. */
-    alarmSnd(el){ ls.set('eko-alarm-snd-on', el.checked ? '1' : '0'); if (el.checked) playAlarmSound(); E.set({}); },
-    alarmSndPick(el){ if (ALARM_SOUNDS.some(s => s.id === el.value)) ls.set('eko-alarm-snd', el.value); playAlarmSound(); E.set({}); },
     fltSev(el){ const s = E.state.alarmF.sev, v = el.dataset.v;
       s.has(v) ? s.delete(v) : s.add(v); render(); },
     ackTgl(){ E.set({ showAcked: !E.state.showAcked }); },
@@ -2122,8 +2139,7 @@
       render(); },
     setLayer(el){
       const layer = el.dataset.v;
-      const cur = E.state.dock.layer;
-      let sel = Array.isArray(cur) ? cur.slice() : (cur && cur !== 'all' ? [cur] : []);
+      let sel = window.EKO_VT.pickedLayers(E).slice();
       if(layer === 'all') sel = [];
       else if(sel.indexOf(layer) >= 0) sel = sel.filter(id => id !== layer);
       else sel.push(layer);
@@ -2217,7 +2233,9 @@
     },
     /* By-system row: ONE click from the Overview filters the register to
        that system's alarmed assets (spec: filter by system, ≤2 clicks). */
-    fltSysGo(el){ leavePanel('assets-register'); E.set({ pageId:'assets-register', module:'assets', sub:'reg',
+    fltSysGo(el){
+      if(configuredPageGate(E.nav, 'assets', 'assets-register', 'reg')) { E.go('assets-register', 'assets', 'reg'); return; }
+      leavePanel('assets-register'); E.set({ pageId:'assets-register', module:'assets', sub:'reg',
       regQ:'', regStF:null, regSysF: el.dataset.v, regSevF:null }); },
     regSysClear(){ E.set({ regSysF:null }); },
     /* D100: a quick filter link ("2 stale") sets one grid filter */
@@ -2252,7 +2270,9 @@
     /* Palette + ask. */
     palGo(el){ const h = E._palHits[Number(el.dataset.i)];
       if(!h) return;
-      if(h.kind === 'asset'){ leavePanel('assets-register'); E.set({ dlg:null, assetSel:h.label, pageId:'assets-register', module:'assets', sub:'reg' }); }
+      if(h.kind === 'asset'){
+        if(configuredPageGate(E.nav, 'assets', 'assets-register', 'reg')) { E.go('assets-register', 'assets', 'reg'); return; }
+        leavePanel('assets-register'); E.set({ dlg:null, assetSel:h.label, pageId:'assets-register', module:'assets', sub:'reg' }); }
       else if(h.kind === 'tool'){ E.state.dlg = null;
         if(!document.getElementById('vbar')) E.go('marsa-overview', 'overview', null);
         ACTS.vtool({ dataset:{ v:h.tool } }); }

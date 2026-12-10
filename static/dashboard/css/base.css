@@ -211,15 +211,16 @@
 .dashboard-native-container[data-ui="v2"] .ekMkBtn:hover{ background:var(--elevHover); color:var(--t1) }
 .dashboard-native-container[data-ui="v2"] :is(.ekMkChip,.ekMkBtn):focus-visible{ outline:2px solid var(--chrome-focus); outline-offset:1px }
 .dashboard-native-container[data-ui="v2"] .ekMkIc{ display:inline-flex }
-/* A06 (Ref 1.0 WP-CORE-06A, 06B): the equipment card frame (js/ui/card-ui.js). The name wraps and is never cut; the buttons stay on line 1. */
+/* Equipment card frame (js/ui/card-ui.js). The controls move below the name when the panel narrows. */
 .dashboard-native-container[data-ui="v2"] .ekCardHead{ display:block; padding:12px 14px 8px }
-.dashboard-native-container[data-ui="v2"] .ekCardL1{ display:flex; align-items:flex-start; gap:8px }
+.dashboard-native-container[data-ui="v2"] .ekCardL1{ display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 8px }
+.dashboard-native-container[data-ui="v2"] .ekCardIdentity{ display:flex; align-items:flex-start; gap:8px; flex:1 1 min(100%, 10rem); min-inline-size:0 }
 .dashboard-native-container[data-ui="v2"] .ekPriIc{ display:inline-grid; place-items:center; flex:none; width:18px; height:20px }
 .dashboard-native-container[data-ui="v2"] .ekPriIc[data-sev]::before{ width:16px; height:16px }
-.dashboard-native-container[data-ui="v2"] .ekCardName{ flex:1; min-width:0; margin:0; font:600 var(--txPanelSz)/1.3 var(--fH),sans-serif; color:var(--t1); white-space:normal; overflow-wrap:break-word }
+.dashboard-native-container[data-ui="v2"] .ekCardName{ flex:1; min-inline-size:0; margin:0; font:600 var(--txPanelSz)/1.3 var(--fH),sans-serif; color:var(--t1); white-space:normal; overflow-wrap:anywhere }
 /* in the card name a tag may break at its hyphens (owner, 27 Nov: the name is never cut, wrapping wins) */
-.dashboard-native-container[data-ui="v2"] .ekCardName .ekTag{ white-space:normal }
-.dashboard-native-container[data-ui="v2"] .ekCardBtns{ display:flex; align-items:center; gap:2px; flex:none }
+.dashboard-native-container[data-ui="v2"] .ekCardName :is(.ekTag,.tagnb){ white-space:normal }
+.dashboard-native-container[data-ui="v2"] .ekCardBtns{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:2px; max-inline-size:100%; margin-inline-start:auto }
 .dashboard-native-container[data-ui="v2"] .ekCardBtns button:disabled{ opacity:.45; cursor:not-allowed }
 .dashboard-native-container[data-ui="v2"] .ekCardSub{ margin:4px 0 0; color:var(--t2); font-size:var(--txSubSz); line-height:1.45 }
 .dashboard-native-container[data-ui="v2"] .ekSrc{ height:20px; padding:0 7px; vertical-align:1px }

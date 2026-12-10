@@ -8,7 +8,8 @@
  * whatever it is called. That reading only fills a gap. The Tree Viewer uses the same functions.
  */
 import { FIRE_NEXT, TOKEN } from './modelDiscipline.ts'
-import type { LayerSelection } from './dashboard/contracts.ts'
+import type { DashboardLayerId, LayerSelection } from './dashboard/contracts.ts'
+import { readModelSystemsViews, type ModelSystemsViews, type SystemsViewId } from './dashboard/systemsViews.ts'
 
 export type LayerGroupId = 'arch' | 'elec' | 'int' | 'mech' | 'str' | 'plumb' | 'firefight' | 'firesafe' | 'firealarm' | 'equip' | 'site' | 'land' | 'other' | 'spaces'
 
@@ -128,12 +129,14 @@ const profileListeners = new Set<() => void>()
 /** Disciplines a project may assign. Spaces stays a file-name rule: it is the heat map's own model. */
 const ASSIGNABLE = new Set<LayerGroupId>(GROUP_ORDER.filter(id => id !== 'spaces'))
 const mapped = new Map<string, LayerGroupId>()
-let mappedKey = ''
+let viewsByModel = new Map<string, SystemsViewId[]>()
+let disciplineSettingsKey = ''
 
 export const hasMappedDiscipline = (modelId: string): boolean => mapped.has(modelId)
+export const modelSystemsViews = (modelId: string): readonly SystemsViewId[] | undefined => viewsByModel.get(modelId)
 
-/** Replaces the project's discipline choices. The same map does not notify again. */
-export function setModelDisciplines(map: Record<string, string> | null | undefined): void {
+/** Replaces the project's discipline and Systems visibility settings. */
+export function setModelDisciplines(map: Record<string, string> | null | undefined, views?: ModelSystemsViews, legacyShared?: string[]): void {
   const next = new Map<string, LayerGroupId>()
   if (map && typeof map === 'object') {
     for (const [id, group] of Object.entries(map)) {
@@ -141,9 +144,12 @@ export function setModelDisciplines(map: Record<string, string> | null | undefin
       next.set(id, group as LayerGroupId)
     }
   }
-  const key = [...next.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, group]) => `${id}=${group}`).join('\n')
-  if (key === mappedKey) return
-  mappedKey = key
+  const viewEntries = Object.entries(readModelSystemsViews(views, legacyShared)).sort(([a], [b]) => a.localeCompare(b))
+  const entries = [...next.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const key = JSON.stringify([entries, viewEntries])
+  if (key === disciplineSettingsKey) return
+  disciplineSettingsKey = key
+  viewsByModel = new Map(viewEntries)
   mapped.clear()
   for (const [id, group] of next) mapped.set(id, group)
   profileListeners.forEach(cb => cb())
@@ -263,30 +269,44 @@ const CONTEXT: ReadonlySet<LayerGroupId> = new Set<LayerGroupId>(['equip', 'site
 export interface VisibilityOptions {
   /**
    * The heat map sets this. Site, Landscape and Other models stay in view around the chosen
-   * disciplines. A Systems page leaves it off, so only the named discipline shows.
+   * disciplines. A Systems page uses its own default models.
    */
   keepContext?: boolean
   /** The heat map is running, so the Spaces model is shown. Otherwise it is hidden, whatever the choice. */
   spacesVisible?: boolean
 }
 
+interface SystemsViewLayer {
+  mode: 'systems'
+  views: SystemsViewId[]
+  defaultLayer: DashboardLayerId | 'all'
+}
+
+export type LayerVisibilitySelection = string | string[] | LayerSelection | SystemsViewLayer
+
 /**
  * What a layer choice shows, per model.
  *  - No filter ('all', nothing, or ids that are not layers at all): every model shows.
- *  - Otherwise exactly the models of the chosen disciplines show. Choosing a discipline the project has no
- *    model for shows nothing; it never shows some other discipline instead.
+ *  - A Systems page uses the model's view assignments when set and the page's default layer otherwise.
+ *  - Explicit layer selections show the models of the chosen disciplines.
  */
-export function layerVisibility(models: LayerModel[], layer: string | string[] | LayerSelection, options: VisibilityOptions = {}): Map<string, boolean> {
+export function layerVisibility(models: LayerModel[], layer: LayerVisibilitySelection, options: VisibilityOptions = {}): Map<string, boolean> {
   const valid = new Set<string>(GROUP_ORDER.filter(id => id !== 'spaces'))
-  const custom = typeof layer === 'object' && !Array.isArray(layer) && layer.mode === 'custom'
-  const raw = custom ? layer.visibleGroupIds : Array.isArray(layer) ? layer : typeof layer === 'string' ? [layer] : []
+  const selection = typeof layer === 'object' && !Array.isArray(layer) ? layer : null
+  const custom = selection?.mode === 'custom' ? selection : null
+  const systems = selection?.mode === 'systems' ? selection : null
+  const raw = systems ? [systems.defaultLayer] : custom ? custom.visibleGroupIds
+    : Array.isArray(layer) ? layer : typeof layer === 'string' ? [layer] : []
   const selected = new Set(raw.filter(id => valid.has(id)))
   const out = new Map<string, boolean>()
   for (const g of groupModels(models)) {
     const shown = g.id === 'spaces'
       ? !!options.spacesVisible
       : selected.has(g.id) || (!custom && (selected.size === 0 || (!!options.keepContext && CONTEXT.has(g.id))))
-    for (const id of g.modelIds) out.set(id, shown)
+    for (const id of g.modelIds) {
+      const views = g.id === 'spaces' ? undefined : modelSystemsViews(id)
+      out.set(id, systems && views ? systems.views.some(view => views.includes(view)) : shown)
+    }
   }
   return out
 }

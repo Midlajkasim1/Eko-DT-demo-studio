@@ -1,22 +1,22 @@
 import { useEffect, useId, useState } from 'react'
 import {
-  applyDashboardPreset, deleteDashboardPreset, listDashboardPresets, saveDashboardPreset, updateDashboardPreset,
+  dashboardPresetHasChanges, deleteDashboardPreset, listDashboardPresets, saveDashboardPreset, updateDashboardPreset,
   type DashboardPreset,
 } from '@/lib/dashboard/presets'
-import { DASHBOARD_NAME_LENGTH, type DashboardSetup } from '@/lib/dashboard/setup'
+import { DASHBOARD_NAME_LENGTH } from '@/lib/dashboard/setup'
 import type { ProjectApiSettings } from '@/types'
 
 interface DashboardPresetLibraryProps {
   settings: ProjectApiSettings
   canSave: boolean
-  onApply: (setup: DashboardSetup) => void
+  savingSettings: boolean
+  onApply: (preset: DashboardPreset) => Promise<void>
 }
 
-export function DashboardPresetLibrary({ settings, canSave, onApply }: DashboardPresetLibraryProps) {
+export function DashboardPresetLibrary({ settings, canSave, savingSettings, onApply }: DashboardPresetLibraryProps) {
   const id = useId()
   const [presets, setPresets] = useState<DashboardPreset[]>([])
-  const [selected, setSelected] = useState('')
-  const [applied, setApplied] = useState('')
+  const [selected, setSelected] = useState<string>()
   const [name, setName] = useState('')
   const [action, setAction] = useState<'save' | 'update' | 'delete' | null>(null)
   const [busy, setBusy] = useState(true)
@@ -35,7 +35,8 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
     return () => { mounted = false }
   }, [])
 
-  const selectedPreset = presets.find(preset => preset.id === selected)
+  const selectedPreset = presets.find(preset => preset.id === (selected ?? settings.dashboard?.appliedPresetId))
+  const canUpdate = canSave && !!selectedPreset && dashboardPresetHasChanges(selectedPreset, settings)
 
   async function run(job: () => Promise<void>) {
     setBusy(true)
@@ -61,23 +62,23 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       const { preset, presets } = await saveDashboardPreset(name, settings)
       setPresets(presets)
       setSelected(preset.id)
-      setApplied(preset.id)
       setName('')
       setAction(null)
       setStatus(`Saved “${preset.name}”.`)
     })
   }
 
-  function apply() {
+  async function apply() {
     if (!selectedPreset) return
-    onApply(applyDashboardPreset(selectedPreset, settings))
-    setApplied(selectedPreset.id)
-    chooseAction(null)
-    setStatus(`Applied “${selectedPreset.name}”. Click Save Settings to keep it on this project.`)
+    await run(async () => {
+      await onApply(selectedPreset)
+      setAction(null)
+      setStatus(`Applied “${selectedPreset.name}” to this project.`)
+    })
   }
 
   async function updateSelected() {
-    if (!selectedPreset || selectedPreset.id !== applied) return
+    if (!selectedPreset || !canUpdate) return
     await run(async () => {
       setPresets(await updateDashboardPreset(selectedPreset.id, settings))
       setAction(null)
@@ -100,7 +101,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       <div className="ds-setup-preset-row">
         <div className="ds-setup-field">
           <label htmlFor={`${id}-preset`} id={`${id}-preset-label`}>Saved presets</label>
-          <select id={`${id}-preset`} value={selected} onChange={e => {
+          <select id={`${id}-preset`} value={selectedPreset?.id ?? ''} onChange={e => {
             setSelected(e.target.value)
             chooseAction(null)
           }} disabled={busy || !presets.length}>
@@ -108,9 +109,9 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
             {presets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
           </select>
         </div>
-        <button type="button" className="ds-btn ds-btn-secondary" onClick={apply} disabled={busy || !selectedPreset}>Apply preset</button>
+        <button type="button" className="ds-btn ds-btn-secondary" onClick={apply} disabled={busy || savingSettings || !selectedPreset}>Apply preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('update')}
-          disabled={busy || !canSave || !selectedPreset || applied !== selectedPreset.id}
+          disabled={busy || !canUpdate}
           aria-expanded={action === 'update'}>Update preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('delete')}
           disabled={busy || !selectedPreset} aria-expanded={action === 'delete'}>Delete preset</button>
@@ -132,7 +133,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       {action === 'update' && selectedPreset && (
         <div className="ds-setup-preset-row">
           <p>Save the current layout to “{selectedPreset.name}”?</p>
-          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy}>Update saved preset</button>
+          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy || !canUpdate}>Update saved preset</button>
           <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction(null)} disabled={busy}>Cancel preset action</button>
         </div>
       )}

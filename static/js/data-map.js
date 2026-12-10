@@ -3183,19 +3183,44 @@
       temp: bestPoint(eq, [
         function (f) { return f.indexOf('zonetemp') >= 0 || f.indexOf('spacetemp') >= 0 || f.indexOf('roomtemp') >= 0; }
       ].concat(back(function (f) { return f === 'ratemp' || f.indexOf('returnairtemp') >= 0; }), [
+        function (f) { return f === 'temp' || f === 'temperature' || f === 'airtemperature'; },
         function (f) { return f === 'satemp' || f.indexOf('supplyairtemp') >= 0; }
       ])),
       rh: bestPoint(eq, [
         function (f) { return f.indexOf('zonehumid') >= 0 || f.indexOf('spacehumid') >= 0 || f.indexOf('roomhumid') >= 0; }
-      ].concat(back(function (f) { return f === 'rahumidity' || f.indexOf('returnairhumid') >= 0; }))),
+      ].concat(back(function (f) { return f === 'rahumidity' || f.indexOf('returnairhumid') >= 0; }), [
+        function (f) { return f === 'rh' || f === 'humidity' || f === 'relativehumidity'; }
+      ])),
       co2: bestPoint(eq, back(function (f) { return f === 'raco2' || f.indexOf('returnairco2') >= 0; }).concat([
         function (f) { return f.indexOf('co2') >= 0; }
       ]))
     };
   }
 
+  function heatSensorAir(eq) {
+    var air = equipAir(eq);
+    var kind = sensorKind(eq && eq.name);
+    if (kind === 'is') {
+      var temp = pointRef(eq, function (n) { return /zone[\s_-]*temp/i.test(n) && !/sp|setpoint/i.test(n); });
+      var rh = pointRef(eq, function (n) { return /zone[\s_-]*humid/i.test(n); });
+      if (temp.found) air.temp = temp;
+      if (rh.found) air.rh = rh;
+    } else if (kind === 'iaq') {
+      var co2 = pointRef(eq, function (n) { return /co2/i.test(n); });
+      if (co2.found) air.co2 = co2;
+    }
+    return air;
+  }
+
+  var ROOM_HEAT_READINGS = {
+    temp: { point: 'tempId', live: 'liveTemp', value: 'tempC', air: 'temp' },
+    hum: { point: 'rhId', live: 'liveRh', value: 'rh', air: 'rh' },
+    comfort: { point: 'co2Id', live: 'liveCo2', value: 'co2', air: 'co2' },
+    energy: { point: 'kwhId', live: 'liveKwh', value: 'kwh' }
+  };
+
   var heatEquip = null;
-  var heatRange = window.EKO?.medicalLiveUi ? 'live' : 'today';
+  var heatRange = window.EKO?.state?.hmRange === 'live' || window.EKO?.medicalLiveUi ? 'live' : 'today';
   /* A13: Custom range dates (inside the 31 days of history ensureHistory fetches); Last 6 hours is 'h6' */
   var heatCustom = null;
   var RANGES = ['live', 'h6', 'today', 'week', 'month', 'custom'];
@@ -3407,7 +3432,7 @@
 
   function sliceValue(id, live, spec) {
     var locked = !!(spec && spec.window);
-    if (window.EKO?.medicalLiveUi && heatRange === 'live' && !locked) return live;
+    if (heatRange === 'live' && !locked) return live;
     var summing = !!(spec && spec.reduce === 'sum');
     if (locked || summing) {
       var range = specRange(spec);
@@ -3469,6 +3494,7 @@
     var co2Spec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('comfort');
     var kwhSpec = window.EKO_HEAT_SPEC && EKO_HEAT_SPEC.measure('energy');
     var byGuid = {};
+    var byMeasure = {};
     zones.forEach(function (z) {
       z.tempC = sliceValue(z.tempId, z.liveTemp, tempSpec);
       z.rh = sliceValue(z.rhId, z.liveRh, humSpec);
@@ -3478,6 +3504,10 @@
       byName[z.nameEn] = z;
       (z.bimIds || []).forEach(function (id) { if (id) byGuid[id] = z; });
       if (z.bimId) byGuid[z.bimId] = z;
+      Object.keys(z.measurePins || {}).forEach(function (measure) {
+        var rooms = byMeasure[measure] || (byMeasure[measure] = new Map());
+        z.measurePins[measure].forEach(function (id) { rooms.set(id, z); });
+      });
     });
     (site.heat.rooms || []).forEach(function (r) {
       var z = byGuid[r.guid] || byName[r.zone];
@@ -3491,6 +3521,11 @@
         r.co2 = z ? z.co2 : null;
       }
       r.kwh = z ? z.kwh : null;
+      Object.keys(ROOM_HEAT_READINGS).forEach(function (measure) {
+        if (!r.heatSources?.[measure]) return;
+        var value = ROOM_HEAT_READINGS[measure].value;
+        r[value] = byMeasure[measure]?.get(r.guid)?.[value] ?? null;
+      });
     });
   }
 
@@ -3519,14 +3554,13 @@
     var s = String(floor || '').toUpperCase();
     if (/ROOF|\bRF\b/.test(s)) return 'RF';
     if (/BASEMENT|\bBF\b/.test(s)) return 'BF';
-    if (/GROUND|\bGF\b|LEVEL\s*0+/.test(s)) return 'GF';
-    var m = s.match(/(?:LEVEL|FLOOR|FLR|L)\s*0*(\d+)/) || s.match(/\b(\d+)\s*F\b/);
-    if (!m) return 'GF';
-    var n = parseInt(m[1], 10);
-    if (n <= 0) return 'GF';
-    if (n === 1) return '1F';
-    if (n === 2) return '2F';
-    return n + 'F';
+    if (/GROUND|\bGF\b/.test(s)) return 'GF';
+    var m = s.match(/(?:LEVEL|FLOOR|FLR|L)[\s_-]*0*(\d+)/) || s.match(/\b(\d+)\s*F\b/);
+    var words = s.split(/[^A-Z]+/);
+    var named = ['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH']
+      .findIndex(function (word) { return words.includes(word); }) + 1;
+    var n = m ? parseInt(m[1], 10) : named;
+    return n > 0 ? n + 'F' : 'GF';
   }
 
   function finiteNum(n) {
@@ -3646,22 +3680,24 @@
     return null;
   }
 
-  /* Live + Demo: a linked room's air readings come from the FIN unit it is linked to, then from the air handling unit
-     that lists it under "Rooms served". A reading neither has a point for is demo; a point with no value stays empty. */
+  /* A shared room source can supply every air reading it reports. Live + Demo also uses the
+     air handling unit listing the room under "Rooms served" to fill in missing points. */
   function addUnitZones(zones, list, links, usedGuid) {
     var byName = {};
     list.forEach(function (eq) { if (eq && eq.name) byName[foldId(eq.name)] = eq; });
     var host = window.EKO_HOST_ENGINE;
     var serving = {};
-    ((host && host.servedLinks && host.servedLinks()) || []).forEach(function (l) {
-      var eq = byName[foldId(l.equip)];
-      if (eq) (l.rooms || []).forEach(function (guid) { serving[guid] = serving[guid] || eq; });
-    });
+    if (liveOverDemo) {
+      ((host && host.servedLinks && host.servedLinks()) || []).forEach(function (l) {
+        var eq = byName[foldId(l.equip)];
+        if (eq) (l.rooms || []).forEach(function (guid) { serving[guid] = serving[guid] || eq; });
+      });
+    }
     var groups = {};
     links.forEach(function (l) {
-      if (!l || !l.guid || usedGuid[l.guid] || sensorKey(l.name) || kpiReading(l.name)) return;
+      if (!l || !l.guid || usedGuid[l.guid] || sensorKey(l.name)) return;
       var own = byName[foldId(l.name)] || null, air = serving[l.guid] || null;
-      if (!own && !air) return;
+      if ((!own && !air) || kpiReading(l.name)) return;
       usedGuid[l.guid] = true;
       var first = own || air, second = own && air && air !== own ? air : null;
       var name = second ? first.name + ' · ' + second.name : first.name;
@@ -3694,6 +3730,70 @@
     return z;
   }
 
+  /* Redirect the selected reading's model pins to its own source. The ordinary pins still
+     describe the shared source and keep the same rooms available to the occupancy layer. */
+  function applyRoomHeatSources(zones, links, list, byKey) {
+    var rooms = links.filter(function (link) { return link.heatSources && link.guid; });
+    if (!rooms.length) return;
+    var equipment = new Map(list.filter(function (eq) { return eq && eq.name; })
+      .map(function (eq) { return [foldId(eq.name), eq]; }));
+    var sensors = new Map(list.filter(function (eq) { return eq && sensorKey(eq.name); })
+      .map(function (eq) { return [sensorKey(eq.name), eq]; }));
+    var namedZones = new Map(zones.map(function (z) { return [foldId(z.nameEn), z]; }));
+    var sourceZones = new Map();
+    var roomGuids = new Set(zones.flatMap(function (z) { return z.bimIds || []; }));
+    Object.keys(ROOM_HEAT_READINGS).forEach(function (measure) {
+      var binding = ROOM_HEAT_READINGS[measure];
+      var assigned = new Set();
+      var toZone = new Map();
+      var resolved = new Map();
+      rooms.forEach(function (room) {
+        var source = String(room.heatSources[measure] || '').trim();
+        if (!source) return;
+        var name = foldId(source);
+        var zone = resolved.get(name);
+        if (!zone) {
+          var sensor = sensorKey(source);
+          var eq = equipment.get(name) || sensors.get(sensor);
+          var ref = measure === 'energy' ? kpiReading(source) : heatSensorAir(eq)[binding.air];
+          var base = measure === 'energy' ? null : namedZones.get(name) || byKey[sensor];
+          var key = measure === 'energy' ? 'energy:' + name : name;
+          zone = base && !String(base[binding.point] || '').startsWith('sample:') ? base : sourceZones.get(key);
+          if (!zone) {
+            var label = eq?.name || source;
+            zone = { nameEn: label, nameAr: label, kind: 'is', sourceOnly: true, floor: '',
+              hours: [], bimId: '', bimIds: [], spaceName: '' };
+            sourceZones.set(key, zone);
+            zones.push(zone);
+          }
+          zone[binding.point] = ref?.id || '';
+          zone[binding.live] = ref?.value ?? null;
+          if (!zone.floor) zone.floor = floorToken(eq?.floor || room.level);
+          resolved.set(name, zone);
+        }
+        var ids = toZone.get(zone) || [];
+        ids.push(room.guid);
+        toZone.set(zone, ids);
+        assigned.add(room.guid);
+      });
+      if (!assigned.size) return;
+      zones.forEach(function (z) {
+        var ids = z.bimIds || [];
+        var keep = ids.filter(function (id) { return !assigned.has(id); });
+        var picked = toZone.get(z);
+        if (picked || keep.length !== ids.length) {
+          (z.measurePins ||= {})[measure] = picked ? keep.concat(picked) : keep;
+        }
+      });
+    });
+    rooms.forEach(function (room) {
+      if (roomGuids.has(room.guid)) return;
+      var name = room.element || room.name;
+      zones.push({ nameEn: name, nameAr: name, floor: floorToken(room.level), occupancyOnly: true,
+        hours: [], bimId: room.guid, bimIds: [room.guid], spaceName: name });
+    });
+  }
+
   function applyHeat(list) {
     if (Array.isArray(list)) heatEquip = list;
     var site = window.EKO_DATA && window.EKO_DATA.marsa;
@@ -3716,22 +3816,17 @@
         zones.push(z);
         byKey[key] = z;
       }
-      if (z.kind === 'is') {
-        var temp = pointRef(eq, function (n) { return /zone[\s_-]*temp/i.test(n) && !/sp|setpoint/i.test(n); });
-        var rh = pointRef(eq, function (n) { return /zone[\s_-]*humid/i.test(n); });
-        z.tempId = temp.id; z.liveTemp = temp.value;
-        z.rhId = rh.id; z.liveRh = rh.value;
-      } else {
-        var co2 = pointRef(eq, function (n) { return /co2/i.test(n); });
-        z.co2Id = co2.id; z.liveCo2 = co2.value;
-      }
+      var air = heatSensorAir(eq);
+      z.tempId = air.temp.id; z.liveTemp = air.temp.value;
+      z.rhId = air.rh.id; z.liveRh = air.rh.value;
+      z.co2Id = air.co2.id; z.liveCo2 = air.co2.value;
       if (eq.floor) z.floor = floorToken(eq.floor);
     });
     var usedGuid = {};
     zones.forEach(function (z) {
       (z.bimIds || []).forEach(function (id) { if (id) usedGuid[id] = true; });
     });
-    if (liveOverDemo) addUnitZones(zones, list, linkedSpaces, usedGuid);
+    addUnitZones(zones, list, linkedSpaces, usedGuid);
     /* Unnamed rooms share S-01..S-07. A room already named IS-01 or IAQ-02 stays on that sensor. */
     linkedSpaces.forEach(function (l) {
       if (!l || !l.guid || usedGuid[l.guid]) return;
@@ -3779,6 +3874,7 @@
     });
     /* Demo and legacy sample readings only fill linked rooms with missing readings. */
     fillSampleReadings(zones, linkedSpaces);
+    applyRoomHeatSources(zones, linkedSpaces, list, byKey);
     zones.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn, undefined, { numeric: true }); });
     zones.forEach(function (z) { ensureHistory(z.kwhId); });
     zones.forEach(function (z, i) {
@@ -3787,6 +3883,7 @@
     var order = ['BF', 'GF', '1F', '2F', 'RF'];
     var seen = {};
     zones.forEach(function (z) { seen[z.floor] = true; });
+    linkedSpaces.forEach(function (room) { if (room.level) seen[floorToken(room.level)] = true; });
     var floors = ['All'].concat(order.filter(function (f) { return seen[f]; }));
     Object.keys(seen).forEach(function (f) { if (f && order.indexOf(f) < 0) floors.push(f); });
     site.heat.zones = zones;
@@ -3809,13 +3906,16 @@
       var named = liveOverDemo || sensorKey(l.name) ? null : equipByFold[foldId(l.name)];
       var air = named ? equipAir(named) : null;
       var own = !!(air && (air.temp.id || finiteNum(air.temp.value) || air.rh.id || finiteNum(air.rh.value) || air.co2.id || finiteNum(air.co2.value)));
+      var level = l.level || (named && named.floor) || '';
       var room = {
         guid: l.guid,
         name: l.element || l.name || l.guid,
         sensor: l.name || '',
-        level: l.level || (named && named.floor) || '',
+        level: level,
+        floor: level ? floorToken(level) : '',
         zone: z ? z.nameEn : '',
-        own: own
+        own: own,
+        heatSources: l.heatSources
       };
       if (own) {
         room.tempId = air.temp.id; room.liveTemp = air.temp.value;
@@ -3870,11 +3970,14 @@
       else playDates().forEach(function (k) { var p = k.split('-'); steps.push({ label: Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1].slice(0, 3), at: function (days) { var d = days[k]; return d ? (sum && isFinite(d.sum) ? d.sum : d.v) : null; } }); });
       var band = spec && spec.method === 'scale' && mode !== 'occ' ? [spec.low, spec.high] : null;
       var per = steps.map(function () { return []; });
+      var counted = new Set();
       zones.forEach(function (z) {
         // Occupancy has no measured history here. Energy requires the zone's own meter.
         var id = mode === 'occ' ? null : mode === 'energy' ? z.kwhId : shownId(z);
         var days = id && heatHist[id] && heatHist[id].days;
         if (!days) return;
+        if (mode === 'energy' && counted.has(id)) return;
+        if (mode === 'energy') counted.add(id);
         steps.forEach(function (st, i) { var v = st.at(days); if (v != null && isFinite(v)) per[i].push({ z: z.nameEn, v: v }); });
       });
       var pts = steps.map(function (st, i) {

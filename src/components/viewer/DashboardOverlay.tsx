@@ -10,14 +10,15 @@ import { useModelStore } from '@/store/useModelStore'
 import { defaultClip, defaultType, elementLabel, finRecordRef, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
 import { listModelElements } from '@/lib/modelElements'
 import { readEquipmentMetadata, type EquipmentMetadata } from '@/lib/equipmentMetadata'
-import type { AssetLink } from '@/types'
+import type { AssetLink, DashboardCanvasLayout, DashboardCanvasPage, DashboardCanvasRole } from '@/types'
+import { readDashboardLayouts, saveDashboardLayout } from '@/lib/projectDb'
 import { frameModelFromAbove, resetCameraToHome, tiltIfVertical } from '@/lib/cameraUtils'
 import { frameSphereInView } from '@/lib/viewFraming'
 import { startPeekFramer } from '@/lib/peekFrame'
 import { createMiniMap } from '@/lib/miniMap'
 import {
   classifyLoaded, classifyModel, describeModels, describeUnclassified, groupModels, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
-  onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile,
+  modelSystemsViews, onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile, type LayerVisibilitySelection,
 } from '@/lib/layerGroups'
 import { runIfcDiagnostics } from '@/lib/ifcDiagnostics' // TEMPORARY, with EKO_IFC_DIAGNOSTICS below
 import { HVAC_GENERIC, HVAC_SPECIFIC, floorFilterSkips, isCeilingType, levelHides, reportLevel, type LevelIndex, type MechanicalInfo } from '@/lib/floorPolicy'
@@ -30,9 +31,8 @@ import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
-import type { ProjectApiSettings } from '@/types'
+import type { ProjectApiSettings, ProjectCamera } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
-import type { LayerSelection } from '@/lib/dashboard/contracts'
 import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
 import { pluginModule } from '../../modules/registry'
 
@@ -43,6 +43,7 @@ import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
 interface DashboardOverlayProps {
   visible: boolean
+  adminMode: boolean
   engineRef?: React.MutableRefObject<FragmentsEngine | null>
   /** Flips true once the fragments engine exists. A ref write does not re-render. */
   engineReady?: boolean
@@ -72,11 +73,12 @@ function loadScripts(scripts: HTMLScriptElement[], signal: { mounted: boolean })
   })), Promise.resolve())
 }
 
-export function DashboardOverlay({ visible, engineRef, engineReady = false }: DashboardOverlayProps) {
+export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = false }: DashboardOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const labelHostRef = useRef<HTMLDivElement>(null)
   const savedSettings = useRef<object | undefined>(undefined)
   const currentProject = useProjectStore(s => s.currentProject)
+  const layoutFolder = useProjectStore(s => s.folderHandle)
   const dashboardSetup = currentProject?.apiSettings?.dashboard
   const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode !== 'demo'
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
@@ -650,7 +652,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       renderer.shadowMap.autoUpdate = false
       const heatGroups: THREE.Object3D[] = []
       heatRoots.forEach(root => { if (root.children.length) heatGroups.push(root) })
-      // Occupancy colours no room, so its people and their glow are drawn in the heat pass, behind the building
+      // The occupancy people and their glow draw in the same pass as the room colours.
       if (crowdMesh) heatGroups.push(crowdMesh)
       if (crowdGlowMesh) heatGroups.push(crowdGlowMesh)
       const seeThrough: THREE.Object3D[] = []
@@ -669,8 +671,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
           const savedSee = seeThrough.map(g => g.visible)
           seeThrough.forEach(g => { g.visible = false })
           try {
-            /* See through keeps the picture as it was drawn and lays the room colour on it. */
-            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true && heatModeNow !== 'occ') {
+            /* See through draws the heat overlay over the finished model. */
+            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true) {
               renderer.clearDepth()
               renderer.render(overlay, camera)
             } else {
@@ -2812,10 +2814,10 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       wakeView()
     }
 
-    /* Whole models, by discipline (lib/layerGroups): a Dashboard Settings choice, else the file name.
-       Every model of a chosen discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
+    /* Whole models follow the discipline selection and the project's Systems visibility settings.
+       Item visibility is handled by the floor filter and model tree. */
     let lastLayerKey = ''
-    const isolateLayer = (layerId: string | string[] | LayerSelection, force?: boolean) => {
+    const isolateLayer = (layerId: LayerVisibilitySelection, force?: boolean) => {
       const models = useModelStore.getState().models
       /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
@@ -2889,13 +2891,19 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       pruneContentProfiles(ids)
       ensureProfiles()
       applySpacesGate()
-      const sig = layerIds(models).join('|') + '#' + models.map(m => `${m.modelId}:${classifyLoaded(m).group}:${hasContentProfile(m.modelId) ? 1 : 0}`).sort().join(',')
+      const sig = JSON.stringify([
+        layerIds(models),
+        models.map(m => [m.modelId, classifyLoaded(m).group, hasContentProfile(m.modelId), modelSystemsViews(m.modelId)] as const)
+          .sort(([a], [b]) => a.localeCompare(b)),
+      ])
       if (sig === layerSig) return
       layerSig = sig
       const eko = (window as any).EKO
       const dock = eko?.state?.dock
       // A pick from the menu belongs to the old project; a page's own layers (heat map, Systems) still apply
-      if (isProjectSwitch(knownIds, ids) && dock && dock.layer && dock.layer !== 'all' && !dock.layerContext) dock.layer = 'all'
+      if (isProjectSwitch(knownIds, ids) && dock?.layer && dock.layer !== 'all' && !dock.layerContext) {
+        dock.layer = eko.defaultPageLayer?.() ?? 'all'
+      }
       knownIds = ids
       // A model is reported once its content has been read (or when there is no content to read)
       const lines = describeUnclassified(models.filter(m => m.type === 'glb' || hasContentProfile(m.modelId))).sort()
@@ -2909,7 +2917,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       try { eko?.set?.({}) } catch { /* the dashboard redraws on its next render */ }
     }
     const applyDisciplineMap = () => {
-      setModelDisciplines(useProjectStore.getState().currentProject?.apiSettings?.modelDisciplines)
+      const settings = useProjectStore.getState().currentProject?.apiSettings
+      setModelDisciplines(settings?.modelDisciplines, settings?.modelSystemsViews, settings?.modelsInBothSystemsViews)
     }
     applyDisciplineMap()
     const unsubStore = useModelStore.subscribe(syncLayers)
@@ -3020,8 +3029,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     let planOn = false
     let planHeld = false
     let planFramed = false
-    let planSaved: { position: number[]; target: number[] } | null = null
-    const readPose = () => {
+    let planSaved: ProjectCamera | null = null
+    const readPose = (receiveEndValue = false): ProjectCamera | null => {
       const cam = engine.world?.camera?.controls as {
         getPosition?: (out: THREE.Vector3, end?: boolean) => void
         getTarget?: (out: THREE.Vector3, end?: boolean) => void
@@ -3030,8 +3039,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const position = new THREE.Vector3()
       const target = new THREE.Vector3()
       // camera-controls defaults to the transition end. false is the camera on screen.
-      cam.getPosition(position, false)
-      cam.getTarget(target, false)
+      cam.getPosition(position, receiveEndValue)
+      cam.getTarget(target, receiveEndValue)
       return {
         position: [position.x, position.y, position.z],
         target: [target.x, target.y, target.z],
@@ -3203,18 +3212,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         const floor = known || floorKey(text)
         return floor ? { id: floor.id, name: floor.name, rank: floor.rank } : null
       },
-      captureCamera: () => {
-        const cam = engine.world?.camera?.controls as { getPosition?: (out: THREE.Vector3) => void; getTarget?: (out: THREE.Vector3) => void } | undefined
-        if (!cam?.getPosition || !cam?.getTarget) return null
-        const position = new THREE.Vector3()
-        const target = new THREE.Vector3()
-        cam.getPosition(position)
-        cam.getTarget(target)
-        return {
-          position: [position.x, position.y, position.z] as [number, number, number],
-          target: [target.x, target.y, target.z] as [number, number, number],
-        }
-      },
+      captureCamera: (receiveEndValue = true) => readPose(receiveEndValue),
       lookAtView,
       isolateLevel,
       focusAsset,
@@ -3503,7 +3501,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
 
     fetch('templates/index.html?v=' + Date.now())
       .then(res => res.text())
-      .then(html => {
+      .then(async html => {
+        const savedLayouts = layoutFolder && currentProject
+          ? await readDashboardLayouts(layoutFolder, currentProject.projectId).catch(err => {
+            console.warn('Could not read dashboard layouts:', err)
+            return undefined
+          })
+          : undefined
         if (!signal.mounted || !containerRef.current) return
         const parser = new DOMParser()
         const doc = parser.parseFromString(html, 'text/html')
@@ -3570,9 +3574,18 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         // The backend serves this project before the dashboard's first poll is trusted
         void useFinStore.getState().syncProjectSettings()
 
+        const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
+        injected.dashboardLayouts = savedLayouts ?? currentProject?.dashboardLayouts
+        if (adminMode && layoutFolder && currentProject) {
+          injected.saveDashboardLayout = (page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout) => {
+            if (!signal.mounted) throw new Error('The project dashboard has closed.')
+            return saveDashboardLayout(layoutFolder, currentProject, page, role, layout).then(layouts => {
+              injected.dashboardLayouts = layouts
+            })
+          }
+        }
         // A script marked data-sample-data belongs to one sample data set. The medical set also
         // loads for the extended module set, so ESG and Security & life safety can show their mocks.
-        const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         const sampleData = injected.sampleData || null
         const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
         const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
@@ -3611,7 +3624,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
     }
-  }, [visible, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
+  }, [visible, adminMode, layoutFolder, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
 
   /* Saving settings must not rebuild the dashboard. A rebuild left the ceiling
      cut on and the model disappeared. The open dashboard reads this live. */
@@ -3663,8 +3676,8 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
     }
     try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     /* Save Settings while Overview is open must not keep the heatmap camera. */
-    if (!dashboardSetup && prev !== undefined && prev !== next && page && page !== 'heatmap') {
-      try { (window as any).EKO?.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }
+    if (!dashboardSetup && prev !== undefined && prev !== next && eko?.state?.module === 'overview' && page !== 'heatmap') {
+      try { eko.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }
     }
   }, [visible, currentProject, currentProject?.apiSettings])
 
