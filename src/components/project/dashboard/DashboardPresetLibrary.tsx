@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import {
-  applyDashboardPreset, deleteDashboardPreset, listDashboardPresets, saveDashboardPreset, updateDashboardPreset,
+  applyDashboardPreset, dashboardPresetHasChanges, deleteDashboardPreset, listDashboardPresets, saveDashboardPreset, updateDashboardPreset,
   type DashboardPreset,
 } from '@/lib/dashboard/presets'
 import { DASHBOARD_NAME_LENGTH, type DashboardSetup } from '@/lib/dashboard/setup'
@@ -35,6 +35,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
   }, [])
 
   const selectedPreset = presets.find(preset => preset.id === selected)
+  const canUpdate = canSave && !!selectedPreset && dashboardPresetHasChanges(selectedPreset, settings)
 
   async function run(job: () => Promise<void>) {
     setBusy(true)
@@ -74,7 +75,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
   }
 
   async function updateSelected() {
-    if (!selectedPreset || !canSave) return
+    if (!selectedPreset || !canUpdate) return
     await run(async () => {
       setPresets(await updateDashboardPreset(selectedPreset.id, settings))
       setAction(null)
@@ -107,7 +108,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
         </div>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={apply} disabled={busy || !selectedPreset}>Apply preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('update')}
-          disabled={busy || !canSave || !selectedPreset}
+          disabled={busy || !canUpdate}
           aria-expanded={action === 'update'}>Update preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('delete')}
           disabled={busy || !selectedPreset} aria-expanded={action === 'delete'}>Delete preset</button>
@@ -129,7 +130,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       {action === 'update' && selectedPreset && (
         <div className="ds-setup-preset-row">
           <p>Save the current layout to “{selectedPreset.name}”?</p>
-          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy || !canSave}>Update saved preset</button>
+          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy || !canUpdate}>Update saved preset</button>
           <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction(null)} disabled={busy}>Cancel preset action</button>
         </div>
       )}
