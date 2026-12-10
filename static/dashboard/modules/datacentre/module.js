@@ -2471,7 +2471,7 @@
   const rtl = (E, s) => E.lang === 'ar' ? '‫' + s + '‬' : s;
   /* the alarm marker on a node's corner, in the alarm's priority colour */
   /* a press on the marker opens that alarm's record in the side panel, as in the demo; a press on the box opens the node card */
-  const markAt = (E, alarm, x, y) => alarm ? `<g class="dcMk" transform="translate(${x},${y})" data-act="openAsset" data-asset="${esc(alarm.asset)}" data-tab="alarms" role="button" tabindex="0" aria-label="${esc(t(E, 'dc.pc.openMk', { id: alarm.asset, what: (E.lang === 'ar' ? alarm.shortAr || alarm.plainAr : alarm.shortEn || alarm.plainEn) || '' }))}"><title>${esc(alarm.asset)}</title><circle r="11" class="dcMkHit"/><circle r="9" class="dcNodeMark" data-sev="${esc(alarm.sev)}"/><text y="4" text-anchor="middle" class="dcNodeMarkT">!</text></g>` : '';
+  const markAt = (E, alarm, x, y) => alarm ? `<g class="dcMk" transform="translate(${x},${y})" data-act="openAsset" data-asset="${esc(alarm.asset)}" data-tab="alarms" role="button" tabindex="0" aria-label="${esc(t(E, 'dc.pc.openMk', { id: alarm.asset, what: (E.lang === 'ar' ? alarm.shortAr || alarm.plainAr : alarm.shortEn || alarm.plainEn) || '' }))}"><title>${esc(alarm.asset)}</title><circle r="11" class="dcMkHit"/><circle r="11" class="dcMkPulse" data-sev="${esc(alarm.sev)}"/><circle r="9" class="dcNodeMark" data-sev="${esc(alarm.sev)}"/><text y="4" text-anchor="middle" class="dcNodeMarkT">!</text></g>` : '';
   /* the planned-work marker: a neutral wrench, never an alarm colour; it opens the work order's record */
   const WRENCH = 'M10.5 2.2a3.4 3.4 0 0 0-3.9 4.4L2.4 10.8a1.3 1.3 0 0 0 1.8 1.8l4.2-4.2a3.4 3.4 0 0 0 4.4-3.9l-2 2-1.8-.5-.5-1.8z';
   const workAt = (E, work, x, y) => work ? `<g class="dcMk dcMkWo" transform="translate(${x},${y})" data-act="openAsset" data-asset="${esc(work.asset)}" data-tab="alarms" role="button" tabindex="0" aria-label="${esc(t(E, 'dc.pc.wrench', { id: work.asset, wo: work.wo }))}"><title>${esc(work.asset)} ${esc(work.wo)}</title><circle r="11" class="dcMkHit"/><circle r="9" class="dcMkWoC"/><path class="dcMkWoP" transform="translate(-5.6 -5.6) scale(.7)" d="${WRENCH}"/></g>` : '';
@@ -2921,8 +2921,8 @@
     if(rp){
       /* the replay: the one line above its bar, the ladder under them with the step it is on marked; the row, tools and note step aside */
       const draw = RPX.view(E) === 'single' ? singleLine(E, null) : powerDrawing(E, null);
-      return `<div class="alcard dcCard dcEv dcRpCard" data-rp="1"><div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}<span class="dcGrow"></span>${RPX.views(E)}</div>
-        <div class="dcDraw">${draw}</div>${RPX.legend(E)}${RPX.bar(E)}
+      return `<div class="alcard dcCard dcEv dcRpCard" data-rp="1"><div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}<span class="dcGrow"></span>${RPX.views(E)}${zoomBar(E)}</div>
+        <div class="dcDraw" data-fit="${(E.state.dcZoom || 1) === 1 ? 1 : 0}">${draw}</div>${RPX.legend(E)}${RPX.bar(E)}
         <div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></div>`;
     }
     return `<div class="alcard dcCard dcEv">${head}${evRow}
@@ -3615,13 +3615,13 @@
   if(window.document && window.document.addEventListener){
     window.document.addEventListener('wheel', ev => { const E = window.EKO, n = ev.target;
       if(!E || !E.state || !n || !n.closest || ev.defaultPrevented || ev.ctrlKey) return;
-      const dr = n.closest('.dcPcCard .dcDraw'); if(!dr || !dr.querySelector('.dcChain')) return;
+      const dr = n.closest('.dcPcCard .dcDraw, .dcRpCard .dcDraw'); if(!dr || !dr.querySelector('.dcChain')) return;
       const z = E.state.dcZoom || 1, nz = Math.min(3, Math.max(0.5, z * Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015))));
       if(Math.abs(nz - z) < 0.001) return;
       ev.preventDefault();
       const r = dr.getBoundingClientRect(), cx = ev.clientX - r.left, fx = (dr.scrollLeft + cx) / Math.max(1, dr.scrollWidth);
       E.set({ dcZoom: nz });
-      const keep = () => { const d = document.querySelector('.dcPcCard .dcDraw'); if(d) d.scrollLeft = fx * d.scrollWidth - cx; };
+      const keep = () => { const d = document.querySelector('.dcPcCard .dcDraw, .dcRpCard .dcDraw'); if(d) d.scrollLeft = fx * d.scrollWidth - cx; };
       keep(); if(window.requestAnimationFrame) window.requestAnimationFrame(keep);
     }, { passive: false, signal: window.EKO_DASHBOARD_LIFETIME || undefined });
   }

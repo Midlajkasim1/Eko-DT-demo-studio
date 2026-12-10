@@ -1974,3 +1974,12 @@
 .dashboard-native-container .dcSerAs{ font-size:12px; color:var(--t3) }
 .dashboard-native-container .dcSerD{ font-size:12.5px; color:var(--t2) }
 @media (pointer:coarse){ .dashboard-native-container .dcSerSw .dcSerSeg{ min-block-size:44px } }
+/* the Power events replay: the drawing fits its box (never taller than the screen allows), the zoom bar sits in the card header, and an alarm mark pulses as in the demo */
+.dashboard-native-container .dcRpCard .dcDraw[data-fit="1"] .dcChain{ min-inline-size:0 !important; max-block-size:min(46vh, 430px) }
+.dashboard-native-container .dcRpCard .dcH .dcZoom{ margin-inline-start:10px }
+.dashboard-native-container .dcMkPulse{ fill:#eab308; opacity:.35; transform-box:fill-box; transform-origin:center; pointer-events:none; animation:dcMkPulse 1.8s ease-out infinite }
+.dashboard-native-container .dcMkPulse[data-sev="critical"]{ fill:#ef4444 }
+.dashboard-native-container .dcMkPulse[data-sev="high"]{ fill:#f97316 }
+@keyframes dcMkPulse{ 0%{ transform:scale(.75); opacity:.55 } 100%{ transform:scale(1.6); opacity:0 } }
+@media (prefers-reduced-motion: reduce){ .dashboard-native-container .dcMkPulse{ animation:none; opacity:.3 } }
+

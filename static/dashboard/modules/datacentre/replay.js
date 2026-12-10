@@ -171,7 +171,7 @@
     clear();
     RP = { n: 0, paused: false, min: false, view: view || 'chain', iv: null };
     run(E);
-    E.set({ dcRp: 1, dcWi: null, dcNd: null, dcHc: null, dcTrace: null, dcPcTab: view === 'sl' ? 'single' : 'events' });
+    E.set({ dcRp: 1, dcZoom: 1, dcWi: null, dcNd: null, dcHc: null, dcTrace: null, dcPcTab: view === 'sl' ? 'single' : 'events' });
   }
   function stop(E, quiet){
     clear(); RP = null;
