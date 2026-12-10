@@ -1697,6 +1697,9 @@
 .dashboard-native-container .dcWiL{ display:flex; align-items:flex-start; gap:8px }
 .dashboard-native-container .dcWiDot{ flex:none; inline-size:8px; block-size:8px; margin-block-start:6px; border-radius:50%; background:var(--t3, #8a8f98) }
 .dashboard-native-container .dcWiGo{ margin-block-start:8px }
+/* a tile header: the title, the info icon right after it, the link at the far end, all on one centre line */
+.dashboard-native-container .dcTile .dcH .ipop{ margin:0 }
+.dashboard-native-container .dcTile .dcH .dcTileGo{ margin-block:0; margin-inline-start:auto; line-height:1 }
 .dashboard-native-container .dcWiIn{ margin:4px 0 0 }
 .dashboard-native-container .dcNode[data-wi="out"] rect{ stroke-dasharray:6 4 }
 .dashboard-native-container .dcNode[data-wi="out"], .dashboard-native-container .dcNode[data-wi="lost"]{ opacity:.5 }
