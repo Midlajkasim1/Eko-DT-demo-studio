@@ -2064,6 +2064,214 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   margin-bottom: 16px;
 }
 
+.heat-settings {
+  display: grid;
+  gap: 14px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.heat-settings-nav {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.heat-settings-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.heat-settings-group,
+.heat-settings-reading {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.heat-settings-group,
+.heat-settings-reading-body,
+.heat-settings-storey-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.heat-settings-group h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.heat-settings-readings {
+  display: grid;
+  gap: 8px;
+}
+
+.heat-settings-reading-head,
+.heat-settings-columns,
+.heat-settings-scale,
+.heat-settings-floor-counts,
+.heat-settings-storey-row {
+  display: grid;
+  gap: 10px;
+  align-items: start;
+}
+
+.heat-settings-reading-head {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr) auto;
+  padding: 10px 14px;
+  align-items: center;
+}
+
+.heat-settings-reading-body {
+  border-top: 1px solid var(--border);
+  background: var(--bg-raised);
+  border-radius: 0 0 10px 10px;
+}
+
+.heat-settings-reading-summary,
+.heat-settings-check,
+.heat-settings-actions,
+.heat-settings-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heat-settings-actions {
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.heat-settings-reading-actions {
+  justify-content: space-between;
+}
+
+.heat-settings-reading-summary,
+.heat-settings-field > span,
+.heat-settings-control > span,
+.heat-settings-range output {
+  color: var(--text-secondary);
+}
+
+.heat-settings-reading-summary[data-enabled="false"] {
+  opacity: .55;
+}
+
+.heat-settings-gradient {
+  width: 56px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 5px;
+}
+
+.heat-settings-field,
+.heat-settings-control,
+.heat-settings-fade,
+.heat-settings-models {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.heat-settings-fade {
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.heat-settings-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.heat-settings-scale {
+  grid-template-columns: repeat(2, minmax(0, 118px));
+}
+
+.heat-settings-number {
+  max-width: 118px;
+}
+
+.heat-settings-floor-counts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+}
+
+.heat-settings input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+.heat-settings select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  font: inherit;
+}
+
+.heat-settings input.heat-settings-colour {
+  width: 31px;
+  height: 27px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+
+.heat-settings-check input,
+.heat-settings-range input {
+  accent-color: var(--accent);
+}
+
+.heat-settings-check input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.heat-settings-check > span {
+  overflow-wrap: anywhere;
+}
+
+.heat-settings-range {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-settings-range input {
+  width: min(170px, 40vw);
+}
+
+.heat-settings-storeys {
+  display: block;
+}
+
+.heat-settings-storeys summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.heat-settings-storey-body {
+  padding: 12px 0 0;
+}
+
+.heat-settings-storey-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+@media (max-width: 480px) {
+  .heat-settings-reading-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .heat-settings-reading-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
 .ds-control-access,
 .ds-control-approval-tools {
   display: flex;

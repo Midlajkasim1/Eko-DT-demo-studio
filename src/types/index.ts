@@ -377,9 +377,9 @@ export interface HeatMeasure {
  * top view, ground floor, nothing faded, colour filling the whole room height.
  */
 export interface HeatmapSetup {
-  /** top looks straight down. inside looks in from a high corner, under the ceiling. */
+  /** Legacy automatic camera mode. Inside looks in from a high corner under the ceiling. */
   camera?: 'top' | 'inside'
-  /** The heatmap top-view camera. Other panels keep the project camera. Absent uses the automatic top look. */
+  /** The Heat Map's saved opening camera. Defaults to an automatic top view. */
   view?: ProjectCamera
   /** A storey id from the model, or ALL. Absent isolates Ground floor. */
   floor?: string
@@ -390,7 +390,7 @@ export interface HeatmapSetup {
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
-  /** Draw the room colour through the walls. The other models stay as they are. Absent is off. */
+  /** Draw room colours and occupancy markers through the walls. Absent is off. */
   seeThrough?: boolean
   /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */
   cutCeiling?: boolean

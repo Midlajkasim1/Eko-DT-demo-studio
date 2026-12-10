@@ -31,7 +31,7 @@ import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
-import type { ProjectApiSettings } from '@/types'
+import type { ProjectApiSettings, ProjectCamera } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
 import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
 
@@ -651,7 +651,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       renderer.shadowMap.autoUpdate = false
       const heatGroups: THREE.Object3D[] = []
       heatRoots.forEach(root => { if (root.children.length) heatGroups.push(root) })
-      // Occupancy colours no room, so its people and their glow are drawn in the heat pass, behind the building
+      // The occupancy people and their glow draw in the same pass as the room colours.
       if (crowdMesh) heatGroups.push(crowdMesh)
       if (crowdGlowMesh) heatGroups.push(crowdGlowMesh)
       const seeThrough: THREE.Object3D[] = []
@@ -670,8 +670,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
           const savedSee = seeThrough.map(g => g.visible)
           seeThrough.forEach(g => { g.visible = false })
           try {
-            /* See through keeps the picture as it was drawn and lays the room colour on it. */
-            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true && heatModeNow !== 'occ') {
+            /* See through draws the heat overlay over the finished model. */
+            if (useProjectStore.getState().currentProject?.apiSettings?.heatmap?.seeThrough === true) {
               renderer.clearDepth()
               renderer.render(overlay, camera)
             } else {
@@ -3028,8 +3028,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     let planOn = false
     let planHeld = false
     let planFramed = false
-    let planSaved: { position: number[]; target: number[] } | null = null
-    const readPose = () => {
+    let planSaved: ProjectCamera | null = null
+    const readPose = (receiveEndValue = false): ProjectCamera | null => {
       const cam = engine.world?.camera?.controls as {
         getPosition?: (out: THREE.Vector3, end?: boolean) => void
         getTarget?: (out: THREE.Vector3, end?: boolean) => void
@@ -3038,8 +3038,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       const position = new THREE.Vector3()
       const target = new THREE.Vector3()
       // camera-controls defaults to the transition end. false is the camera on screen.
-      cam.getPosition(position, false)
-      cam.getTarget(target, false)
+      cam.getPosition(position, receiveEndValue)
+      cam.getTarget(target, receiveEndValue)
       return {
         position: [position.x, position.y, position.z],
         target: [target.x, target.y, target.z],
@@ -3211,18 +3211,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         const floor = known || floorKey(text)
         return floor ? { id: floor.id, name: floor.name, rank: floor.rank } : null
       },
-      captureCamera: () => {
-        const cam = engine.world?.camera?.controls as { getPosition?: (out: THREE.Vector3) => void; getTarget?: (out: THREE.Vector3) => void } | undefined
-        if (!cam?.getPosition || !cam?.getTarget) return null
-        const position = new THREE.Vector3()
-        const target = new THREE.Vector3()
-        cam.getPosition(position)
-        cam.getTarget(target)
-        return {
-          position: [position.x, position.y, position.z] as [number, number, number],
-          target: [target.x, target.y, target.z] as [number, number, number],
-        }
-      },
+      captureCamera: (receiveEndValue = true) => readPose(receiveEndValue),
       lookAtView,
       isolateLevel,
       focusAsset,
