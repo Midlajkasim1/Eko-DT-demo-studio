@@ -44,7 +44,7 @@
     o = o || {};
     const L = layout(E, rows), cell = new Map(), out = [];
     const right = L.right, H = TOP + PT + 30 * PH + 5 * GG + PB + 1 + ELEC + 4;
-    const boxX1 = L.blocks.filter(b => b.kind === 'cool').reduce((m, b) => Math.max(m, b.x + b.w), 0) + 3;
+    const boxX1 = L.blocks.reduce((m, b) => Math.max(m, b.x + b.w), 0) + 3;   /* the demo's dashed site line takes in the chillers and the generator sets */
     out.push(`<rect class="dcCpSite" x="-3" y="${TOP - 8}" width="${boxX1 + 3}" height="${H - TOP + 6}" rx="2"/>`);
     L.rooms.forEach(r => out.push(`<g class="dcCpBlk"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/><text x="${f1(r.x + r.w / 2)}" y="${f1(r.y + r.h / 2 + 1.5)}" text-anchor="middle">${esc(t(E, 'dc.cp.elec', { n: r.n }))}</text></g>`));
     L.blocks.forEach(b => out.push(`<rect class="dcCpBlk0" data-kind="${b.kind}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"><title>${esc(b.id)}</title></rect>`));
@@ -64,7 +64,7 @@
           out.push(`<rect class="dcCpRk" data-b="${bandOf(E, rk)}"${o.free && free ? ' data-free="1"' : ''}${o.selRack === rk.id ? ' data-lit="1"' : ''}${o.mark && o.mark.has(rk.id) ? ' data-wi="1"' : ''} x="${cx}" y="${y}" width="${CW}" height="${CH}"/>`);
         });
         const lx = f1(cx + CW / 2);
-        out.push(`<text class="dcCpRl" x="${lx}" y="${y0 - 2.5}" text-anchor="middle">${esc(row.id)}</text><text class="dcCpRl" x="${lx}" y="${f1(y0 + 30 * PH + 5 * GG + 2)}" text-anchor="middle">${esc(row.id)}</text>`);
+        out.push(`<text class="dcCpRl" x="${lx}" y="${y0 - 2.5}" text-anchor="middle">${esc(row.id)}</text><text class="dcCpRl" x="${lx}" y="${f1(y0 + 30 * PH + 5 * GG + 6.5)}" text-anchor="middle">${esc(row.id)}</text>`);
       });
       out.push('</g>');
       out.push(`<rect class="dcCpHit" data-act="${o.hallAct || 'dcCpPlanHall'}" data-v="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(hallName(E, r.id))}" x="${a.x}" y="${a.y}" width="${HW}" height="${H - TOP - ELEC - 4}"><title>${esc(hallName(E, r.id))}</title></rect>`);
