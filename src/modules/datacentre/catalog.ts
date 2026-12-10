@@ -22,6 +22,7 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/points.js',
     '/static/dashboard/modules/datacentre/cdu.js',
     '/static/dashboard/modules/datacentre/whatif.js',
+    '/static/dashboard/modules/datacentre/replay.js',
     '/static/dashboard/modules/datacentre/cfd.js',
     '/static/dashboard/modules/datacentre/rack-open.js'],
   demoData: true,

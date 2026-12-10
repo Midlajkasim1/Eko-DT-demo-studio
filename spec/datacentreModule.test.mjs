@@ -2987,3 +2987,98 @@ test('CFD page: Arabic has every word, no raw keys, and no banned wording or ala
     if (lang === 'ar') { assert.match(t, /^دراسة CFD، .+: مُحاكاة، وليست قراءة/); assert.match(t, /فتح في الحرارة/); assert.match(t, /المقيس مقابل المُحاكى/) }
   }
 })
+
+/* Replay on the Power chain: the Single line and Power events tabs play the 2h power event step by step */
+function rpDrive(lang = 'en') {
+  const d = wiDrive(lang)
+  d.window.document = { getElementById: () => null, getElementsByTagName: () => [], querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ dataset: {}, remove() {} }), addEventListener() {} }
+  d.window.setInterval = () => 1
+  d.window.clearInterval = () => {}
+  d.E2.set = function (p) { Object.assign(this.state, p) }
+  d.E2.state.pageId = 'dc-power'
+  d.E2.nowMs = d.E.nowMs
+  const rp = d.window.EKO_DC_RP
+  const go = (n) => { d.E2.set({ dcPcTab: 'events' }); d.fire('dcRpStart', { v: 'chain' }); for (let i = 0; i < n; i++) d.fire('dcRp', { v: 'next' }) }
+  return { ...d, rp, go }
+}
+
+test('Replay: starting it on Power events opens the bar at step 0 and the Single line start button is on its tab', () => {
+  const { E2, fire, html, rp } = rpDrive()
+  E2.set({ dcPcTab: 'single' })
+  assert.match(html(), /data-act="dcRpStart" data-v="sl"/, 'the Single line has a replay start button')
+  E2.set({ dcPcTab: 'events' })
+  assert.match(html(), /data-act="dcRpStart" data-v="events"/, 'the events tab has one too')
+  fire('dcRpStart', { v: 'chain' })
+  assert.equal(E2.state.dcRp, 1); assert.equal(E2.state.dcPcTab, 'events')
+  const h = html()
+  assert.match(h, /class="dcRp"/); assert.match(h, /Step 0 of 10|0 of 10/); assert.equal((h.match(/class="dcRpStp"/g) || []).length, 10, 'ten step chips')
+  assert.equal(rp.state(E2).util, 'on'); assert.equal(rp.state(E2).gen, 'standby')
+})
+
+test('Replay: the steps move the utility, the generators, the transfer switches and the UPS in order, and the last step is paused', () => {
+  const { E2, fire, go, rp } = rpDrive(); go(0)
+  const at = n => { fire('dcRp', { v: 's' + n }); return rp.state(E2) }
+  assert.deepEqual([at(1).util, at(1).ats], ['lost', 'none'], 'step 1: the utility is lost, no source on the switches')
+  assert.equal(at(2).ups, 'batt', 'the UPS is on battery'); assert.equal(at(3).gen, 'start'); assert.equal(at(4).gen, 'run')
+  assert.deepEqual([at(5).ats, at(5).gen], ['gen', 'carry'], 'transferred to the generators')
+  assert.equal(at(6).ups, 'batt'); assert.equal(at(7).ups, 'mains', 'the UPS is back on mains at step 7'); assert.equal(at(8).util, 'back'); assert.equal(at(9).ats, 'util')
+  assert.deepEqual([at(10).gen, at(10).util], ['standby', 'on'])
+  assert.ok(at(1).T < at(5).T && at(5).T < at(10).T, 'the clock goes forward')
+  assert.ok(at(3).battMin >= 0)
+})
+
+test('Replay: a line takes its source from the position: dead with no source, generator after the transfer, battery under the UPS', () => {
+  const { E2, fire, go, rp } = rpDrive(); go(0)
+  const S = n => { fire('dcRp', { v: 's' + n }); return rp.state(E2) }
+  assert.equal(rp.flow(S(0), 'UTIL-01>ATS-A'), 'util'); assert.equal(rp.flow(S(1), 'UTIL-01>ATS-A'), '')
+  assert.equal(rp.flow(S(1), 'ATS-A>UPS-1A'), '', 'no source on the switch, so none after it')
+  assert.equal(rp.flow(S(5), 'GEN>ATS-A'), 'gen'); assert.equal(rp.flow(S(5), 'ATS-A>UPS-1A'), 'gen')
+  assert.equal(rp.flow(S(2), 'UPS-1A>PDU-H1W-A'), 'batt'); assert.equal(rp.flow(S(1), '', 'mv'), '')
+  assert.equal(rp.flow(S(4), '', 'gen'), 'gen'); assert.equal(rp.flow(S(0), '', 'gen'), '')
+  assert.match(rp.flowAttr(S(5), 'GEN>ATS-A'), /data-live="1" data-src="gen"/); assert.match(rp.flowAttr(S(1), 'UTIL-01>ATS-A'), /data-live="0"/)
+  assert.match(rp.flowAttr(S(0), 'UTIL-01>ATS-A', '', true), /data-live="0"/, 'a line that is dead on its own stays dead')
+})
+
+test('Replay: the Power chain tiles and the ladder rows carry the step, and the Single line draws the same replay', () => {
+  const { E2, fire, go, html, rp } = rpDrive(); go(5)
+  assert.equal(E2.state.dcRp, 1)
+  let h = html(); assert.match(h, /data-live="0"/); assert.match(h, /data-live="1"/)
+  E2.set({ dcPcTab: 'single' }); h = html()
+  assert.match(h, /class="dcRp"/, 'the bar is on the Single line too'); assert.match(h, /data-live="1"/)
+  E2.set({ dcPcTab: 'events' }); h = html()
+  assert.ok(/data-rp="cur"/.test(h) && /data-rp="done"/.test(h) && /data-rp="next"/.test(h), 'the ladder shows the step, the done and the next')
+  assert.equal(rp.rowAttr(E2, 4), ' data-rp="cur"')
+})
+
+test('Replay: Previous, Next and Restart stay inside the ten steps, Pause and Play toggle, Exit ends it', () => {
+  const { E2, fire, go, html, rp } = rpDrive(); go(0)
+  fire('dcRp', { v: 'prev' }); assert.equal(rp.state(E2).n, 0, 'not below 0')
+  for (let i = 0; i < 14; i++) fire('dcRp', { v: 'next' })
+  assert.equal(rp.state(E2).n, 10, 'not above 10')
+  assert.match(html(), /<button[^>]*data-v="next"[^>]*disabled/, 'Next is off at the end')
+  fire('dcRp', { v: 'restart' }); assert.equal(rp.state(E2).n, 0)
+  fire('dcRp', { v: 'pause' }); assert.match(html(), /data-paused="1"/)
+  fire('dcRp', { v: 'resume' }); assert.match(html(), /data-paused="0"/)
+  fire('dcRpMin'); assert.match(html(), /data-min="1"/); fire('dcRpMin'); assert.match(html(), /data-min="0"/)
+  fire('dcRp', { v: 'back' }); assert.ok(!E2.state.dcRp); assert.equal(rp.state(E2), null); assert.doesNotMatch(html(), /class="dcRp"/)
+})
+
+test('Replay: leaving the Power chain page or its other tabs ends it, and a node press while it runs leaves no card', () => {
+  const { window, E2, fire, go, rp } = rpDrive(); go(3)
+  window.EKO_PLUGIN_AFTER(E2); assert.equal(E2.state.dcRp, 1, 'on the events tab it stays')
+  E2.state.dcPcTab = 'chain'; window.EKO_PLUGIN_AFTER(E2); assert.ok(!E2.state.dcRp, 'the Power chain tab ends it')
+  go(3); E2.state.pageId = 'dc-capacity'; window.EKO_PLUGIN_AFTER(E2); assert.ok(!E2.state.dcRp, 'another page ends it')
+  assert.equal(rp.state(E2), null); fire('dcRp', { v: 'next' }); assert.equal(rp.state(E2), null, 'a press after it ended does nothing')
+})
+
+test('Replay: the bar, the chips and the lines have words in English and Arabic, no raw keys, no banned wording', () => {
+  for (const lang of ['en', 'ar']) {
+    const { E2, fire, go, html, window } = rpDrive(lang); go(5)
+    const t = cdText(html())
+    assert.doesNotMatch(t, /dc\.rp\.|dc\.pc\.|undefined|\[object/, lang + ': no raw keys')
+    assert.doesNotMatch(t, /\b(tbd|todo|lorem)\b/i)
+    if (lang === 'ar') assert.match(t, /[؀-ۿ]/, 'Arabic text')
+    const r = window.EKO_DC_RP
+    assert.ok(r.bar(E2).length > 100 && r.mode(E2).length > 20)
+  }
+})

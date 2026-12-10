@@ -1803,3 +1803,59 @@
   .dashboard-native-container .dcCfdTv{ grid-template-columns:minmax(0, 1fr) }
   .dashboard-native-container .dcCfdPg .dcCfdTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) }
 }
+
+/* ---------------- Power chain: the replay of the last power event ---------------- */
+.dashboard-native-container{ --dcRpU:#0069A8; --dcRpG:#6B47C2; --dcRpB:#1F2937 }
+.dashboard-native-container[data-theme="dark"]{ --dcRpU:#29A8DF; --dcRpG:#B596F2; --dcRpB:#E6EDF5 }
+/* the lines: the live ones move, in the tone of their source; the dead ones are faint */
+.dashboard-native-container .dcChain[data-rp] .dcLink[data-live="0"], .dashboard-native-container .dcChain[data-rp] .dcSeg[data-live="0"]{ stroke:var(--t3); opacity:.3; stroke-dasharray:3 5 }
+.dashboard-native-container .dcChain[data-rp] [data-live="1"]{ opacity:1; stroke-width:2.4; stroke-dasharray:8 6; animation:dcRpFlow .9s linear infinite }
+.dashboard-native-container .dcChain [data-src="util"]{ stroke:var(--dcRpU) }
+.dashboard-native-container .dcChain [data-src="gen"]{ stroke:var(--dcRpG) }
+.dashboard-native-container .dcChain [data-src="batt"]{ stroke:var(--dcRpB) }
+@keyframes dcRpFlow{ to{ stroke-dashoffset:-14 } }
+@media (prefers-reduced-motion: reduce){ .dashboard-native-container .dcChain[data-rp] [data-live="1"]{ animation:none; stroke-dasharray:none } }
+/* a node with no source, a UPS on its battery, the generator squares while the sets run */
+.dashboard-native-container .dcNode[data-rp="lost"] rect:first-child{ fill:color-mix(in srgb, #ef4444 14%, var(--s2)); stroke:#c0504d }
+.dashboard-native-container .dcNode[data-rp="win"] rect:first-child{ stroke-dasharray:5 3; stroke:var(--dcRpB) }
+.dashboard-native-container .pwarea.dcPower .dcGen[data-rp="run"]{ fill:var(--dcRpG); stroke:var(--dcRpG) }
+/* the legend and the view switch above the drawing */
+.dashboard-native-container .dcRpLeg span::before{ content:''; display:inline-block; inline-size:18px; margin-inline-end:6px; vertical-align:middle; border-block-start:2.4px solid var(--t3) }
+.dashboard-native-container .dcRpLeg span[data-src="util"]::before{ border-color:var(--dcRpU) }
+.dashboard-native-container .dcRpLeg span[data-src="gen"]::before{ border-color:var(--dcRpG) }
+.dashboard-native-container .dcRpLeg span[data-src="batt"]::before{ border-color:var(--dcRpB) }
+.dashboard-native-container .dcRpLeg span[data-src="off"]::before{ opacity:.4; border-block-start-style:dashed }
+.dashboard-native-container .dcRpViews{ display:inline-flex; gap:6px }
+.dashboard-native-container .dcRpViews [aria-pressed="true"]{ border-color:var(--link); color:var(--link) }
+/* the mode chip in the Single line header, and the buttons that start it */
+.dashboard-native-container .dcRpMode{ display:inline-flex; align-items:center; gap:10px; min-inline-size:0; margin-inline-start:12px; padding-block:0; padding-inline:10px 3px; block-size:30px; border:1px solid var(--link); border-radius:6px; background:var(--s2) }
+.dashboard-native-container .dcRpMode b{ font-size:12px; font-weight:600; color:var(--t1); white-space:nowrap }
+.dashboard-native-container .dcPcHead .dcRpGo{ margin-inline-start:12px }
+/* the bar: the clock, the step in words, the ten chips and the controls; it stays in view while the page scrolls */
+.dashboard-native-container .dcRp{ position:sticky; inset-block-end:8px; z-index:3; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:6px 0 8px; padding:6px 10px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 2px 8px rgba(0,0,0,.08) }
+.dashboard-native-container .dcRpClk{ min-inline-size:5.2em; font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; color:var(--t1); letter-spacing:.02em }
+.dashboard-native-container .dcRp[data-paused="1"] .dcRpClk{ text-decoration:underline dotted; text-underline-offset:3px }
+.dashboard-native-container .dcRpN{ display:none; font-size:14px; font-weight:600; color:var(--t1) }
+.dashboard-native-container .dcRp[data-min="1"] .dcRpN{ display:inline }
+.dashboard-native-container .dcRpS{ flex:1 1 260px; min-inline-size:0; font-size:var(--txSubSz); color:var(--t1) }
+.dashboard-native-container .dcRpProg{ display:flex; gap:4px; margin:0; padding:0; list-style:none }
+.dashboard-native-container .dcRpProg li{ display:grid; place-items:center; inline-size:24px; block-size:24px; padding:0; overflow:hidden; border:1px solid var(--bd2); border-radius:12px; font-size:11.5px; color:var(--t3) }
+.dashboard-native-container .dcRpProg li[data-on="1"]{ color:var(--t1); border-color:var(--dcRpU); background:color-mix(in srgb, var(--dcRpU) 18%, transparent) }
+.dashboard-native-container .dcRpProg li[data-cur="1"]{ box-shadow:0 0 0 2px var(--dcRpU) }
+.dashboard-native-container .dcRpStp{ inline-size:100%; block-size:100%; border:0; background:none; color:inherit; font:inherit; cursor:pointer; border-radius:12px }
+.dashboard-native-container .dcRpStp:focus-visible{ outline:2px solid var(--link) }
+.dashboard-native-container .dcRpC{ display:inline-flex; flex-wrap:wrap; gap:6px }
+.dashboard-native-container .dcRpKeys{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRp[data-min="1"] .dcRpS, .dashboard-native-container .dcRp[data-min="1"] .dcRpProg, .dashboard-native-container .dcRp[data-min="1"] .dcRpKeys{ display:none }
+/* the banner and the tiles stay on the present state while the replay runs, and say so */
+.dashboard-native-container .dcRpNow{ color:var(--t3); font-size:var(--txSubSz) }
+.dashboard-native-container .dcRpNot{ margin:0; color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcTiles[data-rp]{ opacity:.55; pointer-events:none }
+.dashboard-native-container .dcTiles[data-rp] .dcTileV, .dashboard-native-container .dcTiles[data-rp] .dcTileGo, .dashboard-native-container .dcTiles[data-rp] .dcMeta{ display:none }
+/* the ladder while it plays: the step it is on is marked, the steps done are ticked */
+.dashboard-native-container .dcLadder tr[data-rp="cur"] > *{ background:color-mix(in srgb, var(--link) 16%, transparent) }
+.dashboard-native-container .dcLadder tr[data-rp="cur"] > :first-child{ box-shadow:inset 3px 0 0 var(--link); font-weight:600 }
+[dir="rtl"] .dashboard-native-container .dcLadder tr[data-rp="cur"] > :first-child{ box-shadow:inset -3px 0 0 var(--link) }
+.dashboard-native-container .dcLadder tr[data-rp="done"] > :first-child::after{ content:" \2713"; color:var(--t3) }
+.dashboard-native-container .dcLadder tr[data-rp="next"]{ color:var(--t2) }
+.dashboard-native-container .dcRpCard > *{ flex:none }

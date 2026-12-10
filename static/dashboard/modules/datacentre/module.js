@@ -2025,7 +2025,7 @@
     dcHall: el => { const v = el.dataset.v !== undefined ? el.dataset.v : el.value; window.EKO.set({ dcHall: v || null, dcRow: null, dcRack: null, dcCfd: false }); },
     dcRow: el => window.EKO.set({ dcHall: el.dataset.hall || window.EKO.state.dcHall, dcRow: el.dataset.v || null, dcRack: null }),
     /* Power chain: its tab, the rack trace (a select's change) and the drawing's zoom */
-    dcPcTab: el => window.EKO.set({ dcPcTab: el.dataset.v }),
+    dcPcTab: el => { if(el.dataset.v === 'chain' && window.EKO_DC_RP) window.EKO_DC_RP.halt(window.EKO); window.EKO.set({ dcPcTab: el.dataset.v }); },
     /* Generators: its tabs, one set's menu and the fold under the outage */
     dcGnTab: el => window.EKO.set({ dcGnTab: el.dataset.v, dcGnMenu: null }),
     dcGnMenu: el => { const E = window.EKO; E.set({ dcGnMenu: E.state.dcGnMenu === el.dataset.v ? null : el.dataset.v }); },
@@ -2413,7 +2413,8 @@
       const state = dc.redundancy.map(g => E.t('dc.red.' + g.id) + ' ' + nowText(E, g)).concat(E.t('dc.pc.hallsT') + ' ' + hallFeeds(E)).join('; ');
       return `<div class="dcBanner" data-sev="ok">${esc(t(E, 'dc.pc.normal', { s: state }))}</div>`;
     }
-    return `<div class="dcBanner" data-sev="${alarms.length ? esc(alarms[0].sev) : 'planned'}">${items.join('')}</div>`;
+    const RPX = window.EKO_DC_RP;
+    return `<div class="dcBanner" data-sev="${alarms.length ? esc(alarms[0].sev) : 'planned'}">${RPX && RPX.on(E) ? RPX.now(E) : ''}${items.join('')}</div>`;
   }
 
   /* one tile per redundancy group: neutral with its words; coloured, and opening the record, while an alarm stands on it */
@@ -2430,7 +2431,8 @@
       ${wi ? `<p class="dcTileV">${esc(WI.tileText(E, key) || text)}</p><p class="dcMeta dcWiIn">${esc(E.t('dc.wi.in'))}</p>`
         : `<p class="dcTileV">${esc(text)}</p>`}</div>`;
     };
-    return `<div class="dcTiles">${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset))), g.id))
+    const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E));   /* in the replay the tiles keep the present state and say so */
+    return `${rp ? RPX.note(E) : ''}<div class="dcTiles"${rp ? ' data-rp="1"' : ''}>${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset))), g.id))
       .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null, 'halls', (dc.work || [])[0])}</div>`;
   }
 
@@ -2439,6 +2441,9 @@
   const W = 1040, TOP = 34, NODE_W = 184, LINE = 15, GAP = (W - NODE_W) / (COLS.length - 1);
   function nodeLines(E, n, tr){
     const dc = E.data.dataCentre, work = (dc.work || []).find(w => w.asset === n.id);
+    /* in the replay a node says where its power comes from at that step */
+    const RS = window.EKO_DC_RP && window.EKO_DC_RP.state(E), over = RS && window.EKO_DC_RP.lines(E, n, RS);
+    if(over) return over;
     if(n.kind === 'gens'){
       const g = dc.power.gens;
       return [t(E, 'dc.pc.gens', { r: g.ready, n: g.total }), t(E, 'dc.pc.gensState', { s: g.spare })];
@@ -2488,29 +2493,30 @@
       let y = TOP + free;
       nodes.forEach((n, i) => { pos[n.id] = { x: col * GAP, y, h: sizes[i], n }; y += sizes[i] + 14 + free; });
     });
-    const WM = window.EKO_DC_WI ? window.EKO_DC_WI.marks(E) : null;
+    const RPX = window.EKO_DC_RP, RS = RPX && RPX.state(E);   /* the replay: no what if, no marks, no presses */
+    const WM = !RS && window.EKO_DC_WI ? window.EKO_DC_WI.marks(E) : null;
     const links = P0.links.map(([from, to, state]) => {
       const a = pos[from], b = pos[to]; if(!a || !b) return '';
       const x1 = a.x + NODE_W, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mx = (x1 + x2) / 2;
-      return `<path class="dcLink" data-state="${state || 'on'}"${WM && WM.dead.has(from + '>' + to) ? ' data-wi="dead"' : ''}${pathAttr(tr, from + '>' + to)} d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+      return `<path class="dcLink" data-state="${state || 'on'}"${RS ? RPX.flowAttr(RS, from + '>' + to, '', state === 'off') : ''}${WM && WM.dead.has(from + '>' + to) ? ' data-wi="dead"' : ''}${pathAttr(tr, from + '>' + to)} d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
     }).join('');
     const nodes = Object.values(pos).map(({ x, y, h, n }) => {
-      const alarm = worst(active(E).filter(a => a.asset === n.id));
-      const work = (dc.work || []).find(w => w.asset === n.id);
+      const alarm = RS ? null : worst(active(E).filter(a => a.asset === n.id));
+      const work = RS ? null : (dc.work || []).find(w => w.asset === n.id);
       const lines = nodeLines(E, n, tr);
       const text = lines.map((l, i) => `<text x="${x + 10}" y="${y + 20 + i * LINE}" class="${i === 0 ? 'dcNodeT' : 'dcNodeS'}"${i === 0 && !n.kind ? ' data-tag="1"' : ''}>${rtl(E, esc(l))}</text>`).join('');
       let extra = '';
       if(n.kind === 'gens'){
         const top = y + 14 + lines.length * LINE;
-        extra = g.units.map((u, i) => `<rect class="dcGen" data-act="dcNode" data-v="${esc(u.id)}"${E.state.dcNd === u.id ? ' data-sel="1"' : ''} x="${x + 10 + (i % 6) * 24}" y="${top + Math.floor(i / 6) * 22}" width="18" height="16" rx="2"><title>${esc(u.id)}</title></rect>`).join('')
+        extra = g.units.map((u, i) => `<rect class="dcGen"${RS ? ` data-rp="${RPX.genState(RS)}"` : ` data-act="dcNode" data-v="${esc(u.id)}"`}${E.state.dcNd === u.id ? ' data-sel="1"' : ''} x="${x + 10 + (i % 6) * 24}" y="${top + Math.floor(i / 6) * 22}" width="18" height="16" rx="2"><title>${esc(u.id)}</title></rect>`).join('')
           + g.notes.map((note, i) => `<text x="${x + 14}" y="${top + 58 + i * 2 * LINE}" class="dcNodeS" dir="ltr">• ${esc(note.asset)}</text><text x="${x + 22}" y="${top + 58 + LINE + i * 2 * LINE}" class="dcNodeS">${rtl(E, esc(word(E, note)))}</text>`).join('');
       }
-      const act = n.kind === 'gens' ? '' : n.kind === 'hall' ? press(E, 'dcHallCard', n.hall) : press(E, 'dcNode', n.id);
-      return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${WM && WM.node[n.id] ? ` data-wi="${WM.node[n.id]}"` : ''}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
+      const act = RS || n.kind === 'gens' ? '' : n.kind === 'hall' ? press(E, 'dcHallCard', n.hall) : press(E, 'dcNode', n.id);
+      return `<g class="dcNode"${act}${RS && RPX.nodeState(RS, n) ? ` data-rp="${RPX.nodeState(RS, n)}"` : ''} data-kind="${n.kind || 'unit'}"${WM && WM.node[n.id] ? ` data-wi="${WM.node[n.id]}"` : ''}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
         <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${markAt(E, alarm, x + NODE_W - 10, y - 6)}${workAt(E, work, x + NODE_W - (alarm ? 34 : 10), y - 6)}</g>`;
     }).join('');
     const heads = COLS.map((c, col) => `<text x="${col * GAP}" y="14" class="dcColT">${esc(E.t('dc.pc.col.' + c).toLocaleUpperCase())}</text>`).join('');
-    return `<svg class="dcChain" dir="ltr"${tr ? ' data-trace="1"' : ''} ${zoomStyle(E, 900)} viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="${esc(E.t('dc.pc.title'))}">${heads}${links}${nodes}</svg>`;
+    return `<svg class="dcChain" dir="ltr"${tr ? ' data-trace="1"' : ''}${RS ? ' data-rp="1"' : ''} ${zoomStyle(E, 900)} viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="${esc(E.t('dc.pc.title'))}">${heads}${links}${nodes}</svg>`;
   }
   const lineLegend = (E, tr) => `<div class="dcLegend"><span data-state="on">${esc(E.t('dc.pc.leg.on'))}</span><span data-state="standby">${esc(E.t('dc.pc.leg.standby'))}</span><span data-state="off">${esc(E.t('dc.pc.leg.off'))}</span>${tr
     ? `<span data-state="pathA">${esc(E.t('dc.pc.leg.a'))}</span><span data-state="pathB">${esc(E.t('dc.pc.leg.b'))}</span>` : ''}</div>`;
@@ -2766,17 +2772,21 @@
     const ups = ['A', 'B'].map(f => P0.nodes.filter(n => n.type === 'ups' && n.feed === f));
     const upsRow = [].concat(ups[0], board ? [board] : [], ups[1]);
     const pdus = [].concat(...dc.halls.map(h => P0.nodes.filter(n => n.type === 'pdu' && n.hall === h.id).sort((a, b) => a.feed.localeCompare(b.feed))));
-    const work = id => (dc.work || []).find(w => w.asset === id);
-    const alarmOf = id => worst(active(E).filter(a => a.asset === id));
+    const RPX = window.EKO_DC_RP, RS = RPX && RPX.state(E);   /* the replay: lines carry their flow, no marks, no presses */
+    const work = id => RS ? null : (dc.work || []).find(w => w.asset === id);
+    const alarmOf = id => RS ? null : worst(active(E).filter(a => a.asset === id));
     const T = (x, y, inner, cls, anchor) => `<text x="${x}" y="${y}" class="${cls || 'dcNodeS'}"${anchor ? ` text-anchor="${anchor}"` : ''}>${rtl(E, inner)}</text>`;
     const ass = s => `<tspan class="dcAss">${esc(s)}</tspan> <tspan class="dcA">A</tspan>`;
-    const seg = (d, st, key) => `<path class="dcSeg" data-state="${st}"${pathAttr(tr, key)} d="${d}"/>`;
+    const seg = (d, st, key, kind) => `<path class="dcSeg" data-state="${st}"${RS ? RPX.flowAttr(RS, key, kind, st === 'off') : ''}${pathAttr(tr, key)} d="${d}"/>`;
     const dot = (x, y) => `<circle class="dcJoin" cx="${x}" cy="${y}" r="2.6"/>`;
     const sq = (x, y, cls, title) => `<rect class="${cls}" x="${x - 6}" y="${y}" width="12" height="12">${title ? `<title>${esc(title)}</title>` : ''}</rect>`;
     /* a box: its lines (already escaped), the first one the name; units open their record */
     const box = (n, x, y, w, lines, opts) => {
-      const o = opts || {}, alarm = n.id && alarmOf(n.id), h = 10 + lines.length * 15;
-      return `<g class="dcNode" data-kind="${o.kind || 'unit'}"${o.kind === 'hall' ? press(E, 'dcHallCard', o.hall) : press(E, 'dcNode', n.id)}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${o.dashed ? ' data-work="1"' : ''}${pathAttr(tr, o.key || n.id)}>
+      const o = opts || {}, alarm = n.id && alarmOf(n.id);
+      const over = RS && n.id && (n.type === 'util' || n.type === 'ats' || n.type === 'ups' || (n.kind === 'board' && o.dashed)) ? RPX.lines(E, n, RS) : null;
+      if(over) lines = over.map(esc);
+      const h = 10 + lines.length * 15;
+      return `<g class="dcNode" data-kind="${o.kind || 'unit'}"${RS ? '' : o.kind === 'hall' ? press(E, 'dcHallCard', o.hall) : press(E, 'dcNode', n.id)}${RS && RPX.nodeState(RS, n) ? ` data-rp="${RPX.nodeState(RS, n)}"` : ''}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${o.dashed ? ' data-work="1"' : ''}${pathAttr(tr, o.key || n.id)}>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>${lines.map((l, i) => T(x + 8, y + 16 + i * 15, l, i === 0 ? 'dcNodeT' : 'dcNodeS')).join('')}${markAt(E, alarm, x + w - 8, y - 4)}${workAt(E, n.id && o.kind !== 'hall' ? work(n.id) : null, x + w - (alarm ? 32 : 8), y - 4)}</g>`;
     };
     const out = [];
@@ -2784,27 +2794,27 @@
     /* the utility, the MV breaker (not monitored) and the MV bus */
     const xA = Math.round(W * 0.27), xB = Math.round(W * 0.73);
     out.push(box(util, mid - 110, 6, 220, [esc(util.id), esc(t(E, 'dc.pc.of', { v: num(util.kw), c: num(util.capKw) }))]));
-    out.push(seg(`M${mid},46 V58 M${mid},70 V${Y.mvBus}`, 'on', ''), `<rect class="dcHatch" x="${mid - 6}" y="58" width="12" height="12"/>`);
+    out.push(seg(`M${mid},46 V58 M${mid},70 V${Y.mvBus}`, 'on', '', 'mv'), `<rect class="dcHatch" x="${mid - 6}" y="58" width="12" height="12"/>`);
     out.push(T(mid - 14, 68, esc(t(E, 'dc.sl.mv', { v: num(util.kw) })), 'dcNodeS', 'end'), T(mid + 14, 68, ass(word(E, S, 'mvBreaker') || '')));
-    out.push(seg(`M${xA},${Y.mvBus} H${xB}`, 'on', ''), dot(mid, Y.mvBus), T(xA - 8, Y.mvBus - 4, ass(t(E, 'dc.sl.mvBus', { kv: S.mvKv })), 'dcNodeS', 'end'));
+    out.push(seg(`M${xA},${Y.mvBus} H${xB}`, 'on', '', 'mv'), dot(mid, Y.mvBus), T(xA - 8, Y.mvBus - 4, ass(t(E, 'dc.sl.mvBus', { kv: S.mvKv })), 'dcNodeS', 'end'));
     /* the two transformers and LV incomers, the LV board in two sections and its coupler */
     (S.tx || []).forEach((id, i) => {
       const x = i ? xB : xA, side = i ? 'end' : '', dx = i ? -16 : 16;
-      out.push(dot(x, Y.mvBus), seg(`M${x},${Y.mvBus} V97 M${x},129 V140 M${x},152 V${Y.lv}`, 'on', ''),
+      out.push(dot(x, Y.mvBus), seg(`M${x},${Y.mvBus} V97 M${x},129 V140 M${x},152 V${Y.lv}`, 'on', '', 'mv'),
         `<circle class="dcTx" cx="${x}" cy="106" r="9"/><circle class="dcTx" cx="${x}" cy="120" r="9"/>`, `<rect class="dcHatch" x="${x - 6}" y="140" width="12" height="12"/>`,
         T(x + dx, 106, ass(t(E, 'dc.sl.tx', { id, kv: S.mvKv, v: S.lvV })), 'dcNodeS', side), T(x + dx, 120, ass(E.t('dc.sl.txR')), 'dcNodeS', side),
         T(x + (i ? -12 : 12), 150, ass((S[E.lang === 'ar' ? 'incomersAr' : 'incomersEn'] || [])[i] || ''), 'dcNodeS', side), dot(x, Y.lv));
     });
-    out.push(T(16, Y.lv - 6, esc(t(E, 'dc.sl.lv', { v: S.lvV }))), seg(`M16,${Y.lv} H${mid - 8} M${mid + 8},${Y.lv} H${W - 130}`, 'on', ''),
+    out.push(T(16, Y.lv - 6, esc(t(E, 'dc.sl.lv', { v: S.lvV }))), seg(`M16,${Y.lv} H${mid - 8} M${mid + 8},${Y.lv} H${W - 130}`, 'on', '', 'mv'),
       `<rect class="dcHatch" x="${mid - 6}" y="${Y.lv - 6}" width="12" height="12"/>`, T(mid, Y.lv - 12, ass(S.coupler || ''), 'dcNodeS', 'middle'));
     /* the generators, their breaker (inferred from the transfer switches) and the generator bus, on standby */
     if(gens){
       const g = P0.gens, gx = W - 60;
       out.push(`<g${pathAttr(tr, gens.id)} class="dcGenSym"><circle cx="${gx}" cy="40" r="15"/>${T(gx, 45, 'G', 'dcNodeT', 'middle')}</g>`,
-        T(gx - 24, 36, esc(t(E, 'dc.pc.gens', { r: g.ready, n: g.total })), 'dcNodeT', 'end'), T(gx - 24, 51, esc(E.t('dc.sl.standby')), 'dcNodeS', 'end'),
-        seg(`M${gx},55 V112 M${gx},124 V${Y.gen}`, 'standby', ''), `<rect class="dcInf" x="${gx - 6}" y="112" width="12" height="12"/>`,
+        T(gx - 24, 36, esc(t(E, 'dc.pc.gens', { r: g.ready, n: g.total })), 'dcNodeT', 'end'), T(gx - 24, 51, esc(RS && RPX.lines(E, gens, RS) ? RPX.lines(E, gens, RS)[1] : E.t('dc.sl.standby')), 'dcNodeS', 'end'),
+        seg(`M${gx},55 V112 M${gx},124 V${Y.gen}`, 'standby', '', 'gen'), `<rect class="dcInf" x="${gx - 6}" y="112" width="12" height="12"/>`,
         T(gx - 14, 116, ass(S.genBreaker || ''), 'dcNodeS', 'end'), T(gx - 14, 131, esc(t(E, 'dc.sl.inferred', { a: ats.map(a => a.id).join(', ') })), 'dcNodeS', 'end'),
-        seg(`M16,${Y.gen} H${gx}`, 'standby', ''), T(W - 16, Y.gen + 14, esc(E.t('dc.sl.genBus')), 'dcNodeS', 'end'));
+        seg(`M16,${Y.gen} H${gx}`, 'standby', '', 'gen'), T(W - 16, Y.gen + 14, esc(E.t('dc.sl.genBus')), 'dcNodeS', 'end'));
     }
     /* the UPS row: feed A, the mechanical board, feed B */
     const slot = W / upsRow.length, centre = {};
@@ -2820,7 +2830,7 @@
       out.push(n.kind === 'board'
         ? box(n, cx - w / 2, Y.ats, w, [ass(n.id), esc(t(E, 'dc.sl.board', { v: num(n.kw) }))], { kind: 'board' })
         : box(n, cx - w / 2, Y.ats, w, [esc(n.id), esc(t(E, 'dc.pc.in', { f: n.feed, v: num(n.kwIn) }))]));
-      if(n.kind === 'board') out.push(seg(`M${cx},${Y.ats + 40} V${Y.ups}`, 'on', ''),
+      if(n.kind === 'board') out.push(seg(`M${cx},${Y.ats + 40} V${Y.ups}`, 'on', '', n.id),
         box(n, cx - 80, Y.ups, 160, [esc(E.t('dc.pc.board')), esc(t(E, 'dc.sl.boardKw', { v: num(n.kw) }))], { kind: 'board', dashed: true, key: '' }));
       else {
         out.push(seg(`M${cx},${Y.ats + 40} V${Y.atsBus}`, 'on', n.id), dot(cx, Y.atsBus));
@@ -2854,7 +2864,7 @@
       out.push(box({ id: '' }, x1, Y.hall, x2 - x1, [esc(word(E, h)), esc(line)].concat(tr && tr.hall === h.id ? [esc(tr.rack.id)] : []), { kind: 'hall', hall: h.id, key: 'hall:' + h.id }));
     });
     const defs = '<defs><pattern id="dcHatchP" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V4" class="dcHatchL"/></pattern></defs>';
-    return `<svg class="dcChain dcSl" dir="ltr"${tr ? ' data-trace="1"' : ''} ${zoomStyle(E, 900)} viewBox="0 0 ${W} ${Y.hall + 64}" role="img" aria-label="${esc(E.t('dc.sl.t'))}">${defs}${out.join('')}</svg>`;
+    return `<svg class="dcChain dcSl" dir="ltr"${tr ? ' data-trace="1"' : ''}${RS ? ' data-rp="1"' : ''} ${zoomStyle(E, 900)} viewBox="0 0 ${W} ${Y.hall + 64}" role="img" aria-label="${esc(E.t('dc.sl.t'))}">${defs}${out.join('')}</svg>`;
   }
   const slLegend = (E, tr) => `<div class="dcLegend dcSlLeg"><span data-k="ass"><b>A</b> ${esc(E.t('dc.sl.lg.ass'))}</span><span>${esc(t(E, 'dc.sl.lg.st', { n: E.data.dataCentre.records.readS.EPMS }))}</span><span data-state="on">${esc(E.t('dc.pc.leg.on'))}</span>
     <span data-state="standby">${esc(E.t('dc.pc.leg.standby'))}</span><span data-state="off">${esc(E.t('dc.pc.leg.off'))}</span><span data-k="read">${esc(E.t('dc.sl.lg.read'))}</span>
@@ -2883,12 +2893,13 @@
     const row = t(E, 'dc.ev.row', { a: ev.asset, d: t(E, 'dc.ev.dur', { m: Math.floor(gap / 60), s: gap % 60 }), f: hhmm(at(tf)), to: hhmm(at(rt)) });
     const pqRow = dc.pq && subOn('pq') ? pqRowOf(E, at(lost)) : null;
     const see = pqRow ? `<button type="button" class="btnG btnSm dcEvSee" data-act="dcPqSee" data-v="${esc(pqRow.id)}" data-tip="${esc(t(E, 'dc.ev.seePqTip', { t: hhmm(at(lost)) }))}">${esc(E.t('dc.ev.seePq'))}</button>` : '';
+    const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E)), rpRow = i => RPX ? RPX.rowAttr(E, i) : '';
     const evRow = `<div class="dcEvLine"><button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${whEvBtn(E, at(lost), 'events', 'dcEvWh')}${see}</div>`;
-    if(!open) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${RPX ? RPX.start(E, 'events') : ''}${whEvBtn(E, at(lost), 'events', 'dcEvWh')}${see}</div>`;
+    if(!open && !rp) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
     let body = '';
     ev.steps.forEach((s, i) => {
-      body += `<tr><td>${i + 1}</td><td>${esc(word(E, s))} ${info(E, [word(E, s, 'src')], 'dc-ev-' + s.key)}</td>
+      body += `<tr${rpRow(i)}><td>${i + 1}</td><td>${esc(word(E, s))} ${info(E, [word(E, s, 'src')], 'dc-ev-' + s.key)}</td>
         <td class="dcMono">${hhmmss(at(s))}</td><td class="dcMono">${hhmmss(fin(s))}</td><td class="dcMono">${hhmmss(eko(s))}</td>
         <td>${esc(E.t('dc.ev.by.' + s.by))}<small dir="${E.lang === 'ar' && s.devicesAr ? 'rtl' : 'ltr'}">${esc((E.lang === 'ar' && s.devicesAr) || s.devices)}</small></td>
         <td><span class="dcSrcs">${s.paths.map(p => `<span class="dcSrc" data-src="${p}">${esc(E.t('dc.ev.p.' + p))}</span>`).join('')}</span></td></tr>`;
@@ -2903,6 +2914,13 @@
     const upsKw = dc.power.nodes.filter(n => n.type === 'ups').reduce((sum, n) => sum + (n.kw || 0), 0);
     const run = rt.at - tf.at, batt = tf.at - lost.at;
     const foot = t(E, 'dc.ev.footI', { f: hhmm(at(tf)), to: hhmm(at(rt)), m: Math.round(run / 60), g: num(util.kw * run / 3600), s: batt, b: num(upsKw * batt / 3600, 1) });
+    if(rp){
+      /* the replay: the one line above its bar, the ladder under them with the step it is on marked; the row, tools and note step aside */
+      const draw = RPX.view(E) === 'single' ? singleLine(E, null) : powerDrawing(E, null);
+      return `<div class="alcard dcCard dcEv dcRpCard" data-rp="1"><div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}<span class="dcGrow"></span>${RPX.views(E)}</div>
+        <div class="dcDraw">${draw}</div>${RPX.legend(E)}${RPX.bar(E)}
+        <div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+    }
     return `<div class="alcard dcCard dcEv">${head}${evRow}
       <div class="dcEvTools"><p><b>${esc(E.t('dc.ev.title'))}</b>${info(E, [E.t('dc.ev.titleI')], 'dc-ev-t')}</p>
         <button type="button" class="btnG btnSm" data-act="dcEvShowed" aria-pressed="${showed}">${esc(E.t('dc.ev.showed'))}</button></div>
@@ -2918,19 +2936,20 @@
     const head = `<div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', 'power'))}</span>${back}</div>`;
     if(!dc || !dc.power) return `<div class="pwarea dcPower" data-pg="dc-power">${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const tab = PC_TABS.includes(E.state.dcPcTab) ? E.state.dcPcTab : 'chain';
-    const tr = tab !== 'events' && E.state.dcTrace ? traceOf(E, E.state.dcTrace) : null;
+    const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E));   /* the replay of the last power event: no trace, no cards */
+    const tr = tab !== 'events' && !rp && E.state.dcTrace ? traceOf(E, E.state.dcTrace) : null;
     const tabs = `<div class="pftabs dcTabs" role="tablist">${PC_TABS.map(id =>
       `<button type="button" class="pftab" role="tab" aria-selected="${id === tab}" data-act="dcPcTab" data-v="${id}">${esc(E.t('dc.pc.tab.' + id))}</button>`).join('')}</div>`;
     let card;
     if(tab === 'events') card = powerEvents(E);
     else {
       const single = tab === 'single';
-      const WI = window.EKO_DC_WI, side = WI && WI.on(E) ? WI.card(E) : E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
+      const WI = window.EKO_DC_WI, side = rp ? '' : WI && WI.on(E) ? WI.card(E) : E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
       const chip = tr ? `<span class="dcTrChip"><b>${esc(E.t('dc.tr.chip'))}</b> <span dir="ltr">${esc(tr.rack.id)}</span>
         <button type="button" class="btnG btnSm" data-act="dcTrClear">${esc(E.t('dc.tr.clear'))}</button></span>` : '';
-      card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}
-          <span class="dcGrow"></span>${tracePicker(E, tr)}${zoomBar(E)}</div>
-        ${!single && window.EKO_DC_AH ? window.EKO_DC_AH.strip(E) : ''}<div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
+      card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}${single && RPX ? (rp ? RPX.mode(E) : RPX.start(E, 'sl')) : ''}
+          <span class="dcGrow"></span>${rp ? '' : tracePicker(E, tr)}${zoomBar(E)}</div>
+        ${rp && single ? RPX.bar(E) : ''}${!single && !rp && window.EKO_DC_AH ? window.EKO_DC_AH.strip(E) : ''}<div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
     }
     return `<div class="pwarea dcPower" data-pg="dc-power">${back ? `<p class="dcThBack">${back}</p>` : ''}${window.EKO_DC_WI && window.EKO_DC_WI.on(E) ? window.EKO_DC_WI.bar(E) : powerBanner(E)}${powerTiles(E)}${tabs}${card}</div>`;
