@@ -52,8 +52,9 @@
 
       flyTo: function (assetId, options) {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.flyToAsset) {
-          window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
+          return window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
         }
+        return false;
       },
       resetView: function () {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.resetView) window.EKO_HOST_ENGINE.resetView();
@@ -128,6 +129,7 @@
         pendingStyle = id;
         styleTimer = setTimeout(function () { styleTimer = 0; pendingStyle = null; applyStyle(id); }, STYLE_DELAY_MS);
       },
+      cancelStyle: cancelStyle,
       setAssetColor: noop,
       clearAssetColors: noop,
 

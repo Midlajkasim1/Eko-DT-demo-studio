@@ -893,7 +893,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         // real position and would float at an arbitrary spot.
         if (!bimId) return HIDDEN
         entry = locatedNow(bimId)
-        if (!entry || entry.model.object?.visible === false) return HIDDEN   // unknown, or its model is isolated away
+        if (!entry || entry.model.object?.visible === false || levelHidden.get(entry.model)?.has(entry.localId)) return HIDDEN
       }
 
       const world = worldBoxOf(entry).getCenter(new THREE.Vector3())
@@ -1325,6 +1325,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       const levelKey = levelId + (alone ? '|alone' : '')
       if (!force && levelKey === lastLevelId) return
       lastLevelId = levelKey
+      engine.settleView?.()
       const seq = ++levelSeq
       for (const model of engine.fragments?.models?.list?.values() ?? []) {
         const m = model as any
@@ -2822,6 +2823,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         + (keepContext ? '+ctx' : '') + '#' + [...new Set(models.map(m => m.modelId))].sort().join(',')
       if (!force && key === lastLayerKey) return
       lastLayerKey = key
+      engine.settleView?.()
       const shown = layerVisibility(models, layerId, { keepContext, spacesVisible: spacesShown() })
       const fragList = engine.fragments?.models?.list
       for (const m of models) {

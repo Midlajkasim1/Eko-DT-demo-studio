@@ -8,7 +8,7 @@ window.EKO_LAYOUTS.heatmap = {
   "heatMode": true,
   "widgets": [
     { "id": "model", "type": "viewer3d", "grid": { "x": 0, "y": 0, "w": 18, "h": 12 },
-      "config": { "markers": false, "heat": true, "pills": false } },
+      "config": { "markers": true, "heat": true, "pills": false } },
     { "id": "panel", "type": "heatPanel", "grid": { "x": 18, "y": 0, "w": 6, "h": 12 },
       "binding": { "data": "heat" } }
   ]

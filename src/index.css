@@ -806,6 +806,11 @@ html, body, #root { height: 100%; overflow: hidden; background: var(--bg); color
 .viewer-canvas-wrapper:has(.dashboard-native-container :is(.regrail, .regmodelwrap)) > .viewer-toolbar {
   display: none;
 }
+/* from 1024px the toolbar keeps its bottom-centre spot on the register too; the table and card end above its row */
+@media (min-width: 1024px) {
+  .viewer-canvas-wrapper:has(.dashboard-native-container :is(.regrail, .regmodelwrap)) > .viewer-toolbar { display: flex; }
+  .viewer-canvas-wrapper:has(> .viewer-toolbar) .dashboard-native-container #mount:has(> :is(.regrail, .regmodelwrap)) > :is(.dgwrap, #assetpanel) { padding-bottom: 66px; }
+}
 
 /* A stacked asset sheet (window <= 1023px) spans the whole window and keeps its Locate / Work order buttons at
    the bottom. The Studio's toolbar and side tabs are drawn over it, so while it is open they step aside. */
