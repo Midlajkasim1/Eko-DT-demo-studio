@@ -2618,15 +2618,47 @@ function wiDrive(lang = 'en') {
 const wiCard = h => cdText((h.match(/<aside class="dcNc alcard dcWiCard"[\s\S]*?<\/aside>/) || [''])[0])
 const wiTiles = h => cdText((h.match(/<div class="dcTiles">[\s\S]*?<\/div><div class="pftabs|<div class="dcTiles">[\s\S]*?<div class="pftabs/) || [''])[0])
 
-test('Power chain What if: every tile offers one what if that names its asset; the chiller one goes to Capacity', () => {
+test('Power chain What if: every tile has a short What if link in its header that names its asset; the chiller one goes to Capacity', () => {
   const { html, fire, E2 } = wiDrive(), h = html()
-  assert.equal((h.match(/class="btnG btnSm dcWiGo"/g) || []).length, 4)
-  assert.match(h, /data-act="dcWi" data-v="GEN-DC-GF-01">What if GEN-DC-GF-01 is out</)
-  assert.match(h, /data-act="dcWi" data-v="UPS-2B">What if UPS-2B is out</)
-  assert.match(h, /data-act="dcWi" data-v="PDU-H1E-A">What if PDU-H1E-A is out</)
-  assert.match(h, /data-act="dcWiCap">What if racks are added: Capacity</)
+  assert.equal((h.match(/class="dcTileGo dcWiGo"/g) || []).length, 4)
+  assert.match(h, /data-act="dcWi" data-v="GEN-DC-GF-01" title="What if GEN-DC-GF-01 is out" aria-label="What if GEN-DC-GF-01 is out">What if</)
+  assert.match(h, /data-act="dcWi" data-v="UPS-2B" title="What if UPS-2B is out"[^>]*>What if</)
+  assert.match(h, /data-act="dcWi" data-v="PDU-H1E-A" title="What if PDU-H1E-A is out"[^>]*>What if</)
+  assert.match(h, /data-act="dcWiCap" title="What if racks are added: Capacity"[^>]*>Capacity what if</)
+  assert.match(h, /<div class="dcH"><span>Chillers<\/span>[\s\S]*?class="dcTileGo dcWiGo"/, 'the link is in the header row')
   let to = null; E2.go = (...a) => { to = a }
   fire('dcWiCap'); assert.equal(E2.state.dcCpTab, 'wi'); assert.deepEqual(to, ['dc-capacity', 'datacentre', 'capacity'])
+})
+
+test('Power chain: a coloured tile opens its record as a whole, the planned work opens from Hall feeds, and a marker opens its own record', () => {
+  const { html } = wiDrive(), h = html()
+  const tiles = h.match(/<div class="dcTile"[^>]*>/g)
+  assert.equal(tiles.length, 4)
+  assert.match(tiles[0], /data-sev="critical" data-act="openAsset" data-asset="CH-DC-GF-03" data-tab="alarms" role="button" tabindex="0" title="Open the record of CH-DC-GF-03"/)
+  assert.match(tiles[2], /data-act="openAsset" data-asset="UPS-2B"/)
+  assert.match(tiles[3], /data-act="openAsset" data-asset="PDU-H1E-B"[^>]*title="Open the record of PDU-H1E-B"/, 'the planned work')
+  assert.doesNotMatch(tiles[1], /data-act/, 'a tile with nothing against it is not a button')
+  assert.doesNotMatch(h, /<button[^>]*class="dcTileV"/, 'the text is not a second button inside the tile')
+  const mark = h.match(/<g class="dcMk" [^>]*data-asset="UPS-2B"[^>]*>/)
+  assert.ok(mark && /data-act="openAsset"/.test(mark[0]) && /role="button"/.test(mark[0]), 'the alarm marker opens the record')
+  const wr = h.match(/<g class="dcMk dcMkWo" [^>]*>/)
+  assert.ok(wr && /data-asset="PDU-H1E-B"/.test(wr[0]) && /maintenance window WO-7299/.test(wr[0]), 'a wrench marks the planned PDU')
+})
+
+test('Power chain: the side panel of a UPS carries Open in schematic and What if it is lost; a chiller only the schematic', () => {
+  const { window, E } = overview('demo', 'en', { querySelector: () => null, addEventListener() {} })
+  const head = { insertAdjacentElement(where, el) { this.row = el } }
+  const created = []
+  const doc = { querySelector: sel => (/aphead/.test(sel) ? head : null), createElement: () => { const el = { dataset: {}, remove() {}, set innerHTML(v) { this.html = v } }; created.push(el); return el }, addEventListener() {} }
+  window.document = doc
+  window.EKO = { ...E, state: { assetSel: 'UPS-2B', pageId: 'dc-power' }, set() {}, go() {} }
+  window.EKO_DC_UI.sidePlace(window.EKO)
+  assert.match(created[0].html, /data-act="dcApSchem" data-v="UPS-2B">Open in schematic</)
+  assert.match(created[0].html, /data-act="dcApWi" data-v="UPS-2B">What if UPS-2B is lost \(Power chain\)</)
+  created.length = 0; head.row = null
+  window.EKO.state.assetSel = 'CH-DC-GF-03'
+  window.EKO_DC_UI.sidePlace(window.EKO)
+  assert.match(created[0].html, /dcApSchem/); assert.doesNotMatch(created[0].html, /dcApWi/)
 })
 
 test('Power chain What if: one UPS out puts its pair on the halls alone, with the battery from the discharge table, in neutral words', () => {

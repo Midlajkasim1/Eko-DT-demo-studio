@@ -75,6 +75,13 @@
 
 .dashboard-native-container .dcTiles{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px }
 .dashboard-native-container .dcTile{ padding:10px 12px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .dcTile[data-act]{ cursor:pointer }
+.dashboard-native-container .dcTile[data-act]:hover{ border-color:var(--t3) }
+.dashboard-native-container .dcTile[data-act]:focus-visible{ outline:2px solid var(--link); outline-offset:1px }
+.dashboard-native-container .dcTile[data-act] .dcTileV{ text-decoration:underline dotted }
+/* the What if link sits at the end of the tile's header row, as plain link text */
+.dashboard-native-container .dcTileGo{ align-self:center; margin-inline-start:auto; padding:0; border:0; background:none; color:var(--link); font:inherit; font-size:var(--txSubSz); cursor:pointer; white-space:nowrap }
+.dashboard-native-container .dcTileGo:hover{ text-decoration:underline }
 .dashboard-native-container .dcTileV{ margin:6px 0 0; padding:0; border:0; background:none; color:var(--t1); font:inherit; text-align:start }
 .dashboard-native-container button.dcTileV{ cursor:pointer; text-decoration:underline dotted }
 @media (max-width: 1100px){ .dashboard-native-container .dcTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) } }
@@ -205,7 +212,17 @@
 .dashboard-native-container .dcNodeMark{ fill:#eab308 }
 .dashboard-native-container .dcNodeMark[data-sev="critical"]{ fill:#ef4444 }
 .dashboard-native-container .dcNodeMark[data-sev="high"]{ fill:#f97316 }
-.dashboard-native-container .dcNodeMarkT{ fill:#111; font-size:12px; font-weight:700 }
+.dashboard-native-container .dcNodeMarkT{ fill:#111; font-size:12px; font-weight:700; pointer-events:none }
+/* the extra row under the side panel's header: Open in schematic, What if X is lost */
+#assetpanel .dcApX{ display:flex; flex-wrap:wrap; gap:6px; padding:6px 14px 2px }
+/* the markers on a box open their record; the wrench is neutral */
+.dashboard-native-container .dcMk{ cursor:pointer }
+.dashboard-native-container .dcMkHit{ fill:transparent }
+.dashboard-native-container .dcMk:hover .dcNodeMark, .dashboard-native-container .dcMk:focus-visible .dcNodeMark{ stroke:var(--t1); stroke-width:1.6 }
+.dashboard-native-container .dcMk:focus-visible{ outline:none }
+.dashboard-native-container .dcMkWoC{ fill:var(--s2); stroke:var(--t3); stroke-width:1.2 }
+.dashboard-native-container .dcMkWoP{ fill:var(--t2) }
+.dashboard-native-container .dcMkWo:hover .dcMkWoC, .dashboard-native-container .dcMkWo:focus-visible .dcMkWoC{ stroke:var(--t1) }
 .dashboard-native-container .dcLegend{ display:flex; gap:22px; margin-block-start:10px; color:var(--t3); font-size:11px }
 .dashboard-native-container .dcLegend span::before{ content:''; display:inline-block; width:22px; margin-inline-end:6px; vertical-align:middle; border-block-start:1.5px solid var(--t2) }
 .dashboard-native-container .dcLegend span[data-state="standby"]::before{ border-block-start-style:dashed }

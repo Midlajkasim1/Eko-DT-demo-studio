@@ -51,7 +51,9 @@
     ['tHallLost', '{h}: no supply', '{h}: بلا تغذية'],
     ['go', 'What if {id} is out', 'ماذا لو خرجت {id} من الخدمة'],
     ['goCap', 'What if racks are added: Capacity', 'ماذا لو أضيفت خزائن: السعة'],
-    ['in', 'in what if', 'ضمن ماذا لو']
+    ['in', 'in what if', 'ضمن ماذا لو'],
+    ['link', 'What if', 'ماذا لو'],
+    ['linkCap', 'Capacity what if', 'ماذا لو للسعة']
   ];
   WORDS.forEach(([k, en, ar]) => { I.en['dc.wi.' + k] = en; I.ar['dc.wi.' + k] = ar; });
   const w = (E, k, v) => U.t(E, 'dc.wi.' + k, v);
@@ -173,9 +175,10 @@
     return null;
   }
   const tileGo = (E, key) => {
-    if(key === 'chillers') return U.subOn('capacity') ? `<button type="button" class="btnG btnSm dcWiGo" data-act="dcWiCap">${esc(w(E, 'goCap'))}</button>` : '';
+    /* a short link in the tile's header, as the demo has it; the full sentence stays as its name and tip */
+    if(key === 'chillers') return U.subOn('capacity') ? `<button type="button" class="dcTileGo dcWiGo" data-act="dcWiCap" title="${esc(w(E, 'goCap'))}" aria-label="${esc(w(E, 'goCap'))}">${esc(w(E, 'linkCap'))}</button>` : '';
     const id = target(E, key);
-    return id ? `<button type="button" class="btnG btnSm dcWiGo" data-act="dcWi" data-v="${esc(id)}">${esc(w(E, 'go', { id }))}</button>` : '';
+    return id ? `<button type="button" class="dcTileGo dcWiGo" data-act="dcWi" data-v="${esc(id)}" title="${esc(w(E, 'go', { id }))}" aria-label="${esc(w(E, 'go', { id }))}">${esc(w(E, 'link'))}</button>` : '';
   };
 
   /* the mode bar and the card */
@@ -206,7 +209,7 @@
     });
   }
 
-  window.EKO_DC_WI = { on, outOf, scenario, tileText, tileGo, target, bar, card, marks, hallLost, minutes };
+  window.EKO_DC_WI = { on, outOf, scenario, tileText, tileGo, target, bar, card, marks, hallLost, minutes, known };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
     /* the node card's button and a tile's link: the power chain tab shows it; a node card or a hall card gives way */
     dcWi: el => { const E = window.EKO; if(!known(E, el.dataset.v)) return; E.set({ dcWi: el.dataset.v, dcNd: null, dcHc: null, dcPcTab: E.state.dcPcTab === 'events' ? 'chain' : E.state.dcPcTab });

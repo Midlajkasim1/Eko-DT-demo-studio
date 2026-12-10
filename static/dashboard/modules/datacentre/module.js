@@ -43,6 +43,10 @@
     'dc.th.notMetered': 'not metered',
     'dc.pc.normal': 'Normal · Redundancy state now: {s}',
     'dc.pc.planned': 'Planned',
+    'dc.pc.openRec': 'Open the record of {id}',
+    'dc.pc.openMk': '{id}: {what}',
+    'dc.pc.wrench': '{id}: maintenance window {wo}',
+    'dc.pc.wiLost': 'What if {id} is lost (Power chain)',
     'dc.pc.title': 'Power chain',
     'dc.pc.i': 'What feeds each hall now, from the utility and the generators through the transfer switches, the UPS systems and the PDUs. Press a unit or a hall to open its card.',
     'dc.pc.col.sources': 'Sources',
@@ -1030,6 +1034,10 @@
     'dc.th.notMetered': 'غير مقاسة',
     'dc.pc.normal': 'طبيعي · حالة التكرار الاحتياطي الآن: {s}',
     'dc.pc.planned': 'مخطط',
+    'dc.pc.openRec': 'افتح سجل {id}',
+    'dc.pc.openMk': '{id}: {what}',
+    'dc.pc.wrench': '{id}: نافذة صيانة {wo}',
+    'dc.pc.wiLost': 'ماذا لو فُقدت {id} (سلسلة الطاقة)',
     'dc.pc.title': 'سلسلة الطاقة',
     'dc.pc.i': 'ما يغذي كل قاعة الآن، من المرافق والمولدات عبر مفاتيح التحويل ووحدات UPS ووحدات توزيع الطاقة. اضغط وحدة أو قاعة لفتح بطاقتها.',
     'dc.pc.col.sources': 'المصادر',
@@ -2413,12 +2421,17 @@
     const dc = E.data.dataCentre;
     /* in a what if the tiles say the state after the loss, with a neutral mark; otherwise each offers its what if */
     const WI = window.EKO_DC_WI, wi = !!(WI && WI.on(E));
-    const tile = (id, text, note, alarm, key) => `<div class="dcTile"${alarm && !wi ? ` data-sev="${esc(alarm.sev)}"` : ''}${wi ? ' data-wi="1"' : ''}>
-      <div class="dcH"><span>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}</div>
+    /* the whole tile opens the record that colours it (an alarm, or the planned work on the hall feeds), as the demo's does;
+       its info button and its What if link keep their own presses */
+    const tile = (id, text, note, alarm, key, work) => {
+      const rec = !wi && (alarm ? alarm.asset : work ? work.asset : null);
+      return `<div class="dcTile"${alarm && !wi ? ` data-sev="${esc(alarm.sev)}"` : ''}${wi ? ' data-wi="1"' : ''}${rec ? ` ${openAsset(rec)} role="button" tabindex="0" title="${esc(t(E, 'dc.pc.openRec', { id: rec }))}"` : ''}>
+      <div class="dcH"><span>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}${!wi && WI ? WI.tileGo(E, key) : ''}</div>
       ${wi ? `<p class="dcTileV">${esc(WI.tileText(E, key) || text)}</p><p class="dcMeta dcWiIn">${esc(E.t('dc.wi.in'))}</p>`
-        : alarm ? `<button type="button" class="dcTileV" ${openAsset(alarm.asset)}>${esc(text)}</button>` : `<p class="dcTileV">${esc(text)}</p>`}${!wi && WI ? WI.tileGo(E, key) : ''}</div>`;
+        : `<p class="dcTileV">${esc(text)}</p>`}</div>`;
+    };
     return `<div class="dcTiles">${dc.redundancy.map(g => tile('dc.red.' + g.id, nowText(E, g), word(E, g), worst(active(E).filter(a => g.assets.includes(a.asset))), g.id))
-      .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null, 'halls')}</div>`;
+      .join('')}${tile('dc.red.halls', hallFeeds(E), E.t('dc.h.i'), null, 'halls', (dc.work || [])[0])}</div>`;
   }
 
   /* the drawing: five columns left to right in both languages (a power flow drawing), in one SVG */
@@ -2448,7 +2461,11 @@
   /* the drawings stay left to right in both languages; an Arabic line inside them still reads right to left */
   const rtl = (E, s) => E.lang === 'ar' ? '‫' + s + '‬' : s;
   /* the alarm marker on a node's corner, in the alarm's priority colour */
-  const markAt = (alarm, x, y) => alarm ? `<g transform="translate(${x},${y})"><circle r="9" class="dcNodeMark" data-sev="${esc(alarm.sev)}"/><text y="4" text-anchor="middle" class="dcNodeMarkT">!</text></g>` : '';
+  /* a press on the marker opens that alarm's record in the side panel, as in the demo; a press on the box opens the node card */
+  const markAt = (E, alarm, x, y) => alarm ? `<g class="dcMk" transform="translate(${x},${y})" data-act="openAsset" data-asset="${esc(alarm.asset)}" data-tab="alarms" role="button" tabindex="0" aria-label="${esc(t(E, 'dc.pc.openMk', { id: alarm.asset, what: (E.lang === 'ar' ? alarm.shortAr || alarm.plainAr : alarm.shortEn || alarm.plainEn) || '' }))}"><title>${esc(alarm.asset)}</title><circle r="11" class="dcMkHit"/><circle r="9" class="dcNodeMark" data-sev="${esc(alarm.sev)}"/><text y="4" text-anchor="middle" class="dcNodeMarkT">!</text></g>` : '';
+  /* the planned-work marker: a neutral wrench, never an alarm colour; it opens the work order's record */
+  const WRENCH = 'M10.5 2.2a3.4 3.4 0 0 0-3.9 4.4L2.4 10.8a1.3 1.3 0 0 0 1.8 1.8l4.2-4.2a3.4 3.4 0 0 0 4.4-3.9l-2 2-1.8-.5-.5-1.8z';
+  const workAt = (E, work, x, y) => work ? `<g class="dcMk dcMkWo" transform="translate(${x},${y})" data-act="openAsset" data-asset="${esc(work.asset)}" data-tab="alarms" role="button" tabindex="0" aria-label="${esc(t(E, 'dc.pc.wrench', { id: work.asset, wo: work.wo }))}"><title>${esc(work.asset)} ${esc(work.wo)}</title><circle r="11" class="dcMkHit"/><circle r="9" class="dcMkWoC"/><path class="dcMkWoP" transform="translate(-5.6 -5.6) scale(.7)" d="${WRENCH}"/></g>` : '';
   /* a drawing's width at the present zoom: 1 fits the card */
   const zoomStyle = (E, minPx) => { const z = E.state.dcZoom || 1; return `style="inline-size:${(z * 100).toFixed(0)}%;min-inline-size:${Math.round(minPx * z)}px"`; };
   const pathAttr = (tr, key) => tr && tr.on[key] ? ` data-path="${tr.on[key]}"` : '';
@@ -2464,7 +2481,7 @@
       height[col] = sizes.reduce((a, b) => a + b, 0) + (nodes.length - 1) * 14;
       box[col] = { nodes, sizes };
     });
-    const H = Math.max(560, ...height.map(h => h + 40)) + TOP;
+    const H = Math.max(500, ...height.map(h => h + 40)) + TOP;
     const pos = {};
     COLS.forEach((c, col) => {
       const { nodes, sizes } = box[col], free = (H - TOP - height[col]) / (nodes.length + 1);
@@ -2490,7 +2507,7 @@
       }
       const act = n.kind === 'gens' ? '' : n.kind === 'hall' ? press(E, 'dcHallCard', n.hall) : press(E, 'dcNode', n.id);
       return `<g class="dcNode"${act} data-kind="${n.kind || 'unit'}"${WM && WM.node[n.id] ? ` data-wi="${WM.node[n.id]}"` : ''}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${work ? ' data-work="1"' : ''}${n.kind === 'board' ? ' data-work="1"' : ''}${pathAttr(tr, n.id)}>
-        <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${markAt(alarm, x + NODE_W - 10, y - 6)}</g>`;
+        <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="6"/>${text}${extra}${markAt(E, alarm, x + NODE_W - 10, y - 6)}${workAt(E, work, x + NODE_W - (alarm ? 34 : 10), y - 6)}</g>`;
     }).join('');
     const heads = COLS.map((c, col) => `<text x="${col * GAP}" y="14" class="dcColT">${esc(E.t('dc.pc.col.' + c).toLocaleUpperCase())}</text>`).join('');
     return `<svg class="dcChain" dir="ltr"${tr ? ' data-trace="1"' : ''} ${zoomStyle(E, 900)} viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="${esc(E.t('dc.pc.title'))}">${heads}${links}${nodes}</svg>`;
@@ -2760,7 +2777,7 @@
     const box = (n, x, y, w, lines, opts) => {
       const o = opts || {}, alarm = n.id && alarmOf(n.id), h = 10 + lines.length * 15;
       return `<g class="dcNode" data-kind="${o.kind || 'unit'}"${o.kind === 'hall' ? press(E, 'dcHallCard', o.hall) : press(E, 'dcNode', n.id)}${alarm ? ` data-sev="${esc(alarm.sev)}"` : ''}${o.dashed ? ' data-work="1"' : ''}${pathAttr(tr, o.key || n.id)}>
-        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>${lines.map((l, i) => T(x + 8, y + 16 + i * 15, l, i === 0 ? 'dcNodeT' : 'dcNodeS')).join('')}${markAt(alarm, x + w - 8, y - 4)}</g>`;
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>${lines.map((l, i) => T(x + 8, y + 16 + i * 15, l, i === 0 ? 'dcNodeT' : 'dcNodeS')).join('')}${markAt(E, alarm, x + w - 8, y - 4)}${workAt(E, n.id && o.kind !== 'hall' ? work(n.id) : null, x + w - (alarm ? 32 : 8), y - 4)}</g>`;
     };
     const out = [];
     const Y = { mvBus: 88, lv: 166, gen: 184, ats: 204, atsBus: 256, ups: 268, rbi: 332, brk: 400, pdu: 420, hall: 480 };
@@ -4247,7 +4264,30 @@
     dcWhDrop: () => { whRet = null; whPaint(window.EKO); }
   };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, WH_ACTS);
-  window.EKO_PLUGIN_AFTER = E => { whPaint(E); gnPlace(); };
+  /* the side panel of a piece of equipment carries two more ways on, as the demo's does: into the Schematic, and into a Power chain
+     what if that names the item. The panel is the host's, so the row is put in after each draw and only when the item has them. */
+  const SIDE_WI = /^(UPS-|PDU-|ATS-|UTIL-|GEN-)/;
+  function sidePlace(E){
+    if(typeof document === 'undefined' || !document.querySelector) return;
+    const old = document.querySelector('#assetpanel .dcApX'), head = document.querySelector('#assetpanel .aphead'), id = E.state && E.state.assetSel;
+    const SC = window.EKO_DC_SC, WI = window.EKO_DC_WI;
+    const schem = !!(id && subOn('schem') && SC && SC.drawn && SC.drawn(E, id) && E.state.pageId !== 'dc-schem');
+    const wi = !!(id && subOn('power') && SIDE_WI.test(id) && WI && WI.known && WI.known(E, id));
+    const key = head && (schem || wi) ? [id, E.lang, schem, wi].join('|') : '';
+    if(old && old.dataset.key === key && old.previousElementSibling === head) return;
+    if(old) old.remove();
+    if(!key) return;
+    const row = document.createElement('div');
+    row.className = 'dcApX'; row.dataset.key = key;
+    row.innerHTML = (schem ? `<button type="button" class="btnG btnSm" data-act="dcApSchem" data-v="${esc(id)}">${esc(E.t('dc.nd.schem'))}</button>` : '')
+      + (wi ? `<button type="button" class="btnG btnSm" data-act="dcApWi" data-v="${esc(id)}">${esc(t(E, 'dc.pc.wiLost', { id }))}</button>` : '');
+    head.insertAdjacentElement('afterend', row);
+  }
+  Object.assign(window.EKO_PLUGIN_ACTS, {
+    dcApSchem: el => window.EKO_PLUGIN_ACTS.dcScOpen(el),
+    dcApWi: el => { const E = window.EKO; E.set({ assetSel: null, apAlarmId: null }); E.go('dc-power', 'datacentre', 'power'); window.EKO_PLUGIN_ACTS.dcWi({ dataset: { v: el.dataset.v } }); }
+  });
+  window.EKO_PLUGIN_AFTER = E => { whPaint(E); gnPlace(); sidePlace(E); };
   if(window.EKO_DASHBOARD_LIFETIME) window.EKO_DASHBOARD_LIFETIME.addEventListener('abort', () => {
     delete window.EKO_PLUGIN_AFTER; whState = whRet = null;
     if(window.document && window.document.querySelector){ whEl('dcWh', false); whEl('dcWhRet', false); } }, { once: true });
@@ -4737,5 +4777,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, sidePlace };
 })();
