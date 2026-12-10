@@ -44,19 +44,26 @@
       })),
     };
   }
-  function unavailablePage(nav, module, pageId, sub){
+  function configuredPageGate(nav, module, pageId, sub){
     const setup = configuredDashboard();
-    if(!setup || pageId === 'report-preview') return false;
-    return nav.modules.some(item => {
-      if(item.tool) return false;   /* tool visibility controls the sidebar shortcut */
+    if(!setup || pageId === 'report-preview') return null;
+    for(const item of nav.modules){
+      if(item.tool) continue;   /* tool visibility controls the sidebar shortcut */
       const subs = item.subs || [];
-      if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) return false;
-      if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) return true;
-      if(!setup.subpages) return false;
-      return subs.some(page => ((item.id === module && page.id === sub) ||
-        (page.pageId !== item.pageId && page.pageId === pageId)) &&
-        !setup.subpages.includes(item.id + '.' + page.id));
-    });
+      if(item.id !== module && item.pageId !== pageId && !subs.some(page => page.pageId === pageId)) continue;
+      if(!setup.modules.includes(item.id) || (item.id === 'exec' && !navVisible(item))) {
+        return setup.lockedPages?.includes(item.id) && navVisible(item) ? item.id : '#hidden';
+      }
+      if(!setup.subpages) continue;
+      for(const page of subs){
+        const matches = (item.id === module && page.id === sub) || (page.pageId !== item.pageId && page.pageId === pageId);
+        const key = item.id + '.' + page.id;
+        if(matches && !setup.subpages.includes(key)) {
+          return setup.lockedPages?.includes(key) && !page.hidden && navVisible(item) ? key : '#hidden';
+        }
+      }
+    }
+    return null;
   }
   /* The mock floor drawing. The Studio viewer stays the host; only the picture the
      mock pages crop (fire, access, cameras, evacuation) is replaced. */
@@ -374,15 +381,15 @@
     pageEnabled(module, sub){
       const entry = this.nav.modules.find(item => item.id === module);
       const child = (entry?.subs || []).find(page => page.id === sub);
-      return !unavailablePage(this.nav, module, child?.pageId || entry?.pageId, sub);
+      return !configuredPageGate(this.nav, module, child?.pageId || entry?.pageId, sub);
     },
     landing(){
       const setup = configuredDashboard();
       if(setup) {
         const entry = this.nav.modules.find(m => m.id === setup.startModule);
-        if(entry && entry.id !== 'overview' && (entry.tool || navVisible(entry))) {
+        if(entry && entry.id !== 'overview' && (entry.tool || (navVisible(entry) && !entry.locked))) {
           const sub = (entry.subs || []).find(s => s.id === setup.startSubpage &&
-            !unavailablePage(this.nav, entry.id, s.pageId, s.id));
+            !configuredPageGate(this.nav, entry.id, s.pageId, s.id));
           return { pageId: sub?.pageId || entry.pageId, module: entry.id, sub: sub?.id };
         }
         return { pageId: this.overviewId(), module: 'overview' };
@@ -486,17 +493,16 @@
     stacked(){ return window.matchMedia && matchMedia('(max-width:1023px)').matches; },
 
     go(pageId, module, sub){
+      const targetModule = module ?? this.state.module;
+      const targetSub = sub ?? null;
+      const gate = configuredPageGate(this.nav, targetModule, pageId, targetSub)
+        || window.EKO_ADDONS?.lockFor(this, targetModule, targetSub);
+      if(gate === '#hidden'){ this.go(this.overviewId(), 'overview', null); return; }
+      if(gate){ this.set({ born:'dlg', teaserKey: gate, dlg:'teaser', mobMore:false }); return; }
       /* WP-CORE-07A: arriving on the Alarm Center by any way in shows its list, even if the right panel was collapsed elsewhere */
       if(pageId === 'alarm-center') this.state.panMin = false;
-      if(unavailablePage(this.nav, module ?? this.state.module, pageId, sub)) {
-        this.go(this.overviewId(), 'overview', null);
-        return;
-      }
       if(pageId !== this.state.pageId && this.engine && this.engine.setLabels && !(window.EKO_SCN && window.EKO_SCN.on(this))) this.engine.setLabels(null);   /* E15 port (D182): labels on the model belong to the page that set them */
       if(pageId !== 'sec-evac' && window.EKO_EVACP) window.EKO_EVACP.stopReplay(false);   /* E15 port (E6): the evacuation replay belongs to the Evacuation page */
-      const gate = window.EKO_ADDONS && window.EKO_ADDONS.lockFor(this, module ?? this.state.module, sub);   /* D125: a gated route opens its add-on, never a half page */
-      if(gate === '#hidden'){ this.go(this.overviewId(), 'overview', null); return; }   /* E15 port (D169): a route this site hides goes to its Overview, never an add-on card */
-      if(gate){ this.set({ born:'dlg', teaserKey: gate, dlg:'teaser', mobMore:false }); return; }
       if(pageId !== this.state.pageId) this.state._prev = { pageId: this.state.pageId, module: this.state.module, sub: this.state.sub };
       this.state.bimBack = null;    /* a way back from the model belongs to one visit to it */
       this.state.locFocus = null;   /* any navigation (the logo, a module, search, Back) ends Locate-in-3D focus */
@@ -505,8 +511,6 @@
       if(pageId !== 'sec' && window.EKO_SECW && !(window.EKO_SCN && window.EKO_SCN.on(this))) window.EKO_SECW.leave(this);
       if(this.state.roofView) closeRoofView();   /* ...and the Hospital roof schematic, which stands in the content area */
       if(window.EKO_SURF) window.EKO_SURF.closeAll();          /* R4 (D67) */
-      const targetModule = module ?? this.state.module;
-      const targetSub = sub ?? null;
       const moved = pageId !== this.state.pageId || targetModule !== this.state.module || targetSub !== this.state.sub;
       if (this.medicalLiveUi && this.state.hmPlay && !['energy', 'heatmap'].includes(pageId)) {
         clearInterval(this._hmTimer); this._hmTimer = null;
@@ -769,7 +773,10 @@
 
   /* E15: a module the nav shows: not hidden; the partner sees Energy and ESG only; the Executive summary for a money role on a site run by the simulation engine */
   /* an add-on module (nav.js "addon") is in the menu only where the project's Dashboard Setup lists it */
-  const addonOn = m => !m.addon || !!(configuredDashboard()?.modules || []).includes(m.id);
+  function addonOn(m){
+    const setup = configuredDashboard();
+    return !m.addon || !!(setup?.modules.includes(m.id) || setup?.lockedPages?.includes(m.id));
+  }
   const navVisible = m => !m.hidden && addonOn(m) && (!m.tool || !!configuredDashboard()) && (E.role() !== 'partner' || m.id === 'energy' || m.id === 'esg') && (m.id !== 'exec' || !!(window.EKO_PERSONA && window.EKO_PERSONA.money(E) && E.sim));
 
   let routeStyle;
@@ -875,7 +882,7 @@
       const open = E.state.navMin ? !!E.state.exp[m.id] : (E.state.navCollapsed !== m.id && (!!E.state.exp[m.id] || E.state.module === m.id));
       const subs = hasSubs && open ? `<div class="nsubs" data-born="${E.state.born==='nsub:'+m.id?1:0}">${m.subs.filter(s => !s.hidden).map(s =>
         s.locked
-        ? `<button class="nsub" data-lock="true" data-act="teaser" data-teaser="${esc(s.teaser||s.label)}" data-mod="${m.id}">
+        ? `<button class="nsub" data-lock="true" data-act="teaser" data-teaser="${esc(s.teaser||s.label)}" data-mod="${m.id}" data-sub="${s.id}">
              <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>${icon('lock',12)}</button>`
         : `<button class="nsub" data-on="${E.state.sub===s.id}" data-act="goSub" data-mod="${m.id}" data-sub="${s.id}" data-page="${esc(s.pageId)}">
            <span class="grow taS">${esc(E.navName(m.id, s.id))}</span>
@@ -885,7 +892,7 @@
           data-act="${m.locked?'teaser':'goMod'}" data-mod="${m.id}" ${m.teaser?`data-teaser="${m.teaser}"`:''} data-page="${esc(m.pageId||'')}">
           <span class="nvib"></span><span class="nvic">${icon(m.icon,17)}</span>
           <span class="nlbl">${esc(E.navName(m.id))}</span>
-          ${m.count === 'alarms' && window.EKO_ACUI ? `<span class="nbadge tMono" data-tip="${esc(E.t('alarmsN', { n: window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E)) }))}">${window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E))}</span>` : ''}
+          ${!m.locked && m.count === 'alarms' && window.EKO_ACUI ? `<span class="nbadge tMono" data-tip="${esc(E.t('alarmsN', { n: window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E)) }))}">${window.EKO_ACUI.count(window.EKO_C.alarmCenterAlarms(E))}</span>` : ''}
           <span class="nlock tipU" data-tip="${esc(E.t('lockedTip'))}">${icon('lock',13)}</span>
           ${hasSubs && !m.locked ? `<span class="nchevb" data-act="navExp" data-mod="${m.id}"><span class="nchevc"><span class="nchev dirx" data-open="${open}">${icon('chevR',12)}</span></span></span>` : ''}
         </button>${subs}</div>`;
@@ -930,7 +937,7 @@
       /* the same rule as the rail: a module this site hides (Medical hides Utilities) is not a phone tab */
       if(!m || !navVisible(m)) return '';
       return `<button data-on="${E.state.module===id?'page':'none'}" data-act="goMod" data-mod="${m.id}" data-page="${esc(m.pageId||'')}">
-        ${icon(m.icon,18)}<span>${esc(E.navName(m.id, null, m.mobile))}</span></button>`;
+        ${icon(m.locked ? 'lock' : m.icon,18)}<span>${esc(E.navName(m.id, null, m.mobile))}</span></button>`;
     };
     return phonePages().map(tab).join('')
       + `<button data-on="${E.state.mobMore?'page':'none'}" data-act="mobMore">${icon('grid',18)}<span>${esc(E.t('mobMore'))}</span></button>`;
@@ -1375,7 +1382,7 @@
     applyPageOrder();
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
     updateRouteShortcuts();
-    if(unavailablePage(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
+    if(configuredPageGate(E.nav, E.state.module, E.state.pageId, E.state.sub)) {
       E.go(E.overviewId(), 'overview', null);
       return;
     }
@@ -2225,7 +2232,9 @@
     },
     /* By-system row: ONE click from the Overview filters the register to
        that system's alarmed assets (spec: filter by system, ≤2 clicks). */
-    fltSysGo(el){ leavePanel('assets-register'); E.set({ pageId:'assets-register', module:'assets', sub:'reg',
+    fltSysGo(el){
+      if(configuredPageGate(E.nav, 'assets', 'assets-register', 'reg')) { E.go('assets-register', 'assets', 'reg'); return; }
+      leavePanel('assets-register'); E.set({ pageId:'assets-register', module:'assets', sub:'reg',
       regQ:'', regStF:null, regSysF: el.dataset.v, regSevF:null }); },
     regSysClear(){ E.set({ regSysF:null }); },
     /* D100: a quick filter link ("2 stale") sets one grid filter */
@@ -2260,7 +2269,9 @@
     /* Palette + ask. */
     palGo(el){ const h = E._palHits[Number(el.dataset.i)];
       if(!h) return;
-      if(h.kind === 'asset'){ leavePanel('assets-register'); E.set({ dlg:null, assetSel:h.label, pageId:'assets-register', module:'assets', sub:'reg' }); }
+      if(h.kind === 'asset'){
+        if(configuredPageGate(E.nav, 'assets', 'assets-register', 'reg')) { E.go('assets-register', 'assets', 'reg'); return; }
+        leavePanel('assets-register'); E.set({ dlg:null, assetSel:h.label, pageId:'assets-register', module:'assets', sub:'reg' }); }
       else if(h.kind === 'tool'){ E.state.dlg = null;
         if(!document.getElementById('vbar')) E.go('marsa-overview', 'overview', null);
         ACTS.vtool({ dataset:{ v:h.tool } }); }

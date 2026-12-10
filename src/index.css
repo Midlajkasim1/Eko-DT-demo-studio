@@ -3842,7 +3842,8 @@ details > summary.fpm-gh { cursor: pointer; }
 }
 
 .ds-setup-positions button,
-.ds-setup-rename {
+.ds-setup-rename,
+.ds-setup-lock {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -3859,12 +3860,15 @@ details > summary.fpm-gh { cursor: pointer; }
 
 .ds-setup-positions button:hover:not(:disabled),
 .ds-setup-rename:hover,
-.ds-setup-rename[aria-expanded="true"] {
+.ds-setup-rename[aria-expanded="true"],
+.ds-setup-lock:hover:not(:disabled),
+.ds-setup-lock[data-locked="true"] {
   background: var(--bg-surface);
   color: var(--accent);
 }
 
-.ds-setup-positions button:disabled {
+.ds-setup-positions button:disabled,
+.ds-setup-lock:disabled {
   opacity: .32;
   cursor: default;
 }

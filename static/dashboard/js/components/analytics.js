@@ -152,7 +152,7 @@ window.EKO_A = (function(){
      alarms in the panel — same anatomy as the landing, pre-filtered. */
   function systemsPanel(E){
     const ar = E.lang === 'ar';
-    const groups = E.data.systems.groups;
+    const groups = E.data.systems.groups.filter(g => !g.hidden);
     const cur = groups.find(g => g.id === E.state.sub) || null;
     const alarms = (cur ? E.visAlarms().filter(a => E.alarmInGroup(a, cur)) : E.visAlarms());
     const grpLbl = g => ar ? g.labelAr : g.labelEn;

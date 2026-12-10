@@ -33,6 +33,7 @@ export interface DashboardSetup {
   mode: DashboardMode
   modules?: Partial<Record<DashboardModuleId, boolean>>
   subpages?: Record<string, boolean>
+  lockedPages?: string[]
   kpis?: Record<string, boolean>
   pageNames?: Record<string, string>
   pageOrder?: string[]
@@ -51,6 +52,7 @@ function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
   return DASHBOARD_MODULES.filter(module => {
     const override = setup.modules?.[module.id]
     if (module.tier === 'core') return true
+    if (isDashboardPageLocked(setup, module.id)) return false
     if (typeof override === 'boolean') return override
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
@@ -75,6 +77,15 @@ function canOpenFirst(module: DashboardModuleId, sidebar: DashboardModuleId[]): 
 const subpageIds = new Set(DASHBOARD_MODULES.flatMap(module =>
   module.subpages.map(page => `${module.id}.${page.id}`)))
 const pageIds = new Set([...DASHBOARD_MODULES.map(module => module.id), ...subpageIds])
+const lockablePageIds = new Set<string>([
+  ...DASHBOARD_MODULES.filter(module => module.tier !== 'core' && !module.tool).map(module => module.id),
+  ...subpageIds,
+])
+
+export function isDashboardPageLocked(setup: DashboardSetup | undefined, id: string) {
+  return lockablePageIds.has(id) && Array.isArray(setup?.lockedPages) && setup.lockedPages.includes(id)
+}
+
 const itemScopes = new Map<string, { module: DashboardModuleId; subpage?: string; parentWidget?: string }>([
   ...DASHBOARD_KPIS.flatMap(({ module, subpage, parentWidget, cards }) => cards.map(card =>
     [card.id, { module, subpage: card.subpage ?? subpage, parentWidget }] as const)),
@@ -156,21 +167,25 @@ export function orderedItems<T>(items: readonly T[], order: readonly string[] | 
   return [...items].sort((a, b) => (positions.get(key(a)) ?? Infinity) - (positions.get(key(b)) ?? Infinity))
 }
 
-function enabledSubpages(settings: ProjectApiSettings, setup: DashboardSetup, modules: DashboardModuleId[], includeUnavailable = false) {
+function availableSubpages(settings: ProjectApiSettings, modules: DashboardModuleId[], includeUnavailable: boolean) {
   const hospital = hospitalHvacEnabled({ apiSettings: settings })
   const adnoc = adnocDashboard(settings)
   return DASHBOARD_MODULES.filter(module => modules.includes(module.id)).flatMap(module =>
-    module.subpages.filter(page => {
-      const key = `${module.id}.${page.id}`
-      const available = (!page.hospitalOnly || hospital) && (!page.excludeAdnoc || !adnoc)
-      return setup.subpages?.[key] !== false && (includeUnavailable || available)
-    }).map(page => `${module.id}.${page.id}`))
+    module.subpages.filter(page => includeUnavailable || ((!page.hospitalOnly || hospital) && (!page.excludeAdnoc || !adnoc)))
+      .map(page => `${module.id}.${page.id}`))
 }
 
 /** The Custom editor can select pages for presets even when the active project cannot open them. */
 export function dashboardPageChoices(settings: ProjectApiSettings, setup: DashboardSetup, includeUnavailable = false) {
   const modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
-  return { modules, subpages: enabledSubpages(settings, setup, modules, includeUnavailable) }
+  const allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
+  const subpages = allowedSubpages.filter(id => setup.subpages?.[id] !== false && !isDashboardPageLocked(setup, id))
+  const lockedPages = [
+    ...DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
+      (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id),
+    ...allowedSubpages.filter(id => isDashboardPageLocked(setup, id)),
+  ]
+  return { modules, subpages, lockedPages }
 }
 
 function validVisibility(choices: Record<string, boolean> | undefined, ids: Set<string>) {
@@ -209,6 +224,8 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     }
   }
   if (!validVisibility(setup.subpages, subpageIds)) return 'Dashboard Setup needs valid subpage choices.'
+  if (setup.lockedPages !== undefined && (!Array.isArray(setup.lockedPages) ||
+    setup.lockedPages.some(id => !lockablePageIds.has(id)))) return 'Dashboard Setup needs valid add-on choices.'
   if (!validVisibility(setup.kpis, kpiIds)) return 'Dashboard Setup needs valid KPI and widget choices.'
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
@@ -216,7 +233,7 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
     return 'Choose an enabled page to open first.'
   }
   if (setup.startSubpage !== undefined &&
-    !enabledSubpages(settings, setup, modules).includes(`${setup.startModule}.${setup.startSubpage}`)) {
+    !dashboardPageChoices(settings, setup).subpages.includes(`${setup.startModule}.${setup.startSubpage}`)) {
     return 'Choose an enabled subpage to open first.'
   }
   return null
@@ -250,7 +267,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
   const setup = settings.dashboard
   if (!supportedSetup(setup)) return null
   const pages = dashboardPageChoices(settings, setup)
-  const { modules, subpages } = pages
+  const { modules, subpages, lockedPages } = pages
   const startModule = setup.startModule && canOpenFirst(setup.startModule, modules) ? setup.startModule : 'overview'
   const startSubpage = subpages.includes(`${startModule}.${setup.startSubpage}`) ? setup.startSubpage : undefined
   const hiddenKpis: string[] = []
@@ -274,6 +291,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     mode: dashboardDataMode(setup),
     modules,
     subpages,
+    lockedPages,
     startModule,
     startSubpage,
     adnoc,

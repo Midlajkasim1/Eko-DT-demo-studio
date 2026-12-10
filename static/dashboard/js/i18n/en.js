@@ -2488,6 +2488,7 @@ window.EKO_I18N.en = {
   "ad.tag": "Add-on",
   "ad.admin": "Modules and add-ons",
   "ad.adminD": "Which modules are active, offered as add-ons or hidden. A licence setting in production; the overrides here are for demos.",
+  "ad.projectAdminD": "Use Dashboard Setup in Studio to manage which pages are enabled, locked as add-ons, or hidden.",
   "ad.showAddOns": "Show add-ons in navigation",
   "ad.showAddOnsD": "Off hides every add-on as if it did not exist",
   "ad.modules": "Modules",

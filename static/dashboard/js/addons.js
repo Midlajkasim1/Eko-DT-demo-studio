@@ -1,9 +1,8 @@
 /* ============================================================================
    ADD-ONS (D125) — one entitlement model, one catalogue, one dialog.
    A module or sub-view is ACTIVE, AVAILABLE (offered as an add-on) or HIDDEN.
-   The states come from data.entitlements in the site data (production: the
-   tenant's licence); an administrator's overrides live in localStorage for
-   the prototype. apply(E) stamps locked / hidden onto the nav document and
+   Configured projects use Dashboard Setup. Legacy sites use data.entitlements
+   and browser overrides. apply(E) stamps locked / hidden onto the nav document and
    the systems groups before every render, so every entry point (rail, phone
    tabs, palette, deep links, systems rows) reads ONE truth.
    The dialog states the outcome in the customer's own numbers and ends with
@@ -53,15 +52,17 @@ window.EKO_ADDONS = (function(){
     if(window.EKO_ADNOC) delete om['utilities.gas'];
     const modules = Object.assign({}, base.modules || {}, om);
     if(dashboard) {
+      const locked = new Set(dashboard.lockedPages || []);
+      const status = (id, enabled) => locked.has(id) ? 'available' : enabled ? 'active' : 'hidden';
       for(const module of E.nav.modules) {
-        modules[module.id] = dashboard.modules.includes(module.id) ? 'active' : 'hidden';
+        modules[module.id] = status(module.id, dashboard.modules.includes(module.id));
         for(const sub of module.subs || []) {
           const key = module.id + '.' + sub.id;
-          if(dashboard.subpages) modules[key] = dashboard.subpages.includes(key) ? 'active' : 'hidden';
+          if(dashboard.subpages) modules[key] = status(key, dashboard.subpages.includes(key));
         }
       }
     }
-    return { showAddOns: o.showAddOns != null ? !!o.showAddOns : base.showAddOns !== false,
+    return { showAddOns: o.showAddOns != null ? !!o.showAddOns : !!dashboard || base.showAddOns !== false,
              modules, configured: !!dashboard,
              overridden: Object.keys(o).length > 0 };
   }
@@ -92,14 +93,17 @@ window.EKO_ADDONS = (function(){
   /* --------------------------------- views -------------------------------- */
   /* the add-on card: shared by the dialog and the module landing page */
   function card(E, key){
-    const t = E.t.bind(E), c = CATALOGUE[key] || CATALOGUE.maintenance, k = key in CATALOGUE ? key : 'maintenance';
-    const fig = c.figure ? c.figure(E) : null;
-    const bullets = [1, 2, 3].map(i => `<li>${icon('check', 13)}<span>${esc(t('ad.' + k + '.b' + i))}</span></li>`).join('');
-    return `<div class="addon" data-key="${esc(k)}">
-      <div class="adhead"><span class="adico">${icon(c.icon, 18)}</span><span class="adtag">${esc(t('ad.tag'))}</span></div>
-      <h2 class="adname">${esc(t(c.nameKey))}</h2>
-      <p class="adlead">${esc(t('ad.' + k + '.h'))}</p>
-      <ul class="adlist">${bullets}</ul>
+    const t = E.t.bind(E), c = Object.hasOwn(CATALOGUE, key) ? CATALOGUE[key] : null;
+    const [moduleId, sub] = String(key || '').split('.');
+    const module = E.nav.modules.find(item => item.id === moduleId);
+    const name = module ? E.navName(moduleId, sub) : t(c?.nameKey || 'ad.title');
+    const fig = c?.figure?.(E);
+    const details = c ? `<p class="adlead">${esc(t('ad.' + key + '.h'))}</p>
+      <ul class="adlist">${[1, 2, 3].map(i => `<li>${icon('check', 13)}<span>${esc(t('ad.' + key + '.b' + i))}</span></li>`).join('')}</ul>` : '';
+    return `<div class="addon" data-key="${esc(key)}">
+      <div class="adhead"><span class="adico">${icon(c?.icon || module?.icon || 'lock', 18)}</span><span class="adtag">${esc(t('ad.tag'))}</span></div>
+      <h2 class="adname">${esc(name)}</h2>
+      ${details}
       ${fig ? `<div class="adfig">${icon('spark', 14)}<span>${esc(t(fig.key, fig.vars))}</span></div>` : ''}
       <p class="adcontact">${icon('info', 14)}<span>${esc(t('ad.contact'))}</span></p>
       <div class="row gap8 adacts"><button class="btnP" data-act="closeDlg">${esc(t('close'))}</button></div>
@@ -117,13 +121,14 @@ window.EKO_ADDONS = (function(){
   /* Administration › Modules and add-ons */
   function adminBody(E){
     const t = E.t.bind(E), c = cfg(E);
+    const showAddOns = `<div class="admrow admopt"><div class="col grow"><b>${esc(t('ad.showAddOns'))}</b><span class="tCap">${esc(t('ad.showAddOnsD'))}</span></div>
+        <div class="segbox row"><button class="seg" data-on="${c.showAddOns}" data-act="addonShow" data-v="1">${esc(t('onW'))}</button><button class="seg" data-on="${!c.showAddOns}" data-act="addonShow" data-v="0">${esc(t('offW'))}</button></div></div>`;
+    if(c.configured) return `<p class="tCap admintro">${esc(t('ad.projectAdminD'))}</p>${showAddOns}`;
     const seg = (key, v) => `<button class="seg" data-on="${state(E, key) === v}" data-act="addonState" data-key="${esc(key)}" data-v="${v}" aria-pressed="${state(E, key) === v}">${esc(t('ad.st.' + v))}</button>`;
     const rows = KEYS.map(k => { const e = CATALOGUE[k];
       return `<div class="admrow"><span class="admico">${icon(e.icon, 15)}</span><div class="col grow"><b>${esc(t(e.nameKey))}</b><span class="tCap">${esc(t('ad.' + k + '.h'))}</span></div>
         <div class="segbox row">${seg(k, 'active')}${seg(k, 'available')}${seg(k, 'hidden')}</div></div>`; }).join('');
-    return `<p class="tCap admintro">${esc(t('ad.adminD'))}</p>
-        <div class="admrow admopt"><div class="col grow"><b>${esc(t('ad.showAddOns'))}</b><span class="tCap">${esc(t('ad.showAddOnsD'))}</span></div>
-          <div class="segbox row"><button class="seg" data-on="${c.showAddOns}" data-act="addonShow" data-v="1">${esc(t('onW'))}</button><button class="seg" data-on="${!c.showAddOns}" data-act="addonShow" data-v="0">${esc(t('offW'))}</button></div></div>
+    return `<p class="tCap admintro">${esc(t('ad.adminD'))}</p>${showAddOns}
         <div class="tLbl admh">${esc(t('ad.modules'))}</div>
         <div class="admlist">${rows}</div>
         <div class="row gap8 admfoot"><span class="tCap grow">${esc(t('ad.note'))}</span>

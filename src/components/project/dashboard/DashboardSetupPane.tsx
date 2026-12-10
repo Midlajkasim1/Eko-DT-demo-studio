@@ -4,7 +4,7 @@ import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
   dashboardPageChoices, defaultDashboardSetup, disabledDashboardItemParent,
-  orderedItems, resolveDashboardSetup,
+  isDashboardPageLocked, orderedItems, resolveDashboardSetup,
   type DashboardInputId, type DashboardMode, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
@@ -43,6 +43,21 @@ function PositionButtons({ name, index, count, onMove }: {
   )
 }
 
+function LockButton({ name, locked, disabled, onClick }: {
+  name: string
+  locked: boolean
+  disabled: boolean
+  onClick: () => void
+}) {
+  const action = locked ? `Unlock ${name}` : `Lock ${name} as an add-on`
+  return (
+    <button type="button" className="ds-setup-lock" data-locked={locked} disabled={disabled}
+      title={action} aria-label={action} onClick={onClick}>
+      <i className={`bx ${locked ? 'bx-lock' : 'bx-lock-open'}`} aria-hidden="true" />
+    </button>
+  )
+}
+
 export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSetupPaneProps & {
   onMapKpi: (opener: HTMLButtonElement, name: string, source: KpiDataSource, availability?: string) => void
 }) {
@@ -70,6 +85,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
   const start = current?.startSubpage ? `${current.startModule}.${current.startSubpage}` : current?.startModule
   const neutral = current?.template === 'neutral'
   const moduleEnabled = current?.modules.includes(module.id)
+  const moduleLocked = isDashboardPageLocked(setup, module.id)
   const moduleAvailable = current && dashboardModuleAvailable(module.id, current)
   const pageChoices = neutral && setup ? dashboardPageChoices(settings, setup, true) : current
   const pageSelected = (id: DashboardModuleId) => pageChoices?.modules.includes(id) ?? false
@@ -84,7 +100,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
     if (!parent) return undefined
     if (parent === module.id) return `${pageName(parent, module.label)} is off.`
     const subpage = module.subpages.find(page => `${module.id}.${page.id}` === parent)
-    if (subpage) return `${pageName(parent, subpage.label)} is off.`
+    if (subpage) return `${pageName(parent, subpage.label)} is ${isDashboardPageLocked(setup, parent) ? 'locked' : 'off'}.`
     const widget = widgetGroups.flatMap(group => group.widgets).find(widget => widget.id === parent)
     return widget ? `${kpiName(parent, widget.label)} is off.` : 'Its parent is off.'
   }
@@ -132,6 +148,21 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
     if (next.startModule !== resolved?.startModule) delete next.startModule
     if (next.startSubpage !== resolved?.startSubpage) delete next.startSubpage
     onChange(next)
+  }
+
+  function togglePageLock(page: DashboardModuleId, subpage?: string) {
+    if (!setup) return
+    const id = subpage ? `${page}.${subpage}` : page
+    const locked = new Set(Array.isArray(setup.lockedPages) ? setup.lockedPages : [])
+    const unlock = locked.delete(id)
+    if (!unlock) locked.add(id)
+    const next = { ...setup, lockedPages: locked.size ? [...locked] : undefined }
+    if (unlock) {
+      if (subpage) next.subpages = { ...setup.subpages, [id]: true }
+      else next.modules = { ...setup.modules, [page]: true }
+    }
+    setModuleId(page)
+    change(next)
   }
 
   function resetNeutral() {
@@ -258,38 +289,46 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
               <h3>Pages</h3>
               <span>{pages.filter(page => pageSelected(page.id)).length} of {DASHBOARD_MODULES.length} {neutral ? 'selected' : 'enabled'}</span>
             </div>
-            {pages.map((page, index) => (
-              <div key={page.id} className="ds-setup-page-row" {...searchTarget(page.id)} data-selected={page.id === moduleId}>
-                <button type="button" className="ds-setup-page-name" aria-pressed={page.id === moduleId} onClick={() => setModuleId(page.id)}>
-                  {pageName(page.id, page.label)}
-                </button>
-                <PositionButtons name={pageName(page.id, page.label)} index={index} count={pages.length}
-                  onMove={step => move('pageOrder', pages.map(item => item.id), index, step)} />
-                <input
-                  type="checkbox"
-                  aria-label={`Show ${pageName(page.id, page.label)} ${page.tool ? 'in sidebar' : 'page'}`}
-                  checked={pageSelected(page.id)}
-                  disabled={page.tier === 'core' || (!neutral && !dashboardModuleAvailable(page.id, current))}
-                  onChange={e => {
-                    setModuleId(page.id)
-                    change({ ...setup, modules: { ...setup.modules, [page.id]: e.target.checked } })
-                  }}
-                />
-              </div>
-            ))}
+            {pages.map((page, index) => {
+              const name = pageName(page.id, page.label)
+              const locked = isDashboardPageLocked(setup, page.id)
+              const available = neutral || dashboardModuleAvailable(page.id, current)
+              return (
+                <div key={page.id} className="ds-setup-page-row" {...searchTarget(page.id)} data-selected={page.id === moduleId}>
+                  <button type="button" className="ds-setup-page-name" aria-pressed={page.id === moduleId} onClick={() => setModuleId(page.id)}>
+                    {name}
+                  </button>
+                  <PositionButtons name={name} index={index} count={pages.length}
+                    onMove={step => move('pageOrder', pages.map(item => item.id), index, step)} />
+                  {page.tier !== 'core' && !page.tool && (
+                    <LockButton name={name} locked={locked} disabled={!available} onClick={() => togglePageLock(page.id)} />
+                  )}
+                  <input
+                    type="checkbox"
+                    aria-label={`Show ${name} ${page.tool ? 'in sidebar' : 'page'}`}
+                    checked={pageSelected(page.id)}
+                    disabled={page.tier === 'core' || !available || locked}
+                    onChange={e => {
+                      setModuleId(page.id)
+                      change({ ...setup, modules: { ...setup.modules, [page.id]: e.target.checked } })
+                    }}
+                  />
+                </div>
+              )
+            })}
           </div>
 
           <div className="ds-setup-detail">
             <div className="ds-setup-detail-head">
               <h3>{pageName(module.id, module.label)}</h3>
               {editButton(module.id, pageName(module.id, module.label))}
-              <span>{!moduleAvailable ? 'Medical Demo only' : module.tool ? (moduleEnabled ? 'Sidebar enabled' : 'Top bar only')
+              <span>{moduleLocked ? 'Locked add-on' : !moduleAvailable ? 'Medical Demo only' : module.tool ? (moduleEnabled ? 'Sidebar enabled' : 'Top bar only')
                 : module.tier === 'core' ? 'Always shown' : moduleEnabled ? 'Enabled' : 'Hidden'}</span>
             </div>
             {editing === module.id && nameEditor('pageNames', module.id, module.label)}
             {module.availability && <p className="ds-setup-note">{module.availability}</p>}
             {!moduleSelected && moduleAvailable && !module.tool && (
-              <p className="ds-setup-note">Turn this page on to restore its saved choices.</p>
+              <p className="ds-setup-note">{moduleLocked ? 'Unlock this page to restore its saved choices.' : 'Turn this page on to restore its saved choices.'}</p>
             )}
             <div className="ds-setup-sections" role="group" aria-label={`${module.label} settings`}>
               <button type="button" aria-pressed={section === 'pages'} onClick={() => setSection('pages')}>Subpages</button>
@@ -300,8 +339,11 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
               module.subpages.length ? (
                 subpages(module).map((page, index, list) => {
                   const key = `${module.id}.${page.id}`
-                  const reason = page.hospitalOnly && !hospital ? 'Requires the Eko Hospital FIN project'
+                  const availability = page.hospitalOnly && !hospital ? 'Requires the Eko Hospital FIN project'
                     : page.excludeAdnoc && current.adnoc ? 'Unavailable with the ADNOC profile' : ''
+                  const locked = isDashboardPageLocked(setup, key)
+                  const reason = availability || (locked ? 'Locked add-on' : '')
+                  const editable = moduleSelected && (neutral || !availability)
                   const name = pageName(key, page.label)
                   return (
                     <div key={key} className="ds-setup-choice" {...searchTarget(key)}>
@@ -310,8 +352,9 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
                       {editButton(key, name)}
                       <PositionButtons name={name} index={index} count={list.length}
                         onMove={step => move('pageOrder', list.map(item => `${module.id}.${item.id}`), index, step)} />
+                      <LockButton name={name} locked={locked} disabled={!editable} onClick={() => togglePageLock(module.id, page.id)} />
                       <input type="checkbox" aria-label={name} checked={pageChoices?.subpages.includes(key) ?? false}
-                        disabled={!moduleSelected || (!!reason && !neutral)} onChange={e =>
+                        disabled={!editable || locked} onChange={e =>
                           change({ ...setup, subpages: { ...setup.subpages, [key]: e.target.checked } })} />
                     </div>
                   )

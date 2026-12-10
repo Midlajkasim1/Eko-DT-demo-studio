@@ -3,7 +3,7 @@ import type { ProjectApiSettings } from '@/types'
 import { DASHBOARD_NAME_LENGTH, dashboardSetupProblem, resolveDashboardSetup, type DashboardSetup } from './setup'
 
 type PresetLayout = Pick<DashboardSetup,
-  'version' | 'template' | 'modules' | 'subpages' | 'kpis' | 'pageNames' | 'pageOrder' |
+  'version' | 'template' | 'modules' | 'subpages' | 'lockedPages' | 'kpis' | 'pageNames' | 'pageOrder' |
   'kpiNames' | 'kpiOrder' | 'startModule' | 'startSubpage'>
 
 export interface DashboardPreset {
@@ -40,6 +40,7 @@ function presetLayout(settings: ProjectApiSettings): PresetLayout {
     template: resolved.template,
     modules: setup.modules,
     subpages: setup.subpages,
+    lockedPages: setup.lockedPages,
     kpis: setup.kpis,
     pageNames: resolved.pageNames,
     pageOrder: resolved.pageOrder,
