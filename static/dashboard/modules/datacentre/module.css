@@ -906,11 +906,17 @@
 
 /* Capacity: the section buttons, the tables, and the bars of what each hall can still take */
 .dashboard-native-container .dcCpAdd{ display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:0 0 10px }
-.dashboard-native-container .dcCpSecs{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding-block-end:10px; border-block-end:1px solid var(--bd1) }
+.dashboard-native-container .dcCpSecs{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; padding-block:6px 10px; border-block-end:1px solid var(--bd1) }
+/* the tiles and the tabs stay; the section buttons stay at the top of the cards that move */
+.dashboard-native-container .dcCp{ overflow-y:auto }
+.dashboard-native-container .dcCp > .dcCpBody{ flex:1 0 300px; min-block-size:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px }
+.dashboard-native-container .dcCp > .dcCpBody > *{ flex-shrink:0 }
+.dashboard-native-container .dcCpBody > .dcCpSecs{ position:sticky; inset-block-start:0; z-index:5; background:var(--s0) }
+.dashboard-native-container[data-theme="light"] .dcCpBody > .dcCpSecs{ background:#F4F6F9 }
 .dashboard-native-container .dcCpChip{ padding:6px 12px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--t2); font:inherit; font-weight:500; cursor:pointer }
 .dashboard-native-container .dcCpChip:hover{ color:var(--t1) }
 .dashboard-native-container .dcCpChip[aria-pressed="true"]{ border-color:var(--bd2); background:var(--s2); color:var(--t1) }
-.dashboard-native-container .dcCpCard{ scroll-margin-block-start:8px }
+.dashboard-native-container .dcCpCard{ scroll-margin-block-start:60px }
 .dashboard-native-container .dcCpWrap{ overflow-x:auto }
 .dashboard-native-container .dcCpT{ inline-size:100%; border-collapse:collapse; font-size:12px }
 .dashboard-native-container .dcCpT th, .dashboard-native-container .dcCpT td{ padding:6px 8px; border-block-end:1px solid var(--bd1); text-align:start; vertical-align:middle }

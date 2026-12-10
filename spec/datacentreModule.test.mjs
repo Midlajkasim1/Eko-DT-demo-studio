@@ -1304,6 +1304,19 @@ test('Demo: Capacity gives the headline, four figures, the stranded table, the b
   assert.doesNotMatch(after, /0 available while in thermal alarm/)
 })
 
+test('Demo: Capacity keeps the tiles, the tabs and the section buttons still, and only the cards below them move', () => {
+  const { capAt } = overview('demo')
+  const html = capAt({})
+  assert.match(html, /<div class="pftabs dcTabs"[\s\S]*?<\/div><div class="dcCpBody scrollY" data-tab="hall"><div class="dcCpSecs"/, 'the buttons open the scrolling body')
+  assert.equal((html.match(/class="dcCpBody/g) || []).length, 1)
+  const body = html.slice(html.indexOf('class="dcCpBody'))
+  assert.equal((body.match(/data-sec="\d"/g) || []).length, 4, 'the four cards are inside it')
+  assert.doesNotMatch(html.slice(0, html.indexOf('class="dcCpBody')), /class="dcCpCard|data-sec=/, 'no card above it')
+  const wi = capAt({ dcCpTab: 'wi' })
+  assert.match(wi, /class="dcCpBody scrollY" data-tab="wi"/)
+  assert.doesNotMatch(wi, /dcCpSecs/)
+})
+
 test('Demo: Capacity in Arabic has every word and no raw keys', () => {
   const { capAt, window } = overview('demo', 'ar')
   assert.deepEqual(Object.keys(window.EKO_I18N.en), Object.keys(window.EKO_I18N.ar))

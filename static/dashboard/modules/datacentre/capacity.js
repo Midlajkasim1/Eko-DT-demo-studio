@@ -401,7 +401,7 @@
     const chips = `<div class="dcCpSecs" role="group" aria-label="${esc(E.t('dc.cp.secs'))}">${secs.map(s => `<button type="button" class="dcCpChip" data-act="dcCpSec" data-v="${s[0]}" aria-pressed="${s[0] === sel}">${esc(s[1])}</button>`).join('')}</div>`;
     return `<div class="pwarea dcPower dcCp" data-pg="dc-capacity">${banner(E, top)}
       <div class="dcCpAdd">${window.EKO_DC_AH && window.EKO_DC_AH.on(E) ? window.EKO_DC_AH.bar(E) : later(E, 'dc.cp.add') + info(E, [E.t('dc.cp.addI')], 'dc-cp-add')}</div>
-      ${tiles(E, rows, top, str)}${tabs}${tab === 'wi' ? whatIf(E, rows, top) : chips + secs.map(s => s[2]).join('') + (E.state.dcCpMax && CP.max ? CP.max(E, rows) : '')}${window.EKO_DC_AH ? window.EKO_DC_AH.dialog(E) : ''}</div>`;
+      ${tiles(E, rows, top, str)}${tabs}<div class="dcCpBody scrollY" data-tab="${tab}">${tab === 'wi' ? whatIf(E, rows, top) : chips + secs.map(s => s[2]).join('')}</div>${tab !== 'wi' && E.state.dcCpMax && CP.max ? CP.max(E, rows) : ''}${window.EKO_DC_AH ? window.EKO_DC_AH.dialog(E) : ''}</div>`;
   };
 
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, {
@@ -427,16 +427,32 @@
     dcCpMax: () => { window.EKO.set({ dcCpMax: true }); if(window.setTimeout) window.setTimeout(() => { const b = window.document.querySelector('.dcCpMax [data-act="dcCpMaxX"]'); if(b) b.focus(); }, 0); },
     dcCpMaxX: () => window.EKO.set({ dcCpMax: false, dcCpRack: null }),
     dcCpSec: el => {
-      const E = window.EKO, s = window.document.querySelector && window.document.querySelector('.dcCp [data-sec="' + el.dataset.v + '"]');
-      E.set({ dcCpSec: +el.dataset.v });
-      const again = window.document.querySelector && window.document.querySelector('.dcCp [data-sec="' + el.dataset.v + '"]') || s;
-      if(again && again.scrollIntoView) again.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      /* no new drawing: the bar and the cards stay where they are, and the page glides to the card */
+      const E = window.EKO, doc = window.document, v = +el.dataset.v, s = doc.querySelector && doc.querySelector('.dcCp [data-sec="' + v + '"]');
+      E.state.dcCpSec = v;
+      if(doc.querySelectorAll) doc.querySelectorAll('.dcCp .dcCpChip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === v)));
+      if(s && s.scrollIntoView) s.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   });
   /* the large plan lies over the page's own area, and leaves on Escape */
   const before = window.EKO_PLUGIN_AFTER;
   window.EKO_PLUGIN_AFTER = E => {
     if(before) before(E);
+    /* the demo's page keeps the tiles, the tabs and the section buttons still; only the cards below move, and the button of the card in view is the one marked */
+    const body = window.document.querySelector('.dcCpBody');
+    if(body && !body.dataset.spy){
+      body.dataset.spy = '1';
+      body.addEventListener('scroll', () => {
+        const bar = body.querySelector('.dcCpSecs'), cards = [...body.querySelectorAll('[data-sec]')];
+        if(!bar || !cards.length) return;
+        const line = bar.getBoundingClientRect().bottom + 8;
+        let cur = 0;
+        cards.forEach((c, i) => { if(c.getBoundingClientRect().top <= line) cur = i; });
+        if(body.scrollTop + body.clientHeight >= body.scrollHeight - 2) cur = cards.length - 1;
+        window.EKO.state.dcCpSec = cur;
+        bar.querySelectorAll('.dcCpChip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === cur)));
+      }, { passive: true });
+    }
     /* the way back from Thermal lasts while Thermal is on screen */
     if(E.state.pageId !== 'dc-thermal') E.state.dcThFrom = null;
     const m = window.document.querySelector('.dcCpMax'), host = m && m.closest('.dcCp') && m.closest('.dcCp').parentElement;
