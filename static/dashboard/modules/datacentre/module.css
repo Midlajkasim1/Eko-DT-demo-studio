@@ -735,7 +735,12 @@
 .dashboard-native-container .dcGnMw{ display:inline-block }
 /* placed by the page, against the card */
 .dashboard-native-container .dcGnPop{ position:absolute; left:0; top:0; z-index:8; display:flex; flex-direction:column; gap:4px; inline-size:max-content; max-inline-size:240px; padding:6px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1); box-shadow:0 8px 24px rgba(0,0,0,.22) }
-.dashboard-native-container .dcGnPop button{ text-align:start; white-space:normal }
+/* the demo's row menu: the asset tag on top, then plain full width rows */
+.dashboard-native-container .dcGnPop{ gap:2px; min-inline-size:200px; max-inline-size:280px; box-shadow:0 8px 24px rgba(0,0,0,.15) }
+.dashboard-native-container .dcGnPopH{ margin:2px 6px 4px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcGnPop button{ display:flex; align-items:center; justify-content:flex-start; gap:8px; box-sizing:border-box; inline-size:100%; min-block-size:30px; padding:4px 8px; border:0; border-radius:6px; background:transparent; color:var(--t1); font:inherit; font-size:13px; text-align:start; white-space:normal; cursor:pointer }
+.dashboard-native-container .dcGnPop button:hover:not(:disabled), .dashboard-native-container .dcGnPop button:focus-visible{ background:var(--s2) }
+.dashboard-native-container .dcGnPop button:disabled{ color:var(--t3); cursor:default }
 .dashboard-native-container .dcGnWrap{ overflow-x:auto }
 .dashboard-native-container .dcGnT{ inline-size:100%; border-collapse:collapse; font-size:12px }
 .dashboard-native-container .dcGnT th, .dashboard-native-container .dcGnT td{ padding:6px 5px; border-block-end:1px solid var(--bd1); text-align:start }
@@ -1883,7 +1888,9 @@
 .dashboard-native-container .dcCfdOpen{ padding:0; border:0; background:none; color:var(--link, #0069a8); font:inherit; font-family:var(--fB), sans-serif; font-size:12px; font-weight:400; cursor:pointer }
 .dashboard-native-container .dcCfdOpen:hover{ text-decoration:underline }
 .dashboard-native-container .dcCfdPg .dcCfdTiles{ grid-template-columns:repeat(4, minmax(0, 1fr)) }
-.dashboard-native-container .dcCfdPg .dcCfdWide{ inline-size:min(100%, 640px) }
+/* the 1.8 m picture: the full width of its card, up to 320 px tall, as the demo shows it (it was held to 640 px wide) */
+.dashboard-native-container .dcCfdPg .dcCfdWide{ inline-size:100% }
+.dashboard-native-container .dcCfdPg .dcCfdWide .dcCfdImg img{ max-block-size:320px; inline-size:auto; max-inline-size:100% }
 @media (max-width: 1100px){
   .dashboard-native-container .dcCfdTv{ grid-template-columns:minmax(0, 1fr) }
   .dashboard-native-container .dcCfdPg .dcCfdTiles{ grid-template-columns:repeat(2, minmax(0, 1fr)) }
