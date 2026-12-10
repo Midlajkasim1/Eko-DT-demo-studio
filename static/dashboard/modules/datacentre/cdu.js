@@ -796,7 +796,7 @@
   }
   const f1 = x => Math.round(x * 10) / 10;
   function chart(E, v, c){
-    const X = cduOf(E), M = metricOf(E), R = +rangeOf(E), W = 640, H = 170, m = { l: 44, r: 108, t: 12, b: 24 }, g = [];
+    const X = cduOf(E), M = metricOf(E), R = +rangeOf(E), W = Math.max(320, +E.state.dcCduCw || 880), H = 170, m = { l: 44, r: 108, t: 12, b: 24 }, g = [];
     const tx = (x, y, t, a, cls) => `<text class="${cls || 'dcKpTx'}" x="${f1(x)}" y="${f1(y)}" text-anchor="${a}">${esc(t)}</text>`;
     const day = ms => { const d = new Date(ms); return d.getDate() + ' ' + MON[E.lang === 'ar' ? 'ar' : 'en'][d.getMonth()]; };
     const xl = R === 24 ? [w(E, 'r24'), iso(E, at(E, v.now))] : [w(E, R === 7 ? 'r7' : 'r30'), day(v.now)];
@@ -1025,4 +1025,13 @@
     dcCduChip: el => { const E = window.EKO, z = el.dataset.zone; if(el.dataset.v === 'dew') E.set({ dcCduMetric: 'dew' });
       setTimeout(() => { const t = document.querySelector('.dcCdu [data-zone="' + z + '"]'); if(t) t.scrollIntoView({ block: 'nearest' }); }, 40); }
   });
+
+  /* the demo draws the trend chart at the width of its box, so the figures keep their size; ours learns the width after the first paint and draws once more */
+  const before = window.EKO_PLUGIN_AFTER;
+  window.EKO_PLUGIN_AFTER = E => {
+    if(before) before(E);
+    const sv = window.document.querySelector('.dcCduSvg');
+    const wd = sv ? Math.round(sv.getBoundingClientRect().width) : 0;
+    if(wd > 320 && Math.abs(wd - (+E.state.dcCduCw || 880)) > 6) E.set({ dcCduCw: wd });
+  };
 })();

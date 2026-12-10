@@ -2157,6 +2157,12 @@ test('Demo: Liquid cooling puts the Alarm rules button in the title row of its c
   assert.match(html, /<div class="alcard dcCard dcCduE" data-zone="E" data-tab="trends"><div class="dcH"><span class="alcardt">Loop health<\/span><div class="pftabs dcTabs" role="tablist"[^>]*>(<button[^>]*>[^<]*<\/button>){4}<\/div><\/div>/)
 })
 
+test('Demo: Liquid cooling draws the Loop health chart at the width of its box, so the figures keep their size', () => {
+  const { cduAt } = overview('demo')
+  assert.match(cduAt({}), /class="dcKpSvg dcCduSvg" viewBox="0 0 880 170"/)
+  assert.match(cduAt({ dcCduCw: 1090 }), /class="dcKpSvg dcCduSvg" viewBox="0 0 1090 170"/)
+})
+
 test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
   const { cduAt, window } = overview('demo')
   popStub(window)

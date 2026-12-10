@@ -1669,6 +1669,11 @@
 .dashboard-native-container .dcCduE > .dcH .pftabs{ margin:0 0 0 auto; display:inline-flex; border:1px solid var(--bd2); border-radius:6px; overflow:hidden; gap:0 }
 .dashboard-native-container .dcCduE > .dcH .pftab{ padding:5px 14px; border:0; border-radius:0; background:var(--s2); color:var(--t2); font-weight:500 }
 .dashboard-native-container .dcCduE > .dcH .pftab[aria-selected="true"]{ background:var(--bd2); color:var(--t1) }
+/* Loop view: the info icon sits beside the title; the outdoor note is plain text on the right */
+.dashboard-native-container .dcCduLoop > .dcH .ipop{ margin-inline-start:0 }
+.dashboard-native-container .dcCduLoop > .dcH .dcCduOut{ font-weight:400; color:var(--t3) }
+/* the metric and range buttons use the same filled pressed state as the four tabs */
+.dashboard-native-container .dcCduSeg button[aria-pressed="true"]{ background:var(--bd2); color:var(--t1); font-weight:500 }
 .dashboard-native-container .dcCduBox{ background:var(--s2) }
 .dashboard-native-container .dcCduOv .dcH{ align-items:flex-start }
 .dashboard-native-container button.dcCduBox{ align-items:flex-start; justify-content:center; color:var(--t1); font-family:inherit; text-align:start; cursor:pointer }
