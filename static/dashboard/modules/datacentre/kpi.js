@@ -338,16 +338,16 @@
   }
   /* the PUE line over the last 24 clock hours (axis 1.0 to 1.5), or the one hour as a dot on the axis */
   function pueChart(E, pts, day, label){
-    const W = 1000, x0 = 44, x1 = 988, y0 = day ? 26 : 36, y1 = day ? 192 : 56, ys = v => y1 - (Math.max(1, Math.min(1.5, v)) - 1) / 0.5 * (y1 - y0), ticks = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
+    const W = Math.max(480, +E.state.dcKpCw || 1000), x0 = 44, x1 = W - 12, y0 = day ? 26 : 36, y1 = day ? 192 : 56, ys = v => y1 - (Math.max(1, Math.min(1.5, v)) - 1) / 0.5 * (y1 - y0), ticks = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
     const last = pts[pts.length - 1], xs = i => day ? x0 + 8 + (x1 - x0 - 24) * i / (pts.length - 1) : x0 + (x1 - x0) * (last.v - 1) / 0.5;
     if(!day){
       const x = xs(0);
-      return `<svg class="dcKpSvg" viewBox="0 0 ${W} 88" role="img" aria-label="${esc(label)}"><line class="dcKpAx" x1="${x0}" x2="${x1}" y1="${y1}" y2="${y1}"/>${ticks.map(v => { const tx = x0 + (x1 - x0) * (v - 1) / 0.5; return `<line class="dcKpTk" x1="${tx}" x2="${tx}" y1="${y1 - 3}" y2="${y1 + 3}"/><text class="dcKpTx" x="${tx}" y="${y1 + 18}" text-anchor="middle">${esc(num(v, 1))}</text>`; }).join('')}
+      return `<svg class="dcKpSvg" data-ch="pue" viewBox="0 0 ${W} 88" role="img" aria-label="${esc(label)}"><line class="dcKpAx" x1="${x0}" x2="${x1}" y1="${y1}" y2="${y1}"/>${ticks.map(v => { const tx = x0 + (x1 - x0) * (v - 1) / 0.5; return `<line class="dcKpTk" x1="${tx}" x2="${tx}" y1="${y1 - 3}" y2="${y1 + 3}"/><text class="dcKpTx" x="${tx}" y="${y1 + 18}" text-anchor="middle">${esc(num(v, 1))}</text>`; }).join('')}
         <text class="dcKpTx" x="${x0 - 6}" y="${y1 + 4}" text-anchor="end">${esc(E.t('dc.kpi.chAxis'))}</text><circle class="dcKpDot" cx="${x}" cy="${y1}" r="4"/><text class="dcKpLb" x="${Math.min(x, x1 - 10)}" y="${y1 - 14}" text-anchor="end">${esc(iso(E, label))}</text></svg>`;
     }
     const line = pts.map((q, i) => (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + ys(q.v).toFixed(1)).join(' '), first = new Date(pts[0].h);
     const xt = pts.map((q, i) => i % 4 ? '' : `<text class="dcKpTx" x="${xs(i).toFixed(1)}" y="${y1 + 20}" text-anchor="middle">${esc(iso(E, (new Date(q.h).toDateString() === first.toDateString() ? tgDay(E, q.h) + ' ' : '') + hhmm(q.h)))}</text>`).join('');
-    return `<svg class="dcKpSvg" viewBox="0 0 ${W} 228" role="img" aria-label="${esc(label)}"><text class="dcKpTx" x="4" y="10">${esc(E.t('dc.kpi.chAxis'))}</text>
+    return `<svg class="dcKpSvg" data-ch="pue" viewBox="0 0 ${W} 228" role="img" aria-label="${esc(label)}"><text class="dcKpTx" x="4" y="10">${esc(E.t('dc.kpi.chAxis'))}</text>
       ${ticks.map(v => `<line class="dcKpGrid" x1="${x0}" x2="${x1}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}"/><text class="dcKpTx" x="${x0 - 6}" y="${(ys(v) + 4).toFixed(1)}" text-anchor="end">${esc(num(v, 1))}</text>`).join('')}
       <rect class="dcKpNow" x="${(xs(pts.length - 1) - 12).toFixed(1)}" y="${y0}" width="24" height="${y1 - y0}"/><path class="dcKpLine" d="${line}"/><circle class="dcKpDot" cx="${xs(pts.length - 1).toFixed(1)}" cy="${ys(last.v).toFixed(1)}" r="4"/>
       <text class="dcKpLb" x="${(xs(pts.length - 1) + 12).toFixed(1)}" y="${(ys(last.v) - 12).toFixed(1)}" text-anchor="end">${esc(iso(E, label))}</text>${xt}</svg>`;
@@ -465,4 +465,13 @@
     dcKpCap: () => window.EKO.go('dc-capacity', 'datacentre', 'capacity'),
     dcKpCorr: () => window.EKO.go('dc-corr', 'datacentre', 'corr')
   });
+
+  /* the demo draws the PUE chart at the width of its box, so the figures keep their size; ours learns the width after the first paint and draws once more */
+  const before = window.EKO_PLUGIN_AFTER;
+  window.EKO_PLUGIN_AFTER = E => {
+    if(before) before(E);
+    const sv = window.document.querySelector('.dcKpSvg[data-ch="pue"]');
+    const wd = sv ? Math.round(sv.getBoundingClientRect().width) : 0;
+    if(wd > 480 && Math.abs(wd - (+E.state.dcKpCw || 1000)) > 6) E.set({ dcKpCw: wd });
+  };
 })();
