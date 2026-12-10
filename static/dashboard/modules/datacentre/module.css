@@ -1309,7 +1309,10 @@
 .dashboard-native-container .dcEfLeg{ display:flex; flex-wrap:wrap; gap:6px 18px; margin:8px 0 2px; color:var(--t2); font-size:var(--txSubSz) }
 .dashboard-native-container .dcEfLeg > span{ display:inline-flex; align-items:center; gap:6px }
 .dashboard-native-container .dcEfKey{ display:inline-block; inline-size:18px; block-size:10px; border-radius:2px }
-.dashboard-native-container .dcEfKey[data-k="pue"]{ block-size:2px; background:#2b6fd0 }
+/* the demo's Efficiency: the info icon beside the card title, a square key for the PUE line */
+.dashboard-native-container .dcEf .dcKpCard > .dcH .ipop{ margin-inline-start:0 }
+.dashboard-native-container .dcEf .dcKpCard > .dcH{ margin-block-end:6px }
+.dashboard-native-container .dcEfKey[data-k="pue"]{ inline-size:10px; block-size:10px; background:#2b6fd0 }
 .dashboard-native-container .dcEfKey[data-k="band"]{ background:color-mix(in srgb, #2b6fd0 24%, transparent) }
 .dashboard-native-container .dcEfKey[data-k="air"]{ block-size:0; border-block-start:2px dashed #5b5ea6; border-radius:0 }
 .dashboard-native-container .dcEfKey[data-k="find"], .dashboard-native-container .dcEfKey[data-k="fire"]{ inline-size:10px; background:var(--t3) }
