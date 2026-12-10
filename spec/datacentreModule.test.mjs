@@ -3105,3 +3105,74 @@ test('Schematic: Replay on Power events opens the Power events replay, and Back 
   d.window.EKO_PLUGIN_AFTER(d.E2); assert.ok(!d.E2.state.dcRp, 'leaving the page ends the replay')
   const ar = rpDrive('ar'); assert.match(ar.schemAt({}), /data-act="dcScRp">إعادة العرض في أحداث الطاقة</)
 })
+
+test('What happened: the power answer has a Seconds | Milliseconds switch and live Replay, Export CSV and Printable page buttons', () => {
+  const { press, html } = happened()
+  press('dcWhOpen')
+  assert.match(html(), /<div class="dcWhActs"><span class="dcSerSw"[\s\S]*?data-act="dcMs" data-v="0" aria-pressed="true"[^>]*>Seconds<[\s\S]*?data-act="dcMs" data-v="1" aria-pressed="false"[^>]*>Milliseconds</)
+  assert.match(html(), /<button type="button" class="btnG btnSm" data-act="dcWhReplay">Replay this window<\/button><button[^>]*data-act="dcWhCsv">Export CSV<\/button><button[^>]*data-act="dcWhPrint">Printable page<\/button>/)
+  assert.doesNotMatch(html(), /disabled/, 'no button is switched off')
+  press('dcWhClose'); press('dcWhOpen', { asset: 'FAN-DC-RF-07' })
+  assert.doesNotMatch(html(), /dcSerSw/, 'a unit has no time stamp switch')
+  assert.match(html(), /data-act="dcWhTrends">Open trends</)
+})
+
+test('What happened: Milliseconds takes the recorder stamps, adds its rows and says what the 1 ms stamps order', () => {
+  const { window, press, text } = happened()
+  press('dcWhOpen')
+  assert.doesNotMatch(text(), /Recorder clock/)
+  press('dcMs', { v: '1' }); assert.equal(window.EKO.state.dcMs, true)
+  assert.match(text(), /Recorder clock: GPS master, IEEE 1588 \(assumed in this demo\)/)
+  assert.match(text(), /the recorder puts them 53 ms apart, so their order holds/)
+  assert.match(text(), /\d\d:\d\d:04\.012 Incomer undervoltage pickup \(27\) UTIL-01 EPMS · recorder, 1 ms/)
+  assert.match(text(), /\d\d:\d\d:04\.046 Utility supply lost \(undervoltage\)/, 'the ladder record takes its main recorder stamp')
+  press('dcMs', { v: '0' }); assert.doesNotMatch(text(), /04\.046|Recorder clock/)
+})
+
+test('What happened: the Power events ladder shows the recorder rows in Milliseconds, with each time source', () => {
+  const { powerAt } = overview('demo')
+  const sec = powerAt({ dcPcTab: 'events' }), ms = powerAt({ dcPcTab: 'events', dcMs: true })
+  assert.match(sec, /data-act="dcMs" data-v="0" aria-pressed="true"/); assert.doesNotMatch(sec, /dcSerT/)
+  assert.match(ms, /dcSerT/); assert.equal((ms.match(/class="dcSerRow"/g) || []).length, 12, 'the twelve recorder rows')
+  assert.equal((ms.match(/class="dcSerDev"/g) || []).length, 10, 'one device record a step')
+  assert.match(ms, /Recorder \(SER\) · 1 ms/); assert.match(ms, /Device clock · 1 s/); assert.match(ms, /Switch state, derived/)
+  assert.match(ms, /<td class="dcMono">\d\d:\d\d:04\.046<\/td>/)
+})
+
+test('What happened: Export CSV has every record with its time quality, the window, the brackets, the chains and what is not known', async () => {
+  const { window, press } = happened(), got = []
+  window.Blob = Blob; window.EKO_RX = { download: (blob, name) => got.push([blob, name]) }
+  press('dcWhOpen'); press('dcWhCsv')
+  assert.equal(got.length, 1); assert.equal(got[0][1], 'what-happened.csv')
+  const csv = (await got[0][0].text()).replace(/^\ufeff/, '').split('\r\n')
+  assert.equal(csv[0], 'id,time,event,asset,source,kind,time quality,uncertainty s,person,on this path,value,limit')
+  assert.ok(csv.some(r => /^"l-lost","\d{4}-\d\d-\d\dT[\d:]+[+-]\d\d:\d\d","Utility supply lost \(undervoltage\)","UTIL-01","EPMS","state","device time, 1 s","1","no","yes"/.test(r)))
+  assert.ok(csv.some(r => /^"window",/.test(r))); assert.ok(csv.some(r => /^"possible chain","l-lost"/.test(r))); assert.ok(csv.some(r => /^"not known",/.test(r)))
+  press('dcMs', { v: '1' }); press('dcWhCsv')
+  const ms = (await got[1][0].text()).split('\r\n')
+  assert.ok(ms.some(r => /^"SER-2"|^"l-lost","[^"]*T[\d:]+\.046[+-]/.test(r)), 'the recorder stamps keep their milliseconds')
+})
+
+test('What happened: Printable page hands every part of the answer to the print path, without buttons, in English and Arabic', () => {
+  for (const lang of ['en', 'ar']) {
+    const { window, press } = happened(lang), got = []
+    window.EKO_RX = { printHtml: (E, o) => got.push(o) }
+    press('dcWhOpen'); press('dcWhPrint')
+    assert.equal(got.length, 1); assert.equal(got[0].lang, lang); assert.equal(got[0].id, 'what-happened')
+    assert.doesNotMatch(got[0].html, /<button/); assert.match(got[0].html, new RegExp(`dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`))
+    assert.match(got[0].html, lang === 'en' ? /What happened: evidence based reconstruction/ : /ماذا حدث: إعادة بناء قائمة على الأدلة/)
+    assert.ok((got[0].html.match(/<h2>/g) || []).length === 4, 'the four parts')
+    assert.doesNotMatch(got[0].html, /dc\.wh\.|undefined/)
+  }
+})
+
+test('What happened: Replay this window opens the Power events replay with Back to answer, and coming back ends it', () => {
+  const { window, press, html } = happened()
+  window.setInterval = () => 1; window.clearInterval = () => {}
+  press('dcWhOpen'); press('dcWhReplay')
+  assert.equal(window.EKO.state.pageId, 'dc-power'); assert.equal(window.EKO.state.dcPcTab, 'events'); assert.equal(window.EKO.state.dcRp, 1)
+  assert.equal(html(), '', 'the panel is put away')
+  assert.match(window.document.els.dcWhRet.innerHTML, /data-act="dcWhBack"/)
+  press('dcWhBack')
+  assert.ok(!window.EKO.state.dcRp, 'the replay ends'); assert.match(html(), /dcWhB/, 'the answer is back')
+})

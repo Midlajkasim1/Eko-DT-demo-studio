@@ -1863,3 +1863,26 @@
 .dashboard-native-container .dcLadder tr[data-rp="done"] > :first-child::after{ content:" \2713"; color:var(--t3) }
 .dashboard-native-container .dcLadder tr[data-rp="next"]{ color:var(--t2) }
 .dashboard-native-container .dcRpCard > *{ flex:none }
+
+/* milliseconds from the recorder: the switch, the note, the ladder with the recorder's rows */
+.dashboard-native-container .dcSerSw{ display:inline-flex; align-items:center; gap:4px; white-space:nowrap; margin-inline-end:6px }
+.dashboard-native-container .dcSerSwL{ font-size:12px; color:var(--t3); margin-inline-end:4px }
+.dashboard-native-container .dcSerSw .dcSerSeg{ min-block-size:28px; padding:0 10px; font-size:13px }
+.dashboard-native-container .dcWhActs .dcSerSw{ margin-inline-end:auto }
+.dashboard-native-container .dcWhActs .dcSerSwL{ display:none }
+.dashboard-native-container .dcEvTools .dcSerSw{ margin-inline-start:auto }
+.dashboard-native-container .dcSerNote{ display:grid; gap:4px; margin:6px 0 8px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .dcSerNote p{ margin:0; font-size:12.5px; line-height:1.45; color:var(--t2) }
+.dashboard-native-container .dcSerNote .dcSerOrd b{ color:var(--t1); font-weight:600 }
+.dashboard-native-container .dcSerClk{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container .dcSerT{ inline-size:100% }
+.dashboard-native-container .dcSerT td, .dashboard-native-container .dcSerT th{ vertical-align:baseline; text-align:start }
+.dashboard-native-container .dcSerT tr.dcSerDev th{ font-weight:600; color:var(--t1) }
+.dashboard-native-container .dcSerT tr.dcSerRow th{ font-weight:400; color:var(--t2); padding-inline-start:22px }
+.dashboard-native-container .dcSerT tr.dcSerRow td:first-child{ color:var(--t1) }
+.dashboard-native-container .dcSerT tr.dcSerRow{ background:color-mix(in srgb, var(--acc) 5%, transparent) }
+.dashboard-native-container .dcSerChip{ display:inline-block; padding:1px 7px; border-radius:6px; border:1px solid var(--bd2); font-size:12px; color:var(--t2); white-space:nowrap }
+.dashboard-native-container .dcSerChip[data-k="ser"]{ border-color:color-mix(in srgb, var(--acc) 45%, transparent); color:var(--t1) }
+.dashboard-native-container .dcSerAs{ font-size:12px; color:var(--t3) }
+.dashboard-native-container .dcSerD{ font-size:12.5px; color:var(--t2) }
+@media (pointer:coarse){ .dashboard-native-container .dcSerSw .dcSerSeg{ min-block-size:44px } }

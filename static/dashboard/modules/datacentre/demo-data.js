@@ -605,7 +605,27 @@ window.EKO_DC_DEMO = (function(){
     /* What happened: the connected systems, how far apart each one's readings are (seconds), how far each kind of time
        stamp can be out (seconds, assumed), and the name the sample acknowledgements carry */
     records: { sources: ['BMS', 'EPMS', 'DCIM', 'CMMS'], readS: { BMS: 300, EPMS: 60, DCIM: 60, CMMS: 300 },
-      timeS: { dev: 1, trend: 13, min: 60, bms: 2, epms: 2, dcim: 60, cmms: 300, ack: 1 }, shiftWho: 'Shift engineer' },
+      timeS: { dev: 1, trend: 13, min: 60, bms: 2, epms: 2, dcim: 60, cmms: 300, ack: 1, ser: 0.001 }, shiftWho: 'Shift engineer',
+      /* The sequence of events recorder (SER) rows of the utility loss: every row, its time and its point are ASSUMED for the demo
+         (no recorder is connected). dt is milliseconds after the loss instant (the power event's 'lost' step); step is the ladder
+         row the recorder row sits in the second of; main marks the row whose stamp the ladder record takes in Milliseconds.
+         ansi: IEEE C37.2 device numbers (27 undervoltage relay, 52 AC circuit breaker). clock.source null would put
+         "recorder clock offset" on the Not known list. */
+      ser: { recorder: 'SER-MAIN', resMs: 1, clock: { source: 'GPS master, IEEE 1588', assumed: true },
+        rows: [
+          { dt: 12,    step: 'lost',        dev: ['UTIL-01'], ansi: '27', k: 'uvPick' },
+          { dt: 46,    step: 'lost',        dev: ['UTIL-01'], ansi: '27', k: 'uvTrip', main: true },
+          { dt: 81,    step: 'lost',        dev: ['UTIL-01'], ansi: '52', k: 'brkOpen' },
+          { dt: 97,    step: 'onBattery',   dev: ['UPS-1A', 'UPS-1B', 'UPS-2A', 'UPS-2B'], k: 'upsInLost' },
+          { dt: 99,    step: 'onBattery',   dev: ['UPS-1A', 'UPS-1B', 'UPS-2A', 'UPS-2B'], k: 'upsBatt', main: true },
+          { dt: 1003,  step: 'startSignal', dev: ['ATS-A'], k: 'genStart', main: true },
+          { dt: 1006,  step: 'startSignal', dev: ['ATS-B'], k: 'genStart' },
+          { dt: 1009,  step: 'startSignal', dev: ['ATS-M'], k: 'genStart', assumedEq: true },
+          { dt: 8412,  step: 'genReady',    dev: ['GEN-DC-GF-01'], devNote: 'GEN-DC-GF-01 to 12', k: 'genReady', main: true },
+          { dt: 10102, step: 'transfer',    dev: ['ATS-A'], k: 'atsGen', main: true },
+          { dt: 10105, step: 'transfer',    dev: ['ATS-B'], k: 'atsGen' },
+          { dt: 10131, step: 'transfer',    dev: ['ATS-M'], k: 'atsGen', assumedEq: true }
+        ] } },
     /* What happened: the dependency map past the power links (cooling, every link of it assumed until a site schematic
        is imported), what is declared about the map, and what the site does not connect. settleS: how long after a
        path is back to normal an event can still belong to it, seconds (assumed) */

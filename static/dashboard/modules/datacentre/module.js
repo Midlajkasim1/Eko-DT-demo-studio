@@ -415,6 +415,8 @@
     'dc.wh.replay': 'Replay this window',
     'dc.wh.csv': 'Export CSV',
     'dc.wh.print': 'Printable page',
+    'dc.wh.printTitle': 'What happened: evidence based reconstruction',
+    'dc.wh.csvHead': 'id,time,event,asset,source,kind,time quality,uncertainty s,person,on this path,value,limit',
     'dc.wh.q': 'Question as understood:',
     'dc.wh.qA': 'Events around {x}',
     'dc.wh.qW': 'Events in the chart window',
@@ -1406,6 +1408,8 @@
     'dc.wh.replay': 'إعادة تشغيل هذه النافذة',
     'dc.wh.csv': 'تصدير CSV',
     'dc.wh.print': 'صفحة للطباعة',
+    'dc.wh.printTitle': 'ماذا حدث: إعادة بناء قائمة على الأدلة',
+    'dc.wh.csvHead': 'id,time,event,asset,source,kind,time quality,uncertainty s,person,on this path,value,limit',
     'dc.wh.q': 'السؤال كما فُهم:',
     'dc.wh.qA': 'الأحداث حول {x}',
     'dc.wh.qW': 'الأحداث في نافذة المخطط',
@@ -2893,7 +2897,7 @@
     const row = t(E, 'dc.ev.row', { a: ev.asset, d: t(E, 'dc.ev.dur', { m: Math.floor(gap / 60), s: gap % 60 }), f: hhmm(at(tf)), to: hhmm(at(rt)) });
     const pqRow = dc.pq && subOn('pq') ? pqRowOf(E, at(lost)) : null;
     const see = pqRow ? `<button type="button" class="btnG btnSm dcEvSee" data-act="dcPqSee" data-v="${esc(pqRow.id)}" data-tip="${esc(t(E, 'dc.ev.seePqTip', { t: hhmm(at(lost)) }))}">${esc(E.t('dc.ev.seePq'))}</button>` : '';
-    const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E)), rpRow = i => RPX ? RPX.rowAttr(E, i) : '';
+    const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E)), rpRow = i => RPX ? RPX.rowAttr(E, i) : '', SERX = window.EKO_DC_SER, msv = !!(SERX && SERX.ms(E));
     const evRow = `<div class="dcEvLine"><button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
       <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${RPX ? RPX.start(E, 'events') : ''}${whEvBtn(E, at(lost), 'events', 'dcEvWh')}${see}</div>`;
     if(!open && !rp) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
@@ -2923,8 +2927,8 @@
     }
     return `<div class="alcard dcCard dcEv">${head}${evRow}
       <div class="dcEvTools"><p><b>${esc(E.t('dc.ev.title'))}</b>${info(E, [E.t('dc.ev.titleI')], 'dc-ev-t')}</p>
-        <button type="button" class="btnG btnSm" data-act="dcEvShowed" aria-pressed="${showed}">${esc(E.t('dc.ev.showed'))}</button></div>
-      <div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div>
+        ${SERX ? SERX.sw(E) : ''}${msv ? '' : `<button type="button" class="btnG btnSm" data-act="dcEvShowed" aria-pressed="${showed}">${esc(E.t('dc.ev.showed'))}</button>`}</div>
+      ${msv ? SERX.ladder(E) : `<div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div>`}
       <p class="dcEvFoot">${esc(E.t('dc.ev.foot'))}${info(E, [foot], 'dc-ev-foot')}</p></div>`;
   }
 
@@ -3683,6 +3687,7 @@
           { step: s.key, plus: (ev.cleared || []).some(c => (c.at === s.at || c.to === s.at) && c.assets.some(x => assets.includes(x))) });
       });
     }
+    if(window.EKO_DC_SER) window.EKO_DC_SER.store(E, out);   /* Milliseconds: the recorder's own stamps and rows */
     return out.sort((a, b) => a.t - b.t);
   }
   /* a sample time given in minutes before the dashboard opened */
@@ -4130,7 +4135,7 @@
     const pair = before || after;
     const mark = !pair ? '' : `<span class="dcWhBr" data-top="${before ? 1 : 0}" data-bot="${after ? 1 : 0}"${before ? ` title="${esc(before.same ? E.t('dc.wh.legSame') : t(E, 'dc.wh.brClose', { g: whDur(E, before.gap), u: whDur(E, before.u) }))}"` : ''}>${before ? `<b>${before.same ? '=' : '≈'}</b>` : ''}</span>`;
     return `<li class="dcWhLn" data-id="${esc(e.id)}"${whState.mark === e.id ? ' data-mark="1"' : ''}>${mark}<button type="button" data-act="dcWhRow" data-v="${esc(e.id)}" data-asset="${esc(ids[0])}" title="${esc(tip)}">
-      <span class="dcWhTm">${esc(whT(E, e.t))}</span><svg class="dcWhKi" data-k="${e.human ? 'person' : e.kind}" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${WH_KIND[e.human && !e.wo ? 'ack' : e.kind] || WH_KIND.state}"/></svg>
+      <span class="dcWhTm">${esc(e.q === 'ser' && window.EKO_DC_SER ? window.EKO_DC_SER.tms(E, e.t) : whT(E, e.t))}</span><svg class="dcWhKi" data-k="${e.human ? 'person' : e.kind}" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${WH_KIND[e.human && !e.wo ? 'ack' : e.kind] || WH_KIND.state}"/></svg>
       <span class="dcWhTx">${whMarkIds(whText(E, line))} <bdi class="dcWhTag" dir="ltr">${esc(tags)}</bdi></span><span class="dcWhSrc">${esc(src)}</span></button></li>`;
   }
   function whList(E, A, lines){
@@ -4149,7 +4154,8 @@
     const off = A.off.length ? fold('off', esc(A.off.length === 1 ? E.t('dc.wh.off1') : t(E, 'dc.wh.offN', { n: A.off.length })), whList(E, A, A.off)) : '';
     const standing = A.standing.length ? fold('stand', `${esc(E.t('dc.wh.stand'))} <span class="dcTgDim">${A.standing.length}</span>`,
       `<ul class="dcWhSt">${A.standing.map(s => `<li${s.on === false ? ' data-off="1"' : ''}>${whMarkIds(s.text)}${s.human ? ' · ' + esc(E.t('dc.wh.person')) : ''}${s.on == null ? '' : ' · <i>' + esc(E.t(s.on ? 'dc.wh.onPath' : 'dc.wh.notPath')) + '</i>'}</li>`).join('')}</ul>`) : '';
-    return `${legend ? `<p class="dcWhLeg">${legend}</p>` : ''}${body}${more}${off}${standing}`;
+    const serN = window.EKO_DC_SER && !S.asset && !S.win ? window.EKO_DC_SER.note(E) : '';
+    return `${serN}${legend ? `<p class="dcWhLeg">${legend}</p>` : ''}${body}${more}${off}${standing}`;
   }
 
   /* opened from the Power events ladder, the events are already on the page */
@@ -4157,7 +4163,7 @@
   function whHtml(E){
     const S = whState, A = whAnswer(E), dc = E.data.dataCentre, story = whStory(E, A), dup = whDup(E);
     const q = S.win ? E.t('dc.wh.qW') : S.asset ? t(E, 'dc.wh.qA', { x: S.asset }) : t(E, 'dc.wh.qA', { x: whT(E, Math.floor((A.all.find(e => e.step) || { t: E.nowMs() }).t / 60000) * 60000) });
-    const off = key => `<button type="button" class="btnG btnSm" disabled title="${esc(E.t('dc.nd.later'))}">${esc(E.t(key))}</button>`;
+    const act = (a, key) => `<button type="button" class="btnG btnSm" data-act="${a}">${esc(E.t(key))}</button>`;
     const n = A.lines.length;
     const counts = [t(E, n === 1 ? 'dc.wh.cnt1' : 'dc.wh.cnt', { n, f: whT(E, A.from), t: whT(E, A.to), l: whSources(E, A) || dc.records.sources.join(', ') }),
       A.brackets ? (A.brackets === 1 ? E.t('dc.wh.cntBr1') : t(E, 'dc.wh.cntBr', { n: A.brackets })) : '', A.chains.length > 1 ? t(E, 'dc.wh.cntChN', { n: A.chains.length }) : E.t(A.chains.length ? 'dc.wh.cntCh' : 'dc.wh.cntCh0')].filter(Boolean).join(' · ');
@@ -4168,7 +4174,7 @@
     const power = !S.asset || (A.path.ladder && !A.path.root);
     return `<div class="dcWhH"><span class="alcardt">${whIcon} ${esc(E.t('dc.inv.what'))}</span><span class="dcGrow"></span>
         <button type="button" class="dcWhX" data-act="dcWhClose" aria-label="${esc(E.t('dc.wh.close'))}" title="${esc(E.t('dc.wh.close'))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-        <div class="dcWhActs">${off(power ? 'dc.wh.replay' : 'dc.wh.trends')}${off('dc.wh.csv')}${off('dc.wh.print')}</div></div>
+        <div class="dcWhActs">${power && !S.asset && !S.win && window.EKO_DC_SER ? window.EKO_DC_SER.sw(E) : ''}${power ? act('dcWhReplay', 'dc.wh.replay') : act('dcWhTrends', 'dc.wh.trends')}${act('dcWhCsv', 'dc.wh.csv')}${act('dcWhPrint', 'dc.wh.print')}</div></div>
       <div class="dcWhB">
         <p class="dcWhQ"><span class="dcTgDim">${esc(E.t('dc.wh.q'))}</span> <b>${whMarkIds(q)}</b></p>
         <section aria-label="${esc(E.t('dc.wh.sum'))}"><p class="dcWhStory">${whMarkIds(story.text)}</p>
@@ -4180,6 +4186,77 @@
         <div class="pftabs dcWhTabs" role="tablist">${tabs.map(tab).join('')}</div>
         <div role="tabpanel" data-tab="${cur}">${pane(E, A)}</div>
         <p class="dcWhBy">${esc(E.t('dc.wh.by'))}</p></div>`;
+  }
+
+
+  /* ---- the actions of the panel: Replay this window, Open trends, Export CSV, Printable page ---- */
+  /* local time with its offset, as the screen shows it ("2026-11-05T09:22:00+04:00"); a recorder stamp keeps its milliseconds */
+  function whIsoLocal(ms, withMs){
+    const d = new Date(ms), o = -d.getTimezoneOffset(), a = Math.abs(o), p = (v, n) => String(v).padStart(n || 2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+      + (withMs ? '.' + p(d.getMilliseconds(), 3) : '') + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
+  }
+  /* every record of the answer, the window, the brackets, the chains, what is not known and the path now, in English columns */
+  function whCsv(E, A){
+    const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"', rec = E.data.dataCentre.records;
+    const en = (key, vars) => fill(I.en[key] || key, vars || {}), rows = [en('dc.wh.csvHead')], row = list => rows.push(list.map(q).join(','));
+    A.inside.forEach(e => row([e.id, whIsoLocal(e.t, e.q === 'ser'), whText(E, { ev: [e] }), e.assets.join(' '), e.src, e.kind, en('dc.wh.q.' + e.q, { n: rec.timeS[e.q] }), e.u,
+      e.human ? 'yes' : 'no', A.onPath(e) ? 'yes' : 'no', e.value != null ? e.value : '', e.limit != null ? e.limit : '']));
+    rows.push('');
+    row(['window', whIsoLocal(A.from), whIsoLocal(A.to)]);
+    A.lines.forEach((l, i) => { const p = i ? whPair(A.lines[i - 1], l) : null;
+      if(p) row([p.same ? 'same second (1 s device clocks)' : 'too close to order', A.lines[i - 1].ev[0].id, l.ev[0].id, p.same ? '' : Math.round(p.gap / 1000) + ' s', p.same ? '' : Math.round(p.u / 1000) + ' s']); });
+    A.chains.forEach(c => row(['possible chain', c.head.id, c.level, c.ordered + ' ordered, ' + c.same2 + ' same second, ' + c.close + ' too close, ' + c.missing + ' no event',
+      c.assumed + ' of ' + c.links.length + ' links assumed', c.all.map(e => e.id).join(' ')]));
+    A.ruled.forEach(r => row(['chain not shown', r.head.id, 'ruled out by ' + r.early.id]));
+    if(!A.chains.length) row(['possible chain', A.noChain || '']);
+    whUnknown(E, A).forEach(g => row(['not known', g.k, g.items.join(' | ')]));
+    whSame(E, A).forEach(x => row(['same path', x]));
+    A.standing.forEach(s => row(['standing', s.text]));
+    row(['sources', rec.sources.join(' ')]);
+    return rows.join('\r\n');
+  }
+  /* the answer as one printable page: every part open, no buttons */
+  function whPrintHtml(E, A){
+    const keep = whState, open = { all: true, off: true, stand: true };
+    for(let i = 0; i < 6; i++) open['links' + i] = true;
+    ['conn', 'assumed', 'timing', 'plant', 'clocks', 'past'].forEach(k => { open['g_' + k] = true; });
+    whState = Object.assign({}, keep, open);
+    try {
+      const H = x => `<h2>${esc(E.t('dc.wh.tab.' + x))}</h2>`, story = whStory(E, A), dup = false;
+      const q = keep.win ? E.t('dc.wh.qW') : keep.asset ? t(E, 'dc.wh.qA', { x: keep.asset }) : t(E, 'dc.wh.qA', { x: whT(E, Math.floor((A.all.find(e => e.step) || { t: E.nowMs() }).t / 60000) * 60000) });
+      const body = `<h1>${esc(E.t('dc.wh.printTitle'))}</h1>
+        <p><span class="dcWhPrDim">${esc(E.t('dc.wh.q'))}</span> <b>${whMarkIds(q)}</b></p>
+        <p>${whMarkIds(story.text)}</p><ul class="dcWhPrFig">${story.figures.map(f => `<li><span class="dcWhPrDim">${esc(f[0])}</span> <b>${esc(f[1])}</b></li>`).join('')}</ul>
+        <p class="dcWhPrDim">${esc(t(E, 'dc.wh.win', { f: whT(E, A.from), t: whT(E, A.to) }))} · ${esc(E.data.dataCentre.records.sources.join(', '))}</p>
+        ${H('tl')}${whTimeline(E, A)}${H('ch')}${whChainTab(E, A)}${H('un')}${whUnknownTab(E, A)}${H('sp')}${whSameTab(E, A)}
+        <p class="dcWhPrDim">${esc(E.t('dc.wh.by'))}</p>`;
+      return `<style>.dcWhPrint{font:13px/1.45 system-ui,sans-serif;color:#111}.dcWhPrint h1{font-size:20px;margin:0 0 10px}.dcWhPrint h2{font-size:15px;margin:18px 0 6px;border-bottom:1px solid #bbb}.dcWhPrint ol,.dcWhPrint ul{margin:4px 0;padding-inline-start:20px}.dcWhPrint li{margin:2px 0;break-inside:avoid}.dcWhPrint .dcWhPrDim,.dcWhPrint .dcTgDim{color:#555}.dcWhPrint .dcWhPrFig{display:flex;gap:18px;list-style:none;padding:0}.dcWhPrint .dcWhTm,.dcWhPrint bdi{font-family:ui-monospace,Consolas,monospace}.dcWhPrint .dcWhSrc{display:block;color:#555;font-size:12px}</style>
+        <div class="dcWhPrint" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}">${body.replace(/<button[^>]*>/g, '<span>').replace(/<\/button>/g, '</span>')}</div>`;
+    } finally { whState = keep; }
+  }
+  function whDownload(text, name, type){
+    const blob = new Blob(['﻿' + text], { type }), RX = window.EKO_RX;
+    if(RX && RX.download) RX.download(blob, name);
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  }
+  /* Replay this window: the replay of the power event, on Power events, with Back to answer to return */
+  function whReplay(E){
+    if(!whState || !subOn('power') || !window.EKO_PLUGIN_ACTS.dcRpStart) return;
+    const body = document.querySelector('.dcWh .dcWhB'), kept = Object.assign({}, whState, { mark: null, top: body ? body.scrollTop : 0, home: whState.page });
+    whState = null;
+    E.state.dcPcTab = 'events'; E.state.dcEvShut = false;
+    if(E.state.pageId !== 'dc-power') E.go('dc-power', 'datacentre', 'power'); else E.set({});
+    whRet = Object.assign(kept, { page: E.state.pageId });
+    window.EKO_PLUGIN_ACTS.dcRpStart({ dataset: { v: 'chain' } });
+    whPaint(E);
+  }
+  /* Open trends: the equipment record of the first unit of the answer */
+  function whTrends(E){
+    if(!whState) return;
+    const A = whAnswer(E), line = A.lines[0], id = whState.asset || (line && line.assets[0]);
+    if(!id) return;
+    whLeave(E, line ? line.ev[0].id : null, id);
   }
 
   const whHost = () => window.DASHBOARD_ROOT || document.querySelector('.dashboard-native-container') || document.body;
@@ -4243,6 +4320,7 @@
     const kept = whRet;
     if(!kept) return;
     whRet = null;
+    if(window.EKO_DC_RP) window.EKO_DC_RP.halt(E);
     if(E.state.pageId !== kept.home){
       const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? ['dc-triage', 'datacentre', 'triage'] : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : kept.home === 'dc-schem' ? ['dc-schem', 'datacentre', 'schem'] : null;
       if(to) E.go(to[0], to[1], to[2]);
@@ -4280,6 +4358,10 @@
     dcWhFold: el => { if(!whState) return; whState[el.dataset.v] = !whState[el.dataset.v]; whRepaint(window.EKO); },
     dcWhRow: el => whLeave(window.EKO, el.dataset.v, el.dataset.asset),
     dcWhBack: () => whBack(window.EKO),
+    dcWhReplay: () => whReplay(window.EKO),
+    dcWhTrends: () => whTrends(window.EKO),
+    dcWhCsv: () => { const E = window.EKO; if(whState) whDownload(whCsv(E, whAnswer(E)), 'what-happened.csv', 'text/csv'); },
+    dcWhPrint: () => { const E = window.EKO, RX = window.EKO_RX; if(whState && RX && RX.printHtml) RX.printHtml(E, { id: 'what-happened', lang: E.lang, title: E.t('dc.wh.printTitle'), html: whPrintHtml(E, whAnswer(E)) }); },
     dcWhDrop: () => { whRet = null; whPaint(window.EKO); }
   };
   window.EKO_PLUGIN_ACTS = Object.assign(window.EKO_PLUGIN_ACTS || {}, WH_ACTS);
