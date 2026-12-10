@@ -228,6 +228,27 @@ export interface ProjectNavigation {
   tileNearPlane?: boolean
 }
 
+export type DashboardCanvasPage = 'power' | 'anom'
+export type DashboardCanvasRole = 'operator' | 'executive' | 'engineer' | 'security' | 'fm'
+
+interface DashboardCanvasWidget {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface DashboardCanvasLayout {
+  v: 1
+  set: number
+  at: string | null
+  cols: Partial<Record<'12' | '6', DashboardCanvasWidget[]>>
+  order: string[] | null
+}
+
+export type DashboardCanvasDefaults = Partial<Record<DashboardCanvasPage, Partial<Record<DashboardCanvasRole, DashboardCanvasLayout>>>>
+
 export interface ProjectMeta {
   version: number
   /** 2 once textures live in textures/ instead of inline data URLs. Emitted first
@@ -252,6 +273,7 @@ export interface ProjectMeta {
   renderSettings?: ProjectRenderSettings
   isFinProject?: boolean
   apiSettings?: ProjectApiSettings
+  dashboardLayouts?: DashboardCanvasDefaults
   materialOverrides?: Record<string, MaterialOverride>
   mapConfig?: MapConfig
   mapAssets?: Record<string, MapAsset>

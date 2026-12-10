@@ -10,7 +10,8 @@ import { useModelStore } from '@/store/useModelStore'
 import { defaultClip, defaultType, elementLabel, finRecordRef, foldName, indexLinks, indexSpaceLinks, isGuid, levelRank, prepareElements, typeWords } from '@/lib/assetLinks'
 import { listModelElements } from '@/lib/modelElements'
 import { readEquipmentMetadata, type EquipmentMetadata } from '@/lib/equipmentMetadata'
-import type { AssetLink } from '@/types'
+import type { AssetLink, DashboardCanvasLayout, DashboardCanvasPage, DashboardCanvasRole } from '@/types'
+import { readDashboardLayouts, saveDashboardLayout } from '@/lib/projectDb'
 import { frameModelFromAbove, resetCameraToHome, tiltIfVertical } from '@/lib/cameraUtils'
 import { frameSphereInView } from '@/lib/viewFraming'
 import { startPeekFramer } from '@/lib/peekFrame'
@@ -42,6 +43,7 @@ import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
 interface DashboardOverlayProps {
   visible: boolean
+  adminMode: boolean
   engineRef?: React.MutableRefObject<FragmentsEngine | null>
   /** Flips true once the fragments engine exists. A ref write does not re-render. */
   engineReady?: boolean
@@ -71,11 +73,12 @@ function loadScripts(scripts: HTMLScriptElement[], signal: { mounted: boolean })
   })), Promise.resolve())
 }
 
-export function DashboardOverlay({ visible, engineRef, engineReady = false }: DashboardOverlayProps) {
+export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = false }: DashboardOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const labelHostRef = useRef<HTMLDivElement>(null)
   const savedSettings = useRef<object | undefined>(undefined)
   const currentProject = useProjectStore(s => s.currentProject)
+  const layoutFolder = useProjectStore(s => s.folderHandle)
   const dashboardSetup = currentProject?.apiSettings?.dashboard
   const medicalLiveUi = dashboardSetup?.version === 1 && dashboardSetup.template === 'medical' && dashboardSetup.mode !== 'demo'
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
@@ -3502,7 +3505,13 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
 
     fetch('templates/index.html?v=' + Date.now())
       .then(res => res.text())
-      .then(html => {
+      .then(async html => {
+        const savedLayouts = layoutFolder && currentProject
+          ? await readDashboardLayouts(layoutFolder, currentProject.projectId).catch(err => {
+            console.warn('Could not read dashboard layouts:', err)
+            return undefined
+          })
+          : undefined
         if (!signal.mounted || !containerRef.current) return
         const parser = new DOMParser()
         const doc = parser.parseFromString(html, 'text/html')
@@ -3569,9 +3578,18 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
         // The backend serves this project before the dashboard's first poll is trusted
         void useFinStore.getState().syncProjectSettings()
 
+        const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
+        injected.dashboardLayouts = savedLayouts ?? currentProject?.dashboardLayouts
+        if (adminMode && layoutFolder && currentProject) {
+          injected.saveDashboardLayout = (page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout) => {
+            if (!signal.mounted) throw new Error('The project dashboard has closed.')
+            return saveDashboardLayout(layoutFolder, currentProject, page, role, layout).then(layouts => {
+              injected.dashboardLayouts = layouts
+            })
+          }
+        }
         // A script marked data-sample-data belongs to one sample data set. The medical set also
         // loads for the extended module set, so ESG and Security & life safety can show their mocks.
-        const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         const sampleData = injected.sampleData || null
         const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
         const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
@@ -3602,7 +3620,7 @@ export function DashboardOverlay({ visible, engineRef, engineReady = false }: Da
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
     }
-  }, [visible, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
+  }, [visible, adminMode, layoutFolder, currentProject?.projectId, dashboardSetup?.template, dashboardSetup?.mode, dashboardSource, medicalLiveUi])
 
   /* Saving settings must not rebuild the dashboard. A rebuild left the ceiling
      cut on and the model disappeared. The open dashboard reads this live. */

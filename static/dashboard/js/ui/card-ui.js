@@ -91,7 +91,7 @@
     var note = o.showPointNote === false ? '' : U.pointNote(a, { lang: lang, demo: o.demo });
     var src = cur ? '<span class="ekPri ekSrc">' + esc(U.sourceWord(cur, o.site, lang)) + '</span> ' : '';
     var head = '<div class="aphead ekCardHead" data-asset="' + id + '">' +
-      '<div class="ekCardL1">' + ic + '<h2 class="ekCardName">' + U.displayName(a, lang) + '</h2>' +
+      '<div class="ekCardL1"><div class="ekCardIdentity">' + ic + '<h2 class="ekCardName">' + U.displayName(a, lang) + '</h2></div>' +
         '<span class="ekCardBtns">' + btn('model.show', 'model', w(lang, 'show'), a.modelEl === false ? ' disabled' : '') + cafm + (can.ask === false ? '' : btn('ask.open', 'ask', w(lang, 'ask'))) + more + (o.headerActions || '') +
         '<button type="button" class="iconbtn icon26" data-act="closeAsset" title="' + esc(w(lang, 'close')) + '" aria-label="' + esc(w(lang, 'close')) + '">' + icon('close') + '</button></span></div>' +
       '<p class="ekCardSub">' + src + sub + (note ? ' · ' + esc(note) : '') + '</p>' +

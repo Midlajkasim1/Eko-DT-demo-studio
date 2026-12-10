@@ -13,7 +13,7 @@ import type { ExportedPointApprovals } from '@/lib/exportPointApprovals'
 import { isArchivePath, loadViewerAssets } from '@/lib/viewerAssets'
 import { defaultDashboardSetup, resolveDashboardSetup } from '@/lib/dashboard/setup'
 import { readProjectJson, type ProjectFileRead } from '@/lib/projectFile'
-import type { MapAsset, ProjectMeta, ProjectModel, RecentProjectCard, TextureAsset } from '@/types'
+import type { DashboardCanvasDefaults, DashboardCanvasLayout, DashboardCanvasPage, DashboardCanvasRole, MapAsset, ProjectMeta, ProjectModel, RecentProjectCard, TextureAsset } from '@/types'
 
 // Only used to CACHE folder handles for "recent projects" — no actual data stored here
 const handleStore = createStore('ifcviewer-handles', 'folder-handles')
@@ -282,6 +282,48 @@ export async function saveProjectMeta(handle: FileSystemDirectoryHandle, meta: P
   await writeJson(handle, 'project.json', { ...meta, updatedAt: Date.now() })
 }
 
+// Studio writes layouts independently of project settings and models. Exports embed
+// them in project.json, which the deployed viewer already loads.
+const DASHBOARD_LAYOUTS_FILE = 'dashboard-layouts.json'
+const dashboardLayoutsLock = (projectId: string) => 'eko:dashboard-layouts:' + projectId
+
+async function readDashboardLayoutsFile(handle: FileSystemDirectoryHandle): Promise<DashboardCanvasDefaults | undefined> {
+  let file: FileSystemFileHandle
+  try {
+    file = await handle.getFileHandle(DASHBOARD_LAYOUTS_FILE)
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'NotFoundError') return undefined
+    throw err
+  }
+  const contents = await (await file.getFile()).text()
+  if (!contents.trim()) return undefined
+  const layouts = JSON.parse(contents)
+  if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts)) throw new Error('Invalid dashboard layouts file.')
+  return layouts
+}
+
+export function readDashboardLayouts(handle: FileSystemDirectoryHandle, projectId: string) {
+  return navigator.locks.request(dashboardLayoutsLock(projectId), { mode: 'shared' },
+    () => readDashboardLayoutsFile(handle))
+}
+
+export function saveDashboardLayout(
+  handle: FileSystemDirectoryHandle, project: ProjectMeta,
+  page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout,
+) {
+  return navigator.locks.request(dashboardLayoutsLock(project.projectId), async () => {
+    const existing = await readDashboardLayoutsFile(handle) ?? project.dashboardLayouts
+    const layouts = { ...existing, [page]: { ...existing?.[page], [role]: layout } }
+    await writeJson(handle, DASHBOARD_LAYOUTS_FILE, layouts)
+    return layouts
+  })
+}
+
+async function withDashboardLayouts(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<ProjectMeta> {
+  const dashboardLayouts = await readDashboardLayouts(handle, meta.projectId)
+  return dashboardLayouts ? { ...meta, dashboardLayouts } : meta
+}
+
 /** Save a .frag model binary to project/models/ */
 export async function saveModelToProject(
   handle: FileSystemDirectoryHandle,
@@ -537,6 +579,7 @@ const shipsAsset = (meta: ProjectMeta, path: string) =>
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
+  meta = await withDashboardLayouts(handle, meta)
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()
@@ -610,6 +653,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 /** Export FIN Project as a lightweight static viewer ZIP */
 export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
+  meta = await withDashboardLayouts(handle, meta)
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()
