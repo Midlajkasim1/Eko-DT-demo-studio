@@ -31,6 +31,8 @@ export interface DashboardSetup {
   version: 1
   template: DashboardTemplate
   mode: DashboardMode
+  /** Preset selected when this project applied its layout. */
+  appliedPresetId?: string
   modules?: Partial<Record<DashboardModuleId, boolean>>
   subpages?: Record<string, boolean>
   lockedPages?: string[]

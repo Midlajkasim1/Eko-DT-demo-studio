@@ -48,6 +48,7 @@ import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/Dashboa
 import { KpiProjectSources } from './dashboard/KpiProjectSources'
 import { HeatmapPane } from './dashboard/HeatmapPane'
 import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { applyDashboardPreset, type DashboardPreset } from '@/lib/dashboard/presets'
 import { kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 
 interface ProjectSettingsModalProps {
@@ -541,7 +542,38 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setActiveTab('setup')
   }
 
-  const handleSave = async () => {
+  const saveWith = async (write: () => Promise<void>) => {
+    if (saving) return
+    setSaving(true)
+    try {
+      await write()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleApplyPreset = (preset: DashboardPreset) => saveWith(async () => {
+    const open = useProjectStore.getState()
+    if (!folderHandle || open.folderHandle !== folderHandle || open.currentProject?.projectId !== currentProject.projectId) {
+      throw new Error('Open the project folder to apply a preset.')
+    }
+    const saved = open.currentProject.apiSettings ?? {}
+    const next = { ...saved, dashboard: applyDashboardPreset(preset, saved) }
+    const problem = dashboardSetupProblem(next)
+    if (problem) throw new Error(problem)
+
+    try {
+      await open.saveApiSettings(next)
+    } finally {
+      // The project file may be saved even if its standalone FIN config copy failed.
+      if (useProjectStore.getState().currentProject?.apiSettings === next) {
+        setSettings(draft => ({ ...draft, dashboard: applyDashboardPreset(preset, draft) }))
+        await useFinStore.getState().syncProjectSettings()
+      }
+    }
+  })
+
+  const handleSave = () => saveWith(async () => {
     if (!folderHandle) {
       setSaveError('Not saved: this project has no folder open.')
       return
@@ -622,7 +654,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSaveError(null)
     const open = useProjectStore.getState()
     if (open.currentProject?.projectId !== currentProject.projectId || open.folderHandle !== folderHandle) return
-    setSaving(true)
     const projectId = currentProject.projectId
     try {
       await useProjectStore.getState().saveApiSettings(validSettings, navDraft && Object.keys(navDraft).length ? navDraft : null)
@@ -636,15 +667,13 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         setSaveError(inProjectJson ? message : `Not saved. ${message}`)
         if (inProjectJson) await useFinStore.getState().syncProjectSettings()
       }
-      setSaving(false)
       return
     }
     // Saved. The backend session now serves what was saved (not the form), before the dashboard
     // asks it for data. Not mounting FinLoginPanel must not leave the previous mapping running.
     if (openProjectId.current === projectId) await useFinStore.getState().syncProjectSettings()
-    setSaving(false)
     if (openProjectId.current === projectId) onClose()
-  }
+  })
 
   const update = (field: keyof ProjectApiSettings, value: any) => {
     setSettings(prev => ({ ...prev, [field]: value }))
@@ -698,7 +727,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             <DashboardSetupPane
               key={currentProject.projectId}
               settings={mappingSettings}
+              savingSettings={saving}
               onChange={setup => update('dashboard', setup)}
+              onApplyPreset={handleApplyPreset}
               onMapKpi={(opener, name, source, availability) => {
                 kpiReturn.current = { opener, scrollTop: settingsBody.current?.scrollTop ?? 0 }
                 setKpiMapping({ name, source, availability })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
+import type { DashboardPreset } from '@/lib/dashboard/presets'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
   dashboardPageChoices, defaultDashboardSetup, disabledDashboardItemParent,
@@ -58,7 +59,9 @@ function LockButton({ name, locked, disabled, onClick }: {
   )
 }
 
-export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSetupPaneProps & {
+export function DashboardSetupPane({ settings, savingSettings, onChange, onApplyPreset, onMapKpi }: DashboardSetupPaneProps & {
+  savingSettings: boolean
+  onApplyPreset: (preset: DashboardPreset) => Promise<void>
   onMapKpi: (opener: HTMLButtonElement, name: string, source: KpiDataSource, availability?: string) => void
 }) {
   const setup = settings.dashboard
@@ -219,7 +222,7 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
             if (template) {
               const base = current && setup ? setup : defaultDashboardSetup(template)
               const mode = !current && settings.dashboardDemo === true ? 'demo' : base.mode
-              change({ ...base, template, mode: dashboardDataMode({ template, mode }) })
+              change({ ...base, appliedPresetId: undefined, template, mode: dashboardDataMode({ template, mode }) })
             }
             else onChange(undefined)
           }}>
@@ -256,11 +259,11 @@ export function DashboardSetupPane({ settings, onChange, onMapKpi }: DashboardSe
         </>}
       </div>
 
-      <DashboardPresetLibrary settings={settings} canSave={!!current} onApply={next => {
+      <DashboardPresetLibrary settings={settings} canSave={!!current} savingSettings={savingSettings} onApply={async preset => {
+        await onApplyPreset(preset)
         setEditing(null)
         setQuery('')
         setJump(null)
-        onChange(next)
       }} />
 
       {current && setup && (

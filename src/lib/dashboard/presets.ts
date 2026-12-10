@@ -112,6 +112,7 @@ export function applyDashboardPreset(preset: DashboardPreset, settings: ProjectA
   const current = resolveDashboardSetup(settings)
   const setup: DashboardSetup = {
     ...preset.layout,
+    appliedPresetId: preset.id,
     mode: current?.mode ?? (settings.dashboardDemo === true ? 'demo' : 'live'),
     bindings: current ? settings.dashboard?.bindings : undefined,
   }
