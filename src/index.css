@@ -3059,6 +3059,32 @@ details > summary.fpm-gh { cursor: pointer; }
   flex: 1;
   min-width: 0;
 }
+.al-space-select {
+  width: 1%;
+}
+.al-room-sources,
+.al-room-readings,
+.al-room-batch,
+.al-room-batch-fields {
+  display: grid;
+  gap: 8px;
+}
+.al-room-sources > button,
+.al-room-readings > button {
+  justify-self: start;
+}
+.al-room-readings {
+  padding: 8px 0 2px;
+}
+.al-room-reading {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.al-room-batch {
+  margin-bottom: 12px;
+}
 .al-status {
   display: inline-block;
   font-size: 12px;

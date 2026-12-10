@@ -309,6 +309,8 @@ export interface AssetLink {
   servedRoomGuids?: string[]
   /** Storey of a space */
   level?: string
+  /** Room readings with their own FIN source. Other readings use equip. */
+  heatSources?: RoomHeatSources
   /** A camera's demo clip (V1–V7) or 'none'; absent: the clip in order */
   clip?: string
   /** Where Locate in 3D puts the studio camera for this CCTV. Absent frames the camera body. */
@@ -346,6 +348,8 @@ export interface FinSeverityBands {
 
 /** One reading the heat map can colour by. */
 export type HeatMeasureId = 'temp' | 'comfort' | 'hum' | 'occ' | 'energy'
+export type RoomHeatReading = Exclude<HeatMeasureId, 'occ'>
+export type RoomHeatSources = Partial<Record<RoomHeatReading, string>>
 
 /**
  * How one reading becomes a colour. Absent fields keep that reading's usual scale.

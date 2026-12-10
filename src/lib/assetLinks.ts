@@ -1,4 +1,4 @@
-import type { AssetLink } from '@/types'
+import type { AssetLink, RoomHeatReading, RoomHeatSources } from '@/types'
 
 /** IFC GlobalIds are 22 chars of [0-9A-Za-z_$]. FIN Zinc writes the dollar as \$. */
 export function finGuid(id: unknown): string | undefined {
@@ -30,13 +30,18 @@ export interface SpacePin {
   element?: string
   /** Storey saved on the space link. Empty until a scan has read it. */
   level?: string
+  heatSources?: RoomHeatSources
 }
 
 /** Heatmap rooms. Two rooms may share a display name; the GlobalId is the identity. */
 export function indexSpaceLinks(links: AssetLink[] | undefined): SpacePin[] {
   return (links ?? [])
     .filter(l => l.kind === 'space' && l.equip && isGuid(l.guid))
-    .map(l => ({ name: l.equip, guid: l.guid, element: l.element, ...(l.level ? { level: l.level } : {}) }))
+    .map(l => ({
+      name: l.equip, guid: l.guid, element: l.element,
+      ...(l.level ? { level: l.level } : {}),
+      ...(l.heatSources ? { heatSources: l.heatSources } : {}),
+    }))
 }
 
 /** Room label from the model: "EXAM ROOM 12" when the long name and the name differ. */
@@ -284,7 +289,16 @@ function csvCells(line: string): string[] {
   return cells.map(c => c.trim())
 }
 
-const CSV_COLUMNS = ['equip', 'guid', 'type', 'finId', 'element', 'kind', 'room', 'level', 'clip', 'view', 'servedRoomGuids'] as const
+const HEAT_SOURCE_COLUMNS = {
+  temperatureSource: 'temp',
+  humiditySource: 'hum',
+  co2Source: 'comfort',
+  energySource: 'energy',
+} as const satisfies Record<string, RoomHeatReading>
+type HeatSourceColumn = keyof typeof HEAT_SOURCE_COLUMNS
+const heatSourceColumns = Object.keys(HEAT_SOURCE_COLUMNS) as HeatSourceColumn[]
+const LINK_COLUMNS = ['equip', 'guid', 'type', 'finId', 'element', 'kind', 'room', 'level', 'clip', 'view', 'servedRoomGuids'] as const
+const CSV_COLUMNS = [...LINK_COLUMNS, ...heatSourceColumns] as const
 
 /** Six numbers: camera position, then the point it looks at. */
 export function poseOf(text: string): { position: [number, number, number]; target: [number, number, number] } | undefined {
@@ -303,8 +317,19 @@ export function poseText(view?: { position?: number[]; target?: number[] }): str
 function linkFrom(rec: Record<string, unknown>, nameWords: boolean): AssetLink | string {
   const kindText = String(rec.kind ?? '').trim().toLowerCase()
   const kind = kindText === 'space' ? 'space' as const : kindText === 'cctv' ? 'cctv' as const : undefined
-  const equip = String(rec.equip ?? rec.name ?? rec.id ?? '').trim()
   const guid = finGuid(rec.guid ?? rec.bimId)
+  const heatSources: RoomHeatSources = {}
+  if (kind === 'space') {
+    const saved = rec.heatSources as Record<string, unknown> | undefined
+    for (const column of heatSourceColumns) {
+      const reading = HEAT_SOURCE_COLUMNS[column]
+      const text = rec[column] ?? saved?.[reading]
+      if (typeof text === 'string' && text.trim()) heatSources[reading] = text.trim()
+    }
+  }
+  const hasReadings = Object.keys(heatSources).length > 0
+  const equip = String(rec.equip ?? rec.name ?? rec.id ?? '').trim() ||
+    (hasReadings ? String(rec.element ?? '').trim() || guid || '' : '')
   if (!equip) return kind === 'space' ? 'a space link has no heatmap name' : 'a link has no equipment name'
   if (!guid) return `"${equip}" has no valid IFC GlobalId`
   const link: AssetLink = {
@@ -317,6 +342,7 @@ function linkFrom(rec: Record<string, unknown>, nameWords: boolean): AssetLink |
   if (rec.element) link.element = String(rec.element).trim()
   if (kind === 'cctv' && isGuid(String(rec.room ?? '').trim())) link.room = String(rec.room).trim()
   if (kind === 'space' && rec.level) link.level = String(rec.level).trim()
+  if (hasReadings) link.heatSources = heatSources
   if (!kind && rec.servedRoomGuids != null) {
     const input = rec.servedRoomGuids
     const items = typeof input === 'string' ? input.trim().split(/\s+/).filter(Boolean) : input
@@ -425,11 +451,13 @@ export function mergeLinks(current: AssetLink[], incoming: AssetLink[]): { links
 }
 
 export function linksToCsv(links: AssetLink[]): string {
+  const columns = links.some(l => l.kind === 'space') ? CSV_COLUMNS : LINK_COLUMNS
   const cell = (v: string | undefined) => (/[",\n]/.test(v ?? '') ? `"${(v ?? '').replace(/"/g, '""')}"` : v ?? '')
   const value = (l: AssetLink, c: typeof CSV_COLUMNS[number]) => {
     if (c === 'view') return poseText(l.view)
     if (c === 'servedRoomGuids') return l.servedRoomGuids?.join(' ')
+    if (c in HEAT_SOURCE_COLUMNS) return l.heatSources?.[HEAT_SOURCE_COLUMNS[c as HeatSourceColumn]]
     return l[c]
   }
-  return [CSV_COLUMNS.join(','), ...links.map(l => CSV_COLUMNS.map(c => cell(value(l, c))).join(','))].join('\n') + '\n'
+  return [columns.join(','), ...links.map(l => columns.map(c => cell(value(l, c))).join(','))].join('\n') + '\n'
 }

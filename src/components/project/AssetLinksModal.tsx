@@ -7,7 +7,7 @@ import { useFinStore } from '@/store/useFinStore'
 import { useModelStore } from '@/store/useModelStore'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
-import type { AssetLink, ProjectCamera } from '@/types'
+import type { AssetLink, ProjectCamera, RoomHeatReading } from '@/types'
 import type { FinEquipment } from '@/types/fin'
 import {
   CLIPS,
@@ -61,6 +61,31 @@ interface SpaceRow {
   link: AssetLink | null
 }
 
+const ROOM_READINGS = [
+  ['temp', 'Temperature'],
+  ['hum', 'Humidity'],
+  ['comfort', 'CO₂'],
+  ['energy', 'Energy'],
+] as const satisfies readonly (readonly [RoomHeatReading, string])[]
+type RoomSource = 'shared' | RoomHeatReading
+type RoomSourcePicker = { guid: string | null; reading: RoomSource }
+
+function modelSpaceLink(el: ModelElement, name = spaceLabel(el)): AssetLink {
+  return { kind: 'space', equip: name, guid: el.guid, type: 'SPACE', element: spaceLabel(el), ...(el.level ? { level: el.level } : {}) }
+}
+
+function withRoomSource(link: AssetLink, reading: RoomSource, name: string, finId?: string, sharedOnly = false): AssetLink {
+  if (reading === 'shared') {
+    const next = { ...link, equip: name, finId }
+    if (sharedOnly) delete next.heatSources
+    return next
+  }
+  const heatSources = { ...link.heatSources }
+  if (name.trim()) heatSources[reading] = name
+  else delete heatSources[reading]
+  return { ...link, heatSources: Object.keys(heatSources).length ? heatSources : undefined }
+}
+
 type Tone = 'ok' | 'auto' | 'warn' | 'bad' | 'none'
 
 const AUTO_MIN = 0.8
@@ -96,7 +121,7 @@ function newLink(eq: LinkEquipment, guid: string, nameWords: boolean, el?: Model
 const HINTS: Record<Mode, string> = {
   equip: 'Link each FIN equipment to its element in the model, or add one by name and GlobalId. A link keeps the IFC GlobalId, so it carries over to a revised model.',
   cctv: 'Link each FIN camera to its element in the model, or add a camera by name and GlobalId, then set the room it is in. Frame the model as that camera should see the building, then Save this view. Locate in 3D opens that picture. FIN’s bimId is suggested first. Rooms come from the Spaces tab.',
-  space: 'Rooms for the heatmap, grouped by level. Choose a FIN sensor, equipment, or an energy KPI for readings in that room. The model name stays below the link name.',
+  space: 'Use a shared FIN source for a room, or choose separate sources for its readings. Select rooms to apply a source in bulk.',
 }
 
 export function AssetLinksModal({ visible, onClose, engineRef }: AssetLinksModalProps) {
@@ -168,9 +193,15 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [pickerQuery, setPickerQuery] = useState('')
   const [pickerAll, setPickerAll] = useState(false)
   const [roomsFor, setRoomsFor] = useState<string | null>(null)
-  const [finFor, setFinFor] = useState<string | null>(null)
+  const [finFor, setFinFor] = useState<RoomSourcePicker | null>(null)
   const [finQuery, setFinQuery] = useState('')
   const [finKind, setFinKind] = useState<'all' | 'sensor' | 'equip' | 'kpi'>('all')
+  const [separateRoom, setSeparateRoom] = useState<string | null>(null)
+  const [selectedSpaces, setSelectedSpaces] = useState<Set<string>>(new Set())
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchReading, setBatchReading] = useState<RoomSource>('shared')
+  const [batchSource, setBatchSource] = useState<{ name: string; finId?: string }>({ name: '' })
+  const [batchSharedOnly, setBatchSharedOnly] = useState(false)
   const spaceFold = useRef('')
   const linksRef = useRef(links)
   const scannedRef = useRef<ModelElement[] | null>(null)
@@ -404,6 +435,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setPickerFor(null)
     setRoomsFor(null)
     setFinFor(null)
+    setSeparateRoom(null)
+    setBatchOpen(false)
+    setSelectedSpaces(new Set())
     setNotice(null)
     setError(null)
     if (next === 'space') {
@@ -724,7 +758,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const labelText = spaceLabel(el)
     const name = (heatName || labelText).trim()
     if (!name) return
-    const next: AssetLink = { kind: 'space', equip: name, guid: el.guid, type: 'SPACE', element: labelText, ...(el.level ? { level: el.level } : {}) }
+    const next = modelSpaceLink(el, name)
     setLinks(prev => [...prev.filter(l => !(l.kind === 'space' && l.guid === el.guid)), next])
   }
 
@@ -732,10 +766,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const taken = new Set(spaceLinks.map(l => l.guid))
     const fresh = els.filter(el => el.guid && !taken.has(el.guid))
     if (!fresh.length) return
-    const next: AssetLink[] = fresh.map(el => {
-      const labelText = spaceLabel(el)
-      return { kind: 'space', equip: labelText, guid: el.guid, type: 'SPACE', element: labelText, ...(el.level ? { level: el.level } : {}) }
-    })
+    const next = fresh.map(el => modelSpaceLink(el))
     const guids = new Set(next.map(l => l.guid))
     bulk([...links.filter(l => !(l.kind === 'space' && guids.has(l.guid))), ...next], `Added ${plural(next.length, 'room')}${why} from the model, each named by its room label. Save to keep them.`)
   }
@@ -777,16 +808,42 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setLinks(prev => prev.map(l => (l.kind === 'space' && l.guid === guid) ? { ...l, element: name } : l))
   }
 
-  const setHeatName = (guid: string, name: string, fromFin?: { finId?: string } | null) => {
-    setLinks(prev => prev.map(l => {
-      if (!(l.kind === 'space' && l.guid === guid)) return l
-      const next: AssetLink = { ...l, equip: name }
-      const kpi = (excluded || []).flatMap(eq => eq.points || []).find(p => foldName(p.navName) === foldName(name))
-      const hit = fromFin ?? finList.find(eq => !eq.cctv && foldName(eq.name) === foldName(name)) ?? (kpi ? { finId: kpi.id } : undefined)
-      if (hit?.finId) next.finId = hit.finId
-      else delete next.finId
+  const sourceId = (name: string) => {
+    const key = foldName(name)
+    return finList.find(eq => !eq.cctv && foldName(eq.name) === key)?.finId ??
+      (excluded || []).flatMap(eq => eq.points || []).find(p => foldName(p.navName) === key)?.id
+  }
+
+  const setRoomSource = (guid: string, reading: RoomSource, name: string, finId?: string) => {
+    const id = reading === 'shared' ? finId ?? sourceId(name) : undefined
+    setLinks(prev => prev.map(l => l.kind === 'space' && l.guid === guid ? withRoomSource(l, reading, name, id) : l))
+  }
+
+  const openSourcePicker = (guid: string | null, reading: RoomSource) => {
+    setFinQuery('')
+    setFinKind(reading === 'energy' ? 'kpi' : 'all')
+    setFinFor(finFor?.guid === guid && finFor.reading === reading ? null : { guid, reading })
+  }
+
+  const selectSpaces = (guids: string[], selected: boolean) => {
+    setSelectedSpaces(prev => {
+      const next = new Set(prev)
+      for (const guid of guids) {
+        if (selected) next.add(guid)
+        else next.delete(guid)
+      }
       return next
-    }))
+    })
+  }
+
+  const updateSpaceSources = (rows: SpaceRow[], edit: (link: AssetLink) => AssetLink, message: string) => {
+    const updates = rows.flatMap(row => {
+      const link = row.link ?? (row.el ? modelSpaceLink(row.el) : null)
+      return link ? [edit(link)] : []
+    })
+    if (!updates.length) return
+    const byGuid = new Map(updates.map(link => [link.guid, link]))
+    bulk([...links.filter(link => link.kind !== 'space' || !byGuid.has(link.guid)), ...updates], message)
   }
 
   const sensorEq = (eq: { name: string; type?: string }) => {
@@ -865,10 +922,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
       }
       // Backfill levels of rooms saved without one
       const scanned = new Map((spaceCache.current ?? []).map(e => [e.guid, e.level]))
-      await useProjectStore.getState().saveAssetLinks(links.map(l => {
-        const lv = l.kind === 'space' && !l.level ? scanned.get(l.guid) : undefined
-        return lv ? { ...l, level: lv } : l
-      }))
+      await useProjectStore.getState().saveAssetLinks(links.map(l => l.kind === 'space' ? {
+        ...l,
+        equip: l.equip.trim() || l.element || l.guid,
+        level: l.level || scanned.get(l.guid),
+      } : l))
       onClose()
     } catch (e) {
       setError(`Not saved. ${e instanceof Error ? e.message : String(e)}`)
@@ -895,9 +953,12 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     if (filter === 'added' && !r.link) return false
     if (filter === 'open' && r.link) return false
     if (!q) return true
-    const text = `${r.label} ${r.link?.equip ?? ''} ${r.guid} ${r.el?.modelName ?? ''}`
+    const text = `${r.label} ${r.link?.equip ?? ''} ${Object.values(r.link?.heatSources ?? {}).join(' ')} ${r.guid} ${r.el?.modelName ?? ''}`
     return text.toLowerCase().includes(q)
   })
+  const listedSpaceGuids = shownSpaces.map(row => row.guid)
+  const allListedSelected = listedSpaceGuids.length > 0 && listedSpaceGuids.every(guid => selectedSpaces.has(guid))
+  const selectedSpaceRows = spaceRows.filter(row => selectedSpaces.has(row.guid))
   const addedCount = scopedSpaces.filter(r => r.link).length
   const openCount = scopedSpaces.filter(r => !r.link).length
   const openByModel = new Map<string, ModelElement[]>()
@@ -1236,8 +1297,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     )
   }
 
-  const renderFinPick = (guid: string) => {
+  const renderFinPick = ({ guid, reading }: RoomSourcePicker) => {
     const q = finQuery.trim().toLowerCase()
+    const allowKpi = reading === 'shared' || reading === 'energy'
+    const kinds = reading === 'energy' ? ['kpi'] as const
+      : allowKpi ? ['all', 'sensor', 'equip', 'kpi'] as const : ['all', 'sensor', 'equip'] as const
     const kpiRows = (excluded || []).flatMap(eq => (eq.points || []).map(p => ({
       name: (p.navName || '').trim(),
       parent: eq.name,
@@ -1250,10 +1314,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
       seen.add(key)
       return true
     })
-    const equipOn = finKind === 'all' || finKind === 'sensor' || finKind === 'equip'
+    const equipOn = reading !== 'energy' && finKind !== 'kpi'
     const equipHits = equipOn ? finList.filter(eq => !eq.cctv && (finKind === 'all' || (finKind === 'sensor' ? sensorEq(eq) : !sensorEq(eq))))
       .filter(eq => !q || `${eq.name} ${eq.type || ''} ${eq.floor || ''}`.toLowerCase().includes(q)) : []
-    const kpiHits = finKind === 'all' || finKind === 'kpi'
+    const kpiHits = allowKpi && (finKind === 'all' || finKind === 'kpi')
       ? kpis.filter(p => !q || `${p.name} ${p.parent}`.toLowerCase().includes(q)) : []
     const rows = [
       ...equipHits.map(eq => ({
@@ -1261,22 +1325,20 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         name: eq.name,
         finId: eq.finId,
         sub: [sensorEq(eq) ? 'Sensor' : 'Equipment', eq.floor, eq.type && eq.type !== 'other' ? eq.type : null].filter(Boolean).join(' · '),
-        fromEquip: eq,
       })),
       ...kpiHits.map(p => ({
         key: `kpi:${p.finId || p.name}`,
         name: p.name,
         finId: p.finId,
         sub: ['KPI', p.parent].filter(Boolean).join(' · '),
-        fromEquip: null as { finId?: string } | null,
       })),
     ].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     return (
       <div className="al-picker">
         <div className="al-picker-head">
-          <input autoFocus className="al-search" placeholder="Search FIN sensors, equipment, or KPI" value={finQuery} onChange={e => setFinQuery(e.target.value)} />
+          <input autoFocus className="al-search" placeholder={reading === 'energy' ? 'Search FIN energy KPIs' : 'Search FIN sources'} value={finQuery} onChange={e => setFinQuery(e.target.value)} />
           <div className="al-filters">
-            {(['all', 'sensor', 'equip', 'kpi'] as const).map(id => (
+            {kinds.map(id => (
               <button key={id} type="button" className={`ds-toggle-btn ${finKind === id ? 'active' : ''}`} onClick={() => setFinKind(id)}>
                 {id === 'all' ? 'All' : id === 'sensor' ? 'Sensors' : id === 'equip' ? 'Equipment' : 'KPI'}
               </button>
@@ -1287,7 +1349,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         </div>
         <div className="al-picker-list">
           {rows.slice(0, 80).map(row => (
-            <button key={row.key} type="button" className="al-option" onClick={() => { setHeatName(guid, row.name, row.fromEquip ?? { finId: row.finId }); setFinFor(null) }}>
+            <button key={row.key} type="button" className="al-option" onClick={() => {
+              if (guid) setRoomSource(guid, reading, row.name, row.finId)
+              else setBatchSource({ name: row.name, finId: row.finId })
+              setFinFor(null)
+            }}>
               <span className="al-option-name">{row.name}</span>
               <span className="al-sub">{row.sub}</span>
             </button>
@@ -1298,14 +1364,36 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     )
   }
 
+  const roomSourceInput = (link: AssetLink, reading: RoomSource, label: string, name: string) => {
+    const picking = finFor?.guid === link.guid && finFor.reading === reading
+    const inputLabel = `${label} for ${name}`
+    return (
+      <div className="al-search-row">
+        <input className="al-search" aria-label={inputLabel}
+          list={reading === 'shared' ? 'al-fin-names' : undefined}
+          placeholder={reading === 'shared' ? 'FIN source' : 'Use shared source'}
+          value={reading === 'shared' ? link.equip : link.heatSources?.[reading] ?? ''}
+          onChange={e => setRoomSource(link.guid, reading, e.target.value)} />
+        <button type="button" className="ds-btn ds-btn-secondary al-small" aria-label={`Choose ${inputLabel}`}
+          aria-expanded={picking} onClick={() => openSourcePicker(link.guid, reading)}>
+          {picking ? 'Close' : 'Choose'}
+        </button>
+      </div>
+    )
+  }
+
   const renderSpaceRow = (row: SpaceRow) => {
     const st = spaceStatuses.get(row)!
-    const picking = finFor === row.guid
+    const picking = finFor?.guid === row.guid
     const modelName = row.el ? spaceLabel(row.el) : ''
     const named = (row.link?.element || '').trim()
     return (
       <Fragment key={row.guid}>
         <tr className={picking ? 'al-row-picking' : undefined}>
+          <td className="al-space-select">
+            <input type="checkbox" aria-label={`Select ${row.label}`} checked={selectedSpaces.has(row.guid)}
+              onChange={e => selectSpaces([row.guid], e.target.checked)} />
+          </td>
           <td>
             {row.link ? (
               <input
@@ -1324,13 +1412,34 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
           </td>
           <td>
             {row.link ? (
-              <span className="al-search-row">
-                <input className="al-search" style={{ minWidth: 140 }} list="al-fin-names" value={row.link.equip} onChange={e => setHeatName(row.guid, e.target.value)} />
-                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => { setFinFor(picking ? null : row.guid); setFinQuery('') }}>
-                  {picking ? 'Close' : 'Choose'}
+              <div className="al-room-sources">
+                {roomSourceInput(row.link, 'shared', 'Shared source', row.label)}
+                <button type="button" className="ds-btn ds-btn-secondary al-small al-choose"
+                  aria-label={`Separate readings for ${row.label}`} aria-expanded={separateRoom === row.guid}
+                  onClick={() => {
+                    setSeparateRoom(separateRoom === row.guid ? null : row.guid)
+                    if (picking) setFinFor(null)
+                  }}>
+                  Separate readings{row.link.heatSources ? ` (${Object.keys(row.link.heatSources).length})` : ''}
                 </button>
-              </span>
-            ) : <span className="al-sub">{row.label}</span>}
+                {separateRoom === row.guid && (
+                  <div className="al-room-readings">
+                    {ROOM_READINGS.map(([reading, title]) => (
+                      <div key={reading} className="al-room-reading">
+                        <span>{title}</span>
+                        {roomSourceInput(row.link!, reading, `${title} source`, row.label)}
+                      </div>
+                    ))}
+                    {row.link.heatSources && (
+                      <button type="button" className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => {
+                        setFinFor(null)
+                        setLinks(prev => prev.map(l => l.kind === 'space' && l.guid === row.guid ? { ...l, heatSources: undefined } : l))
+                      }}>Use shared source for all</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </td>
           <td><span className={`al-status al-${st.tone}`}>{st.text}</span></td>
           <td className="al-row-actions">
@@ -1339,9 +1448,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               : <button className="ds-btn ds-btn-secondary al-small" disabled={!row.el} onClick={() => row.el && addSpace(row.el)}>Add</button>}
           </td>
         </tr>
-        {picking && (
+        {picking && finFor && (
           <tr className="al-picker-row">
-            <td colSpan={4}>{renderFinPick(row.guid)}</td>
+            <td colSpan={5}>{renderFinPick(finFor)}</td>
           </tr>
         )}
       </Fragment>
@@ -1580,12 +1689,66 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 </div>
               </div>
 
+              {mode === 'space' && selectedSpaceRows.length > 0 && (
+                <div className="al-room-batch">
+                  <div className="al-group">
+                    <button type="button" className="ds-btn ds-btn-secondary al-small" aria-expanded={batchOpen}
+                      onClick={() => {
+                        setBatchOpen(!batchOpen)
+                        setBatchSharedOnly(false)
+                        setFinFor(null)
+                      }}>Set sources ({selectedSpaceRows.length})</button>
+                    <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
+                      setSelectedSpaces(new Set())
+                      setBatchOpen(false)
+                      setFinFor(null)
+                    }}>Clear selection</button>
+                  </div>
+                  {batchOpen && (
+                    <div className="al-room-batch-fields">
+                      <div className="al-group">
+                        <select className="al-level" aria-label="Reading for selected rooms" value={batchReading} onChange={e => {
+                          setBatchReading(e.target.value as RoomSource)
+                          setBatchSource({ name: '' })
+                          setBatchSharedOnly(false)
+                          setFinFor(null)
+                        }}>
+                          <option value="shared">Shared source</option>
+                          {ROOM_READINGS.map(([reading, label]) => <option key={reading} value={reading}>{label}</option>)}
+                        </select>
+                        <input className="al-search" placeholder="FIN source" aria-label="FIN source for selected rooms"
+                          value={batchSource.name} onChange={e => setBatchSource({ name: e.target.value })} />
+                        <button type="button" className="ds-btn ds-btn-secondary al-small"
+                          aria-expanded={finFor?.guid === null} onClick={() => openSourcePicker(null, batchReading)}>Choose FIN source</button>
+                        <button type="button" className="ds-btn ds-btn-primary al-small" disabled={!batchSource.name.trim()} onClick={() => {
+                          const name = batchSource.name.trim()
+                          const finId = batchReading === 'shared' ? batchSource.finId ?? sourceId(name) : undefined
+                          updateSpaceSources(selectedSpaceRows,
+                            link => withRoomSource(link, batchReading, name, finId, batchSharedOnly),
+                            `Set the source for ${plural(selectedSpaceRows.length, 'room')}. Save to keep it.`)
+                          setFinFor(null)
+                        }}>Apply to selected rooms</button>
+                      </div>
+                      {batchReading === 'shared' && selectedSpaceRows.some(row => row.link?.heatSources) && (
+                        <label className="al-picker-only">
+                          <input type="checkbox" checked={batchSharedOnly} onChange={e => setBatchSharedOnly(e.target.checked)} />
+                          Use this source for all readings
+                        </label>
+                      )}
+                      {finFor?.guid === null && renderFinPick(finFor)}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {importText !== null && (
                 <div className="al-import">
                   <textarea
                     value={importText}
                     onChange={e => setImportText(e.target.value)}
-                    placeholder={'CSV or JSON: equip,guid,type,finId,element,kind,room,level,clip'}
+                    placeholder={mode === 'space'
+                      ? 'CSV or JSON: equip,guid,kind,element,level,temperatureSource,humiditySource,co2Source,energySource'
+                      : 'CSV or JSON: equip,guid,type,finId,element,kind,room,level,clip'}
                   />
                   <div className="al-import-row">
                     <input type="file" accept=".csv,.json,.txt" onChange={e => readFile(e.target.files?.[0])} />
@@ -1657,16 +1820,20 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 <table className="al-table">
                   <thead>
                     <tr>
+                      <th className="al-space-select">
+                        <input type="checkbox" aria-label="Select all listed rooms" checked={allListedSelected}
+                          disabled={!listedSpaceGuids.length} onChange={e => selectSpaces(listedSpaceGuids, e.target.checked)} />
+                      </th>
                       <th>Name</th>
-                      <th>FIN sensor or equipment</th>
+                      <th>FIN sources</th>
                       <th>Status</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {groupRows(shownSpaces, spaceLevel).map(g => renderGroup(g.key, 4, g.rows.map(renderSpaceRow)))}
+                    {groupRows(shownSpaces, spaceLevel).map(g => renderGroup(g.key, 5, g.rows.map(renderSpaceRow)))}
                     {!shownSpaces.length && (
-                      <tr><td colSpan={4} className="al-sub al-empty">
+                      <tr><td colSpan={5} className="al-sub al-empty">
                         {spaceRows.length
                           ? 'Nothing matches.'
                           : scan.state === 'scanning'
