@@ -194,9 +194,19 @@
       alone: false
     };
   }
+  function pageLayerFor(pageId, module, sub) {
+    if(pageId === 'heatmap') return ['arch', 'elec', 'int', 'mech'];
+    if(pageId === 'sec') return { mode: 'systems', views: ['life', 'security'], defaultLayer: 'all' };
+    if(pageId !== 'systems' || module !== 'systems') return 'all';
+    if(sub === 'hvac' || sub === 'mechanical') return { mode: 'systems', views: ['hvac'], defaultLayer: 'mech' };
+    if(sub === 'electrical') return { mode: 'systems', views: ['electrical'], defaultLayer: 'elec' };
+    if(sub === 'life' || sub === 'security') return { mode: 'systems', views: [sub], defaultLayer: 'all' };
+    return 'all';
+  }
+  const usesMepStyle = layer => layer?.mode === 'systems' && layer.defaultLayer !== 'all';
   function applyHeatView(app, forceLook) {
     var s = heatSetup();
-    var layers = ['arch', 'elec', 'int', 'mech'];
+    var layers = pageLayerFor('heatmap');
     if (app.state.dock) {
       app.state.dock.level = s.floor;
       app.state.dock.floorAlone = s.alone;
@@ -510,16 +520,17 @@
                  pageId, module: targetModule, sub: targetSub,
                  mkPop: null, dlg: null, mobMore: false, modelFs: false });
     },
+    defaultPageLayer(){ return pageLayerFor(this.state.pageId, this.state.module, this.state.sub); },
     /* The model's setup for a page: the heat map uses this project's floor and camera; other pages show their layer and go home. */
     pageView(pageId, targetModule, targetSub, from, moved){
       const enteringHeat = pageId === 'heatmap' && from !== 'heatmap';
       const leavingHeat = from === 'heatmap' && pageId !== 'heatmap';
-      /* HVAC & Mechanical share one model. Electrical is the other. Those two open in Studio.
+      /* HVAC and Electrical open in Studio.
          The heat map opens on the style saved in Dashboard Settings, or Studio when none is saved.
          Any other page returns to the style it had. */
-      const mep = pageId !== 'heatmap' && targetModule === 'systems' && (targetSub === 'hvac' || targetSub === 'mechanical' || targetSub === 'electrical');
+      const targetLayer = pageLayerFor(pageId, targetModule, targetSub);
       if (this.state.dock) {
-        if (mep || pageId === 'heatmap') {
+        if (usesMepStyle(targetLayer) || pageId === 'heatmap') {
           if (this.state._styleBeforeMep == null) this.state._styleBeforeMep = this.state.dock.style;
           this.state.dock.style = pageId === 'heatmap' ? heatSetup().style : this.systemsStyle;
         } else if (this.state._styleBeforeMep != null) {
@@ -536,19 +547,14 @@
         this.state.hmRoomView = null;
         this.state.hmSel = null;
         if (this.engine && this.engine.highlightGid) this.engine.highlightGid(null);
-        if (this.state.dock) { this.state.dock.level = 'ALL'; this.state.dock.floorAlone = false; this.state.dock.layer = 'all'; this.state.dock.layerContext = false; }
+        if (this.state.dock) { this.state.dock.level = 'ALL'; this.state.dock.floorAlone = false; this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }
         if (this.engine && this.engine.isolateLevel) this.engine.isolateLevel('ALL', true);
-        if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility('all');
+        if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (this.engine && this.engine.fadeArch) this.engine.fadeArch(false);
         if (this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
         this.state._heatViewed = false;
       } else {
-        let targetLayer = 'all';
-        if (targetModule === 'systems') {
-          if (targetSub === 'hvac' || targetSub === 'mechanical') targetLayer = 'mech';
-          else if (targetSub === 'electrical') targetLayer = 'elec';
-        }
-        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }   /* HVAC and Electrical show only that discipline */
+        if (this.state.dock) { this.state.dock.layer = targetLayer; this.state.dock.layerContext = false; }
         if (this.engine && this.engine.setLayerVisibility) this.engine.setLayerVisibility(targetLayer);
         if (moved && this.engine && typeof this.engine.resetView === 'function') this.engine.resetView();
       }
@@ -1646,14 +1652,15 @@
      The heatmap's own camera and floor stay on that page only. */
   E.releaseHeatView = () => {
     const en = E.engine, H = window.EKO_HOST_ENGINE;
+    const layer = E.state.wall || E.state.pageId === 'heatmap' ? 'all' : E.defaultPageLayer();
     if(H && typeof H.clearSpaceHeat === 'function') H.clearSpaceHeat();
     E.state._heatOn = false;
     E.state._heatViewed = false;
+    if(E.state.dock) Object.assign(E.state.dock, { level: 'ALL', floorAlone: false, layer, layerContext: false });
     if(en && en.fadeArch) en.fadeArch(false);
     if(en && en.isolateLevel) en.isolateLevel('ALL', true);
-    if(en && en.setLayerVisibility) en.setLayerVisibility('all', true);
+    if(en && en.setLayerVisibility) en.setLayerVisibility(layer, true);
     if(en && en.resetView) en.resetView();
-    if(E.state.dock) Object.assign(E.state.dock, { level: 'ALL', floorAlone: false, layer: 'all', layerContext: false });
   };
   /* close=true dismisses the floor menu (a pick). The stepper leaves it open. */
   function showLevel(id, close){
@@ -1685,36 +1692,31 @@
 
   /* Reset is everything back to how the viewer opens: camera, floor, style,
      layers, and the selection too (popup, equipment colour, asset panel).
-     HVAC & Mechanical keep the mech model, Electrical keeps the elec model; those two and the Heat Map return to Studio, every other page to the default style. */
+     The Systems views restore their configured models. */
   function resetViewer(){
-    const mepLayer = E.state.module === 'systems' && E.state.pageId !== 'heatmap'
-      ? (E.state.sub === 'hvac' || E.state.sub === 'mechanical' ? 'mech' : E.state.sub === 'electrical' ? 'elec' : null)
-      : null;
+    const heat = E.state.pageId === 'heatmap';
+    const layer = E.defaultPageLayer();
     E.state.dock.floorAlone = false;   /* Reset goes back to how the viewer opens: the floor filter is cumulative again */
-    E.state.dock.layerContext = E.state.pageId === 'heatmap';   /* only the heat map keeps site and other models around its layers */
-    if(E.state.pageId === 'heatmap'){
+    E.state.dock.layerContext = heat;   /* only the heat map keeps site and other models around its layers */
+    if(heat){
       E.state.hmRoomView = null;
       E.state.hmSel = null;
       if(E.engine && E.engine.highlightGid) E.engine.highlightGid(null);
       applyHeatView(E, true);
-    } else if(E.engine.resetView){
-      E.engine.resetView();
-      if(E.engine.isolateLevel) E.engine.isolateLevel('ALL');
-      if(E.engine.setLayerVisibility) E.engine.setLayerVisibility(mepLayer || 'all');
     } else {
-      if(E.engine.isolateLevel) E.engine.isolateLevel('ALL');
-      if(E.engine.setLayerVisibility) E.engine.setLayerVisibility(mepLayer || 'all');
+      E.engine.resetView?.();
+      E.engine.isolateLevel?.('ALL');
+      E.engine.setLayerVisibility?.(layer);
     }
     if(E.engine.clearMeasure) E.engine.clearMeasure();
     if(E.engine.clearSection) E.engine.clearSection();
     window.dispatchEvent(new Event('eko-tree-reset'));   /* what the model tree hid comes back with the floors and layers */
     if(E.engine.showAllElements) E.engine.showAllElements();
     E.state.elHidden = false;
-    const heat = E.state.pageId === 'heatmap';
     E.set(Object.assign({
       dock: heat
-        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:heatSetup().style, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer:['arch','elec','int','mech'], layerContext:true })
-        : { tool:null, slice:false, bloom:null, style: mepLayer ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer: mepLayer || 'all', layerContext: false, alerts:'all', minimap:false },
+        ? Object.assign({}, E.state.dock, { tool:null, slice:false, bloom:null, style:heatSetup().style, tone:'blue', minimap:false, level: heatSetup().floor, floorAlone: heatSetup().alone, layer, layerContext:true })
+        : { tool:null, slice:false, bloom:null, style: usesMepStyle(layer) ? E.systemsStyle : E.defaultStyle, tone:'blue', level:'ALL', floorAlone:false, layer, layerContext: false, alerts:'all', minimap:false },
       histAge:null, measureResult:null
     }, NO_SEL));
   }
@@ -2121,8 +2123,7 @@
       render(); },
     setLayer(el){
       const layer = el.dataset.v;
-      const cur = E.state.dock.layer;
-      let sel = Array.isArray(cur) ? cur.slice() : (cur && cur !== 'all' ? [cur] : []);
+      let sel = window.EKO_VT.pickedLayers(E).slice();
       if(layer === 'all') sel = [];
       else if(sel.indexOf(layer) >= 0) sel = sel.filter(id => id !== layer);
       else sel.push(layer);

@@ -18,7 +18,7 @@ import { startPeekFramer } from '@/lib/peekFrame'
 import { createMiniMap } from '@/lib/miniMap'
 import {
   classifyLoaded, classifyModel, describeModels, describeUnclassified, groupModels, hasContentProfile, hasMappedDiscipline, isProjectSwitch, layerIds, layerVisibility,
-  onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile,
+  modelSystemsViews, onContentProfiles, pruneContentProfiles, setContentProfile, setModelDisciplines, type ContentProfile, type LayerVisibilitySelection,
 } from '@/lib/layerGroups'
 import { runIfcDiagnostics } from '@/lib/ifcDiagnostics' // TEMPORARY, with EKO_IFC_DIAGNOSTICS below
 import { HVAC_GENERIC, HVAC_SPECIFIC, floorFilterSkips, isCeilingType, levelHides, reportLevel, type LevelIndex, type MechanicalInfo } from '@/lib/floorPolicy'
@@ -33,7 +33,6 @@ import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
 import type { ProjectApiSettings } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
-import type { LayerSelection } from '@/lib/dashboard/contracts'
 import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
@@ -2814,10 +2813,10 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       wakeView()
     }
 
-    /* Whole models, by discipline (lib/layerGroups): a Dashboard Settings choice, else the file name.
-       Every model of a chosen discipline shows, the rest hide. Item visibility (the floor filter) is left as it is. */
+    /* Whole models follow the discipline selection and the project's Systems visibility settings.
+       Item visibility is handled by the floor filter and model tree. */
     let lastLayerKey = ''
-    const isolateLayer = (layerId: string | string[] | LayerSelection, force?: boolean) => {
+    const isolateLayer = (layerId: LayerVisibilitySelection, force?: boolean) => {
       const models = useModelStore.getState().models
       /* The heat map keeps site, landscape and other models around its layers. A Systems page does not. */
       const keepContext = !!(window as any).EKO?.state?.dock?.layerContext
@@ -2891,13 +2890,19 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       pruneContentProfiles(ids)
       ensureProfiles()
       applySpacesGate()
-      const sig = layerIds(models).join('|') + '#' + models.map(m => `${m.modelId}:${classifyLoaded(m).group}:${hasContentProfile(m.modelId) ? 1 : 0}`).sort().join(',')
+      const sig = JSON.stringify([
+        layerIds(models),
+        models.map(m => [m.modelId, classifyLoaded(m).group, hasContentProfile(m.modelId), modelSystemsViews(m.modelId)] as const)
+          .sort(([a], [b]) => a.localeCompare(b)),
+      ])
       if (sig === layerSig) return
       layerSig = sig
       const eko = (window as any).EKO
       const dock = eko?.state?.dock
       // A pick from the menu belongs to the old project; a page's own layers (heat map, Systems) still apply
-      if (isProjectSwitch(knownIds, ids) && dock && dock.layer && dock.layer !== 'all' && !dock.layerContext) dock.layer = 'all'
+      if (isProjectSwitch(knownIds, ids) && dock?.layer && dock.layer !== 'all' && !dock.layerContext) {
+        dock.layer = eko.defaultPageLayer?.() ?? 'all'
+      }
       knownIds = ids
       // A model is reported once its content has been read (or when there is no content to read)
       const lines = describeUnclassified(models.filter(m => m.type === 'glb' || hasContentProfile(m.modelId))).sort()
@@ -2911,7 +2916,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       try { eko?.set?.({}) } catch { /* the dashboard redraws on its next render */ }
     }
     const applyDisciplineMap = () => {
-      setModelDisciplines(useProjectStore.getState().currentProject?.apiSettings?.modelDisciplines)
+      const settings = useProjectStore.getState().currentProject?.apiSettings
+      setModelDisciplines(settings?.modelDisciplines, settings?.modelSystemsViews, settings?.modelsInBothSystemsViews)
     }
     applyDisciplineMap()
     const unsubStore = useModelStore.subscribe(syncLayers)
@@ -3592,10 +3598,9 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         // loads for the extended module set, so ESG and Security & life safety can show their mocks.
         const sampleData = injected.sampleData || null
         const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
-        const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
-          if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
-          return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
-        })
+        const scripts = Array.from(doc.querySelectorAll('script')).filter(s =>
+          !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
+        )
         return loadScripts(scripts, signal)
       })
 
@@ -3672,8 +3677,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     }
     try { eko?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
     /* Save Settings while Overview is open must not keep the heatmap camera. */
-    if (!dashboardSetup && prev !== undefined && prev !== next && page && page !== 'heatmap') {
-      try { (window as any).EKO?.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }
+    if (!dashboardSetup && prev !== undefined && prev !== next && eko?.state?.module === 'overview' && page !== 'heatmap') {
+      try { eko.releaseHeatView?.() } catch { /* the home camera is applied on the next open */ }
     }
   }, [visible, currentProject, currentProject?.apiSettings])
 

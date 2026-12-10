@@ -1,5 +1,6 @@
 import type { DashboardModuleId } from './contracts'
 import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
+import { SYSTEMS_VIEWS } from './systemsViews'
 
 interface DashboardSubpage {
   id: string
@@ -26,10 +27,7 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
   { id: 'exec', label: 'Executive Summary', tier: 'add-on', medicalDefault: true,
     availability: 'Appears in the sidebar in Medical Demo for the Executive and Facility Manager roles.', subpages: [] },
   { id: 'systems', label: 'Systems', tier: 'add-on', medicalDefault: true, standardDefault: true, subpages: [
-    { id: 'hvac', label: 'HVAC & Mechanical' },
-    { id: 'electrical', label: 'Electrical' },
-    { id: 'life', label: 'Life Safety' },
-    { id: 'security', label: 'Security' },
+    ...SYSTEMS_VIEWS,
     { id: 'other', label: 'Other Systems' },
     { id: 'data', label: 'Data Health' },
     { id: 'twin', label: 'Schematic', hospitalOnly: true },

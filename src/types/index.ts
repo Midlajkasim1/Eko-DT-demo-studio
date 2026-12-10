@@ -1,5 +1,6 @@
 import type { RenderSettings } from '@/constants/renderSettings'
 import type { DashboardSetup } from '@/lib/dashboard/setup'
+import type { ModelSystemsViews } from '@/lib/dashboard/systemsViews'
 
 export type AppStep =
   | 'projects'
@@ -536,6 +537,10 @@ export interface ProjectApiSettings {
   heatmap?: HeatmapSetup
   /** Discipline chosen in Dashboard Settings, by model id. Wins over the file name. Stays in project.json. */
   modelDisciplines?: Record<string, string>
+  /** An entry sets the Systems views for a model. An absent entry follows the page defaults. */
+  modelSystemsViews?: ModelSystemsViews
+  /** Legacy Systems view checkbox, read for projects saved before model view assignments. */
+  modelsInBothSystemsViews?: string[]
 }
 
 export type PointControlClass = 'fcu' | 'vav' | 'ahu' | 'fahu' | 'mahu'

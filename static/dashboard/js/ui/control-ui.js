@@ -63,10 +63,15 @@
 
   /* "FanRunStatus" -> "Fan Run Status": a point's own name, spaced */
   function nice(n) { return String(n || '').replace(/[_/]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim(); }
-  /* the room temperature the unit reads (Zone temp, Room temp, Space temp), to say how far it is from the set point */
+  var pointName = function (n) { return String(n || '').toLowerCase().replace(/[^a-z]/g, ''); };
+  var temperatureUnit = function (u) { return /^(?:°\s*)?([CF])$/i.exec(String(u || '').trim())?.[1].toUpperCase(); };
+
+  /* A room temperature reading can be compared with a room setpoint in the same unit. */
   function roomOf(points) {
-    var hit = (points || []).filter(function (p) { return !(p.control) && /^(zone|room|space)temp(erature)?$/.test(String(p.navName || '').toLowerCase().replace(/[^a-z]/g, '')) && num(p.currentValue) != null; })[0];
-    return hit ? num(hit.currentValue) : null;
+    var hit = (points || []).find(function (p) { return !p.control && /^(zone|room|space)temp(erature)?$/.test(pointName(p.navName)) && num(p.currentValue) != null; });
+    if (!hit) return null;
+    var unit = temperatureUnit(hit.unit || String(hit.currentValue).match(/(?:°\s*)?[CF]\s*$/i)?.[0]);
+    return unit ? { value: num(hit.currentValue), unit: unit } : null;
   }
   /* the round set point dial (the reference's design F, simplified): well, ticks lit up to the value, the knob, a mark on its rim, the room's marker */
   function dialSvg(c, v, room) {
@@ -77,10 +82,11 @@
     var out = ['<circle class="ekCtlWell" cx="100" cy="100" r="92"/>'];
     for (var i = 0; i <= cnt; i++) {
       var tv = lo + i * every * c.step, mj = i % major === 0;
-      out.push(ln(ang(tv), mj ? 74 : 77, 84, 'ekCtlTk' + (tv <= v + 1e-9 ? ' on' : '') + (mj ? ' mj' : '')));
+      out.push(ln(ang(tv), mj ? 74 : 77, 84, 'ekCtlTk' + (v != null && tv <= v + 1e-9 ? ' on' : '') + (mj ? ' mj' : '')));
     }
     if (room != null && isFinite(room)) { var ra = ang(room), rp = xy(ra, 90); out.push('<path class="ekCtlRm" transform="translate(' + rp[0].toFixed(1) + ' ' + rp[1].toFixed(1) + ') rotate(' + ra.toFixed(1) + ')" d="M0 3.7 L-3.6 -2.8 L3.6 -2.8 Z"/>'); }
-    out.push('<circle class="ekCtlKnob" cx="100" cy="100" r="54"/>', ln(ang(v), 55, 60.5, 'ekCtlInd'));
+    out.push('<circle class="ekCtlKnob" cx="100" cy="100" r="54"/>');
+    if (v != null) out.push(ln(ang(v), 55, 60.5, 'ekCtlInd'));
     var d = dec(c.step), lab = function (x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(d); };
     out.push('<text class="ekCtlEnd" x="23.6" y="181" text-anchor="middle">' + lab(lo) + '</text><text class="ekCtlEnd" x="176.4" y="181" text-anchor="middle">' + lab(hi) + '</text>');
     return '<svg viewBox="0 0 200 200" class="ekCtlG" aria-hidden="true" focusable="false">' + out.join('') + '</svg>';
@@ -93,7 +99,7 @@
     var lang = S.lang = o.lang || 'en', name = o.name || function (p) { return p.navName || p.id; }, pts = (o.points || []).filter(function (p) { return p && p.control && p.id; });
     S.tag = o.tag || o.assetId || ''; S.points = {}; pts.forEach(function (p) { S.points[p.id] = p; });
     if (!pts.length) return '<div class="ekCtl"><p class="ekCtlNone">' + esc(w(lang, 'none')) + '</p></div>';
-    var room = roomOf(o.readings || o.points), dis = S.busy ? ' disabled' : '';
+    var roomReading = roomOf(o.readings || o.points), dis = S.busy ? ' disabled' : '';
     var sections = pts.map(function (p) {
       var c = p.control, nm = name(p), now = current(p), has = Object.prototype.hasOwnProperty.call(S.pending, p.id), v = has ? S.pending[p.id] : now, r = S.result[p.id], id = esc(p.id);
       var head = function (title) {
@@ -105,16 +111,18 @@
         : '<span class="ekCtlSub">' + esc(c.manual ? w(lang, 'manual') : w(lang, 'auto')) + '</span>';
       var state = '<div class="ekCtlState">' + note + '</div>', body;
       if (c.role === 'setpoint') {
-        var stepTx = ltr(label(p, c.step).replace(/^(-?[\d.]+)\s*/, '$1 ').trim()), shown = v == null ? c.min : v, rl = '';
+        var room = roomReading && roomReading.unit === temperatureUnit(c.unit) && /^(zone|room|space)(temp|setpoint)/.test(pointName(p.navName))
+          ? roomReading.value : null;
+        var stepTx = ltr(label(p, c.step).replace(/^(-?[\d.]+)\s*/, '$1 ').trim()), shown = v == null ? '—' : Number(v).toFixed(dec(c.step)), rl = '';
         if (room != null && v != null) {
           var diff = Math.abs(room - v), dtx = ltr(diff.toFixed(dec(c.step))), rv = ltr(room.toFixed(dec(c.step)) + (c.unit ? ' ' + c.unit : ''));
           rl = '<div class="ekCtlRoom">' + (diff < c.step / 2 ? '' : room > v ? '▲ ' : '▼ ') + esc(w(lang, diff < c.step / 2 ? 'at' : room > v ? 'above' : 'below', { name: w(lang, 'room'), value: rv, diff: dtx })) + '</div>';
         }
         body = '<div class="ekCtlDial" dir="ltr"><button type="button" class="ekCtlSt" data-ekctl="step" data-pt="' + id + '" data-v="-1" aria-label="' + esc(w(lang, 'down', { name: nm, step: stepTx })) + '"' + dis + '>−</button>' +
-          '<div class="ekCtlRing">' + dialSvg(c, shown, room) + '<div class="ekCtlCen"><b class="tMono' + (has ? ' pv' : '') + '">' + esc(Number(shown).toFixed(dec(c.step))) + '</b><span class="ekCtlU">' + esc(c.unit || '') + '</span><span class="ekCtlCap">' + esc(w(lang, 'spLow')) + '</span></div></div>' +
+          '<div class="ekCtlRing">' + dialSvg(c, v, room) + '<div class="ekCtlCen"><b class="tMono' + (has ? ' pv' : '') + '">' + esc(shown) + '</b><span class="ekCtlU">' + esc(c.unit || '') + '</span><span class="ekCtlCap">' + esc(w(lang, 'spLow')) + '</span></div></div>' +
           '<button type="button" class="ekCtlSt" data-ekctl="step" data-pt="' + id + '" data-v="1" aria-label="' + esc(w(lang, 'up', { name: nm, step: stepTx })) + '"' + dis + '>+</button></div>' + rl +
           '<span class="ekCtlSub">' + esc(w(lang, 'range', { min: ltr(Number(c.min).toFixed(dec(c.step))), max: ltr((Number(c.max).toFixed(dec(c.step)) + ' ' + (c.unit || '')).trim()), unit: '' }).trim()) + '</span>';
-        return '<div class="ekCtlRow ekCtlSp" data-pt="' + id + '">' + body + head(w(lang, 'sp')) + state + '</div>';
+        return '<div class="ekCtlRow ekCtlSp" data-pt="' + id + '">' + body + head(nice(nm) || w(lang, 'sp')) + state + '</div>';
       }
       if (c.role === 'status') {
         var on = v === true;

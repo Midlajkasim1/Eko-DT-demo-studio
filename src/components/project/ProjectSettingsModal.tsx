@@ -45,6 +45,7 @@ import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed, type N
 import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
+import { readModelSystemsViews, SYSTEMS_VIEWS, type ModelSystemsViews, type SystemsViewId } from '@/lib/dashboard/systemsViews'
 import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
 import { KpiProjectSources } from './dashboard/KpiProjectSources'
 import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
@@ -672,12 +673,16 @@ function DisciplinePane({
   projectModels,
   loaded,
   chosen,
+  systemsViews,
   onChange,
+  onSystemsViewsChange,
 }: {
   projectModels: { modelId: string; originalFileName: string }[] | undefined
   loaded: { modelId: string; originalFileName: string }[]
   chosen: Record<string, string> | undefined
+  systemsViews: ModelSystemsViews | undefined
   onChange: (modelId: string, group: string) => void
+  onSystemsViewsChange: (modelId: string, views: SystemsViewId[] | undefined) => void
 }) {
   const [query, setQuery] = useState('')
   const rows = disciplineModels(projectModels, loaded)
@@ -694,7 +699,8 @@ function DisciplinePane({
     <div className="ds-pane">
       <h3 className="ds-section-title">Model disciplines</h3>
       <p className="ds-hint">
-        The discipline you choose here is the one Layers and the model tree use. It stays with the model when the file name changes. Leave a model on Automatic to follow its file name. Save Settings to keep the list.
+        Discipline controls Layers and the model tree. Open Systems views for a model to choose where it appears.
+        Automatic uses each view's standard visibility rules.
       </p>
       {!rows.length ? (
         <p className="ds-hint">This project has no models yet.</p>
@@ -713,18 +719,49 @@ function DisciplinePane({
               const stored = chosen?.[row.modelId]
               const value = stored && stored in DISCIPLINE_LABEL ? stored : ''
               const file = row.name.split(/[/\\]/).pop() || row.name
+              const views = systemsViews && Object.prototype.hasOwnProperty.call(systemsViews, row.modelId) ? systemsViews[row.modelId] : undefined
+              const viewsStatus = views === undefined ? 'Automatic' : views.length ? `${views.length} selected` : 'None selected'
               return (
                 <div className="ds-model-row" key={row.modelId}>
                   <div className="ds-model-name">
                     <div title={row.name}>{file}</div>
                     <div className="ds-model-guess">File name reads as {guess}</div>
                   </div>
-                  <select className="ds-model-pick" value={value} onChange={e => onChange(row.modelId, e.target.value)} aria-label={`Discipline for ${file}`}>
-                    <option value="">Automatic</option>
-                    {DISCIPLINE_OPTIONS.map(id => (
-                      <option key={id} value={id}>{DISCIPLINE_LABEL[id]}</option>
-                    ))}
-                  </select>
+                  <div className="ds-model-controls">
+                    <select className="ds-model-pick" value={value} onChange={e => onChange(row.modelId, e.target.value)} aria-label={`Discipline for ${file}`}>
+                      <option value="">Automatic</option>
+                      {DISCIPLINE_OPTIONS.map(id => (
+                        <option key={id} value={id}>{DISCIPLINE_LABEL[id]}</option>
+                      ))}
+                    </select>
+                    {(value || auto.group !== 'spaces') && (
+                      <details className="ds-model-views">
+                        <summary aria-label={`Systems views for ${file}, ${viewsStatus}`}>
+                          Systems views <span>· {viewsStatus}</span>
+                        </summary>
+                        <div className="ds-model-view-options" role="group" aria-label={`Views for ${file}`}>
+                          {SYSTEMS_VIEWS.map(({ id, label }) => (
+                            <label key={id}>
+                              <input
+                                type="checkbox"
+                                checked={views?.includes(id) ?? false}
+                                onChange={e => {
+                                  const selected = views ?? []
+                                  onSystemsViewsChange(row.modelId, e.target.checked ? [...selected, id] : selected.filter(view => view !== id))
+                                }}
+                              />
+                              {label}
+                            </label>
+                          ))}
+                          {views && (
+                            <button type="button" className="ds-model-views-reset" onClick={() => onSystemsViewsChange(row.modelId, undefined)}>
+                              Use Automatic
+                            </button>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </div>
                 </div>
               )
             })}
@@ -897,7 +934,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     
     // Start from this project's own settings. Carrying the previous project's state
     // over (the modal stays mounted) would leak its mappings into this one on save.
-    setSettings({ ...CONNECTION_DEFAULTS, ...mergedSettings })
+    const { modelSystemsViews, modelsInBothSystemsViews, ...projectSettings } = mergedSettings
+    const views = readModelSystemsViews(modelSystemsViews, modelsInBothSystemsViews)
+    setSettings({ ...CONNECTION_DEFAULTS, ...projectSettings, modelSystemsViews: Object.keys(views).length ? views : undefined })
     setNavDraft(currentProject.navigation)
     // Re-read on open or project switch only; other changes to the project (a new thumbnail)
     // must not wipe edits in progress
@@ -1137,6 +1176,15 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       if (group) next[modelId] = group
       else delete next[modelId]
       return { ...prev, modelDisciplines: Object.keys(next).length ? next : undefined }
+    })
+  }
+
+  const setSystemsViews = (modelId: string, views: SystemsViewId[] | undefined) => {
+    setSettings(prev => {
+      if (views !== undefined) return { ...prev, modelSystemsViews: { ...prev.modelSystemsViews, [modelId]: views } }
+      const next = { ...prev.modelSystemsViews }
+      delete next[modelId]
+      return { ...prev, modelSystemsViews: Object.keys(next).length ? next : undefined }
     })
   }
 
@@ -1597,7 +1645,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               projectModels={currentProject.models}
               loaded={loadedModels}
               chosen={settings.modelDisciplines}
+              systemsViews={settings.modelSystemsViews}
               onChange={setModelDiscipline}
+              onSystemsViewsChange={setSystemsViews}
             />
           )}
 
