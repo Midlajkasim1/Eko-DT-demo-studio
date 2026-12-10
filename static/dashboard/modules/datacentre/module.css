@@ -1292,7 +1292,11 @@
 .dashboard-native-container .dcKpUt td:not(.dcKpU):last-child{ color:var(--t2) }
 .dashboard-native-container .dcKpWr{ display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-block-end:1px solid var(--bd1); font-size:var(--txSubSz) }
 .dashboard-native-container .dcKpWr b{ font-weight:600; text-align:end }
-.dashboard-native-container .dcKpFoot{ margin-block-start:14px }
+/* the demo's KPIs: the source line rests at the bottom of the page, the card title has the info icon beside it, and the banner is the pale peach box */
+.dashboard-native-container .dcKpFoot{ margin-block-start:auto }
+.dashboard-native-container .dcKp .dcKpCard > .dcH .ipop{ margin-inline-start:0 }
+.dashboard-native-container .dcKp .dcAction[data-sev="high"]{ padding:12px 14px }
+.dashboard-native-container[data-theme="light"] .dcKp .dcAction[data-sev="high"]{ background:#FFEDD9; border-color:#FBD3AC }
 .dashboard-native-container .dcKpLead{ color:var(--t2) }
 
 /* ---- Efficiency ---- */
