@@ -386,6 +386,17 @@ test('Demo: Alarm Center puts the alarms raised after a trip under it, and lists
   assert.match(triageAt({ dcAlArm: root.id }).panel, /Press again to acknowledge 16/)
 })
 
+test('Demo: Alarm Center has the info icon beside its title, plain filter words, and a Show all button with the layers icon and a count', () => {
+  const { window, data, triageAt } = overview('demo')
+  window.EKO_TIP = { info: text => `<i class="ipop" title="${text}"></i>` }
+  window.EKO_C.summaryShell = (E, title, inner) => `<div class="ovhead"><span class="ovtitle">${title}</span><button class="ovcollapse"></button></div>${inner}`
+  const { summary, panel } = triageAt({})
+  assert.match(summary, /<span class="ovtitle">Alarm Center<\/span><i class="ipop"/)
+  assert.doesNotMatch(summary.replace(/<span class="ovtitle">[\s\S]*?<\/span><i class="ipop"[^>]*><\/i>/, ''), /class="ipop"/, 'the icon is in the head only')
+  assert.match(panel, /class="dcTgAll"[^>]*aria-expanded="false"><span class="dcTgKgi" aria-hidden="true"><svg[\s\S]*?<b class="dcTgKbd">16<\/b><\/span><span class="dcTgKgl">Show all <span aria-hidden="true">▾<\/span><\/span>/)
+  assert.match(triageAt({ dcAlOpen: { [data.alarms.find(a => a.asset === 'CH-DC-GF-03').id]: true } }).panel, /Show fewer <span aria-hidden="true">▴/)
+})
+
 test('Demo: Alarm Center reports the floods, the alarm health and what is shelved, suppressed and cleared', () => {
   const { window, data, triageAt } = overview('demo')
   window.EKO_TIP = { info: text => `<i title="${text}"></i>` }

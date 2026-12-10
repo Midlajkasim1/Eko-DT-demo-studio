@@ -4789,11 +4789,13 @@
     const chips = (key, cur, list) => list.map(([v, label, sev]) =>
       `<button type="button" class="dcTgF" data-act="dcAlF" data-k="${key}" data-v="${esc(v)}" aria-pressed="${(cur || '') === v}">${sev ? `<span class="ekPriIc" data-sev="${sev}" data-ack="0" aria-hidden="true"></span>` : ''}${esc(label)}</button>`).join('');
     const group = (label, body) => `<div class="dcTgFg"><span class="dcTgFl">${esc(label)}</span><div class="dcTgFc" role="group" aria-label="${esc(label)}">${body}</div></div>`;
-    const inner = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>` : `<div class="dcTgLeft">${info(E, [E.t('dc.tg.leftI')], 'dc-tg-left')}`
+    const inner = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>` : `<div class="dcTgLeft">`
       + group(E.t('dc.tg.fSev'), chips('dcAlSev', s.dcAlSev, [['', E.t('dc.tg.all')], ['critical', E.t('dc.tg.crit'), 'critical'], ['high', E.t('dc.tg.high'), 'high'], ['medium', E.t('dc.tg.med'), 'medium']]))
       + group(E.t('dc.tg.fHall'), chips('dcAlHall', s.dcAlHall, [['', E.t('dc.tg.all')]].concat(dc.halls.map(h => [h.id, word(E, h, 'short') || word(E, h)]))))
       + group(E.t('dc.tg.fAck'), chips('dcAlAck', s.dcAlAck, [['', E.t('dc.tg.all')], ['un', E.t('dc.tg.unack')], ['ack', E.t('dc.tg.acked')]])) + tgHealth(E) + '</div>';
-    return C().summaryShell(E, E.t('dc.tg.left'), inner) + (dc ? tgStrip(E) : '');
+    /* the demo's info icon sits beside the panel title, not in the body */
+    const shell = C().summaryShell(E, E.t('dc.tg.left'), inner), ic = dc ? info(E, [E.t('dc.tg.leftI')], 'dc-tg-left') : '';
+    return (ic ? shell.replace(/(<span class="ovtitle">[^<]*<\/span>)/, m => m + ic) : shell) + (dc ? tgStrip(E) : '');
   };
 
   const tgBtn = (act, a, label, extra) => `<button type="button" class="btnG btnSm" data-act="${act}" data-asset="${esc(a.asset)}" data-alarm="${esc(a.id)}"${extra || ''}>${esc(label)}</button>`;
@@ -4842,7 +4844,7 @@
     const hall = hallName(E, hallOf(E, g.kids[0].asset));
     const toggle = `<button type="button" class="dcTgAll" data-act="dcAlOpen" data-v="${esc(root.id)}" aria-expanded="${open}">`;
     const sentence = `<p class="dcTgSent">${esc(t(E, key, { n: g.kids.length, u: un, hall, type: word(E, root, 'unit') || typeOf(E, root.asset) }))}</p>
-      ${g.kids.length > TG_FIRST ? `<p class="dcTgCount"><b>${g.kids.length}</b> ${toggle}${esc(E.t(open ? 'dc.tg.showFew' : 'dc.tg.showAll'))}</button></p>` : ''}`;
+      ${g.kids.length > TG_FIRST ? `<p class="dcTgCount">${toggle}<span class="dcTgKgi" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 4.9-9 4.9-9-4.9Z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg><b class="dcTgKbd">${g.kids.length}</b></span><span class="dcTgKgl">${esc(E.t(open ? 'dc.tg.showFew' : 'dc.tg.showAll'))} <span aria-hidden="true">${open ? '▴' : '▾'}</span></span></button></p>` : ''}`;
     const todo = g.kids.filter(a => canAck(E, a)), armed = E.state.dcAlArm === root.id;
     const target = invTarget(E, root);
     const inv = target ? `<span class="dcInvW">${invBtn(E, target, 'btnP')}${target === root ? '' : `<span class="dcTgDim">${esc(t(E, 'dc.inv.goSub', { a: iso(E, target.asset) }))}</span>`}</span>` : '';
