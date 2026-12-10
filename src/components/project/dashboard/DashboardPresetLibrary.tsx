@@ -16,7 +16,6 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
   const id = useId()
   const [presets, setPresets] = useState<DashboardPreset[]>([])
   const [selected, setSelected] = useState('')
-  const [applied, setApplied] = useState('')
   const [name, setName] = useState('')
   const [action, setAction] = useState<'save' | 'update' | 'delete' | null>(null)
   const [busy, setBusy] = useState(true)
@@ -61,7 +60,6 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       const { preset, presets } = await saveDashboardPreset(name, settings)
       setPresets(presets)
       setSelected(preset.id)
-      setApplied(preset.id)
       setName('')
       setAction(null)
       setStatus(`Saved “${preset.name}”.`)
@@ -71,13 +69,12 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
   function apply() {
     if (!selectedPreset) return
     onApply(applyDashboardPreset(selectedPreset, settings))
-    setApplied(selectedPreset.id)
     chooseAction(null)
     setStatus(`Applied “${selectedPreset.name}”. Click Save Settings to keep it on this project.`)
   }
 
   async function updateSelected() {
-    if (!selectedPreset || selectedPreset.id !== applied) return
+    if (!selectedPreset || !canSave) return
     await run(async () => {
       setPresets(await updateDashboardPreset(selectedPreset.id, settings))
       setAction(null)
@@ -110,7 +107,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
         </div>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={apply} disabled={busy || !selectedPreset}>Apply preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('update')}
-          disabled={busy || !canSave || !selectedPreset || applied !== selectedPreset.id}
+          disabled={busy || !canSave || !selectedPreset}
           aria-expanded={action === 'update'}>Update preset</button>
         <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction('delete')}
           disabled={busy || !selectedPreset} aria-expanded={action === 'delete'}>Delete preset</button>
@@ -132,7 +129,7 @@ export function DashboardPresetLibrary({ settings, canSave, onApply }: Dashboard
       {action === 'update' && selectedPreset && (
         <div className="ds-setup-preset-row">
           <p>Save the current layout to “{selectedPreset.name}”?</p>
-          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy}>Update saved preset</button>
+          <button type="button" className="ds-btn ds-btn-primary" onClick={updateSelected} disabled={busy || !canSave}>Update saved preset</button>
           <button type="button" className="ds-btn ds-btn-secondary" onClick={() => chooseAction(null)} disabled={busy}>Cancel preset action</button>
         </div>
       )}
