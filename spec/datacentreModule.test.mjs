@@ -3234,3 +3234,35 @@ test('What happened: Replay this window opens the Power events replay with Back 
   press('dcWhBack')
   assert.ok(!window.EKO.state.dcRp, 'the replay ends'); assert.match(html(), /dcWhB/, 'the answer is back')
 })
+
+// The dashboard's scripts run again on every rebuild (closed and reopened, a mode change, an applied preset), over new words,
+// new pages and no plug-in actions. The module must come back whole: its Thermal words and the rack press included.
+test('a rebuilt dashboard gets the Thermal rack words, actions and widgets again', () => {
+  const window = {
+    EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS: {} }, EKO_C: { esc: String },
+    INJECTED_PROJECT_CONFIG: { dashboard: { template: 'datacentre', mode: 'demo', modules: ['overview', 'datacentre'] } },
+  }
+  window.window = window
+  const context = vm.createContext(window)
+  const run = file => vm.runInContext(fs.readFileSync(root + file, 'utf8'), context, { filename: file })
+  const load = () => {
+    run('static/dashboard/js/layouts/nav.js')
+    for (const script of M.pluginModule('datacentre').scripts) run(script.slice(1))
+  }
+  load()
+  assert.equal(window.EKO_I18N.en['dc.thr.room'], 'Room / POD')
+  assert.equal(typeof window.EKO_PLUGIN_ACTS.dcRack, 'function')
+  // what the app does between two loads: en.js and ar.js and archetypes.js start over, and the module's actions leave
+  window.EKO_I18N = { en: {}, ar: {} }
+  window.EKO_P = { WIDGETS: {} }
+  delete window.EKO_LAYOUTS
+  delete window.EKO_PLUGIN_ACTS
+  load()
+  for (const lang of ['en', 'ar']) {
+    for (const key of ['dc.thr.room', 'dc.thr.allRooms', 'dc.thr.cfd', 'dc.thr.feedChip', 'dc.thr.room1', 'dc.thr.sync', 'dc.thr.lgHall'])
+      assert.ok(window.EKO_I18N[lang][key], lang + ' ' + key)
+  }
+  for (const act of ['dcRack', 'dcRkBack', 'dcRkTrace', 'dcRkOpen', 'dcCfdOpen'])
+    assert.equal(typeof window.EKO_PLUGIN_ACTS[act], 'function', act)
+  assert.equal(typeof window.EKO_P.WIDGETS.dcThermalPanel, 'function')
+})
