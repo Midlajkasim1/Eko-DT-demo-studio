@@ -296,6 +296,13 @@ test('Demo: Thermal lists the halls, the hot row and the racks of a row, and agr
 
 const textOf = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
+test('Demo: Power quality leaves the 07:12 disturbance out of every feed\'s voltage THD maximum, with a ring where its 10 minute value is', () => {
+  const pq = overview('demo').pqAt({}), t = textOf(pq)
+  const max = id => (t.match(new RegExp(id + ' 1 interruption[^%]*?([\\d.]+) % ')) || [])[1]
+  assert.deepEqual(['UTIL-01', 'ATS-A', 'ATS-B', 'ATS-M', 'UPS-1A', 'UPS-1B', 'UPS-2A', 'UPS-2B'].map(max), ['2.4', '2.8', '2.8', '3.4', '2.8', '2.8', '2.8', '2.8'], 'no feed shows the 4 % reading of the disturbance')
+  assert.ok((pq.match(/class="dcPqFl"/g) || []).length >= 8, 'a ring on each feed where its value was flagged')
+})
+
 test('Demo: Power quality groups the meter events, places them on the ITIC curve and shows the harmonics', () => {
   const { pqAt, powerAt, window } = overview('demo')
   const pq = pqAt({})
