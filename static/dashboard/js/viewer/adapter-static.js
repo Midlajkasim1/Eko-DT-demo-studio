@@ -141,13 +141,13 @@
       /* ------------------------------- camera ----------------------------- */
       flyTo(assetId){
         const m = markers.find(x => x.assetId === assetId);
-        if(!m){ console.warn('static adapter: flyTo unknown asset', assetId); return; }
-        if(!host) return;
+        if(!host || !m || m.world.x == null || m.world.y == null) return false;
         const d = dims(), sN = 1.7;
         vw.s = sN;
         vw.x = -(m.world.x / 100 - 0.5) * d.W * sN;
         vw.y = -(m.world.y / 100 - 0.5) * d.H * sN;
         apply(true);
+        return true;
       },
       resetView(){ vw.x = 0; vw.y = 0; vw.s = 1; apply(true); },
       cameraMoved(){ return Math.abs(vw.x) > 0.5 || Math.abs(vw.y) > 0.5 || Math.abs(vw.s - 1) > 0.001; },   /* D71 */

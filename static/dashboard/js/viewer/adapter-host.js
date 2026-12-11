@@ -50,6 +50,12 @@
 
       fireCameraChange: function () { fire('camera'); },
 
+      canFrameAsset: function (assetId, options) {
+        return window.EKO_HOST_ENGINE?.canFrameAsset?.(assetId, options) ?? false;
+      },
+      modelElementState: function (assetId, bimId) {
+        return window.EKO_HOST_ENGINE?.modelElementState?.(assetId, bimId) ?? 'checking';
+      },
       flyTo: function (assetId, options) {
         if (window.EKO_HOST_ENGINE && window.EKO_HOST_ENGINE.flyToAsset) {
           return window.EKO_HOST_ENGINE.flyToAsset(assetId, options);
