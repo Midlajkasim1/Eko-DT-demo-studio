@@ -1782,6 +1782,10 @@ async def get_project_settings(request: Request):
     return {
         "project_id": ACTIVE_PROJECT_ID,
         "project_name": PROJECT_NAME,
+        "server_url": FIN_SERVER_URL,
+        "standard_site": bool(STANDARD_VERIFIED and client and client.is_authenticated
+                              and STANDARD_VERIFIED["project_id"] == ACTIVE_PROJECT_ID
+                              and STANDARD_VERIFIED["project_name"] == PROJECT_NAME),
         "config": {key: CONFIG.get(key) for key in blocks},
         "source": {key: _block_source(key) for key in blocks},
     }
