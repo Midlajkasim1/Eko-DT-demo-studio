@@ -549,21 +549,22 @@ window.EKO_A = (function(){
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
   }
-  function anomMeters(E){
-    const power = E.data.power;
-    const live = power.pmus || [];
-    const cfg = window.INJECTED_PROJECT_CONFIG;
-    const configured = cfg?.meters?.filter(m => m?.name);
+  function allAnomalyMeters(E){
+    const live = E.data.power.pmus || [];
+    const configured = window.INJECTED_PROJECT_CONFIG?.meters?.filter(m => m?.name);
+    if(!configured?.length) return live;
     const byId = new Map(live.map(m => [m.id, m]));
-    const meters = configured?.length ? configured.map(m => {
+    return configured.map(m => {
       const reading = byId.get(m.name);
       return { ...reading, id: m.name, db: reading?.db || m.equip || m.name, main: m.main === true };
-    }) : live;
-    if(cfg?.anomalyAllMeters === true) return meters;
+    });
+  }
+  function anomMeters(E, meters = allAnomalyMeters(E)){
+    if(window.INJECTED_PROJECT_CONFIG?.anomalyAllMeters === true) return meters;
     const main = meters.filter(m => m.main);
     if(main.length) return main;
     /* data-map.js supplies the board links. The sample dashboard has six example boards. */
-    const boardIds = power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
+    const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
     const available = new Map(meters.map(m => [m.id, m]));
     const boards = boardIds.map(id => available.get(id)).filter(Boolean);
     return boards.length ? boards : meters;
@@ -571,12 +572,14 @@ window.EKO_A = (function(){
   function anomParts(E){ return anomPage(E, true); }
   function anomPage(E, partsOnly){
     const d = E.data.anom || {}, ar = E.lang === 'ar';
-    const pmus = anomMeters(E);
+    const allPmus = allAnomalyMeters(E);
+    const pmus = anomMeters(E, allPmus);
     const pmuIds = pmus.map(u => u.id);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
-    const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
-    const maxKwh = Math.max(0, ...kwhVals.map(Math.abs));
-    const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
+    const kwhValues = meters => meters.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(Number.isFinite);
+    const maxKwh = Math.max(0, ...kwhValues(pmus).map(Math.abs));
+    const tableKwh = kwhValues(allPmus);
+    const totKwh = tableKwh.length ? tableKwh.reduce((sum, value) => sum + value, 0) : null;
     const heroes = pmus.slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
       return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl" data-dashboard-kpi-label-suffix="${esc(u.id)}">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
@@ -663,7 +666,7 @@ window.EKO_A = (function(){
         : `<span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span>`}</article>`;
     const rail = `<article class="pwwidget"${C().kpiAttrs('widget.anomPmuT')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomPmuT'))}</span>
-        <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>
+        <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:allPmus.length}))}</span>${chrome2}</div>
       <div class="pmurows">
         <table class="pmutable39" aria-label="${esc(E.t('anomPmuT'))}">
           <thead><tr>
@@ -674,7 +677,7 @@ window.EKO_A = (function(){
             <th scope="col">${esc(E.t('pmuCol4'))}<small>kW</small></th>
             <th scope="col">${esc(E.t('pmuCol5'))}<small>kWh</small></th>
           </tr></thead>
-          <tbody>${pmus.map(u => `<tr>
+          <tbody>${allPmus.map(u => `<tr>
             <th scope="row">${esc(u.id).replace(/_/g, '_<wbr>')}</th>
             <td>${nd(u.a,1)}</td><td>${nd(u.v,1)}</td><td>${nd(u.hz,2)}</td>
             <td>${nd(u.kw)}</td><td>${nd(u.kwh)}</td>

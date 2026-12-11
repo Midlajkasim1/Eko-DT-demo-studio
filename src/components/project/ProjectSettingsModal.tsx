@@ -1111,7 +1111,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 title="Meters"
                 hint="The meters on Energy › Anomalies. Choose the energy point, and the Baseline point (BaselineHVAC and the others) as the expected kWh. The percent is (actual − baseline) / baseline."
                 hasValue={!!settings.finMeters?.length}
-                unsetText="No meters set. Anomalies uses meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
+                unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
                 error={metersError ?? undefined}
                 onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
               >
@@ -1119,9 +1119,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                     <input type="checkbox" checked={settings.anomalyAllMeters === true} style={{ width: 'auto' }}
                       onChange={e => update('anomalyAllMeters', e.target.checked || undefined)} />
-                    Show all meters on Anomalies
+                    Show all meters in Anomalies charts and cards
                   </label>
-                  <p className="ds-hint">Turn this off to limit the charts, cards, and measurements table to meters marked Main meter. Without a Main meter selection, the page uses meters linked in Power Boards, or all available meters if there are no links.</p>
+                  <p className="ds-hint">Turn this off to limit the charts and cards to meters marked Main meter. If none are marked, they use meters linked in Power Boards, or all available meters when there are no links. PMU Measurements always lists all available meters.</p>
                 </div>
                 <MetersEditor
                   key={`${currentProject.projectId}-meters-${metersRev}`}
