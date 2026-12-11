@@ -338,6 +338,9 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
               <button type="button" aria-pressed={section === 'kpis'} onClick={() => setSection('kpis')}>KPIs</button>
               <button type="button" aria-pressed={section === 'widgets'} onClick={() => setSection('widgets')}>Widgets</button>
             </div>
+            {section === 'widgets' && module.id === 'utilities' && <p className="ds-setup-note">
+              Set widget names, visibility, and default order here. Use Customise on Water or Gas to arrange widgets and save the layout for your current role in Studio.
+            </p>}
             {section === 'pages' ? (
               module.subpages.length ? (
                 subpages(module).map((page, index, list) => {

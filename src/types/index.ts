@@ -229,7 +229,7 @@ export interface ProjectNavigation {
   tileNearPlane?: boolean
 }
 
-export type DashboardCanvasPage = 'power' | 'anom'
+export type DashboardCanvasPage = 'power' | 'anom' | 'water' | 'gas'
 export type DashboardCanvasRole = 'operator' | 'executive' | 'engineer' | 'security' | 'fm'
 
 interface DashboardCanvasWidget {

@@ -727,10 +727,10 @@ window.EKO_A = (function(){
     return `<article class="pwwidget"${C().kpiAttrs('widget.' + titleKey)}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(titleKey))}</span>
         <span class="alcardm msA">${esc(E.t('pgAlarmsCap',{n:list.length}))}</span>${chrome(E, E.t(titleKey), E.t('pgAlarmsCap',{n:list.length}))}</div>
-      <div class="col grow jcSB">${rows}</div>
+      <div class="col grow jcSB ualist">${rows}</div>
       <span class="ovkcap">${esc(E.t(footKey))}</span></article>`;
   }
-  function waterPage(E){
+  function waterParts(E){
     const d = E.data.water || {};
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const todayVal = d.todayM3, avgVal = d.avgDrawM3Day;
@@ -754,20 +754,22 @@ window.EKO_A = (function(){
       return `<div class="pwmini2"><svg viewBox="0 0 100 32" preserveAspectRatio="none" class="wtsp40">
       <polyline points="${spts}" fill="none" stroke="#38BDF8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
     })() : '';
-    const heroes = `<div class="pwhero cols4">
-      ${hero('wtToday', E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
-      ${hero('wtAvg', E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
-      ${hero('wtTank', E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
-      ${hero('wtAutonomy', E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
+    const heroes = {
+      wtToday: hero('wtToday', E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark),
+      wtAvg: hero('wtAvg', E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap')),
+      wtTank: hero('wtTank', E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)})),
+      wtAutonomy: hero('wtAutonomy', E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading')),
+    };
     const leakActive = d.leak?.active;
     const leakEvents = d.leak?.events30Days;
     const leakStatus = leakActive == null ? '--' : E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear');
-    const details = `<div class="pwhero">
-      ${hero('wtCap', E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
-      ${hero('wtVol', E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
-      ${hero('wtRefillFrequency', E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
-      ${hero('wtLeakStatus', E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
-      ${hero('wtLeakEvents', E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
+    const details = {
+      wtCap: hero('wtCap', E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : ''),
+      wtVol: hero('wtVol', E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : ''),
+      wtRefillFrequency: hero('wtRefillFrequency', E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || ''),
+      wtLeakStatus: hero('wtLeakStatus', E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral'),
+      wtLeakEvents: hero('wtLeakEvents', E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : ''),
+    };
     /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
@@ -812,26 +814,34 @@ window.EKO_A = (function(){
         <div class="chx39" style="grid-template-columns:repeat(${Math.max(n,1)},minmax(0,1fr))">${(n?xLive:['']).map(t2=>`<span>${esc(t2||'')}</span>`).join('')}</div>
         </div></div>
       <span class="ovkcap">${esc(d.historyHourly ? E.t('wtDailyFootHourly') : E.t('wtDailyFoot',{m:d.meter && d.meter.id ? d.meter.id : '--'}))}</span></article>`;
+    return { heroes, details, daily, alarms: utilAlarmCard(E, 'waterAlarmsT', [], 'waterAlarmsFoot') };
+  }
+
+  function waterPage(E){
+    const { heroes, details, daily, alarms } = waterParts(E);
     return `<div class="pwarea" data-pg="water">
       <div class="pwheadrow"><div><span class="alcardt pgtitle">${esc(E.t('wtHdrT'))}</span>
         <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div></div>
-      ${heroes}${details}
+      <div class="pwhero cols4">${Object.values(heroes).join('')}</div>
+      <div class="pwhero">${Object.values(details).join('')}</div>
       <div class="wtgrid">
         <div class="col gap10">${daily}</div>
-        ${utilAlarmCard(E,'waterAlarmsT',[],'waterAlarmsFoot')}
+        ${alarms}
       </div></div>`;
   }
 
   /* --------------------------------- GAS ----------------------------------- */
-  function gasPage(E){
+  function gasParts(E){
     const d = E.data.gas || {}, ar = E.lang === 'ar';
     const hero = (id, lbl,v,u,cap)=>`<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, cap)}</div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${esc(u)}</span></div>
       <span class="ovkcap">${esc(cap)}</span></div>`;
-    const heroes = `<div class="pwhero cols3">
-      ${hero('kGasToday', E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631',''))}
-      ${hero('gasAvg7', E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap'))}
-      ${hero('gasMtd', E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', (ar?(d.meterAr||d.meterEn):d.meterEn) ? (ar?(d.meterAr||d.meterEn):d.meterEn).split(' \u00b7')[0] : '')}</div>`;
+    const meter = ar ? (d.meterAr || d.meterEn) : d.meterEn;
+    const heroes = {
+      kGasToday: hero('kGasToday', E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631','')),
+      gasAvg7: hero('gasAvg7', E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap')),
+      gasMtd: hero('gasMtd', E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', meter ? meter.split(' \u00b7')[0] : ''),
+    };
 
     // --- Live-data chart (toggle-aware) ---
     const tr = E.state.gsTrendRange || 'today';
@@ -888,18 +898,24 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t('gasFoot',{m:d.meterEn ? d.meterEn.split(' ')[0] : '--', s:src || '--'}))}</span></article>`;
 
     const dl = (k,v) => `<div class="aprow"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+    const showTariff = !window.EKO_PERSONA || window.EKO_PERSONA.money(E);
     const basis = configuredWidget(E, 'gasBasis', E.t('gasBasis'), '',
-      dl(E.t('gasMeterLbl'), esc((ar?(d.meterAr||d.meterEn):d.meterEn) || '--'))
+      dl(E.t('gasMeterLbl'), esc(meter || '--'))
       + dl(E.t('gasSourceLbl'), esc(src || '--'))
-      + dl(E.t('gasTariffLbl'), d.tariffAedM3 == null ? '--' : esc(E.t('gasTariffV',{v:fmt(d.tariffAedM3,1)}))),
+      + (showTariff ? dl(E.t('gasTariffLbl'), d.tariffAedM3 == null ? '--' : esc(E.t('gasTariffV',{v:fmt(d.tariffAedM3,1)}))) : ''),
       E.t('gasFoot',{m: d.meterEn ? d.meterEn.split(' ')[0] : '--', s:src || '--'}));
+    return { heroes, daily, basis, alarms: utilAlarmCard(E, 'gasAlarmsT', d.alarms, 'gasAlarmsFoot') };
+  }
+
+  function gasPage(E){
+    const { heroes, daily, basis, alarms } = gasParts(E);
     return `<div class="pwarea" data-pg="gas">
       <div class="pwheadrow"><div><span class="alcardt pgtitle">${esc(E.t('gasHdrT'))}</span>
         <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div></div>
-      ${heroes}
+      <div class="pwhero cols3">${Object.values(heroes).join('')}</div>
       <div class="wtgrid">
         <div class="col gap10">${daily}${basis}</div>
-        ${utilAlarmCard(E,'gasAlarmsT',d.alarms,'gasAlarmsFoot')}
+        ${alarms}
       </div></div>`;
   }
 
@@ -1495,6 +1511,6 @@ window.EKO_A = (function(){
   }
 
   return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
-           waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
+           waterPage, waterParts, gasPage, gasParts, spacesSummary, assetsSummary, modRowsPanel,
            heatMode, heatZonesForMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

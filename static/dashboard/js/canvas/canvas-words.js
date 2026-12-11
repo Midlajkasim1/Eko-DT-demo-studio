@@ -93,6 +93,18 @@
     'cv.src.carbon': 'Main electricity meters and the grid emission factor ({id})',
     'cv.src.bva': 'Main electricity meters and the baseline model', 'cv.src.meters': 'Meter register',
     'cv.src.opt': 'EKO optimisation model', 'cv.src.cost': 'EKO optimisation model and the tariff ({id})',
+    'cv.src.water': 'Water meters and tank monitoring',
+    'cv.src.gas': 'Gas metering and monitoring',
+    'cv.util.today': 'Consumption since midnight.',
+    'cv.util.tank': 'The percentage of tank capacity currently filled.',
+    'cv.util.capacity': 'Total storage capacity of the tank.',
+    'cv.util.volume': 'Water currently stored in the tank.',
+    'cv.util.refills': 'How often the tank refills.',
+    'cv.util.leak': 'The current leak detection status.',
+    'cv.util.leakHistory': 'The number of leaks detected over the past 30 days.',
+    'cv.util.month': 'Gas consumption since the start of the month.',
+    'cv.util.history': 'Meter readings across the selected time range.',
+    'cv.util.basis': 'Meter identification and reading source.',
     'cv.kw': '{v} kW'
   };
   const ar = {
@@ -178,6 +190,18 @@
     'cv.src.carbon': 'عدادات الكهرباء الرئيسية ومعامل انبعاثات الشبكة ({id})',
     'cv.src.bva': 'عدادات الكهرباء الرئيسية ونموذج خط الأساس', 'cv.src.meters': 'سجل العدادات',
     'cv.src.opt': 'نموذج التحسين في EKO', 'cv.src.cost': 'نموذج التحسين في EKO والتعرفة ({id})',
+    'cv.src.water': 'عدادات المياه ومراقبة الخزان',
+    'cv.src.gas': 'قياس الغاز ومراقبته',
+    'cv.util.today': 'الاستهلاك منذ منتصف الليل.',
+    'cv.util.tank': 'النسبة الممتلئة حاليًا من سعة الخزان.',
+    'cv.util.capacity': 'السعة التخزينية الإجمالية للخزان.',
+    'cv.util.volume': 'كمية المياه المخزنة حاليًا في الخزان.',
+    'cv.util.refills': 'معدل إعادة تعبئة الخزان.',
+    'cv.util.leak': 'حالة الكشف عن التسرب حاليًا.',
+    'cv.util.leakHistory': 'عدد التسربات المكتشفة خلال آخر 30 يومًا.',
+    'cv.util.month': 'استهلاك الغاز منذ بداية الشهر.',
+    'cv.util.history': 'قراءات العداد خلال النطاق الزمني المحدد.',
+    'cv.util.basis': 'معرّف العداد ومصدر القراءة.',
     'cv.kw': '{v} kW'
   };
   Object.assign(I.en, en); Object.assign(I.ar, ar);
