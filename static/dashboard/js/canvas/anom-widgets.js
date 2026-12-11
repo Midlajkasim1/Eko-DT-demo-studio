@@ -15,7 +15,7 @@
     'cv.w.at.t': 'Meter {n} energy', 'cv.w.at.d': 'The energy, voltage and power factor of one meter.',
     'cv.w.aev.t': 'Anomaly evidence', 'cv.w.aev.d': 'The energy over the chosen range, by meter and day.',
     'cv.w.atod.t': 'Time-of-day deviation', 'cv.w.atod.d': 'Each hour of the day against what is expected.',
-    'cv.w.arail.t': 'Meter measurements', 'cv.w.arail.d': 'Current, voltage, frequency, power and energy of the listed meters.' };
+    'cv.w.arail.t': 'Meter measurements', 'cv.w.arail.d': 'Current, voltage, frequency, power and energy of every meter.' };
   const ar = { 'cv.anom.title': 'الشذوذ', 'cv.anom.sub': 'قراءات العدادات والأدلة على كل شذوذ ووقت حدوثه من اليوم.',
     'cv.anom.hint': 'اسحب جدول قياسات العدادات أو مخططًا من شريطه إلى الحافة الجانبية لمخطط أو جدول آخر. اسحب الزاوية لتغيير الحجم. اضغط «تم» للحفظ.',
     'cv.anom.projectHint': 'اسحب جدولاً أو مخططاً من شريطه إلى حافة عنصر آخر لوضعهما جنباً إلى جنب. اسحب الزاوية لتغيير الحجم.',
@@ -23,7 +23,7 @@
     'cv.w.at.t': 'طاقة العداد {n}', 'cv.w.at.d': 'الطاقة والجهد وعامل القدرة لعداد واحد.',
     'cv.w.aev.t': 'أدلة الشذوذ', 'cv.w.aev.d': 'الطاقة خلال المدى المختار، حسب العداد واليوم.',
     'cv.w.atod.t': 'انحراف وقت اليوم', 'cv.w.atod.d': 'كل ساعة من اليوم مقابل المتوقع.',
-    'cv.w.arail.t': 'قياسات العدادات', 'cv.w.arail.d': 'التيار والجهد والتردد والقدرة والطاقة للعدادات المعروضة.' };
+    'cv.w.arail.t': 'قياسات العدادات', 'cv.w.arail.d': 'التيار والجهد والتردد والقدرة والطاقة لكل عداد.' };
   /* a tile's title carries its number, so each of the six has its own name in the library */
   for(let n = 1; n <= 6; n++){ en['cv.w.at' + n + '.t'] = en['cv.w.at.t'].replace('{n}', n); ar['cv.w.at' + n + '.t'] = ar['cv.w.at.t'].replace('{n}', n); en['cv.w.at' + n + '.d'] = en['cv.w.at.d']; ar['cv.w.at' + n + '.d'] = ar['cv.w.at.d']; }
   Object.assign(I.en, en); Object.assign(I.ar, ar);
