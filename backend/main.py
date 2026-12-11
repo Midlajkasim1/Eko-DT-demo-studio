@@ -487,6 +487,7 @@ polling_tasks: list[asyncio.Task] = []
 
 # Cached data (updated by background polling)
 cached_equip_data: dict = {}
+cached_unreported_control_equipment: list[dict] = []
 cached_power_data: dict = {}
 cached_building_data: dict = {}
 cached_sensor_avg: dict = {"temp": None, "humidity": None, "co2": None}
@@ -508,20 +509,23 @@ _alarm_ready = asyncio.Event()
 
 def _publish_equipment(realtime: dict, *, points_ready: bool) -> None:
     """Cache the floor tree and the flat list the dashboard reads. A new timestamp is what tells the page the list changed."""
-    global cached_equip_data, cached_realtime_tree
+    global cached_equip_data, cached_realtime_tree, cached_unreported_control_equipment
     if realtime is None:
         return
     cached_realtime_tree = realtime
     excluded: list = []
+    unreported_control: list[dict] = []
+    equipment = _flatten_equip(realtime, excluded, unreported_control=unreported_control)
     cached_equip_data = {
         "timestamp": datetime.now().isoformat(),
         # False until the points grid is joined, so the page can show names first and keep asking for readings
         "pointsReady": points_ready,
-        "equipment": _flatten_equip(realtime, excluded),
+        "equipment": equipment,
         # what the name rule leaves out (energy meters, KPI calculations), kept apart so no existing reader sees it.
         # The Hospital Live Twin reads it to show its energy meters as unverified candidates.
         "excluded": excluded,
     }
+    cached_unreported_control_equipment = unreported_control
     _equip_ready.set()
 
 
@@ -1010,7 +1014,8 @@ def _flatten_alarms(rows: list, bands: dict) -> dict:
     }
 
 
-def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict]:
+def _flatten_equip(realtime: dict, excluded: Optional[list] = None, *,
+                   unreported_control: Optional[list[dict]] = None) -> list[dict]:
     """Flatten floor-wise equipment into a single list for the frontend. Equipment the name rule skips goes to `excluded`
     when given, in the same shape (the list itself is unchanged)."""
     classes = CONFIG.get("equipment_classes", {})
@@ -1027,7 +1032,7 @@ def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict
                     continue
                 alarms = eq.get("alarms", [])
                 tags = eq.get("tags") or []
-                (excluded if skipped else equip_list).append({
+                row = {
                     "name": eq_name,
                     "floor": floor_name,
                     "category": category,
@@ -1041,7 +1046,13 @@ def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict
                     "finId": eq.get("finId") or "",
                     "equipId": eq.get("equipId") or "",
                     "points": _with_control(eq_name, tags, eq.get("points", [])),
-                })
+                }
+                (excluded if skipped else equip_list).append(row)
+                if not skipped and unreported_control is not None and eq.get("_unreported_writable_points"):
+                    points = _with_control(eq_name, tags, eq["_unreported_writable_points"])
+                    candidates = [p for p in points if p.get("control")]
+                    if candidates:
+                        unreported_control.append({**row, "points": candidates})
     return equip_list
 
 
@@ -1310,11 +1321,12 @@ async def _sleep_while_watched(seconds: float) -> bool:
 
 def _reset_caches():
     """Drop data polled under the previous configuration so it is never served for the next."""
-    global cached_equip_data, cached_power_data, cached_building_data, cached_sensor_avg
+    global cached_equip_data, cached_power_data, cached_building_data, cached_sensor_avg, cached_unreported_control_equipment
     global cached_power_history, cached_power_history_at, cached_point_units, cached_fdd_summary, cached_meter_data, cached_alarm_data
     global cached_facility, cached_workorders, cached_realtime_tree
     global _equip_ready, _alarm_ready
     cached_equip_data = {}
+    cached_unreported_control_equipment = []
     cached_power_data = {}
     cached_building_data = {}
     cached_sensor_avg = {"temp": None, "humidity": None, "co2": None}
@@ -2730,6 +2742,12 @@ def _control_point_details(eq: dict, point: dict) -> dict:
             "name": point.get("navName") or "", "unit": point.get("unit") or ""}
 
 
+def _point_approval_equipment() -> list[dict]:
+    # A point may be approved before it reports. The live equipment and write
+    # endpoints still use only the dashboard's equipment data.
+    return [*(cached_equip_data.get("equipment") or []), *cached_unreported_control_equipment]
+
+
 def _point_control_rights(user: dict) -> set[str]:
     scope = _control_scope(user)
     if not scope:
@@ -2766,19 +2784,18 @@ async def list_point_approvals(request: Request, response: Response):
     if not can_manage:
         return {"can_manage": False}
     live = cached_equip_data or {}
-    equipment = live.get("equipment") or []
     approvals = _notif_call(lambda store: _point_approvals(store, scope))
     candidates = []
     eligible_equipment = {}
     approved_details = {}
-    for eq in equipment:
+    for eq in _point_approval_equipment():
         for point in eq.get("points") or []:
             point_id = point.get("id")
             eligible = _eligible_control_point(eq, point)
             if eligible or point_id in approvals:
                 details = _control_point_details(eq, point)
                 if eligible:
-                    candidates.append({"id": point_id, **details})
+                    candidates.append({"id": point_id, **details, "reporting": point.get("reporting", True)})
                     eligible_equipment[details["equipment_id"]] = _control_equipment(eq)
                 if point_id in approvals:
                     approved_details[point_id] = details
@@ -2803,7 +2820,7 @@ def _save_point_approvals(request: Request, point_ids: list[str], approval: Opti
     changes: dict[str, Optional[dict]] = dict.fromkeys(point_ids)
     if approval is not None:
         found = {}
-        for eq in (cached_equip_data or {}).get("equipment") or []:
+        for eq in _point_approval_equipment():
             for point in eq.get("points") or []:
                 point_id = point.get("id")
                 if point_id in changes:

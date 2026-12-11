@@ -95,6 +95,7 @@ window.EKO_I18N.en = {
 
   "cwo": "Create work order",
   "locate3d": "Locate in 3D",
+  "assetLocateFailed": "{name} is not available.",
   "backToAssets": "Back to Assets",
   "woRaised": "Work order {id} raised · Assigned",
   "woNoCmms": "No maintenance system (CMMS) is connected for this project, so no work order was raised.",
