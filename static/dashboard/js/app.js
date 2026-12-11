@@ -2060,7 +2060,9 @@
       }
       E.state.mkFrom = wayBack(id);
       E.state.mkPulse = a ? a.id : null; E.state.paint = id; render();   /* located equipment is coloured like a marker tap */
-      E.engine.flyTo(id);
+      Promise.resolve().then(() => E.engine.flyTo(id)).then(found => {
+        if (found === false) toast(E.t('assetLocateFailed', { name: id }), 'warn');
+      }).catch(() => toast(E.t('assetLocateFailed', { name: id }), 'warn'));
       setTimeout(() => { E.state.mkPulse = null; render(); }, 2200); },
     /* Back to Assets (also Escape): leaves the focus. On the strip that is only the flag (the panel and the
        highlight stay); a stacked layout goes back to the page it came from, and go() resets the model for it. */

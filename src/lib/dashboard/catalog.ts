@@ -271,13 +271,13 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
     { id: 'widget.utilities.alarms', label: 'Active Utility Alarms' },
   ] },
   { module: 'utilities', subpage: 'water', label: 'Water', widgets: [
-    { id: 'widget.wtDaily', label: "Daily Water Usage", fixedPosition: true },
-    { id: 'widget.waterAlarmsT', label: "Water Alarms", fixedPosition: true },
+    { id: 'widget.wtDaily', label: "Daily Water Usage" },
+    { id: 'widget.waterAlarmsT', label: "Water Alarms" },
   ] },
   { module: 'utilities', subpage: 'gas', label: 'Gas', widgets: [
     { id: 'widget.gasDailyT', label: "Daily Gas Consumption", excludeAdnoc: true },
+    { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true },
     { id: 'widget.gasBasis', label: "Gas Meter Basis", excludeAdnoc: true },
-    { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true, fixedPosition: true },
   ] },
 ]
 
