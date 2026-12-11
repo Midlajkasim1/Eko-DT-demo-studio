@@ -93,7 +93,10 @@ window.EKO_I18N.ar = {
 
   "cwo": "إنشاء أمر عمل",
   "locate3d": "تحديد في النموذج",
-  "assetLocateFailed": "{name} غير متاح.",
+  "assetLocateFailed": "لم يُعثر على عنصر في النموذج للمعدة {name}.",
+  "assetModelMissing": "لم يُعثر على عنصر في النموذج المحمّل",
+  "assetModelUnlinked": "لا يوجد عنصر مرتبط في النموذج",
+  "assetModelChecking": "جارٍ البحث عن عنصر في النموذج",
   "backToAssets": "العودة إلى الأصول",
   "woRaised": "تم إنشاء أمر العمل {id} · مُسند",
   "woNoCmms": "لا يوجد نظام صيانة (CMMS) متصل بهذا المشروع، لذلك لم يُنشأ أمر عمل.",

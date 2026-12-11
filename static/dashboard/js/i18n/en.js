@@ -95,7 +95,10 @@ window.EKO_I18N.en = {
 
   "cwo": "Create work order",
   "locate3d": "Locate in 3D",
-  "assetLocateFailed": "{name} is not available.",
+  "assetLocateFailed": "No model element found for {name}.",
+  "assetModelMissing": "No element found in the loaded model",
+  "assetModelUnlinked": "No model element linked",
+  "assetModelChecking": "Checking for a model element",
   "backToAssets": "Back to Assets",
   "woRaised": "Work order {id} raised · Assigned",
   "woNoCmms": "No maintenance system (CMMS) is connected for this project, so no work order was raised.",

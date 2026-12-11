@@ -398,7 +398,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       if (located.has(bimId)) return true
       if (!missing.has(bimId) && !pending.has(bimId)) {
         void locate(bimId).then(e => {
-          if (!e || foundRedraw) return
+          if ((!e && !missing.has(bimId)) || foundRedraw) return
           foundRedraw = window.setTimeout(() => {
             foundRedraw = 0
             try { (window as { EKO?: { set?: (patch: object) => void } }).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
@@ -1006,6 +1006,19 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       eko.set({ cctvFeed: next })
     }
 
+    const assetGeometry = (assetIdOrBimId: string, fallbackId?: string) => {
+      const bimId = toBimId(assetIdOrBimId) || toBimId(fallbackId)
+      return bimId ? locate(bimId) : Promise.resolve(null)
+    }
+    const canFrameAsset = async (assetId: string, options?: { bimId?: string }) =>
+      !!(engine?.world?.camera?.controls && await assetGeometry(assetId, options?.bimId))
+    const modelElementState = (assetId: string, fallbackId?: string) => {
+      const bimId = toBimId(assetId) || toBimId(fallbackId)
+      if (!bimId) return 'unlinked'
+      if (inModel(bimId)) return 'ready'
+      return missing.has(bimId) ? 'missing' : 'checking'
+    }
+
     const flyToAsset = async (assetIdOrBimId: string, options?: { besidePanel?: boolean; bimId?: string }) => {
       const saved = savedCctv(assetIdOrBimId)
       if (!options?.besidePanel && saved && poseExact(saved.view)) {
@@ -1016,8 +1029,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       }
       noteCctv(null)
       const controls = engine?.world?.camera?.controls
-      const bimId = toBimId(assetIdOrBimId) || toBimId(options?.bimId)
-      const entry = bimId ? await locate(bimId) : null
+      const entry = await assetGeometry(assetIdOrBimId, options?.bimId)
       if (!controls || !entry) return false
       const box = worldBoxOf(entry)
       const camera = engine?.world?.camera?.three as THREE.PerspectiveCamera | undefined
@@ -3150,6 +3162,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       resolveAllAssetPositions,
       // data-map.js calls this on refresh: keep the selected equipment's colour current
       applyStatusColors: () => { syncColour(); void syncAlarmGlow() },
+      canFrameAsset,
+      modelElementState,
       flyToAsset,
       highlightAsset,
       clearHighlight,
