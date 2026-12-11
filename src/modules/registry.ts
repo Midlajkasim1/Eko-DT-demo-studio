@@ -20,6 +20,9 @@ export interface PluginModule {
   demoData: boolean
   /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
   subpages: readonly { id: string; label: string }[]
+  /** The dashboard's own pages its template has ticked at the start, and the subpages of any page it leaves unticked
+      ('systems.hvac'). The project's own choice comes first; the others stay tickable. */
+  pages?: { on: readonly string[]; off: readonly string[] }
 }
 
 export const PLUGIN_MODULES: readonly (PluginModule & { id: PluginModuleId })[] = MODULES

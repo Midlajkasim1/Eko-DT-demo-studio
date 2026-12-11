@@ -4888,5 +4888,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, sidePlace };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace };
 })();

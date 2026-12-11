@@ -17,7 +17,8 @@ window.EKO_DC_DEMO = (function(){
     pdu: ['Power distribution unit', 'وحدة توزيع الطاقة'], rack: ['Server rack', 'خزانة خوادم'],
     air: ['Hall supply air', 'هواء إمداد القاعة'], acu: ['Air conditioner', 'مكيف هواء'],
     util: ['Utility incomer', 'مدخل المرافق'], gen: ['Generator set', 'مولد'], ats: ['Automatic transfer switch', 'مفتاح تحويل تلقائي'],
-    board: ['Mechanical board', 'لوحة الميكانيكا']
+    board: ['Mechanical board', 'لوحة الميكانيكا'], header: ['Chilled water supply header', 'مجمع إمداد المياه المبردة'],
+    barrier: ['Vehicle barrier', 'حاجز المركبات'], mast: ['Telecom mast', 'برج الاتصالات'], light: ['Traffic light', 'إشارة المرور']
   };
   const LEVEL_HALL = 'hall';
 
@@ -44,7 +45,7 @@ window.EKO_DC_DEMO = (function(){
     { asset: 'FAN-DC-RF-07', type: 'fan', fam: 'cool', sev: 'high', kind: 'stopped', ago: 95, ack: 89, level: 'roof', src: 'BMS', p: 2, wo: ['WO-7302', 'asgn'], woAgo: 84, event: ['Roof fan stopped', 'توقفت مروحة السطح'],
       detail: ['Motor overload tripped, no run status', 'فصلت حماية المحرك، لا إشارة تشغيل'],
       en: 'Roof fan stopped on its motor overload', ar: 'توقفت مروحة السطح عند حماية الحمل الزائد للمحرك' },
-    { asset: 'CH-DC-GF-05', type: 'chiller', fam: 'cool', sev: 'medium', kind: 'condition', ago: 11 * DAY + 600, ack: 11 * DAY + 565, level: 'ground', src: 'BMS', p: 3,
+    { asset: 'CH-DC-GF-05', type: 'chiller', fam: 'cool', sev: 'medium', kind: 'condition', cat: 'fdd', ago: 11 * DAY + 600, ack: 11 * DAY + 565, level: 'ground', src: 'BMS', p: 3,
       detail: ['limit 15.0 K', 'الحد 15.0 K'], value: ['13.1 / 15 K', '13.1 / 15 K'],
       en: 'Condenser approach rising toward its limit', ar: 'تقارب المكثف يرتفع نحو حده' },
     { asset: 'UPS-2B', type: 'ups', fam: 'power', sev: 'medium', kind: 'degraded', ago: DAY + 420, ack: DAY + 400, level: 'ground', shortEn: '4 of 5 strings', shortAr: '4 من 5 سلاسل', src: 'EPMS', p: 3, wo: ['WO-7276', 'pend'], woAgo: DAY + 390,
@@ -67,6 +68,55 @@ window.EKO_DC_DEMO = (function(){
   const work = [ { asset: 'PDU-H1E-B', type: 'pdu', level: 'hall', hall: 'H1E', wo: 'WO-7299', orderedAgo: 108, startedAgo: 90, endsIn: 150, feed: 'B',
     /* what the window holds back: the unit's own alarm, then the one downstream of it */
     expected: [ { en: 'PDU output off', ar: 'مخرج وحدة توزيع الطاقة مفصول' }, { en: 'Racks on one feed (A only)', ar: 'الخزائن على تغذية واحدة (A فقط)' } ] } ];
+
+  /* the equipment with no alarm and no place in the power chain: it is in the asset register only */
+  const seq = (n, prefix) => Array.from({ length: n }, (_, i) => prefix + String(i + 1).padStart(2, '0'));
+  const REGISTER = [].concat(
+    seq(6, 'CH-DC-GF-').map(asset => ({ asset, type: 'chiller', fam: 'cool', level: 'ground' })),
+    seq(20, 'FAN-DC-RF-').map(asset => ({ asset, type: 'fan', fam: 'cool', level: 'roof' })),
+    { asset: 'CHW-HDR', type: 'header', fam: 'cool', level: 'ground' },
+    halls.map(h => ({ asset: 'SA-' + h.id, type: 'air', fam: 'cool', hall: h.id, level: 'hall' })),
+    ['BAR-DC-GF-01', 'BAR-DC-GF-02'].map(asset => ({ asset, type: 'barrier', fam: 'site', level: 'ground' })),
+    { asset: 'MST-DC-GF-01', type: 'mast', fam: 'site', level: 'ground' },
+    ['TL-DC-GF-01', 'TL-DC-GF-02'].map(asset => ({ asset, type: 'light', fam: 'site', level: 'ground' })));
+  /* where each is, in the register's words */
+  const ZONES = [
+    [/^CH-.*0[1-3]$/, 'Hall 1 west wall', 'الجدار الغربي للقاعة 1'], [/^CH-/, 'Hall 2 east wall', 'الجدار الشرقي للقاعة 2'],
+    [/^FAN-.*-(0\d|10)$/, 'Hall 1 roof', 'سطح القاعة 1'], [/^FAN-/, 'Hall 2 roof', 'سطح القاعة 2'], [/^GEN-/, 'Generator yard', 'ساحة المولدات'],
+    [/^(UPS-1|PDU-H1)/, 'Electrical room (assumed), Data Hall 1', 'غرفة كهرباء (مفترضة)، قاعة البيانات 1'],
+    [/^(UPS-2|PDU-H2)/, 'Electrical room (assumed), Data Hall 2', 'غرفة كهرباء (مفترضة)، قاعة البيانات 2'],
+    [/^(ATS|UTIL)/, 'Main switch room (not in the model)', 'غرفة المفاتيح الرئيسية (ليست في النموذج)'],
+    [/^CHW-/, 'Chilled water loop', 'دائرة المياه المبردة'], [/^(ACU|BAR|MST|TL)-/, 'Site entrance', 'مدخل الموقع'] ];
+  const zoneOf = r => { const z = ZONES.find(x => x[0].test(r.asset)), h = halls.find(x => x.id === r.hall); return z ? [z[1], z[2]] : h ? [h.en, h.ar] : ['', '']; };
+
+  /* Maintenance: the open work orders of the CAFM (ago and due in minutes; an alarm's own order keeps the alarm's time), and the
+     last 30 days of planned work, response times and closed orders. A fix checked after its order closed is in verified. */
+  const ORDERS = [
+    { id: 'WO-7310', asset: 'CH-DC-GF-03', type: 'cm', prio: 'P1', state: 'prog', ago: 29, target: 240, en: 'Chiller compressor trip: investigate and reset', ar: 'فصل ضاغط المبرد: التحقيق وإعادة الضبط' },
+    { id: 'WO-7311', asset: 'RK-DC-H2-E16', type: 'cm', prio: 'P2', state: 'asgn', ago: 13, target: DAY, en: 'Row E airflow check after the chiller trip (blanking panels, floor grilles)', ar: 'فحص تدفق الهواء في الصف E بعد فصل المبرد (ألواح التغطية، شبكات الأرضية)' },
+    { id: 'WO-7302', asset: 'FAN-DC-RF-07', type: 'cm', prio: 'P2', state: 'asgn', ago: 84, target: DAY, en: 'Roof fan motor overload: inspect and reset', ar: 'الحمل الزائد لمحرك مروحة السطح: الفحص وإعادة الضبط' },
+    { id: 'WO-7288', asset: 'CH-DC-GF-05', type: 'pm', prio: 'P3', state: 'asgn', ago: 30 * 60, due: 4 * DAY, en: 'Condenser coil clean', ar: 'تنظيف ملف المكثف' },
+    { id: 'PM-7295', asset: 'GEN-DC-GF-04', type: 'pm', prio: 'P2', state: 'asgn', ago: 3 * DAY, due: 6 * 60, en: 'Monthly generator test, 30 minutes at 30 percent load or more', ar: 'اختبار المولد الشهري، 30 دقيقة عند 30 بالمئة من الحمل أو أكثر' },
+    { id: 'WO-7299', asset: 'PDU-H1E-B', type: 'pm', prio: 'P2', state: 'prog', ago: 108, due: 150, en: 'PDU breaker maintenance (maintenance window, B feed)', ar: 'صيانة قواطع وحدة توزيع الطاقة (نافذة صيانة، التغذية B)' },
+    { id: 'WO-7276', asset: 'UPS-2B', type: 'cm', prio: 'P3', state: 'pend', ago: 30.5 * 60, due: 3 * DAY, en: 'UPS battery string 3 isolated after its resistance test: replace the blocks over the limit', ar: 'عُزلت سلسلة بطاريات UPS 3 بعد اختبار المقاومة: استبدال الكتل فوق الحد' } ];
+  const orderAgo = o => { const r = RECORDS.find(x => x.wo && x.wo[0] === o.id); return r && r.woAgo || o.ago; };
+  function upkeep(){
+    const wos = ORDERS.map(o => ({ id: o.id, asset: o.asset, taskEn: o.en, taskAr: o.ar, type: o.type, prio: o.prio, state: o.state,
+      openedH: +(orderAgo(o) / 60).toFixed(1), dueH: +((o.due != null ? o.due : o.target - orderAgo(o)) / 60).toFixed(1), closedH: null }));
+    const pmBySystem = [
+      { sysEn: 'Chillers and roof fans', sysAr: 'المبردات ومراوح السطح', done: 17, due: 17 }, { sysEn: 'Generators', sysAr: 'المولدات', done: 10, due: 10 },
+      { sysEn: 'UPS and distribution', sysAr: 'UPS والتوزيع', done: 9, due: 9 }, { sysEn: 'Racks and white space', sysAr: 'الخزائن ومساحة الخوادم', done: 54, due: 56 } ];
+    const sum = key => pmBySystem.reduce((n, r) => n + r[key], 0);
+    return {
+      maintenance: { demo: true, noteEn: 'demo data: the CAFM backlog, PM compliance and response times', wos, pmBySystem, slaMetPct: 94.1,
+        response: { windowD: 30, byPrio: [
+          { prio: 'critical', n: 4, ackMedMin: 3, ackP90Min: 3, recMedH: 4.5, recP90H: 6.4 }, { prio: 'high', n: 18, ackMedMin: 11, ackP90Min: 29, recMedH: 4.8, recP90H: 9.9 },
+          { prio: 'medium', n: 41, ackMedMin: 33, ackP90Min: 56, recMedH: 13.9, recP90H: 32.5 } ] } },
+      pm: { open: wos.length, overdue: 0, oldestDays: 0, oldestAsset: null, oldestTaskEn: '', oldestTaskAr: '', dueWithin7: ORDERS.filter(o => o.type === 'pm').length, done: sum('done'), due: sum('due') },
+      verified: [ { id: 'VF-DCX1', standIn: true, asset: 'CH-DC-GF-02', alarm: null, wo: 'WO-7241', rec: null, point: 'Chilled water leaving above set point', pointAr: 'المياه المبردة الخارجة فوق نقطة الضبط', unit: '°C',
+        limit: 1.5, band: [0, 1], kwhPerUnitDay: 380, before: [1.32, 1.37, 1.47, 1.5, 1.52, 1.49, 1.33, 1.61, 1.57, 1.69, 1.82, 1.7, 1.78, 1.63], after: [0.29, 0.35, 0.35, 0.34, 0.31, 0.35, 0.32, 0.3, 0.36], cddBefore: 0.3, cddAfter: 0.22, fixedDaysAgo: 9, verifiedH: 15 } ]
+    };
+  }
 
   /* fresh records for one dashboard session: the dashboard changes them (acknowledge, shelve) */
   /* a rack's top inlet over the last hour, one reading a minute, oldest first: steady, up to the limit by the time its
@@ -91,7 +141,7 @@ window.EKO_DC_DEMO = (function(){
       const value = r.limit && inlet[r.asset] ? [0, 1].map(() => inlet[r.asset].inletC.toFixed(1) + ' / ' + r.limit + ' °C') : r.value;
       const who = 'Shift engineer';
       return Object.assign({
-        id: 'dc-' + r.asset, asset: r.asset, sev: r.sev, fam: r.fam, sys: SYS[r.fam], cat: 'sys', kind: r.kind,
+        id: 'dc-' + r.asset, asset: r.asset, sev: r.sev, fam: r.fam, sys: SYS[r.fam], cat: r.cat || 'sys', kind: r.kind,
         plainEn: r.en, plainAr: r.ar, techEn: r.en, techAr: r.ar, locEn: r.asset, locAr: r.asset, shortEn: r.shortEn, shortAr: r.shortAr,
         raisedAt: iso(r.ago), ack: r.ack ? { at: iso(r.ack), who } : null,
         lifecycle: [['Raised', '', true], ['Acknowledged', '', !!r.ack]],
@@ -109,11 +159,13 @@ window.EKO_DC_DEMO = (function(){
       .concat(power.gens.units.map(u => ({ asset: u.id, type: 'gen', level: 'ground', fam: 'power' })));
     const racks = [].concat(...thermal.halls.map(h => [].concat(...h.rows.map(row => row.racks.map(k => ({ asset: k.id, type: 'rack', level: LEVEL_HALL, fam: 'it', hall: h.hall, inletC: k.inletC }))))))
       .filter(k => !listed.has(k.asset));
-    const assets = RECORDS.concat(work, chain, racks).map(r => {
-      const own = alarms.filter(a => a.asset === r.asset);
-      return { id: r.asset, sys: r.fam || 'power', hall: r.hall || null, st: own.some(a => !a.shelved) ? 'alarm' : 'ok',
+    const have = new Set([].concat(RECORDS, work, chain).map(r => r.asset));
+    const assets = RECORDS.concat(work, chain, racks, REGISTER.filter(r => !have.has(r.asset))).map(r => {
+      const own = alarms.filter(a => a.asset === r.asset), orders = ORDERS.filter(o => o.asset === r.asset), zone = zoneOf(r);
+      return { id: r.asset, kind: r.type, sys: r.fam === 'site' ? '' : r.fam || 'power', hall: r.hall || null, st: own.some(a => !a.shelved) ? 'alarm' : 'ok',
         alarms: own.map(a => a.id), typeEn: TYPE[r.type][0], typeAr: TYPE[r.type][1],
-        level: LEVEL[r.level][0], levelAr: LEVEL[r.level][1], zone: '', zoneAr: '', tags: [], activity: [],
+        level: LEVEL[r.level][0], levelAr: LEVEL[r.level][1], floor: r.level === 'roof' ? 'RF' : 'GF', zone: zone[0], zoneAr: zone[1],
+        wos: orders.length, wost: orders.length ? orders[0].state : null, tags: [], activity: [],
         params: inlet[r.asset] ? [['Top inlet', 'DCIM', inlet[r.asset].stale ? 'not reporting' : inlet[r.asset].inletC.toFixed(1) + ' °C']] : [] };
     });
     return { alarms, assets };
@@ -518,10 +570,10 @@ window.EKO_DC_DEMO = (function(){
              { id: 'CDU-AI-01 pump B', cdu: 'CDU-AI-01', run: false, speedPct: 0, kw: 0, hours: 6180, fault: false },
              { id: 'CDU-AI-02 pump A', cdu: 'CDU-AI-02', run: false, speedPct: 0, kw: 0, hours: 410, fault: false },
              { id: 'CDU-AI-02 pump B', cdu: 'CDU-AI-02', run: false, speedPct: 0, kw: 0, hours: 395, fault: false } ],
-    changeover: { everyD: 7, agoH: 122 },
+    changeover: { everyD: 7, agoH: 314 },
     filter: { dpBar: 0.12, cleanBar: 0.05, limitBar: 0.2, cleanedAgoD: 85 },
     tank: { levelPct: 82, lowPct: 40, emptyPct: 10, weekAgoPct: 84.5 },
-    fillsAgoH: [140, 83.3, 51.6],
+    fillsAgoH: [332, 275.3, 243.6],
     leak: { zones: ['LD-AI-Z1', 'LD-AI-Z2', 'LD-AI-Z3'].map(id => ({ id, state: 'OK' })), tray: 'OK' },
     /* the leak scenario of the Walkthroughs menu: a rope zone goes Critical under the row manifold; the lines are the last 15 minutes (assumed) */
     leakDemo: { reader: 'CDU-AI-01', rack: 'RK-AI-05', zone: 'LD-AI-Z2', state: 'Critical', alarmAt: 10,
@@ -545,12 +597,12 @@ window.EKO_DC_DEMO = (function(){
       bands: [ { lo: 50, hi: 60, approachK: 2.4, dtK: 10.0, flowLpm: 734, speedPct: 52, dpBar: 1.2, filterBar: 0.05 },
                { lo: 70, hi: 80, approachK: 2.9, dtK: 10.0, flowLpm: 979, speedPct: 61, dpBar: 1.2, filterBar: 0.05 },
                { lo: 90, hi: 100, approachK: 3.4, dtK: 10.0, flowLpm: 1224, speedPct: 68, dpBar: 1.2, filterBar: 0.05 } ] },
-    log: [ { k: 'topup', agoH: 51.5, by: 'Shift technician', wo: 'WO-AI-0412', l: 4 }, { k: 'topup', agoH: 83.2, by: 'Shift technician', wo: 'WO-AI-0409', l: 3 },
-           { k: 'changeover', agoH: 122, by: 'Shift engineer', wo: 'WO-AI-0405' }, { k: 'topup', agoH: 139.8, by: 'Shift technician', wo: 'WO-AI-0401', l: 3 },
+    log: [ { k: 'topup', agoH: 243.5, by: 'Shift technician', wo: 'WO-AI-0412', l: 4 }, { k: 'topup', agoH: 275.2, by: 'Shift technician', wo: 'WO-AI-0409', l: 3 },
+           { k: 'changeover', agoH: 314, by: 'Shift engineer', wo: 'WO-AI-0405' }, { k: 'topup', agoH: 331.8, by: 'Shift technician', wo: 'WO-AI-0401', l: 3 },
            { k: 'filter', agoH: 85 * 24, by: 'Mechanical contractor', wo: 'WO-AI-0233' } ],
     nextServiceInD: 227,
     /* the modelled loop health trends: the value 30 days ago and a daily swing; the page ends each line on the value now */
-    trends: { approach: { d30: 3.6, swing: 0.15 }, filter: { d30: 0.09, swing: 0.004 }, flowKw: { d30: 1.275, swing: 0.01 }, dew: { d30: 15.2, swing: 1.4 }, fillsPerWeek: [1, 1, 1, 3] },
+    trends: { approach: { d30: 3.6, swing: 0.15 }, filter: { d30: 0.09, swing: 0.004 }, flowKw: { d30: 1.275, swing: 0.01 }, dew: { d30: 15.2, swing: 1.4 }, fillsPerWeek: [1, 1, 3, 0] },
     /* the 26 alarm rules and their site default delays; by: who raises it (cdu: the CDU controller, eko: an EKO rule where the CDU does not); both raising one condition shows one alarm */
     rules: [
       { id: 'A01', k: 'leakCrit', pri: 'critical', by: 'cdu', delayS: 0, src: 'OCP Deschutes; vendor' }, { id: 'A02', k: 'leakWarn', pri: 'high', by: 'cdu', delayS: 0, src: 'vendor' },
@@ -653,6 +705,7 @@ window.EKO_DC_DEMO = (function(){
         { en: 'Electrical room, Data Hall 2', ar: 'غرفة كهرباء، قاعة البيانات 2', halls: ['H2W', 'H2E'] } ],
       header: 'CHW-HDR',
       supply: { H1W: 'SA-H1W', H1E: 'SA-H1E', H2W: 'SA-H2W', H2E: 'SA-H2E' },
+      chw: { supplyC: 7, returnC: 9.6, limitC: 21 },
       fans: { total: 20, prefix: 'FAN-DC-RF-', en: 'duty assumed: hall ventilation', ar: 'المهمة مفترضة: تهوية القاعات' },
       chillers: { 'CH-DC-GF-01': { loadPct: 48, leavingC: 6.9 }, 'CH-DC-GF-02': { loadPct: 0, leavingC: 7.1, approachK: 9.2 },
         'CH-DC-GF-03': { loadPct: 0, noFlowEn: 'No flow (isolation valve closed, assumed)', noFlowAr: 'لا تدفق (صمام العزل مغلق، مفترض)' },
@@ -716,5 +769,5 @@ window.EKO_DC_DEMO = (function(){
     }
   };
 
-  return { families, site, records };
+  return { families, site, records, upkeep };
 })();

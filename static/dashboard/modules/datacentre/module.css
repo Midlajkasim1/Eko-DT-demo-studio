@@ -2060,3 +2060,17 @@
 .dashboard-native-container .dcRc .dcH .ipop{ margin-inline-start:0 }
 .dashboard-native-container .dcPtFrom{ margin:8px 2px 0 }
 .dashboard-native-container .dcRc{ --dcRcSrv:color-mix(in srgb, var(--t3) 14%, var(--s2)); --dcRcBlank:color-mix(in srgb, var(--t3) 4%, var(--s2)) }
+
+/* Systems and Security on this site (pages.js): a block of rows, a dot, a name and a value */
+.dashboard-native-container .dcSy{ display:flex; flex-direction:column; margin-block-end:12px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px }
+.dashboard-native-container .dcSyH{ display:flex; align-items:center; gap:6px; padding-block-end:4px; font-size:13px; font-weight:600; color:var(--t2) }
+.dashboard-native-container .dcSyR{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:6px 0; font-size:12px }
+.dashboard-native-container .dcSyR .dcDot{ flex:none }
+.dashboard-native-container .dcSyL{ flex:1 1 auto }
+.dashboard-native-container .dcSyR b{ font-weight:600; color:var(--t1); text-align:end; margin-inline-start:auto }
+.dashboard-native-container .dcSyT{ all:unset; cursor:pointer; color:var(--dcBlue) }
+.dashboard-native-container .dcSyT:hover{ text-decoration:underline }
+.dashboard-native-container .dcSyT:focus-visible{ outline:2px solid var(--dcBlue); outline-offset:2px; border-radius:3px }
+.dashboard-native-container #ovp:has(.dcSy) .scval{ white-space:nowrap; font-size:22px }
+.dashboard-native-container #ovp .dcSy{ background:var(--s2) }
+.dashboard-native-container .secpage[data-pg="sec-evac"] .opshl[data-tone="nc"] .opshld{ background:var(--t3) }

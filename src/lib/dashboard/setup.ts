@@ -60,7 +60,8 @@ function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
     if (module.tier === 'core') return true
     if (isDashboardPageLocked(setup, module.id)) return false
     if (typeof override === 'boolean') return override
-    if (pluginModule(setup.template)) return (module.id as string) === setup.template
+    const plugin = pluginModule(setup.template)
+    if (plugin) return (module.id as string) === plugin.id || plugin.pages?.on.includes(module.id) === true
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
@@ -189,11 +190,16 @@ function availableSubpages(settings: ProjectApiSettings, modules: DashboardModul
       .map(page => `${module.id}.${page.id}`))
 }
 
+/** A subpage is on unless it is switched off, or its plug-in template leaves it off until it is ticked. */
+function subpageOn(setup: DashboardSetup, id: string): boolean {
+  return setup.subpages?.[id] ?? !pluginModule(setup.template)?.pages?.off.includes(id)
+}
+
 /** The Custom editor can select pages for presets even when the active project cannot open them. */
 export function dashboardPageChoices(settings: ProjectApiSettings, setup: DashboardSetup, includeUnavailable = false) {
   const modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
   const allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
-  const subpages = allowedSubpages.filter(id => setup.subpages?.[id] !== false && !isDashboardPageLocked(setup, id))
+  const subpages = allowedSubpages.filter(id => subpageOn(setup, id) && !isDashboardPageLocked(setup, id))
   const lockedPages = [
     ...DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
       (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id),

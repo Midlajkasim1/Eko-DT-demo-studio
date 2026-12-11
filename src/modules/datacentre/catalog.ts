@@ -25,7 +25,8 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/replay.js',
     '/static/dashboard/modules/datacentre/recorder.js',
     '/static/dashboard/modules/datacentre/cfd.js',
-    '/static/dashboard/modules/datacentre/rack-open.js'],
+    '/static/dashboard/modules/datacentre/rack-open.js',
+    '/static/dashboard/modules/datacentre/pages.js'],
   demoData: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
@@ -45,4 +46,10 @@ export const datacentreModule = {
     { id: 'rc', label: 'Rack changes (DCIM)' },
     { id: 'health', label: 'Data health' },
   ],
+  // As in the reference: these four pages, with the subpages a data centre has. HVAC and the rest can be ticked.
+  pages: {
+    on: ['systems', 'assets', 'maintenance', 'security'],
+    off: ['systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
+      'security.intr', 'security.fire', 'security.power', 'security.nurse', 'security.health'],
+  },
 } as const satisfies PluginModule
