@@ -1714,7 +1714,8 @@
 .dashboard-native-container .dcCduFl[data-bad="1"] input{ border-color:#ef4444 }
 .dashboard-native-container .dcCduBad{ margin:6px 0 0; color:#ef4444; font-size:12px }
 .dashboard-native-container .dcCduRt th:first-child{ inline-size:auto }
-.dashboard-native-container .dcCduOv .alcardt, .dashboard-native-container .dcCduD .alcardt{ white-space:normal; min-inline-size:0 }
+.dashboard-native-container .dcCduSide{ min-inline-size:0 }
+.dashboard-native-container .dcCduSide .dcH .alcardt.alcardt{ flex:0 1 auto; white-space:normal; overflow-wrap:anywhere; min-inline-size:0 }
 .dashboard-native-container .dcCduRulesB{ flex:none; white-space:nowrap }
 .dashboard-native-container .dcCduD .dcH .ipop{ margin-inline-start:0 }
 .dashboard-native-container .dcCduD .dcCduRulesB{ margin-inline-start:auto }

@@ -111,7 +111,8 @@ window.EKO_DC_DEMO = (function(){
       maintenance: { demo: true, noteEn: 'demo data: the CAFM backlog, PM compliance and response times', wos, pmBySystem, slaMetPct: 94.1,
         response: { windowD: 30, byPrio: [
           { prio: 'critical', n: 4, ackMedMin: 3, ackP90Min: 3, recMedH: 4.5, recP90H: 6.4 }, { prio: 'high', n: 18, ackMedMin: 11, ackP90Min: 29, recMedH: 4.8, recP90H: 9.9 },
-          { prio: 'medium', n: 41, ackMedMin: 33, ackP90Min: 56, recMedH: 13.9, recP90H: 32.5 } ] } },
+          { prio: 'medium', n: 41, ackMedMin: 33, ackP90Min: 56, recMedH: 13.9, recP90H: 32.5 } ] },
+        health: { weights: [['alarms', 0.35], ['wos', 0.25], ['pm', 0.2], ['age', 0.2]], basisEn: 'Estimate: weighted contributors, each scored 0 to 100 from the last 90 days. Not a remaining life figure.', basisAr: 'تقدير: عوامل مرجحة، كل منها من 0 إلى 100 من آخر 90 يومًا. ليس رقمًا للعمر المتبقي.' } },
       pm: { open: wos.length, overdue: 0, oldestDays: 0, oldestAsset: null, oldestTaskEn: '', oldestTaskAr: '', dueWithin7: ORDERS.filter(o => o.type === 'pm').length, done: sum('done'), due: sum('due') },
       verified: [ { id: 'VF-DCX1', standIn: true, asset: 'CH-DC-GF-02', alarm: null, wo: 'WO-7241', rec: null, point: 'Chilled water leaving above set point', pointAr: 'المياه المبردة الخارجة فوق نقطة الضبط', unit: '°C',
         limit: 1.5, band: [0, 1], kwhPerUnitDay: 380, before: [1.32, 1.37, 1.47, 1.5, 1.52, 1.49, 1.33, 1.61, 1.57, 1.69, 1.82, 1.7, 1.78, 1.63], after: [0.29, 0.35, 0.35, 0.34, 0.31, 0.35, 0.32, 0.3, 0.36], cddBefore: 0.3, cddAfter: 0.22, fixedDaysAgo: 9, verifiedH: 15 } ]

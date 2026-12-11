@@ -3347,6 +3347,12 @@ test('Demo: Assets and Maintenance carry this site\'s register and work orders; 
   const wo = data.assets.find(a => a.id === 'CH-DC-GF-03'); assert.deepEqual([wo.wos, wo.wost, wo.zone], [1, 'prog', 'Hall 1 west wall'])
   for (const o of data.maintenance.wos) assert.ok(data.assets.some(a => a.id === o.asset) && o.dueH > 0 && o.taskAr, o.id)
   assert.deepEqual([data.pm.done, data.pm.due], [90, 92])
+  // Maintenance > KPIs: the asset health table's lowest eight, as the shared page scores them
+  assert.equal(JSON.stringify(data.maintenance.health.weights), JSON.stringify([['alarms', 0.35], ['wos', 0.25], ['pm', 0.2], ['age', 0.2]]))
+  let low, sec = window.EKO_MNT
+  window.EKO_MNT = { page: own => { low = own.data.assets.filter(a => (a.alarms || []).length).map(a => [a.id, 40 * a.alarms.length * 0.35 + 30 * (a.wos || 0) * 0.25]).sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]); return '' } }
+  window.EKO_P.WIDGETS.dcMnt(E); window.EKO_MNT = sec
+  assert.equal(low.join(), ['CH-DC-GF-03', 'CH-DC-GF-05', 'FAN-DC-RF-07', 'RK-DC-H2-E16', 'UPS-2B', 'ACU-DC-GF-01', 'RK-DC-H1-B10', 'RK-DC-H2-B12'].join())
   assert.match(text(window.EKO_P.WIDGETS.dcSecSummary(E)), /Cameras Not in this model .*Evacuation routes Not drawn/)
   assert.match(text(window.EKO_P.WIDGETS.dcEvac(E)), /Needs the architecture model/)
   assert.equal(window.EKO_LAYOUTS['sys-data'].widgets[0].type, window.EKO_LAYOUTS['dc-health'].widgets[0].type)

@@ -250,6 +250,8 @@
      caption, ages to the minute, and the work order system by the name this site gives it */
   P.WIDGETS.dcMnt = E => {
     const kit = C(), fmt = kit.fmt, own = Object.create(E);
+    /* equal health scores list in the order of their tags, as in the reference */
+    Object.defineProperty(own, 'data', { value: Object.assign({}, E.data, { assets: E.data.assets.slice().sort((x, y) => x.id < y.id ? -1 : 1) }) });
     own.fmtAge = h => { const s = h < 48 ? forHow(E, Math.round(h * 60)) : E.fmtAge(h); return E.lang === 'ar' ? '\u2067' + s + '\u2069' : s; };   /* the table's left-to-right cells would turn an Arabic duration round */
     let html;
     kit.fmt = (v, d) => v == null || v === '' || !isFinite(v) ? fmt(v, d) : num(v, d);
