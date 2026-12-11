@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
-import type { DashboardPreset } from '@/lib/dashboard/presets'
+import type { DashboardPreset, DashboardPresetProject } from '@/lib/dashboard/presets'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
   dashboardPageChoices, defaultDashboardSetup, disabledDashboardItemParent,
@@ -59,7 +59,8 @@ function LockButton({ name, locked, disabled, onClick }: {
   )
 }
 
-export function DashboardSetupPane({ settings, savingSettings, onChange, onApplyPreset, onMapKpi }: DashboardSetupPaneProps & {
+export function DashboardSetupPane({ settings, presetProject, savingSettings, onChange, onApplyPreset, onMapKpi }: DashboardSetupPaneProps & {
+  presetProject?: DashboardPresetProject
   savingSettings: boolean
   onApplyPreset: (preset: DashboardPreset) => Promise<void>
   onMapKpi: (opener: HTMLButtonElement, name: string, source: KpiDataSource, availability?: string) => void
@@ -259,7 +260,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
         </>}
       </div>
 
-      <DashboardPresetLibrary settings={settings} canSave={!!current} savingSettings={savingSettings} onApply={async preset => {
+      <DashboardPresetLibrary settings={settings} project={presetProject} canSave={!!current} savingSettings={savingSettings} onApply={async preset => {
         await onApplyPreset(preset)
         setEditing(null)
         setQuery('')

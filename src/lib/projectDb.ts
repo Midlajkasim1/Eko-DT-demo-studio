@@ -4,7 +4,7 @@ import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from 
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
-import { exportedSiteConfig, finExportMappings, toBackendSettings } from '@/lib/finSettings'
+import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
@@ -579,7 +579,7 @@ const shipsAsset = (meta: ProjectMeta, path: string) =>
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withDashboardLayouts(handle, meta)
+  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()
@@ -653,7 +653,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 /** Export FIN Project as a lightweight static viewer ZIP */
 export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withDashboardLayouts(handle, meta)
+  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()

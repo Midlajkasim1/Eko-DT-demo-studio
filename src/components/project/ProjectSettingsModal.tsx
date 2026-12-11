@@ -727,6 +727,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             <DashboardSetupPane
               key={currentProject.projectId}
               settings={mappingSettings}
+              presetProject={folderHandle ? { id: currentProject.projectId, folder: folderHandle } : undefined}
               savingSettings={saving}
               onChange={setup => update('dashboard', setup)}
               onApplyPreset={handleApplyPreset}
