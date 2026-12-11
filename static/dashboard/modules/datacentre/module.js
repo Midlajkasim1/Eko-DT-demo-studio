@@ -7,6 +7,12 @@
   const I = window.EKO_I18N, L = window.EKO_LAYOUTS, P = window.EKO_P;
   if(!I || !I.en || !I.ar || !L || !L.nav || !P) return;
 
+  /* The dashboard's scripts run again each time it is rebuilt (closed and reopened, a mode or template change, an applied
+     preset), and each run starts from new words (en.js, ar.js), new pages (archetypes.js) and no plug-in actions. A file
+     of this module that finds its own mark from the earlier run would skip itself, so the Thermal rack words, the rack
+     press and the hall cards' lines were gone after the first rebuild. Module.js loads first: it clears the marks. */
+  ['EKO_DC_AH', 'EKO_DC_TH', 'EKO_DC_CFD', 'EKO_DC_RO', 'EKO_DC_SER', 'EKO_DC_RP', 'EKO_DC_WI'].forEach(k => { delete window[k]; });
+
   Object.assign(I.en, {
     'dc.mod': 'Data Centre',
     'dc.nav.power': 'Power chain',
