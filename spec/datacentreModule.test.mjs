@@ -3286,13 +3286,13 @@ test('the Data Centre template ticks only the data centre subpages of Systems, A
 })
 
 // Systems and Security, rendered with the shared parts stubbed
-function sysAt(sub, lang = 'en') {
+function sysAt(sub, lang = 'en', state = {}) {
   const o = overview('demo', lang), { window } = o
   Object.assign(window.EKO_C, { kpiAttrs: id => ` data-k="${id}"`, icon: () => '' })
   const esc = v => String(v)
   window.EKO_A = { systemsSummary: E => '<div class="sysgroups">' + E.data.systems.groups.map(g => esc(g.labelEn) + ' ' + E.data.alarms.filter(a => g.sysKey.includes(a.sys)).length + ' ' +
     g.cards.map(c => [c.labelEn, c.v || c.val || c.pct, c.u, c.capEn || c.wordEn, c.chipEn].filter(Boolean).join(' ')).join(' | ')).join(' || ') + '</div>' }
-  const E = { ...o.E, state: { sub }, navName: (m, s) => s, alarmInGroup: (a, g) => g.sysKey.includes(a.sys) }
+  const E = { ...o.E, state: { sub, ...state }, navName: (m, s) => s, alarmInGroup: (a, g) => g.sysKey.includes(a.sys) }
   const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   return { ...o, sum: text(window.EKO_P.WIDGETS.dcSysSummary(E)), panel: window.EKO_P.WIDGETS.dcSysPanel(E), E, text }
 }
@@ -3303,18 +3303,41 @@ test('Demo: Systems shows the data halls and this site\'s cooling and electrical
   assert.match(sum, /Data Hall 1 East inlet 22\.8 °C · A only/)
   assert.match(sum, /Cooling 4 OVERALL HEALTH 87\.1 % 4 of 31 assets with an alarm \| CHILLERS 5 \/ 6 N\+1 available · 4 running 1 tripped \| ROOF FANS 19 \/ 20 1 stopped \| CHILLED WATER SUPPLY 7 /)
   assert.match(sum, /Electrical 1 OVERALL HEALTH 96\.3 % 1 of 27 assets with an alarm \| GENERATORS 12 \/ 12 /)
-  assert.equal((panel.match(/class="dcTgRow/g) || []).length, 22)
+  assert.equal((panel.match(/class="dcSyA"/g) || []).length, 22)
   assert.doesNotMatch(panel, /ACU-DC-GF-01/)
 })
 
 test('Demo: the HVAC and Electrical subpages list their own equipment and alarms', () => {
-  const cool = sysAt('hvac'), power = sysAt('electrical')
+  const open = { dcSyOpen: { ch: true, plant: true, sa: true, inc: true, ups: true, pdu: true, feeds: true } }
+  const cool = sysAt('hvac', 'en', open), power = sysAt('electrical', 'en', open)
   assert.match(cool.sum, /Chillers 5 of 6 available .*CH-DC-GF-03 Tripped .*Supply header 7\.0 °C .*Data Hall 2 East 21\.8 °C · limit 21 °C/)
-  assert.equal((cool.panel.match(/class="dcTgRow/g) || []).length, 4)
-  assert.match(power.sum, /UTIL-01 3,454 of 6,500 kW .*UPS-2B 672 kW · 31 % · battery 25 min .*PDU-H1E-B Feed B in a maintenance window .*Data Hall 1 East A only/)
-  assert.equal((power.panel.match(/class="dcTgRow/g) || []).length, 1)
+  assert.equal((cool.panel.match(/class="dcSyA"/g) || []).length, 4)
+  assert.match(power.sum, /UTIL-01 3,454 of 6,500 kW .*UPS-2B 672 kW · 31% · battery 25 min .*PDU-H1E-B .*in its window · feed B .*Data Hall 1 East .*Feed A only/)
+  assert.equal((power.panel.match(/class="dcSyA"/g) || []).length, 1)
   assert.match(sysAt('hvac', 'ar').sum, /المبردات 5 من 6 متاحة/)
   assert.match(sysAt('life').sum, /Nothing for this page in the Data Centre demo/)
+})
+
+test('Demo: Systems groups fold; one with an alarm starts open, the others keep their summary line', () => {
+  const power = sysAt('electrical')
+  assert.match(power.sum, /Incomer and transfer switches.*UTIL-01 3,454 of 6,500 kW/)
+  assert.doesNotMatch(power.sum, /ATS-A/)
+  assert.match(power.sum, /UPS systems Medium .*UPS-1A/)
+  assert.match(power.sum, /PDUs Planned .*PDU-H1E-B WO-7299/)
+  assert.doesNotMatch(sysAt('electrical', 'en', { dcSyOpen: { ups: false } }).sum, /UPS-1A/)
+  for (const act of ['dcSyFold', 'dcSyHall']) assert.equal(typeof power.window.EKO_PLUGIN_ACTS[act], 'function', act)
+})
+
+test('Demo: a Systems alarm says who acknowledged it and when, or that nobody has, with its value and limit', () => {
+  const cool = sysAt('hvac'), power = sysAt('electrical')
+  assert.match(cool.text(cool.panel), /SA-H2E .*Not acknowledged in EKO +21\.8 °C, limit 21 °C/)
+  assert.match(power.text(power.panel), /UPS-2B .*Acknowledged in EKO \d.* by the duty engineer/)
+})
+
+test('Demo: an alarm acknowledged on an earlier day keeps its date once the dashboard has read it', () => {
+  const o = sysAt('electrical'), a = o.data.alarms.find(x => x.asset === 'UPS-2B'), atMs = Date.parse(a.ack.at)
+  a.ack = { who: a.ack.who, atMs, time: 'Thu 10:33' }
+  assert.doesNotMatch(o.text(o.window.EKO_P.WIDGETS.dcSysPanel(o.E)), /Thu 10:33/)
 })
 
 test('Demo: Assets and Maintenance carry this site\'s register and work orders; Security says what the model does not hold', () => {

@@ -3297,7 +3297,7 @@
   const tgTime = (E, ms) => sameDay(ms, E.nowMs()) ? iso(E, hhmm(ms)) : tgDay(E, ms);
   const tgDur = (E, ms) => { const m = Math.max(0, Math.floor((E.nowMs() - ms) / 60000)), h = Math.floor(m / 60);
     return m < 60 ? t(E, 'dc.tg.min', { m }) : h < 24 ? t(E, 'dc.tg.hour', { h, m: m % 60 }) : t(E, 'dc.tg.day', { d: Math.floor(h / 24), h: h % 24 }); };
-  const tgAckAt = (E, ack) => { const ms = Date.parse(ack.at); return Number.isFinite(ms) ? tgTime(E, ms) : iso(E, ack.time || ''); };
+  const tgAckAt = (E, ack) => { const ms = ack.atMs || Date.parse(ack.at); return Number.isFinite(ms) ? tgTime(E, ms) : iso(E, ack.time || ''); };
   const canAck = (E, a) => !a.ack && (E.canAcknowledgeAlarm ? E.canAcknowledgeAlarm(a) : true);
   /* whether the model can show a unit: it is linked in the project */
   const inModel = id => !!(window.EKO_BFOCUS && window.EKO_BFOCUS.locatable(window.EKO, id));
@@ -4888,5 +4888,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace };
+  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace, schemBtn, invTarget, invBtn, inModel, hallOf, PLAN_IC };
 })();

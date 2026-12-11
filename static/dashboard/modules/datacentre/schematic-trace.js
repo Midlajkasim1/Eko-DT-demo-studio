@@ -130,6 +130,6 @@
 
   Object.assign(SC, { trace, inMap, checks, checkList, banner,
     /* whether the drawing holds an item, for the other pages' way in */
-    drawn: (E, id) => { const dc = E.data.dataCentre; return !!(dc && dc.schematic && dc.power && dc.thermal) && inMap(SC.facts(E), id); },
+    drawn: (E, id) => { const dc = E.data.dataCentre; return !!(dc && dc.schematic && dc.power && dc.thermal) && ((F) => inMap(F, id) || id.startsWith(F.sc.fans.prefix))(SC.facts(E)); },
     traceOn: (E, F) => E.state.dcScSel && E.state.dcScTr ? trace(F, E.state.dcScSel, E.state.dcScTr) : null });
 })();

@@ -586,7 +586,7 @@
     const dated = tgDay(E, E.nowMs() - dc.depends.daysOld * DAY_MS);
     const about = dc.schematic.about.map(line0 => word(E, line0).replace('{date}', dated)).concat(w(E, 'drag'));
     const from = E.state.dcScFrom;
-    const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: E.t('dc.nav.' + from.sub) }))}</button>` : '';
+    const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: from.mod === 'datacentre' || !E.navName ? E.t('dc.nav.' + from.sub) : E.navName(from.mod, from.sub) }))}</button>` : '';
     return `<div class="pwarea dcSc" data-pg="dc-schem">
       <div class="dcScHead">${back}<h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}${T ? SC.banner(E, F, T) : `<span class="dcScSub">${esc(w(E, 'sub'))}</span>`}<span class="dcGrow"></span><button type="button" class="btnG btnSm" data-act="dcScRp">${esc(w(E, 'replay'))}</button></div>
       <div class="dcScBody"${T ? ' data-tr="1"' : ''}>${list(E, F)}<div class="dcScMain">${bar0}

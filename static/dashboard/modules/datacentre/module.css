@@ -2064,13 +2064,76 @@
 /* Systems and Security on this site (pages.js): a block of rows, a dot, a name and a value */
 .dashboard-native-container .dcSy{ display:flex; flex-direction:column; margin-block-end:12px; padding:8px 10px; border:1px solid var(--bd1); border-radius:8px }
 .dashboard-native-container .dcSyH{ display:flex; align-items:center; gap:6px; padding-block-end:4px; font-size:13px; font-weight:600; color:var(--t2) }
-.dashboard-native-container .dcSyR{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:6px 0; font-size:12px }
-.dashboard-native-container .dcSyR .dcDot{ flex:none }
-.dashboard-native-container .dcSyL{ flex:1 1 auto }
-.dashboard-native-container .dcSyR b{ font-weight:600; color:var(--t1); text-align:end; margin-inline-start:auto }
+.dashboard-native-container .dcSyR{ position:relative; display:grid; grid-template-columns:auto auto minmax(0, 1fr); align-items:center; column-gap:8px; padding:1px 2px; font-size:12px; line-height:1.45 }
+.dashboard-native-container .dcSyR .dcDot{ inline-size:6px; block-size:6px; margin:0 }
+.dashboard-native-container .dcSyR .dcDot[data-tone="none"]{ background:transparent }
+.dashboard-native-container .dcSyR .dcDot[data-tone="ring"]{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--t3) }
+.dashboard-native-container .dcSyR .dcDot[data-tone="warn"]{ background:var(--warn) }
+.dashboard-native-container .dcSyR .dcDot[data-tone="planned"]{ inline-size:8px; block-size:8px; margin-inline:-1px; box-sizing:border-box; background:transparent; border:1.5px dashed var(--t3) }
+.dashboard-native-container .dcSyL{ display:inline-flex; align-items:center; gap:4px; min-inline-size:0; min-block-size:26px; color:var(--t1) }
+.dashboard-native-container .dcSyL .dcNcTag{ white-space:nowrap; color:var(--t1); font-size:12px }
+.dashboard-native-container .dcSyR > b{ font-weight:600; color:var(--t1); text-align:end; justify-self:end }
+.dashboard-native-container .dcSyB{ grid-column:2 / -1; display:flex; flex-wrap:wrap; gap:0 3px; margin-block:-1px 3px }
+.dashboard-native-container .dcSy:not(.dcSyG):not(.dcSyHalls) .dcSyR{ padding-block:4px }
+.dashboard-native-container .dcSyHalls .dcSyR{ grid-template-columns:auto auto minmax(max-content, 1fr) }
+.dashboard-native-container .dcSyHalls .dcSyH{ font-size:12px; font-weight:400; letter-spacing:.06em; text-transform:uppercase; color:var(--t3) }
 .dashboard-native-container .dcSyT{ all:unset; cursor:pointer; color:var(--dcBlue) }
 .dashboard-native-container .dcSyT:hover{ text-decoration:underline }
 .dashboard-native-container .dcSyT:focus-visible{ outline:2px solid var(--dcBlue); outline-offset:2px; border-radius:3px }
 .dashboard-native-container #ovp:has(.dcSy) .scval{ white-space:nowrap; font-size:22px }
+/* a group of equipment that folds: its name, its worst state and one line on it */
+.dashboard-native-container #ovp .dcSyG{ margin-block-end:4px; padding:2px 8px; border-radius:10px }
+.dashboard-native-container .dcSyGh{ display:flex; align-items:center; gap:6px }
+.dashboard-native-container .dcSyF{ all:unset; box-sizing:border-box; flex:1; min-inline-size:0; display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; padding:3px 4px; border-radius:6px; line-height:1.3; cursor:pointer }
+.dashboard-native-container .dcSyF b{ font-size:14px; font-weight:600; color:var(--t1) }
+.dashboard-native-container .dcSyF:hover b, .dashboard-native-container .dcSyF:hover > .dcSyC{ color:var(--link) }
+.dashboard-native-container .dcSyF:focus-visible{ outline:2px solid var(--link); outline-offset:1px }
+.dashboard-native-container .dcSyC{ flex:none; inline-size:12px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcSyW{ flex:1; min-inline-size:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px }
+.dashboard-native-container .dcSyS{ flex:0 0 100%; box-sizing:border-box; min-inline-size:0; padding-inline-start:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcSyTag{ display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; block-size:24px; padding:0 10px; border:1px solid var(--bd1); border-radius:6px; background:var(--s2); font-size:12.5px; font-weight:500; color:var(--t1); white-space:nowrap }
+.dashboard-native-container .dcSyTag .ekPriIc.ekPriIc{ inline-size:14px; block-size:14px }
+.dashboard-native-container .dcSyTag .ekPriIc.ekPriIc[data-sev]::before{ width:14px; height:14px }
+.dashboard-native-container .dcSyTag[data-plan="1"]{ border:1px dashed var(--t3); background:transparent; color:var(--t2) }
+.dashboard-native-container .dcSyTag svg{ fill:none; stroke:currentColor; stroke-width:1.3 }
+/* an equipment row's menu */
+.dashboard-native-container .dcSyM{ display:inline-block }
+.dashboard-native-container .dcSyPop{ position:absolute; inset-inline-end:0; inset-block-start:30px; z-index:8; display:flex; flex-direction:column; gap:2px; inline-size:212px; padding:6px; border:1px solid var(--bd2); border-radius:8px; background:var(--s2); box-shadow:0 8px 24px rgba(0,0,0,.2) }
+.dashboard-native-container .dcSyPop p{ margin:2px 6px 4px; font-size:12px; color:var(--t2) }
+.dashboard-native-container .dcSyPop button{ display:flex; align-items:center; gap:8px; box-sizing:border-box; inline-size:100%; min-block-size:30px; block-size:auto; padding:4px 8px; border:0; border-radius:6px; background:transparent; color:var(--t1); font-size:13px; justify-content:flex-start; text-align:start; white-space:normal; cursor:pointer }
+.dashboard-native-container .dcSyPop button:hover:not(:disabled), .dashboard-native-container .dcSyPop button:focus-visible{ background:var(--s3) }
+.dashboard-native-container .dcSyPop button:disabled{ color:var(--t3); cursor:default }
+.dashboard-native-container :is(.dcSyPop, .dcSyA) button svg{ flex:none; fill:none; stroke:currentColor; stroke-width:1.4 }
+.dashboard-native-container .dcSyFh .dcSyH{ justify-content:space-between }
+.dashboard-native-container .dcSyFh .dcSyH b{ font-size:14px; color:var(--t1) }
+.dashboard-native-container .dcSyFh p{ margin:0 0 6px; font-size:12px; color:var(--t3) }
+.dashboard-native-container .dcSyFh > .btnG{ align-self:flex-start }
+/* the alarms beside them */
+.dashboard-native-container .dcSyAl{ display:flex; flex-direction:column }
+.dashboard-native-container .dcSyA{ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:4px 8px; padding:8px 0; border-block-start:1px solid var(--bd1); font-size:12px; line-height:1.45 }
+.dashboard-native-container .dcSyA:first-child{ border-block-start:0 }
+.dashboard-native-container .dcSyA .ekPriIc{ inline-size:15px; block-size:16px }
+.dashboard-native-container .dcSyA .ekPriIc[data-sev]::before{ width:14px; height:14px }
+.dashboard-native-container .dcSyA p{ margin:0 0 2px; color:var(--t1) }
+.dashboard-native-container .dcSyA .dcNcTag{ color:var(--t1); font-size:12px }
+.dashboard-native-container .dcSyA .dcSyAs > span[data-un="0"]{ color:var(--t2); font-weight:500 }
+.dashboard-native-container .dcSyA .dcSyAs > span[data-un="1"]{ font-weight:500 }
+.dashboard-native-container .dcSyA .dcSyAs > span + span{ margin-inline-start:6px }
+.dashboard-native-container .dcSyA .dcSyAm{ color:var(--t3) }
+.dashboard-native-container .dcSyA .btnSm{ display:inline-flex; align-items:center; gap:4px; min-block-size:30px }
 .dashboard-native-container #ovp .dcSy{ background:var(--s2) }
+/* Maintenance as in the reference: a pale page, the tiles and cards a step darker, the headline and the table heads white */
+.dashboard-native-container[data-theme="light"] .pwarea.mntpage{ background:#F4F6F9 }
+.dashboard-native-container .pwarea.mntpage{ padding:14px 16px 16px }
+.dashboard-native-container .pwarea.mntpage :is(.pwtile, .pwwidget){ background:var(--s1); border-radius:8px }
+.dashboard-native-container .pwarea.mntpage .opshl{ padding:12px 14px; background:var(--s2); border-color:var(--bd1) }
+.dashboard-native-container .pwarea.mntpage .opshl b{ padding-inline-start:10px; font-size:14.5px; font-weight:500 }
+.dashboard-native-container .pwarea.mntpage .pwtile{ padding:8px 12px }
+.dashboard-native-container .pwarea.mntpage .pwtile .ovklbl{ font-size:14px; letter-spacing:.2px; color:var(--t2) }
+.dashboard-native-container .pwarea.mntpage .pwtile .ovknum{ font-family:var(--fB),sans-serif; font-size:32px; line-height:1.1; font-weight:600 }
+.dashboard-native-container .pwarea.mntpage .pwtile .ovkunit{ font-family:var(--fB),sans-serif; font-size:12px; color:var(--t2) }
+.dashboard-native-container .pwarea.mntpage .pwtile .ovkcap{ white-space:normal; font-size:12px; color:var(--t2) }
+.dashboard-native-container .pwarea.mntpage .pwwidget .alcardt{ font-family:var(--fH),sans-serif; font-size:16px; letter-spacing:.8px }
+.dashboard-native-container .pwarea.mntpage .pftab{ min-block-size:40px; padding:7px 14px; font-size:15px; font-weight:500 }
+.dashboard-native-container .pwarea.mntpage .mntfix{ background:var(--s2) }
 .dashboard-native-container .secpage[data-pg="sec-evac"] .opshl[data-tone="nc"] .opshld{ background:var(--t3) }

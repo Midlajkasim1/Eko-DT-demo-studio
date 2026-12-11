@@ -48,7 +48,7 @@ window.EKO_DC_DEMO = (function(){
     { asset: 'CH-DC-GF-05', type: 'chiller', fam: 'cool', sev: 'medium', kind: 'condition', cat: 'fdd', ago: 11 * DAY + 600, ack: 11 * DAY + 565, level: 'ground', src: 'BMS', p: 3,
       detail: ['limit 15.0 K', 'الحد 15.0 K'], value: ['13.1 / 15 K', '13.1 / 15 K'],
       en: 'Condenser approach rising toward its limit', ar: 'تقارب المكثف يرتفع نحو حده' },
-    { asset: 'UPS-2B', type: 'ups', fam: 'power', sev: 'medium', kind: 'degraded', ago: DAY + 420, ack: DAY + 400, level: 'ground', shortEn: '4 of 5 strings', shortAr: '4 من 5 سلاسل', src: 'EPMS', p: 3, wo: ['WO-7276', 'pend'], woAgo: DAY + 390,
+    { asset: 'UPS-2B', type: 'ups', fam: 'power', sev: 'medium', kind: 'degraded', ago: DAY + 420, ack: DAY + 400, ackBy: 'Duty engineer', level: 'ground', shortEn: '4 of 5 strings', shortAr: '4 من 5 سلاسل', src: 'EPMS', p: 3, wo: ['WO-7276', 'pend'], woAgo: DAY + 390,
       detail: ['String 3 out of service', 'السلسلة 3 خارج الخدمة'], value: ['4 of 5', '4 من 5'],
       en: 'UPS battery string out of service (high internal resistance)', ar: 'سلسلة بطاريات UPS خارج الخدمة (مقاومة داخلية مرتفعة)' },
     ...['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'].map((n, i) => (
@@ -139,7 +139,7 @@ window.EKO_DC_DEMO = (function(){
     const alarms = RECORDS.map(r => {
       /* a rack's value is the inlet reading its Thermal page shows */
       const value = r.limit && inlet[r.asset] ? [0, 1].map(() => inlet[r.asset].inletC.toFixed(1) + ' / ' + r.limit + ' °C') : r.value;
-      const who = 'Shift engineer';
+      const who = r.ackBy || 'Shift engineer';
       return Object.assign({
         id: 'dc-' + r.asset, asset: r.asset, sev: r.sev, fam: r.fam, sys: SYS[r.fam], cat: r.cat || 'sys', kind: r.kind,
         plainEn: r.en, plainAr: r.ar, techEn: r.en, techAr: r.ar, locEn: r.asset, locAr: r.asset, shortEn: r.shortEn, shortAr: r.shortAr,
@@ -705,11 +705,11 @@ window.EKO_DC_DEMO = (function(){
         { en: 'Electrical room, Data Hall 2', ar: 'غرفة كهرباء، قاعة البيانات 2', halls: ['H2W', 'H2E'] } ],
       header: 'CHW-HDR',
       supply: { H1W: 'SA-H1W', H1E: 'SA-H1E', H2W: 'SA-H2W', H2E: 'SA-H2E' },
-      chw: { supplyC: 7, returnC: 9.6, limitC: 21 },
+      chw: { supplyC: 7, returnC: 9.6, limitC: 21, pumpsKw: 46, setC: 19, needs: 4 },
       fans: { total: 20, prefix: 'FAN-DC-RF-', en: 'duty assumed: hall ventilation', ar: 'المهمة مفترضة: تهوية القاعات' },
       chillers: { 'CH-DC-GF-01': { loadPct: 48, leavingC: 6.9 }, 'CH-DC-GF-02': { loadPct: 0, leavingC: 7.1, approachK: 9.2 },
         'CH-DC-GF-03': { loadPct: 0, noFlowEn: 'No flow (isolation valve closed, assumed)', noFlowAr: 'لا تدفق (صمام العزل مغلق، مفترض)' },
-        'CH-DC-GF-04': { loadPct: 48, leavingC: 7.0 }, 'CH-DC-GF-05': { loadPct: 48, approachK: 13.1, limitK: 15 }, 'CH-DC-GF-06': { loadPct: 48, leavingC: 7.1 } },
+        'CH-DC-GF-04': { loadPct: 48, leavingC: 7.0 }, 'CH-DC-GF-05': { loadPct: 48, leavingC: 7.0, approachK: 13.1, limitK: 15 }, 'CH-DC-GF-06': { loadPct: 48, leavingC: 7.1 } },
       /* each UPS: its rating, input now, battery strings, and the minutes it would hold at its design load */
       ups: { mode: { en: 'Double conversion', ar: 'تحويل مزدوج' }, ratedKw: 2200, strings: 5, minMin: 10,
         inputKw: { 'UPS-1A': 845, 'UPS-1B': 287, 'UPS-2A': 708, 'UPS-2B': 708 }, designMin: { 'UPS-2B': 8.4 } },
