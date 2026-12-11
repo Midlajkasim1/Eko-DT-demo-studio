@@ -393,22 +393,37 @@ const SITE_MAPPING_KEYS = Object.values(SITE_MAPPING_FIELDS)
 export async function withVerifiedFinMappings<T extends { projectId: string; apiSettings?: ProjectApiSettings }>(
   meta: T,
 ): Promise<T> {
-  const settings = meta.apiSettings
-  if (!settings?.finProjectName || !settings.finBaseUrl) return meta
+  const settings = meta.apiSettings ?? {}
+  const savedProject = settings.finProjectName?.trim()
+  const savedServer = settings.finBaseUrl?.trim()
   try {
     const response = await fetch('/api/fin/project-settings', { cache: 'no-store', signal: AbortSignal.timeout(3000) })
     if (!response.ok) return meta
     const active = await response.json()
-    const server = (url: string) => new URL(url).href.replace(/\/+$/, '')
     if (active.standard_site !== true || active.project_id !== meta.projectId ||
-      active.project_name !== settings.finProjectName || server(active.server_url) !== server(settings.finBaseUrl) ||
-      !isObject(active.config)) return meta
+      typeof active.project_name !== 'string' || !active.project_name.trim() ||
+      typeof active.server_url !== 'string' || !isObject(active.config)) return meta
+    const activeServer = new URL(active.server_url)
+    if (!['http:', 'https:'].includes(activeServer.protocol) || activeServer.username || activeServer.password ||
+      (savedProject && active.project_name !== savedProject) ||
+      (savedServer && activeServer.href.replace(/\/+$/, '') !== new URL(savedServer).href.replace(/\/+$/, ''))) return meta
     const values: MappingValues = {}
     for (const field of MAPPING_FIELDS) {
       const block = active.config[SITE_MAPPING_FIELDS[field]]
-      if (isObject(block) && !mappingProblem(field, block)) values[field] = block
+      if (!isObject(block) || mappingProblem(field, block)) continue
+      values[field] = field === 'finLivePoints' || field === 'finEndpoints'
+        ? { ...settings[field], ...block }
+        : block
     }
-    return { ...meta, apiSettings: { ...settings, ...values } }
+    return {
+      ...meta,
+      apiSettings: {
+        ...settings,
+        finProjectName: savedProject || active.project_name,
+        finBaseUrl: savedServer || active.server_url,
+        ...values,
+      },
+    }
   } catch {
     // Offline exports can still use the project's saved configuration.
     return meta

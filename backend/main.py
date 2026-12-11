@@ -1499,6 +1499,18 @@ async def _serves_standard_site(c) -> bool:
     return found
 
 
+async def _fill_bundled_fin_mappings(c) -> None:
+    """Fill missing readings from the shipped profile after FIN verifies the bundled project's site."""
+    missing = {}
+    for block in ("live_point_ids", "power_endpoints"):
+        configured = CONFIG.get(block) or {}
+        additions = {key: value for key, value in (BASE_CONFIG.get(block) or {}).items() if key not in configured}
+        if additions:
+            missing[block] = {**configured, **additions}
+    if missing and await _serves_standard_site(c):
+        CONFIG.update(missing)
+
+
 # (project_id, name) typed at sign-in. Kept for that one project only: it is never saved, so a
 # later settings sync of the same project must not drop it, and another project must not get it.
 TYPED_NAME: Optional[tuple] = None
@@ -1639,9 +1651,16 @@ async def _install_login(req, request: Request, response: Response, candidate, m
     global client, FIN_SERVER_URL, PROJECT_NAME, PROJECT_CHECK, TYPED_NAME, STANDARD_VERIFIED, POLL_OWNER, APPLIED_SWITCH
     STANDARD_VERIFIED = None   # a new session proves the standard site again (below), or not at all
     APPLIED_SWITCH = None
+    bundled = False
     if managed:
         # its own mappings until the signed-in session proves it reads config.json's site (below)
         apply_studio_settings(req.settings, req.project_id, standard=False)
+    elif ACTIVE_PROJECT_ID and not ACTIVE_ISOLATED:
+        bundled_settings, bundled_id = _bundled_project()
+        if bundled_settings is not None and bundled_id == ACTIVE_PROJECT_ID:
+            # Re-evaluate any profile fallbacks for the server this sign-in reached.
+            apply_project_settings(bundled_settings, bundled_id)
+            bundled = True
     TYPED_NAME = (req.project_id, typed) if managed and typed else None
     FIN_SERVER_URL = server_url
     PROJECT_NAME = project
@@ -1661,6 +1680,8 @@ async def _install_login(req, request: Request, response: Response, candidate, m
         if managed and await _serves_standard_site(client):
             apply_studio_settings(req.settings, req.project_id, standard=True)
             FIN_SERVER_URL, PROJECT_NAME = server_url, project   # the session's, not config.json's
+        elif bundled and PROJECT_CHECK["validated"] is True:
+            await _fill_bundled_fin_mappings(client)
         if PROJECT_CHECK["validated"] is True:
             _read_after_sign_in()
         else:
@@ -1777,7 +1798,7 @@ async def get_project_settings(request: Request):
     supplies the block, "default" when config.json does (standalone / default site only), and
     "not_configured" when a Studio project has not set it (its config is then empty).
     """
-    _require_user(request)
+    user = _require_user(request)
     blocks = ["live_point_ids", "power_endpoints", "equipment_classes", "meter_profile", "severity_bands"]
     return {
         "project_id": ACTIVE_PROJECT_ID,
@@ -1785,7 +1806,9 @@ async def get_project_settings(request: Request):
         "server_url": FIN_SERVER_URL,
         "standard_site": bool(STANDARD_VERIFIED and client and client.is_authenticated
                               and STANDARD_VERIFIED["project_id"] == ACTIVE_PROJECT_ID
-                              and STANDARD_VERIFIED["project_name"] == PROJECT_NAME),
+                              and STANDARD_VERIFIED["project_name"] == PROJECT_NAME
+                              and user.get("site") == PROJECT_NAME
+                              and user.get("fin_server") == client.base_url),
         "config": {key: CONFIG.get(key) for key in blocks},
         "source": {key: _block_source(key) for key in blocks},
     }
