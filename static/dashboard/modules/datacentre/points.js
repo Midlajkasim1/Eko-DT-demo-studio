@@ -17,6 +17,7 @@
     ['info2', 'A point two use cases need is counted once, in the row nearer the top of the table. Alarm and status records, CAFM records and the DCIM rack register are records, not points.', 'النقطة التي تحتاجها حالتا استخدام تُحسب مرة واحدة، في الصف الأقرب إلى أعلى الجدول. سجلات الإنذار والحالة وسجلات CAFM وسجل الخزائن في DCIM سجلات، وليست نقاطا.'],
     ['info3', 'The counts follow this site\'s equipment: each group\'s points per unit times the units on this site. The point list comes from the Data Centre X traceability matrix (v2).', 'تتبع الأعداد معدات هذا الموقع: عدد نقاط كل مجموعة لكل وحدة مضروبا في وحدات هذا الموقع. قائمة النقاط مأخوذة من مصفوفة التتبع لمركز البيانات X (الإصدار 2).'],
     ['derOff', 'Derived values are not counted (licence decision open).', 'القيم المشتقة لا تُحسب (قرار الترخيص مفتوح).'],
+    ['matrix', 'From the traceability matrix (v2). Counts per unit times this site\'s equipment.', 'من مصفوفة التتبع (الإصدار 2). العدد لكل وحدة مضروبا في معدات هذا الموقع.'],
     ['podL', 'AI pod (illustrative): {n} points, not in the site total', 'وحدة الذكاء الاصطناعي (توضيحية): {n} نقطة، ليست ضمن إجمالي الموقع'],
     ['podHere', 'Not in the site total', 'ليست ضمن إجمالي الموقع'],
     ['tTot', 'Points read by EKO', 'النقاط التي يقرؤها EKO'], ['tTotL', 'Shared points counted once', 'النقاط المشتركة تُحسب مرة واحدة'],
@@ -161,7 +162,7 @@
     if(!dcOf(E) || !dcOf(E).pts) return `<div class="pwarea dcPt" data-pg="dc-points"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const R = count(E), open = CAT.uses.some(u => u.id === E.state.dcPtOpen) ? E.state.dcPtOpen : null;
     return `<div class="pwarea dcPower dcPt" data-pg="dc-points"><div class="dcPtTop"><h2 class="dcPtTtl">${esc(w(E, 'title'))}</h2>${info(E, [w(E, 'info'), w(E, 'info2'), w(E, 'info3')], 'dc-pt-info')}<p class="dcPtNote">${esc(w(E, 'note'))}</p></div>
-      ${tiles(E, R)}<div class="dcPtBody">${table(E, R, open)}<aside class="dcPtSide">${halls(E, R)}</aside></div></div>`;
+      ${tiles(E, R)}<div class="dcPtBody">${table(E, R, open)}<aside class="dcPtSide">${halls(E, R)}<p class="dcMeta dcPtFrom">${esc(w(E, 'matrix'))}</p></aside></div></div>`;
   };
 
   /* Escape closes an open point list and puts the focus back on its row; an open info popover takes the key first */

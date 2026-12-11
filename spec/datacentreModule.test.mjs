@@ -1648,7 +1648,7 @@ test('Demo: KPIs Energy gives the six tiles, the PUE chart and where the power g
   const h1 = textOf(kpiAt({})), h24 = textOf(kpiAt({ dcKpP: '24h' }))
   assert.match(h1, /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD/.source ? /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD All rooms (?:Data Hall \d \w+ )+\d\d:\d\d to \d\d:\d\d Period 1 h 24 h Correlation Energy Thermal Utilisation Energy and water/ : /x/)
   assert.match(h1, /PUE, last 60 min 1\.\d\d category 1, facility over IT at the UPS output CUE \(interim\), last 60 min 0\.\d\d kgCO2e\/kWh grid factor is a stand in Cooling per kW of IT \(UPS output\) 0\.\d\d kW\/kW \d\d% of facility power CO2 as calculated \d\.\d\d t CO2e \d\d:\d\d to \d\d:\d\d location based, one grid factor WUE no source point on this site Mean work order duration \(raised to closed\), last 90 days 65\.3 h 57 corrective orders closed/)
-  assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
+  assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 (?:Meters are read every 60 s; .* )?Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
   assert.match(h24, /PUE, last 24 hours 1\.\d\d .*CUE \(interim\), last 24 hours .*CO2 as calculated \d\d\.\d\d t CO2e \d+ \w+ \d\d:\d\d to \d+ \w+ \d\d:\d\d/)
   assert.match(h24, /PUE and where the power goes, last 24 hours iPUE 1\.0 1\.1 1\.2 1\.3 1\.4 1\.5 PUE 1\.\d\d, \d\d:00 to \d\d:00 (?:(?:\d+ \w+ )?\d\d:00 ){5,8}/)   // the axis names the day only where it turns, so the labels depend on the hour
   assert.match(h24, /^Row E, Data Hall 2 East: \d% of the period/, '24 hours holds the row above the line for a small share')
@@ -1692,7 +1692,7 @@ test('Demo: KPIs Utilisation reuses the Capacity figures for the room and works 
   assert.match(textOf(capAt({})), /Days to 80 percent power 75 days/, 'the same figure as the Capacity page')
   for (const h of ['Data Hall 1 West', 'Data Hall 1 East', 'Data Hall 2 West']) assert.ok(all.includes(h + ' '))
   // a row's share of the hall is its own: the three rows of H2E average to the hall's
-  const html = kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }), cells = [...html.matchAll(/data-lim="(\d)" data-hi="(\d)" style="--dcKpV:([\d.]+)%"><span>(\d+)%/g)]
+  const html = kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }), cells = [...html.matchAll(/data-lim="(\d)" data-hi="(\d)" data-u="(\d)"><span>(\d+)%/g)]
   assert.equal(cells.length, 12, 'four lines of three cells')
   const p = i => +cells[i * 3][4], mean = (p(1) + p(2) + p(3)) / 3
   assert.ok(Math.abs(mean - p(0)) < 1.5, 'rows average to the room: ' + [p(0), p(1), p(2), p(3)])
@@ -3109,6 +3109,7 @@ test('Replay: the Power chain tiles and the ladder rows carry the step, and the 
   assert.equal(E2.state.dcRp, 1)
   let h = html(); assert.match(h, /data-live="0"/); assert.match(h, /data-live="1"/)
   E2.set({ dcPcTab: 'single' }); h = html()
+  assert.doesNotMatch(h, /NaN|undefined/, 'the PDU in its planned work has no load figure: its work order stands there')
   assert.match(h, /class="dcRp"/, 'the bar is on the Single line too'); assert.match(h, /data-live="1"/)
   E2.set({ dcPcTab: 'events' }); h = html()
   assert.ok(/data-rp="cur"/.test(h) && /data-rp="done"/.test(h) && /data-rp="next"/.test(h), 'the ladder shows the step, the done and the next')

@@ -214,7 +214,7 @@
   function chartSvg(E){
     const R = rules(E), d = R[0], now = nowMin(E), pts = [], c = K(E).outdoor;
     for(let k = 143; k >= 0; k--){ const ms = now - k * 10 * MIN, q = d.vals[d.vals.length - 1 - k * 10]; pts.push({ ms, v: q.v, b: q.b, air: outdoor(E, ms) }); }
-    const W = 1000, Hh = 400, x0 = 46, x1 = 950, y0 = 34, y1 = 356, xs = i => x0 + (x1 - x0) * i / (pts.length - 1);
+    const W = 1000, Hh = 470, x0 = 46, x1 = 950, y0 = 34, y1 = 426, xs = i => x0 + (x1 - x0) * i / (pts.length - 1);
     const all = [].concat(...pts.map(q => [q.v, q.b.lo, q.b.hi])), lo = Math.floor(Math.min(...all) * 20) / 20, hi = Math.max(Math.ceil(Math.max(...all) * 20) / 20, lo + 0.1);
     const ys = v => y1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (y1 - y0), ya = v => y1 - (v - c.minC) / (c.maxC - c.minC) * (y1 - y0);
     const ticks = []; for(let v = lo; v <= hi + 1e-9; v += 0.05) ticks.push(+v.toFixed(2));

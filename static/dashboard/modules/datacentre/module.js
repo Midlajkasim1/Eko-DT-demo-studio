@@ -2328,10 +2328,12 @@
     return rows;
   }
 
+  /* the wrench on the planned work chip */
+  const PLAN_IC = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M13.4 4.6a3 3 0 0 1-4.1 3.5l-4.5 4.5a1.3 1.3 0 0 1-1.8-1.8l4.5-4.5a3 3 0 0 1 3.5-4.1L9.2 4l.4 2 2 .4z"/></svg>';
   function notNormal(E){
     const rows = notNormalRows(E);
     const mark = r => r.type === 'alarm' ? priority(r.alarm)
-      : r.type === 'work' ? `<span class="dcPlanned">${esc(E.t('dc.nn.planned'))}</span>` : '<span class="ekPriIc" aria-hidden="true"></span>';
+      : r.type === 'work' ? `<span class="dcPlanned">${PLAN_IC}${esc(E.t('dc.nn.planned'))}</span>` : '<span class="ekPriIc" aria-hidden="true"></span>';
     const body = rows.map(r => `<button type="button" class="ekNNRow" data-row="${r.type}"${r.type === 'shelved' ? ' data-shelved="1"' : ''} ${openAsset(r.asset)}>${mark(r)}
       <span class="ekNNName" dir="ltr">${esc(r.asset)}</span><span class="ekNNWhat"${r.wo ? ` title="${esc(r.wo)}"` : ''}>${esc(r.what)}</span><span class="ekNNTime">${esc(r.time)}</span></button>`).join('');
     return `<section class="ekNN dcNN"${C().kpiAttrs ? C().kpiAttrs('widget.overview.alarmsPanelT') : ''}>
@@ -2418,7 +2420,7 @@
     const groups = new Set([].concat(...dc.redundancy.map(g => g.assets)));
     const alarms = active(E).filter(a => chain.has(a.asset) || (groups.has(a.asset) && (!a.kind || OUT.includes(a.kind)))).sort(worstFirst);
     const items = alarms.map(a => `<button type="button" class="dcBanItem" ${openAsset(a.asset)}>${priority(a)}<span dir="ltr">${esc(a.asset)}</span> <span>${esc((E.lang === 'ar' ? a.shortAr || a.plainAr : a.shortEn || a.plainEn) || '')}</span></button>`)
-      .concat((dc.work || []).map(w => `<button type="button" class="dcBanItem" ${openAsset(w.asset)}><span class="dcPlanned">${esc(E.t('dc.pc.planned'))}</span><span dir="ltr">${esc(w.asset)} ${esc(w.wo)}</span></button>`));
+      .concat((dc.work || []).map(w => `<button type="button" class="dcBanItem" ${openAsset(w.asset)}><span class="dcPlanned">${PLAN_IC}${esc(E.t('dc.pc.planned'))}</span><span dir="ltr">${esc(w.asset)} ${esc(w.wo)}</span></button>`));
     if(!items.length){
       const state = dc.redundancy.map(g => E.t('dc.red.' + g.id) + ' ' + nowText(E, g)).concat(E.t('dc.pc.hallsT') + ' ' + hallFeeds(E)).join('; ');
       return `<div class="dcBanner" data-sev="ok">${esc(t(E, 'dc.pc.normal', { s: state }))}</div>`;
@@ -2783,7 +2785,7 @@
     const upsRow = [].concat(ups[0], board ? [board] : [], ups[1]);
     const pdus = [].concat(...dc.halls.map(h => P0.nodes.filter(n => n.type === 'pdu' && n.hall === h.id).sort((a, b) => a.feed.localeCompare(b.feed))));
     const RPX = window.EKO_DC_RP, RS = RPX && RPX.state(E);   /* the replay: lines carry their flow, no marks, no presses */
-    const work = id => RS ? null : (dc.work || []).find(w => w.asset === id);
+    const planned = id => (dc.work || []).find(w => w.asset === id), work = id => RS ? null : planned(id);
     const alarmOf = id => RS ? null : worst(active(E).filter(a => a.asset === id));
     const T = (x, y, inner, cls, anchor) => `<text x="${x}" y="${y}" class="${cls || 'dcNodeS'}"${anchor ? ` text-anchor="${anchor}"` : ''}>${rtl(E, inner)}</text>`;
     const ass = s => `<tspan class="dcAss">${esc(s)}</tspan> <tspan class="dcA">A</tspan>`;
@@ -2861,9 +2863,9 @@
     });
     /* the PDU breakers (read from the site), the PDUs and the halls */
     pdus.forEach(p => {
-      const x = pduX[p.id], st = state(P0.links.find(l => l[1] === p.id)[0], p.id), w = work(p.id);
+      const x = pduX[p.id], st = state(P0.links.find(l => l[1] === p.id)[0], p.id), w = planned(p.id);
       out.push(sq(x, Y.brk, 'dcBrk' + (st === 'off' ? ' dcBrkOpen' : ''), E.t(st === 'off' ? 'dc.sl.open' : 'dc.sl.closed')), seg(`M${x},${Y.brk + 12} V${Y.pdu}`, st, ''));
-      out.push(box(p, x - pduSlot / 2 + 8, Y.pdu, pduSlot - 16, [esc(p.id), esc(w ? w.wo : t(E, 'dc.sl.pdu', { v: num(p.kw), p: p.pct }))], { dashed: !!w }));
+      out.push(box(p, x - pduSlot / 2 + 8, Y.pdu, pduSlot - 16, [esc(p.id)].concat(w ? esc(w.wo) : p.kw != null ? esc(t(E, 'dc.sl.pdu', { v: num(p.kw), p: p.pct })) : []), { dashed: !!w }));
       out.push(seg(`M${x},${Y.pdu + 40} V${Y.hall}`, state(p.id, 'hall:' + p.hall), p.id + '>hall:' + p.hall));
     });
     dc.halls.forEach(h => {
@@ -3525,7 +3527,7 @@
     const rows = g.units.map(u => `<tr>${gnSet(u.id)}<td>${esc(oneLine(state(u)))}</td>
       ${gnCell(E, parts([iso(E, u.fuelPct + '%'), t(E, 'dc.gen.l', { v: num(u.fuelL) })]))}${gnCell(E, gnH(E, F.hours(u)))}${gnCell(E, gnH(E, u.runH))}
       ${gnCell(E, R ? parts([hhmm(R.at), iso(E, R.pct + '%'), t(E, 'dc.gen.l', { v: R.litres })]) : '·')}
-      ${gnCell(E, parts([tgDay(E, F.testAt(u)), t(E, 'dc.gen.min', { v: u.testMin }), iso(E, u.testPct + '%')]))}${gnCell(E, nb(gnDue(E, F.dueAt(u))))}
+      ${gnCell(E, parts([tgDay(E, F.testAt(u)), t(E, 'dc.gen.min', { v: u.testMin }), iso(E, u.testPct + '%')]))}${gnCell(E, nb(gnDue(E, F.dueAt(u)))).replace('<td', F.dueAt(u) - E.nowMs() < DAY_MS ? '<td data-soon="1"' : '<td')}
       <td title="${esc(tgDay(E, E.nowMs() - u.bankAgoDays * DAY_MS))}">${esc(t(E, 'dc.gen.daysAgo', { n: u.bankAgoDays }))}</td>
       <td>${gnMenu(E, u.id, 'row:' + u.id)}</td></tr>`).join('');
     const cols = ['set', 'state', 'fuel', 'auto', 'runH', 'lastRun', 'lastTest', 'due', 'bank', 'acts'].map(c => E.t('dc.gen.c.' + c));
@@ -3537,9 +3539,9 @@
     const rows = g.units.map(u => `<tr>${gnSet(u.id)}${gnCell(E, String(R.pct))}${gnCell(E, String(m))}${gnCell(E, String(R.litres))}</tr>`).join('');
     const cols = [E.t('dc.gen.c.set'), t(E, 'dc.gen.c.load', { kw: g.ratingKw }), E.t('dc.gen.c.minsRun'), E.t('dc.gen.c.litres')];
     return `<p class="dcGnLead">${esc(lead)}${tip}</p>
-      <div class="dcGnFold"><button type="button" data-act="dcGnSets" aria-expanded="${open}"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="${open ? 'M3 6l5 5 5-5' : E.lang === 'ar' ? 'M10 3L5 8l5 5' : 'M6 3l5 5-5 5'}"/></svg>${esc(t(E, 'dc.gen.showSets', { n: g.units.length }))}</button></div>
+      <div class="dcGnFold"><button type="button" data-act="dcGnSets" aria-expanded="${open}">${esc(t(E, 'dc.gen.showSets', { n: g.units.length }))}</button></div>
       ${open ? gnTable(cols, rows) : ''}
-      ${subOn('power') ? `<p><button type="button" class="btnG btnSm" data-act="dcPqWhat">${esc(t(E, 'dc.gen.openSeq', { t: iso(E, hhmm(R.at)) }))}</button></p>` : ''}`;
+      ${subOn('power') ? `<p><button type="button" class="btnG btnSm dcGnSeq" data-act="dcPqWhat">${esc(t(E, 'dc.gen.openSeq', { t: iso(E, hhmm(R.at)) }))} <span aria-hidden="true">${E.lang === 'ar' ? '←' : '→'}</span></button></p>` : ''}`;
   }
   function gnTests(E, g, F, tip){
     const low = g.lowLoad;
@@ -3547,7 +3549,7 @@
       return `<tr data-ok="${ok ? 1 : 0}">${gnSet(u.id)}${gnCell(E, tgDay(E, F.testAt(u)))}${gnCell(E, String(u.testPct))}${gnCell(E, String(u.testMin))}
         <td class="dcGnRes">${esc(E.t(ok ? 'dc.gen.pass' : 'dc.gen.review'))}</td></tr>`; }).join('');
     const cols = [E.t('dc.gen.c.set'), E.t('dc.gen.c.lastTest'), t(E, 'dc.gen.c.load', { kw: g.ratingKw }), E.t('dc.gen.c.mins'), t(E, 'dc.gen.c.against', { p: g.test.loadPct, m: g.test.minutes })];
-    return `${low ? `<p class="dcGnFind"><i aria-hidden="true"></i><span>${esc(t(E, 'dc.gen.finding', { a: iso(E, low.asset), h: low.hours, p: g.test.loadPct, d: low.days }))}</span>${tip}</p>` : ''}${gnTable(cols, rows)}`;
+    return `${low ? `<p class="dcGnFind"><i aria-hidden="true"></i><span>${esc(t(E, 'dc.gen.finding', { a: iso(E, low.asset), h: low.hours, p: g.test.loadPct, d: low.days }))}</span>${tip}</p>` : ''}<div class="dcGnTests">${gnTable(cols, rows)}</div>`;
   }
 
   P.WIDGETS.dcGens = E => {

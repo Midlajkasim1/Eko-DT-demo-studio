@@ -569,7 +569,7 @@
     const views = ['power', 'cool', 'all'].map(v => `<button type="button" aria-pressed="${v === view}" data-act="dcScView" data-v="${v}">${esc(w(E, v))}</button>`).join('');
     const zoom = (dir, key, d) => `<button type="button" class="btnG btnSm dcScZ" data-act="dcScZoom" data-v="${dir}" aria-label="${esc(w(E, key))}" title="${esc(w(E, key))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="${d}"/></svg></button>`;
     return `<div class="dcScBar0"><div class="dcScViews" role="group" aria-label="${esc(w(E, 'show'))}">${views}</div>
-      <button type="button" class="btnG btnSm" data-act="dcScLeg" aria-expanded="${open}">${esc(w(E, 'legend'))}</button>${open ? legend(E, view) : ''}<span class="dcGrow"></span>
+      <button type="button" class="btnG btnSm" data-act="dcScLeg" aria-expanded="${open}">${esc(w(E, 'legend'))} <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="${open ? 'M3 11l5-6 5 6' : 'M3 5l5 6 5-6'}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>${open ? legend(E, view) : ''}<span class="dcGrow"></span>
       <div class="dcScZoomG"><button type="button" class="btnG btnSm" data-act="dcScReset">${esc(w(E, 'reset'))}</button><button type="button" class="btnG btnSm" data-act="dcScFit">${esc(w(E, 'fit'))}</button>${zoom(1, 'zin', 'M8 3V13M3 8H13')}${zoom(-1, 'zout', 'M3 8H13')}</div></div>`;
   }
   const vp = () => `translate(${S.V.x.toFixed(1)} ${S.V.y.toFixed(1)}) scale(${S.V.k.toFixed(4)})`;
