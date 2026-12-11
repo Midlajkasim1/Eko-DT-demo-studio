@@ -160,17 +160,22 @@ export async function paintStudioModel(
   }
 
   const painted: number[] = []
-  for (const bucket of buckets.values()) {
-    if (cancelled()) break
-    await model.setColor(bucket.ids, new THREE.Color(bucket.color))
-    if (bucket.opacity != null) await model.setOpacity(bucket.ids, bucket.opacity)
-    painted.push(...bucket.ids)
+  let complete = false
+  try {
+    for (const bucket of buckets.values()) {
+      if (cancelled()) return []
+      // A worker call can fail after colouring part of this bucket.
+      for (const id of bucket.ids) painted.push(id)
+      await model.setColor(bucket.ids, new THREE.Color(bucket.color))
+      if (bucket.opacity != null && !cancelled()) await model.setOpacity(bucket.ids, bucket.opacity)
+    }
+    if (cancelled()) return []
+    complete = true
+    return painted
+  } finally {
+    if (!complete && painted.length) {
+      await model.resetColor(painted).catch(() => {})
+      await model.resetOpacity(painted).catch(() => {})
+    }
   }
-
-  if (cancelled() && painted.length) {
-    await model.resetColor(painted).catch(() => {})
-    await model.resetOpacity(painted).catch(() => {})
-    return []
-  }
-  return painted
 }
