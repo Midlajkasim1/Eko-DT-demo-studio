@@ -863,18 +863,19 @@
     var pointMap = Object.assign({}, DEFAULT_METER.point_map, profile.point_map);
     var named = (names || []).map(meterWords);
     var byName = new Map();
-    var powerFactorSources = new Set();
+    var mappedSources = new Set();
     (links || []).forEach(function (link) {
       if (!link || !link.name || !link.equip) return;
       var key = meterWords(link.equip);
       var matches = byName.get(key) || [];
       matches.push(link);
       byName.set(key, matches);
-      var source = safeGet(link.measurements, 'power_factor');
-      if (typeof source === 'string' && /^p:\{project\}:r:[\w.-]+$/.test(source)) powerFactorSources.add(source);
+      [link.point, safeGet(link.measurements, 'power_factor')].forEach(function (source) {
+        if (typeof source === 'string' && /^p:\{project\}:r:[\w.-]+$/.test(source)) mappedSources.add(source);
+      });
     });
     var byEquipment = new Map();
-    var mappedPowerFactor = new Map();
+    var mappedReadings = new Map();
     (pointRows || []).forEach(function (pt) {
       var id = String(safeGet(pt.equipRef, 'val') || '').replace(/^@/, '');
       if (id) {
@@ -882,10 +883,10 @@
         points.push(pt);
         byEquipment.set(id, points);
       }
-      // Explicit PF mappings may point to other equipment in the project.
-      if (powerFactorSources.size && powerFactorSources.has(meterRef(pt))) {
+      // Explicit energy and power-factor points can belong to other equipment.
+      if (mappedSources.size && mappedSources.has(meterRef(pt))) {
         var reading = meterReading(pt);
-        if (reading) mappedPowerFactor.set(reading.ref, [reading]);
+        if (reading) mappedReadings.set(reading.ref, [reading]);
       }
     });
     var meters = new Map();
@@ -917,14 +918,13 @@
           var sharedEquipment = new Set(selected.map(function (link) { return link.name; })).size > 1;
           (selected.length ? selected : [{ name: name }]).forEach(function (link) {
             var metrics = {};
-            var pfReadings = mappedPowerFactor.get(safeGet(link.measurements, 'power_factor')) || readings;
             Object.keys(pointMap).forEach(function (key) {
               if (!Array.isArray(pointMap[key])) return;
               var source = safeGet(link.measurements, key);
-              // Separate meter rows on one FIN equipment need separate energy and power sources.
-              if (sharedEquipment && key === 'total_energy' && !source) source = link.point;
+              if (key === 'total_energy' && !source) source = link.point;
+              var candidates = (key === 'power_factor' || key === 'total_energy') && mappedReadings.get(source);
               var requireSource = sharedEquipment && (key === 'active_power' || key === 'total_energy');
-              metrics[key] = meterMetric(key === 'power_factor' ? pfReadings : readings, key, pointMap[key], source, requireSource);
+              metrics[key] = meterMetric(candidates || readings, key, pointMap[key], source, requireSource);
             });
             meters.set(link.name, metrics);
           });

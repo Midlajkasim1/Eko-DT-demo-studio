@@ -493,15 +493,6 @@
       .forEach(function (k) { pw[k] = []; });
     pw.pmuFlats = {};
   })();
-  (function seedConfiguredMeters() {
-    var meters = configuredMeters();
-    var pw = window.EKO_DATA && window.EKO_DATA.marsa && window.EKO_DATA.marsa.power;
-    if (!meters || !pw) return;
-    pw.pmus = meters.map(function (m) {
-      return { id: m.name, db: m.equip || m.name, kw: null, a: null, hz: null, kwh: null, v: null, pf: null, fin: false, main: m.main, boardMeter: null };
-    });
-    pw.anomIds = meters.map(function (m) { return m.name; });
-  })();
   /* The boards to show: the configured ones; else the built-in ones this project maps (its live
      key is served, or its history endpoint is) */
   function mappedBoards(p) {
@@ -604,15 +595,15 @@
     };
   }
 
-  function showConfiguredMeters() {
+  function showConfiguredMeters(reset) {
     var meters = configuredMeters();
     var pw = window.EKO_DATA && window.EKO_DATA.marsa && window.EKO_DATA.marsa.power;
     if (!meters || !pw) return;
     pw.pmus = meters.map(function (m) {
-      var prev = (pw.pmus || []).find(function (u) { return u && u.id === m.name; });
+      var prev = !reset && (pw.pmus || []).find(function (u) { return u && u.id === m.name; });
       return prev || { id: m.name, db: m.equip || m.name, kw: null, a: null, hz: null, kwh: null, v: null, pf: null, fin: false, main: m.main, boardMeter: null };
     });
-    pw.anomIds = meters.map(function (m) { return m.name; });
+    pw.anomIds = boardAnomalyMeters(pw.pmus, meterBoards());
   }
 
   /* Dashboard Setup "Live + Demo": every FIN update is applied over the demo values, never over the last update.
@@ -2238,6 +2229,7 @@
     { id: "PMU07", db: "ATS" },
     { id: "PMU08", db: "Sump pump" }
   ];
+  showConfiguredMeters(true);
 
   function pmuKey(s) {
     var m = String(s || "").toUpperCase().match(/PMU\d+/);
@@ -2261,9 +2253,8 @@
     meters = liveMeters;
     // FIN reports no meter: demo figures and sample data keep the sample's meters until it does
     if (!Object.keys(meters).length && !configuredMeters() && (!realMode || sampleFill)) return;
-    /* /pmu-live lists the meters the project's own meter profile matched (its prefixes, FIN's meter
-       tags and the meters named in Settings), so every one is shown. Marsa Al Arab's are keyed by
-       PMU number, which its board names and history follow; another site's meter keeps its own name. */
+    /* /pmu-live lists the meters the project's own meter profile matched. Marsa Al Arab's meters
+       use the PMU number for board and history links. Other sites use the meter name. */
     var byKey = Object.create(null);
     var byName = Object.create(null);
     Object.keys(meters).forEach(function (name) {
@@ -2279,8 +2270,9 @@
       });
     }
     var boards = meterBoards();
-    function rowOf(id, equip, live) {
+    function rowOf(id, equip, live, point) {
       var r = live && live.row;
+      var mappedEnergy = /^p:\{project\}:r:[\w.-]+$/.test(point || '');
       var board = boards.find(function (b) { return sameMeter(id, b.pmu) || (equip && sameMeter(equip, b.pmu)); });
       var link = board ? meterKey(board.pmu) : null;
       var db = board ? board.name : null;
@@ -2291,7 +2283,7 @@
         kw: r ? asNum(r.active_power) : null,
         a: r ? asNum(r.current) : null,
         hz: r ? asNum(r.frequency) : null,
-        kwh: link && liveBoardKwh[link] != null ? liveBoardKwh[link] : (r ? asNum(r.total_energy) : null),
+        kwh: !mappedEnergy && link && liveBoardKwh[link] != null ? liveBoardKwh[link] : (r ? asNum(r.total_energy) : null),
         v: r ? asNum(r.voltage) : null,
         pf: r ? asNum(r.power_factor) : null,
         fin: !!live,
@@ -2307,14 +2299,14 @@
     var chosen = configuredMeters();
     if (chosen) {
       site.power.pmus = chosen.map(function (m) {
-        var row = rowOf(m.name, m.equip, byName[m.name.toUpperCase()] || byName[m.equip.toUpperCase()] || byKey[meterKey(m.equip)]);
+        var row = rowOf(m.name, m.equip, byName[m.name.toUpperCase()] || byName[m.equip.toUpperCase()] || byKey[meterKey(m.equip)], m.point);
         row.main = m.main;
         return row;
       });
     } else {
       site.power.pmus = ids.map(function (id) { return rowOf(id, null, byKey[id]); });
     }
-    site.power.anomIds = featuredMeters(site.power.pmus, boards);
+    site.power.anomIds = boardAnomalyMeters(site.power.pmus, boards);
     paint();
   }
 
@@ -2331,15 +2323,15 @@
     return a === b || (a.indexOf(b) === 0 && /[^A-Z0-9]/.test(a.charAt(b.length)));
   }
 
-  /* The meters Anomalies leads with: every one for PMU measurement; else the main ones (ticked Main, then those boards name); else all */
-  function featuredMeters(pmus, boards) {
-    var all = pmus.map(function (u) { return u.id; });
-    if (injected && injected.anomalyAllMeters === true) return all;
-    var main = pmus.filter(function (u) { return u.main; }).map(function (u) { return u.id; });
+  /* Board-linked defaults are used when the project has no explicitly selected main meters. */
+  function boardAnomalyMeters(pmus, boards) {
+    var ids = new Set();
     boards.forEach(function (b) {
-      pmus.forEach(function (u) { if (u.boardMeter === meterKey(b.pmu) && main.indexOf(u.id) < 0) main.push(u.id); });
+      pmus.forEach(function (u) {
+        if (u.boardMeter === meterKey(b.pmu) || sameMeter(u.id, b.pmu) || sameMeter(u.db, b.pmu)) ids.add(u.id);
+      });
     });
-    return main.length ? main : all;
+    return Array.from(ids);
   }
 
   /* A running total becomes the energy used each hour; an hourly reading is returned as is */

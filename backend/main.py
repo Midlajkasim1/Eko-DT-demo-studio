@@ -833,25 +833,25 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
     prefixes = tuple(filter(None, map(_meter_words, _meter_prefixes(profile or {"prefix": "PMU"}))))
     point_map = {**_PMU_ALIASES, **(profile.get("point_map") or {})}
     by_name: dict = {}
-    power_factor_sources = set()
+    mapped_sources = set()
     for link in links:
         if isinstance(link, dict) and all(isinstance(link.get(key), str) and link[key].strip() for key in ("name", "equip")):
             by_name.setdefault(_meter_words(link["equip"]), []).append(link)
-            source = safe_get(link.get("measurements"), "power_factor")
-            if isinstance(source, str) and _BOARD_POINT.fullmatch(source):
-                power_factor_sources.add(source)
+            for source in (link.get("point"), safe_get(link.get("measurements"), "power_factor")):
+                if isinstance(source, str) and _BOARD_POINT.fullmatch(source):
+                    mapped_sources.add(source)
 
     by_equipment: dict = {}
-    mapped_power_factor: dict = {}
+    mapped_readings: dict = {}
     for pt in point_rows or []:
         equip_id = str(safe_get(pt.get("equipRef"), "val") or "").lstrip("@")
         if equip_id:
             by_equipment.setdefault(equip_id, []).append(pt)
-        # Explicit PF mappings may point to other equipment in the project.
-        if power_factor_sources and _meter_ref(pt) in power_factor_sources:
+        # Explicit energy and power-factor points can belong to other equipment.
+        if mapped_sources and _meter_ref(pt) in mapped_sources:
             reading = _meter_reading(pt)
             if reading is not None:
-                mapped_power_factor[reading[1]] = [reading]
+                mapped_readings[reading[1]] = [reading]
 
     meters: dict = {}
     for floor_data in realtime.values():
@@ -879,18 +879,18 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
                 shared_equipment = len({link["name"] for link in selected}) > 1
                 for link in selected or [{"name": name}]:
                     sources = link.get("measurements")
-                    pf_source = safe_get(sources, "power_factor")
-                    pf_readings = mapped_power_factor.get(pf_source, readings) if isinstance(pf_source, str) else readings
                     metrics = {}
                     for key, aliases in point_map.items():
                         if not isinstance(aliases, list):
                             continue
                         source = safe_get(sources, key)
-                        # Separate meter rows on one FIN equipment need separate energy and power sources.
-                        if shared_equipment and key == "total_energy" and not source:
+                        if key == "total_energy" and not source:
                             source = link.get("point")
+                        candidates = readings
+                        if key in ("power_factor", "total_energy") and isinstance(source, str):
+                            candidates = mapped_readings.get(source, readings)
                         metrics[key] = _meter_metric(
-                            pf_readings if key == "power_factor" else readings, key, aliases, source,
+                            candidates, key, aliases, source,
                             require_source=shared_equipment and key in ("active_power", "total_energy"),
                         )
                     meters[link["name"]] = metrics

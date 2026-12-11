@@ -341,9 +341,9 @@ window.EKO_CANVAS = (function(){
   const hiddenBySetup = d => !!d?.setupId && !!setup()?.hiddenKpis?.includes(d.setupId);
   const enabledBySetup = d => !!d.setupId && !!setup()?.enabledKpis?.includes(d.setupId);
   const setupName = d => setup()?.kpiNames?.[d.setupId];
-  const setupKey = cfg => JSON.stringify(cfg.widgets.map(d => [
+  const setupKey = (E, cfg) => JSON.stringify([cfg.availabilityKey?.(E), cfg.widgets.map(d => [
     hiddenBySetup(d), enabledBySetup(d), setupName(d), setup()?.kpiOrder?.indexOf(d.setupId),
-  ]));
+  ])]);
   /* the widgets this user may have on this page of this site (the library lists exactly these). A widget marked money is for the
      roles that may see AED (CLAUDE.md, Money) whatever its roles list says */
   function defsFor(E, cfg){
@@ -524,7 +524,7 @@ window.EKO_CANVAS = (function(){
     const L = loadViews(E, cfg, allDefs, builtIn.cols['12']);
     const key = keyOf(E, cfg.pageId);
     S = { pageId: cfg.pageId, cfg, host, defs, key, lang: E.lang, dir: rtl(), compact: compactOf(), cols: colsFor(window.innerWidth),
-      allDefs, builtIn, fullDefault, hidden, setupKey: setupKey(cfg), role, studio, saving: false,
+      allDefs, builtIn, fullDefault, hidden, setupKey: setupKey(E, cfg), role, studio, saving: false,
       store: L.store, notices: L.notices, def, active: null, doc: def, edit: false, draft: null, start: '', drawer: false, menu: false, q: '', cat: 'all', grid: null, before: null, undo: null, lastRm: 0 };
     /* Studio opens the role default. Viewers can open a personal layout by default. */
     if(!studio){
@@ -1166,7 +1166,7 @@ window.EKO_CANVAS = (function(){
     if(S && (!host || !cfg || S.host !== host || !document.body.contains(S.host))) teardown();
     if(!host || !cfg) return;
     if(!S){ mount(E, host, cfg); return; }
-    if(keyOf(E, pg) !== S.key || setupKey(cfg) !== S.setupKey){ const was = S.edit; teardown(); mount(E, host, cfg); if(was){ toast(T('cv.dropped'), 'warn'); setTimeout(redraw, 0); } return; }
+    if(keyOf(E, pg) !== S.key || setupKey(E, cfg) !== S.setupKey){ const was = S.edit; teardown(); mount(E, host, cfg); if(was){ toast(T('cv.dropped'), 'warn'); setTimeout(redraw, 0); } return; }
     if(S.drawer) drawDrawer(); else { const d = document.getElementById('cvdrawer'); if(d && !d.hidden){ d.hidden = true; d.innerHTML = ''; } }
     if(S.menu) drawMenu();
     if(colsNow() !== S.cols || libSix() !== !!S.lib6){

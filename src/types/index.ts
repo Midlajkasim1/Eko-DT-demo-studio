@@ -505,7 +505,7 @@ export interface ProjectApiSettings {
   finPowerBoards?: PowerBoard[]
   /** The meters on Energy › Anomalies. Absent: every meter FIN reports. */
   finMeters?: MeterLink[]
-  /** PMU measurement: Anomalies leads with every meter, not only the main ones */
+  /** Show all available meters in the Anomalies charts, cards, and measurements table. */
   anomalyAllMeters?: boolean
   finBaseUrl?: string
   finProjectName?: string
