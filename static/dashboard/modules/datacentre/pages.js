@@ -8,7 +8,7 @@
   /* the reference's name for the menu entry; a name typed in Dashboard Setup still comes first */
   I.en.modSecurity = 'Security & life safety';
   I.ar.modSecurity = 'الأمن والسلامة';
-  const demo = ((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}).mode === 'demo' ? window.EKO_DC_DEMO : null;
+  const demo = ['demo', 'hybrid'].includes(((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}).mode) ? window.EKO_DC_DEMO : null;
   const site = window.EKO_DATA && window.EKO_DATA.marsa;
   if(!demo || !site || !site.dataCentre) return;
   const { esc, t, num, info, word, active, openAsset, subOn, worst, raisedMs, hhmm, iso, sameDay, tgDay, tgTime, showBtn, schemBtn, invTarget, invBtn, inModel, hallOf, hallName, PLAN_IC } = U;

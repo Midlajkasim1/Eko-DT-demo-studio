@@ -2020,7 +2020,7 @@
   /* this module has its own Alarm Center page: while it is on, the standalone one leaves the menu, so there is one.
      Demo only: in Live the page is not configured yet, so the standalone list stays. */
   const chosen = ((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {});
-  const ownCentre = chosen.mode === 'demo' && (chosen.modules || []).includes('datacentre') && (!chosen.subpages || chosen.subpages.includes('datacentre.triage'));
+  const ownCentre = (chosen.mode === 'demo' || chosen.mode === 'hybrid') && (chosen.modules || []).includes('datacentre') && (!chosen.subpages || chosen.subpages.includes('datacentre.triage'));
   if(ownCentre){ const at = modules.findIndex(m => m.id === 'alarm-center'); if(at >= 0) modules.splice(at, 1); }
 
   /* Thermal sits over the model, as the Overview does: the chooser on the start side, the halls on the end side */
@@ -2197,7 +2197,8 @@
   /* Demo only: the demo records take the place of the other site's sample records, so the alarm counts, the
      Alarm Center and the asset panel agree with the Overview. In Live, app.js clears the sample itself. */
   const setup = (window.INJECTED_PROJECT_CONFIG || {}).dashboard || {};
-  const demo = setup.mode === 'demo' ? window.EKO_DC_DEMO : null;
+  /* Live + Demo starts from the same records; live.js puts FIN's readings over them */
+  const demo = setup.mode === 'demo' || setup.mode === 'hybrid' ? window.EKO_DC_DEMO : null;
   const site = window.EKO_DATA && window.EKO_DATA.marsa;
   if(demo && site){
     const records = demo.records(Math.floor(Date.now() / 60000) * 60000);   /* the dashboard's clock counts whole minutes */
@@ -2338,7 +2339,7 @@
       <span class="ekNNName" dir="ltr">${esc(r.asset)}</span><span class="ekNNWhat"${r.wo ? ` title="${esc(r.wo)}"` : ''}>${esc(r.what)}</span><span class="ekNNTime">${esc(r.time)}</span></button>`).join('');
     return `<section class="ekNN dcNN"${C().kpiAttrs ? C().kpiAttrs('widget.overview.alarmsPanelT') : ''}>
       <h3 class="ovtitle"><span data-dashboard-kpi-label>${esc(E.t('dc.nn.t'))}</span><b class="ekNNCount">${rows.length}</b>${info(E, [E.t('dc.nn.i')], 'dc-nn')}</h3>
-      ${body || `<p class="ekNNNone">${esc(E.t('dc.nn.none'))}</p>`}</section>`;
+      ${body || `<p class="ekNNNone">${esc(E.t(E.data.dataCentre || E.data.alarmFeedAt ? 'dc.nn.none' : 'dc.none'))}</p>`}</section>`;
   }
 
   /* ------------------------------------------------------------- data halls */

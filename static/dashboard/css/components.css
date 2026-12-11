@@ -18423,3 +18423,12 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   padding: 0 5px; border: 1px dashed var(--bd1); border-radius: 4px; background: var(--s2);
   color: var(--t3); font-size: 10px; line-height: 14px; pointer-events: none; z-index: 1;
 }
+
+/* Dashboard Setup > Extra readings */
+.dashboard-native-container .ekExtra{ flex:none; margin-block-start:12px }
+.dashboard-native-container .ekExtra h3{ margin:0 0 8px; color:var(--t1); font-size:14px; font-weight:600 }
+.dashboard-native-container .ekExtraGrid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px }
+.dashboard-native-container .ekExtraCard{ display:flex; flex-direction:column; gap:4px; padding:12px 14px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .ekExtraCard span{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .ekExtraCard b{ color:var(--t1); font-size:20px; font-weight:600 }
+.dashboard-native-container .ekExtraCard small{ color:var(--t3); font-weight:400 }

@@ -5,7 +5,7 @@ import type { DashboardPreset } from '@/lib/dashboard/presets'
 import {
   DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
   dashboardModuleListed, dashboardPageChoices, defaultDashboardSetup, disabledDashboardItemParent,
-  isDashboardPageLocked, orderedItems, resolveDashboardSetup,
+  isDashboardPageLocked, offersHybrid, orderedItems, resolveDashboardSetup, extraReadingKeys, extraReadingLabel,
   type DashboardInputId, type DashboardMode, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
@@ -69,7 +69,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
   const current = resolveDashboardSetup(settings)
   const [moduleId, setModuleId] = useState<DashboardModuleId>('energy')
   const [editing, setEditing] = useState<string | null>(null)
-  const [section, setSection] = useState<'pages' | 'kpis' | 'widgets'>('pages')
+  const [section, setSection] = useState<'pages' | 'kpis' | 'widgets' | 'extras'>('pages')
   const [fullCatalog, setFullCatalog] = useState(false)
   const [query, setQuery] = useState('')
   const [jump, setJump] = useState<DashboardSearchResult | null>(null)
@@ -180,6 +180,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
     setSection('pages')
     const next = defaultDashboardSetup('neutral')
     if (setup?.bindings) next.bindings = setup.bindings
+    if (setup?.extras) next.extras = setup.extras
     change(next)
   }
 
@@ -241,7 +242,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
               change({ ...setup, mode: e.target.value as DashboardMode })}>
               <option value="live">Live</option>
               {!noDemoData && <option value="demo">Demo</option>}
-              {setup.template === 'medical' && <option value="hybrid">Live + Demo</option>}
+              {offersHybrid(setup.template) && <option value="hybrid">Live + Demo</option>}
             </select>
           </div>
           <div className="ds-setup-field">
@@ -341,6 +342,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
               <button type="button" aria-pressed={section === 'pages'} onClick={() => setSection('pages')}>Subpages</button>
               <button type="button" aria-pressed={section === 'kpis'} onClick={() => setSection('kpis')}>KPIs</button>
               <button type="button" aria-pressed={section === 'widgets'} onClick={() => setSection('widgets')}>Widgets</button>
+              <button type="button" aria-pressed={section === 'extras'} onClick={() => setSection('extras')}>Extra readings</button>
             </div>
             {section === 'pages' ? (
               module.subpages.length ? (
@@ -367,6 +369,41 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                   )
                 })
               ) : <p className="ds-setup-note">This page has no subpages.</p>
+            ) : section === 'extras' ? (
+              extraReadingKeys(settings).length ? <>
+                <p className="ds-setup-note">Readings added in Data Mapping. Choose the page or subpage each one shows on.</p>
+                {extraReadingKeys(settings).map(key => {
+                  const extra = setup.extras?.[key]
+                  const label = extraReadingLabel(key)
+                  const save = (next?: { page: string; name?: string }) => {
+                    const extras = { ...setup.extras }
+                    if (next) extras[key] = next
+                    else delete extras[key]
+                    change({ ...setup, extras })
+                  }
+                  return (
+                    <div key={key} className="ds-setup-choice">
+                      {extra ? <input className="ds-setup-name-input" type="text" value={extra.name ?? ''} placeholder={label}
+                        aria-label={`Name for ${label}`} maxLength={DASHBOARD_NAME_LENGTH}
+                        onChange={e => save({ ...extra, name: e.target.value || undefined })} />
+                        : <span>{label}<small>{key}</small></span>}
+                      <select aria-label={`Page for ${label}`} value={extra?.page ?? ''}
+                        onChange={e => save(e.target.value ? { ...extra, page: e.target.value } : undefined)}>
+                        <option value="">Not shown</option>
+                        {extra && ![...current.modules, ...current.subpages].some(id => id === extra.page) && <option value={extra.page}>A page that is off</option>}
+                        {pages.filter(page => !page.tool && current.modules.includes(page.id)).map(page => (
+                          <optgroup key={page.id} label={pageName(page.id, page.label)}>
+                            <option value={page.id}>{pageName(page.id, page.label)}</option>
+                            {subpages(page).filter(sub => current.subpages.includes(`${page.id}.${sub.id}`)).map(sub => (
+                              <option key={sub.id} value={`${page.id}.${sub.id}`}>{pageName(page.id, page.label)} / {pageName(`${page.id}.${sub.id}`, sub.label)}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </div>
+                  )
+                })}
+              </> : <p className="ds-setup-note">No extra reading yet. In Data Mapping, use Add your own key and choose its FIN point; it is then listed here.</p>
             ) : section === 'widgets' ? (
               widgetGroups.length ? widgetGroups.map(group => (
                 <fieldset className="ds-setup-kpis" key={group.label}>

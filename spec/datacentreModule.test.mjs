@@ -44,8 +44,8 @@ test('the Data Centre template shows Overview, Data Centre and the four pages of
   assert.equal(M.resolveDashboardSetup(settings('datacentre', { startModule: 'datacentre' })).startModule, 'datacentre')
 })
 
-test('the Data Centre template offers Live and Demo, not Live + Demo, and never takes the ADNOC profile', () => {
-  for (const [mode, expected] of [['live', 'live'], ['demo', 'demo'], ['hybrid', 'live']]) {
+test('the Data Centre template offers Live, Demo and Live + Demo, and never takes the ADNOC profile', () => {
+  for (const [mode, expected] of [['live', 'live'], ['demo', 'demo'], ['hybrid', 'hybrid']]) {
     assert.equal(M.resolveDashboardSetup(settings('datacentre', { mode })).mode, expected, mode)
   }
   assert.equal(M.adnocDashboard(settings('datacentre', {}, { dashboardSampleData: 'adnoc' })), false)
@@ -1174,7 +1174,7 @@ test('Live: nothing from the demo or another site is shown', () => {
   assert.equal(data.dataCentre, undefined)
   assert.match(summary, /Not configured/)
   assert.match(panel, /Not configured/)
-  assert.match(panel, /No equipment out of its normal state/)
+  assert.doesNotMatch(panel, /No equipment out of its normal state/, 'no FIN alarm list has been read')
   assert.doesNotMatch(summary + panel, /DC-GF|Data Hall|2\.38|Demo data/)
 })
 

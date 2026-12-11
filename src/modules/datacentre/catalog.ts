@@ -26,8 +26,11 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/recorder.js',
     '/static/dashboard/modules/datacentre/cfd.js',
     '/static/dashboard/modules/datacentre/rack-open.js',
-    '/static/dashboard/modules/datacentre/pages.js'],
+    '/static/dashboard/modules/datacentre/pages.js',
+    // last: it wraps the pages above with FIN's readings
+    '/static/dashboard/modules/datacentre/live.js'],
   demoData: true,
+  hybrid: true,
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },

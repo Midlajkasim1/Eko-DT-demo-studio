@@ -2138,3 +2138,28 @@
 .dashboard-native-container .pwarea.mntpage .pftab{ min-block-size:40px; padding:7px 14px; font-size:15px; font-weight:500 }
 .dashboard-native-container .pwarea.mntpage .mntfix{ background:var(--s2) }
 .dashboard-native-container .secpage[data-pg="sec-evac"] .opshl[data-tone="nc"] .opshld{ background:var(--t3) }
+
+/* FIN equipment in Live: a page of figure tiles and one table a kind of equipment */
+.dashboard-native-container .dcLv.dcLv{ display:block; overflow:auto }
+.dashboard-native-container .dcLv.dcLv > *{ margin:0 0 12px }
+.dashboard-native-container .dcLvAt{ margin:0; margin-inline-start:auto }
+.dashboard-native-container .dcLvTiles{ display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px }
+.dashboard-native-container .dcLvTile{ display:flex; flex-direction:column; gap:4px; padding:12px 14px; border:1px solid var(--bd2); border-radius:8px; background:var(--s1) }
+.dashboard-native-container .dcLvTile span{ color:var(--t2); font-size:var(--txSubSz) }
+.dashboard-native-container .dcLvTile b{ color:var(--t1); font-size:20px; font-weight:600 }
+.dashboard-native-container .dcLvTile small, .dashboard-native-container .dcLvT small{ color:var(--t3); font-weight:400 }
+.dashboard-native-container .dcLvCard .dcH{ justify-content:space-between; margin-block-end:8px }
+.dashboard-native-container .dcLvCard .dcH .dcMeta{ margin:0 }
+.dashboard-native-container .dcLvWrap{ overflow-x:auto }
+.dashboard-native-container .dcLvT{ width:100%; border-collapse:collapse; font-size:var(--txSubSz) }
+.dashboard-native-container .dcLvT :is(th, td){ padding:7px 10px; border-block-end:1px solid var(--bd2); color:var(--t1); font-weight:400; text-align:start; white-space:nowrap }
+.dashboard-native-container .dcLvT thead th{ color:var(--t2) }
+.dashboard-native-container .dcLvT .dcLvN{ text-align:end; font-variant-numeric:tabular-nums }
+.dashboard-native-container .dcLvT tbody tr:last-child > *{ border-block-end:0 }
+.dashboard-native-container .dcLvId{ padding:0; border:0; background:none; color:var(--t1); font:inherit; font-weight:500; cursor:pointer }
+.dashboard-native-container .dcLvId:hover{ text-decoration:underline }
+.dashboard-native-container .dcLvList{ display:flex; flex-direction:column; gap:6px; margin:8px 0 0; padding:0; list-style:none }
+.dashboard-native-container .dcLvList li{ display:flex; align-items:center; gap:4px; font-size:var(--txSubSz) }
+.dashboard-native-container .dcLvList li span:nth-child(2){ flex:1; min-width:0 }
+.dashboard-native-container .dcLvList li b{ color:var(--t2); font-weight:400; text-align:end }
+.dashboard-native-container .dcLvSw{ display:flex; flex:none; gap:4px; margin-block-end:8px }
