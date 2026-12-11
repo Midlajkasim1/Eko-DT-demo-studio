@@ -41,7 +41,7 @@ import { PointApprovals } from '@/components/project/PointApprovals'
 import { MetersEditor } from '@/components/project/FinMeters'
 import { importMappingCsv, mappingCsv, pointListCsv, pointViews } from '@/lib/finMappingCatalog'
 import type { ProjectApiSettings, ProjectNavigation } from '@/types'
-import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed, type NavigationOp } from '@/lib/navigationSpeeds'
+import { SPEED_LEVELS, navigationSpeeds, speedLevel, withNavigationSpeed } from '@/lib/navigationSpeeds'
 import { classifyModel, GROUP_ORDER, type LayerGroupId } from '@/lib/layerGroups'
 import { readModelSystemsViews, SYSTEMS_VIEWS, type ModelSystemsViews, type SystemsViewId } from '@/lib/dashboard/systemsViews'
 import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
@@ -92,64 +92,40 @@ function disciplineModels(
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
 }
 
-const SPEED_CONTROLS: { op: NavigationOp; title: string; hint: string }[] = [
-  { op: 'zoom', title: 'Zoom speed', hint: 'Zooming in and out with the wheel or trackpad.' },
-  { op: 'pan', title: 'Pan speed', hint: 'Moving the view sideways and up or down.' },
-  { op: 'orbit', title: 'Orbit speed', hint: 'Turning the view around its orbit point.' },
-]
-// Pan and Orbit speed are hidden for now, not removed: their saved values are still read, kept on save and applied by the engine
-const SHOWN_SPEEDS: NavigationOp[] = ['zoom']
-
-/** Navigation tab: adaptive navigation on or off, and one speed each for zoom, pan and orbit. Defaults are not written. */
 function NavigationPane({ nav, onChange }: { nav: ProjectNavigation | undefined; onChange: (next: ProjectNavigation) => void }) {
   const current = nav ?? {}
-  // Older projects show the speed they had (lib/navigationSpeeds.ts); a hand-edited value in between shows on the nearest level, with its own percentage
-  const speeds = navigationSpeeds(current)
+  const value = navigationSpeeds(current).zoom
+  const level = speedLevel(value)
+  const percent = Math.round(value * 100)
   const tidy = (next: ProjectNavigation) => {
     if (next.adaptive !== false) delete next.adaptive
     onChange(next)
   }
   return (
-    <div className="ds-pane">
-      <h3 className="ds-section-title">Navigation</h3>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
-        <input type="checkbox" checked={current.adaptive !== false} onChange={e => tidy({ ...current, adaptive: e.target.checked })} />
-        Adaptive navigation
-      </label>
-      <p className="ds-hint">
-        Zoom, pan and orbit follow the model surface under the cursor: wide steps across a site, fine ones near walls, furniture and equipment.
-        Off: each step is a fixed share of the distance to the orbit point.
-      </p>
-
-      <h3 className="ds-section-title" style={{ marginTop: 24 }}>Navigation speed</h3>
-      {SPEED_CONTROLS.filter(c => SHOWN_SPEEDS.includes(c.op)).map(({ op, title, hint }) => {
-        const value = speeds[op]
-        const level = speedLevel(value)
-        const shown = `${SPEED_LEVELS[level].label} (${Math.round(value * 100)}%)`
-        return (
-          <div key={op} data-speed={op} style={{ margin: '10px 0 14px' }}>
-            <label style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 13 }}>
-              <span style={{ minWidth: 96, fontWeight: 600 }}>{title}</span>
-              <span>{SPEED_LEVELS[0].label}</span>
-              <input
-                type="range"
-                min={0}
-                max={SPEED_LEVELS.length - 1}
-                step={1}
-                value={level}
-                style={{ flex: '1 1 120px', minWidth: 100 }}
-                aria-label={title}
-                aria-valuetext={`${SPEED_LEVELS[level].label}, ${Math.round(value * 100)}%`}
-                onChange={e => tidy(withNavigationSpeed(current, op, SPEED_LEVELS[Number(e.target.value)].value))}
-              />
-              <span>{SPEED_LEVELS[SPEED_LEVELS.length - 1].label}</span>
-              <span data-speed-value style={{ minWidth: 112, fontWeight: 600 }}>{shown}</span>
-            </label>
-            <p className="ds-hint" style={{ margin: '2px 0 0' }}>{hint}</p>
-          </div>
-        )
-      })}
-      <p className="ds-hint">The same speed with adaptive navigation on or off; adaptive only measures each step from the surface under the cursor. Save Settings to keep it for this project.</p>
+    <div className="ds-setting-stack">
+      <section className="ds-setting-panel">
+        <label className="ds-setting-toggle">
+          <span>
+            <strong id="ds-adaptive-label">Adaptive navigation</strong>
+            <span id="ds-adaptive-help" className="ds-setting-hint">Camera movement follows the surface under the cursor and takes smaller steps near the model. Turn it off to use the distance to the orbit point.</span>
+          </span>
+          <input type="checkbox" checked={current.adaptive !== false} aria-labelledby="ds-adaptive-label" aria-describedby="ds-adaptive-help"
+            onChange={e => tidy({ ...current, adaptive: e.target.checked })} />
+        </label>
+      </section>
+      <section className="ds-setting-panel" data-speed="zoom">
+        <div className="ds-setting-heading">
+          <label htmlFor="ds-movement-speed">Movement speed</label>
+          <output htmlFor="ds-movement-speed" data-speed-value>{SPEED_LEVELS[level].label} ({percent}%)</output>
+        </div>
+        <p className="ds-setting-hint">Sets the speed for zoom, pan and orbit.</p>
+        <input id="ds-movement-speed" className="ds-speed-range" type="range" min={0} max={SPEED_LEVELS.length - 1}
+          step={1} value={level} aria-valuetext={`${SPEED_LEVELS[level].label}, ${percent}%`}
+          onChange={e => tidy(withNavigationSpeed(current, 'zoom', SPEED_LEVELS[Number(e.target.value)].value))} />
+        <div className="ds-speed-labels" aria-hidden="true">
+          {SPEED_LEVELS.map(speed => <span key={speed.value}>{speed.label}</span>)}
+        </div>
+      </section>
     </div>
   )
 }
@@ -278,12 +254,12 @@ const mappingStatesFrom = (s: ProjectApiSettings): MappingStates =>
 
 // What each Data Mapping block controls. No other site's values are offered here: a project's
 // mapping is only what the user enters for it.
-const MAPPING_SECTIONS: { field: MappingField; hint: string }[] = [
-  { field: 'finLivePoints', hint: 'One FIN point each. Empty shows --.' },
-  { field: 'finEndpoints', hint: 'One history point each. For water, use the hourly usage or cumulative meter mapping. Hourly usage takes priority when both are mapped.' },
-  { field: 'finEquipmentClasses', hint: 'Equipment tags for systems and meters.' },
-  { field: 'finMeterProfile', hint: 'Meter name prefixes, comma-separated, and point aliases. FIN equipment tagged elecMeter is a meter whatever its name.' },
-  { field: 'finSeverityBands', hint: 'Alarm priority: critical, warning, info.' },
+const MAPPING_SECTIONS: { field: MappingField; title: string; hint: string }[] = [
+  { field: 'finLivePoints', title: 'Live readings', hint: 'Choose the FIN point for each dashboard reading.' },
+  { field: 'finEndpoints', title: 'Chart history', hint: 'Choose a history point for each chart. Hourly water usage takes priority when a cumulative water meter is also mapped.' },
+  { field: 'finEquipmentClasses', title: 'Equipment classes', hint: 'FIN tags used to group equipment and meters.' },
+  { field: 'finMeterProfile', title: 'Meter profile', hint: 'Set meter name prefixes and point aliases. FIN also recognises equipment tagged elecMeter.' },
+  { field: 'finSeverityBands', title: 'Alarm severity', hint: 'Set FIN priority thresholds for critical, warning and informational alarms.' },
 ]
 
 export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalProps) {
@@ -440,6 +416,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
         settingsBody.current.scrollTop = scrollTop
         opener.focus({ preventScroll: true })
       }
+    } else {
+      settingsBody.current.scrollTop = 0
     }
   }, [activeTab, kpiMapping, visible])
 
@@ -740,120 +718,148 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           </div>
           
           {activeTab === 'fin' && (
-            <div className="ds-pane">
-              <h3 className="ds-section-title">FIN Framework Connection</h3>
-              <div className="ds-field">
-                <label>FIN Base URL</label>
-                <input type="text" value={settings.finBaseUrl || ''} onChange={e => update('finBaseUrl', e.target.value)} />
-              </div>
-              <div className="ds-field">
-                <label>FIN Project</label>
-                <FinProjectPicker
-                  value={settings.finProjectName || ''}
-                  connected={finConnected}
-                  onChange={id => update('finProjectName', id)}
-                />
-              </div>
-              <div className="ds-field">
-                <label>Display Name</label>
-                <input type="text" value={settings.finDisplayName || ''} onChange={e => update('finDisplayName', e.target.value)} placeholder={`Shown on the sign-in screen and in reports (default: ${currentProject.name})`} />
-              </div>
-              <div className="ds-field">
-                <label>Polling Interval (ms)</label>
-                <input type="number" value={settings.finInterval || 5000} onChange={e => update('finInterval', parseInt(e.target.value) || 5000)} />
-              </div>
-              <div className="ds-field">
-                <label>Site Timezone</label>
-                <input type="text" value={settings.siteTimezone || ''} onChange={e => update('siteTimezone', e.target.value.trim() || undefined)} placeholder={DEFAULT_SITE_TIMEZONE} />
-                <p className="ds-hint">IANA name, e.g. Asia/Dubai. Sets where "today" starts in the dashboard and reports.</p>
-              </div>
-
-              <div className="ds-field">
-                <label>Work-order query</label>
-                <input type="text" value={settings.finWorkorderExpr || ''} onChange={e => update('finWorkorderExpr', e.target.value || undefined)} placeholder='e.g. sqlQuery(read(sqlConn), "SELECT * FROM <your work-order table>")' />
-                <p className="ds-hint">Read-only queries only. Left empty, work orders and the work-order sync notification are not configured for this project.</p>
-              </div>
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Reporting Basis</h3>
-              <p className="ds-hint">Costs and CO₂ are calculated only from the rates entered here, and every report states them. A rate left empty makes the figures that need it unavailable.</p>
-              <div className="ds-field-row">
-                <div className="ds-field">
-                  <label>Electricity Tariff (per kWh)</label>
-                  <input type="number" step="any" min="0" value={settings.energyTariff ?? ''} onChange={e => update('energyTariff', numberOrUndefined(e.target.value))} />
+            <div className="ds-setting-stack">
+              <section className="ds-setting-panel" aria-labelledby="ds-fin-connection">
+                <h3 id="ds-fin-connection">FIN connection</h3>
+                <div className="ds-setting-grid">
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-url">FIN Base URL</label>
+                    <input id="ds-fin-url" type="text" inputMode="url" value={settings.finBaseUrl || ''}
+                      onChange={e => update('finBaseUrl', e.target.value)} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-project">FIN Project</label>
+                    <FinProjectPicker id="ds-fin-project" value={settings.finProjectName || ''} connected={finConnected}
+                      onChange={id => update('finProjectName', id)} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-name">Display name</label>
+                    <input id="ds-fin-name" type="text" value={settings.finDisplayName || ''} placeholder={currentProject.name}
+                      onChange={e => update('finDisplayName', e.target.value)} />
+                    <p className="ds-setting-hint">Shown on the sign-in screen and in reports.</p>
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-timezone">Site timezone</label>
+                    <input id="ds-fin-timezone" type="text" value={settings.siteTimezone || ''} placeholder={DEFAULT_SITE_TIMEZONE}
+                      onChange={e => update('siteTimezone', e.target.value.trim() || undefined)} />
+                    <p className="ds-setting-hint">Sets when “today” begins in the dashboard and reports.</p>
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-interval">Polling interval (ms)</label>
+                    <input id="ds-fin-interval" type="number" value={settings.finInterval || 5000}
+                      onChange={e => update('finInterval', parseInt(e.target.value) || 5000)} />
+                  </div>
                 </div>
-                <div className="ds-field">
-                  <label>Currency</label>
-                  <input type="text" value={settings.currency || ''} placeholder={DEFAULT_CURRENCY} maxLength={3}
-                    onChange={e => update('currency', e.target.value.trim().toUpperCase() || undefined)} />
-                </div>
-              </div>
-              <div className="ds-field">
-                <label>Tariff Name</label>
-                <input type="text" value={settings.tariffName || ''} placeholder="e.g. DEWA-C 2026-Q3" onChange={e => update('tariffName', e.target.value.trim() || undefined)} />
-              </div>
-              <div className="ds-field-row">
-                <div className="ds-field">
-                  <label>CO₂ Factor (kg per kWh)</label>
-                  <input type="number" step="any" min="0" value={settings.co2Factor ?? ''} onChange={e => update('co2Factor', numberOrUndefined(e.target.value))} />
-                </div>
-                <div className="ds-field">
-                  <label>CO₂ Factor Source</label>
-                  <input type="text" value={settings.co2FactorName || ''} placeholder="e.g. DEWA grid 2025" onChange={e => update('co2FactorName', e.target.value.trim() || undefined)} />
-                </div>
-              </div>
-              <div className="ds-field">
-                <label>Gas Tariff (per m³)</label>
-                <input type="number" step="any" min="0" value={settings.gasTariff ?? ''} onChange={e => update('gasTariff', numberOrUndefined(e.target.value))} />
-              </div>
-
-              {!dashboardSetup && <section>
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Demo Figures</h3>
-              <div className="ds-field">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={settings.dashboardDemo === true} style={{ width: 'auto' }}
-                    onChange={e => update('dashboardDemo', e.target.checked || undefined)} />
-                  Show the prototype's demo figures
+                <label className="ds-setting-toggle ds-setting-divider">
+                  <span>
+                    <strong id="ds-direct-fin-label">Direct FIN API</strong>
+                    <span id="ds-direct-fin-help" className="ds-setting-hint">Reads FIN from the browser. Turn it off to read through the Eko-DT backend.</span>
+                  </span>
+                  <input type="checkbox" checked={!!settings.finDirectMode} aria-labelledby="ds-direct-fin-label" aria-describedby="ds-direct-fin-help"
+                    onChange={e => update('finDirectMode', e.target.checked)} />
                 </label>
-                <p className="ds-hint">Off: the dashboard shows this project's FIN readings and settings. With Medical centre sample data, a reading this project maps in FIN shows FIN's value (-- when FIN has none), and everything else stays as sample data. With Marsa Al Arab and ADNOC the rest is left empty, and modules with no FIN source (forecast, benchmark) are hidden. Anomalies shows empty until FIN reports meters.</p>
-              </div>
-              <div className="ds-field">
-                <label>Sample data</label>
-                <select value={settings.dashboardSampleData || ''}
-                  onChange={e => update('dashboardSampleData', e.target.value || undefined)}>
-                  <option value="">Marsa Al Arab</option>
-                  <option value="adnoc">ADNOC</option>
-                  <option value="medical">Medical centre</option>
-                </select>
-                <p className="ds-hint">The dashboard's tabs and panels, and the sample figures. ADNOC is Marsa Al Arab with gas and IAQ hidden on Overview, and gas hidden on Utilities. Takes effect the next time the dashboard opens.</p>
-              </div>
+              </section>
 
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Modules</h3>
-              <div className="ds-field">
-                <label>Module set</label>
-                <select value={settings.dashboardModules || ''} onChange={e => update('dashboardModules', e.target.value || undefined)}>
-                  <option value="">Standard</option>
-                  <option value="extended">Extended</option>
-                </select>
-                <p className="ds-hint">Extended adds ESG, Maintenance, and Security and life safety, with the Other systems, Data health, Occupancy, Evacuation and Nurse call views. Works with sample data or live data. Takes effect the next time the dashboard opens.</p>
-              </div>
-
-              </section>}
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Weather API</h3>
-              <div className="ds-field">
-                <label>OpenWeatherMap API Key</label>
-                <input type="text" value={settings.weatherApiKey || ''} onChange={e => update('weatherApiKey', e.target.value)} />
-              </div>
-              <div className="ds-field-row">
+              <section className="ds-setting-panel" aria-labelledby="ds-fin-work-orders">
+                <h3 id="ds-fin-work-orders">Work orders</h3>
                 <div className="ds-field">
-                  <label>Latitude</label>
-                  <input type="number" value={settings.weatherLat ?? 0} onChange={e => update('weatherLat', parseFloat(e.target.value) || 0)} />
+                  <label htmlFor="ds-fin-work-query">Work-order query</label>
+                  <textarea id="ds-fin-work-query" rows={2} value={settings.finWorkorderExpr || ''}
+                    onChange={e => update('finWorkorderExpr', e.target.value || undefined)}
+                    placeholder='sqlQuery(read(sqlConn), "SELECT * FROM your_work_order_table")'
+                    aria-describedby="ds-fin-work-help" />
+                  <p id="ds-fin-work-help" className="ds-setting-hint">Use a read-only FIN query. If left blank, the project uses its FIN profile’s query when available.</p>
                 </div>
+              </section>
+
+              <section className="ds-setting-panel" aria-labelledby="ds-fin-reporting">
+                <h3 id="ds-fin-reporting">Reporting basis</h3>
+                <p className="ds-setting-hint">Enter the rates used to calculate costs and CO₂ in reports.</p>
+                <div className="ds-setting-grid">
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-tariff">Electricity tariff (per kWh)</label>
+                    <input id="ds-fin-tariff" type="number" step="any" min="0" value={settings.energyTariff ?? ''}
+                      onChange={e => update('energyTariff', numberOrUndefined(e.target.value))} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-tariff-name">Tariff name</label>
+                    <input id="ds-fin-tariff-name" type="text" value={settings.tariffName || ''} placeholder="e.g. DEWA-C 2026-Q3"
+                      onChange={e => update('tariffName', e.target.value.trim() || undefined)} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-gas-tariff">Gas tariff (per m³)</label>
+                    <input id="ds-fin-gas-tariff" type="number" step="any" min="0" value={settings.gasTariff ?? ''}
+                      onChange={e => update('gasTariff', numberOrUndefined(e.target.value))} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-currency">Currency</label>
+                    <input id="ds-fin-currency" type="text" value={settings.currency || ''} placeholder={DEFAULT_CURRENCY} maxLength={3}
+                      onChange={e => update('currency', e.target.value.trim().toUpperCase() || undefined)} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-co2">CO₂ factor (kg per kWh)</label>
+                    <input id="ds-fin-co2" type="number" step="any" min="0" value={settings.co2Factor ?? ''}
+                      onChange={e => update('co2Factor', numberOrUndefined(e.target.value))} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-co2-name">CO₂ factor source</label>
+                    <input id="ds-fin-co2-name" type="text" value={settings.co2FactorName || ''} placeholder="e.g. DEWA grid 2025"
+                      onChange={e => update('co2FactorName', e.target.value.trim() || undefined)} />
+                  </div>
+                </div>
+              </section>
+
+              <section className="ds-setting-panel" aria-labelledby="ds-fin-weather">
+                <h3 id="ds-fin-weather">Weather</h3>
                 <div className="ds-field">
-                  <label>Longitude</label>
-                  <input type="number" value={settings.weatherLon ?? 0} onChange={e => update('weatherLon', parseFloat(e.target.value) || 0)} />
+                  <label htmlFor="ds-fin-weather-key">OpenWeatherMap API key</label>
+                  <input id="ds-fin-weather-key" type="text" value={settings.weatherApiKey || ''}
+                    onChange={e => update('weatherApiKey', e.target.value)} />
                 </div>
-              </div>
+                <div className="ds-setting-grid">
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-lat">Latitude</label>
+                    <input id="ds-fin-lat" type="number" value={settings.weatherLat ?? 0}
+                      onChange={e => update('weatherLat', parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="ds-fin-lon">Longitude</label>
+                    <input id="ds-fin-lon" type="number" value={settings.weatherLon ?? 0}
+                      onChange={e => update('weatherLon', parseFloat(e.target.value) || 0)} />
+                  </div>
+                </div>
+              </section>
+
+              {!dashboardSetup && (
+                <section className="ds-setting-panel" aria-labelledby="ds-fin-display">
+                  <h3 id="ds-fin-display">Dashboard defaults</h3>
+                  <label className="ds-setting-toggle">
+                    <span><strong>Show demo figures</strong><span className="ds-setting-hint">Use sample values for the selected sample data and dashboard layout.</span></span>
+                    <input type="checkbox" checked={settings.dashboardDemo === true}
+                      onChange={e => update('dashboardDemo', e.target.checked || undefined)} />
+                  </label>
+                  <div className="ds-setting-grid ds-setting-divider">
+                    <div className="ds-field">
+                      <label htmlFor="ds-fin-sample">Sample data</label>
+                      <select id="ds-fin-sample" value={settings.dashboardSampleData || ''}
+                        onChange={e => update('dashboardSampleData', e.target.value || undefined)}>
+                        <option value="">Marsa Al Arab</option>
+                        <option value="adnoc">ADNOC</option>
+                        <option value="medical">Medical centre</option>
+                      </select>
+                    </div>
+                    <div className="ds-field">
+                      <label htmlFor="ds-fin-modules">Module set</label>
+                      <select id="ds-fin-modules" value={settings.dashboardModules || ''}
+                        onChange={e => update('dashboardModules', e.target.value || undefined)}>
+                        <option value="">Standard</option>
+                        <option value="extended">Extended</option>
+                      </select>
+                    </div>
+                  </div>
+                  <p className="ds-setting-hint">Sample data and module changes apply the next time the dashboard opens.</p>
+                </section>
+              )}
             </div>
           )}
 
@@ -904,235 +910,201 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             </section>
           )}
           {/* Keep edits when switching tabs or opening a KPI's inputs. */}
-          {(
-            <div className="ds-pane" style={activeTab === 'data' && !kpiMapping ? undefined : { display: 'none' }}>
-              <h3 className="ds-section-title">Direct FIN</h3>
-              <div className="ds-field">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <input 
-                    type="checkbox" 
-                    checked={settings.finDirectMode || false} 
-                    onChange={e => update('finDirectMode', e.target.checked)} 
-                    style={{ width: 'auto' }}
-                  />
-                  Direct FIN API
-                </label>
+          <div className="ds-setting-stack" hidden={activeTab !== 'data' || !!kpiMapping}>
+            <section className="ds-setting-panel" aria-labelledby="ds-mapping-title">
+              <div className="ds-setting-heading">
+                <h3 id="ds-mapping-title">FIN mappings</h3>
+                {selectedFinProject && <span className="ds-setting-hint">{selectedFinProject}</span>}
               </div>
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Equipment charts</h3>
-              <p className="ds-hint">Leave these blank. AHU, FAHU, and MAHU use supply air, then return air. FCU and VAV use zone temp, then space temp. Fill a box only when that project uses another name.</p>
-              <div className="ds-field-row">
-                <div className="ds-field">
-                  <label>AHU temperature</label>
-                  <input type="text" value={settings.ahuTemp || ''} placeholder="sa temp" onChange={e => update('ahuTemp', e.target.value || undefined)} />
-                </div>
-                <div className="ds-field">
-                  <label>AHU setpoint</label>
-                  <input type="text" value={settings.ahuSetpoint || ''} placeholder="sp" onChange={e => update('ahuSetpoint', e.target.value || undefined)} />
-                </div>
-              </div>
-              <div className="ds-field-row">
-                <div className="ds-field">
-                  <label>FCU temperature</label>
-                  <input type="text" value={settings.fcuTemp || ''} placeholder="zone temp, space temp" onChange={e => update('fcuTemp', e.target.value || undefined)} />
-                </div>
-                <div className="ds-field">
-                  <label>FCU setpoint</label>
-                  <input type="text" value={settings.fcuSetpoint || ''} placeholder="sp" onChange={e => update('fcuSetpoint', e.target.value || undefined)} />
-                </div>
-              </div>
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Energy history</h3>
-              <div className="ds-field">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={settings.energyFromHourly === true}
-                    onChange={e => update('energyFromHourly', e.target.checked || undefined)}
-                    style={{ width: 'auto' }}
-                  />
-                  Use the hourly history for consumption
-                </label>
-                <p className="ds-hint">One Energy point with history fills hourly, today, week, and month. A separate month point is used only for the month.</p>
-              </div>
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Mapping validation</h3>
-              <DashboardEnergyMappings
-                settings={applyMappingValues(settings, Object.fromEntries(MAPPING_FIELDS.map(f => [f, mappings[f].value])))}
-                onChange={setup => update('dashboard', setup)}
-              />
-
-              {MAPPING_FIELDS.every(f => !mappings[f].value) && (
-                <p className="ds-hint">No mappings yet.</p>
-              )}
-              {!selectedFinProject && (
-                <p className="ds-hint">Choose a FIN project in FIN Config.</p>
-              )}
-              {selectedFinProject && finConnected && resources?.project !== selectedFinProject && (
-                <p className="ds-hint" data-testid="fin-resources-status">Loading points…</p>
-              )}
-              {selectedFinProject && finConnected && resources?.project === selectedFinProject && (
-                <p className="ds-hint" data-testid="fin-resources-status">
-                  {resources.state === 'ready' && (
-                    `${resources.items.length} points${resources.truncated ? ', list cut short' : ''}.`
-                  )}
-                  {resources.state === 'error' && `Could not load points. Type a point ID.`}
-                </p>
-              )}
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
-                <button
-                  type="button"
-                  className="ds-btn ds-btn-secondary"
-                  style={{ padding: '4px 12px', fontSize: '12px' }}
+              <p className="ds-setting-hint" data-testid="fin-resources-status" role="status">
+                {!selectedFinProject ? 'Choose a FIN project in FIN Config.'
+                  : !finConnected ? 'Sign in to FIN to load points and validate mappings.'
+                  : resources?.project !== selectedFinProject ? 'Loading FIN points…'
+                  : resources.state === 'error' ? 'Could not load FIN points. You can enter point IDs manually.'
+                  : `${resources.items.length} FIN ${resources.items.length === 1 ? 'point' : 'points'} available${resources.truncated ? ' (limited list)' : ''}`}
+              </p>
+              <div className="ds-setting-actions">
+                <button type="button" className="ds-btn ds-btn-secondary ds-setting-outline"
                   disabled={!finConnected || validating || validateBlocked}
-                  title={finConnected ? 'Check these mappings against the connected FIN project' : 'Connect to FIN first'}
-                  onClick={handleValidate}
-                >
+                  title={validateBlocked && finConnected ? 'Save the FIN project selection before validating' : undefined}
+                  onClick={handleValidate}>
                   {validating ? 'Validating…' : 'Validate Mapping'}
                 </button>
-                {!finConnected && <span className="ds-hint" style={{ margin: 0 }}>Connect to FIN first.</span>}
-                {finConnected && validateBlocked && (
-                  <span className="ds-hint" style={{ margin: 0 }}>Save Settings first.</span>
-                )}
-                {validation && (
-                  <span className="ds-hint" style={{ margin: 0 }}>Checked. Nothing changed.</span>
-                )}
-              </div>
-              {validateError && <div style={{ color: 'var(--red)', fontSize: '12px', marginBottom: '8px' }}>{validateError}</div>}
-
-              <h3 className="ds-section-title" style={{ marginTop: '24px' }}>Import and export</h3>
-              <p className="ds-hint">CSV of readings and points. A blank cell stays as it is.</p>
-              <div className="fpm-csv">
-                <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={downloadMappingCsv}>Download mapping CSV</button>
-                <button type="button" className="ds-btn ds-btn-secondary fpm-btn" disabled={!finPoints?.length}
-                  title={finPoints?.length ? undefined : 'Load the FIN project\'s points first (FIN Config)'} onClick={downloadPointsCsv}>
-                  Download FIN point list
-                </button>
-                <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={() => csvInput.current?.click()}>Import mapping CSV</button>
+                <button type="button" className="ds-btn ds-btn-secondary ds-setting-outline" onClick={() => csvInput.current?.click()}>Import mapping CSV</button>
+                <button type="button" className="ds-btn ds-btn-secondary ds-setting-outline" onClick={downloadMappingCsv}>Download mapping CSV</button>
+                <button type="button" className="ds-btn ds-btn-secondary ds-setting-outline" disabled={!finPoints?.length}
+                  onClick={downloadPointsCsv}>Download FIN point list</button>
                 <input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f) }} />
               </div>
-              {csvNotice && <p className="ds-hint" style={{ marginTop: 0 }} data-testid="csv-notice">{csvNotice}</p>}
+              {finConnected && validateBlocked && !validating && (
+                <p className="ds-setting-hint">Save the FIN project selection before validating.</p>
+              )}
+              {validation && <p className="ds-setting-hint" role="status">{validation.valid ? 'Validation complete.' : 'Review the marked mapping sections.'}</p>}
+              {validateError && <p className="ds-setting-error" role="alert">{validateError}</p>}
+              {csvNotice && <p className="ds-setting-hint" data-testid="csv-notice" role="status">{csvNotice}</p>}
+            </section>
 
-              {MAPPING_SECTIONS.map(section => {
-                const { field } = section
-                const editorKey = `${currentProject.projectId}-${field}-${revs[field]}`
-                const onChange = (state: EditorState) => setMapping(field, state)
-                return (
-                  <MappingSection
-                    key={field}
-                    title={MAPPING_TITLES[field]}
-                    hint={section.hint}
-                    hasValue={!!mappings[field].value}
-                    error={mappings[field].error}
-                    onLoad={value => loadMapping(field, value)}
-                    result={validation?.blocks[field]}
-                  >
-                    {field === 'finLivePoints' || field === 'finEndpoints' ? (
-                      <FinPointMapping
-                        key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}`}
-                        block={field === 'finLivePoints' ? 'live' : 'history'}
+            {MAPPING_SECTIONS.map(section => {
+              const { field } = section
+              const editorKey = `${currentProject.projectId}-${field}-${revs[field]}`
+              const onChange = (state: EditorState) => setMapping(field, state)
+              return (
+                <MappingSection
+                  key={field}
+                  title={section.title}
+                  hint={section.hint}
+                  hasValue={!!mappings[field].value}
+                  error={mappings[field].error}
+                  onLoad={value => loadMapping(field, value)}
+                  result={validation?.blocks[field]}
+                >
+                  {field === 'finLivePoints' || field === 'finEndpoints' ? (
+                    <FinPointMapping
+                      key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}`}
+                      block={field === 'finLivePoints' ? 'live' : 'history'}
+                      value={mappings[field].value}
+                      onChange={onChange}
+                      points={finPoints}
+                      results={validation?.blocks[field]?.items}
+                      energyPerformanceBands={energyPerformanceBands}
+                      suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
+                      // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
+                      // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
+                      // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
+                      linked={field === 'finLivePoints' && adnocDashboard(settings) ? {
+                        value: mappings.finEndpoints.value,
+                        onChange: value => loadMapping('finEndpoints', value),
+                        results: validation?.blocks.finEndpoints?.items,
+                        locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
+                      } : undefined}
+                      hideSaving={field === 'finEndpoints'}
+                    />
+                  ) : field === 'finMeterProfile' ? (
+                    <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
+                  ) : field === 'finSeverityBands' ? (
+                    <>
+                      <SeverityBandsWarning
                         value={mappings[field].value}
-                        onChange={onChange}
-                        points={finPoints}
-                        results={validation?.blocks[field]?.items}
-                        energyPerformanceBands={energyPerformanceBands}
-                        suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
-                        // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
-                        // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
-                        // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
-                        linked={field === 'finLivePoints' && adnocDashboard(settings) ? {
-                          value: mappings.finEndpoints.value,
-                          onChange: value => loadMapping('finEndpoints', value),
-                          results: validation?.blocks.finEndpoints?.items,
-                          locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
-                        } : undefined}
-                        hideSaving={field === 'finEndpoints'}
+                        bandsFromBackend={severityBandsFromBackend(currentProject.projectId, selectedFinProject, schema, { connected: finConnected, schemaLoaded })}
                       />
-                    ) : field === 'finMeterProfile' ? (
-                      <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
-                    ) : field === 'finSeverityBands' ? (
-                      <>
-                        <SeverityBandsWarning
-                          value={mappings[field].value}
-                          bandsFromBackend={severityBandsFromBackend(currentProject.projectId, selectedFinProject, schema, { connected: finConnected, schemaLoaded })}
-                        />
-                        <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
-                      </>
-                    ) : (
-                      <KeyValueEditor
-                        key={editorKey}
-                        value={mappings[field].value}
-                        kind="list"
-                        suggestedKeys={schema[field]}
-                        onChange={onChange}
-                        results={validation?.blocks[field]?.items}
-                      />
-                    )}
-                  </MappingSection>
-                )
-              })}
+                      <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
+                    </>
+                  ) : (
+                    <KeyValueEditor
+                      key={editorKey}
+                      value={mappings[field].value}
+                      kind="list"
+                      suggestedKeys={schema[field]}
+                      onChange={onChange}
+                      results={validation?.blocks[field]?.items}
+                    />
+                  )}
+                </MappingSection>
+              )
+            })}
 
-              <MappingSection
-                title="O&M and warranty"
-                hint="Equipment groups and their manuals."
-                hasValue={!!settings.finDocuments?.length || !!docsError}
-                unsetText="Not set. Marsa Al Arab still uses om-warranty.json."
-                error={docsError ?? undefined}
-                onLoad={() => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) }}
-              >
-                {docsLoadedFor === currentProject.projectId && (
-                  <FinDocumentsEditor
-                    key={`${currentProject.projectId}-docs-${docsRev}`}
-                    value={settings.finDocuments}
-                    finProject={selectedFinProject}
-                    finConnected={finConnected}
-                    onChange={(families, error) => { update('finDocuments', families); setDocsError(error) }}
-                  />
-                )}
-              </MappingSection>
+            <MappingSection
+              title="Power boards"
+              hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
+              hasValue={!!settings.finPowerBoards?.length}
+              unsetText="Add a board to use the project’s own list on Energy › Consumption."
+              error={boardsError ?? undefined}
+              onLoad={() => { update('finPowerBoards', undefined); setBoardsRev(r => r + 1) }}
+            >
+              <PowerBoardsEditor
+                key={`${currentProject.projectId}-boards-${boardsRev}`}
+                value={settings.finPowerBoards}
+                points={finPoints}
+                onChange={boards => update('finPowerBoards', boards)}
+              />
+            </MappingSection>
 
-              <MappingSection
-                title="Power Boards"
-                hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
-                hasValue={!!settings.finPowerBoards?.length}
-                unsetText="No boards for this project yet. Add them here. The sample boards stay until you do."
-                error={boardsError ?? undefined}
-                onLoad={() => { update('finPowerBoards', undefined); setBoardsRev(r => r + 1) }}
-              >
-                <PowerBoardsEditor
-                  key={`${currentProject.projectId}-boards-${boardsRev}`}
-                  value={settings.finPowerBoards}
-                  points={finPoints}
-                  onChange={boards => update('finPowerBoards', boards)}
+            <MappingSection
+              title="Meters"
+              hint="Choose each meter’s energy point and an optional baseline for Energy › Anomalies."
+              hasValue={!!settings.finMeters?.length}
+              unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
+              error={metersError ?? undefined}
+              onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
+            >
+              <label className="ds-setting-toggle">
+                <span>
+                  <strong id="ds-anom-meters-label">Show all meters in Anomalies charts and cards</strong>
+                  <span className="ds-setting-hint" id="ds-anom-meters-help">With this off, charts and cards use Main meters first, then linked boards when no meter is marked Main. PMU Measurements lists all meters.</span>
+                </span>
+                <input type="checkbox" checked={settings.anomalyAllMeters === true} aria-labelledby="ds-anom-meters-label" aria-describedby="ds-anom-meters-help"
+                  onChange={e => update('anomalyAllMeters', e.target.checked || undefined)} />
+              </label>
+              <MetersEditor
+                key={`${currentProject.projectId}-meters-${metersRev}`}
+                value={settings.finMeters}
+                points={finPoints}
+                prefix={typeof mappings.finMeterProfile.value?.prefix === 'string' && mappings.finMeterProfile.value.prefix.trim() ? mappings.finMeterProfile.value.prefix : 'PMU'}
+                onChange={meters => update('finMeters', meters)}
+              />
+            </MappingSection>
+            <MappingSection
+              title="O&M and warranty"
+              hint="Equipment groups and their manuals."
+              hasValue={!!settings.finDocuments?.length || !!docsError}
+              unsetText="Marsa Al Arab uses its bundled document catalogue until equipment groups are saved here."
+              error={docsError ?? undefined}
+              onLoad={() => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) }}
+            >
+              {docsLoadedFor === currentProject.projectId && (
+                <FinDocumentsEditor
+                  key={`${currentProject.projectId}-docs-${docsRev}`}
+                  value={settings.finDocuments}
+                  finProject={selectedFinProject}
+                  finConnected={finConnected}
+                  onChange={(families, error) => { update('finDocuments', families); setDocsError(error) }}
                 />
-              </MappingSection>
+              )}
+            </MappingSection>
 
-              <MappingSection
-                title="Meters"
-                hint="The meters on Energy › Anomalies. Choose the energy point, and the Baseline point (BaselineHVAC and the others) as the expected kWh. The percent is (actual − baseline) / baseline."
-                hasValue={!!settings.finMeters?.length}
-                unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
-                error={metersError ?? undefined}
-                onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
-              >
-                <div className="ds-field">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={settings.anomalyAllMeters === true} style={{ width: 'auto' }}
-                      onChange={e => update('anomalyAllMeters', e.target.checked || undefined)} />
-                    Show all meters in Anomalies charts and cards
-                  </label>
-                  <p className="ds-hint">Turn this off to limit the charts and cards to meters marked Main meter. If none are marked, they use meters linked in Power Boards, or all available meters when there are no links. PMU Measurements always lists all available meters.</p>
+            <details className="ds-mapping-section">
+              <summary>Chart settings</summary>
+              <div className="ds-mapping-content">
+                <DashboardEnergyMappings settings={mappingSettings} onChange={setup => update('dashboard', setup)} />
+                <label className="ds-setting-toggle">
+                  <span>
+                    <strong id="ds-hourly-energy-label">Use hourly history for energy consumption</strong>
+                    <span id="ds-hourly-energy-help" className="ds-setting-hint">Use one point’s history for hourly, daily, weekly and monthly totals. A mapped monthly point supplies the monthly total.</span>
+                  </span>
+                  <input type="checkbox" checked={settings.energyFromHourly === true} aria-labelledby="ds-hourly-energy-label" aria-describedby="ds-hourly-energy-help"
+                    onChange={e => update('energyFromHourly', e.target.checked || undefined)} />
+                </label>
+                <div className="ds-setting-divider ds-setting-stack">
+                  <div>
+                    <h3>Equipment chart points</h3>
+                    <p className="ds-setting-hint">Enter a FIN point name to override automatic matching for temperature or setpoint.</p>
+                  </div>
+                  <div className="ds-setting-grid">
+                    <div className="ds-field">
+                      <label htmlFor="ds-ahu-temp">AHU temperature</label>
+                      <input id="ds-ahu-temp" type="text" value={settings.ahuTemp || ''} placeholder="Supply air, then return air"
+                        onChange={e => update('ahuTemp', e.target.value || undefined)} />
+                    </div>
+                    <div className="ds-field">
+                      <label htmlFor="ds-ahu-setpoint">AHU setpoint</label>
+                      <input id="ds-ahu-setpoint" type="text" value={settings.ahuSetpoint || ''} placeholder="Automatic"
+                        onChange={e => update('ahuSetpoint', e.target.value || undefined)} />
+                    </div>
+                    <div className="ds-field">
+                      <label htmlFor="ds-fcu-temp">FCU temperature</label>
+                      <input id="ds-fcu-temp" type="text" value={settings.fcuTemp || ''} placeholder="Zone temperature, then space temperature"
+                        onChange={e => update('fcuTemp', e.target.value || undefined)} />
+                    </div>
+                    <div className="ds-field">
+                      <label htmlFor="ds-fcu-setpoint">FCU setpoint</label>
+                      <input id="ds-fcu-setpoint" type="text" value={settings.fcuSetpoint || ''} placeholder="Automatic"
+                        onChange={e => update('fcuSetpoint', e.target.value || undefined)} />
+                    </div>
+                  </div>
                 </div>
-                <MetersEditor
-                  key={`${currentProject.projectId}-meters-${metersRev}`}
-                  value={settings.finMeters}
-                  points={finPoints}
-                  prefix={typeof mappings.finMeterProfile.value?.prefix === 'string' && mappings.finMeterProfile.value.prefix.trim() ? mappings.finMeterProfile.value.prefix : 'PMU'}
-                  onChange={meters => update('finMeters', meters)}
-                />
-              </MappingSection>
-            </div>
-          )}
+              </div>
+            </details>
+          </div>
 
           {activeTab === 'control' && (
             <div className="ds-pane">
