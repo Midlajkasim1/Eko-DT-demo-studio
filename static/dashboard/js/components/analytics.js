@@ -361,7 +361,6 @@ window.EKO_A = (function(){
     return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), keys, per };
   }
   let lastEvidence = null;
-  let lastTod = null;
   const ANOM_RANGES = ['24h','7d','30d','6M'];
   function evidenceWindow(series, E){
     const n = series.vals.length;
@@ -424,9 +423,8 @@ window.EKO_A = (function(){
     { en: 'Afternoon', ar: '\u0628\u0639\u062f \u0627\u0644\u0638\u0647\u0631', range: '11:00-15:00', from: 11, to: 15 },
     { en: 'Evening', ar: '\u0627\u0644\u0645\u0633\u0627\u0621', range: '15:00-19:00', from: 15, to: 19 },
     { en: 'Night', ar: '\u0627\u0644\u0644\u064a\u0644', range: '19:00-24:00', from: 19, to: 24 } ];
-  function selectedBaseline(E, pmuSel){
+  function selectedBaseline(E, ids){
     const map = (E.data.power && E.data.power.baselines) || {};
-    const ids = pmuSel && pmuSel.length ? pmuSel : Object.keys(map);
     let sum = 0, n = 0;
     ids.forEach(id => {
       const v = map[id];
@@ -551,18 +549,35 @@ window.EKO_A = (function(){
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
   }
+  function anomMeters(E){
+    const power = E.data.power;
+    const live = power.pmus || [];
+    const cfg = window.INJECTED_PROJECT_CONFIG;
+    const configured = cfg?.meters?.filter(m => m?.name);
+    const byId = new Map(live.map(m => [m.id, m]));
+    const meters = configured?.length ? configured.map(m => {
+      const reading = byId.get(m.name);
+      return { ...reading, id: m.name, db: reading?.db || m.equip || m.name, main: m.main === true };
+    }) : live;
+    if(cfg?.anomalyAllMeters === true) return meters;
+    const main = meters.filter(m => m.main);
+    if(main.length) return main;
+    /* data-map.js supplies the board links. The sample dashboard has six example boards. */
+    const boardIds = power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
+    const available = new Map(meters.map(m => [m.id, m]));
+    const boards = boardIds.map(id => available.get(id)).filter(Boolean);
+    return boards.length ? boards : meters;
+  }
   function anomParts(E){ return anomPage(E, true); }
   function anomPage(E, partsOnly){
     const d = E.data.anom || {}, ar = E.lang === 'ar';
-    const pmus = E.data.power.pmus || [];
-    /* anomIds comes from data-map.js; the standalone prototype keeps Marsa Al Arab's six */
-    const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
-    const boards = boardIds.map(id => pmus.find(u => u.id === id)).filter(Boolean);
+    const pmus = anomMeters(E);
+    const pmuIds = pmus.map(u => u.id);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
     const maxKwh = Math.max(0, ...kwhVals.map(Math.abs));
     const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
-    const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
+    const heroes = pmus.slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
       return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl" data-dashboard-kpi-label-suffix="${esc(u.id)}">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
@@ -581,17 +596,17 @@ window.EKO_A = (function(){
       E.state.anomWinRange = null;
     }
     const daySel = E.state.anomDays || [];
-    const pmuSel = E.state.anomPmus || [];
-    const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
+    const pmuSel = (E.state.anomPmus || []).filter(id => pmuIds.includes(id));
+    const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, pmus);
     lastEvidence = evFull;
     const evWin = evidenceWindow(evFull, E);
     const evSeries = evidenceSlice(evFull, evWin.from, evWin.to);
-    const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
+    const evCap = pmuSel.length ? pmuSel.join(' · ') : E.t('showingAnomMeters', { n: pmus.length });
     const evidence = `<article class="pwwidget"${C().kpiAttrs('widget.anomEvidence')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomEvidence'))}</span>${chrome2}
         <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
-      <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
+      <div class="fchips">${pmus.map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.includes(u.id)}">${esc(u.id)}</button>`).join('')}</div>
       <div class="fcap">${esc(evCap)}</div>
       <div class="ch39 anch39"><div class="chy39">${evidenceTicks(evSeries).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chplot39">
@@ -619,10 +634,8 @@ window.EKO_A = (function(){
     const todLen = evWin.to - evWin.from + 1;
     const todKeys = (evFull.keys || []).slice(evWin.from, evWin.to + 1);
     const todPrev = (evFull.keys || []).slice(Math.max(0, evWin.from - todLen), evWin.from);
-    const todMeters = boards.length ? boards : pmus;
-    lastTod = { power: E.data.power, range, daySel, pmuSel, meters: todMeters, ar };
-    const todBase = selectedBaseline(E, pmuSel);
-    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, todMeters, todKeys, todPrev, todBase);
+    const todBase = selectedBaseline(E, pmuSel.length ? pmuSel : pmuIds);
+    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, pmus, todKeys, todPrev, todBase);
     const todRows = todLive.any ? todLive.rows : (d.todParts || TOD_PARTS);
     const tod = `<article class="pwwidget"${C().kpiAttrs('widget.anomTod')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomTod'))}</span>
@@ -1510,7 +1523,7 @@ window.EKO_A = (function(){
     }
   }
 
-  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
+  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, anomMeters, fcstPage, redrawEvidence,
            waterPage, waterParts, gasPage, gasParts, spacesSummary, assetsSummary, modRowsPanel,
            heatMode, heatZonesForMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

@@ -15,7 +15,7 @@
     'cv.w.at.t': 'Meter {n} energy', 'cv.w.at.d': 'The energy, voltage and power factor of one meter.',
     'cv.w.aev.t': 'Anomaly evidence', 'cv.w.aev.d': 'The energy over the chosen range, by meter and day.',
     'cv.w.atod.t': 'Time-of-day deviation', 'cv.w.atod.d': 'Each hour of the day against what is expected.',
-    'cv.w.arail.t': 'Meter measurements', 'cv.w.arail.d': 'Current, voltage, frequency, power and energy of every meter.' };
+    'cv.w.arail.t': 'Meter measurements', 'cv.w.arail.d': 'Current, voltage, frequency, power and energy of the listed meters.' };
   const ar = { 'cv.anom.title': 'الشذوذ', 'cv.anom.sub': 'قراءات العدادات والأدلة على كل شذوذ ووقت حدوثه من اليوم.',
     'cv.anom.hint': 'اسحب جدول قياسات العدادات أو مخططًا من شريطه إلى الحافة الجانبية لمخطط أو جدول آخر. اسحب الزاوية لتغيير الحجم. اضغط «تم» للحفظ.',
     'cv.anom.projectHint': 'اسحب جدولاً أو مخططاً من شريطه إلى حافة عنصر آخر لوضعهما جنباً إلى جنب. اسحب الزاوية لتغيير الحجم.',
@@ -23,7 +23,7 @@
     'cv.w.at.t': 'طاقة العداد {n}', 'cv.w.at.d': 'الطاقة والجهد وعامل القدرة لعداد واحد.',
     'cv.w.aev.t': 'أدلة الشذوذ', 'cv.w.aev.d': 'الطاقة خلال المدى المختار، حسب العداد واليوم.',
     'cv.w.atod.t': 'انحراف وقت اليوم', 'cv.w.atod.d': 'كل ساعة من اليوم مقابل المتوقع.',
-    'cv.w.arail.t': 'قياسات العدادات', 'cv.w.arail.d': 'التيار والجهد والتردد والقدرة والطاقة لكل عداد.' };
+    'cv.w.arail.t': 'قياسات العدادات', 'cv.w.arail.d': 'التيار والجهد والتردد والقدرة والطاقة للعدادات المعروضة.' };
   /* a tile's title carries its number, so each of the six has its own name in the library */
   for(let n = 1; n <= 6; n++){ en['cv.w.at' + n + '.t'] = en['cv.w.at.t'].replace('{n}', n); ar['cv.w.at' + n + '.t'] = ar['cv.w.at.t'].replace('{n}', n); en['cv.w.at' + n + '.d'] = en['cv.w.at.d']; ar['cv.w.at' + n + '.d'] = ar['cv.w.at.d']; }
   Object.assign(I.en, en); Object.assign(I.ar, ar);
@@ -40,6 +40,7 @@
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
     pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets, hint: 'cv.anom.hint', projectHint: 'cv.anom.projectHint',
+    availabilityKey: E => Math.min(6, window.EKO_A.anomMeters(E).length),
     /* A full-width table follows the meter tiles. Without tiles it settles into the first row. */
     defaults: { '*': L([['at1', 0, 0, 2, 4], ['at2', 2, 0, 2, 4], ['at3', 4, 0, 2, 4], ['at4', 6, 0, 2, 4], ['at5', 8, 0, 2, 4], ['at6', 10, 0, 2, 4],
       ['arail', 0, 4, 12, 6], ['aev', 0, 10, 12, 8], ['atod', 0, 18, 12, 7]]) },
