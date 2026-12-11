@@ -2064,6 +2064,231 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   margin-bottom: 16px;
 }
 
+.ds-setting-stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ds-setting-stack[hidden] {
+  display: none;
+}
+
+.ds-setting-panel,
+.ds-mapping-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.ds-setting-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ds-setting-panel h3,
+.ds-mapping-content h3,
+.ds-setting-heading > label,
+.ds-setting-toggle strong {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ds-setting-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.ds-setting-panel .ds-field,
+.ds-setting-grid .ds-field {
+  margin: 0;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ds-setting-panel :is(input:not([type="checkbox"]):not([type="range"]), select, textarea),
+.ds-setting-grid input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ds-setting-panel textarea {
+  resize: vertical;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
+
+.ds-setting-panel select {
+  padding-inline-end: 28px;
+}
+
+.ds-setting-hint,
+.ds-setting-error {
+  margin: 0;
+  line-height: 1.45;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ds-setting-error {
+  color: var(--red);
+}
+
+.ds-setting-heading,
+.ds-setting-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.ds-setting-heading {
+  justify-content: space-between;
+}
+
+.ds-setting-heading > output {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ds-setting-toggle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.ds-setting-toggle .ds-setting-hint {
+  display: block;
+  margin-top: 3px;
+}
+
+.ds-setting-toggle input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.ds-setting-divider {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.ds-setting-link {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-setting-link:hover {
+  text-decoration: underline;
+}
+
+.ds-setting-actions .ds-setting-outline {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.ds-mapping-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: none;
+  cursor: pointer;
+}
+
+.ds-mapping-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ds-mapping-section > summary::before {
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border-block-end: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.ds-mapping-section[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.ds-mapping-section > summary > :nth-child(2) {
+  min-width: 0;
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: 500;
+}
+
+.ds-mapping-content {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border-soft);
+  min-width: 0;
+}
+
+.ds-mapping-content .ds-setting-heading > p {
+  flex: 1 1 220px;
+}
+
+.ds-setting-stack :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ds-speed-range {
+  width: 100%;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ds-speed-labels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ds-speed-labels > :first-child { text-align: start; }
+.ds-speed-labels > :last-child { text-align: end; }
+
 .heat-settings {
   display: grid;
   gap: 14px;
@@ -4269,6 +4494,10 @@ details > summary.fpm-gh { cursor: pointer; }
   .ds-tab {
     padding: 9px 3px;
     font-size: 12px;
+  }
+
+  .ds-setting-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ds-setup-editor,

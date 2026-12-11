@@ -38,12 +38,12 @@ const STATUS_COLOR: Record<MappingStatus, string> = {
 }
 
 /** One mapping's validation result: ✓ Valid / ✕ Not Found / ⚠ Cannot Validate / — Not Configured */
-export function StatusBadge({ status, detail }: { status: MappingStatus; detail?: string }) {
+export function StatusBadge({ status, detail, compact = false }: { status: MappingStatus; detail?: string; compact?: boolean }) {
   return (
     <span
       data-status={status}
       title={detail}
-      style={{ color: STATUS_COLOR[status], fontSize: '12px', whiteSpace: 'nowrap', alignSelf: 'center', minWidth: '110px' }}
+      style={{ color: STATUS_COLOR[status], fontSize: '12px', whiteSpace: 'nowrap', alignSelf: 'center', minWidth: compact ? undefined : '110px' }}
     >
       {STATUS_LABEL[status]}
     </span>
@@ -335,33 +335,32 @@ interface MappingSectionProps {
 /** Title, description and Clear around one mapping editor. Clear calls onLoad; the parent
  *  remounts the editor so it shows the block as unset. */
 export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, children }: MappingSectionProps) {
+  const status = result?.status
   return (
-    <div className="ds-field" style={{ marginTop: '28px' }}>
-      <h3 className="ds-section-title">{title}</h3>
-      <p className="ds-hint">{hint}</p>
-      {/* Only the open project's own mapping is shown here. A backend default is never loaded into the editor. */}
-      {!hasValue && (
-        <p className="ds-hint" style={{ margin: '0 0 8px' }} data-testid="block-unset">
-          <StatusBadge status="not_configured" />
-          {unsetText ? ` ${unsetText}` : ' Not set for this project yet. Fill in the fields below and Save Settings; blank fields are not saved.'}
-          {result?.backend_default && " Until then the backend reads this block from its own config.json, which is not this project's mapping."}
-        </p>
-      )}
-      {hasValue && result && (result.items && Object.keys(result.items).length === 0) && (
-        <p className="ds-hint" style={{ margin: '0 0 8px' }}>
-          <StatusBadge status={result.status} detail={result.detail} />
-          {result.detail && ` ${result.detail}`}
-        </p>
-      )}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
-        <button type="button" className="ds-btn ds-btn-secondary" style={smallBtn} disabled={!hasValue}
-          title="Remove this project's setting so the backend default applies"
-          onClick={() => onLoad(undefined)}>
-          Clear
-        </button>
+    <details className="ds-mapping-section">
+      <summary>
+        <span>{title}</span>
+        {error ? <span className="ds-setting-error">Needs attention</span>
+          : status && status !== 'not_configured' ? <StatusBadge status={status} detail={result?.detail} compact />
+          : <span className="ds-setting-hint">{hasValue ? 'Configured' : result?.backend_default ? 'Using defaults' : 'Not configured'}</span>}
+      </summary>
+      <div className="ds-mapping-content">
+        <div className="ds-setting-heading">
+          <p className="ds-setting-hint">{hint}</p>
+          {hasValue && <button type="button" className="ds-setting-link" aria-label={`Clear ${title}`}
+            onClick={() => onLoad(undefined)}>Clear</button>}
+        </div>
+        {!hasValue && (unsetText || result?.backend_default) && (
+          <p className="ds-setting-hint" data-testid="block-unset">
+            {unsetText || 'The project uses the backend’s default mappings for this section.'}
+          </p>
+        )}
+        {hasValue && result?.detail && !Object.keys(result.items ?? {}).length && (
+          <p className="ds-setting-hint">{result.detail}</p>
+        )}
+        {error && <p className="ds-setting-error" role="alert">{error}</p>}
+        {children}
       </div>
-      {children}
-      {error && <div style={{ color: 'var(--red)', fontSize: '12px', marginTop: '6px' }}>{error}</div>}
-    </div>
+    </details>
   )
 }
