@@ -31,19 +31,21 @@ test('no other template lists or enables Data Centre, even with the choice saved
   assert.equal(M.dashboardModuleListed('datacentre', undefined), false)
 })
 
-test('the Data Centre template shows Overview and Data Centre, and Data Centre can be switched off', () => {
+test('the Data Centre template shows Overview, Data Centre and the four pages of the demo, and each can be switched off', () => {
   const resolved = M.resolveDashboardSetup(settings('datacentre'))
   assert.equal(M.DASHBOARD_TEMPLATES.datacentre, 'Data Centre')
-  assert.deepEqual(resolved.modules, ['overview', 'datacentre'])
+  const four = ['systems', 'assets', 'maintenance', 'security']
+  assert.deepEqual([...resolved.modules].sort(), ['overview', 'datacentre', ...four].sort())
   assert.equal(M.dashboardModuleListed('datacentre', 'datacentre'), true)
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { modules: { datacentre: false } })).modules, ['overview'])
-  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { modules: { assets: true } })).modules,
+  const off = Object.fromEntries(four.map(id => [id, false]))
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { modules: { datacentre: false, ...off } })).modules, ['overview'])
+  assert.deepEqual(M.resolveDashboardSetup(settings('datacentre', { modules: { ...off, assets: true } })).modules,
     ['overview', 'datacentre', 'assets'])
   assert.equal(M.resolveDashboardSetup(settings('datacentre', { startModule: 'datacentre' })).startModule, 'datacentre')
 })
 
-test('the Data Centre template offers Live and Demo, not Live + Demo, and never takes the ADNOC profile', () => {
-  for (const [mode, expected] of [['live', 'live'], ['demo', 'demo'], ['hybrid', 'live']]) {
+test('the Data Centre template offers Live, Demo and Live + Demo, and never takes the ADNOC profile', () => {
+  for (const [mode, expected] of [['live', 'live'], ['demo', 'demo'], ['hybrid', 'hybrid']]) {
     assert.equal(M.resolveDashboardSetup(settings('datacentre', { mode })).mode, expected, mode)
   }
   assert.equal(M.adnocDashboard(settings('datacentre', {}, { dashboardSampleData: 'adnoc' })), false)
@@ -110,7 +112,7 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 })
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
-  const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages
+  const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages.filter(id => id.startsWith('datacentre.'))
   assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
@@ -1172,7 +1174,7 @@ test('Live: nothing from the demo or another site is shown', () => {
   assert.equal(data.dataCentre, undefined)
   assert.match(summary, /Not configured/)
   assert.match(panel, /Not configured/)
-  assert.match(panel, /No equipment out of its normal state/)
+  assert.doesNotMatch(panel, /No equipment out of its normal state/, 'no FIN alarm list has been read')
   assert.doesNotMatch(summary + panel, /DC-GF|Data Hall|2\.38|Demo data/)
 })
 
@@ -1648,7 +1650,7 @@ test('Demo: KPIs Energy gives the six tiles, the PUE chart and where the power g
   const h1 = textOf(kpiAt({})), h24 = textOf(kpiAt({ dcKpP: '24h' }))
   assert.match(h1, /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD/.source ? /^Row E, Data Hall 2 East: \d+% of the period above the recommended envelope Room \/ POD All rooms (?:Data Hall \d \w+ )+\d\d:\d\d to \d\d:\d\d Period 1 h 24 h Correlation Energy Thermal Utilisation Energy and water/ : /x/)
   assert.match(h1, /PUE, last 60 min 1\.\d\d category 1, facility over IT at the UPS output CUE \(interim\), last 60 min 0\.\d\d kgCO2e\/kWh grid factor is a stand in Cooling per kW of IT \(UPS output\) 0\.\d\d kW\/kW \d\d% of facility power CO2 as calculated \d\.\d\d t CO2e \d\d:\d\d to \d\d:\d\d location based, one grid factor WUE no source point on this site Mean work order duration \(raised to closed\), last 90 days 65\.3 h 57 corrective orders closed/)
-  assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
+  assert.match(h1, /PUE and where the power goes, \d\d:00 to \d\d:00 .*iPUE PUE 1\.\d\d, \d\d:00 to \d\d:00 (?:Meters are read every 60 s; .* )?Where the facility power goes, \d\d:00 to \d\d:00 \([\d,]+ kW\) IT at the UPS output, hourly [\d,]+ kW 7\d% Cooling and fans [\d,]+ kW \d\d% UPS and distribution losses \(remainder\) \d+ kW \d\.\d% Other 34 kW 1\.0%/)
   assert.match(h24, /PUE, last 24 hours 1\.\d\d .*CUE \(interim\), last 24 hours .*CO2 as calculated \d\d\.\d\d t CO2e \d+ \w+ \d\d:\d\d to \d+ \w+ \d\d:\d\d/)
   assert.match(h24, /PUE and where the power goes, last 24 hours iPUE 1\.0 1\.1 1\.2 1\.3 1\.4 1\.5 PUE 1\.\d\d, \d\d:00 to \d\d:00 (?:(?:\d+ \w+ )?\d\d:00 ){5,8}/)   // the axis names the day only where it turns, so the labels depend on the hour
   assert.match(h24, /^Row E, Data Hall 2 East: \d% of the period/, '24 hours holds the row above the line for a small share')
@@ -1692,7 +1694,7 @@ test('Demo: KPIs Utilisation reuses the Capacity figures for the room and works 
   assert.match(textOf(capAt({})), /Days to 80 percent power 75 days/, 'the same figure as the Capacity page')
   for (const h of ['Data Hall 1 West', 'Data Hall 1 East', 'Data Hall 2 West']) assert.ok(all.includes(h + ' '))
   // a row's share of the hall is its own: the three rows of H2E average to the hall's
-  const html = kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }), cells = [...html.matchAll(/data-lim="(\d)" data-hi="(\d)" style="--dcKpV:([\d.]+)%"><span>(\d+)%/g)]
+  const html = kpiAt({ dcKpTab: 'util', dcKpRoom: 'H2E' }), cells = [...html.matchAll(/data-lim="(\d)" data-hi="(\d)" data-u="(\d)"><span>(\d+)%/g)]
   assert.equal(cells.length, 12, 'four lines of three cells')
   const p = i => +cells[i * 3][4], mean = (p(1) + p(2) + p(3)) / 3
   assert.ok(Math.abs(mean - p(0)) < 1.5, 'rows average to the room: ' + [p(0), p(1), p(2), p(3)])
@@ -2184,19 +2186,23 @@ test('Demo: the Capacity plan is drawn from the site model, as the demo draws it
   assert.ok(w(bigSvg) > 8, 'on the large plan the racks of a hall spread into cells across its width')
 })
 
-test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the designed state', () => {
+// the make-up tank filled three times this week: the state that raises the fill alarm
+const cduFills = o => { Object.assign(o.data.dataCentre.cdu, { fillsAgoH: [140, 83.3, 51.6] }); return o }
+
+test('Liquid cooling (CDU): the seven chips, six tiles and no alarm: the pump changeover is overdue, as in the demo', () => {
   const { cduAt, window } = overview('demo')
   popStub(window)
   const html = cduAt({}), chips = cduChips(html), tiles = cduTiles(html)
   assert.deepEqual(Object.keys(chips), ['cool', 'red', 'leak', 'fac', 'loop', 'dew', 'due'])
-  assert.deepEqual(Object.values(chips).map(c => c.st), ['normal', 'normal', 'alarm', 'normal', 'normal', 'normal', 'normal'])
+  assert.deepEqual(Object.values(chips).map(c => c.st), ['normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'attention'])
   assert.match(chips.cool.text, /Cooling Normal 42\.0 °C, 1\.28 L\/min per kW/)
   assert.match(chips.red.text, /Redundancy Normal N\+1 held: pumps, CDUs, feeds A and B/)
-  assert.match(chips.leak.text, /Leak, level Alarm 3 fill starts in 7 days, baseline 1 a week/)
+  assert.match(chips.leak.text, /Leak, level Normal No leak; tank 82 %; fills normal/)
   assert.match(chips.fac.text, /38\.0 °C, 1,180 L\/min, valve 48 %/)
   assert.match(chips.loop.text, /Approach \+0\.6 K on baseline; filter 47 %; sample in limits/)
   assert.match(chips.dew.text, /27\.9 K above room dew point/)
-  assert.match(chips.due.text, /Nothing overdue; pump changeover in 2 d/)
+  assert.match(chips.due.text, /Attention Pump changeover overdue/)
+  assert.match(html, /No active alarm on this pod/)
   assert.match(tiles.sup, /TCS supply\s+42\.0 °C Setpoint 42 °C · alarm above 44 °C/)
   assert.match(tiles.ret, /Return and ΔT\s+52\.0 °C Calculated · ΔT 10\.0 K/)
   assert.match(tiles.flow, /Flow\s+1,224 L\/min Calculated · 1\.28 L\/min per kW · minimum 1,120 L\/min/)
@@ -2206,7 +2212,7 @@ test('Liquid cooling (CDU): the seven chips, six tiles and the one alarm of the 
 })
 
 test('Liquid cooling (CDU): the alarms panel lists one row for fills above baseline, from an EKO rule, and the control state', () => {
-  const { cduAt, window } = overview('demo')
+  const { cduAt, window } = cduFills(overview('demo'))
   popStub(window)
   const html = cduAt({}), al = html.match(/<ul class="dcCduAl">[\s\S]*?<\/ul>/)[0]
   assert.equal((al.match(/<li class="dcCduAr"/g) || []).length, 1)
@@ -2223,7 +2229,7 @@ test('Liquid cooling (CDU): the alarms panel lists one row for fills above basel
 })
 
 test('Liquid cooling (CDU): the calculated values follow the formulas and balance within 2 %', () => {
-  const { E, window } = overview('demo'), D = window.EKO_DC_CDU, v = D.V(E), c = D.calc(E, v)
+  const { E, window } = cduFills(overview('demo')), D = window.EKO_DC_CDU, v = D.V(E), c = D.calc(E, v)
   assert.ok(Math.abs(c.C01 - 4) < 1e-9 && Math.abs(c.C02 - 10) < 1e-9)
   assert.ok(Math.abs(c.C03 - 1224 / 960) < 1e-9)
   assert.ok(Math.abs(c.C04 - 1224 / 60 * 1.015 * 3.94 * 10) < 1e-6)
@@ -2232,13 +2238,13 @@ test('Liquid cooling (CDU): the calculated values follow the formulas and balanc
   assert.ok(c.C08 > 25 && c.C08 < 30)
   assert.equal(c.C09, 'held'); assert.equal(c.C10, 'held')
   assert.ok(Math.abs(c.C11 - 46.667) < 0.01)
-  assert.equal(c.C15.wk, 3); assert.equal(c.C17, 5)
+  assert.equal(c.C15.wk, 3); assert.equal(c.C17, 13)
   assert.equal(c.band.lo, 90)
   assert.ok(Math.abs(c.C16.app - 0.6) < 1e-9)
 })
 
 test('Liquid cooling (CDU): conditions raise their rules, with the right priority, and the chips follow', () => {
-  const { cduAt, data, window } = overview('demo'), X = data.dataCentre.cdu, keep = JSON.stringify(X)
+  const { cduAt, data, window } = cduFills(overview('demo')), X = data.dataCentre.cdu, keep = JSON.stringify(X)
   const reset = () => { Object.assign(X, JSON.parse(keep)) }
   const rows = html => [...html.matchAll(/data-al="(A\d\d)" data-p="(\w+)"/g)].map(m => m[1] + ':' + m[2])
   X.tank.levelPct = 30
@@ -2282,7 +2288,7 @@ test('Liquid cooling (CDU): the loop drawing has the dry coolers, facility water
 })
 
 test('Liquid cooling (CDU): the trend chart changes with the metric and the range and ends on the value now', () => {
-  const { cduAt } = overview('demo')
+  const { cduAt } = cduFills(overview('demo'))
   const label = h => cdText(h.match(/<svg class="dcKpSvg dcCduSvg"[\s\S]*?<\/svg>/)[0])
   const app = cduAt({ dcCduMetric: 'app', dcCduRange: '24' })
   assert.match(label(app), /Baseline 3\.4 K/); assert.match(label(app), /24 h/); assert.match(label(app), /\b4\.0\b/)
@@ -2361,7 +2367,7 @@ test('Liquid cooling (CDU): Coolant tab shows the lab result against its limits,
 })
 
 test('Liquid cooling (CDU): Baseline tab compares now with commissioning at the same load band', () => {
-  const { fire, html } = cduDrive()
+  const { fire, html } = cduFills(cduDrive())
   fire('dcCduTab', { v: 'baseline' })
   const t = cdText(html().match(/data-tab="baseline"[\s\S]*?<\/ul>|data-tab="baseline"[\s\S]*?<\/p><\/div>/)[0])
   assert.match(t, /Load band 90 to 100 % \(now 100 %\)/)
@@ -2378,7 +2384,7 @@ test('Liquid cooling (CDU): Maintenance tab has run hours, the changeover, filte
   fire('dcCduTab', { v: 'maint' })
   const h = html(), t = cdText(h.match(/data-tab="maint"[\s\S]*$/)[0])
   assert.match(t, /CDU-AI-01 pump A 6,240 h Running/); assert.match(t, /CDU-AI-02 pump B 395 h Stopped/)
-  assert.match(t, /Last pump changeover .*, 5 days ago, weekly/)
+  assert.match(t, /Last pump changeover .*, 13 days ago, weekly/)
   assert.match(t, /Filter last cleaned .*; loading 47 %/); assert.match(t, /Next service \d+ \w+ \d{4}/)
   const log = [...h.match(/<ul class="dcCduLog">[\s\S]*?<\/ul>/)[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map(m => cdText(m[0]))
   assert.equal(log.length, 5)
@@ -2405,7 +2411,7 @@ test('Liquid cooling (CDU): the alarm rules card lists the 26 rules in two group
 })
 
 test('Liquid cooling (CDU): acknowledging takes two presses, records who and when in EKO, and nothing else changes', () => {
-  const { fire, html, E2, data } = cduDrive(), before = JSON.stringify(data.alarms)
+  const { fire, html, E2, data } = cduFills(cduDrive()), before = JSON.stringify(data.alarms)
   assert.match(html(), /data-act="dcCduAck" data-id="A19" aria-pressed="false">Acknowledge in EKO</)
   fire('dcCduAck', { id: 'A19' })
   let h = html()
@@ -2541,7 +2547,7 @@ const inv = html => cdText((html.match(/<div class="alcard dcCard dcCduOv dcCduI
 const lkc = html => cdText((html.match(/<div class="alcard dcCard dcCduLkCard"[\s\S]*?<\/aside>/) || [''])[0])
 
 test('Liquid cooling (CDU): an alarm row opens its investigation, with what EKO reads, where, what to check and what the operator does', () => {
-  const { fire, html, E2 } = cduDrive()
+  const { fire, html, E2 } = cduFills(cduDrive())
   assert.match(html(), /<button type="button" class="dcCduAt dcCduAtB" data-act="dcCduOv" data-v="inv:A19" aria-label="Fill events above baseline: Open the investigation for A19"/)
   fire('dcCduOv', { v: 'inv:A19' })
   let h = html(), t = inv(h)
@@ -2603,7 +2609,7 @@ test('Liquid cooling (CDU): the CDU fault playback stops the duty CDU, lights th
 })
 
 test('Liquid cooling (CDU): the leak scenario goes through four steps, shows the leak on the drawing and the dip in the tile, and ends clean', () => {
-  const { fire, html, E2, data } = cduDrive(), before = JSON.stringify(data)
+  const { fire, html, E2, data } = cduFills(cduDrive()), before = JSON.stringify(data)
   fire('dcCduWalk', { v: 'leak' })
   let h = html(), t = lkc(h)
   assert.match(cdText(h.match(/<div class="dcCduWk"[\s\S]*?<\/div>/)[0]), /^Walkthrough: Leak scenario · showing the diagram/)
@@ -3109,6 +3115,7 @@ test('Replay: the Power chain tiles and the ladder rows carry the step, and the 
   assert.equal(E2.state.dcRp, 1)
   let h = html(); assert.match(h, /data-live="0"/); assert.match(h, /data-live="1"/)
   E2.set({ dcPcTab: 'single' }); h = html()
+  assert.doesNotMatch(h, /NaN|undefined/, 'the PDU in its planned work has no load figure: its work order stands there')
   assert.match(h, /class="dcRp"/, 'the bar is on the Single line too'); assert.match(h, /data-live="1"/)
   E2.set({ dcPcTab: 'events' }); h = html()
   assert.ok(/data-rp="cur"/.test(h) && /data-rp="done"/.test(h) && /data-rp="next"/.test(h), 'the ladder shows the step, the done and the next')
@@ -3265,4 +3272,94 @@ test('a rebuilt dashboard gets the Thermal rack words, actions and widgets again
   for (const act of ['dcRack', 'dcRkBack', 'dcRkTrace', 'dcRkOpen', 'dcCfdOpen'])
     assert.equal(typeof window.EKO_PLUGIN_ACTS[act], 'function', act)
   assert.equal(typeof window.EKO_P.WIDGETS.dcThermalPanel, 'function')
+})
+
+test('the Data Centre template ticks only the data centre subpages of Systems, Assets and Security; the others can be ticked', () => {
+  const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages.filter(id => !id.startsWith('datacentre.'))
+  assert.deepEqual(subs().sort(), ['assets.reg', 'security.evac', 'systems.data', 'systems.electrical'])
+  assert.ok(subs({ subpages: { 'systems.hvac': true } }).includes('systems.hvac'))
+  assert.ok(subs({ subpages: { 'security.cams': true } }).includes('security.cams'))
+  assert.ok(!subs({ subpages: { 'systems.electrical': false } }).includes('systems.electrical'))
+  // a project on another template keeps every subpage on
+  const medical = M.resolveDashboardSetup(settings('medical', { modules: { security: true } })).subpages
+  for (const id of ['systems.hvac', 'systems.life', 'security.cams']) assert.ok(medical.includes(id), id)
+})
+
+// Systems and Security, rendered with the shared parts stubbed
+function sysAt(sub, lang = 'en', state = {}) {
+  const o = overview('demo', lang), { window } = o
+  Object.assign(window.EKO_C, { kpiAttrs: id => ` data-k="${id}"`, icon: () => '' })
+  const esc = v => String(v)
+  window.EKO_A = { systemsSummary: E => '<div class="sysgroups">' + E.data.systems.groups.map(g => esc(g.labelEn) + ' ' + E.data.alarms.filter(a => g.sysKey.includes(a.sys)).length + ' ' +
+    g.cards.map(c => [c.labelEn, c.v || c.val || c.pct, c.u, c.capEn || c.wordEn, c.chipEn].filter(Boolean).join(' ')).join(' | ')).join(' || ') + '</div>' }
+  const E = { ...o.E, state: { sub, ...state }, navName: (m, s) => s, alarmInGroup: (a, g) => g.sysKey.includes(a.sys) }
+  const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return { ...o, sum: text(window.EKO_P.WIDGETS.dcSysSummary(E)), panel: window.EKO_P.WIDGETS.dcSysPanel(E), E, text }
+}
+
+test('Demo: Systems shows the data halls and this site\'s cooling and electrical figures, without the shelved alarm', () => {
+  const { sum, panel } = sysAt()
+  assert.match(sum, /Data halls .*Data Hall 2 East inlet 31\.1 °C · A and B/)
+  assert.match(sum, /Data Hall 1 East inlet 22\.8 °C · A only/)
+  assert.match(sum, /Cooling 4 OVERALL HEALTH 87\.1 % 4 of 31 assets with an alarm \| CHILLERS 5 \/ 6 N\+1 available · 4 running 1 tripped \| ROOF FANS 19 \/ 20 1 stopped \| CHILLED WATER SUPPLY 7 /)
+  assert.match(sum, /Electrical 1 OVERALL HEALTH 96\.3 % 1 of 27 assets with an alarm \| GENERATORS 12 \/ 12 /)
+  assert.equal((panel.match(/class="dcSyA"/g) || []).length, 22)
+  assert.doesNotMatch(panel, /ACU-DC-GF-01/)
+})
+
+test('Demo: the HVAC and Electrical subpages list their own equipment and alarms', () => {
+  const open = { dcSyOpen: { ch: true, plant: true, sa: true, inc: true, ups: true, pdu: true, feeds: true } }
+  const cool = sysAt('hvac', 'en', open), power = sysAt('electrical', 'en', open)
+  assert.match(cool.sum, /Chillers 5 of 6 available .*CH-DC-GF-03 Tripped .*Supply header 7\.0 °C .*Data Hall 2 East 21\.8 °C · limit 21 °C/)
+  assert.equal((cool.panel.match(/class="dcSyA"/g) || []).length, 4)
+  assert.match(power.sum, /UTIL-01 3,454 of 6,500 kW .*UPS-2B 672 kW · 31% · battery 25 min .*PDU-H1E-B .*in its window · feed B .*Data Hall 1 East .*Feed A only/)
+  assert.equal((power.panel.match(/class="dcSyA"/g) || []).length, 1)
+  assert.match(sysAt('hvac', 'ar').sum, /المبردات 5 من 6 متاحة/)
+  assert.match(sysAt('life').sum, /Nothing for this page in the Data Centre demo/)
+})
+
+test('Demo: Systems groups fold; one with an alarm starts open, the others keep their summary line', () => {
+  const power = sysAt('electrical')
+  assert.match(power.sum, /Incomer and transfer switches.*UTIL-01 3,454 of 6,500 kW/)
+  assert.doesNotMatch(power.sum, /ATS-A/)
+  assert.match(power.sum, /UPS systems Medium .*UPS-1A/)
+  assert.match(power.sum, /PDUs Planned .*PDU-H1E-B WO-7299/)
+  assert.doesNotMatch(sysAt('electrical', 'en', { dcSyOpen: { ups: false } }).sum, /UPS-1A/)
+  for (const act of ['dcSyFold', 'dcSyHall']) assert.equal(typeof power.window.EKO_PLUGIN_ACTS[act], 'function', act)
+})
+
+test('Demo: a Systems alarm says who acknowledged it and when, or that nobody has, with its value and limit', () => {
+  const cool = sysAt('hvac'), power = sysAt('electrical')
+  assert.match(cool.text(cool.panel), /SA-H2E .*Not acknowledged in EKO +21\.8 °C, limit 21 °C/)
+  assert.match(power.text(power.panel), /UPS-2B .*Acknowledged in EKO \d.* by the duty engineer/)
+})
+
+test('Demo: an alarm acknowledged on an earlier day keeps its date once the dashboard has read it', () => {
+  const o = sysAt('electrical'), a = o.data.alarms.find(x => x.asset === 'UPS-2B'), atMs = Date.parse(a.ack.at)
+  a.ack = { who: a.ack.who, atMs, time: 'Thu 10:33' }
+  assert.doesNotMatch(o.text(o.window.EKO_P.WIDGETS.dcSysPanel(o.E)), /Thu 10:33/)
+})
+
+test('Demo: Assets and Maintenance carry this site\'s register and work orders; Security says what the model does not hold', () => {
+  const { data, window, E, text } = sysAt()
+  assert.equal(data.registerTotal, data.assets.length); assert.equal(data.landing.wosSynced, 7)
+  assert.equal(new Set(data.assets.map(a => a.id)).size, data.assets.length, 'no equipment twice')
+  const wo = data.assets.find(a => a.id === 'CH-DC-GF-03'); assert.deepEqual([wo.wos, wo.wost, wo.zone], [1, 'prog', 'Hall 1 west wall'])
+  for (const o of data.maintenance.wos) assert.ok(data.assets.some(a => a.id === o.asset) && o.dueH > 0 && o.taskAr, o.id)
+  assert.deepEqual([data.pm.done, data.pm.due], [90, 92])
+  // Maintenance > KPIs: the asset health table's lowest eight, as the shared page scores them
+  assert.equal(JSON.stringify(data.maintenance.health.weights), JSON.stringify([['alarms', 0.35], ['wos', 0.25], ['pm', 0.2], ['age', 0.2]]))
+  let low, sec = window.EKO_MNT
+  window.EKO_MNT = { page: own => { low = own.data.assets.filter(a => (a.alarms || []).length).map(a => [a.id, 40 * a.alarms.length * 0.35 + 30 * (a.wos || 0) * 0.25]).sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]); return '' } }
+  window.EKO_P.WIDGETS.dcMnt(E); window.EKO_MNT = sec
+  assert.equal(low.join(), ['CH-DC-GF-03', 'CH-DC-GF-05', 'FAN-DC-RF-07', 'RK-DC-H2-E16', 'UPS-2B', 'ACU-DC-GF-01', 'RK-DC-H1-B10', 'RK-DC-H2-B12'].join())
+  assert.match(text(window.EKO_P.WIDGETS.dcSecSummary(E)), /Cameras Not in this model .*Evacuation routes Not drawn/)
+  assert.match(text(window.EKO_P.WIDGETS.dcEvac(E)), /Needs the architecture model/)
+  assert.equal(window.EKO_LAYOUTS['sys-data'].widgets[0].type, window.EKO_LAYOUTS['dc-health'].widgets[0].type)
+})
+
+test('Live: Systems and Security stay the dashboard\'s own pages', () => {
+  const { window } = overview('live')
+  assert.equal(window.EKO_P.WIDGETS.dcSysSummary, undefined)
+  assert.equal(window.EKO_LAYOUTS.systems, undefined)
 })

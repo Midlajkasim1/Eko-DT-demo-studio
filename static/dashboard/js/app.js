@@ -1446,7 +1446,7 @@
     } else {
       /* E15 port: the page frame (headline, how-to-read line, tiles, tabs) on every page of a project on the extended module set (the Hospital). A project on the standard module set, Marsa Al Arab included, keeps its own page layouts. */
       const framed = window.EKO_FRAME && window.EKO_MODULES === 'extended';
-      const content = C.customizeKpis(P.renderPage(E));
+      const content = C.extraReadings(E, C.customizeKpis(P.renderPage(E)));
       const pageHtml = NB((stacked ? pagehead() : '') + (framed ? window.EKO_FRAME.apply(E, content) : content));
       if(pageHtml !== lastMountHtml){
         lastMountHtml = pageHtml;

@@ -347,6 +347,28 @@ window.EKO_C = (function(){
     return template.innerHTML;
   }
 
+  /* Dashboard Setup > Extra readings: the project's own Data Mapping keys, as a card on the page each was given. FIN readings only,
+     so none in Demo; a key FIN has no value for reads "--". */
+  function extraReadings(E, html){
+    const setup = window.INJECTED_PROJECT_CONFIG?.dashboard;
+    if(!setup?.extras?.length || setup.mode === 'demo') return html;
+    const page = E.state.sub ? E.state.module + '.' + E.state.sub : E.state.module;
+    const mine = setup.extras.filter(x => x.page === page);
+    if(!mine.length) return html;
+    const power = window.DashboardData?.power || {};
+    const value = key => { const v = power[key];
+      if(v == null || v === '') return '--';
+      const n = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? +v : null;
+      return n == null ? esc(String(v)) : esc(n.toLocaleString('en-US', { maximumFractionDigits: 2 })) + (power.units?.[key] ? ` <small>${esc(power.units[key])}</small>` : ''); };
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const root = template.content, at = root.querySelector('.pwarea') || root.querySelector('#ovp:not([data-tree]) .ovpad') || root.querySelector('#ovp .ovpad') || root.firstElementChild;
+    if(!at) return html;
+    at.insertAdjacentHTML('beforeend', `<section class="ekExtra" aria-label="${esc(E.t('extraReadings'))}"><h3>${esc(E.t('extraReadings'))}</h3><div class="ekExtraGrid">${mine.map(x =>
+      `<div class="ekExtraCard" data-extra="${esc(x.key)}"><span>${esc(x.name)}</span><b dir="ltr">${value(x.key)}</b></div>`).join('')}</div></section>`);
+    return template.innerHTML;
+  }
+
   function execSummary(E){
     const enabled = window.INJECTED_PROJECT_CONFIG?.dashboard?.enabledKpis || [];
     const visible = E.data.summary.filter(r => !r.optIn || enabled.includes('overview.' + r.key));
@@ -2345,7 +2367,7 @@ window.EKO_C = (function(){
   }
   const kwhBasis = (E, kwh, tb) => E.t('basisKwh', { kwh: fmt(kwh, kwh < 100 ? 2 : 0), basis: tb.text });
 
-  return { alarmCenterWo, esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
+  return { alarmCenterWo, esc, fmt, chartScale, icon, dicon, kpiAttrs, customizeKpis, extraReadings, tariffBasis, emissionBasis, kwhBasis, pbox, spine, alarmWorded, aiBtn, ctl, sevGlyph, sevAction, sevTipFor, actTip, sparkPath, ribbon, woBtn, brandLogo, utilitiesSummary, mkEye, medicalAsset, medicalAlarm, medicalTimeControls,
            execSummary, energySummary, alarmModPanel, alarmCenterPanel, alarmCenterSummary, alarmCenterAlarms, energyModPanel, alarmTotals, alarmReturned, alarmShelved,
            powerPage, powerParts, consModelPanel, utilitiesPanel, registerTable, assetPanel, summaryShell, treeShell, modShell, docsFor };
 })();

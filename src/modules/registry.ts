@@ -18,8 +18,13 @@ export interface PluginModule {
   scripts: readonly string[]
   /** false: the module has no sample data yet, so its template offers Live only */
   demoData: boolean
+  /** true: its template also offers Live + Demo */
+  hybrid?: boolean
   /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
   subpages: readonly { id: string; label: string }[]
+  /** The dashboard's own pages its template has ticked at the start, and the subpages of any page it leaves unticked
+      ('systems.hvac'). The project's own choice comes first; the others stay tickable. */
+  pages?: { on: readonly string[]; off: readonly string[] }
 }
 
 export const PLUGIN_MODULES: readonly (PluginModule & { id: PluginModuleId })[] = MODULES

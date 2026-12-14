@@ -115,6 +115,7 @@ export function applyDashboardPreset(preset: DashboardPreset, settings: ProjectA
     appliedPresetId: preset.id,
     mode: current?.mode ?? (settings.dashboardDemo === true ? 'demo' : 'live'),
     bindings: current ? settings.dashboard?.bindings : undefined,
+    extras: current ? settings.dashboard?.extras : undefined,
   }
 
   // The destination decides which routes are available, including the Hospital Schematic.
