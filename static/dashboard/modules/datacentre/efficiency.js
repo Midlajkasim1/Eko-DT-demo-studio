@@ -159,8 +159,9 @@
       fires: runs.filter(r => r.len >= c.drift.forMin).map(r => ({ from: r.from, to: r.to })), near: runs.filter(r => r.len < c.drift.forMin && r.len >= c.drift.nearMin).map(r => ({ from: r.from, to: r.to })) };
     drift.on = drift.fires.length > 0;
     /* 2. chiller short cycling: the trip of a chiller is a stop and the standby unit's start a start; more than maxCycles in any windowH hours is a finding */
-    const dc = dcOf(E), ch = (dc.thermal || {}).chillers || {}, trip = (E.data.alarms || []).find(a => /^CH-/.test(a.asset || '') && a.kind === 'tripped' && raisedMs(a) > now - DAY) ||
-      (E.data.alarms || []).find(a => /^CH-/.test(a.asset || '') && a.type === 'chiller' && /trip/i.test(a.kind || a.title || '') && raisedMs(a) > now - DAY);
+    const inDay = a => raisedMs(a) > now - DAY && raisedMs(a) < now + MIN;
+    const dc = dcOf(E), ch = (dc.thermal || {}).chillers || {}, trip = (E.data.alarms || []).find(a => /^CH-/.test(a.asset || '') && a.kind === 'tripped' && inDay(a)) ||
+      (E.data.alarms || []).find(a => /^CH-/.test(a.asset || '') && a.type === 'chiller' && /trip/i.test(a.kind || a.title || '') && inDay(a));
     const cyc = { id: 'shortCycle', cfg: c.cycle, units: ch.total || 6, running: ch.running || 0, trip: trip ? { asset: trip.asset, at: raisedMs(trip) } : null, fires: [], near: [], on: false };
     /* 3. the A and B feed PDUs of each room: the spread over the pair, outside a maintenance window on either */
     const nodes = ((dc.power || {}).nodes || []).filter(n => n.type === 'pdu'), win = (dc.work || [])[0] || null;
