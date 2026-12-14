@@ -309,6 +309,8 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     hospitalHvac: hospitalHvacEnabled(meta),
     /* the project's own boards; null = the built-in board keys, where the project maps them */
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
+    /* Data Centre: the equipment Data Mapping lists; the dashboard shows no other */
+    dcEquipment: Array.isArray(s.finDcEquipment) ? s.finDcEquipment : [],
     /* the project's own meters; null = every meter FIN reports */
     meters: Array.isArray(s.finMeters) && s.finMeters.length
       ? s.finMeters.map(m => ({
@@ -482,6 +484,7 @@ export function toBackendSettings(settings: ProjectApiSettings | undefined): Pro
   if (polled.history) out.finEndpoints = polled.history
   if (Array.isArray(s.finPowerBoards) && s.finPowerBoards.length) out.finPowerBoards = s.finPowerBoards
   if (Array.isArray(s.finMeters) && s.finMeters.length) out.finMeters = s.finMeters
+  if (Array.isArray(s.finDcEquipment) && s.finDcEquipment.length) out.finDcEquipment = s.finDcEquipment
   if (Array.isArray(s.finDocuments)) out.finDocuments = s.finDocuments
   if (s.pointControl && typeof s.pointControl === 'object') out.pointControl = s.pointControl
   return out

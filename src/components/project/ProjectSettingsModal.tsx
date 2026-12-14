@@ -34,6 +34,7 @@ import {
 import type { JsonObject } from '@/lib/mappingRows'
 import { validateMappings, type ValidationResponse } from '@/lib/mappingValidation'
 import { FinPointMapping } from '@/components/project/FinPointMapping'
+import { DcEquipmentEditor } from '@/components/project/DcEquipment'
 import { FinDocumentsEditor } from '@/components/project/FinDocumentsEditor'
 import { PowerBoardsEditor } from '@/components/project/FinPowerBoards'
 import { PointControlEditor } from '@/components/project/PointControlEditor'
@@ -307,6 +308,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const kpiReturn = useRef<{ opener: HTMLButtonElement; scrollTop: number } | null>(null)
   // remounts the Power boards editor when its content is replaced (opening a project, Clear)
   const [boardsRev, setBoardsRev] = useState(0)
+  const [dcRev, setDcRev] = useState(0)
   const [metersRev, setMetersRev] = useState(0)
   const [docsRev, setDocsRev] = useState(0)
   const [docsError, setDocsError] = useState<string | null>(null)
@@ -1070,6 +1072,23 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   </MappingSection>
                 )
               })}
+
+              {dashboardSetup?.template === 'datacentre' && (
+                <MappingSection
+                  title="Data Centre Equipment"
+                  hint="The equipment on the Data Centre pages, and the FIN point behind each reading. Not mapped shows --."
+                  hasValue={!!settings.finDcEquipment?.length}
+                  unsetText="Nothing mapped yet. The Data Centre pages show no FIN equipment until it is listed here."
+                  onLoad={() => { update('finDcEquipment', undefined); setDcRev(r => r + 1) }}
+                >
+                  <DcEquipmentEditor
+                    key={`${currentProject.projectId}-dc-${dcRev}`}
+                    value={settings.finDcEquipment}
+                    points={finPoints}
+                    onChange={rows => update('finDcEquipment', rows)}
+                  />
+                </MappingSection>
+              )}
 
               <MappingSection
                 title="O&M and warranty"

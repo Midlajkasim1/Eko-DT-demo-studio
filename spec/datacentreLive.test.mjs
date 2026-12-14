@@ -7,13 +7,14 @@ import { build } from 'esbuild'
 
 // Data Centre on FIN data (live.js), and Data Mapping's own keys placed on dashboard pages (Extra readings).
 const point = (navName, currentValue, unit = '', bool = null) => ({ navName, currentValue, unit, bool, reporting: true })
-const unit = (id, ...points) => ({ id, finId: 'x', st: 'ok', points })
-function load(mode, { demo } = {}) {
+const unit = (id, ...points) => ({ id, finId: 'x', st: 'ok', points: points.map(p => ({ ...p, id: `p:dc:r:${id}.${p.navName}` })) })
+const link = (type, name, ...fields) => ({ type, name, equip: name, points: Object.fromEntries(fields.map(f => [f, `p:{project}:r:${name}.${f}`])) })
+function load(mode, { demo, links = [] } = {}) {
   const own = () => 'OWN', ids = ['dcSummary', 'dcPanel', 'dcPower', 'dcCdu', 'dcCfdPg']
   const WIDGETS = Object.fromEntries(ids.map(id => [id, demo ? () => '<div class="pwarea">DEMO</div>' : own]))
   const site = { alarms: [], assets: demo ? [{ id: 'CH-DC-GF-01' }] : [], dataCentre: demo }
   const window = {
-    EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS }, INJECTED_PROJECT_CONFIG: { dashboard: { mode } }, EKO_DATA: { marsa: site },
+    EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS }, INJECTED_PROJECT_CONFIG: { dashboard: { mode }, dcEquipment: links }, EKO_DATA: { marsa: site },
     EKO_C: { summaryShell: (E, t, inner) => inner, modShell: (E, t, a, b, inner) => inner },
     EKO_DC_UI: { esc: v => String(v), num: v => String(v), hhmm: () => '10:00', active: () => [], worstFirst: () => 0, raisedMs: () => 0,
       t: (E, key, vars = {}) => E.t(key).replace(/\{(\w+)\}/g, (m, k) => vars[k]) },
@@ -24,8 +25,12 @@ function load(mode, { demo } = {}) {
 }
 
 test('Live: a page shows the FIN equipment that is its own, "--" where FIN has no reading, and keeps its own "Not configured" with none', () => {
-  const { W, E, site } = load('live')
+  const links = [link('ups', 'UPS_A_01', 'OutputPower', 'UPSMode'), link('ups', 'UPS_B_01', 'AlarmStatus')]
+  const { W, E, site } = load('live', { links })
   assert.equal(W.dcPower(E), 'OWN')
+  site.assets = [unit('UPS_C_01', point('OutputPower', '9kW', 'kW'))]
+  assert.match(W.dcPower(E), />--</, 'a point is read only where Data Mapping chose it')
+  assert.doesNotMatch(W.dcPower(E), /UPS_C_01/)
   site.assets = [unit('UPS_A_01', point('OutputPower', '600.7kW', 'kW'), point('UPSMode', 'Normal')), unit('UPS_B_01', point('AlarmStatus', 'Off', '', false))]
   const html = W.dcPower(E)
   assert.match(html, /UPS_A_01/)
@@ -37,11 +42,10 @@ test('Live: a page shows the FIN equipment that is its own, "--" where FIN has n
 
 test('a unit is in alarm by its own alarm point, and says so', () => {
   const { window: { EKO_DC_LIVE: L } } = load('live')
-  const state = (...p) => L.stateOf(L.build([unit('CHILLER_01', ...p)]).list[0])[0]
+  const state = (...p) => L.stateOf(L.build([unit('CHILLER_01', ...p)], [link('chiller', 'CHILLER_01', ...p.map(x => x.navName))].map(m => (p.length ? m : { ...m, points: {} }))).list[0] || { asset: {}, pts: new Map() })[0]
   assert.equal(state(point('RunStatus', 'On', '', true), point('AlarmStatus', 'On', '', true)), 'alarm')
   assert.equal(state(point('RunStatus', 'Off', '', false)), 'stop')
   assert.equal(state(), 'noData')
-  assert.deepEqual(['HUPS', 'UPS_DB_A_01', 'UPS_CDU_01', 'Diesel_Gen', 'MV_TX_01', 'DATA_CENTER CDU_1_01', 'PUMP_1'].map(L.kindOf), ['ups', 'upsdb', 'ups', 'gen', 'tx', 'cdu', null])
 })
 
 const ctx = { console: {}, window: {} }
@@ -49,7 +53,8 @@ vm.runInNewContext(fs.readFileSync(new URL('../static/dashboard/modules/datacent
 
 test('Live + Demo: FIN readings replace the demo ones, the demo equipment stays, and a page can show either', () => {
   const dc = ctx.window.EKO_DC_DEMO.site
-  const { W, E, site } = load('hybrid', { demo: dc })
+  const links = [link('chiller', 'CHILLER_01', 'RunStatus', 'ChillerLoad'), link('ups', 'UPS_A_01', 'OutputPower')]
+  const { W, E, site } = load('hybrid', { demo: dc, links })
   assert.match(W.dcPower(E), /DEMO/)
   site.assets = [unit('CHILLER_01', point('RunStatus', 'On', '', true), point('ChillerLoad', '77%', '%')), unit('UPS_A_01', point('OutputPower', '600.7kW', 'kW'))]
   assert.equal(site.assets.map(a => a.id).join(), 'CHILLER_01,UPS_A_01,CH-DC-GF-01')

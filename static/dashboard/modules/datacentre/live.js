@@ -1,4 +1,5 @@
-/* Data Centre plug-in: FIN data. The equipment FIN sends is matched by its FIN name (CHILLER_01, UPS_A_01, PDU_A1_01 …).
+/* Data Centre plug-in: FIN data. The pages show the equipment the project lists in Settings > Data Mapping > Data Centre Equipment,
+   each reading from the FIN point chosen for it there.
    Live: each Data Centre page shows the FIN equipment that belongs to it, and only FIN's readings ("--" where FIN has none).
    A page FIN has nothing for keeps "Not configured". Live + Demo: a page FIN has data for opens on it, with a switch to the demo's own view; the others show the demo. */
 (function(){
@@ -40,7 +41,7 @@
     kUps: ['UPS output', 'خرج UPS'], kPdu: ['PDU load', 'حمل PDU'], kBat: ['Lowest battery time', 'أقل زمن بطارية'], kBatC: ['Lowest battery charge', 'أقل شحن بطارية'], kAir: ['Warmest hall return air', 'أدفأ هواء راجع'],
     kOut: ['Outside air', 'الهواء الخارجي'], kCop: ['Chiller COP, average', 'متوسط معامل أداء المبردات'], kLoad: ['Chiller load, average', 'متوسط حمل المبردات'], kChRun: ['Chillers running', 'المبردات العاملة'],
     kCdu: ['Liquid cooling output', 'خرج التبريد السائل'], kUpsE: ['UPS efficiency, average', 'متوسط كفاءة UPS'], kPf: ['Power factor, average', 'متوسط معامل القدرة'], kGen: ['Generator', 'المولد'], kSrc: ['Transfer switch on', 'مفتاح التحويل على'],
-    kEq: ['Equipment in FIN', 'المعدات في FIN'], kRead: ['Equipment with readings', 'معدات لها قراءات'], kPts: ['Readings received', 'القراءات المستلمة'], kNone: ['Equipment without readings', 'معدات بلا قراءات'], kTx: ['Hottest transformer winding', 'أسخن ملف محول'],
+    kEq: ['Equipment mapped', 'المعدات المربوطة'], kRead: ['Equipment with readings', 'معدات لها قراءات'], kPts: ['Readings received', 'القراءات المستلمة'], kNone: ['Equipment without readings', 'معدات بلا قراءات'], kTx: ['Hottest transformer winding', 'أسخن ملف محول'],
     ofN: ['{a} of {n}', '{a} من {n}'], equip: ['Equipment', 'المعدات'], running: ['{a} of {n} running', '{a} من {n} تعمل'], normalN: ['{a} of {n} normal', '{a} من {n} طبيعية'],
     inAlarm: ['{n} in alarm', '{n} في إنذار'], read: ['FIN data, read at {t}', 'بيانات FIN، قُرئت {t}'], noAlarm: ['No active alarm in FIN.', 'لا إنذار نشط في FIN.'], alarms: ['Active alarms', 'الإنذارات النشطة'],
     switch: ['Data shown', 'البيانات المعروضة'], sLive: ['Live from FIN', 'مباشر من FIN'], sDemo: ['Demo', 'عرض تجريبي']
@@ -49,27 +50,36 @@
   const w = (E, k, vars) => U.t(E, 'dc.lv.' + k, vars);
 
   /* ---------------------------------------------------------------- FIN model */
-  const KINDS = [['cdu', /^CDU_/i], ['upsdb', /^UPS_DB/i], ['ups', /^H?UPS(_|$)/i], ['chiller', /^CHILLER/i], ['crah', /^CRAH/i], ['fcw', /^FCW/i], ['rtu', /^RTU/i], ['vav', /^VAV/i],
-    ['fd', /^FD_/i], ['pdu', /^PDU/i], ['smdb', /^SMDB/i], ['mdb', /^MDB/i], ['mcc', /^MCC/i], ['db', /^DB_/i], ['tx', /^(MV_)?TX/i], ['rmu', /^RMU/i], ['ats', /^ATS/i],
-    ['gen', /^(DIESEL|GEN|DG_)/i], ['rack', /^RACK/i], ['hall', /^DATA_HALL/i], ['rth', /^RTH/i]];
   const fold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const kindOf = id => { const name = String(id || '').trim().replace(/^DATA_?CENTER[\s_-]+/i, '').replace(/[\s-]+/g, '_'), k = KINDS.find(x => x[1].test(name)); return k ? k[0] : null; };
-  function build(assets){
+  /* a point's ID without the project: "p:name:r:abc" and "p:{project}:r:abc" are the same point */
+  const refKey = ref => String(ref || '').replace(/^@/, '').replace(/^p:[^:]*:r:/, '');
+  const mapping = () => (window.INJECTED_PROJECT_CONFIG || {}).dcEquipment || [];
+  /* the equipment Data Mapping lists, each reading from the point chosen for it; nothing is matched by name */
+  function build(assets, links){
     /* FIN's equipment carries finId; the demo's records do not */
-    const list = (assets || []).filter(a => a && a.finId !== undefined && Array.isArray(a.points)).map(a => {
+    const byRef = new Map();
+    (assets || []).filter(a => a && a.finId !== undefined && Array.isArray(a.points)).forEach(asset => asset.points.forEach(p => { if(p && p.id) byRef.set(refKey(p.id), { p, asset }); }));
+    const list = !byRef.size ? [] : (links || mapping()).filter(m => m && m.type && (m.name || m.equip)).map(m => {
       const pts = new Map();
-      a.points.forEach(p => { if(p && p.reporting !== false) pts.set(fold(p.navName), p); });
-      return { id: a.id, kind: kindOf(a.id), asset: a, pts };
+      let asset = null;
+      Object.entries(m.points || {}).forEach(([field, ref]) => {
+        const hit = byRef.get(refKey(ref));
+        if(!hit) return;
+        asset = asset || hit.asset;
+        if(hit.p.reporting !== false) pts.set(fold(field), hit.p);
+      });
+      return { id: m.name || m.equip, kind: m.type, assetId: asset ? asset.id : null, asset: asset || { st: 'ok' }, pts };
     }).sort((x, y) => x.id.localeCompare(y.id, 'en', { numeric: true }));
     const by = {};
-    list.forEach(q => { if(q.kind) (by[q.kind] = by[q.kind] || []).push(q); });
-    return { list, of: kind => by[kind] || [], get: id => list.find(q => q.id === id) || null };
+    list.forEach(q => { (by[q.kind] = by[q.kind] || []).push(q); });
+    return { list, of: kind => by[kind] || [], get: id => list.find(q => fold(q.id) === fold(id)) || null };
   }
   const MODELS = new WeakMap();
   function fin(E){
-    const a = E.data.assets || [];
-    if(!MODELS.has(a)) MODELS.set(a, build(a));
-    return MODELS.get(a);
+    const a = E.data.assets || [], links = mapping();
+    let m = MODELS.get(a);
+    if(!m || m.links !== links) MODELS.set(a, m = { links, model: build(a, links) });
+    return m.model;
   }
   const pt = (q, name) => q && q.pts.get(fold(name)) || null;
   const boolOf = (q, name) => { const p = pt(q, name); return p && typeof p.bool === 'boolean' ? p.bool : null; };
@@ -126,8 +136,7 @@
     db: [['power', 'ActivePower'], ['lightL', 'LightingLoad'], ['smallL', 'SmallPowerLoad']],
     tx: [['mv', 'PrimaryVoltage'], ['lv', 'SecondaryVoltage'], ['winding', 'WindingTemp']],
     rmu: [['breaker', breaker], ['src1', flag('Source1Sts', 'yes', 'no')], ['src2', flag('Source2Sts', 'yes', 'no')], ['volt', 'Voltage']],
-    /* FIN spells source B's point "SoureB_Available" */
-    ats: [['onSrc', 'ActiveSource'], ['srcA', flag('SourceA_Available', 'avail', 'unavail')], ['srcB', (E, q) => flag(pt(q, 'SoureB_Available') ? 'SoureB_Available' : 'SourceB_Available', 'avail', 'unavail')(E, q)]],
+    ats: [['onSrc', 'ActiveSource'], ['srcA', flag('SourceA_Available', 'avail', 'unavail')], ['srcB', flag('SourceB_Available', 'avail', 'unavail')]],
     gen: [['auto', flag('AutoMode', 'yes', 'no')], ['breaker', flag('GenBreakerStatus', 'on', 'off')], ['power', 'ActivePower'], ['volt', 'Voltage'], ['hz', 'Frequency'], ['fuel', 'FuelLevel'], ['coolant', 'CoolantTemp'], ['startV', 'StartBatteryVoltage']],
     rack: [['top', 'InletTempTop'], ['mid', 'InletTempMiddle'], ['bot', 'InletTempBottom'], ['out', 'OutletTemp'], ['pA', 'PowerA'], ['pB', 'PowerB'], ['power', 'RackTotalPower']]
   };
@@ -152,7 +161,7 @@
   }
   const grid = (E, list, cols) => `<div class="dcLvWrap" tabindex="0"><table class="dcLvT"><thead><tr><th scope="col">${esc(w(E, 'unit'))}</th><th scope="col">${esc(w(E, 'state'))}</th>${cols.map(c =>
     `<th scope="col" class="dcLvN">${esc(w(E, c[0]))}</th>`).join('')}</tr></thead><tbody>${list.map((q, i) =>
-    `<tr><th scope="row"><button type="button" class="dcLvId" dir="ltr" ${open(q.id)}>${esc(q.id)}</button></th><td>${stateCell(E, q)}</td>${cols.map(c => `<td class="dcLvN"><span dir="ltr">${c[1][i]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    `<tr><th scope="row">${q.assetId ? `<button type="button" class="dcLvId" dir="ltr" ${open(q.assetId)}>${esc(q.id)}</button>` : `<span dir="ltr">${esc(q.id)}</span>`}</th><td>${stateCell(E, q)}</td>${cols.map(c => `<td class="dcLvN"><span dir="ltr">${c[1][i]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function table(E, kind, list, view){
     const spec = (view && VIEWS[view] && VIEWS[view][kind]) || COLS[kind] || [];
     /* a column no unit has a reading for is left out */
@@ -174,8 +183,7 @@
     kCop: F => fig(avg(vals(on(F), 'ChillerCOP')), ''),
     kCdu: F => fig(sum(vals(F.of('cdu'), 'CoolingOutput')), 'kW'),
     kMdb: F => fig(sum(vals(F.of('mdb'), 'ActivePower')), 'kW'),
-    /* the UPS on sides A and B; not the CDU and life safety ones */
-    kUps: F => fig(sum(vals(F.of('ups').filter(q => /UPS_[AB]_/i.test(q.id)), 'OutputPower')), 'kW'),
+    kUps: F => fig(sum(vals(F.of('ups'), 'OutputPower')), 'kW'),
     kPdu: F => fig(sum(vals(F.of('pdu'), 'ActivePower')), 'kW'),
     kBat: F => fig(least(vals(F.of('ups'), 'BatteryRuntime')), 'min'),
     kBatC: F => fig(least(vals(F.of('ups'), 'BatteryCharge')), '%'),
@@ -286,15 +294,15 @@
     }
     put(dc.schematic.chw, 'supplyC', avg(vals(run, 'CHWSTemp')), 1);
     put(dc.schematic.chw, 'returnC', avg(vals(run, 'CHWRTemp')), 1);
-    /* UPS: the first two of each side */
+    /* UPS: by the name Data Mapping gives it, the demo's (UPS-1A) or FIN's usual one */
     [['UPS-1A', 'UPS_A_01'], ['UPS-2A', 'UPS_A_02'], ['UPS-1B', 'UPS_B_01'], ['UPS-2B', 'UPS_B_02']].forEach(([id, name]) => {
-      const q = F.get(name), n = dc.power.nodes.find(x => x.id === id);
+      const q = F.get(id) || F.get(name), n = dc.power.nodes.find(x => x.id === id);
       put(n, 'kw', numOf(q, 'OutputPower')); put(n, 'pct', numOf(q, 'UPSLoad')); put(n, 'batteryMin', numOf(q, 'BatteryRuntime')); put(dc.schematic.ups.inputKw, id, numOf(q, 'InputPower'));
     });
     const low = least(vals(F.of('ups'), 'BatteryRuntime'));
     if(low != null) Object.assign(dc.figures.ups, { value: low, change: null, captionEn: '', captionAr: '', trend: null });
     /* liquid cooling: the duty unit's facility valve, pump and filter, and the room */
-    const c = dc.cdu, duty = F.get('CDU_1_01'), valve = numOf(duty, 'FWSValvePos');
+    const c = dc.cdu, duty = F.of('cdu')[0], valve = numOf(duty, 'FWSValvePos');
     put(c.cdus[0], 'valvePct', valve); put(c.valve, 'cmdPct', valve); put(c.valve, 'fbPct', valve);
     put(c.room, 'dewPointC', numOf(duty, 'RoomDewPoint'), 1);
     put(c.cdus[0], 'pumpSpeedPct', numOf(duty, 'PumpSpeed')); put(c.pumps[0], 'speedPct', numOf(duty, 'PumpSpeed'));
@@ -312,5 +320,5 @@
       if(live.length) overlay(site.dataCentre, build(live));
     } });
   }
-  window.EKO_DC_LIVE = { build, kindOf, numOf, boolOf, stateOf };
+  window.EKO_DC_LIVE = { build, numOf, boolOf, stateOf };
 })();
