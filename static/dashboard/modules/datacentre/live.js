@@ -197,7 +197,18 @@
     kEq: F => String(F.list.length), kRead: F => String(F.list.filter(q => q.pts.size).length), kNone: F => String(F.list.filter(q => !q.pts.size).length),
     kPts: F => String(F.list.reduce((n, q) => n + q.pts.size, 0))
   };
-  const figure = (E, F, id) => { const v = FIG[id](F); return v == null ? '--' : typeof v === 'function' ? v(E) : v; };
+  /* a figure with its own point in Data Mapping reads that point, in place of the sum over the equipment */
+  const OWN = { kMdb: ['dc_mdb_power', 'kW'], kUps: ['dc_ups_output', 'kW'], kPdu: ['dc_pdu_load', 'kW'], kUpsE: ['dc_ups_efficiency', '%'], kBat: ['dc_battery_time', 'min'],
+    kBatC: ['dc_battery_charge', '%'], kPf: ['dc_power_factor', ''], kTx: ['dc_tx_winding', '°C'], kChw: ['dc_chw_supply', '°C'], kCool: ['dc_chiller_cooling', 'kW'],
+    kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'] };
+  const mapped = id => !!OWN[id] && ((window.INJECTED_PROJECT_CONFIG || {}).dcFigures || []).includes(OWN[id][0]);
+  function reading(id){
+    const [key, unit] = OWN[id], power = (window.DashboardData || {}).power || {}, v = power[key];
+    if(v == null || v === '') return '--';
+    const n = Number(v);
+    return Number.isFinite(n) ? shown(n, (power.units || {})[key] || unit) : esc(v);
+  }
+  const figure = (E, F, id) => { if(mapped(id)) return reading(id); const v = FIG[id](F); return v == null ? '--' : typeof v === 'function' ? v(E) : v; };
   const tiles = (E, F, ids) => `<div class="dcLvTiles">${ids.map(id => `<div class="dcLvTile" data-fig="${id}"><span>${esc(w(E, id))}</span><b>${figure(E, F, id)}</b></div>`).join('')}</div>`;
   const tileList = (E, F, ids) => `<div class="dcFigs">${ids.map(id => `<div class="dcFig" data-fig="${id}"><span class="dcFigL">${esc(w(E, id))}</span><span class="dcFigV"><b>${figure(E, F, id)}</b></span></div>`).join('')}</div>`;
   const readAt = E => { const ms = Date.parse(E.data.equipmentAt); return Number.isFinite(ms) ? `<p class="dcMeta dcLvAt">${esc(w(E, 'read', { t: U.hhmm(ms) }))}</p>` : ''; };
@@ -218,7 +229,7 @@
   };
   function board(E, spec){
     const F = fin(E), kinds = (spec.kinds || []).filter(k => F.of(k).length);
-    if(!F.list.length || !(spec.body || (spec.need || spec.kinds).some(k => F.of(k).length))) return null;
+    if(!spec.figs.some(mapped) && (!F.list.length || !(spec.body || (spec.need || spec.kinds).some(k => F.of(k).length)))) return null;
     return `<div class="pwarea dcLv" data-pg="${spec.page}"><div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', spec.sub))}</span>${readAt(E)}</div>${tiles(E, F, spec.figs)}${
       spec.body ? spec.body(E, F) : kinds.map(k => table(E, k, F.of(k), spec.view)).join('')}</div>`;
   }
@@ -271,8 +282,9 @@
     dcThermalSummary: (E, F, html) => html.replace('<div class="dcThermal">', () => '<div class="dcThermal">' + readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut']))
   };
   Object.entries(SIDES).forEach(([id, draw]) => {
-    const side = E => { const F = fin(E); return F.list.length ? draw(E, F) : null; };
-    side.over = (E, html) => { const F = fin(E); return OVER[id] && F.list.length ? OVER[id](E, F, html) : html; };
+    const some = F => F.list.length || Object.keys(OWN).some(mapped);
+    const side = E => { const F = fin(E); return some(F) ? draw(E, F) : null; };
+    side.over = (E, html) => { const F = fin(E); return OVER[id] && some(F) ? OVER[id](E, F, html) : html; };
     wrap(id, side);
   });
 

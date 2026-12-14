@@ -1,5 +1,5 @@
 import type { MeterLink, PowerBoard, ProjectApiSettings } from '@/types'
-import { boardKey, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
+import { GROUP_DC, boardKey, catalogEntry, historyExpression, isStandardHistory, mappingKeys, meterBaselineKey, meterHistoryKey, meterPrefixes, normalizeRef, pointRefOf } from '@/lib/finMappingCatalog'
 import type { JsonObject } from '@/lib/mappingRows'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { adnocDashboard, DASHBOARD_INPUTS, resolveDashboardSetup } from '@/lib/dashboard/setup'
@@ -309,6 +309,8 @@ export function dashboardProjectInfo(meta: { projectId: string; name: string; ap
     hospitalHvac: hospitalHvacEnabled(meta),
     /* the project's own boards; null = the built-in board keys, where the project maps them */
     powerBoards: Array.isArray(s.finPowerBoards) && s.finPowerBoards.length ? s.finPowerBoards : null,
+    /* Data Centre: the page figures that have their own point in Data Mapping */
+    dcFigures: Object.keys(live ?? {}).filter(key => catalogEntry('live', key)?.group === GROUP_DC && live?.[key]?.trim()),
     /* Data Centre: the equipment Data Mapping lists; the dashboard shows no other */
     dcEquipment: Array.isArray(s.finDcEquipment) ? s.finDcEquipment : [],
     /* the project's own meters; null = every meter FIN reports */

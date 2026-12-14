@@ -9,12 +9,12 @@ import { build } from 'esbuild'
 const point = (navName, currentValue, unit = '', bool = null) => ({ navName, currentValue, unit, bool, reporting: true })
 const unit = (id, ...points) => ({ id, finId: 'x', st: 'ok', points: points.map(p => ({ ...p, id: `p:dc:r:${id}.${p.navName}` })) })
 const link = (type, name, ...fields) => ({ type, name, equip: name, points: Object.fromEntries(fields.map(f => [f, `p:{project}:r:${name}.${f}`])) })
-function load(mode, { demo, links = [] } = {}) {
+function load(mode, { demo, links = [], figures = [], power } = {}) {
   const own = () => 'OWN', ids = ['dcSummary', 'dcPanel', 'dcPower', 'dcCdu', 'dcCfdPg']
   const WIDGETS = Object.fromEntries(ids.map(id => [id, demo ? () => '<div class="pwarea">DEMO</div>' : own]))
   const site = { alarms: [], assets: demo ? [{ id: 'CH-DC-GF-01' }] : [], dataCentre: demo }
   const window = {
-    EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS }, INJECTED_PROJECT_CONFIG: { dashboard: { mode }, dcEquipment: links }, EKO_DATA: { marsa: site },
+    EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS }, INJECTED_PROJECT_CONFIG: { dashboard: { mode }, dcEquipment: links, dcFigures: figures }, EKO_DATA: { marsa: site }, DashboardData: { power },
     EKO_C: { summaryShell: (E, t, inner) => inner, modShell: (E, t, a, b, inner) => inner },
     EKO_DC_UI: { esc: v => String(v), num: v => String(v), hhmm: () => '10:00', active: () => [], worstFirst: () => 0, raisedMs: () => 0,
       t: (E, key, vars = {}) => E.t(key).replace(/\{(\w+)\}/g, (m, k) => vars[k]) },
@@ -46,6 +46,15 @@ test('a unit is in alarm by its own alarm point, and says so', () => {
   assert.equal(state(point('RunStatus', 'On', '', true), point('AlarmStatus', 'On', '', true)), 'alarm')
   assert.equal(state(point('RunStatus', 'Off', '', false)), 'stop')
   assert.equal(state(), 'noData')
+})
+
+test('a figure with its own point in Data Mapping reads it, with no equipment needed; with no value it reads "--"', () => {
+  const power = { dc_mdb_power: 1234, units: { dc_mdb_power: 'kW' } }
+  const { W, E } = load('live', { figures: ['dc_mdb_power', 'dc_ups_output'], power })
+  const html = W.dcPower(E)
+  assert.match(html, /data-fig="kMdb"><span>[^<]*<\/span><b>1234 <small>kW/)
+  assert.match(html, /data-fig="kUps"><span>[^<]*<\/span><b>--</)
+  assert.equal(W.dcCdu(E), 'OWN')
 })
 
 const ctx = { console: {}, window: {} }
