@@ -4,7 +4,7 @@ import { DASHBOARD_NAME_LENGTH, dashboardSetupProblem, resolveDashboardSetup, ty
 
 type PresetLayout = Pick<DashboardSetup,
   'version' | 'template' | 'modules' | 'subpages' | 'lockedPages' | 'kpis' | 'pageNames' | 'pageOrder' |
-  'kpiNames' | 'kpiOrder' | 'startModule' | 'startSubpage'>
+  'kpiNames' | 'kpiOrder' | 'startModule' | 'startSubpage' | 'alarmCenterPlace'>
 
 export interface DashboardPreset {
   id: string
@@ -46,6 +46,7 @@ function presetLayout(settings: ProjectApiSettings): PresetLayout | undefined {
     kpiOrder: resolved.kpiOrder,
     startModule: resolved.startModule,
     startSubpage: resolved.startSubpage,
+    alarmCenterPlace: setup.alarmCenterPlace,
   }
 }
 

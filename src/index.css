@@ -4050,6 +4050,59 @@ details > summary.fpm-gh { cursor: pointer; }
   font-weight: 600;
 }
 
+/* Dashboard Setup: the KPIs and widgets of one subpage */
+.ds-setup-subfilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.ds-setup-subfilter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ds-setup-subfilter button span {
+  opacity: .7;
+}
+
+.ds-setup-subfilter button:hover,
+.ds-setup-subfilter button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ds-setup-subfilter button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  font-weight: 600;
+}
+
+.ds-setup-sub-open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ds-setup-sub-open:hover,
+.ds-setup-sub-open:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .ds-setup-choice {
   min-height: 36px;
   font-size: 13px;

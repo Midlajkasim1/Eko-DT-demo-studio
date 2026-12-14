@@ -97,10 +97,33 @@ interface DashboardContentPage {
   template?: string
 }
 
-/** A page's groups for one template. A plug-in template with its own Overview lists that in place of the standard one, which it does not draw. */
-export function templateContent<G extends DashboardContentPage>(groups: readonly G[], module: DashboardModuleId, template: string | undefined): G[] {
-  const own = module === 'overview' && PLUGIN_MODULES.some(plugin => plugin.id === template && plugin.overview)
-  return groups.filter(group => group.module === module && (own ? group.template === template : !group.template))
+/** The page itself, as against one of its subpages */
+export const MAIN_PAGE = '#page'
+
+/** The subpage of a page that a KPI card or widget is on (the card's own, else its group's), or MAIN_PAGE. A subpage the page does
+    not list (a plug-in's Alarm Center shown as its own page) counts as the page itself. */
+export function contentSubpage(page: { subpages: readonly { id: string }[] }, group: { subpage?: string }, item?: { subpage?: string }): string {
+  const id = item?.subpage ?? group.subpage
+  return id && page.subpages.some(sub => sub.id === id) ? id : MAIN_PAGE
+}
+
+/** A page's KPI or widget groups with only the items of one subpage (or of MAIN_PAGE); '' keeps them all. Groups left empty go. */
+export function groupsOnSubpage<G extends { subpage?: string }, I extends object>(page: { subpages: readonly { id: string }[] },
+  groups: readonly G[], items: (group: G) => readonly I[], subpage: string, withItems: (group: G, items: I[]) => G): G[] {
+  if (!subpage) return [...groups]
+  return groups.map(group => withItems(group, items(group).filter(item => contentSubpage(page, group, item as { subpage?: string }) === subpage)))
+    .filter(group => items(group).length > 0)
+}
+
+/** A page's groups for one template. A plug-in template with its own Overview lists that in place of the standard one, which it does not draw.
+    A plug-in's Alarm Center in the menu (alarmCenterPlace 'menu', the default) lists its groups under the Alarm Center page. */
+export function templateContent<G extends DashboardContentPage>(groups: readonly G[], module: DashboardModuleId, template: string | undefined,
+  alarmCenterPlace?: 'menu' | 'module'): G[] {
+  const plugin = PLUGIN_MODULES.find(item => item.id === template)
+  const own = module === 'overview' && !!plugin?.overview
+  const moved = plugin?.alarmCenter && alarmCenterPlace !== 'module' ? plugin.alarmCenter : undefined
+  return groups.filter(group => moved && group.module === plugin?.id && group.subpage === moved ? module === 'alarm-center'
+    : group.module === module && (own ? group.template === template : !group.template))
 }
 
 interface DashboardWidgetGroup extends DashboardContentPage {

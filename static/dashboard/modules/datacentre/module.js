@@ -2017,11 +2017,19 @@
       { id: 'model', type: 'viewer3d', grid: { x: 5, y: 0, w: 13, h: 12 }, config: { markers: true, dock: 'full', timeline: false } },
       { id: 'panel', type: 'dcTriagePanel', grid: { x: 18, y: 0, w: 6, h: 12 } } ] };
 
-  /* this module has its own Alarm Center page: while it is on, the standalone one leaves the menu, so there is one.
-     Demo only: in Live the page is not configured yet, so the standalone list stays. */
+  /* this module has its own Alarm Center page, in one place: Dashboard Setup puts it in the menu as the Alarm Center entry
+     (alarmCenterPlace 'menu') or keeps it under Data Centre ('module'). In the menu, Live opens the project's alarm list,
+     as the page does not read FIN yet. */
   const chosen = ((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {});
-  const ownCentre = (chosen.mode === 'demo' || chosen.mode === 'hybrid') && (chosen.modules || []).includes('datacentre') && (!chosen.subpages || chosen.subpages.includes('datacentre.triage'));
-  if(ownCentre){ const at = modules.findIndex(m => m.id === 'alarm-center'); if(at >= 0) modules.splice(at, 1); }
+  if(chosen.alarmCenterPlace === 'menu'){
+    const dcm = modules.find(m => m.id === 'datacentre'), ac = modules.find(m => m.id === 'alarm-center');
+    if(dcm) dcm.subs = dcm.subs.filter(s => s.id !== 'triage');
+    if(ac && chosen.mode !== 'live') ac.pageId = 'dc-triage';
+  } else {
+    /* inside Data Centre, or a setup that does not say: while the subpage is on, the standalone one leaves the menu, so there is one (Demo) */
+    const ownCentre = (chosen.alarmCenterPlace === 'module' || chosen.mode === 'demo' || chosen.mode === 'hybrid') && (chosen.modules || []).includes('datacentre') && (!chosen.subpages || chosen.subpages.includes('datacentre.triage'));
+    if(ownCentre){ const at = modules.findIndex(m => m.id === 'alarm-center'); if(at >= 0) modules.splice(at, 1); }
+  }
 
   /* Thermal sits over the model, as the Overview does: the chooser on the start side, the halls on the end side */
   L['dc-thermal'] = { schemaVersion: 1, pageId: 'dc-thermal', archetype: 'categoryLanding', site: 'marsa', askChips: [],
@@ -2241,8 +2249,11 @@
     ? window.EKO_TIP.info(lines.filter(Boolean).concat(E.data.dataCentre ? [E.t('dc.demo')] : []).join('\n'), key, E.t('dc.mod')) : '';
   /* the Overview's alarm buttons open this module's Alarm Center, or the standalone one where that page is switched off */
   const alarmCenterOn = () => subOn('triage') || (((window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}).modules || []).includes('alarm-center');
-  const goAlarms = () => subOn('triage') ? 'data-act="goSub" data-mod="datacentre" data-sub="triage" data-page="dc-triage"'
-    : 'data-act="goMod" data-mod="alarm-center" data-page="alarm-center"';
+  const goAlarms = () => {
+    if(!subOn('triage')) return 'data-act="goMod" data-mod="alarm-center" data-page="alarm-center"';
+    const [page, mod, sub] = triageRoute();
+    return sub ? `data-act="goSub" data-mod="${mod}" data-sub="${sub}" data-page="${page}"` : `data-act="goMod" data-mod="${mod}" data-page="${page}"`;
+  };
   const openAsset = id => `data-act="openAsset" data-asset="${esc(id)}" data-tab="alarms"`;
   const clock = (E, ms) => window.EKO_OVUI ? window.EKO_OVUI.when(ms, E.lang, E.nowMs()) : new Date(ms).toTimeString().slice(0, 5);
   const priority = a => `<span class="ekPriIc" data-sev="${esc(a.sev)}" data-ack="${a.ack ? 1 : 0}" aria-hidden="true"></span>`;
@@ -2894,7 +2905,15 @@
   /* an event's first step */
   const evBase = (E, ev) => tenNow(E) - ev.agoMin * 60000 + (ev.sec || 0) * 1000;
   /* a page of this module the project has switched off is not linked to */
-  const subOn = id => { const m = L.nav.modules.find(x => x.id === 'datacentre'), s = m && (m.subs || []).find(x => x.id === id); return !!s && !s.locked; };
+  const subOn = id => { const m = L.nav.modules.find(x => x.id === 'datacentre'), s = m && (m.subs || []).find(x => x.id === id); return (!!s && !s.locked) || (id === 'triage' && !!triageEntry()); };
+  /* the Alarm Center entry of the menu when it opens this module's Alarm Center page (alarmCenterPlace 'menu') */
+  const triageEntry = () => {
+    const d = (window.INJECTED_PROJECT_CONFIG || {}).dashboard || {}, m = L.nav.modules.find(x => x.id === 'alarm-center');
+    return m && m.pageId === 'dc-triage' && (d.modules || []).includes('alarm-center') && !(d.lockedPages || []).includes('alarm-center') ? m : null;
+  };
+  /* the way to this module's Alarm Center page: [page, menu entry, subpage] */
+  const triageRoute = () => triageEntry() ? ['dc-triage', 'alarm-center', null] : ['dc-triage', 'datacentre', 'triage'];
+  const goTriage = E => { const r = triageRoute(); E.go(r[0], r[1], r[2]); };
   function powerEvents(E){
     const dc = E.data.dataCentre, evs = dc.power.events || [];
     const head = `<div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}</div>
@@ -4333,7 +4352,7 @@
     whRet = null;
     if(window.EKO_DC_RP) window.EKO_DC_RP.halt(E);
     if(E.state.pageId !== kept.home){
-      const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? ['dc-triage', 'datacentre', 'triage'] : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : kept.home === 'dc-schem' ? ['dc-schem', 'datacentre', 'schem'] : null;
+      const to = kept.home === 'dc-pq' ? ['dc-pq', 'datacentre', 'pq'] : kept.home === 'dc-triage' ? triageRoute() : kept.home === 'dc-power' ? ['dc-power', 'datacentre', 'power'] : kept.home === 'dc-schem' ? ['dc-schem', 'datacentre', 'schem'] : null;
       if(to) E.go(to[0], to[1], to[2]);
     }
     whState = Object.assign({}, kept, { page: E.state.pageId });
@@ -4891,5 +4910,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, tag, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace, schemBtn, invTarget, invBtn, inModel, hallOf, PLAN_IC };
+  window.EKO_DC_UI = { esc, tag, goTriage, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace, schemBtn, invTarget, invBtn, inModel, hallOf, PLAN_IC };
 })();

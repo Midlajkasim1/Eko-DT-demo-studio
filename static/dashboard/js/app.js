@@ -1225,7 +1225,7 @@
           ${filtered ? `<button class="statlink acreset" data-act="fltReset">${esc(E.t('acReset'))}</button>` : ''}</div>
         ${E.wording() === 'plain' ? `<div class="alldisc"><button class="statlink" data-act="alertDetails" aria-pressed="${details}">${esc(E.t(details ? 'hideTech' : 'discloseTech'))}</button></div>` : ''}
         <div class="aclist">${rows || `<p class="alempty">${esc(E.t(filtered ? 'acNoMatches' : 'allClearShort'))}</p>`}</div>
-        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}${acPage ? `<button type="button" class="statlink acpagelink" data-act="goMod" data-mod="alarm-center" data-page="alarm-center">${esc(E.t('acOpenCenter'))}</button>` : ''}</div>
+        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}${acPage ? `<button type="button" class="statlink acpagelink" data-act="goMod" data-mod="alarm-center" data-page="${esc(acPage.pageId)}">${esc(E.t('acOpenCenter'))}</button>` : ''}</div>
       </div>`;
     } else if(d === 'switcher'){
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>

@@ -63,6 +63,33 @@ export interface DashboardSetup {
   bindings?: Partial<Record<DashboardInputId, string>>
   /** Data Mapping's own keys shown as extra readings: the page each is on ('datacentre', 'datacentre.power') and its name there */
   extras?: Record<string, { page: string; name?: string }>
+  /** A plug-in template's Alarm Center (PluginModule.alarmCenter): its own menu entry ('menu', the default) or a subpage of the module */
+  alarmCenterPlace?: 'menu' | 'module'
+}
+
+/** Where the template's Alarm Center is; undefined: the template has none of its own */
+export function alarmCenterPlace(setup: Pick<DashboardSetup, 'template' | 'alarmCenterPlace'> | undefined): 'menu' | 'module' | undefined {
+  if (!pluginModule(setup?.template)?.alarmCenter) return undefined
+  return setup?.alarmCenterPlace === 'module' ? 'module' : 'menu'
+}
+
+/** The template's Alarm Center moved to the menu or into its module. It stays on, or off, and locked or not, as it was. */
+export function moveAlarmCenter(settings: ProjectApiSettings, setup: DashboardSetup, place: 'menu' | 'module'): DashboardSetup {
+  const plugin = pluginModule(setup.template)
+  const from = alarmCenterPlace(setup)
+  if (!plugin?.alarmCenter || !from || from === place) return setup
+  const key = `${plugin.id}.${plugin.alarmCenter}`
+  const choices = dashboardPageChoices(settings, setup)
+  const on = from === 'menu' ? choices.modules.includes('alarm-center') : choices.subpages.includes(key)
+  const locked = isDashboardPageLocked(setup, from === 'menu' ? 'alarm-center' : key)
+  const lockedPages = (setup.lockedPages ?? []).filter(id => id !== 'alarm-center' && id !== key)
+  if (locked) lockedPages.push(place === 'menu' ? 'alarm-center' : key)
+  return {
+    ...setup,
+    alarmCenterPlace: place,
+    lockedPages: lockedPages.length ? lockedPages : undefined,
+    ...(place === 'menu' ? { modules: { ...setup.modules, 'alarm-center': on } } : { subpages: { ...setup.subpages, [key]: on } }),
+  }
 }
 
 /** The live keys a project added in Data Mapping that no dashboard card reads (its boards and meters have their own pages) */
@@ -137,19 +164,25 @@ const itemScopes = new Map<string, { module: DashboardModuleId; subpage?: string
 ])
 const kpiIds = new Set(itemScopes.keys())
 
-export function disabledDashboardItemParent(id: string, pages: { modules: readonly DashboardModuleId[]; subpages: readonly string[] }, choices: DashboardSetup['kpis']) {
+export function disabledDashboardItemParent(id: string, pages: { modules: readonly DashboardModuleId[]; subpages: readonly string[]; alarmCenterInMenu?: string },
+  choices: DashboardSetup['kpis']) {
   const scope = itemScopes.get(id)
   if (!scope) return undefined
-  if (!pages.modules.includes(scope.module)) return scope.module
   const subpage = scope.subpage && `${scope.module}.${scope.subpage}`
-  if (subpage && !pages.subpages.includes(subpage)) return subpage
+  // a plug-in's Alarm Center in the menu: its widgets go with the Alarm Center page
+  if (subpage && subpage === pages.alarmCenterInMenu) {
+    if (!pages.modules.includes('alarm-center')) return 'alarm-center'
+  } else {
+    if (!pages.modules.includes(scope.module)) return scope.module
+    if (subpage && !pages.subpages.includes(subpage)) return subpage
+  }
   if (scope.parentWidget && choices?.[scope.parentWidget] === false) return scope.parentWidget
   return undefined
 }
 
 export function dashboardKpiGroups(
   module: DashboardModuleId,
-  setup: Pick<DashboardSetup, 'template' | 'mode'> & { adnoc: boolean },
+  setup: Pick<DashboardSetup, 'template' | 'mode' | 'alarmCenterPlace'> & { adnoc: boolean },
   fullCatalog = setup.template === 'neutral',
 ) {
   const profile = setup.adnoc ? 'adnoc'
@@ -178,7 +211,7 @@ export function dashboardKpiGroups(
     return item.mode === 'demo' ? 'Available in Demo mode.' : 'Available in Live mode.'
   }
 
-  return templateContent(DASHBOARD_KPIS, module, setup.template)
+  return templateContent(DASHBOARD_KPIS, module, setup.template, alarmCenterPlace(setup))
     .filter(group => fullCatalog || available(group))
     .map(group => ({
       ...group,
@@ -225,15 +258,22 @@ function subpageOn(setup: DashboardSetup, id: string): boolean {
 
 /** The Custom editor can select pages for presets even when the active project cannot open them. */
 export function dashboardPageChoices(settings: ProjectApiSettings, setup: DashboardSetup, includeUnavailable = false) {
-  const modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
-  const allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
+  let modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
+  let allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
+  let lockedModules = DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
+    (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id)
+  // The template's own Alarm Center is in one place only: the menu entry, or its module's subpage
+  const place = alarmCenterPlace(setup)
+  const plugin = pluginModule(setup.template)
+  const ownCentre = place && `${plugin?.id}.${plugin?.alarmCenter}`
+  if (place === 'menu') allowedSubpages = allowedSubpages.filter(id => id !== ownCentre)
+  if (place === 'module') {
+    modules = modules.filter(id => id !== 'alarm-center')
+    lockedModules = lockedModules.filter(id => id !== 'alarm-center')
+  }
   const subpages = allowedSubpages.filter(id => subpageOn(setup, id) && !isDashboardPageLocked(setup, id))
-  const lockedPages = [
-    ...DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
-      (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id),
-    ...allowedSubpages.filter(id => isDashboardPageLocked(setup, id)),
-  ]
-  return { modules, subpages, lockedPages }
+  const lockedPages = [...lockedModules, ...allowedSubpages.filter(id => isDashboardPageLocked(setup, id))]
+  return { modules, subpages, lockedPages, alarmCenterInMenu: place === 'menu' ? ownCentre : undefined }
 }
 
 // A choice for an id this build does not have (a removed module) is ignored, as its saved name and order are
@@ -280,6 +320,9 @@ export function dashboardSetupProblem(settings: ProjectApiSettings): string | nu
   if (setup.lockedPages !== undefined && (!Array.isArray(setup.lockedPages) ||
     setup.lockedPages.some(id => !lockablePageIds.has(id)))) return 'Dashboard Setup needs valid add-on choices.'
   if (!validVisibility(setup.kpis)) return 'Dashboard Setup needs valid KPI and widget choices.'
+  if (setup.alarmCenterPlace !== undefined && setup.alarmCenterPlace !== 'menu' && setup.alarmCenterPlace !== 'module') {
+    return 'Choose where the Alarm Center is shown.'
+  }
   // Validate saved choices even when a different mode cannot open them today.
   const modules = selectedDashboardModules(setup)
   const removedStart = setup.startModule !== undefined && !DASHBOARD_MODULES.some(page => page.id === setup.startModule)
@@ -365,6 +408,9 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     liveEnergyWasteKpis,
     bindings,
     extras,
+    alarmCenterPlace: alarmCenterPlace(setup),
+    /* what disabledDashboardItemParent needs to place the Alarm Center's widgets */
+    alarmCenterInMenu: pages.alarmCenterInMenu,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),
   }
 }

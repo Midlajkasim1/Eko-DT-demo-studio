@@ -37,6 +37,9 @@ export interface PluginModule {
   widgets?: readonly PluginWidgetGroup[]
   /** The cards and widgets of its Overview: its template lists these under Overview in place of the standard ones */
   overview?: { kpis: readonly PluginKpiGroup[]; widgets: readonly PluginWidgetGroup[] }
+  /** The subpage that is its Alarm Center. Dashboard Setup can show it inside the module, or in place of the Alarm Center page
+      as its own menu entry (DashboardSetup.alarmCenterPlace) */
+  alarmCenter?: string
   /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
   subpages: readonly { id: string; label: string }[]
   /** The dashboard's own pages its template has ticked at the start, and the subpages of any page it leaves unticked

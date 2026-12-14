@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, templateContent } from '@/lib/dashboard/catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, MAIN_PAGE, groupsOnSubpage, templateContent } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import type { DashboardPreset } from '@/lib/dashboard/presets'
 import {
-  DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
+  DASHBOARD_INPUTS, DASHBOARD_NAME_LENGTH, DASHBOARD_TEMPLATES, alarmCenterPlace, bindingKeys, dashboardDataMode, dashboardKpiGroups, dashboardModuleAvailable,
   dashboardModuleListed, dashboardPageChoices, defaultDashboardSetup, disabledDashboardItemParent,
-  isDashboardPageLocked, offersHybrid, orderedItems, resolveDashboardSetup, extraReadingKeys, extraReadingLabel,
+  isDashboardPageLocked, moveAlarmCenter, offersHybrid, orderedItems, resolveDashboardSetup, extraReadingKeys, extraReadingLabel,
   type DashboardInputId, type DashboardMode, type DashboardSetup, type DashboardTemplate,
 } from '@/lib/dashboard/setup'
 import type { DashboardModuleId } from '@/lib/dashboard/contracts'
@@ -76,6 +76,8 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
   const [fullCatalog, setFullCatalog] = useState(false)
   const [query, setQuery] = useState('')
   const [jump, setJump] = useState<DashboardSearchResult | null>(null)
+  // The KPIs and widgets of one subpage only (MAIN_PAGE: of the page itself); '' shows them all. Kept per page, across the two tabs.
+  const [subFilter, setSubFilter] = useState({ module: '', subpage: '' })
   const jumpRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!jump) return
@@ -84,8 +86,11 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
   }, [jump])
   const pageName = (id: string, label: string) => current?.pageNames[id] || label
   const kpiName = (id: string, label: string) => current?.kpiNames[id] || label
+  // A template with its own Alarm Center shows it in one place: the Alarm Center page, or a subpage of its module
+  const place = current ? alarmCenterPlace(setup) : undefined
+  const plugin = pluginModule(current?.template)
   const pages = orderedItems(DASHBOARD_MODULES, current?.pageOrder, page => page.id)
-    .filter(page => dashboardModuleListed(page.id, current?.template))
+    .filter(page => dashboardModuleListed(page.id, current?.template) && !(place === 'module' && page.id === 'alarm-center'))
   // A page of another template's plug-in may still be picked after the template changes
   const module = pages.find(page => page.id === moduleId) ?? pages[0]
   const noDemoData = pluginModule(current?.template)?.demoData === false
@@ -101,7 +106,16 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
   const pageSelected = (id: DashboardModuleId) => pageChoices?.modules.includes(id) ?? false
   const moduleSelected = pageSelected(module.id)
   const kpiGroups = current ? dashboardKpiGroups(module.id, current, neutral || fullCatalog) : []
-  const widgetGroups = templateContent(DASHBOARD_WIDGETS, module.id, current?.template)
+  const widgetGroups = templateContent(DASHBOARD_WIDGETS, module.id, current?.template, place)
+  const shownSubpage = subFilter.module === module.id ? subFilter.subpage : ''
+  const kpiCount = (subpage: string) => groupsOnSubpage(module, kpiGroups, group => group.cards, subpage, (group, cards) => ({ ...group, cards }))
+    .reduce((n, group) => n + group.cards.length, 0)
+  const widgetCount = (subpage: string) => groupsOnSubpage(module, widgetGroups, group => group.widgets, subpage, (group, widgets) => ({ ...group, widgets }))
+    .reduce((n, group) => n + group.widgets.length, 0)
+  const shownKpiGroups = groupsOnSubpage(module, kpiGroups, group => group.cards, shownSubpage, (group, cards) => ({ ...group, cards }))
+  const shownWidgetGroups = groupsOnSubpage(module, widgetGroups, group => group.widgets, shownSubpage, (group, widgets) => ({ ...group, widgets }))
+  const filterName = (subpage: string) => subpage === MAIN_PAGE ? `${pageName(module.id, module.label)}'s main page`
+    : pageName(`${module.id}.${subpage}`, module.subpages.find(page => page.id === subpage)?.label ?? subpage)
   const widgetUnavailable = (widget: { excludeAdnoc?: boolean; adnocOnly?: boolean }) =>
     current?.adnoc ? widget.excludeAdnoc === true : widget.adnocOnly === true
 
@@ -123,12 +137,12 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
       const id = `${page.id}.${sub.id}`
       results.push({ id, module: page.id, type: 'Subpage', name: pageName(id, sub.label), label: sub.label, location: name })
     }
-    for (const group of templateContent(DASHBOARD_KPIS, page.id, current?.template)) {
+    for (const group of templateContent(DASHBOARD_KPIS, page.id, current?.template, place)) {
       for (const card of group.cards) {
         results.push({ id: card.id, module: page.id, type: 'KPI', name: kpiName(card.id, card.label), label: card.label, location: `${name} / ${group.label}` })
       }
     }
-    for (const group of templateContent(DASHBOARD_WIDGETS, page.id, current?.template)) {
+    for (const group of templateContent(DASHBOARD_WIDGETS, page.id, current?.template, place)) {
       for (const widget of group.widgets) {
         results.push({ id: widget.id, module: page.id, type: 'Widget', name: kpiName(widget.id, widget.label),
           label: widget.label, location: `${name} / ${group.label}`, terms: widget.availability })
@@ -141,6 +155,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
   }) : []
 
   function goTo(result: DashboardSearchResult) {
+    setSubFilter({ module: '', subpage: '' })
     setModuleId(result.module)
     setSection(result.type === 'KPI' ? 'kpis' : result.type === 'Widget' ? 'widgets' : 'pages')
     if (result.type === 'KPI') setFullCatalog(true)
@@ -208,6 +223,43 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
     <input className="ds-setup-name-input" type="text" value={setup?.[field]?.[id] ?? ''}
       placeholder={label} aria-label={`Name for ${label}`} maxLength={DASHBOARD_NAME_LENGTH}
       onChange={e => rename(field, id, e.target.value)} />
+  )
+
+  const placeChoice = (name: string, id?: string) => place && setup && plugin && (
+    <select id={id} aria-label={`Where ${name} is shown`} value={place} onChange={e => {
+      const next = e.target.value === 'module' ? 'module' : 'menu'
+      setModuleId(next === 'menu' ? 'alarm-center' : plugin.id)
+      change(moveAlarmCenter(settings, setup, next))
+    }}>
+      <option value="menu">Its own menu item</option>
+      <option value="module">Inside {pageName(plugin.id, plugin.label)}</option>
+    </select>
+  )
+
+  function showSubpage(subpage: string) {
+    setSubFilter({ module: module.id, subpage })
+    setJump(null)
+  }
+
+  /* a subpage's name in the Subpages tab opens its own KPIs, or its widgets where it has no KPI */
+  function openSubpage(subpage: string) {
+    showSubpage(subpage)
+    setSection(kpiCount(subpage) || !widgetCount(subpage) ? 'kpis' : 'widgets')
+  }
+
+  /* All, the page itself, then each subpage, with how many items each has in this tab */
+  const subpageFilter = (kind: 'KPIs' | 'widgets', count: (subpage: string) => number) => module.subpages.length > 0 && (
+    <div className="ds-setup-subfilter" role="group" aria-label={`Show the ${kind} of`}>
+      <button type="button" aria-pressed={!shownSubpage} onClick={() => showSubpage('')}>All{' '}<span>{count('')}</span></button>
+      {(count(MAIN_PAGE) > 0 || shownSubpage === MAIN_PAGE) && (
+        <button type="button" aria-pressed={shownSubpage === MAIN_PAGE} onClick={() => showSubpage(MAIN_PAGE)}>Main page{' '}<span>{count(MAIN_PAGE)}</span></button>
+      )}
+      {subpages(module).filter(page => !(place === 'menu' && module.id === plugin?.id && page.id === plugin.alarmCenter)).map(page => (
+        <button type="button" key={page.id} aria-pressed={shownSubpage === page.id} onClick={() => showSubpage(page.id)}>
+          {pageName(`${module.id}.${page.id}`, page.label)}{' '}<span>{count(page.id)}</span>
+        </button>
+      ))}
+    </div>
   )
 
   const editButton = (id: string, name: string) => (
@@ -337,7 +389,13 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                 : module.tier === 'core' ? 'Always shown' : moduleEnabled ? 'Enabled' : 'Hidden'}</span>
             </div>
             {editing === module.id && nameEditor('pageNames', module.id, module.label)}
-            {module.availability && <p className="ds-setup-note">{module.availability}</p>}
+            {module.id === 'alarm-center' && place === 'menu' && plugin ? <>
+              <p className="ds-setup-note">{`${pageName(plugin.id, plugin.label)}'s own Alarm Center, as its own menu item. In Live it shows the project's alarm list.`}</p>
+              <div className="ds-setup-field">
+                <label htmlFor="ds-alarm-center-place">Shown as</label>
+                {placeChoice(pageName(module.id, module.label), 'ds-alarm-center-place')}
+              </div>
+            </> : module.availability && <p className="ds-setup-note">{module.availability}</p>}
             {!moduleSelected && moduleAvailable && !module.tool && (
               <p className="ds-setup-note">{moduleLocked ? 'Unlock this page to restore its saved choices.' : 'Turn this page on to restore its saved choices.'}</p>
             )}
@@ -357,13 +415,27 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                   const reason = availability || (locked ? 'Locked add-on' : '')
                   const editable = moduleSelected && (neutral || !availability)
                   const name = pageName(key, page.label)
+                  const ownCentre = !!place && module.id === plugin?.id && page.id === plugin.alarmCenter
+                  if (ownCentre && place === 'menu') return (
+                    <div key={key} className="ds-setup-choice" {...searchTarget(key)}>
+                      <span><button type="button" className="ds-setup-sub-open" title={`Show ${name}'s widgets`} onClick={() => {
+                        setModuleId('alarm-center')
+                        setSection('widgets')
+                      }}>{name}</button><small>Its own page in the menu</small></span>
+                      <PositionButtons name={name} index={index} count={list.length}
+                        onMove={step => move('pageOrder', list.map(item => `${module.id}.${item.id}`), index, step)} />
+                      {placeChoice(name)}
+                    </div>
+                  )
                   return (
                     <div key={key} className="ds-setup-choice" {...searchTarget(key)}>
                       {editing === key ? nameEditor('pageNames', key, page.label) :
-                        <span>{name}{reason && <small>{reason}</small>}</span>}
+                        <span><button type="button" className="ds-setup-sub-open" title={`Show ${name}'s KPIs and widgets`}
+                          onClick={() => openSubpage(page.id)}>{name}</button>{reason && <small>{reason}</small>}</span>}
                       {editButton(key, name)}
                       <PositionButtons name={name} index={index} count={list.length}
                         onMove={step => move('pageOrder', list.map(item => `${module.id}.${item.id}`), index, step)} />
+                      {ownCentre && placeChoice(name)}
                       <LockButton name={name} locked={locked} disabled={!editable} onClick={() => togglePageLock(module.id, page.id)} />
                       <input type="checkbox" aria-label={name} checked={pageChoices?.subpages.includes(key) ?? false}
                         disabled={!editable || locked} onChange={e =>
@@ -407,8 +479,9 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                   )
                 })}
               </> : <p className="ds-setup-note">No extra reading yet. In Data Mapping, use Add your own key and choose its FIN point; it is then listed here.</p>
-            ) : section === 'widgets' ? (
-              widgetGroups.length ? widgetGroups.map(group => (
+            ) : section === 'widgets' ? <>
+              {widgetGroups.length > 0 && subpageFilter('widgets', widgetCount)}
+              {shownWidgetGroups.length ? shownWidgetGroups.map(group => (
                 <fieldset className="ds-setup-kpis" key={group.label}>
                   <legend>{group.label}</legend>
                   {orderedItems(group.widgets, current.kpiOrder, widget => widget.id).map((widget, _, list) => {
@@ -434,8 +507,8 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                     )
                   })}
                 </fieldset>
-              )) : <p className="ds-setup-note">This page has no configurable widgets yet.</p>
-            ) : <>
+              )) : <p className="ds-setup-note">{shownSubpage ? `${filterName(shownSubpage)} has no widgets.` : 'This page has no configurable widgets yet.'}</p>}
+            </> : <>
               {!module.tool && !neutral && (
                 <div className="ds-setup-preset-row ds-kpi-tools">
                   <button className="ds-btn ds-btn-secondary" type="button" aria-pressed={fullCatalog}
@@ -444,10 +517,11 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                   </button>
                 </div>
               )}
-              {kpiGroups.length ? (
+              {kpiGroups.length > 0 && subpageFilter('KPIs', kpiCount)}
+              {shownKpiGroups.length ? (
                 <>
                   {neutral && <p className="ds-setup-note">{DASHBOARD_TEMPLATES.neutral} lists every KPI for layout presets. Cards appear in compatible dashboards.</p>}
-                  {kpiGroups.map(group => (
+                  {shownKpiGroups.map(group => (
                     <fieldset key={group.label} className="ds-setup-kpis">
                       <legend>{group.label}</legend>
                       {orderedItems(group.cards, current.kpiOrder, card => card.id).map((card, index, list) => {
@@ -484,7 +558,7 @@ export function DashboardSetupPane({ settings, savingSettings, onChange, onApply
                     </fieldset>
                   ))}
                 </>
-              ) : <p className="ds-setup-note">This page has no KPI cards.</p>}
+              ) : <p className="ds-setup-note">{shownSubpage ? `${filterName(shownSubpage)} has no KPIs.` : 'This page has no KPI cards.'}</p>}
             </>}
           </div>
         </div>

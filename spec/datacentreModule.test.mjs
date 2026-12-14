@@ -31,10 +31,10 @@ test('no other template lists or enables Data Centre, even with the choice saved
   assert.equal(M.dashboardModuleListed('datacentre', undefined), false)
 })
 
-test('the Data Centre template shows Overview, Data Centre and the four pages of the demo, and each can be switched off', () => {
+test('the Data Centre template shows Overview, Data Centre, its Alarm Center and the four pages of the demo, and each can be switched off', () => {
   const resolved = M.resolveDashboardSetup(settings('datacentre'))
   assert.equal(M.DASHBOARD_TEMPLATES.datacentre, 'Data Centre')
-  const four = ['systems', 'assets', 'maintenance', 'security']
+  const four = ['alarm-center', 'systems', 'assets', 'maintenance', 'security']
   assert.deepEqual([...resolved.modules].sort(), ['overview', 'datacentre', ...four].sort())
   assert.equal(M.dashboardModuleListed('datacentre', 'datacentre'), true)
   const off = Object.fromEntries(four.map(id => [id, false]))
@@ -77,6 +77,82 @@ test('every script the registry names is in the repository', () => {
   }
 })
 
+test('Alarm Center: its own menu entry by default, or inside Data Centre; one place only, and switching keeps it on or off', () => {
+  const resolve = extra => M.resolveDashboardSetup(settings('datacentre', extra))
+  const own = resolve()
+  assert.equal(own.alarmCenterPlace, 'menu')
+  assert.ok(own.modules.includes('alarm-center'))
+  assert.ok(!own.subpages.includes('datacentre.triage'))
+  const inside = resolve({ alarmCenterPlace: 'module' })
+  assert.ok(!inside.modules.includes('alarm-center'))
+  assert.ok(inside.subpages.includes('datacentre.triage'))
+  assert.match(M.dashboardSetupProblem(settings('datacentre', { alarmCenterPlace: 'sideways' })), /Alarm Center/)
+  for (const template of OTHER_TEMPLATES) assert.equal(M.resolveDashboardSetup(settings(template)).alarmCenterPlace, undefined, template)
+  /* moved, it stays off and locked as it was */
+  const s = settings('datacentre', { modules: { 'alarm-center': false } })
+  const moved = M.moveAlarmCenter(s, s.dashboard, 'module')
+  assert.equal(moved.alarmCenterPlace, 'module')
+  assert.equal(moved.subpages['datacentre.triage'], false)
+  assert.ok(!M.resolveDashboardSetup({ dashboard: moved }).subpages.includes('datacentre.triage'))
+  const back = M.moveAlarmCenter({ dashboard: moved }, { ...moved, subpages: { 'datacentre.triage': true } }, 'menu')
+  assert.equal(back.modules['alarm-center'], true)
+  const lockedIn = settings('datacentre', { alarmCenterPlace: 'module', lockedPages: ['datacentre.triage'] })
+  assert.deepEqual(M.moveAlarmCenter(lockedIn, lockedIn.dashboard, 'menu').lockedPages, ['alarm-center'])
+  /* its widgets go with it in Dashboard Setup, and with the Alarm Center page in the menu they stay on when Data Centre is off */
+  const widgets = (module, place) => M.templateContent(M.DASHBOARD_WIDGETS, module, 'datacentre', place).flatMap(g => g.widgets).map(w => w.id)
+  assert.ok(widgets('alarm-center').includes('dc.triage.w.filters'))
+  assert.ok(!widgets('datacentre').includes('dc.triage.w.filters'))
+  assert.ok(widgets('datacentre', 'module').includes('dc.triage.w.filters'))
+  assert.ok(!resolve({ modules: { datacentre: false } }).hiddenKpis.includes('dc.triage.w.shelved'))
+  /* Dashboard Setup reads the resolved setup: there the widgets' parent is the Alarm Center page, which is on */
+  assert.equal(M.disabledDashboardItemParent('dc.triage.w.shelved', resolve(), undefined), undefined)
+  assert.equal(M.disabledDashboardItemParent('dc.triage.w.shelved', resolve({ modules: { 'alarm-center': false } }), undefined), 'alarm-center')
+  assert.ok(resolve({ modules: { 'alarm-center': false } }).hiddenKpis.includes('dc.triage.w.shelved'))
+  assert.ok(resolve({ alarmCenterPlace: 'module', subpages: { 'datacentre.triage': false } }).hiddenKpis.includes('dc.triage.w.shelved'))
+})
+
+test('Alarm Center in the menu: the menu entry opens the Data Centre page in Demo and the project\'s list in Live; inside, there is one entry', () => {
+  const nav = dashboard => {
+    const window = { EKO_I18N: { en: {}, ar: {} }, EKO_P: { WIDGETS: {} }, EKO_C: { esc: String }, INJECTED_PROJECT_CONFIG: { dashboard } }
+    window.window = window
+    const context = vm.createContext(window)
+    for (const file of ['static/dashboard/js/layouts/nav.js', 'static/dashboard/modules/datacentre/module.js']) vm.runInContext(fs.readFileSync(root + file, 'utf8'), context)
+    const modules = window.EKO_LAYOUTS.nav.modules
+    return { centre: modules.find(m => m.id === 'alarm-center'), subs: modules.find(m => m.id === 'datacentre').subs.map(s => s.id) }
+  }
+  const base = { template: 'datacentre', modules: ['overview', 'datacentre', 'alarm-center'] }
+  const demo = nav({ ...base, mode: 'demo', alarmCenterPlace: 'menu' })
+  assert.equal(demo.centre.pageId, 'dc-triage')
+  assert.ok(!demo.subs.includes('triage'))
+  assert.equal(nav({ ...base, mode: 'live', alarmCenterPlace: 'menu' }).centre.pageId, 'alarm-center')
+  const inside = nav({ ...base, modules: ['overview', 'datacentre'], subpages: ['datacentre.triage'], mode: 'live', alarmCenterPlace: 'module' })
+  assert.equal(inside.centre, undefined)
+  assert.ok(inside.subs.includes('triage'))
+})
+
+test('Dashboard Setup: a page\'s KPIs and widgets filter to one subpage, or the page itself, and together they are the whole list', () => {
+  const each = (groups, items, rebuild) => {
+    for (const page of M.DASHBOARD_MODULES) {
+      for (const template of ['medical', 'adnoc', 'marsa', 'neutral', 'datacentre']) {
+        const list = groups(page.id, template), all = M.groupsOnSubpage(page, list, items, '', rebuild).flatMap(items).map(x => x.id)
+        const parts = [M.MAIN_PAGE, ...page.subpages.map(sub => sub.id)].flatMap(sub => M.groupsOnSubpage(page, list, items, sub, rebuild).flatMap(items).map(x => x.id))
+        assert.deepEqual([...parts].sort(), [...all].sort(), `${template} ${page.id}`)
+      }
+    }
+  }
+  each((page, template) => M.templateContent(M.DASHBOARD_KPIS, page, template), g => g.cards, (g, cards) => ({ ...g, cards }))
+  each((page, template) => M.templateContent(M.DASHBOARD_WIDGETS, page, template), g => g.widgets, (g, widgets) => ({ ...g, widgets }))
+  const dc = M.DASHBOARD_MODULES.find(page => page.id === 'datacentre')
+  const ids = sub => M.groupsOnSubpage(dc, M.templateContent(M.DASHBOARD_KPIS, 'datacentre', 'datacentre'), g => g.cards, sub, (g, cards) => ({ ...g, cards })).flatMap(g => g.cards).map(c => c.label)
+  assert.deepEqual(ids('capacity').slice(0, 4), ['Site IT load', 'Most loaded hall', 'Days to 80 percent power', 'Stranded capacity'])
+  const widgets = sub => M.groupsOnSubpage(dc, M.templateContent(M.DASHBOARD_WIDGETS, 'datacentre', 'datacentre'), g => g.widgets, sub, (g, widgets) => ({ ...g, widgets })).flatMap(g => g.widgets).map(w => w.id)
+  assert.deepEqual(widgets('power'), ['dc.power.w.chain', 'dc.power.w.events'])
+  assert.ok(widgets(M.MAIN_PAGE).includes('dc.w.chiller'), 'the equipment tables are on the page itself')
+  /* the Alarm Center in the menu is a page of its own, with no subpages: its widgets are its main page's */
+  const ac = M.DASHBOARD_MODULES.find(page => page.id === 'alarm-center')
+  assert.equal(M.contentSubpage(ac, { subpage: 'triage' }), M.MAIN_PAGE)
+})
+
 function dashboardWithModule() {
   const window = {
     EKO_I18N: { en: {}, ar: {} },
@@ -112,7 +188,8 @@ test('the module adds one add-on menu entry after Overview, with its page and wo
 })
 
 test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Generators and KPIs are Data Centre subpages that are on by default and can be switched off', () => {
-  const subs = extra => M.resolveDashboardSetup(settings('datacentre', extra)).subpages.filter(id => id.startsWith('datacentre.'))
+  /* the Alarm Center is a subpage while it is kept inside Data Centre */
+  const subs = extra => M.resolveDashboardSetup(settings('datacentre', { alarmCenterPlace: 'module', ...extra })).subpages.filter(id => id.startsWith('datacentre.'))
   assert.deepEqual(subs(), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(subs({ subpages: { 'datacentre.power': false } }), ['datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.triage', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
   assert.deepEqual(subs({ subpages: { 'datacentre.triage': false } }), ['datacentre.power', 'datacentre.pq', 'datacentre.schem', 'datacentre.thermal', 'datacentre.capacity', 'datacentre.cdu', 'datacentre.gens', 'datacentre.eff', 'datacentre.kpi', 'datacentre.cfd', 'datacentre.corr', 'datacentre.points', 'datacentre.rc', 'datacentre.health'])
@@ -180,7 +257,7 @@ test('every Demo switch in Dashboard Setup is on a page, and each page\'s are li
     ['dc-gens'], ['dc-eff'], ['dc-eff', { dcEfTab: 'rules' }], ['dc-kpi', { dcKpTab: 'energy' }], ['dc-kpi', { dcKpTab: 'thermal' }], ['dc-kpi', { dcKpTab: 'util' }],
     ['dc-kpi', { dcKpTab: 'water' }], ['dc-cfd'], ['dc-corr'], ['dc-points'], ['dc-rc'], ['dc-health']]
   const drawn = [...new Set(views.flatMap(([page, state]) => [...draw(page, state).matchAll(/data-dashboard-kpi="([^"]+)"/g)].map(m => m[1])))]
-  const groups = ['overview', 'datacentre'].flatMap(module => [
+  const groups = ['overview', 'datacentre', 'alarm-center'].flatMap(module => [
     ...M.templateContent(M.DASHBOARD_KPIS, module, 'datacentre').map(group => group.cards),
     ...M.templateContent(M.DASHBOARD_WIDGETS, module, 'datacentre').map(group => group.widgets)])
   const listed = new Set(groups.flat().map(item => item.id))
