@@ -3641,6 +3641,69 @@ details > summary.fpm-gh { cursor: pointer; }
   .signin-card { padding: 36px 24px; border-radius: 20px; }
 }
 
+/* The dashboard's re-login popup: over the dashboard, inside its pointer-less overlay */
+.signin-overlay.signin-relogin {
+  z-index: 1000;
+  pointer-events: auto;
+  background: rgba(2, 8, 20, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.signin-overlay.signin-relogin::before { display: none; }
+
+.signin-relogin .signin-card {
+  max-width: 360px;
+  padding: 24px;
+  border-radius: 14px;
+}
+
+.signin-relogin-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.signin-relogin-text {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.signin-relogin .signin-group { margin-bottom: 12px; }
+.signin-relogin .signin-label { margin-bottom: 6px; }
+.signin-relogin .signin-input { padding: 9px 12px; border-radius: 9px; }
+
+.signin-relogin-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.signin-relogin-actions .signin-btn {
+  flex: 1;
+  margin-top: 0;
+  padding: 10px;
+  border-radius: 9px;
+}
+
+.signin-relogin .signin-btn-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: #cbd5e1;
+}
+
+.signin-relogin .signin-btn-quiet:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.signin-relogin .signin-message {
+  margin-top: 14px;
+  min-height: 0;
+}
+
 
 /* ─── View templates ──────────────────────────────────────────────────────────
    The picker cards, in the studio's render panel and in the exported viewer's

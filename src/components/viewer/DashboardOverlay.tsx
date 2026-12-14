@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import * as OBC from '@thatopen/components'
@@ -38,6 +38,7 @@ import { pluginModule } from '../../modules/registry'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
+import { FinSignInDialog, type FinSignInReason } from '@/components/fin/FinSignInDialog'
 import { isJunkStorey } from '@/lib/modelTree'
 import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
@@ -84,6 +85,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
   const templateId = useAppStore(s => s.templateId)
   const xrayColor = useAppStore(s => s.xrayColor)
+  const [signIn, setSignIn] = useState<FinSignInReason | null>(null)
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('viewer-state-sync', {
@@ -3576,6 +3578,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
 
         const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         injected.dashboardLayouts = savedLayouts ?? currentProject?.dashboardLayouts
+        injected.openSignIn = (why: string) => {
+          if (!signal.mounted) return
+          if (adminMode && why === 'lost') void useFinStore.getState().fetchStatus()
+          setSignIn(why === 'lost' ? 'lost' : 'signedOut')
+        }
         if (adminMode && layoutFolder && currentProject) {
           injected.saveDashboardLayout = (page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout) => {
             if (!signal.mounted) throw new Error('The project dashboard has closed.')
@@ -3620,6 +3627,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       try { (window as any).DashboardOverlayTeardown?.() } catch {}
       try { (window as any).DashboardData?.stop?.() } catch {}
       delete (window as any).DashboardData
+      setSignIn(null)
       document.querySelectorAll('.dt-dashboard-injected').forEach(el => el.remove())
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
@@ -3698,6 +3706,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       />
       {/* renders into its own host, which the dashboard moves into its summary panel while the Tree tool is on */}
       {engineRef && <DashboardModelTree engineRef={engineRef} engineReady={engineReady} />}
+      {signIn && <FinSignInDialog reason={signIn} studio={adminMode} onClose={() => setSignIn(null)} />}
     </div>
   )
 }

@@ -2553,6 +2553,8 @@ window.EKO_I18N.en = {
   "signOutNote": "Your session ends on this device. Saved views and layouts are kept.",
   "signedOutT": "You are signed out",
   "signedOutD": "Sign in again to continue.",
+  "sessionLostT": "Your session ended",
+  "sessionLostD": "The FIN session expired or the connection was lost. Sign in again to continue.",
   "signIn": "Sign in",
   "stTitle": "Settings",
   "stAppearance": "Appearance",

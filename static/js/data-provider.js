@@ -209,6 +209,15 @@
     return !!data && !data.unauthorized && !data.otherProject;
   }
 
+  // A session this page had now answers 401: the dashboard asks to sign in again
+  let hadSession = false;
+  function noteSession(data) {
+    if (usable(data)) { hadSession = true; return; }
+    if (!data || !data.unauthorized || !hadSession) return;
+    hadSession = false;
+    window.dispatchEvent(new Event('eko-session-lost'));
+  }
+
   // While the backend is still on another project, ask again soon rather than at the next
   // 30 s realtime tick, so the project's own equipment and alarms follow the switch quickly
   let catchUp = null;
@@ -239,6 +248,7 @@
     try {
       const data = await state.provider.getLiveValues();
       if (generation !== state.generation) return;
+      noteSession(data);
       if (data && data.otherProject) { retrySoon(generation); return; }
       if (usable(data) && data.timestamp) {
         state.power = withHistory(data);

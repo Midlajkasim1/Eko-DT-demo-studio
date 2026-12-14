@@ -969,7 +969,8 @@
           <button class="nvi" data-act="nfPage"><span class="nvic">${icon('bell',17)}</span><span class="nlbl">${esc(E.t('nfTitle'))}</span></button>`}
           <button class="nvi" data-act="dlg" data-v="help" aria-haspopup="dialog"><span class="nvic">${icon('help',17)}</span><span class="nlbl">${esc(E.t('hpTitle'))}</span></button></div></div>`;
     }
-    if(E.state.signedOut) return `<div class="signedout" role="dialog" aria-modal="true" aria-label="${esc(E.t('signedOutT'))}"><div class="signedoutcard">${C.brandLogo(E)}<h2>${esc(E.t('signedOutT'))}</h2><p class="tCap">${esc(E.t('signedOutD'))}</p><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div></div>`;   /* D129 */
+    if(E.state.signedOut){ const lost = E.state.signedOutWhy === 'lost', tk = lost ? 'sessionLostT' : 'signedOutT';
+      return `<div class="signedout" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}"><div class="signedoutcard">${C.brandLogo(E)}<h2>${esc(E.t(tk))}</h2><p class="tCap">${esc(E.t(lost ? 'sessionLostD' : 'signedOutD'))}</p><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div></div>`; }   /* D129 */
     if(window.EKO_BRIEF) out += window.EKO_BRIEF.overlay(E);   /* E15: the Brief floats over the page, a transient surface */
     if(window.EKO_AI) out += window.EKO_AI.launcher(E) + window.EKO_AI.panel(E);   /* D132/D133: the launcher, the scrim and the conversation, with or without a dialog */
     if(!d) return out + (window.EKO_POINT_CONTROL ? window.EKO_POINT_CONTROL.overlay(E) : '') + (window.EKO_CTL ? window.EKO_CTL.overlays(E) : '') + (window.EKO_NF ? window.EKO_NF.overlays(E) : '') + (window.EKO_PWA ? window.EKO_PWA.overlays(E) : '');
@@ -1705,6 +1706,42 @@
       try { window.dispatchEvent(new Event('eko-auth-changed')); } catch(e){}
     });
   }
+  /* The host's sign-in popup; FIN-hosted copies have no backend to sign in to */
+  function hostSignIn(){
+    const inj = window.INJECTED_PROJECT_CONFIG || {};
+    return typeof inj.openSignIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.openSignIn : null;
+  }
+  function askSignIn(){
+    const open = hostSignIn();
+    if(open){ open(E.state.signedOutWhy || 'signedOut'); return; }
+    if(packagedViewer()){ location.assign('/login'); return; }
+    location.reload();
+  }
+  function showSignedOut(why){
+    try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
+    if(window.EKO_SURF) window.EKO_SURF.closeAll(); E.state.rolePreview = null;
+    E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true, signedOutWhy:why });
+    const open = hostSignIn();
+    if(open) open(why);
+  }
+  /* A session that was live and now answers 401: expired, FIN dropped it, or the backend restarted */
+  listen(window, 'eko-session-lost', () => {
+    if(window.EKO !== E || E.state.signedOut || signingOut) return;
+    try { if(window.DashboardData && window.DashboardData.stop) window.DashboardData.stop(); } catch(e){}
+    showSignedOut('lost');
+  });
+  /* Signed in again from anywhere: back once this browser has a session and FIN is connected */
+  let signInCheck = 0;
+  listen(window, 'eko-auth-changed', () => {
+    if(window.EKO !== E || !E.state.signedOut) return;
+    const check = ++signInCheck;
+    const ok = url => fetch(url, { cache:'no-store', credentials:'same-origin' }).then(res => res.ok ? res.json() : null).catch(() => null);
+    Promise.all([ok('/api/auth/me'), ok('/api/fin/status')]).then(([me, status]) => {
+      if(check !== signInCheck || window.EKO !== E || !E.state.signedOut || !me || !status || !status.connected) return;
+      E.set({ signedOut:false, signedOutWhy:null });
+      try { if(window.DashboardData && window.DashboardData.start) window.DashboardData.start(); } catch(e){}
+    });
+  });
 
   /* Reset is everything back to how the viewer opens: camera, floor, style,
      layers, and the selection too (popup, equipment colour, asset panel).
@@ -1943,12 +1980,10 @@
       signingOut = true;
       endFinSession().finally(() => {
         signingOut = false;
-        try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
-        if(window.EKO_SURF) window.EKO_SURF.closeAll(); E.state.rolePreview = null; E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true });
+        showSignedOut('signedOut');
       });
     },
-    /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
-    signIn(){ if(packagedViewer()){ location.assign('/login'); return; } location.reload(); },
+    signIn(){ askSignIn(); },
     wallOpen(){ const url = wallUrl(wallScope(), 'tab', E.state.wallCfgId); E.state.dlg = null; if(window.__wallOpenHook) window.__wallOpenHook(url); else window.open(url, '_blank', 'noopener'); render(); },   /* D107 */
     /* D109: the control room settings dialog, per display */
     wallCfg(el){ const id = E.state.wallCfgId || 'default', k = el.dataset.k, v = el.value, patch = {};
