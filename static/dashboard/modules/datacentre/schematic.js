@@ -569,7 +569,7 @@
     const views = ['power', 'cool', 'all'].map(v => `<button type="button" aria-pressed="${v === view}" data-act="dcScView" data-v="${v}">${esc(w(E, v))}</button>`).join('');
     const zoom = (dir, key, d) => `<button type="button" class="btnG btnSm dcScZ" data-act="dcScZoom" data-v="${dir}" aria-label="${esc(w(E, key))}" title="${esc(w(E, key))}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="${d}"/></svg></button>`;
     return `<div class="dcScBar0"><div class="dcScViews" role="group" aria-label="${esc(w(E, 'show'))}">${views}</div>
-      <button type="button" class="btnG btnSm" data-act="dcScLeg" aria-expanded="${open}">${esc(w(E, 'legend'))}</button>${open ? legend(E, view) : ''}<span class="dcGrow"></span>
+      <button type="button" class="btnG btnSm" data-act="dcScLeg" aria-expanded="${open}">${esc(w(E, 'legend'))} <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="${open ? 'M3 11l5-6 5 6' : 'M3 5l5 6 5-6'}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>${open ? legend(E, view) : ''}<span class="dcGrow"></span>
       <div class="dcScZoomG"><button type="button" class="btnG btnSm" data-act="dcScReset">${esc(w(E, 'reset'))}</button><button type="button" class="btnG btnSm" data-act="dcScFit">${esc(w(E, 'fit'))}</button>${zoom(1, 'zin', 'M8 3V13M3 8H13')}${zoom(-1, 'zout', 'M3 8H13')}</div></div>`;
   }
   const vp = () => `translate(${S.V.x.toFixed(1)} ${S.V.y.toFixed(1)}) scale(${S.V.k.toFixed(4)})`;
@@ -586,7 +586,7 @@
     const dated = tgDay(E, E.nowMs() - dc.depends.daysOld * DAY_MS);
     const about = dc.schematic.about.map(line0 => word(E, line0).replace('{date}', dated)).concat(w(E, 'drag'));
     const from = E.state.dcScFrom;
-    const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: E.t('dc.nav.' + from.sub) }))}</button>` : '';
+    const back = from ? `<button type="button" class="btnG btnSm dcScBack" data-act="dcScBack"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(w(E, 'back', { p: from.mod === 'datacentre' || !E.navName ? E.t('dc.nav.' + from.sub) : E.navName(from.mod, from.sub) }))}</button>` : '';
     return `<div class="pwarea dcSc" data-pg="dc-schem">
       <div class="dcScHead">${back}<h2 class="alcardt pgtitle">${esc(w(E, 'title'))}</h2>${info(E, about, 'dc-sc')}${T ? SC.banner(E, F, T) : `<span class="dcScSub">${esc(w(E, 'sub'))}</span>`}<span class="dcGrow"></span><button type="button" class="btnG btnSm" data-act="dcScRp">${esc(w(E, 'replay'))}</button></div>
       <div class="dcScBody"${T ? ' data-tr="1"' : ''}>${list(E, F)}<div class="dcScMain">${bar0}

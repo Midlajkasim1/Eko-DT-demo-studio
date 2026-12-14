@@ -24,6 +24,8 @@ export interface CatalogEntry {
 
 export const GROUP_UNUSED = 'Not shown on the dashboard yet'
 export const GROUP_MARSA = 'Marsa Al Arab boards'
+/** The Data Centre page figures: listed only for a Data Centre dashboard (or where one is already mapped) */
+export const GROUP_DC = 'Data Centre'
 
 const live = (key: string, group: string, label: string, shows: string, words: string[], units?: string[], kind?: CatalogEntry['kind']): CatalogEntry =>
   ({ key, block: 'live', group, label, shows, words, units, kind, used: group !== GROUP_UNUSED })
@@ -46,6 +48,22 @@ const BOARDS: [string, string, string][] = [
 ]
 
 export const MAPPING_CATALOG: CatalogEntry[] = [
+  live('dc_mdb_power', GROUP_DC, 'Main board power', 'Data Centre · kW', ['totalmainboardpower', 'sitemainboardpower', 'plantmainboardpower'], ['kW']),
+  live('dc_ups_output', GROUP_DC, 'UPS output', 'Data Centre · kW', ['totalupsoutput', 'siteupsoutput', 'plantupsoutput'], ['kW']),
+  live('dc_pdu_load', GROUP_DC, 'PDU load', 'Data Centre · kW', ['totalpduload', 'sitepduload', 'plantpduload'], ['kW']),
+  live('dc_ups_efficiency', GROUP_DC, 'UPS efficiency, average', 'Data Centre · %', ['totalupsefficiency', 'siteupsefficiency', 'plantupsefficiency'], ['%']),
+  live('dc_battery_time', GROUP_DC, 'Lowest battery time', 'Data Centre · min', ['totalbatteryruntime', 'sitebatteryruntime', 'plantbatteryruntime'], ['min']),
+  live('dc_battery_charge', GROUP_DC, 'Lowest battery charge', 'Data Centre · %', ['totalbatterycharge', 'sitebatterycharge', 'plantbatterycharge'], ['%']),
+  live('dc_power_factor', GROUP_DC, 'Power factor, average', 'Data Centre', ['totalpowerfactor', 'sitepowerfactor', 'plantpowerfactor']),
+  live('dc_tx_winding', GROUP_DC, 'Hottest transformer winding', 'Data Centre · °C', ['totaltransformerwindingtemp', 'sitetransformerwindingtemp', 'planttransformerwindingtemp'], ['°C']),
+  live('dc_chw_supply', GROUP_DC, 'Chilled water supply', 'Data Centre · °C', ['totalchilledwatersupplytemp', 'sitechilledwatersupplytemp', 'plantchilledwatersupplytemp'], ['°C']),
+  live('dc_chiller_cooling', GROUP_DC, 'Cooling output, chillers', 'Data Centre · kW', ['totalchillercoolingoutput', 'sitechillercoolingoutput', 'plantchillercoolingoutput'], ['kW']),
+  live('dc_chiller_load', GROUP_DC, 'Chiller load, average', 'Data Centre · %', ['totalplantchillerload', 'siteplantchillerload', 'plantplantchillerload'], ['%']),
+  live('dc_chiller_cop', GROUP_DC, 'Chiller COP, average', 'Data Centre', ['totalplantcop', 'siteplantcop', 'plantplantcop']),
+  live('dc_cooling_power', GROUP_DC, 'Cooling power', 'Data Centre · kW', ['totalcoolingpower', 'sitecoolingpower', 'plantcoolingpower'], ['kW']),
+  live('dc_cdu_cooling', GROUP_DC, 'Liquid cooling output', 'Data Centre · kW', ['totalliquidcoolingoutput', 'siteliquidcoolingoutput', 'plantliquidcoolingoutput'], ['kW']),
+  live('dc_return_air', GROUP_DC, 'Warmest hall return air', 'Data Centre · °C', ['totalhallreturnairtemp', 'sitehallreturnairtemp', 'planthallreturnairtemp'], ['°C']),
+  live('dc_outside_air', GROUP_DC, 'Outside air', 'Data Centre · °C', ['totaloutsideairtemp', 'siteoutsideairtemp', 'plantoutsideairtemp'], ['°C']),
   live('comfort_compliance', OVERVIEW, 'Comfort', 'Overview, Spaces · %', ['thermalcomfortcompliance', 'comfortcompliance', 'comfortindex', 'comfort'], ['%']),
   live('kpi_comfort_compliance', SYSTEMS, 'Comfort energy status', 'Systems › HVAC', ['kpicomfortenergyindex', 'kpicomfortcompliance', 'comfortenergystatus'], undefined, 'Str'),
   live('iaq_index', OVERVIEW, 'IAQ', 'Overview, Spaces', ['iaqindex', 'iaq', 'indoorairquality']),
@@ -137,7 +155,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
 
 /** Settings shows the Energy Saving history rows inside the live Energy Waste & Risk section, as one (FinPointMapping.tsx) */
 export { SAVING as SAVING_GROUP, WASTE_RISK as WASTE_RISK_GROUP }
-export const LIVE_GROUPS = [OVERVIEW, SYSTEMS, ENERGY, WASTE_RISK, POWER, WATER, UTIL, GROUP_UNUSED]
+export const LIVE_GROUPS = [GROUP_DC, OVERVIEW, SYSTEMS, ENERGY, WASTE_RISK, POWER, WATER, UTIL, GROUP_UNUSED]
 export const HISTORY_GROUPS = [ENERGY, SAVING, POWER, WATER, GAS, GROUP_UNUSED]
 
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
@@ -145,8 +163,10 @@ export const catalogEntry = (block: MappingBlock, key: string) => MAPPING_CATALO
 
 /** Shared readings plus this project's saved keys. Pass schema keys only for the backend-verified
  * standard project: Marsa's boards and meter histories must not become defaults for other sites. */
-export function mappingKeys(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[]): string[] {
-  const known = catalogFor(block).filter(e => e.group !== GROUP_MARSA || standardKeys !== undefined || Object.prototype.hasOwnProperty.call(value ?? {}, e.key))
+export function mappingKeys(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[], dataCentre = false): string[] {
+  const saved = (key: string) => Object.prototype.hasOwnProperty.call(value ?? {}, key)
+  const known = catalogFor(block).filter(e => (e.group !== GROUP_MARSA || standardKeys !== undefined || saved(e.key))
+    && (e.group !== GROUP_DC || dataCentre || saved(e.key)))
   return [...new Set([...known.map(e => e.key), ...(standardKeys ?? []), ...Object.keys(value ?? {})])]
 }
 
@@ -375,11 +395,11 @@ export function parseCsv(text: string): string[][] {
 const MAPPING_HEADER = ['block', 'key', 'reading', 'shown_on_dashboard', 'fin_point_id', 'fin_point_name', 'unit']
 
 /** Every key of both blocks, with the point each one is mapped to now. The same columns import back. */
-export function mappingCsv(liveValue: JsonObject | undefined, historyValue: JsonObject | undefined, views: PointView[], extraKeys: { live?: string[]; history?: string[] } = {}): string {
+export function mappingCsv(liveValue: JsonObject | undefined, historyValue: JsonObject | undefined, views: PointView[], extraKeys: { live?: string[]; history?: string[] } = {}, dataCentre = false): string {
   const byRef = new Map(views.map(v => [v.ref, v]))
   const rows: string[][] = [MAPPING_HEADER]
   for (const [block, value, extra] of [['live', liveValue, extraKeys.live], ['history', historyValue, extraKeys.history]] as const) {
-    const keys = mappingKeys(block, value, extra)
+    const keys = mappingKeys(block, value, extra, dataCentre)
     for (const key of keys) {
       const entry = catalogEntry(block, key)
       const raw = typeof value?.[key] === 'string' ? (value[key] as string) : ''

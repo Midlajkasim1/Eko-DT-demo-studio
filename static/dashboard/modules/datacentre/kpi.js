@@ -91,6 +91,7 @@
     ['chI1', 'PUE each hour: facility kWh over IT kWh at the UPS output (UTIL-01 over UPS-1A-OUT to UPS-2B-OUT). The bar splits the pinned hour: IT at the UPS output, cooling and fans, UPS and distribution losses (the remainder), other.', 'PUE لكل ساعة: كيلوواط ساعة للمنشأة على كيلوواط ساعة لتقنية المعلومات عند مخرج UPS (UTIL-01 على UPS-1A-OUT إلى UPS-2B-OUT). يقسم الشريط الساعة المثبتة: تقنية المعلومات عند مخرج UPS، والتبريد والمراوح، وفواقد UPS والتوزيع (الباقي)، وغير ذلك.'],
     ['chI2', 'Other is lighting and house load, as the engine holds it. No figure here is new: these are the loads the tiles add up.', 'غيرها هو الإنارة وأحمال المبنى كما يحفظها المحرك. لا يوجد رقم جديد هنا: هذه هي الأحمال التي تجمعها المؤشرات.'],
     ['chI3', 'Source: UTIL-01 and the UPS output meters via EPMS, hourly loads.', 'المصدر: UTIL-01 وعدادات خرج UPS عبر EPMS، أحمال بالساعة.'],
+    ['chNote', 'Meters are read every 60 s; EKO sums energy per clock hour; the 1 h period is one hourly interval. (Demo: the engine holds hourly loads.)', 'تُقرأ العدادات كل 60 ث؛ يجمع EKO الطاقة لكل ساعة؛ فترة الساعة الواحدة فاصل ساعي واحد. (عرض: يحتفظ المحرك بأحمال ساعية.)'],
     ['goes', 'Where the facility power goes, {a} to {b} ({v} kW)', 'أين تذهب طاقة المنشأة، من {a} إلى {b} ({v} كيلوواط)'],
     ['gIt', 'IT at the UPS output, hourly', 'تقنية المعلومات عند مخرج UPS، بالساعة'],
     ['gCool', 'Cooling and fans', 'التبريد والمراوح'],
@@ -333,7 +334,7 @@
     const legend = goes.map(([k, v, c]) => `<span><em data-k="${c}"></em>${esc(E.t('dc.kpi.' + k))} <b>${esc(iso(E, num(Math.round(v)) + ' ' + E.t('dc.kpi.kw')))}</b> ${esc(iso(E, num(v / last.total * 100, c === 'it' || c === 'cool' ? 0 : 1) + '%'))}</span>`).join('');
     const chart = card(E, 'ch', p === 24 ? E.t('dc.kpi.ch24') : t(E, 'dc.kpi.ch1', { a, b }), [E.t('dc.kpi.chI1'), E.t('dc.kpi.i.hourly'), E.t('dc.kpi.chI2'), E.t('dc.kpi.chI3')],
       pueChart(E, pts, p === 24, t(E, 'dc.kpi.chPt', { v: num(lastV, 2), a, b })) +
-      `<p class="dcKpGoes">${esc(t(E, 'dc.kpi.goes', { a, b, v: num(Math.round(last.total)) }))}</p><div class="dcKpSplit" role="img" aria-label="${esc(E.t('dc.kpi.goes'))}">${bar}</div><div class="dcKpLeg">${legend}</div>`);
+      `<p class="dcMeta">${esc(E.t('dc.kpi.chNote'))}</p><p class="dcKpGoes">${esc(t(E, 'dc.kpi.goes', { a, b, v: num(Math.round(last.total)) }))}</p><div class="dcKpSplit" role="img" aria-label="${esc(E.t('dc.kpi.goes'))}">${bar}</div><div class="dcKpLeg">${legend}</div>`);
     return tiles + chart;
   }
   /* the PUE line over the last 24 clock hours (axis 1.0 to 1.5), or the one hour as a dot on the axis */
@@ -363,7 +364,7 @@
     const dc = dcOf(E), B = dc.band, p = periodOf(E), env = envelope(E, p), env24 = p === 24 ? env : envelope(E, 24), w = worstRack(E);
     if(!w) return `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
     const state = w.k.inletC > B.allowableC ? t(E, 'dc.kpi.wOver32', { a: B.allowableC }) : w.k.inletC > B.recommendedC[1] ? E.t('dc.kpi.wOver') : E.t('dc.kpi.wIn');
-    const worstTile = `<div class="dcTile dcKpTile dcKpWorst"><div class="dcH"><span>${esc(E.t('dc.kpi.wT'))}</span>${info(E, [E.t('dc.kpi.wI1'), t(E, 'dc.kpi.wI2', { a: w.k.id }), E.t('dc.kpi.wI3'), t(E, 'dc.kpi.wI4', { r: B.recommendedC[1], a: B.allowableC }), E.t('dc.kpi.wI5'), read(E, E.nowMs())], 'dc-kp-worst')}</div>
+    const worstTile = `<div class="dcTile dcKpTile dcKpWorst" data-b="${w.k.inletC > B.allowableC ? 'crit' : w.k.inletC > B.recommendedC[1] ? 'high' : 'ok'}"><div class="dcH"><span>${esc(E.t('dc.kpi.wT'))}</span>${info(E, [E.t('dc.kpi.wI1'), t(E, 'dc.kpi.wI2', { a: w.k.id }), E.t('dc.kpi.wI3'), t(E, 'dc.kpi.wI4', { r: B.recommendedC[1], a: B.allowableC }), E.t('dc.kpi.wI5'), read(E, E.nowMs())], 'dc-kp-worst')}</div>
       <p class="dcGnV"><b>${esc(iso(E, num(w.k.inletC, 1)))}</b> <small>°C</small></p>
       <p class="dcGnSub"><bdi dir="ltr" class="dcMono">${esc(w.k.id)}</bdi></p><p class="dcGnSub">${esc(t(E, 'dc.kpi.wWhere', { r: iso(E, w.r.row), h: hallName(E, w.r.hall) }))}</p>
       <p class="dcKpState" data-b="${w.k.inletC > B.allowableC ? 'crit' : w.k.inletC > B.recommendedC[1] ? 'high' : 'ok'}"><i aria-hidden="true"></i>${esc(state)}</p>
@@ -385,17 +386,19 @@
     const rows = CP.calc(E), C = dcOf(E).capacity;
     if(!rows || !rows.length) return `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
     const top = rows.slice().sort((a, b) => b.powerPct - a.powerPct)[0], plan = C.planPct, pct = v => Math.round(v);
-    const cell = (v, lim) => `<td class="dcKpU" data-lim="${lim ? 1 : 0}" data-hi="${v >= plan ? 1 : 0}" style="--dcKpV:${Math.min(100, v)}%"><span>${esc(pct(v))}%</span></td>`;
+    const cell = (v, lim) => `<td class="dcKpU" data-lim="${lim ? 1 : 0}" data-hi="${v >= plan ? 1 : 0}" data-u="${v >= 90 ? 4 : v >= plan ? 3 : v >= 70 ? 2 : v >= 50 ? 1 : 0}"><span>${esc(pct(v))}%</span></td>`;
     const sel = hallsShown(E).map(h => rows.find(r => r.id === h.id)).filter(Boolean);
+    /* one block per hall, two halls a row */
+    const cols = heads([[E.t('dc.kpi.uWhere')], [E.t('dc.kpi.uPower')], [E.t('dc.kpi.uCool')], [E.t('dc.kpi.uSpace')], [E.t('dc.kpi.uLimit')]]);
     const body = sel.map(r => {
       const vals = [r.powerPct, r.coolPct, r.spacePct], mx = Math.max(...vals);
       const hall = `<tr class="dcKpUh"><th scope="row"><button type="button" class="dcCpHall" data-act="dcKpHall" data-v="${esc(r.id)}">${esc(hallName(E, r.id))}</button></th>${vals.map(v => cell(v, v === mx)).join('')}<td>${esc(E.t('dc.kpi.lim.' + r.cause))}</td></tr>`;
       const ids = [...new Set(r.racks.map(k => k.row))];
-      return hall + ids.map(id => {
+      return `<table class="dcCpT dcKpUt">${cols}<tbody>` + hall + ids.map(id => {
         const rk = r.racks.filter(k => k.row === id), share = rk.length / r.racks.length, kw = rk.reduce((a, k) => a + k.kw, 0);
         const v = [kw / (r.cap * share) * 100, kw * (1 + C.fanShare) / (r.coolCap * share) * 100, rk.filter(k => !k.free).length / rk.length * 100], m = Math.max(...v);
         return `<tr><th scope="row" class="dcKpUr"><button type="button" class="dcCpHall" data-act="dcKpRow" data-hall="${esc(r.id)}" data-v="${esc(id)}">${esc(iso(E, rowTag(E, id)))}</button></th>${v.map(x => cell(x, x === m)).join('')}<td>${esc(E.t('dc.kpi.lim.' + ['power', 'cooling', 'space'][v.indexOf(m)]))}</td></tr>`;
-      }).join('');
+      }).join('') + '</tbody></table>';
     }).join('');
     const dayTile = tile(E, 'days', E.t('dc.kpi.dD'), top.days.mid ? num(top.days.mid) : E.t('dc.cp.now'), top.days.mid ? E.t('dc.kpi.dU') : '',
       [t(E, 'dc.kpi.dS', { h: hallName(E, top.id), lo: num(top.days.lo), hi: num(top.days.hi) })],
@@ -403,7 +406,7 @@
       `<div class="dcKpBtns">${U.subOn('capacity') ? `<button type="button" class="btnG btnSm" data-act="dcKpCap">${esc(E.t('dc.kpi.dCap'))}</button>` : later(E, 'dc.kpi.dCap')}</div>`);
     const h0 = rows[0];
     const lines = [E.t('dc.kpi.uI1'), t(E, 'dc.kpi.uI2', { d: num(h0.cap), p: num(C.pduKw), u: num(C.upsKw) }), t(E, 'dc.kpi.uI3', { f: num(C.fanShare * 100), c: num(h0.coolCap) }), E.t('dc.kpi.uI4'), E.t('dc.kpi.uI5'), E.t('dc.kpi.uI6'), E.t('dc.kpi.uI7'), E.t('dc.kpi.uI8'), E.t('dc.kpi.dSrc'), read(E, E.nowMs())];
-    return `<div class="dcKpTwo">${dayTile}${card(E, 'util', E.t('dc.kpi.uT'), lines, `<div class="dcCpWrap"><table class="dcCpT dcKpUt">${heads([[E.t('dc.kpi.uWhere')], [E.t('dc.kpi.uPower')], [E.t('dc.kpi.uCool')], [E.t('dc.kpi.uSpace')], [E.t('dc.kpi.uLimit')]])}<tbody>${body}</tbody></table></div>
+    return `<div class="dcKpTwo">${dayTile}${card(E, 'util', E.t('dc.kpi.uT'), lines, `<div class="dcKpUs">${body}</div>
       <p class="dcMeta">${esc(t(E, 'dc.kpi.uKey', { p: plan }))}</p>`)}</div>`;
   }
 

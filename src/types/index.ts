@@ -505,6 +505,8 @@ export interface ProjectApiSettings {
   finPowerBoards?: PowerBoard[]
   /** The meters on Energy › Anomalies. Absent: every meter FIN reports. */
   finMeters?: MeterLink[]
+  /** Data Centre: each piece of equipment and the FIN point behind each of its readings */
+  finDcEquipment?: DcEquipmentLink[]
   /** Show all available meters in the Anomalies charts and cards. */
   anomalyAllMeters?: boolean
   finBaseUrl?: string
@@ -586,6 +588,16 @@ export interface PowerBoard {
 }
 
 export type PmuMeasurement = 'current' | 'voltage' | 'frequency' | 'active_power' | 'power_factor'
+
+export interface DcEquipmentLink {
+  name: string
+  /** a DC_TYPES id (src/modules/datacentre/equipment.ts) */
+  type: string
+  /** its FIN equipment, as the point list names it */
+  equip: string
+  /** field key -> FIN point ID */
+  points: Record<string, string>
+}
 
 export interface MeterLink {
   name: string

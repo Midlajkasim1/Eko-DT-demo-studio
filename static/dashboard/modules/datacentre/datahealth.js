@@ -139,7 +139,7 @@
       ${tile(E, 'flat', num(f.flat) + ' · ' + num(f.oor), w(E, 'flatCap'), '', [w(E, 'tiFlat'), w(E, 'srcCfg')])}
       ${tile(E, 'never', num(f.never), w(E, 'neverCap'), '', [w(E, 'tiNever'), w(E, 'srcCfg')])}</div>`;
   }
-  const card = (E, key, title, cap, lines, body) => `<div class="alcard dcCard dcDhCard"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-dh-' + key)}</div>${cap ? `<p class="dcMeta">${esc(cap)}</p>` : ''}${body}</div>`;
+  const card = (E, key, title, cap, lines, body) => `<div class="alcard dcCard dcDhCard" data-k="${key}"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-dh-' + key)}</div>${cap ? `<p class="dcMeta">${esc(cap)}</p>` : ''}${body}</div>`;
   const head = cols => `<thead><tr>${cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>`;
   const ago = (E, n) => w(E, 'min', { n: num(n) });
   const recSync = E => hhmm(Math.floor(E.nowMs() / SYNC) * SYNC);

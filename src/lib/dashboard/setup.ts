@@ -1,4 +1,5 @@
 import type { ProjectApiSettings } from '@/types'
+import { catalogEntry } from '@/lib/finMappingCatalog'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { PLUGIN_TEMPLATES, pluginModule } from '../../modules/registry'
 import type { DashboardModuleId } from './contracts'
@@ -14,14 +15,19 @@ export const DASHBOARD_TEMPLATES = {
 } as const
 
 export type DashboardTemplate = keyof typeof DASHBOARD_TEMPLATES
-/** hybrid = "Live + Demo" (Medical only): FIN readings where there are any, the sample data everywhere else */
+/** hybrid = "Live + Demo" (Medical, and a plug-in that offers it): FIN readings where there are any, the sample data everywhere else */
 export type DashboardMode = 'live' | 'demo' | 'hybrid'
+
+/** The templates with a Live + Demo mode */
+export function offersHybrid(template: DashboardTemplate): boolean {
+  return template === 'medical' || pluginModule(template)?.hybrid === true
+}
 
 /** Another template has no hybrid mode; a setup that carries it over (a template change, a preset) reads as Live. */
 export function dashboardDataMode(setup: Pick<DashboardSetup, 'template' | 'mode'>): DashboardMode {
   // A plug-in template without sample data is Live only: Demo would show another site's figures
   if (pluginModule(setup.template)?.demoData === false) return 'live'
-  return setup.mode === 'hybrid' && setup.template !== 'medical' ? 'live' : setup.mode
+  return setup.mode === 'hybrid' && !offersHybrid(setup.template) ? 'live' : setup.mode
 }
 
 export const DASHBOARD_INPUTS = {
@@ -48,6 +54,21 @@ export interface DashboardSetup {
   startModule?: DashboardModuleId
   startSubpage?: string
   bindings?: Partial<Record<DashboardInputId, string>>
+  /** Data Mapping's own keys shown as extra readings: the page each is on ('datacentre', 'datacentre.power') and its name there */
+  extras?: Record<string, { page: string; name?: string }>
+}
+
+/** The live keys a project added in Data Mapping that no dashboard card reads (its boards and meters have their own pages) */
+export function extraReadingKeys(settings: ProjectApiSettings): string[] {
+  const boards = new Set((settings.finPowerBoards ?? []).map(board => board.liveKey))
+  return bindingKeys(settings, 'finLivePoints').filter(key =>
+    !catalogEntry('live', key) && !boards.has(key) && !/^(board|meter)_/.test(key) && !key.startsWith('_'))
+}
+
+/** 'hall_1_temp' reads "Hall 1 temp" until it is given a name */
+export const extraReadingLabel = (key: string) => {
+  const words = key.replace(/_+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 export function defaultDashboardSetup(template: DashboardTemplate = 'neutral'): DashboardSetup {
@@ -60,7 +81,8 @@ function selectedDashboardModules(setup: DashboardSetup): DashboardModuleId[] {
     if (module.tier === 'core') return true
     if (isDashboardPageLocked(setup, module.id)) return false
     if (typeof override === 'boolean') return override
-    if (pluginModule(setup.template)) return (module.id as string) === setup.template
+    const plugin = pluginModule(setup.template)
+    if (plugin) return (module.id as string) === plugin.id || plugin.pages?.on.includes(module.id) === true
     if (setup.template === 'medical') return module.medicalDefault === true
     return (setup.template === 'adnoc' || setup.template === 'marsa') && module.standardDefault === true
   }).map(module => module.id)
@@ -189,11 +211,16 @@ function availableSubpages(settings: ProjectApiSettings, modules: DashboardModul
       .map(page => `${module.id}.${page.id}`))
 }
 
+/** A subpage is on unless it is switched off, or its plug-in template leaves it off until it is ticked. */
+function subpageOn(setup: DashboardSetup, id: string): boolean {
+  return setup.subpages?.[id] ?? !pluginModule(setup.template)?.pages?.off.includes(id)
+}
+
 /** The Custom editor can select pages for presets even when the active project cannot open them. */
 export function dashboardPageChoices(settings: ProjectApiSettings, setup: DashboardSetup, includeUnavailable = false) {
   const modules = includeUnavailable ? selectedDashboardModules(setup) : enabledDashboardModules(setup)
   const allowedSubpages = availableSubpages(settings, modules, includeUnavailable)
-  const subpages = allowedSubpages.filter(id => setup.subpages?.[id] !== false && !isDashboardPageLocked(setup, id))
+  const subpages = allowedSubpages.filter(id => subpageOn(setup, id) && !isDashboardPageLocked(setup, id))
   const lockedPages = [
     ...DASHBOARD_MODULES.filter(module => isDashboardPageLocked(setup, module.id) &&
       (includeUnavailable || dashboardModuleAvailable(module.id, setup))).map(module => module.id),
@@ -306,6 +333,13 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     const key = setup.bindings?.[id]
     if (key && bindingKeys(settings, DASHBOARD_INPUTS[id].mapping).includes(key)) bindings[id] = key
   }
+  const shownPages = new Set<string>([...modules, ...subpages])
+  const extras = extraReadingKeys(settings).flatMap(key => {
+    const extra = setup.extras?.[key]
+    if (!extra || typeof extra.page !== 'string' || !shownPages.has(extra.page)) return []
+    const name = typeof extra.name === 'string' ? extra.name.trim().slice(0, DASHBOARD_NAME_LENGTH) : ''
+    return [{ key, page: extra.page, name: name || extraReadingLabel(key) }]
+  })
   return {
     template: setup.template,
     mode: dashboardDataMode(setup),
@@ -323,6 +357,7 @@ export function resolveDashboardSetup(settings: ProjectApiSettings) {
     enabledKpis,
     liveEnergyWasteKpis,
     bindings,
+    extras,
     hasLiveSource: typeof settings.finProjectName === 'string' && !!settings.finProjectName.trim(),
   }
 }
