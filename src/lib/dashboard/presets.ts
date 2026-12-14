@@ -104,6 +104,7 @@ function presetLayout(settings: ProjectApiSettings): PresetLayout | undefined {
     kpiOrder: resolved.kpiOrder,
     startModule: resolved.startModule,
     startSubpage: resolved.startSubpage,
+    alarmCenterPlace: setup.alarmCenterPlace,
   }
 }
 

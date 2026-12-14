@@ -204,6 +204,8 @@ export const datacentreModule = {
     { label: 'Data health', subpage: 'health', widgets: [{ id: 'dc.health.w.detail', label: 'Integrations and detail tabs' }] },
     { label: 'Equipment tables (Live view)', widgets: [table('chiller', 'Chillers'), table('cdu', 'Liquid cooling units (CDU)'), table('crah', 'CRAH units'), table('fcw', 'Fan coil walls'), table('rtu', 'Rooftop units'), table('vav', 'VAV units'), table('fd', 'Fire dampers'), table('rmu', 'Ring main unit'), table('tx', 'Transformers'), table('ats', 'Transfer switch'), table('gen', 'Generators'), table('mdb', 'Main boards (MDB)'), table('ups', 'UPS'), table('upsdb', 'UPS boards'), table('pdu', 'PDUs'), table('smdb', 'Sub-main boards'), table('mcc', 'Motor control centres'), table('db', 'Distribution boards'), table('rack', 'Racks')] },
   ],
+  // Its Alarm Center: its own menu entry by default, or inside Data Centre (Dashboard Setup)
+  alarmCenter: 'triage',
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },
@@ -224,7 +226,7 @@ export const datacentreModule = {
   ],
   // As in the reference: these four pages, with the subpages a data centre has. HVAC and the rest can be ticked.
   pages: {
-    on: ['systems', 'assets', 'maintenance', 'security'],
+    on: ['alarm-center', 'systems', 'assets', 'maintenance', 'security'],
     off: ['systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
       'security.intr', 'security.fire', 'security.power', 'security.nurse', 'security.health'],
   },

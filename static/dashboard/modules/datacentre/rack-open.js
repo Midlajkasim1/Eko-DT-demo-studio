@@ -6,7 +6,7 @@
   'use strict';
   const I = window.EKO_I18N, U = window.EKO_DC_UI, TH = window.EKO_DC_TH;
   if(!I || !U || !TH || window.EKO_DC_RO) return;
-  const { esc, t, word, num, info, active, worst, hhmm, subOn, showBtn, rackBoxes, invFeeds, canAck, openAsset, tgTime, unitWord } = U;
+  const { esc, t, word, num, info, active, worst, hhmm, subOn, goTriage, showBtn, rackBoxes, invFeeds, canAck, openAsset, tgTime, unitWord } = U;
 
   const WORDS = [
     ['top', 'Top', 'العلوي'],
@@ -195,10 +195,10 @@
     dcRoTab: el => window.EKO.set({ dcRoTab: el.dataset.v, dcRoU: null }),
     dcRoU: el => { const E = window.EKO; E.set({ dcRoU: +E.state.dcRoU === +el.dataset.v ? null : +el.dataset.v }); },
     dcRoAl: el => { const E = window.EKO; E.set({ dcRoAl: E.state.dcRoAl === el.dataset.v ? null : el.dataset.v }); },
-    dcRoAlarm: el => { const E = window.EKO; E.state.dcAlSel = el.dataset.v; E.go('dc-triage', 'datacentre', 'triage'); },
+    dcRoAlarm: el => { const E = window.EKO; E.state.dcAlSel = el.dataset.v; goTriage(E); },
     dcRoInv: el => {
       const E = window.EKO, A = window.EKO_PLUGIN_ACTS;
-      E.go('dc-triage', 'datacentre', 'triage');
+      goTriage(E);
       A.dcInvGo({ dataset: { v: el.dataset.v } });
     },
     dcRoCfd: () => window.EKO_PLUGIN_ACTS.dcCfdOpen({ dataset: {} })

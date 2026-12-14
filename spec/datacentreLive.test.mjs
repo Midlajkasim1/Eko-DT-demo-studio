@@ -91,7 +91,7 @@ const bundle = await build({ stdin: { contents: "export * from './lib/dashboard/
 const M = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'))
 
 /* every KPI card the Data Centre template lists: its pages' and its Overview's */
-const dcCards = () => ['overview', 'datacentre'].flatMap(module => M.templateContent(M.DASHBOARD_KPIS, module, 'datacentre')).flatMap(group => group.cards)
+const dcCards = () => ['overview', 'datacentre', 'alarm-center'].flatMap(module => M.templateContent(M.DASHBOARD_KPIS, module, 'datacentre')).flatMap(group => group.cards)
 
 test('Extra readings: only keys added in Data Mapping, on a page that is shown', () => {
   const settings = extras => ({ finLivePoints: { hall_temp: 'p:{project}:r:1-2', current_month: 'p:{project}:r:1-3', board_x: 'p:{project}:r:1-4' },

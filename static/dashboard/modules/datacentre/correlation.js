@@ -10,7 +10,7 @@
   'use strict';
   const I = window.EKO_I18N, P = window.EKO_P, U = window.EKO_DC_UI, KP = window.EKO_DC_KP;
   if(!I || !P || !U || !KP || P.WIDGETS.dcCo) return;
-  const { esc, t, num, info, active, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, evBase, tgFlood, subOn } = U;
+  const { esc, t, num, info, active, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, evBase, tgFlood, subOn, goTriage } = U;
 
   const WORDS = [
     /* the status line and the filter row */
@@ -318,10 +318,10 @@
     dcCoCur: el => window.EKO.set({ dcCoCur: el.dataset.v ? +el.dataset.v : null }),
     dcCoAl: el => {
       const E = window.EKO, id = el.dataset.v, a = (E.data.alarms || []).find(x => x.id === id);
-      if(!a){ if(subOn('triage')) E.go('dc-triage', 'datacentre', 'triage'); return; }
+      if(!a){ if(subOn('triage')) goTriage(E); return; }
       if(!subOn('triage')){ E.set({ assetSel: a.asset, apTab: 'alarms', apAlarmId: null }); return; }
       const open = Object.assign({}, E.state.dcAlOpen); open[a.causedBy || a.id] = true; E.state.dcAlOpen = open;
-      E.go('dc-triage', 'datacentre', 'triage'); setTimeout(() => mark(id, 0), 120);
+      goTriage(E); setTimeout(() => mark(id, 0), 120);
     },
     dcCoRow: el => { const E = window.EKO; Object.assign(E.state, { dcHall: el.dataset.hall, dcRow: el.dataset.v, dcRack: null, dcRoOpen: null, dcCfd: false, dcThFrom: 'corr' }); E.go('dc-thermal', 'datacentre', 'thermal'); }
   });

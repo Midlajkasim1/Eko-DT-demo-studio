@@ -3,7 +3,7 @@ import type { DashboardSetup } from './setup'
 export const STUDIO_PRESETS_ENDPOINT = '/api/studio/dashboard-presets'
 export const presetLayoutFields = [
   'version', 'template', 'modules', 'subpages', 'lockedPages', 'kpis', 'pageNames', 'pageOrder',
-  'kpiNames', 'kpiOrder', 'startModule', 'startSubpage',
+  'kpiNames', 'kpiOrder', 'startModule', 'startSubpage', 'alarmCenterPlace',
 ] as const satisfies readonly (keyof DashboardSetup)[]
 
 export type PresetLayout = Pick<DashboardSetup, (typeof presetLayoutFields)[number]>
