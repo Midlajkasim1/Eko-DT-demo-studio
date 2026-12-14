@@ -3606,9 +3606,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
           }
         }
         // A script marked data-sample-data belongs to one sample data set. The medical set also
-        // loads for the extended module set, so ESG and Security & life safety can show their mocks.
+        // loads for the extended module set, so ESG and Security & life safety can show their mocks,
+        // and for the Data Centre demo's Security & life safety pages.
         const sampleData = injected.sampleData || null
-        const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
+        const dcDemo = injected.dashboard?.template === 'datacentre' && injected.dashboard?.mode !== 'live'
+        const medicalMocks = sampleData === 'medical' || injected.modules === 'extended' || dcDemo
         const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
           if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
           return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
