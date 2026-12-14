@@ -124,12 +124,14 @@ const moduleSources: Partial<Record<DashboardModuleId, KpiDataSource>> = {
   exec: { summary: 'Uses the Medical Demo model and its summary calculations.' },
 }
 
-/** A plug-in's card reads the one Data Mapping key it names */
-const pluginInputs = new Map(PLUGIN_MODULES.flatMap(module => (module.kpis ?? []).flatMap(group => group.cards.map(card => [card.id, card.input] as const))))
+/** A plug-in's card reads the one Data Mapping key it names, or none: EKO counts that figure itself */
+const pluginInputs = new Map(PLUGIN_MODULES.flatMap(module => [...module.kpis ?? [], ...module.overview?.kpis ?? []]
+  .flatMap(group => group.cards.map(card => [card.id, card.input] as const))))
 
 export function kpiDataSource(id: string, module: DashboardModuleId, demoOnly: boolean): KpiDataSource {
   const input = pluginInputs.get(id)
-  if (input) return { summary: 'Uses this FIN point. Left empty, the dashboard works the figure out from the mapped equipment, or shows -- where it cannot.', live: [input] }
+  if (input) return { summary: 'Uses this FIN point. Left empty, Live works the figure out from the mapped equipment where it can.', live: [input] }
+  if (pluginInputs.has(id)) return { summary: 'Counted by EKO itself from what it reads. There is no FIN point to choose.' }
   const known = sources[id]
   if (known) return known
   const keys = ENERGY_KPI_FIN_INPUTS[id]

@@ -121,7 +121,7 @@ test('Power chain, Power quality, Schematic, Thermal, Alarm Center, Capacity, Ge
 })
 
 // The Overview, rendered with the dashboard's own helpers stubbed
-function overview(mode, lang = 'en', document) {
+function overview(mode, lang = 'en', document, more) {
   const window = {
     EKO_I18N: { en: {}, ar: {} },
     EKO_P: { WIDGETS: {} },
@@ -131,6 +131,7 @@ function overview(mode, lang = 'en', document) {
       alarmShelved: a => !!a.shelved,
       summaryShell: (E, title, inner) => title + inner,
       modShell: (E, title, lead, head, inner) => title + inner,
+      ...more,
     },
     EKO_DATA: { marsa: { alarms: [{ id: 'other-site', asset: 'OTHER-1', sev: 'high' }], assets: [], summary: [], metrics: { x: 1 } } },
     INJECTED_PROJECT_CONFIG: { dashboard: { template: 'datacentre', mode, modules: ['overview', 'datacentre'] } },
@@ -170,6 +171,26 @@ function overview(mode, lang = 'en', document) {
   const cduAt = (state, nowMs) => window.EKO_P.WIDGETS[window.EKO_LAYOUTS['dc-cdu'].widgets[0].type]({ ...E, state, nowMs: nowMs || E.nowMs })
   return { window, data, layout, summary: html('summary'), panel: html('panel'), power, powerAt, thermal, pqAt, triageAt, gensAt, schemAt, capAt, kpiAt, effAt, effRules, rcAt, dhAt, coAt, ptAt, cduAt, E }
 }
+
+test('every Demo switch in Dashboard Setup is on a page, and each page\'s are listed in the order it shows them', () => {
+  const { window, E } = overview('demo', 'en', undefined, { kpiAttrs: id => ` data-dashboard-kpi="${id}"` })
+  const draw = (page, state = {}) => window.EKO_LAYOUTS[page].widgets.filter(w => window.EKO_P.WIDGETS[w.type])
+    .map(w => window.EKO_P.WIDGETS[w.type]({ ...E, state, navName: () => 'Page' })).join('')
+  const views = [['marsa-overview'], ['dc-power'], ['dc-power', { dcPcTab: 'events' }], ['dc-pq'], ['dc-schem'], ['dc-thermal'], ['dc-triage'], ['dc-capacity'], ['dc-cdu'],
+    ['dc-gens'], ['dc-eff'], ['dc-eff', { dcEfTab: 'rules' }], ['dc-kpi', { dcKpTab: 'energy' }], ['dc-kpi', { dcKpTab: 'thermal' }], ['dc-kpi', { dcKpTab: 'util' }],
+    ['dc-kpi', { dcKpTab: 'water' }], ['dc-cfd'], ['dc-corr'], ['dc-points'], ['dc-rc'], ['dc-health']]
+  const drawn = [...new Set(views.flatMap(([page, state]) => [...draw(page, state).matchAll(/data-dashboard-kpi="([^"]+)"/g)].map(m => m[1])))]
+  const groups = ['overview', 'datacentre'].flatMap(module => [
+    ...M.templateContent(M.DASHBOARD_KPIS, module, 'datacentre').map(group => group.cards),
+    ...M.templateContent(M.DASHBOARD_WIDGETS, module, 'datacentre').map(group => group.widgets)])
+  const listed = new Set(groups.flat().map(item => item.id))
+  assert.deepEqual(drawn.filter(id => !listed.has(id)), [], 'a page draws nothing Setup does not list')
+  for (const group of groups) {
+    const demo = group.filter(item => !item.availability && !item.id.startsWith('dc.w.')).map(item => item.id)
+    assert.deepEqual(demo.filter(id => !drawn.includes(id)), [], 'listed, but on no page')
+    assert.deepEqual(drawn.filter(id => demo.includes(id)), demo, 'the order on the page')
+  }
+})
 
 const rowsOf = html => [...html.matchAll(/<span class="ekNNName" dir="ltr">([^<]*)<\/span>/g)].map(m => m[1])
 
@@ -2155,8 +2176,8 @@ const cduTiles = html => Object.fromEntries([...html.matchAll(/<div class="dcTil
 test('Demo: Liquid cooling puts the Alarm rules button in the title row of its card, and the four Loop health tabs in the title row beside the title', () => {
   const { cduAt } = overview('demo')
   const html = cduAt({})
-  assert.match(html, /<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">[^<]*<\/span>[\s\S]*?<button type="button" class="btnG btnSm dcCduRulesB"[^>]*>Alarm rules \(26\)<\/button><\/div>/)
-  assert.match(html, /<div class="alcard dcCard dcCduE" data-zone="E" data-tab="trends"><div class="dcH"><span class="alcardt">Loop health<\/span><div class="pftabs dcTabs" role="tablist"[^>]*>(<button[^>]*>[^<]*<\/button>){4}<\/div><\/div>/)
+  assert.match(html, /<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt"(?: data-dashboard-kpi-label)?>[^<]*<\/span>[\s\S]*?<button type="button" class="btnG btnSm dcCduRulesB"[^>]*>Alarm rules \(26\)<\/button><\/div>/)
+  assert.match(html, /<div class="alcard dcCard dcCduE" data-zone="E" data-tab="trends"><div class="dcH"><span class="alcardt"(?: data-dashboard-kpi-label)?>Loop health<\/span><div class="pftabs dcTabs" role="tablist"[^>]*>(<button[^>]*>[^<]*<\/button>){4}<\/div><\/div>/)
 })
 
 test('Demo: Liquid cooling draws the Loop health chart at the width of its box, so the figures keep their size', () => {
@@ -2696,7 +2717,7 @@ test('Power chain What if: every tile has a short What if link in its header tha
   assert.match(h, /data-act="dcWi" data-v="UPS-2B" title="What if UPS-2B is out"[^>]*>What if</)
   assert.match(h, /data-act="dcWi" data-v="PDU-H1E-A" title="What if PDU-H1E-A is out"[^>]*>What if</)
   assert.match(h, /data-act="dcWiCap" title="What if racks are added: Capacity"[^>]*>Capacity what if</)
-  assert.match(h, /<div class="dcH"><span>Chillers<\/span>[\s\S]*?class="dcTileGo dcWiGo"/, 'the link is in the header row')
+  assert.match(h, /<div class="dcH"><span(?: data-dashboard-kpi-label)?>Chillers<\/span>[\s\S]*?class="dcTileGo dcWiGo"/, 'the link is in the header row')
   let to = null; E2.go = (...a) => { to = a }
   fire('dcWiCap'); assert.equal(E2.state.dcCpTab, 'wi'); assert.deepEqual(to, ['dc-capacity', 'datacentre', 'capacity'])
 })

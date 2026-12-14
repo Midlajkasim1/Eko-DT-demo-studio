@@ -8,6 +8,16 @@ const MODULES = [datacentreModule] as const
 
 export type PluginModuleId = (typeof MODULES)[number]['id']
 
+interface PluginGroup {
+  label: string
+  /** The subpage these are on: switched off with it */
+  subpage?: string
+}
+
+/** input: the Data Mapping key that Map inputs opens. A card without one is counted by EKO itself. */
+export type PluginKpiGroup = PluginGroup & { cards: readonly { id: string; label: string; input?: string; availability?: string }[] }
+export type PluginWidgetGroup = PluginGroup & { widgets: readonly { id: string; label: string }[] }
+
 export interface PluginModule {
   /** Also the id of its template and of its menu entry */
   id: string
@@ -22,10 +32,11 @@ export interface PluginModule {
   hybrid?: boolean
   /** true: Data Mapping lists only the readings that a page switched on in its setup shows */
   mappingByPage?: boolean
-  /** Its page's KPI cards in Dashboard Setup, each with the Data Mapping key that Map inputs opens */
-  kpis?: readonly { label: string; cards: readonly { id: string; label: string; input: string }[] }[]
-  /** Its page's widgets in Dashboard Setup */
-  widgets?: readonly { label: string; widgets: readonly { id: string; label: string }[] }[]
+  /** Its page's KPI cards and widgets in Dashboard Setup */
+  kpis?: readonly PluginKpiGroup[]
+  widgets?: readonly PluginWidgetGroup[]
+  /** The cards and widgets of its Overview: its template lists these under Overview in place of the standard ones */
+  overview?: { kpis: readonly PluginKpiGroup[]; widgets: readonly PluginWidgetGroup[] }
   /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
   subpages: readonly { id: string; label: string }[]
   /** The dashboard's own pages its template has ticked at the start, and the subpages of any page it leaves unticked

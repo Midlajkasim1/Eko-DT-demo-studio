@@ -42,6 +42,16 @@
     kOut: ['Outside air', 'الهواء الخارجي'], kCop: ['Chiller COP, average', 'متوسط معامل أداء المبردات'], kLoad: ['Chiller load, average', 'متوسط حمل المبردات'], kChRun: ['Chillers running', 'المبردات العاملة'],
     kCdu: ['Liquid cooling output', 'خرج التبريد السائل'], kUpsE: ['UPS efficiency, average', 'متوسط كفاءة UPS'], kPf: ['Power factor, average', 'متوسط معامل القدرة'], kGen: ['Generator', 'المولد'], kSrc: ['Transfer switch on', 'مفتاح التحويل على'],
     kEq: ['Equipment mapped', 'المعدات المربوطة'], kRead: ['Equipment with readings', 'معدات لها قراءات'], kPts: ['Readings received', 'القراءات المستلمة'], kNone: ['Equipment without readings', 'معدات بلا قراءات'], kTx: ['Hottest transformer winding', 'أسخن ملف محول'],
+    kInlet: ['Hottest rack inlet', 'أعلى دخول خزانة'], kEnv: ['Time in the recommended envelope', 'الوقت ضمن النطاق الموصى به'], kPue: ['PUE', 'PUE'], kCue: ['CUE', 'CUE'],
+    kCoolIt: ['Cooling per kW of IT', 'التبريد لكل ك.و من تقنية المعلومات'], kCo2: ['CO2, this month', 'CO2 هذا الشهر'], kWue: ['WUE', 'WUE'], kWater: ['Water use, this month', 'استهلاك المياه هذا الشهر'],
+    kFac: ['Facility energy, this month', 'طاقة المنشأة هذا الشهر'], kIt: ['IT energy, this month', 'طاقة تقنية المعلومات هذا الشهر'], kPeak: ['Peak demand, this month', 'ذروة الطلب هذا الشهر'],
+    kGenP: ['Generator output', 'خرج المولدات'], kGenF: ['Lowest generator fuel', 'أقل وقود مولد'], kGenT: ['Hottest generator coolant', 'أسخن سائل تبريد مولد'], kGenV: ['Lowest start battery voltage', 'أقل جهد لبطارية البدء'],
+    kItLoad: ['IT load', 'حمل تقنية المعلومات'], kFuelA: ['Fuel autonomy', 'مدة كفاية الوقود'], kMttr: ['Mean work order duration', 'متوسط مدة أمر العمل'],
+    kUpsFeeds: ['UPS feeds', 'تغذيات UPS'], kHallFeeds: ['Hall feeds', 'تغذيات القاعات'], kTop: ['Most loaded hall', 'القاعة الأعلى حملاً'],
+    kDays: ['Days to 80 percent power', 'الأيام حتى 80 بالمئة من القدرة'], kStranded: ['Stranded capacity', 'السعة المعطلة'],
+    kTcsS: ['TCS supply', 'إمداد TCS'], kTcsR: ['TCS return', 'راجع TCS'], kTcsF: ['TCS flow', 'تدفق TCS'], kTcsDp: ['TCS differential pressure', 'فرق ضغط TCS'], kAppr: ['Approach', 'التقارب'],
+    kGenAv: ['Generators available', 'المولدات المتاحة'], kGenNext: ['Next monthly test', 'الاختبار الشهري القادم'], kGenBank: ['Oldest load bank test', 'أقدم اختبار حمل'],
+    kMpue: ['Period PUE', 'PUE للفترة'], kRate: ['Last 28 days run rate', 'معدل آخر 28 يومًا'],
     ofN: ['{a} of {n}', '{a} من {n}'], equip: ['Equipment', 'المعدات'], running: ['{a} of {n} running', '{a} من {n} تعمل'], normalN: ['{a} of {n} normal', '{a} من {n} طبيعية'],
     inAlarm: ['{n} in alarm', '{n} في إنذار'], read: ['FIN data, read at {t}', 'بيانات FIN، قُرئت {t}'], noAlarm: ['No active alarm in FIN.', 'لا إنذار نشط في FIN.'], alarms: ['Active alarms', 'الإنذارات النشطة'],
     switch: ['Data shown', 'البيانات المعروضة'], sLive: ['Live from FIN', 'مباشر من FIN'], sDemo: ['Demo', 'عرض تجريبي']
@@ -174,6 +184,7 @@
   const COOLERS = ['chiller', 'cdu', 'crah', 'fcw', 'rtu'];
   const fig = (v, u) => v == null ? null : shown(v, u);
   const on = F => F.of('chiller').filter(q => boolOf(q, 'RunStatus') !== false);
+  const mean = (F, name, u) => fig(avg(vals(F.of('cdu'), name)), u);
   const FIG = {
     kChRun: F => { const l = F.of('chiller').filter(q => boolOf(q, 'RunStatus') != null); return l.length ? E => esc(w(E, 'ofN', { a: l.filter(q => boolOf(q, 'RunStatus')).length, n: l.length })) : null; },
     kCool: F => fig(sum(vals(F.of('chiller'), 'CoolingOutput')), 'kW'),
@@ -194,13 +205,31 @@
     kOut: F => fig(avg(vals(F.of('rtu'), 'OATemp')), '°C'),
     kSrc: F => { const x = F.of('ats').map(q => textOf(q, 'ActiveSource')).find(Boolean); return x ? esc(x) : null; },
     kGen: F => { const g = F.of('gen')[0]; return g ? E => stateCell(E, g) : null; },
+    kInlet: F => fig(most([].concat(...['InletTempTop', 'InletTempMiddle', 'InletTempBottom'].map(n => vals(F.of('rack'), n)))), '°C'),
+    kGenP: F => fig(sum(vals(F.of('gen'), 'ActivePower')), 'kW'),
+    kGenF: F => fig(least(vals(F.of('gen'), 'FuelLevel')), '%'),
+    kGenT: F => fig(most(vals(F.of('gen'), 'CoolantTemp')), '°C'),
+    kGenV: F => fig(least(vals(F.of('gen'), 'StartBatteryVoltage')), 'V'),
+    kTcsS: F => mean(F, 'TCSSupplyTemp', '°C'), kTcsR: F => mean(F, 'TCSReturnTemp', '°C'), kTcsF: F => fig(sum(vals(F.of('cdu'), 'TCSFlow')), unitOf(F.of('cdu')[0], 'TCSFlow')),
+    kTcsDp: F => mean(F, 'TCSDiffPressure', unitOf(F.of('cdu')[0], 'TCSDiffPressure')), kAppr: F => mean(F, 'ApproachTemp', 'K'),
+    /* site totals and records: only FIN's own point can say these */
+    kEnv: () => null, kPue: () => null, kCue: () => null, kCoolIt: () => null, kCo2: () => null, kWue: () => null, kWater: () => null, kFac: () => null, kIt: () => null, kPeak: () => null,
+    kItLoad: () => null, kFuelA: () => null, kMttr: () => null, kUpsFeeds: () => null, kHallFeeds: () => null, kTop: () => null, kDays: () => null, kStranded: () => null,
+    kGenAv: () => null, kGenNext: () => null, kGenBank: () => null, kMpue: () => null, kRate: () => null,
     kEq: F => String(F.list.length), kRead: F => String(F.list.filter(q => q.pts.size).length), kNone: F => String(F.list.filter(q => !q.pts.size).length),
     kPts: F => String(F.list.reduce((n, q) => n + q.pts.size, 0))
   };
   /* a figure with its own point in Data Mapping reads that point, in place of the sum over the equipment */
   const OWN = { kMdb: ['dc_mdb_power', 'kW'], kUps: ['dc_ups_output', 'kW'], kPdu: ['dc_pdu_load', 'kW'], kUpsE: ['dc_ups_efficiency', '%'], kBat: ['dc_battery_time', 'min'],
     kBatC: ['dc_battery_charge', '%'], kPf: ['dc_power_factor', ''], kTx: ['dc_tx_winding', '°C'], kChw: ['dc_chw_supply', '°C'], kCool: ['dc_chiller_cooling', 'kW'],
-    kChRun: ['dc_chillers_running', ''], kGen: ['dc_gen_state', ''], kSrc: ['dc_ats_source', ''], kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'] };
+    kChRun: ['dc_chillers_running', ''], kGen: ['dc_gen_state', ''], kSrc: ['dc_ats_source', ''], kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'],
+    kInlet: ['dc_rack_inlet', '°C'], kEnv: ['dc_envelope', '%'], kPue: ['dc_pue', ''], kCue: ['dc_cue', ''], kCoolIt: ['dc_cooling_ratio', ''], kCo2: ['dc_co2', 't'], kWue: ['dc_wue', 'L/kWh'],
+    kWater: ['dc_water_use', 'm³'], kFac: ['dc_facility_energy', 'MWh'], kIt: ['dc_it_energy', 'MWh'], kPeak: ['dc_peak_power', 'kW'],
+    kGenP: ['dc_gen_power', 'kW'], kGenF: ['dc_gen_fuel', '%'], kGenT: ['dc_gen_coolant', '°C'], kGenV: ['dc_gen_battery', 'V'],
+    kItLoad: ['dc_it_load', 'kW'], kFuelA: ['dc_fuel_autonomy', 'h'], kMttr: ['dc_mttr', 'h'], kUpsFeeds: ['dc_ups_feeds', ''], kHallFeeds: ['dc_hall_feeds', ''],
+    kTop: ['dc_loaded_hall', ''], kDays: ['dc_days_to_80', ''], kStranded: ['dc_stranded', 'kW'], kTcsS: ['dc_tcs_supply', '°C'], kTcsR: ['dc_tcs_return', '°C'],
+    kTcsF: ['dc_tcs_flow', 'L/min'], kTcsDp: ['dc_tcs_dp', 'bar'], kAppr: ['dc_approach', 'K'], kGenAv: ['dc_gen_available', ''], kGenNext: ['dc_gen_next_test', ''],
+    kGenBank: ['dc_gen_load_bank', ''], kMpue: ['dc_period_pue', ''], kRate: ['dc_run_rate', 'MWh/day'] };
   const mapped = id => !!OWN[id] && ((window.INJECTED_PROJECT_CONFIG || {}).dcFigures || []).includes(OWN[id][0]);
   function reading(id){
     const [key, unit] = OWN[id], power = (window.DashboardData || {}).power || {}, v = power[key];
@@ -211,29 +240,49 @@
   const figure = (E, F, id) => { if(mapped(id)) return reading(id); const v = FIG[id](F); return v == null ? '--' : typeof v === 'function' ? v(E) : v; };
   /* Dashboard Setup's switch, name and order for a card or widget of this module */
   const attrs = id => { const c = C(); return c && c.kpiAttrs ? c.kpiAttrs(id) : ''; };
-  const figAttrs = id => OWN[id] ? attrs('dc.kpi.' + OWN[id][0].slice(3)) : '';
-  const tiles = (E, F, ids) => `<div class="dcLvTiles">${ids.map(id => `<div class="dcLvTile" data-fig="${id}"${figAttrs(id)}><span data-dashboard-kpi-label>${esc(w(E, id))}</span><b>${figure(E, F, id)}</b></div>`).join('')}</div>`;
-  const tileList = (E, F, ids) => `<div class="dcFigs">${ids.map(id => `<div class="dcFig" data-fig="${id}"${figAttrs(id)}><span class="dcFigL" data-dashboard-kpi-label>${esc(w(E, id))}</span><span class="dcFigV"><b>${figure(E, F, id)}</b></span></div>`).join('')}</div>`;
+  const tiles = (E, F, pg) => `<div class="dcLvTiles">${Object.entries(TILES[pg]).map(([card, id]) => `<div class="dcLvTile" data-fig="${id}"${attrs(`dc.${pg}.${card}`)}><span data-dashboard-kpi-label>${esc(w(E, id))}</span><b>${figure(E, F, id)}</b></div>`).join('')}</div>`;
+  /* the same tiles as a list, for the panels over the model; cards: only these of the page */
+  const tileList = (E, F, pg, cards) => `<div class="dcFigs">${(cards || Object.keys(TILES[pg])).map(card => { const id = TILES[pg][card];
+    return `<div class="dcFig" data-fig="${id}"${attrs(`dc.${pg}.${card}`)}><span class="dcFigL" data-dashboard-kpi-label>${esc(w(E, id))}</span><span class="dcFigV"><b>${figure(E, F, id)}</b></span></div>`; }).join('')}</div>`;
   const readAt = E => { const ms = Date.parse(E.data.equipmentAt); return Number.isFinite(ms) ? `<p class="dcMeta dcLvAt">${esc(w(E, 'read', { t: U.hhmm(ms) }))}</p>` : ''; };
 
   /* ------------------------------------------------------------------- pages */
+  /* Each page's tiles, in the order of its cards in Dashboard Setup: card -> figure. The card's switch is dc.<page>.<card> (catalog.ts). */
+  const TILES = {
+    ov: { it: 'kItLoad', pue: 'kPue', inlet: 'kInlet', ups: 'kBat', fuel: 'kFuelA', mttr: 'kMttr', wue: 'kWue', chrun: 'kChRun', chcool: 'kCool', chw: 'kChw', air: 'kAir',
+      mdb: 'kMdb', upsout: 'kUps', pdu: 'kPdu', ats: 'kSrc', gen: 'kGen', out: 'kOut' },
+    power: { chillers: 'kChRun', generators: 'kGen', ups: 'kUpsFeeds', halls: 'kHallFeeds', mdb: 'kMdb', upsout: 'kUps', pdu: 'kPdu', batt: 'kBat', charge: 'kBatC', ats: 'kSrc' },
+    pq: { pf: 'kPf', winding: 'kTx', ats: 'kSrc' },
+    schem: { chrun: 'kChRun', chw: 'kChw', mdb: 'kMdb', upsout: 'kUps', pdu: 'kPdu' },
+    thermal: { inlet: 'kInlet', envelope: 'kEnv', air: 'kAir', out: 'kOut', chw: 'kChw', chcool: 'kCool', cdu: 'kCdu', coolp: 'kCoolP' },
+    capacity: { site: 'kItLoad', top: 'kTop', days: 'kDays', stranded: 'kStranded', load: 'kLoad', upsout: 'kUps', pdu: 'kPdu' },
+    cdu: { sup: 'kTcsS', ret: 'kTcsR', flow: 'kTcsF', dp: 'kTcsDp', app: 'kAppr', heat: 'kCdu', chw: 'kChw' },
+    gens: { av: 'kGenAv', dry: 'kFuelA', next: 'kGenNext', bank: 'kGenBank', gen: 'kGen', ats: 'kSrc', genp: 'kGenP', genf: 'kGenF', gent: 'kGenT', genv: 'kGenV' },
+    eff: { pue: 'kPue', cue: 'kCue', clf: 'kCoolIt', kwt: 'kCoolP', cop: 'kCop', chcool: 'kCool', upseff: 'kUpsE' },
+    kpi: { pue: 'kPue', cue: 'kCue', cool: 'kCoolIt', co2: 'kCo2', wue: 'kWue', mwo: 'kMttr', worst: 'kInlet', envelope: 'kEnv', days: 'kDays',
+      fac: 'kFac', it: 'kIt', mpue: 'kMpue', rate: 'kRate', peak: 'kPeak', water: 'kWater' },
+    points: { equip: 'kEq', points: 'kPts', read: 'kRead', none: 'kNone' },
+    health: { equip: 'kEq', read: 'kRead', none: 'kNone', points: 'kPts' }
+  };
+
+  /* ------------------------------------------------------------------- pages */
   const PAGES = {
-    dcPower: { page: 'dc-power', sub: 'power', figs: ['kMdb', 'kUps', 'kPdu', 'kBat', 'kSrc'], kinds: ['rmu', 'tx', 'ats', 'mdb', 'ups', 'upsdb', 'pdu', 'smdb', 'mcc', 'db'] },
-    dcPq: { page: 'dc-pq', sub: 'pq', figs: ['kPf', 'kTx', 'kSrc'], kinds: ['mdb', 'ups', 'tx', 'gen'], view: 'pq' },
-    dcSchem: { page: 'dc-schem', sub: 'schem', figs: ['kChRun', 'kChw', 'kMdb', 'kUps', 'kPdu'], kinds: ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'fd'] },
-    dcGens: { page: 'dc-gens', sub: 'gens', figs: ['kGen', 'kSrc'], kinds: ['gen', 'ats', 'rmu'], need: ['gen'] },
-    dcCdu: { page: 'dc-cdu', sub: 'cdu', figs: ['kCdu', 'kChw'], kinds: ['cdu'] },
-    dcCap: { page: 'dc-capacity', sub: 'capacity', figs: ['kLoad', 'kUps', 'kPdu'], kinds: ['ups', 'pdu', 'chiller', 'fcw', 'crah', 'cdu'], view: 'capacity' },
-    dcEff: { page: 'dc-eff', sub: 'eff', figs: ['kCop', 'kCool', 'kCoolP', 'kUpsE'], kinds: ['chiller', 'ups'], view: 'eff' },
-    dcKpi: { page: 'dc-kpi', sub: 'kpi', figs: ['kChRun', 'kLoad', 'kCop', 'kCool', 'kCoolP', 'kCdu', 'kChw', 'kAir', 'kOut', 'kMdb', 'kUps', 'kPdu', 'kUpsE', 'kPf', 'kBat', 'kBatC', 'kTx'], kinds: [], need: ['chiller', 'ups', 'pdu', 'mdb'] },
-    dcPt: { page: 'dc-points', sub: 'points', figs: ['kEq', 'kPts', 'kRead', 'kNone'], body: (E, F) => pointsTable(E, F.list) },
+    dcPower: { page: 'dc-power', sub: 'power', tiles: 'power', kinds: ['rmu', 'tx', 'ats', 'mdb', 'ups', 'upsdb', 'pdu', 'smdb', 'mcc', 'db'] },
+    dcPq: { page: 'dc-pq', sub: 'pq', tiles: 'pq', kinds: ['mdb', 'ups', 'tx', 'gen'], view: 'pq' },
+    dcSchem: { page: 'dc-schem', sub: 'schem', tiles: 'schem', kinds: ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'fd'] },
+    dcGens: { page: 'dc-gens', sub: 'gens', tiles: 'gens', kinds: ['gen', 'ats', 'rmu'], need: ['gen'] },
+    dcCdu: { page: 'dc-cdu', sub: 'cdu', tiles: 'cdu', kinds: ['cdu'] },
+    dcCap: { page: 'dc-capacity', sub: 'capacity', tiles: 'capacity', kinds: ['ups', 'pdu', 'chiller', 'fcw', 'crah', 'cdu'], view: 'capacity' },
+    dcEff: { page: 'dc-eff', sub: 'eff', tiles: 'eff', kinds: ['chiller', 'ups'], view: 'eff' },
+    dcKpi: { page: 'dc-kpi', sub: 'kpi', tiles: 'kpi', kinds: [], need: ['chiller', 'ups', 'pdu', 'mdb'] },
+    dcPt: { page: 'dc-points', sub: 'points', tiles: 'points', body: (E, F) => pointsTable(E, F.list) },
     /* the equipment with the fewest readings first */
-    dcDh: { page: 'dc-health', sub: 'health', figs: ['kEq', 'kRead', 'kNone', 'kPts'], body: (E, F) => pointsTable(E, F.list.slice().sort((a, b) => a.pts.size - b.pts.size)) }
+    dcDh: { page: 'dc-health', sub: 'health', tiles: 'health', body: (E, F) => pointsTable(E, F.list.slice().sort((a, b) => a.pts.size - b.pts.size)) }
   };
   function board(E, spec){
     const F = fin(E), kinds = (spec.kinds || []).filter(k => F.of(k).length);
-    if(!spec.figs.some(mapped) && (!F.list.length || !(spec.body || (spec.need || spec.kinds).some(k => F.of(k).length)))) return null;
-    return `<div class="pwarea dcLv" data-pg="${spec.page}"><div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', spec.sub))}</span>${readAt(E)}</div>${tiles(E, F, spec.figs)}${
+    if(!Object.values(TILES[spec.tiles]).some(mapped) && (!F.list.length || !(spec.body || (spec.need || spec.kinds).some(k => F.of(k).length)))) return null;
+    return `<div class="pwarea dcLv" data-pg="${spec.page}"><div class="pwheadrow"><span class="alcardt pgtitle">${esc(E.navName('datacentre', spec.sub))}</span>${readAt(E)}</div>${tiles(E, F, spec.tiles)}${
       spec.body ? spec.body(E, F) : kinds.map(k => table(E, k, F.of(k), spec.view)).join('')}</div>`;
   }
   const kindList = (E, F, kinds) => `<ul class="dcLvList">${kinds.filter(k => F.of(k).length).map(k => {
@@ -251,9 +300,9 @@
   const eye = E => C().mkEye ? C().mkEye(E) : '';
   /* the pages that sit over the model: a summary on the start side, a panel on the end side */
   const SIDES = {
-    dcSummary: (E, F) => C().summaryShell(E, E.t('dc.ov.summary'), readAt(E) + tileList(E, F, ['kChRun', 'kCool', 'kChw', 'kAir', 'kMdb', 'kUps', 'kPdu', 'kBat', 'kSrc', 'kGen', 'kOut'])),
+    dcSummary: (E, F) => C().summaryShell(E, E.t('dc.ov.summary'), readAt(E) + tileList(E, F, 'ov')),
     dcPanel: (E, F) => C().modShell(E, E.t('dc.ov.panel'), '', eye(E), alarmCard(E) + equipCard(E, F), 'alarms', true),
-    dcThermalSummary: (E, F) => C().summaryShell(E, E.t('dc.th.t'), readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut', 'kCool', 'kCdu', 'kCoolP']) + kindList(E, F, ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'rack'])),
+    dcThermalSummary: (E, F) => C().summaryShell(E, E.t('dc.th.t'), readAt(E) + tileList(E, F, 'thermal') + kindList(E, F, ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'rack'])),
     dcThermalPanel: (E, F) => C().modShell(E, E.t('dc.th.t'), '', eye(E), ['rack', 'fcw', 'crah', 'rtu', 'vav'].filter(k => F.of(k).length).map(k => table(E, k, F.of(k), 'thermal')).join(''), 'alarms', true),
     dcTriageSummary: (E, F) => C().summaryShell(E, w(E, 'equip'), readAt(E) + kindList(E, F, ALL)),
     dcTriagePanel: E => C().modShell(E, E.t('dc.tg.t'), '', '', alarmCard(E))
@@ -280,9 +329,9 @@
   }
   Object.entries(PAGES).forEach(([id, spec]) => wrap(id, E => board(E, spec)));
   const OVER = {
-    dcSummary: (E, F, html) => html.replace('<section class="dcRed"', () => readAt(E) + tileList(E, F, ['kChRun', 'kCool', 'kChw', 'kAir', 'kMdb', 'kUps', 'kPdu']) + '<section class="dcRed"'),
+    dcSummary: (E, F, html) => html.replace('<section class="dcRed"', () => readAt(E) + tileList(E, F, 'ov', ['chrun', 'chcool', 'chw', 'air', 'mdb', 'upsout', 'pdu']) + '<section class="dcRed"'),
     dcPanel: (E, F, html) => html.replace('<div class="alcard dcCard">', () => equipCard(E, F) + '<div class="alcard dcCard">'),
-    dcThermalSummary: (E, F, html) => html.replace('<div class="dcThermal">', () => '<div class="dcThermal">' + readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut']))
+    dcThermalSummary: (E, F, html) => html.replace('<div class="dcThermal">', () => '<div class="dcThermal">' + readAt(E) + tileList(E, F, 'thermal', ['inlet', 'air', 'out', 'chw']))
   };
   Object.entries(SIDES).forEach(([id, draw]) => {
     const some = F => F.list.length || Object.keys(OWN).some(mapped);

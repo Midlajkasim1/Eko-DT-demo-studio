@@ -258,7 +258,7 @@
     const Pd = periodOf(E), S = series(E, Pd), M = marks(E, S.ts), n = S.ts.length;
     const top = `<div class="dcCoTop"><span class="dcCoSpan">${esc(w(E, 'span', { a: iso(E, clock(E, S.ts[0] - MIN)), b: iso(E, clock(E, S.ts[n - 1])) }))}</span><span class="dcCoPer"><span class="dcCoPerL" id="dcCoPerL">${esc(w(E, 'perL'))}</span><span class="dcCoSeg" role="group" aria-labelledby="dcCoPerL">${[[8, '8h', 'p8'], [24, '24h', 'p24']].map(([q, v, k]) => `<button type="button" class="btnG btnSm" data-act="dcCoP" data-v="${v}" aria-pressed="${Pd === q}">${esc(w(E, k))}</button>`).join('')}</span></span></div>`;
     const fl = tgFlood(E).line, lines = [w(E, 'iWhat'), w(E, 'iOrder'), w(E, 'iMarks'), w(E, 'iFlood', { f: fl }), w(E, 'iScales'), w(E, 'srcAll'), read(E, E.nowMs())];
-    const card = `<div class="alcard dcCard dcCoCard"><div class="dcH"><span class="alcardt">${esc(w(E, 'chartT'))}</span>${info(E, lines, 'dc-co-chart')}</div>${chart(E, Pd, S, M)}${readout(E, S, M)}</div>`;
+    const card = `<div class="alcard dcCard dcCoCard"${U.tag('dc.corr.w.chart')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'chartT'))}</span>${info(E, lines, 'dc-co-chart')}</div>${chart(E, Pd, S, M)}${readout(E, S, M)}</div>`;
     return `<div class="pwarea dcPower dcCo" data-pg="dc-corr">${banner(E, M)}${top}${card}</div>`;
   };
 

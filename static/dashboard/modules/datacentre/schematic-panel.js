@@ -434,7 +434,7 @@
   SC.panel = (E, F) => {
     const id = E.state.dcScSel, k = id ? kindOf(F, id) : null;
     const inner = !k ? `<p class="dcScHint">${esc(w(E, 'hint'))}</p>` : k === 'zone' ? zonePanel(E, F, id.slice(2)) : k === 'aipod' ? podPanel(E, F) : itemPanel(E, F, id);
-    return `<aside class="dcScPanel"${k ? '' : ' data-empty="1"'}>${inner}</aside>`;
+    return `<aside class="dcScPanel"${k ? '' : ' data-empty="1"'}${U.tag('dc.schem.w.panel')}>${inner}</aside>`;
   };
   SC.zoneName = zoneName;
   /* what schematic-trace.js walks */

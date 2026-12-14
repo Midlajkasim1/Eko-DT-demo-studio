@@ -129,7 +129,7 @@
       : `<div class="dcAction dcDhBn" data-sev="${f.sev}">${inner}</div>`;
   }
   function tile(E, key, value, cap, extra, lines){
-    return `<div class="dcTile dcDhTile" data-k="${key}"><div class="dcH"><span>${esc(w(E, key))}</span>${info(E, lines, 'dc-dh-' + key)}</div><p class="dcGnV"><b>${esc(iso(E, value))}</b></p><p class="dcGnSub">${esc(iso(E, cap))}</p>${extra || ''}</div>`;
+    return `<div class="dcTile dcDhTile" data-k="${key}"${U.tag('dc.health.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(w(E, key))}</span>${info(E, lines, 'dc-dh-' + key)}</div><p class="dcGnV"><b>${esc(iso(E, value))}</b></p><p class="dcGnSub">${esc(iso(E, cap))}</p>${extra || ''}</div>`;
   }
   function tiles(E, f){
     const rd = [w(E, 'srcPts'), w(E, 'rdPts', { t: iso(E, hhmmss(E.nowMs())) })];
@@ -139,7 +139,7 @@
       ${tile(E, 'flat', num(f.flat) + ' · ' + num(f.oor), w(E, 'flatCap'), '', [w(E, 'tiFlat'), w(E, 'srcCfg')])}
       ${tile(E, 'never', num(f.never), w(E, 'neverCap'), '', [w(E, 'tiNever'), w(E, 'srcCfg')])}</div>`;
   }
-  const card = (E, key, title, cap, lines, body) => `<div class="alcard dcCard dcDhCard" data-k="${key}"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-dh-' + key)}</div>${cap ? `<p class="dcMeta">${esc(cap)}</p>` : ''}${body}</div>`;
+  const card = (E, key, title, cap, lines, body) => `<div class="alcard dcCard dcDhCard" data-k="${key}"${U.tag('dc.health.w.detail')}><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-dh-' + key)}</div>${cap ? `<p class="dcMeta">${esc(cap)}</p>` : ''}${body}</div>`;
   const head = cols => `<thead><tr>${cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>`;
   const ago = (E, n) => w(E, 'min', { n: num(n) });
   const recSync = E => hhmm(Math.floor(E.nowMs() / SYNC) * SYNC);

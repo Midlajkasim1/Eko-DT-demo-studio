@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS } from '@/lib/dashboard/catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, templateContent } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import type { DashboardPreset, DashboardPresetProject } from '@/lib/dashboard/presets'
 import {
@@ -102,7 +102,7 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
   const pageSelected = (id: DashboardModuleId) => pageChoices?.modules.includes(id) ?? false
   const moduleSelected = pageSelected(module.id)
   const kpiGroups = current ? dashboardKpiGroups(module.id, current, neutral || fullCatalog) : []
-  const widgetGroups = DASHBOARD_WIDGETS.filter(group => group.module === module.id)
+  const widgetGroups = templateContent(DASHBOARD_WIDGETS, module.id, current?.template)
   const widgetUnavailable = (widget: { excludeAdnoc?: boolean; adnocOnly?: boolean }) =>
     current?.adnoc ? widget.excludeAdnoc === true : widget.adnocOnly === true
 
@@ -124,12 +124,12 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
       const id = `${page.id}.${sub.id}`
       results.push({ id, module: page.id, type: 'Subpage', name: pageName(id, sub.label), label: sub.label, location: name })
     }
-    for (const group of DASHBOARD_KPIS.filter(group => group.module === page.id)) {
+    for (const group of templateContent(DASHBOARD_KPIS, page.id, current?.template)) {
       for (const card of group.cards) {
         results.push({ id: card.id, module: page.id, type: 'KPI', name: kpiName(card.id, card.label), label: card.label, location: `${name} / ${group.label}` })
       }
     }
-    for (const group of DASHBOARD_WIDGETS.filter(group => group.module === page.id)) {
+    for (const group of templateContent(DASHBOARD_WIDGETS, page.id, current?.template)) {
       for (const widget of group.widgets) {
         results.push({ id: widget.id, module: page.id, type: 'Widget', name: kpiName(widget.id, widget.label),
           label: widget.label, location: `${name} / ${group.label}`, terms: widget.availability })

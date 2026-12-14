@@ -114,7 +114,7 @@
   const ivLine = (E, x) => { const s = new Set(); x.groups.forEach(g => s.add(g.ivS)); const parts = [...s].sort((a, b) => a - b).map(v => nb(iv(E, v))); return parts.length ? parts.join(w(E, 'sep')) : w(E, 'none'); };
 
   function tile(E, key, label, value, cap, lines){
-    return `<div class="dcTile dcPtTile" data-k="${key}"><div class="dcH"><span>${esc(label)}</span>${lines ? info(E, lines, 'dc-pt-' + key) : ''}</div><div class="dcPtV">${value}</div><p class="dcGnSub">${esc(cap)}</p></div>`;
+    return `<div class="dcTile dcPtTile" data-k="${key}"${U.tag('dc.points.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(label)}</span>${lines ? info(E, lines, 'dc-pt-' + key) : ''}</div><div class="dcPtV">${value}</div><p class="dcGnSub">${esc(cap)}</p></div>`;
   }
   function tiles(E, R){
     return `<div class="dcPtTiles">
@@ -128,7 +128,7 @@
     const hs = (dcOf(E).halls || []).map(h => h.id), rooms = hs.filter(r => R.byRoom[r]).concat(['plant'].filter(r => R.byRoom[r]));
     const max = Math.max(1, ...rooms.map(r => R.byRoom[r] || 0));
     const rows = rooms.map(r => `<li class="dcPtHr" data-room="${esc(r)}"><span class="dcPtHn">${esc(roomName(E, r))}</span><span class="dcPtHb"><i style="inline-size:${Math.max(2, Math.round((R.byRoom[r] || 0) / max * 100))}%"></i></span><span class="dcPtHv">${esc(iso(E, num(R.byRoom[r] || 0)))}</span></li>`).join('');
-    return `<div class="alcard dcCard dcPtHalls"><div class="dcH"><span class="alcardt">${esc(w(E, 'hallT'))}</span></div><ul class="dcPtHl">${rows}</ul><p class="dcMeta">${esc(w(E, 'plant'))}: ${esc(w(E, 'plantL'))}</p>${R.pod ? `<p class="dcPtPod" data-n="${R.pod}">${esc(w(E, 'podL', { n: iso(E, num(R.pod)) }))}</p>` : ''}</div>`;
+    return `<div class="alcard dcCard dcPtHalls"${U.tag('dc.points.w.halls')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'hallT'))}</span></div><ul class="dcPtHl">${rows}</ul><p class="dcMeta">${esc(w(E, 'plant'))}: ${esc(w(E, 'plantL'))}</p>${R.pod ? `<p class="dcPtPod" data-n="${R.pod}">${esc(w(E, 'podL', { n: iso(E, num(R.pod)) }))}</p>` : ''}</div>`;
   }
   function detail(E, R, x){
     const row = g => {
@@ -152,7 +152,7 @@
     }).join('');
     const sumNeed = R.uses.filter(x => !x.u.illus).reduce((s, x) => s + x.need, 0), sumHere = R.uses.reduce((s, x) => s + x.here, 0);
     const th = (k, cls, extra) => `<th scope="col"${cls ? ` class="${cls}"` : ''}>${esc(w(E, k))}${extra || ''}</th>`;
-    return `<div class="alcard dcCard dcPtCard"><div class="dcH"><span class="alcardt">${esc(w(E, 'tblT'))}</span></div><div class="dcPtScroll"><table class="dcPtT">
+    return `<div class="alcard dcCard dcPtCard"${U.tag('dc.points.w.table')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'tblT'))}</span></div><div class="dcPtScroll"><table class="dcPtT">
       <thead><tr>${th('cUse')}${th('cNeed', 'dcPtNum')}${th('cHere', 'dcPtNum', info(E, [w(E, 'hereInfo')], 'dc-pt-here'))}${th('cSrcKind', '', info(E, [w(E, 'rawInfo'), w(E, 'aggInfo')], 'dc-pt-kind2'))}${th('cIv')}${th('cAlso')}</tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr class="dcPtTot"><th scope="row">${esc(w(E, 'total'))}<span class="dcMeta">${esc(w(E, 'totalL'))}</span></th><td class="dcPtNum" data-c="need">${esc(iso(E, num(sumNeed)))}</td><td class="dcPtNum" data-c="here">${esc(iso(E, num(sumHere)))}</td><td colspan="3">${esc(w(E, 'sharedL', { n: iso(E, num(sumNeed - sumHere)) }))}</td></tr></tfoot></table></div></div>`;
