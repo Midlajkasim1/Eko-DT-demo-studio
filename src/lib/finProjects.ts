@@ -38,7 +38,7 @@ async function getJson<T>(url: string, what: string): Promise<T> {
     throw new FinApiError('unavailable', `Could not reach the Eko-DT backend to load ${what}.`)
   }
   if (res.ok) return res.json() as Promise<T>
-  const detail = (await res.json().catch(() => ({})))?.detail
+  const detail = (await res.json().catch(() => null) as { detail?: unknown } | null)?.detail
   const text = typeof detail === 'string' && detail ? detail : `Loading ${what} failed (${res.status}).`
   if (res.status === 401) throw new FinApiError('not_connected', 'Connect to FIN first.')
   if (res.status === 403) throw new FinApiError('not_allowed', text)
