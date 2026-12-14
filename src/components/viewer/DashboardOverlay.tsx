@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import * as OBC from '@thatopen/components'
@@ -38,7 +38,7 @@ import { pluginModule } from '../../modules/registry'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
-import { FinSignInDialog, type FinSignInReason } from '@/components/fin/FinSignInDialog'
+import { signInHere } from '@/viewer/finSession'
 import { isJunkStorey } from '@/lib/modelTree'
 import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
@@ -85,7 +85,6 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
   const dashboardSource = dashboardSetup ? currentProject?.apiSettings?.finProjectName : undefined
   const templateId = useAppStore(s => s.templateId)
   const xrayColor = useAppStore(s => s.xrayColor)
-  const [signIn, setSignIn] = useState<FinSignInReason | null>(null)
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('viewer-state-sync', {
@@ -3514,6 +3513,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       }
     }
     window.addEventListener('dashboard-event', handler)
+    const onSessionLost = () => { if (adminMode) void useFinStore.getState().fetchStatus() }
+    window.addEventListener('eko-session-lost', onSessionLost)
 
     fetch('templates/index.html?v=' + Date.now())
       .then(res => res.text())
@@ -3592,11 +3593,10 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
 
         const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         injected.dashboardLayouts = savedLayouts ?? currentProject?.dashboardLayouts
-        injected.openSignIn = (why: string) => {
-          if (!signal.mounted) return
-          if (adminMode && why === 'lost') void useFinStore.getState().fetchStatus()
-          setSignIn(why === 'lost' ? 'lost' : 'signedOut')
-        }
+        // The Studio signs in through the FIN store, so the open project's settings go with it
+        injected.signIn = async (username: string, password: string, serverUrl: string) => adminMode
+          ? useFinStore.getState().login({ username, password, server_url: serverUrl.trim().replace(/\/+$/, '') || undefined })
+          : (await signInHere(username, password, serverUrl)).result
         if (adminMode && layoutFolder && currentProject) {
           injected.saveDashboardLayout = (page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout) => {
             if (!signal.mounted) throw new Error('The project dashboard has closed.')
@@ -3629,6 +3629,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       lifetime.abort()
       if ((window as any).EKO_DASHBOARD_LIFETIME === lifetime.signal) delete (window as any).EKO_DASHBOARD_LIFETIME
       window.removeEventListener('dashboard-event', handler)
+      window.removeEventListener('eko-session-lost', onSessionLost)
       try {
         document.querySelector('.dashboard-native-container')?.removeAttribute('data-wall')
         document.querySelectorAll('.wmodelhit').forEach((el) => el.remove())
@@ -3641,7 +3642,6 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       try { (window as any).DashboardOverlayTeardown?.() } catch {}
       try { (window as any).DashboardData?.stop?.() } catch {}
       delete (window as any).DashboardData
-      setSignIn(null)
       document.querySelectorAll('.dt-dashboard-injected').forEach(el => el.remove())
       if (containerRef.current) containerRef.current.innerHTML = ''
       delete (window as any).INJECTED_PROJECT_CONFIG
@@ -3720,7 +3720,6 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       />
       {/* renders into its own host, which the dashboard moves into its summary panel while the Tree tool is on */}
       {engineRef && <DashboardModelTree engineRef={engineRef} engineReady={engineReady} />}
-      {signIn && <FinSignInDialog reason={signIn} studio={adminMode} onClose={() => setSignIn(null)} />}
     </div>
   )
 }

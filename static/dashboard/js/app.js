@@ -969,8 +969,16 @@
           <button class="nvi" data-act="nfPage"><span class="nvic">${icon('bell',17)}</span><span class="nlbl">${esc(E.t('nfTitle'))}</span></button>`}
           <button class="nvi" data-act="dlg" data-v="help" aria-haspopup="dialog"><span class="nvic">${icon('help',17)}</span><span class="nlbl">${esc(E.t('hpTitle'))}</span></button></div></div>`;
     }
-    if(E.state.signedOut){ const lost = E.state.signedOutWhy === 'lost', tk = lost ? 'sessionLostT' : 'signedOutT';
-      return `<div class="signedout" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}"><div class="signedoutcard">${C.brandLogo(E)}<h2>${esc(E.t(tk))}</h2><p class="tCap">${esc(E.t(lost ? 'sessionLostD' : 'signedOutD'))}</p><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div></div>`; }   /* D129 */
+    if(E.state.signedOut){ const lost = E.state.signedOutWhy === 'lost', tk = lost ? 'sessionLostT' : 'signedOutT', f = hostSignIn() && E.state.signInForm;
+      const act = f ? `<form class="signinform">
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInServer'))}</span><input class="dgfin" name="server" type="text" dir="ltr" autocomplete="url" required value="${esc(f.server)}"></label>
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInUser'))}</span><input class="dgfin" name="user" type="text" dir="auto" autocomplete="username" required value="${esc(f.user)}"></label>
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInPass'))}</span><input class="dgfin" name="pass" type="password" dir="ltr" autocomplete="current-password" required></label>
+          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(f.err === 'denied' ? 'signInDenied' : 'signInFailed'))}</p>` : ''}
+          <button class="btnP" type="submit"${f.busy ? ' disabled' : ''}>${esc(E.t(f.busy ? 'signingIn' : 'signIn'))}</button></form>`
+        : `<div class="row gap8"><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div>`;
+      return `<div class="scrim"></div><div class="dlg dlgsignin" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}">
+        <div class="dlghead"><h2>${esc(E.t(tk))}</h2></div><p class="tCap">${esc(E.t(lost ? 'sessionLostD' : 'signedOutD'))}</p>${act}</div>`; }   /* D129 */
     if(window.EKO_BRIEF) out += window.EKO_BRIEF.overlay(E);   /* E15: the Brief floats over the page, a transient surface */
     if(window.EKO_AI) out += window.EKO_AI.launcher(E) + window.EKO_AI.panel(E);   /* D132/D133: the launcher, the scrim and the conversation, with or without a dialog */
     if(!d) return out + (window.EKO_POINT_CONTROL ? window.EKO_POINT_CONTROL.overlay(E) : '') + (window.EKO_CTL ? window.EKO_CTL.overlays(E) : '') + (window.EKO_NF ? window.EKO_NF.overlays(E) : '') + (window.EKO_PWA ? window.EKO_PWA.overlays(E) : '');
@@ -1278,9 +1286,13 @@
     }
     slot.replaceChildren(...document.querySelectorAll('#overlays > .pwastale, #overlays > .pwaupdate'));
   }
+  let signedOutHtml = '';
   function paintOverlays(){
     const host = $('overlays');
     const html = overlays();
+    /* an unchanged signed-out screen is not rebuilt, so the sign-in form keeps what is typed and the focus */
+    if (E.state.signedOut && html === signedOutHtml && host.querySelector('.dlgsignin')) { placeStatusBand(); return; }
+    signedOutHtml = E.state.signedOut ? html : '';
     if (E.coreUi && E.state.dlg === 'alerts' && host.querySelector('.dlgalerts') && window.EKO_MORPH) {
       window.EKO_MORPH.into(host, html);
     } else host.innerHTML = html;
@@ -1711,24 +1723,42 @@
       try { window.dispatchEvent(new Event('eko-auth-changed')); } catch(e){}
     });
   }
-  /* The host's sign-in popup; FIN-hosted copies have no backend to sign in to */
+  /* The host's sign-in; FIN-hosted copies have no backend to sign in to */
   function hostSignIn(){
     const inj = window.INJECTED_PROJECT_CONFIG || {};
-    return typeof inj.openSignIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.openSignIn : null;
+    return typeof inj.signIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.signIn : null;
   }
-  function askSignIn(){
-    const open = hostSignIn();
-    if(open){ open(E.state.signedOutWhy || 'signedOut'); return; }
-    if(packagedViewer()){ location.assign('/login'); return; }
-    location.reload();
-  }
+  const signInField = name => document.querySelector(`.signinform input[name="${name}"]`);
   function showSignedOut(why){
     try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
     if(window.EKO_SURF) window.EKO_SURF.closeAll(); E.state.rolePreview = null;
-    E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true, signedOutWhy:why });
-    const open = hostSignIn();
-    if(open) open(why);
+    const form = hostSignIn() ? { user:'', server:'', busy:false, err:null } : null;
+    E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true, signedOutWhy:why, signInForm:form });
+    if(!form) return;
+    signInField('user')?.focus();
+    fetch('/api/fin/status', { cache:'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null).then(status => {
+      const input = signInField('server');
+      if(input && !input.value && status && status.server_url) input.value = status.server_url;
+    });
   }
+  function resumeSignedIn(){
+    E.set({ signedOut:false, signedOutWhy:null, signInForm:null });
+    try { if(window.DashboardData && window.DashboardData.start) window.DashboardData.start(); } catch(e){}
+  }
+  listen(document, 'submit', ev => {
+    if(window.EKO !== E || !(ev.target instanceof Element) || !ev.target.matches('.signinform')) return;
+    ev.preventDefault();
+    const signIn = hostSignIn(), f = E.state.signInForm;
+    if(!signIn || !f || f.busy) return;
+    const user = signInField('user').value.trim(), server = signInField('server').value.trim(), pass = signInField('pass').value;
+    E.set({ signInForm:{ user, server, busy:true, err:null } });
+    Promise.resolve().then(() => signIn(user, pass, server)).catch(() => 'failed').then(result => {
+      if(window.EKO !== E || !E.state.signedOut) return;
+      if(result === 'ok'){ resumeSignedIn(); return; }
+      E.set({ signInForm:{ user, server, busy:false, err: result === 'denied' ? 'denied' : 'failed' } });
+      signInField('pass')?.focus();
+    });
+  });
   /* A session that was live and now answers 401: expired, FIN dropped it, or the backend restarted */
   listen(window, 'eko-session-lost', () => {
     if(window.EKO !== E || E.state.signedOut || signingOut) return;
@@ -1743,8 +1773,7 @@
     const ok = url => fetch(url, { cache:'no-store', credentials:'same-origin' }).then(res => res.ok ? res.json() : null).catch(() => null);
     Promise.all([ok('/api/auth/me'), ok('/api/fin/status')]).then(([me, status]) => {
       if(check !== signInCheck || window.EKO !== E || !E.state.signedOut || !me || !status || !status.connected) return;
-      E.set({ signedOut:false, signedOutWhy:null });
-      try { if(window.DashboardData && window.DashboardData.start) window.DashboardData.start(); } catch(e){}
+      resumeSignedIn();
     });
   });
 
@@ -1988,7 +2017,8 @@
         showSignedOut('signedOut');
       });
     },
-    signIn(){ askSignIn(); },
+    /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
+    signIn(){ if(packagedViewer()){ location.assign('/login'); return; } location.reload(); },
     wallOpen(){ const url = wallUrl(wallScope(), 'tab', E.state.wallCfgId); E.state.dlg = null; if(window.__wallOpenHook) window.__wallOpenHook(url); else window.open(url, '_blank', 'noopener'); render(); },   /* D107 */
     /* D109: the control room settings dialog, per display */
     wallCfg(el){ const id = E.state.wallCfgId || 'default', k = el.dataset.k, v = el.value, patch = {};
@@ -2635,6 +2665,7 @@
   listen(document, 'keydown', ev => {
     if (window.EKO !== E) return;
     if(E.state.wall){ if(window.EKO_WALL) window.EKO_WALL.onKey(ev); return; }   /* D108: Escape exits; any other key only raises the exit hint */
+    if(E.state.signedOut) return;   /* the page behind the sign-in takes no shortcuts */
     if(ev.target.classList && ev.target.classList.contains('aphnav')){
       const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 }[ev.key], n = +ev.target.dataset.n;
       const k = ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : d != null ? apHistAt() + d : null;

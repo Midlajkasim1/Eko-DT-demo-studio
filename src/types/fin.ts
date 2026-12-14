@@ -110,6 +110,9 @@ export interface FinSession {
   expires_at: string
 }
 
+/** 'denied': the server rejected the username or password */
+export type FinLoginResult = 'ok' | 'denied' | 'failed'
+
 export interface FinLoginRequest {
   username: string
   password: string

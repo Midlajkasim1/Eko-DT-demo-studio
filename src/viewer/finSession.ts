@@ -1,3 +1,5 @@
+import type { FinLoginResult } from '@/types/fin'
+
 // Current routes first, legacy second — matches backend/login.html behavior
 const STATUS_URLS = ['/api/auth/status', '/api/fin/status']
 const LOGIN_URLS = ['/api/auth/login', '/api/fin/login']
@@ -58,27 +60,31 @@ export async function checkSession(): Promise<SessionStatus> {
   }
 }
 
-/** Signs this browser in to FIN with the bundled project's configuration: null on success, else the message to show */
-export async function signInHere(username: string, password: string, serverUrl: string): Promise<string | null> {
+/** Signs this browser in with the bundled project's configuration; message is what the start screen shows on failure */
+export async function signInHere(username: string, password: string, serverUrl: string): Promise<{ result: FinLoginResult; message: string }> {
+  const failed = (message: string) => ({ result: 'failed' as const, message })
   try {
     const res = await requestFirst(LOGIN_URLS, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, server_url: serverUrl.trim().replace(/\/+$/, '') }),
     })
-    if (!res) return 'Login endpoint not found. Restart the server and try again.'
+    if (!res) return failed('Login endpoint not found. Restart the server and try again.')
     const data = await res.json().catch(() => ({}))
-    if (!res.ok || data.status !== 'success') return `Access Denied: ${data.detail || data.message || 'Invalid Credentials'}`
+    if (!res.ok || data.status !== 'success') {
+      const message = `Access Denied: ${data.detail || data.message || 'Invalid Credentials'}`
+      return res.status === 401 ? { result: 'denied', message } : failed(message)
+    }
     // FIN accepted the sign-in; carry on once the server confirms this browser's session
     const here = await sessionHere()
     if (here === 'signed_in') {
       window.dispatchEvent(new Event('eko-auth-changed'))   // the dashboard bell asks the server again
-      return null
+      return { result: 'ok', message: '' }
     }
-    return here === 'signed_out'
+    return failed(here === 'signed_out'
       ? 'Signed in, but this browser did not keep the session. Allow cookies for this site and try again.'
-      : 'Signed in, but the session could not be confirmed. Try again.'
+      : 'Signed in, but the session could not be confirmed. Try again.')
   } catch {
-    return 'Connection Error: Server Unreachable'
+    return failed('Connection Error: Server Unreachable')
   }
 }

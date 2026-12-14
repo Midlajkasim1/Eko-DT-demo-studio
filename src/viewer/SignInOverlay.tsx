@@ -27,12 +27,12 @@ export function SignInOverlay({ ready, displayName, serverUrl, notice, onRetry, 
     e.preventDefault()
     setMessage('')
     setBusy(true)
-    const error = await signInHere(username, password, server)
-    if (error === null) {
+    const { result, message } = await signInHere(username, password, server)
+    if (result === 'ok') {
       onSuccess()
       return
     }
-    setMessage(error)
+    setMessage(message)
     setBusy(false)
   }
 
