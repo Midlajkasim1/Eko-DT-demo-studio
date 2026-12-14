@@ -48,6 +48,9 @@ const BOARDS: [string, string, string][] = [
 ]
 
 export const MAPPING_CATALOG: CatalogEntry[] = [
+  live('dc_chillers_running', GROUP_DC, 'Chillers running', 'Data Centre', ['totalchillersrunning', 'sitechillersrunning', 'plantchillersrunning']),
+  live('dc_gen_state', GROUP_DC, 'Generator', 'Data Centre · status', ['sitegeneratorstatus', 'plantgeneratorstatus'], undefined, 'status'),
+  live('dc_ats_source', GROUP_DC, 'Transfer switch on', 'Data Centre · status', ['siteactivesource', 'plantactivesource'], undefined, 'Str'),
   live('dc_mdb_power', GROUP_DC, 'Main board power', 'Data Centre · kW', ['totalmainboardpower', 'sitemainboardpower', 'plantmainboardpower'], ['kW']),
   live('dc_ups_output', GROUP_DC, 'UPS output', 'Data Centre · kW', ['totalupsoutput', 'siteupsoutput', 'plantupsoutput'], ['kW']),
   live('dc_pdu_load', GROUP_DC, 'PDU load', 'Data Centre · kW', ['totalpduload', 'sitepduload', 'plantpduload'], ['kW']),
@@ -64,7 +67,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('dc_cdu_cooling', GROUP_DC, 'Liquid cooling output', 'Data Centre · kW', ['totalliquidcoolingoutput', 'siteliquidcoolingoutput', 'plantliquidcoolingoutput'], ['kW']),
   live('dc_return_air', GROUP_DC, 'Warmest hall return air', 'Data Centre · °C', ['totalhallreturnairtemp', 'sitehallreturnairtemp', 'planthallreturnairtemp'], ['°C']),
   live('dc_outside_air', GROUP_DC, 'Outside air', 'Data Centre · °C', ['totaloutsideairtemp', 'siteoutsideairtemp', 'plantoutsideairtemp'], ['°C']),
-  live('comfort_compliance', OVERVIEW, 'Comfort', 'Overview, Spaces · %', ['thermalcomfortcompliance', 'comfortcompliance', 'comfortindex', 'comfort'], ['%']),
+  live('comfort_compliance', OVERVIEW, 'Comfort', 'Overview, Spaces, Systems › HVAC · %', ['thermalcomfortcompliance', 'comfortcompliance', 'comfortindex', 'comfort'], ['%']),
   live('kpi_comfort_compliance', SYSTEMS, 'Comfort energy status', 'Systems › HVAC', ['kpicomfortenergyindex', 'kpicomfortcompliance', 'comfortenergystatus'], undefined, 'Str'),
   live('iaq_index', OVERVIEW, 'IAQ', 'Overview, Spaces', ['iaqindex', 'iaq', 'indoorairquality']),
   live('temp_deviation', SYSTEMS, 'Temperature deviation', 'Systems › HVAC', ['tempdeviation', 'temperaturedeviation', 'temperaturestabilityindex'], ['°C', 'K', '%']),
@@ -75,7 +78,7 @@ export const MAPPING_CATALOG: CatalogEntry[] = [
   live('carbon', ENERGY, 'Carbon', 'Energy · kg CO₂/h', ['carbonemissions', 'carbonemission', 'carbon', 'co2emissions'], ['kg', 'kgCO2', 'kgCO₂']),
   live('energy_performance', ENERGY, 'Energy performance', 'Energy › Summary, Systems › HVAC · %, status', ['energyperformanceoverall', 'energyperformance'], ['%']),
   live('kpi_energy_performance', ENERGY, 'Energy performance status', 'Energy › Summary, Systems › HVAC', ['kpienergyperformanceoverall', 'kpienergyperformance', 'energyperformancestatus'], undefined, 'Str'),
-  live('energy_deviation', ENERGY, 'Energy deviation', 'Energy · %', ['energydeviation'], ['%']),
+  live('energy_deviation', ENERGY, 'Energy deviation', 'Energy, Systems › Electrical · %', ['energydeviation'], ['%']),
   live('kpi_energy_deviation', ENERGY, 'Energy deviation status', 'Energy › Summary, Systems › Electrical', ['kpipowerdeviation', 'kpienergydeviation', 'energydeviationstatus'], undefined, 'Str'),
   live('load_factor', ENERGY, 'Load factor', 'Energy, Systems › Electrical · %', ['loadfactor'], ['%']),
   live('kpi_load_factor', ENERGY, 'Load factor status', 'Energy, Systems › Electrical', ['kpiloadfactor', 'loadfactorstatus'], undefined, 'Str'),
@@ -161,12 +164,19 @@ export const HISTORY_GROUPS = [ENERGY, SAVING, POWER, WATER, GAS, GROUP_UNUSED]
 export const catalogFor = (block: MappingBlock) => MAPPING_CATALOG.filter(e => e.block === block)
 export const catalogEntry = (block: MappingBlock, key: string) => MAPPING_CATALOG.find(e => e.block === block && e.key === key)
 
+/** The page each name in a reading's "shows" text stands for */
+const SHOWN_ON: [RegExp, string][] = [[/Systems › HVAC/, 'systems.hvac'], [/Systems › Electrical/, 'systems.electrical'],
+  [/\b(Energy|Power)\b/, 'energy'], [/\b(Water|Utilities|Gas)\b/, 'utilities'], [/\bSpaces\b/, 'spaces']]
+
+/** pages = null: every general reading. A set of the pages that are on: only the readings one of them shows. */
+const onAPage = (e: CatalogEntry, pages: ReadonlySet<string> | null) => e.group === GROUP_DC ? !!pages?.has('datacentre')
+  : !pages || SHOWN_ON.some(([name, page]) => pages.has(page) && name.test(e.shows))
+
 /** Shared readings plus this project's saved keys. Pass schema keys only for the backend-verified
  * standard project: Marsa's boards and meter histories must not become defaults for other sites. */
-export function mappingKeys(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[], dataCentre = false): string[] {
+export function mappingKeys(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[], pages: ReadonlySet<string> | null = null): string[] {
   const saved = (key: string) => Object.prototype.hasOwnProperty.call(value ?? {}, key)
-  const known = catalogFor(block).filter(e => (e.group !== GROUP_MARSA || standardKeys !== undefined || saved(e.key))
-    && (e.group !== GROUP_DC || dataCentre || saved(e.key)))
+  const known = catalogFor(block).filter(e => saved(e.key) || ((e.group !== GROUP_MARSA || standardKeys !== undefined) && onAPage(e, pages)))
   return [...new Set([...known.map(e => e.key), ...(standardKeys ?? []), ...Object.keys(value ?? {})])]
 }
 
@@ -395,11 +405,11 @@ export function parseCsv(text: string): string[][] {
 const MAPPING_HEADER = ['block', 'key', 'reading', 'shown_on_dashboard', 'fin_point_id', 'fin_point_name', 'unit']
 
 /** Every key of both blocks, with the point each one is mapped to now. The same columns import back. */
-export function mappingCsv(liveValue: JsonObject | undefined, historyValue: JsonObject | undefined, views: PointView[], extraKeys: { live?: string[]; history?: string[] } = {}, dataCentre = false): string {
+export function mappingCsv(liveValue: JsonObject | undefined, historyValue: JsonObject | undefined, views: PointView[], extraKeys: { live?: string[]; history?: string[] } = {}, pages: ReadonlySet<string> | null = null): string {
   const byRef = new Map(views.map(v => [v.ref, v]))
   const rows: string[][] = [MAPPING_HEADER]
   for (const [block, value, extra] of [['live', liveValue, extraKeys.live], ['history', historyValue, extraKeys.history]] as const) {
-    const keys = mappingKeys(block, value, extra, dataCentre)
+    const keys = mappingKeys(block, value, extra, pages)
     for (const key of keys) {
       const entry = catalogEntry(block, key)
       const raw = typeof value?.[key] === 'string' ? (value[key] as string) : ''

@@ -64,8 +64,8 @@ interface FinPointMappingProps {
   /** history block: no Energy Saving group here (ADNOC shows it in the live editor; other projects do not use it).
    *  Its rows stay, so they are still saved. */
   hideSaving?: boolean
-  /** a Data Centre dashboard: its page figures are listed too */
-  dataCentre?: boolean
+  /** the pages that are on, where only their readings are listed (mappingPages) */
+  pages?: ReadonlySet<string> | null
   focusKeys?: readonly string[]
   energyPerformanceBands?: { value?: number[]; onChange: (bands: number[]) => void }
 }
@@ -135,9 +135,9 @@ function keyLabel(key: string): string | null {
   return words.join(' ')
 }
 
-function rowsFrom(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[], dataCentre?: boolean): Row[] {
+function rowsFrom(block: MappingBlock, value: JsonObject | undefined, standardKeys?: string[], pages?: ReadonlySet<string> | null): Row[] {
   const known = catalogFor(block).map(e => e.key)
-  return mappingKeys(block, value, standardKeys, dataCentre).map(key => ({ id: newRowId(), key, text: value && key in value ? textOf(value[key]) : '', own: !known.includes(key) }))
+  return mappingKeys(block, value, standardKeys, pages).map(key => ({ id: newRowId(), key, text: value && key in value ? textOf(value[key]) : '', own: !known.includes(key) }))
 }
 
 function emitFrom(rows: Row[]): EditorState {
@@ -240,9 +240,9 @@ export function PointPicker({ block, entry, views, current, onPick, onClose }: P
 }
 
 /** One row per dashboard reading and the FIN point it reads. Remount (change `key`) to load a new value. */
-export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys, energyPerformanceBands, dataCentre }: FinPointMappingProps) {
+export function FinPointMapping({ block, value, onChange, points, results, suggestedKeys, linked, hideSaving, focusKeys, energyPerformanceBands, pages }: FinPointMappingProps) {
   const [rows, setRows] = useState<Row[]>(() =>
-    rowsFrom(block, value, focusKeys ? [...(suggestedKeys ?? []), ...focusKeys] : suggestedKeys, dataCentre))
+    rowsFrom(block, value, focusKeys ? [...(suggestedKeys ?? []), ...focusKeys] : suggestedKeys, pages))
   const [open, setOpen] = useState<number | null>(null)
   const [filter, setFilter] = useState('')
   const [pasting, setPasting] = useState(false)

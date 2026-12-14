@@ -52,8 +52,8 @@ test('a figure with its own point in Data Mapping reads it, with no equipment ne
   const power = { dc_mdb_power: 1234, units: { dc_mdb_power: 'kW' } }
   const { W, E } = load('live', { figures: ['dc_mdb_power', 'dc_ups_output'], power })
   const html = W.dcPower(E)
-  assert.match(html, /data-fig="kMdb"><span>[^<]*<\/span><b>1234 <small>kW/)
-  assert.match(html, /data-fig="kUps"><span>[^<]*<\/span><b>--</)
+  assert.match(html, /data-fig="kMdb"><span[^>]*>[^<]*<\/span><b>1234 <small>kW/)
+  assert.match(html, /data-fig="kUps"><span[^>]*>[^<]*<\/span><b>--</)
   assert.equal(W.dcCdu(E), 'OWN')
 })
 
@@ -76,7 +76,7 @@ test('Live + Demo: FIN readings replace the demo ones, the demo equipment stays,
 })
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const bundle = await build({ stdin: { contents: "export * from './lib/dashboard/setup'", resolveDir: root + 'src', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', tsconfig: root + 'tsconfig.app.json' })
+const bundle = await build({ stdin: { contents: "export * from './lib/dashboard/setup'; export { mappingKeys } from './lib/finMappingCatalog'; export { kpiDataSource } from './lib/dashboard/kpiDataSources'; export { DASHBOARD_KPIS, DASHBOARD_WIDGETS } from './lib/dashboard/catalog'", resolveDir: root + 'src', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', tsconfig: root + 'tsconfig.app.json' })
 const M = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'))
 
 test('Extra readings: only keys added in Data Mapping, on a page that is shown', () => {
@@ -88,4 +88,37 @@ test('Extra readings: only keys added in Data Mapping, on a page that is shown',
   assert.deepEqual(at({ hall_temp: { page: 'energy' } }), [], 'Energy is off in this template')
   assert.deepEqual(at({ gone: { page: 'datacentre' } }), [])
   assert.deepEqual(at(), [])
+})
+
+test('Data Mapping on a Data Centre dashboard lists only the readings a page that is on shows', () => {
+  const settings = (subpages, modules) => ({ dashboard: { version: 1, template: 'datacentre', mode: 'live', subpages, modules } })
+  const keys = (s, block = 'live', value) => M.mappingKeys(block, value, undefined, M.mappingPages(s))
+  const live = keys(settings())
+  for (const key of ['dc_mdb_power', 'load_factor', 'peak_demand']) assert.ok(live.includes(key), key)
+  for (const key of ['total_water', 'water_tank_fill', 'total_gas', 'current_month', 'daily_energy', 'temp_deviation']) assert.ok(!live.includes(key), key)
+  assert.ok(!keys(settings(), 'history').some(key => /Water|Gas/.test(key)))
+  assert.ok(keys(settings(), 'live', { total_water: 'p:{project}:r:1-2' }).includes('total_water'), 'a saved mapping is never hidden')
+  assert.ok(keys(settings({}, { utilities: true })).includes('total_water'), 'the Utilities page on')
+  assert.equal(M.mappingPages({ dashboard: { version: 1, template: 'medical', mode: 'live' } }), null, 'other templates list every reading')
+})
+
+test('every reading a Systems card reads is listed while its page is on', () => {
+  const cards = M.DASHBOARD_KPIS.flatMap(group => group.cards).filter(card => /^systems\.(hvac|electrical)\./.test(card.id))
+  assert.ok(cards.length >= 7)
+  for (const card of cards) {
+    const page = card.id.split('.').slice(0, 2).join('.')
+    const listed = M.mappingKeys('live', undefined, undefined, new Set(['systems', page]))
+    for (const key of M.kpiDataSource(card.id, 'systems', false).live ?? []) assert.ok(listed.includes(key), `${card.id}: ${key}`)
+  }
+})
+
+test('Dashboard Setup: every Data Centre figure is a KPI card with its own Map inputs, and its tables are widgets', () => {
+  const settings = { dashboard: { version: 1, template: 'datacentre', mode: 'live', kpis: { 'dc.kpi.mdb_power': false, 'dc.w.ups': false } } }
+  const cards = M.DASHBOARD_KPIS.filter(group => group.module === 'datacentre').flatMap(group => group.cards)
+  const mapping = M.mappingKeys('live', undefined, undefined, M.mappingPages(settings)).filter(key => key.startsWith('dc_'))
+  assert.deepEqual(cards.map(card => M.kpiDataSource(card.id, 'datacentre', false).live).flat().sort(), mapping.sort())
+  assert.ok(M.DASHBOARD_WIDGETS.some(group => group.module === 'datacentre' && group.widgets.some(widget => widget.id === 'dc.w.chiller')))
+  assert.deepEqual(M.resolveDashboardSetup(settings).hiddenKpis.filter(id => id.startsWith('dc.')).sort(), ['dc.kpi.mdb_power', 'dc.w.ups'])
+  const source = fs.readFileSync(new URL('../static/dashboard/modules/datacentre/live.js', import.meta.url), 'utf8')
+  for (const card of cards) assert.ok(source.includes(`'dc_${card.id.slice('dc.kpi.'.length)}'`), `${card.id} is read by the dashboard`)
 })

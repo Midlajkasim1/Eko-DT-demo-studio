@@ -20,6 +20,12 @@ export interface PluginModule {
   demoData: boolean
   /** true: its template also offers Live + Demo */
   hybrid?: boolean
+  /** true: Data Mapping lists only the readings that a page switched on in its setup shows */
+  mappingByPage?: boolean
+  /** Its page's KPI cards in Dashboard Setup, each with the Data Mapping key that Map inputs opens */
+  kpis?: readonly { label: string; cards: readonly { id: string; label: string; input: string }[] }[]
+  /** Its page's widgets in Dashboard Setup */
+  widgets?: readonly { label: string; widgets: readonly { id: string; label: string }[] }[]
   /** Its pages under its menu entry, each with its own switch in Dashboard Setup (ids as in its nav "subs") */
   subpages: readonly { id: string; label: string }[]
   /** The dashboard's own pages its template has ticked at the start, and the subpages of any page it leaves unticked

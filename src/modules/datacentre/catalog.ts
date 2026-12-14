@@ -1,5 +1,10 @@
 import type { PluginModule } from '../registry'
 
+/** A figure at the top of the pages: its card ID is its Data Mapping key (dc_mdb_power -> dc.kpi.mdb_power, as live.js reads it) */
+const card = (input: string, label: string) => ({ id: `dc.kpi.${input.slice(3)}`, label, input })
+/** The equipment table of one kind (live.js: dc.w.<kind>) */
+const table = (kind: string, label: string) => ({ id: `dc.w.${kind}`, label })
+
 // The name is also in static/dashboard/modules/datacentre/module.js ('dc.mod', English and Arabic)
 export const datacentreModule = {
   id: 'datacentre',
@@ -31,6 +36,25 @@ export const datacentreModule = {
     '/static/dashboard/modules/datacentre/live.js'],
   demoData: true,
   hybrid: true,
+  mappingByPage: true,
+  kpis: [
+    { label: 'Power', cards: [card('dc_mdb_power', 'Main board power'), card('dc_ups_output', 'UPS output'), card('dc_pdu_load', 'PDU load'),
+      card('dc_ups_efficiency', 'UPS efficiency, average'), card('dc_battery_time', 'Lowest battery time'), card('dc_battery_charge', 'Lowest battery charge'),
+      card('dc_power_factor', 'Power factor, average'), card('dc_tx_winding', 'Hottest transformer winding'), card('dc_ats_source', 'Transfer switch on'),
+      card('dc_gen_state', 'Generator')] },
+    { label: 'Cooling', cards: [card('dc_chillers_running', 'Chillers running'), card('dc_chw_supply', 'Chilled water supply'),
+      card('dc_chiller_cooling', 'Cooling output, chillers'), card('dc_chiller_load', 'Chiller load, average'), card('dc_chiller_cop', 'Chiller COP, average'),
+      card('dc_cooling_power', 'Cooling power'), card('dc_cdu_cooling', 'Liquid cooling output'), card('dc_return_air', 'Warmest hall return air'),
+      card('dc_outside_air', 'Outside air')] },
+  ],
+  widgets: [
+    { label: 'Side panels', widgets: [{ id: 'dc.w.alarms', label: 'Active alarms' }, { id: 'dc.w.equipment', label: 'Equipment summary' }] },
+    { label: 'Equipment tables', widgets: [table('chiller', 'Chillers'), table('cdu', 'Liquid cooling units (CDU)'), table('crah', 'CRAH units'),
+      table('fcw', 'Fan coil walls'), table('rtu', 'Rooftop units'), table('vav', 'VAV units'), table('fd', 'Fire dampers'), table('rmu', 'Ring main unit'),
+      table('tx', 'Transformers'), table('ats', 'Transfer switch'), table('gen', 'Generators'), table('mdb', 'Main boards (MDB)'), table('ups', 'UPS'),
+      table('upsdb', 'UPS boards'), table('pdu', 'PDUs'), table('smdb', 'Sub-main boards'), table('mcc', 'Motor control centres'),
+      table('db', 'Distribution boards'), table('rack', 'Racks')] },
+  ],
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },
