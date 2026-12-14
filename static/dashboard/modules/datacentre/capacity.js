@@ -236,7 +236,7 @@
 
   function tiles(E, rows, top, str){
     const C = E.data.dataCentre.capacity, AH = window.EKO_DC_AH, cap = rows.reduce((s, r) => s + r.cap, 0) + (AH ? AH.extraKw(E) : 0), tot = rows.reduce((s, r) => s + r.it, 0);
-    const tile = (key, value, unit, sub, lines) => `<div class="dcTile"><div class="dcH"><span>${esc(E.t('dc.cp.' + key))}</span>${info(E, lines, 'dc-cp-' + key)}</div>
+    const tile = (key, value, unit, sub, lines) => `<div class="dcTile"${U.tag('dc.capacity.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(E.t('dc.cp.' + key))}</span>${info(E, lines, 'dc-cp-' + key)}</div>
       <p class="dcGnV"><b>${esc(iso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p><p class="dcGnSub">${esc(sub)}</p></div>`;
     return `<div class="dcTiles">
       ${tile('site', num(tot / 1000, 2), E.t('dc.cp.mw'), t(E, 'dc.cp.siteL', { p: num(cap / 1000 * C.planPct / 100, 1), c: num(cap / 1000, 1) }) + (AH && AH.incl(E) ? ' · ' + AH.incl(E) : ''),
@@ -248,7 +248,8 @@
         [E.t('dc.cp.strandedCap2'), t(E, 'dc.cp.sum', { s: parts(rows.map(r => r.kw)).map((k, i) => hallName(E, rows[i].id) + ' ' + num(k)).join(' + '), k: num(round(str)) })])}</div>`;
   }
 
-  const card = (E, i, title, tip, body) => `<div class="alcard dcCard dcCpCard" data-sec="${i}"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, tip, 'dc-cp-s' + i)}</div>${body}</div>`;
+  const PANELS = ['stranded', 'perhall', 'peak', 'detail'];
+  const card = (E, i, title, tip, body) => `<div class="alcard dcCard dcCpCard" data-sec="${i}"${U.tag('dc.capacity.w.' + PANELS[i])}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>${info(E, tip, 'dc-cp-s' + i)}</div>${body}</div>`;
   const table = (heads, rows) => `<div class="dcCpWrap"><table class="dcCpT"><thead><tr>${heads.map(([h, n]) => `<th scope="col"${n ? ' class="dcCpN"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 
   function stranded(E, rows, str){

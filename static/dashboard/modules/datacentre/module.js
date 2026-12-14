@@ -2221,6 +2221,8 @@
 
   /* ------------------------------------------------------------------ helpers */
   const C = () => window.EKO_C;
+  /* the Dashboard Setup switch of a card or panel (catalog.ts lists the same ids): it is hidden, renamed and put in order by it */
+  const tag = id => C().kpiAttrs ? C().kpiAttrs(id) : '';
   const esc = v => C().esc(v);
   const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => vars[k] == null ? '' : vars[k]);
   const t = (E, key, vars) => vars ? fill(E.t(key), vars) : E.t(key);
@@ -2261,8 +2263,8 @@
 
   function redundancy(E){
     const dc = E.data.dataCentre;
-    const head = `<div class="dcH"><span>${esc(E.t('dc.red.t'))}</span>${info(E, [E.t('dc.red.i')], 'dc-red')}</div>`;
-    if(!dc) return `<section class="dcRed">${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></section>`;
+    const head = `<div class="dcH"><span data-dashboard-kpi-label>${esc(E.t('dc.red.t'))}</span>${info(E, [E.t('dc.red.i')], 'dc-red')}</div>`;
+    if(!dc) return `<section class="dcRed"${tag('dc.ov.w.status')}>${head}<p class="dcNone">${esc(E.t('dc.none'))}</p></section>`;
     const items = dc.redundancy.map(group => {
       const alarm = worst(active(E).filter(a => group.assets.includes(a.asset)));
       return { id: group.id, tone: alarm ? alarm.sev : group.spare >= 1 ? 'ok' : 'neutral', note: word(E, group) };
@@ -2271,7 +2273,7 @@
     items.push({ id: 'halls', tone: single.length ? 'neutral' : 'ok', note: single.length
       ? single.map(h => t(E, 'dc.red.single', { hall: word(E, h), feed: h.feeds })).join(', ') : E.t('dc.red.dual') });
     const above = dc.halls.reduce((sum, h) => sum + (h.racksAbove || 0), 0);
-    return `<section class="dcRed">${head}<ul>${items.map(item =>
+    return `<section class="dcRed"${tag('dc.ov.w.status')}>${head}<ul>${items.map(item =>
       `<li data-red="${item.id}" title="${esc(item.note)}"><span class="dcDot" data-tone="${item.tone}" aria-hidden="true"></span>${esc(E.t('dc.red.' + item.id))}</li>`).join('')}</ul>
       <p class="dcRacks"><b>${above}</b> ${esc(E.t('dc.racks'))}</p></section>`;
   }
@@ -2294,12 +2296,12 @@
     return `<div class="dcFigs">${FIGURES.map(id => {
       const f = dc && dc.figures[id];
       const label = esc(E.t('dc.k.' + id));
-      if(!f) return `<div class="dcFig" data-fig="${id}"><span class="dcFigL">${label}</span><span class="dcFigV dcNone">${esc(E.t('dc.none'))}</span></div>`;
+      if(!f) return `<div class="dcFig" data-fig="${id}"${tag('dc.ov.' + id)}><span class="dcFigL"><span data-dashboard-kpi-label>${label}</span></span><span class="dcFigV dcNone">${esc(E.t('dc.none'))}</span></div>`;
       const unit = unitWord(E, f.unit);
       const value = f.value == null ? `<b>${esc(word(E, f, 'text'))}</b>` : `<b>${esc(num(f.value, f.decimals))}</b>${unit ? ' <small>' + esc(unit) + '</small>' : ''}`;
       const tone = id !== 'inlet' ? '' : f.value > dc.band.allowableC ? 'critical' : f.value > dc.band.recommendedC[1] ? 'high' : '';
-      return `<div class="dcFig" data-fig="${id}">
-        <span class="dcFigL">${tone ? `<span class="dcDot" data-tone="${tone}" aria-hidden="true"></span>` : ''}${label}</span>
+      return `<div class="dcFig" data-fig="${id}"${tag('dc.ov.' + id)}>
+        <span class="dcFigL">${tone ? `<span class="dcDot" data-tone="${tone}" aria-hidden="true"></span>` : ''}<span data-dashboard-kpi-label>${label}</span></span>
         <span class="dcFigV">${value}</span>${info(E, [word(E, f), f.asset], 'dc-' + id)}
         <span class="dcFigC">${esc(figureCaption(E, f))}</span>${trend(f.trend)}</div>`;
     }).join('')}</div>`;
@@ -2337,7 +2339,7 @@
       : r.type === 'work' ? `<span class="dcPlanned">${PLAN_IC}${esc(E.t('dc.nn.planned'))}</span>` : '<span class="ekPriIc" aria-hidden="true"></span>';
     const body = rows.map(r => `<button type="button" class="ekNNRow" data-row="${r.type}"${r.type === 'shelved' ? ' data-shelved="1"' : ''} ${openAsset(r.asset)}>${mark(r)}
       <span class="ekNNName" dir="ltr">${esc(r.asset)}</span><span class="ekNNWhat"${r.wo ? ` title="${esc(r.wo)}"` : ''}>${esc(r.what)}</span><span class="ekNNTime">${esc(r.time)}</span></button>`).join('');
-    return `<section class="ekNN dcNN"${C().kpiAttrs ? C().kpiAttrs('widget.overview.alarmsPanelT') : ''}>
+    return `<section class="ekNN dcNN"${tag('dc.ov.w.notnormal')}>
       <h3 class="ovtitle"><span data-dashboard-kpi-label>${esc(E.t('dc.nn.t'))}</span><b class="ekNNCount">${rows.length}</b>${info(E, [E.t('dc.nn.i')], 'dc-nn')}</h3>
       ${body || `<p class="ekNNNone">${esc(E.t(E.data.dataCentre || E.data.alarmFeedAt ? 'dc.nn.none' : 'dc.none'))}</p>`}</section>`;
   }
@@ -2370,7 +2372,7 @@
 
   function halls(E){
     const dc = E.data.dataCentre;
-    return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.h.t'))}</span>${info(E, [E.t('dc.h.i')], 'dc-halls')}</div>
+    return `<div class="alcard dcCard"${tag('dc.ov.w.halls')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('dc.h.t'))}</span>${info(E, [E.t('dc.h.i')], 'dc-halls')}</div>
       ${dc ? dc.halls.map(h => hallCard(E, h)).join('') + (window.EKO_DC_AH ? window.EKO_DC_AH.ovCard(E) : '') : `<p class="dcNone">${esc(E.t('dc.none'))}</p>`}</div>`;
   }
 
@@ -2387,7 +2389,7 @@
         : t(E, 'dc.al.count', { t: serious.length });
     const rows = roots.map(a => `<button type="button" class="dcAl" ${openAsset(a.asset)}>${priority(a)}
       <span class="dcAlTag" dir="ltr">${esc(a.asset)}</span><span class="dcAlText">${esc((E.lang === 'ar' ? a.plainAr : a.plainEn) || '')}</span><span class="ekNNTime">${esc(clock(E, raisedMs(a)))}</span></button>`).join('');
-    return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.al.t'))}</span></div>
+    return `<div class="alcard dcCard"${tag('dc.ov.w.alarms')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('dc.al.t'))}</span></div>
       ${meta ? `<p class="dcMeta">${esc(meta)}</p>` : ''}${rows || `<p class="alempty">${esc(E.t('dc.al.none'))}</p>`}
       ${alarmCenterOn() ? `<button type="button" class="btnG btnSm dcMore" ${goAlarms()}>${esc(t(E, 'dc.al.center', { n: all.length }))}</button>` : ''}</div>`;
   }
@@ -2439,8 +2441,8 @@
        its info button and its What if link keep their own presses */
     const tile = (id, text, note, alarm, key, work) => {
       const rec = !wi && (alarm ? alarm.asset : work ? work.asset : null);
-      return `<div class="dcTile"${alarm && !wi ? ` data-sev="${esc(alarm.sev)}"` : ''}${wi ? ' data-wi="1"' : ''}${rec ? ` ${openAsset(rec)} role="button" tabindex="0" title="${esc(t(E, 'dc.pc.openRec', { id: rec }))}"` : ''}>
-      <div class="dcH"><span>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}${!wi && WI ? WI.tileGo(E, key) : ''}</div>
+      return `<div class="dcTile"${alarm && !wi ? ` data-sev="${esc(alarm.sev)}"` : ''}${wi ? ' data-wi="1"' : ''}${rec ? ` ${openAsset(rec)} role="button" tabindex="0" title="${esc(t(E, 'dc.pc.openRec', { id: rec }))}"` : ''}${tag('dc.power.' + key)}>
+      <div class="dcH"><span data-dashboard-kpi-label>${esc(E.t(id))}</span>${info(E, [note], 'dc-pc-' + id)}${!wi && WI ? WI.tileGo(E, key) : ''}</div>
       ${wi ? `<p class="dcTileV">${esc(WI.tileText(E, key) || text)}</p><p class="dcMeta dcWiIn">${esc(E.t('dc.wi.in'))}</p>`
         : `<p class="dcTileV">${esc(text)}</p>`}</div>`;
     };
@@ -2686,7 +2688,7 @@
   }
   function hotSpots(E){
     const rows = hotRows(E), dc = E.data.dataCentre;
-    return `<section class="dcHot"><h3 class="dcHotT">${esc(E.t('dc.th.hot'))}</h3>${rows.length ? rows.map(r => {
+    return `<section class="dcHot"${tag('dc.thermal.w.hot')}><h3 class="dcHotT" data-dashboard-kpi-label>${esc(E.t('dc.th.hot'))}</h3>${rows.length ? rows.map(r => {
       const hall = dc.halls.find(h => h.id === r.hall);
       return `<button type="button" class="dcHotRow" data-act="dcRow" data-hall="${esc(r.hall)}" data-v="${esc(r.row)}" data-sev="${band(E, r.top) === 'crit' ? 'critical' : 'high'}">
         <span>${esc(t(E, 'dc.th.hotRow', { hall: word(E, hall), r: r.row }))}</span><b>${esc(num(r.top.inletC, 1) + ' ' + unitWord(E, '°C'))}</b>
@@ -2706,7 +2708,7 @@
     const over = racks.filter(k => k.inletC > dc.band.recommendedC[1]).length;
     const limit = dc.thermal.supplyLimitC;
     const line = (key, value, tone) => `<div class="dcKv"${tone ? ` data-sev="${tone}"` : ''}><span>${esc(E.t(key))}</span><b>${esc(value)}</b></div>`;
-    return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(word(E, hall))}</span>
+    return `<div class="alcard dcCard"${tag('dc.thermal.w.hall')}><div class="dcH"><span class="alcardt">${esc(word(E, hall))}</span>
         <button type="button" class="dcBack" data-act="dcHall" data-v="">${esc(E.t('dc.th.site'))}</button></div>
       ${line('dc.th.supply', t(E, 'dc.th.supplyV', { v: num(th.supplyC, 1), l: num(limit, 1), s: E.t(th.supplyC > limit ? 'dc.th.above' : 'dc.th.below') }), th.supplyC > limit ? 'high' : '')}
       ${line('dc.th.it', num(hall.itKw) + ' ' + E.t('dc.u.kW'))}
@@ -2725,7 +2727,7 @@
       : cfd ? CF.panel(E)
       : rk ? TH.rackCard(E, rk)
       : sel ? hallDetail(E, sel)
-      : `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(E.t('dc.th.pick'))}</span></div>
+      : `<div class="alcard dcCard"${tag('dc.thermal.w.hall')}><div class="dcH"><span class="alcardt">${esc(E.t('dc.th.pick'))}</span></div>
           <div class="dcPickGrid">${dc.halls.map(h => hallCard(E, h, true).replace('<div class="dcHall"', `<div class="dcHall dcPick" data-act="dcHall" data-v="${esc(h.id)}" role="button" tabindex="0"`)).join('')}</div></div>`;
     const head = (TH ? TH.cfdButton(E) : '') + (C().mkEye ? C().mkEye(E) : '');
     return C().modShell(E, E.t(cfd ? 'dc.cfd.t' : rk ? 'dc.thr.rack' : sel ? 'dc.th.hall' : 'dc.h.t'), '', cfd ? '' : head, body, 'alarms', true);
@@ -2895,9 +2897,9 @@
   const subOn = id => { const m = L.nav.modules.find(x => x.id === 'datacentre'), s = m && (m.subs || []).find(x => x.id === id); return !!s && !s.locked; };
   function powerEvents(E){
     const dc = E.data.dataCentre, evs = dc.power.events || [];
-    const head = `<div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}</div>
+    const head = `<div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}</div>
       <p class="dcMeta">${esc(!evs.length ? E.t('dc.ev.none') : evs.length === 1 ? E.t('dc.ev.n1') : t(E, 'dc.ev.n', { n: evs.length }))}</p>`;
-    if(!evs.length) return `<div class="alcard dcCard dcEv">${head}</div>`;
+    if(!evs.length) return `<div class="alcard dcCard dcEv"${tag('dc.power.w.events')}>${head}</div>`;
     const ev = evs[0], base = evBase(E, ev);
     const at = s => base + s.at * 1000, fin = s => at(s) + s.fin * 1000, eko = s => Math.floor(fin(s) / 60000) * 60000 + 60000;
     const step = key => ev.steps.find(s => s.key === key) || ev.steps[0];
@@ -2909,7 +2911,7 @@
     const RPX = window.EKO_DC_RP, rp = !!(RPX && RPX.on(E)), rpRow = i => RPX ? RPX.rowAttr(E, i) : '', SERX = window.EKO_DC_SER, msv = !!(SERX && SERX.ms(E));
     const evRow = `<div class="dcEvLine"><button type="button" class="dcEvRow" data-act="dcEvLadder" aria-expanded="${open}" title="${esc(E.t(open ? 'dc.ev.close' : 'dc.ev.open'))}">
       <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="${open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}"/></svg><b class="dcMono">${hhmm(at(lost))}</b><span>${esc(row)}</span></button>${RPX ? RPX.start(E, 'events') : ''}${whEvBtn(E, at(lost), 'events', 'dcEvWh')}${see}</div>`;
-    if(!open && !rp) return `<div class="alcard dcCard dcEv">${head}${evRow}</div>`;
+    if(!open && !rp) return `<div class="alcard dcCard dcEv"${tag('dc.power.w.events')}>${head}${evRow}</div>`;
     let body = '';
     ev.steps.forEach((s, i) => {
       body += `<tr${rpRow(i)}><td>${i + 1}</td><td>${esc(word(E, s))} ${info(E, [word(E, s, 'src')], 'dc-ev-' + s.key)}</td>
@@ -2930,11 +2932,11 @@
     if(rp){
       /* the replay: the one line above its bar, the ladder under them with the step it is on marked; the row, tools and note step aside */
       const draw = RPX.view(E) === 'single' ? singleLine(E, null) : powerDrawing(E, null);
-      return `<div class="alcard dcCard dcEv dcRpCard" data-rp="1"><div class="dcH"><span class="alcardt">${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}<span class="dcGrow"></span>${RPX.views(E)}${zoomBar(E)}</div>
+      return `<div class="alcard dcCard dcEv dcRpCard" data-rp="1"${tag('dc.power.w.events')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('dc.ev.t'))}</span>${info(E, [E.t('dc.ev.i')], 'dc-ev')}<span class="dcGrow"></span>${RPX.views(E)}${zoomBar(E)}</div>
         <div class="dcDraw" data-fit="${(E.state.dcZoom || 1) === 1 ? 1 : 0}">${draw}</div>${RPX.legend(E)}${RPX.bar(E)}
         <div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></div>`;
     }
-    return `<div class="alcard dcCard dcEv">${head}${evRow}
+    return `<div class="alcard dcCard dcEv"${tag('dc.power.w.events')}>${head}${evRow}
       <div class="dcEvTools"><p><b>${esc(E.t('dc.ev.title'))}</b>${info(E, [E.t('dc.ev.titleI')], 'dc-ev-t')}</p>
         ${SERX ? SERX.sw(E) : ''}${msv ? '' : `<button type="button" class="btnG btnSm" data-act="dcEvShowed" aria-pressed="${showed}">${esc(E.t('dc.ev.showed'))}</button>`}</div>
       ${msv ? SERX.ladder(E) : `<div class="dcEvWrap"><table class="dcLadder"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div>`}
@@ -2960,7 +2962,7 @@
       const WI = window.EKO_DC_WI, side = rp ? '' : WI && WI.on(E) ? WI.card(E) : E.state.dcHc ? hallSide(E, E.state.dcHc) : E.state.dcNd ? nodeCard(E, E.state.dcNd) : '';
       const chip = tr ? `<span class="dcTrChip"><b>${esc(E.t('dc.tr.chip'))}</b> <span dir="ltr">${esc(tr.rack.id)}</span>
         <button type="button" class="btnG btnSm" data-act="dcTrClear">${esc(E.t('dc.tr.clear'))}</button></span>` : '';
-      card = `<div class="alcard dcCard dcPcCard"><div class="dcH dcPcHead"><span class="alcardt">${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}${single && RPX ? (rp ? RPX.mode(E) : RPX.start(E, 'sl')) : ''}
+      card = `<div class="alcard dcCard dcPcCard"${tag('dc.power.w.chain')}><div class="dcH dcPcHead"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(single ? 'dc.sl.t' : 'dc.pc.title'))}</span>${info(E, [E.t(single ? 'dc.sl.i' : 'dc.pc.i')], single ? 'dc-sl' : 'dc-pc')}${chip}${single && RPX ? (rp ? RPX.mode(E) : RPX.start(E, 'sl')) : ''}
           <span class="dcGrow"></span>${rp ? '' : tracePicker(E, tr)}${zoomBar(E)}</div>
         ${rp && single ? RPX.bar(E) : ''}${!single && !rp && window.EKO_DC_AH ? window.EKO_DC_AH.strip(E) : ''}<div class="dcPcBody"><div class="dcDrawWrap"${side ? ' data-card="1"' : ''}><div class="dcDraw">${single ? singleLine(E, tr) : powerDrawing(E, tr)}</div>${side ? `<div class="dcFloat">${side}</div>` : ''}</div>${tr ? traceCard(E, tr) : ''}</div>
         ${single ? slLegend(E, tr) : lineLegend(E, tr)}</div>`;
@@ -3098,7 +3100,7 @@
         <td class="dcPqVd" data-tip="${esc(verdict)}" data-tipif="trunc">${s.outs.length ? findMark(E) : OK_MARK}<span>${esc(verdict)}</span>${carried ? `<span class="dcPqVu">${esc(E.t('dc.pq.vUps'))}</span>` : ''}</td></tr>`;
     }).join('');
     const cols = ['feed', 'events', 'worst', 'vmax', 'verdict'].map(c => `<th scope="col"${c === 'vmax' ? ' class="dcPqNum"' : ''}>${esc(E.t('dc.pq.c.' + c))}</th>`).join('');
-    return `<section class="dcPqPan dcPqSyn"><h3 class="dcPqHd">${esc(E.t('dc.pq.syn'))}${info(E, [E.t('dc.pq.synI')], 'dc-pq-syn')}</h3>
+    return `<section class="dcPqPan dcPqSyn"${tag('dc.pq.w.synopsis')}><h3 class="dcPqHd"><span data-dashboard-kpi-label>${esc(E.t('dc.pq.syn'))}</span>${info(E, [E.t('dc.pq.synI')], 'dc-pq-syn')}</h3>
       <div class="dcPqScroll"><table class="dcPqT dcPqSt"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
   }
 
@@ -3140,7 +3142,7 @@
     const legend = ['sag', 'swell', 'int', 'tra'].filter(k => dots.some(x => x.type === k)).map(k => `<span class="dcPqLg"><i class="dcPqSw" data-type="${k}" aria-hidden="true"></i>${esc(E.t('dc.pq.ty.' + k))}</span>`).join('')
       + (dots.some(x => x.out) ? `<span class="dcPqLg">${findMark(E)}${esc(E.t('dc.pq.outL'))}</span>` : '');
     const pq = pqOf(E), nom = pq.nominal || {};
-    return `<section class="dcPqPan dcPqChart"><h3 class="dcPqHd">${esc(E.t('dc.pq.itic'))}${info(E, [t(E, 'dc.pq.iticI', { v: nom.v, hz: nom.hz })], 'dc-pq-itic')}<span class="dcPqYl">${esc(E.t('dc.pq.yAx'))}</span></h3>
+    return `<section class="dcPqPan dcPqChart"${tag('dc.pq.w.itic')}><h3 class="dcPqHd"><span data-dashboard-kpi-label>${esc(E.t('dc.pq.itic'))}</span>${info(E, [t(E, 'dc.pq.iticI', { v: nom.v, hz: nom.hz })], 'dc-pq-itic')}<span class="dcPqYl">${esc(E.t('dc.pq.yAx'))}</span></h3>
       <div class="dcPqPlot">${svg}${btns}<div class="dcPqTip" role="tooltip" dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}" hidden></div></div><div class="dcPqLeg">${legend}</div></section>`;
   }
   /* the card of a dot, on hover, focus or press */
@@ -3183,7 +3185,7 @@
       return dayRow + main + detail;
     }).join('');
     const cols = ['time', 'feed', 'type', 'dur', 'mag', 'itic', 'grp', 'links'].map(k => `<th scope="col"${k === 'dur' || k === 'mag' ? ' class="dcPqNum"' : ''}>${esc(E.t('dc.pq.e.' + k))}</th>`).join('');
-    return `<section class="dcPqPan dcPqEv"><h3 class="dcPqHd">${esc(E.t('dc.pq.ev'))}${info(E, [t(E, 'dc.pq.evI', { hz: (pq.nominal || {}).hz || 50 })], 'dc-pq-ev')}</h3>
+    return `<section class="dcPqPan dcPqEv"${tag('dc.pq.w.events')}><h3 class="dcPqHd"><span data-dashboard-kpi-label>${esc(E.t('dc.pq.ev'))}</span>${info(E, [t(E, 'dc.pq.evI', { hz: (pq.nominal || {}).hz || 50 })], 'dc-pq-ev')}</h3>
       <div class="dcPqScroll"><table class="dcPqT dcPqEt"><colgroup>${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<col class="dcPqC${i}">`).join('')}</colgroup>
       <thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
   }
@@ -3211,7 +3213,7 @@
     const axis = `<span class="dcPqAxr">${[pqWhen(E, from, A), pqWhen(E, A - DAY_MS / 2, A), iso(E, hhmm(A))].map(s => `<span dir="${E.lang === 'ar' ? 'rtl' : 'ltr'}">${esc(s)}</span>`).join('')}</span>`;
     const cols = `<th scope="col">${esc(E.t('dc.pq.c.feed'))}</th><th scope="col">${esc(E.t('dc.pq.hV'))}${axis}</th><th scope="col" class="dcPqNum">${esc(E.t('dc.pq.hMax'))}</th>
       <th scope="col">${esc(E.t('dc.pq.hC'))}${axis}</th><th scope="col" class="dcPqNum">${esc(E.t('dc.pq.hMax'))}</th>`;
-    return `<section class="dcPqPan dcPqHarm"><h3 class="dcPqHd">${esc(E.t('dc.pq.h'))}${info(E, [t(E, 'dc.pq.hI', { a: pcc ? pcc.id : '', v: rv, i: ri })], 'dc-pq-thd')}</h3>
+    return `<section class="dcPqPan dcPqHarm"${tag('dc.pq.w.harmonics')}><h3 class="dcPqHd"><span data-dashboard-kpi-label>${esc(E.t('dc.pq.h'))}</span>${info(E, [t(E, 'dc.pq.hI', { a: pcc ? pcc.id : '', v: rv, i: ri })], 'dc-pq-thd')}</h3>
       <div class="dcPqScroll"><table class="dcPqT dcPqHt"><colgroup><col class="dcPqHc1"><col><col class="dcPqHc3"><col><col class="dcPqHc3"></colgroup><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table></div></section>`;
   }
 
@@ -3410,7 +3412,7 @@
     return m < 60 ? t(E, 'dc.tg.min', { m }) : m % 60 ? t(E, 'dc.tg.hour', { h, m: m % 60 }) : t(E, 'dc.tg.ageH', { n: h }); };
   const tagBtn = id => `<button type="button" class="dcNcTag" dir="ltr" ${openAsset(id)}>${esc(id)}</button>`;
   const priIc = (E, sev) => `<span class="ekPriIc" data-sev="${esc(sev)}" data-ack="1" role="img" aria-label="${esc(E.t('dc.tg.' + TG_SEV[sev]))}"></span>`;
-  const cardHead = (E, title, meta, lines, key) => `<div class="dcH"><span class="alcardt">${esc(title)}</span>${meta ? `<span class="dcTgDim">${esc(meta)}</span>` : ''}<span class="dcGrow"></span>${lines ? info(E, lines, key) : ''}</div>`;
+  const cardHead = (E, title, meta, lines, key) => `<div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>${meta ? `<span class="dcTgDim">${esc(meta)}</span>` : ''}<span class="dcGrow"></span>${lines ? info(E, lines, key) : ''}</div>`;
   /* shelved alarms, and what an open maintenance window holds back */
   function tgShelfCard(E, shelf, w){
     if(!shelf.length && !w) return '';
@@ -3435,7 +3437,7 @@
         + (open ? `<section class="dcTgSupBox" aria-label="${esc(E.t('dc.tg.supT'))}"><h5>${esc(E.t('dc.tg.supT'))}</h5>${rec(own, 'dc.tg.oos', true)}
           ${after.length ? `<button type="button" class="dcTgAll" data-act="dcAlSupKid" aria-expanded="${kid}">${esc(E.t('dc.tg.supKid'))}</button>` : ''}${kid ? after.map(e => rec(e, 'dc.tg.byDesign', false)).join('') : ''}</section>` : '');
     }
-    return `<div class="dcTgCard" data-card="shelved" tabindex="-1">${cardHead(E, E.t('dc.tg.shT'), '', w ? [t(E, 'dc.tg.winI', span)] : null, 'dc-tg-win')}${rows}${held}</div>`;
+    return `<div class="dcTgCard" data-card="shelved" tabindex="-1"${tag('dc.triage.w.shelved')}>${cardHead(E, E.t('dc.tg.shT'), '', w ? [t(E, 'dc.tg.winI', span)] : null, 'dc-tg-win')}${rows}${held}</div>`;
   }
   const secs = (E, ms) => { const s = Math.round(ms / 1000); return s < 60 ? t(E, 'dc.tg.secs', { s }) : t(E, 'dc.tg.mins', { m: Math.floor(s / 60), s: s % 60 }); };
   function tgClearedCard(E, c){
@@ -3443,7 +3445,7 @@
     const rows = c.kinds.map(k => `<div class="dcTgSh">${priIc(E, k.sev)}<div>
         <p>${esc(E.t('dc.tg.cl.' + k.type))} ${k.assets.length > 4 ? `<span class="dcTgDim">${esc(t(E, 'dc.tg.clDev', { n: k.assets.length }))}</span>` : k.assets.map(tagBtn).join(' ')}${k.noteEn ? ` <span class="dcTgDim">(${esc(word(E, k, 'note'))})</span>` : ''}</p>
         <p class="dcTgDim">${esc(t(E, 'dc.tg.clRow', { f: iso(E, hhmmss(k.from)), to: iso(E, hhmmss(k.until)), d: secs(E, k.until - k.from) }))}</p></div></div>`).join('');
-    return `<div class="dcTgCard" data-card="cleared" tabindex="-1">${cardHead(E, E.t('dc.tg.clT'), t(E, 'dc.tg.clMeta', { n: c.n, w: t(E, 'dc.tg.clBy', { t: clockAt(E, c.base) }) }), [E.t('dc.tg.clI')], 'dc-tg-clr')}${rows}
+    return `<div class="dcTgCard" data-card="cleared" tabindex="-1"${tag('dc.triage.w.cleared')}>${cardHead(E, E.t('dc.tg.clT'), t(E, 'dc.tg.clMeta', { n: c.n, w: t(E, 'dc.tg.clBy', { t: clockAt(E, c.base) }) }), [E.t('dc.tg.clI')], 'dc-tg-clr')}${rows}
       ${subOn('power') ? `<button type="button" class="btnG btnSm dcTgLadder" data-act="dcPqWhat">${esc(E.t('dc.tg.ladder'))}</button>` : ''}</div>`;
   }
   /* the footer links and the cards they go to */
@@ -3567,7 +3569,7 @@
       const text = t(E, 'dc.gen.banner', { r: g.ready, n: g.total, h: num(F.hours(F.first), 1) });
       return `<div class="dcBanner" data-sev="${own.length ? esc(own[0].sev) : 'ok'}"><i class="dcGnDot" aria-hidden="true"></i><b>${esc(text)}</b>${own.map(a => `<button type="button" class="dcBanItem" ${openAsset(a.asset)}>${priority(a)}<span dir="ltr">${esc(a.asset)}</span></button>`).join('')}</div>`;
     })();
-    const tile = (key, value, unit, sub, lines) => `<div class="dcTile"><div class="dcH"><span>${esc(E.t('dc.gen.' + key))}</span>${info(E, lines, 'dc-gn-' + key)}</div>
+    const tile = (key, value, unit, sub, lines) => `<div class="dcTile"${tag('dc.gens.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(E.t('dc.gen.' + key))}</span>${info(E, lines, 'dc-gn-' + key)}</div>
       <p class="dcGnV"><b>${esc(gnIso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p><p class="dcGnSub">${esc(sub)}</p></div>`;
     const tiles = `<div class="dcTiles">${tile('av', g.ready + ' / ' + g.total, '', t(E, 'dc.gen.avSub', { x: F.spare, need: F.need, d: num(g.designKw) }),
         [x('av1', { r: g.ready, n: g.total, need: F.need, kw: g.ratingKw }), x('av2', { need: F.need, d: num(g.designKw), kw: g.ratingKw }), x('srcCtrl', { r }), ctrl])}
@@ -3596,7 +3598,7 @@
       body = gnAll(E, g, F, R);
     }
     return `<div class="pwarea dcPower dcGens" data-pg="dc-gens">${banner}${tiles}${tabs}
-      <div class="alcard dcCard dcGnCard"><div class="dcH"><span class="alcardt">${esc(name(tab))}</span>${info(E, tip, 'dc-gn-' + tab)}</div>${body}</div></div>`;
+      <div class="alcard dcCard dcGnCard"${tag('dc.gens.w.units')}><div class="dcH"><span class="alcardt">${esc(name(tab))}</span>${info(E, tip, 'dc-gn-' + tab)}</div>${body}</div></div>`;
   };
   /* after each draw: the table keeps its sideways scroll, and an open menu is hung from the card, inside it, so the
      table cannot cut it off */
@@ -4798,7 +4800,7 @@
     const chips = (key, cur, list) => list.map(([v, label, sev]) =>
       `<button type="button" class="dcTgF" data-act="dcAlF" data-k="${key}" data-v="${esc(v)}" aria-pressed="${(cur || '') === v}">${sev ? `<span class="ekPriIc" data-sev="${sev}" data-ack="0" aria-hidden="true"></span>` : ''}${esc(label)}</button>`).join('');
     const group = (label, body) => `<div class="dcTgFg"><span class="dcTgFl">${esc(label)}</span><div class="dcTgFc" role="group" aria-label="${esc(label)}">${body}</div></div>`;
-    const inner = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>` : `<div class="dcTgLeft">`
+    const inner = !dc ? `<p class="dcNone">${esc(E.t('dc.none'))}</p>` : `<div class="dcTgLeft"${tag('dc.triage.w.filters')}>`
       + group(E.t('dc.tg.fSev'), chips('dcAlSev', s.dcAlSev, [['', E.t('dc.tg.all')], ['critical', E.t('dc.tg.crit'), 'critical'], ['high', E.t('dc.tg.high'), 'high'], ['medium', E.t('dc.tg.med'), 'medium']]))
       + group(E.t('dc.tg.fHall'), chips('dcAlHall', s.dcAlHall, [['', E.t('dc.tg.all')]].concat(dc.halls.map(h => [h.id, word(E, h, 'short') || word(E, h)]))))
       + group(E.t('dc.tg.fAck'), chips('dcAlAck', s.dcAlAck, [['', E.t('dc.tg.all')], ['un', E.t('dc.tg.unack')], ['ack', E.t('dc.tg.acked')]])) + tgHealth(E) + '</div>';
@@ -4889,5 +4891,5 @@
     return C().modShell(E, E.t('dc.tg.t'), '', head, `<div class="dcTg">${dc ? tgBanner(E, live) : ''}${counts}<div class="dcTgSwitch">${view}${dc ? tgWhy(E, live) : ''}</div><div class="dcTgList" role="list">${body}</div>${dc ? tgBelow(E) : ''}</div>`);
   };
   /* what schematic.js shares with the other pages */
-  window.EKO_DC_UI = { esc, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace, schemBtn, invTarget, invBtn, inModel, hallOf, PLAN_IC };
+  window.EKO_DC_UI = { esc, tag, t, word, num, info, active, worst, worstFirst, raisedMs, hhmm, hhmmss, iso, tgDay, sameDay, hallName, later, showBtn, whBtn, evBase, tgFlood, gnFacts, gnRun, subOn, NBSP, DAY_MS, unitWord, rackBoxes, invFeeds, invSlots, canAck, openAsset, tgTime, tgRow, tgOrder, sidePlace, schemBtn, invTarget, invBtn, inModel, hallOf, PLAN_IC };
 })();

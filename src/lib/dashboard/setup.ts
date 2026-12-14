@@ -3,7 +3,7 @@ import { catalogEntry } from '@/lib/finMappingCatalog'
 import { finPointLabelsEnabled, hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { PLUGIN_TEMPLATES, pluginModule } from '../../modules/registry'
 import type { DashboardModuleId } from './contracts'
-import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, type DashboardKpiAvailability } from './catalog'
+import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, templateContent, type DashboardKpiAvailability } from './catalog'
 import { OPTIONAL_ENERGY_WASTE_KPIS } from './energyKpis'
 
 export const DASHBOARD_TEMPLATES = {
@@ -178,8 +178,8 @@ export function dashboardKpiGroups(
     return item.mode === 'demo' ? 'Available in Demo mode.' : 'Available in Live mode.'
   }
 
-  return DASHBOARD_KPIS
-    .filter(group => group.module === module && (fullCatalog || available(group)))
+  return templateContent(DASHBOARD_KPIS, module, setup.template)
+    .filter(group => fullCatalog || available(group))
     .map(group => ({
       ...group,
       availability: requirement(group),

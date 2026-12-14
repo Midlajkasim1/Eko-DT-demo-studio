@@ -188,7 +188,7 @@
     const now = nowMin(E), s = KP.energy(E, now - HOUR, now), cur = KP.hourLoad(E, KP.hourStart(now)), c = K(E);
     return { now, s, cur, pue: s.fac / s.it, cue: c.gridFactor * s.fac / s.it, clf: s.cool / s.it, kwt: s.cool / s.it * c.eff.kwPerTon };
   }
-  const tile = (E, key, label, value, unit, sub, lines) => `<div class="dcTile dcKpTile"><div class="dcH"><span>${esc(label)}</span>${info(E, lines, 'dc-ef-' + key)}</div>
+  const tile = (E, key, label, value, unit, sub, lines) => `<div class="dcTile dcKpTile"${U.tag('dc.eff.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(label)}</span>${info(E, lines, 'dc-ef-' + key)}</div>
     <p class="dcGnV"><b>${esc(iso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p><p class="dcGnSub">${esc(iso(E, sub))}</p></div>`;
   function tiles(E){
     const f = figures(E), dc = dcOf(E), c = K(E), fig = dc.figures || {}, racks = Math.round(((fig.it || {}).value || 0) * 1000), src = E.t('dc.kpi.i.srcFac'), rd = read(E, E.nowMs());
@@ -232,7 +232,7 @@
       ${finds}<path class="dcEfBand" d="${upper} ${lower} Z"/><path class="dcEfAir" d="${step(q => q.air, ya)}"/><path class="dcKpLine" d="${line}"/>
       <circle class="dcKpDot" cx="${xs(pts.length - 1).toFixed(1)}" cy="${ys(last.v).toFixed(1)}" r="4"/><text class="dcKpLb" x="${(xs(pts.length - 1) - 8).toFixed(1)}" y="${(ys(last.v) - 12).toFixed(1)}" text-anchor="end">${esc(iso(E, label))}</text>${xt}</svg>`;
   }
-  const card = (E, key, title, lines, body, cls) => `<div class="alcard dcCard dcKpCard${cls ? ' ' + cls : ''}"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-ef-' + key)}</div>${body}</div>`;
+  const card = (E, key, title, lines, body, cls) => `<div class="alcard dcCard dcKpCard${cls ? ' ' + cls : ''}"${U.tag('dc.eff.w.' + key)}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>${info(E, lines, 'dc-ef-' + key)}</div>${body}</div>`;
   function chartTab(E){
     const R = rules(E), fs = R[0].fires.length > 0, key = (cls, k) => `<span><i class="dcEfKey" data-k="${cls}"></i>${esc(E.t('dc.ef.' + k))}</span>`;
     const lines = [E.t('dc.ef.chI1'), E.t('dc.ef.chI2'), t(E, 'dc.ef.chI3', { p: num(((dcOf(E).capacity || {}).fanShare || 0.04) * 100) }), E.t('dc.ef.chI4'), E.t('dc.ef.chI5'), E.t('dc.ef.srcAll'), read(E, E.nowMs())];

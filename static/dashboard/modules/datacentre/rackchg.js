@@ -172,7 +172,7 @@
       <span class="dcRcT">${esc(when(E, ch))}</span><span class="dcRcR">${tag(ch.rack)}</span><span class="dcRcW">${esc(what(E, ch))}</span>
       <span class="dcRcP"><bdi>${esc(iso(E, where(E, ch)))}</bdi> · <bdi>${esc(w(E, 'kw', { v: num(ch.kw, 1) }))}</bdi></span>
       <span class="dcRcS">${esc(src)} · ${esc(w(E, 'by', { r: w(E, 'role.' + ch.role) }))}</span></button></li>`).join('');
-    return `<section class="alcard dcCard dcRcPan dcRcList"><h3>${esc(w(E, 'listT'))}</h3><ul class="dcRcL">${rows}</ul></section>`;
+    return `<section class="alcard dcCard dcRcPan dcRcList"${U.tag('dc.rc.w.list')}><h3 data-dashboard-kpi-label>${esc(w(E, 'listT'))}</h3><ul class="dcRcL">${rows}</ul></section>`;
   }
   function elevBox(E, ch, K){
     const hall = hallOf(E, K.room), gr = s => `grid-row:${U_ - (s.u + s.h - 1) + 1} / span ${s.h}`;
@@ -183,7 +183,7 @@
     const key = (k, c, txt) => `<span class="dcRcK" data-kind="${k}"${c ? ` data-state="${c}"` : ''}><i></i>${esc(txt)}</span>`;
     const legend = `<div class="dcRcLeg">${key('server', '', kindName(E, 'server'))}${key('blank', '', kindName(E, 'blank'))}${key('net', '', [kindName(E, 'switch'), kindName(E, 'patch'), kindName(E, 'cable')].join(', '))}${key('new', 'new', w(E, 'legNew'))}${key('empty', '', w(E, 'legEmpty'))}</div>`;
     const aria = w(E, 'elevT') + ', ' + ch.rack + ': ' + K.slots.filter(s => s.state !== 'table').map(s => label(s) + ' ' + posTxt(E, s.u, s.h)).join(', ');
-    return `<section class="alcard dcCard dcRcPan dcRcElev"><div class="dcH"><span class="alcardt">${esc(w(E, 'elevT'))}</span>${info(E, [w(E, 'elevCap'), w(E, 'srcRec'), t(E, 'dc.rc.rec', { t: iso(E, hhmm(Math.floor(E.nowMs() / 9e5) * 9e5)) })], 'dc-rc-elev')}</div>
+    return `<section class="alcard dcCard dcRcPan dcRcElev"${U.tag('dc.rc.w.elev')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'elevT'))}</span>${info(E, [w(E, 'elevCap'), w(E, 'srcRec'), t(E, 'dc.rc.rec', { t: iso(E, hhmm(Math.floor(E.nowMs() / 9e5) * 9e5)) })], 'dc-rc-elev')}</div>
       <p class="dcRcSub">${tag(ch.rack)} · ${esc(hall)} · ${esc(w(E, 'rowW', { w: K.row }))}</p>
       <div class="dcRcGrid" dir="ltr" data-rack="${esc(ch.rack)}"><div class="dcRcRuler" aria-hidden="true">${ruler}</div><div class="dcRcRack" role="img" aria-label="${esc(aria)}">${K.slots.map(slot).join('')}</div><div class="dcRcCall">${K.slots.map(call).join('')}</div></div>${legend}</section>`;
   }
@@ -220,11 +220,11 @@
       esc(K.sign ? w(E, 'powL', { a: num(K.kwNow, 1), s: w(E, K.sign > 0 ? 'sAdd' : 'sRem'), k: num(ch.kw, 1), b: num(K.kwAfter, 1), r: num(K.rated, 1), p: num(K.pct) }) : w(E, 'powMove', { a: num(K.kwNow, 1), p: num(K.pct) })), K.res.pow, K.sign ? info(E, [w(E, 'powNote')].concat(strips), 'dc-rc-pow') : '');
     const cool = K.design == null ? '' : item('cool', w(E, 'coolT'), esc(w(E, 'coolV', { a: num(K.head), c: num(K.design) })),
       esc(K.sign ? w(E, 'coolL', { w: K.row, n: num(K.heatNow, 1), a: num(K.heatAfter, 1), c: num(K.design) }) + ' ' + (K.thermAl ? w(E, 'coolAl', { h: hall }) : w(E, 'coolOk', { h: num(K.head, 1) })) : w(E, 'coolSame')), K.res.cool);
-    return `<section class="alcard dcCard dcRcPan dcRcChecks"><h3>${esc(w(E, 'checksT'))}</h3>${verdict(E, ch, K)}${cool}${pow}${free}</section>`;
+    return `<section class="alcard dcCard dcRcPan dcRcChecks"${U.tag('dc.rc.w.checks')}><h3 data-dashboard-kpi-label>${esc(w(E, 'checksT'))}</h3>${verdict(E, ch, K)}${cool}${pow}${free}</section>`;
   }
   function ruleBox(E){
     const R = D(E).rule;
-    return `<section class="alcard dcCard dcRcPan dcRcRule" data-example="1"><div class="dcH"><span class="alcardt">${esc(w(E, 'ruleT'))}</span><span class="dcRcEx">${esc(w(E, 'ruleEx'))}</span>${info(E, [w(E, 'ruleHow', { t: num(R.thresholdKw, 1), d: R.windowD }), w(E, 'srcCfg')], 'dc-rc-rule')}</div>
+    return `<section class="alcard dcCard dcRcPan dcRcRule" data-example="1"${U.tag('dc.rc.w.rule')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'ruleT'))}</span><span class="dcRcEx">${esc(w(E, 'ruleEx'))}</span>${info(E, [w(E, 'ruleHow', { t: num(R.thresholdKw, 1), d: R.windowD }), w(E, 'srcCfg')], 'dc-rc-rule')}</div>
       <p class="dcRcRt">${esc(w(E, 'ruleTxt', { k: num(R.riseKw, 1), r: iso(E, R.rack) }))}</p><p class="dcRcSug">${esc(w(E, 'ruleSug'))}</p></section>`;
   }
 

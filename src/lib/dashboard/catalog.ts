@@ -93,6 +93,14 @@ interface DashboardWidget {
 interface DashboardContentPage {
   module: DashboardModuleId
   subpage?: string
+  /** A plug-in's own list for a page of the dashboard: only its template shows it */
+  template?: string
+}
+
+/** A page's groups for one template. A plug-in template with its own Overview lists that in place of the standard one, which it does not draw. */
+export function templateContent<G extends DashboardContentPage>(groups: readonly G[], module: DashboardModuleId, template: string | undefined): G[] {
+  const own = module === 'overview' && PLUGIN_MODULES.some(plugin => plugin.id === template && plugin.overview)
+  return groups.filter(group => group.module === module && (own ? group.template === template : !group.template))
 }
 
 interface DashboardWidgetGroup extends DashboardContentPage {
@@ -102,6 +110,7 @@ interface DashboardWidgetGroup extends DashboardContentPage {
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
   ...PLUGIN_MODULES.flatMap(module => (module.widgets ?? []).map(group => ({ module: module.id, ...group }))),
+  ...PLUGIN_MODULES.flatMap(module => (module.overview?.widgets ?? []).map(group => ({ module: 'overview' as const, template: module.id, ...group }))),
   { module: 'overview', label: 'Overview', widgets: [
     { id: 'widget.overview.alarmsPanelT', label: 'Alarm List' },
     { id: 'widget.overview.alarmsBySys', label: 'Alarms by System' },
@@ -299,6 +308,7 @@ interface DashboardKpiGroup extends DashboardKpiAvailability, DashboardContentPa
 
 export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
   ...PLUGIN_MODULES.flatMap(module => (module.kpis ?? []).map(group => ({ module: module.id, ...group }))),
+  ...PLUGIN_MODULES.flatMap(module => (module.overview?.kpis ?? []).map(group => ({ module: 'overview' as const, template: module.id, ...group }))),
   { module: 'overview', label: 'Site Summary', cards: [
     { id: 'overview.energy', label: "Energy Today" },
     { id: 'overview.facility', label: "Facility Load", profiles: ['medicalLive', 'medicalDemo'] },
