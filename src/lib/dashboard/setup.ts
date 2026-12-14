@@ -23,6 +23,13 @@ export function offersHybrid(template: DashboardTemplate): boolean {
   return template === 'medical' || pluginModule(template)?.hybrid === true
 }
 
+/** The pages and subpages that are on, for a template whose Data Mapping lists only their readings; null = list every reading */
+export function mappingPages(settings: ProjectApiSettings): ReadonlySet<string> | null {
+  const setup = resolveDashboardSetup(settings)
+  if (!setup || !pluginModule(setup.template)?.mappingByPage) return null
+  return new Set<string>([...setup.modules, ...setup.subpages])
+}
+
 /** Another template has no hybrid mode; a setup that carries it over (a template change, a preset) reads as Live. */
 export function dashboardDataMode(setup: Pick<DashboardSetup, 'template' | 'mode'>): DashboardMode {
   // A plug-in template without sample data is Live only: Demo would show another site's figures

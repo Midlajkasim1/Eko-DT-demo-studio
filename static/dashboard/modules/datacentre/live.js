@@ -166,7 +166,7 @@
     const spec = (view && VIEWS[view] && VIEWS[view][kind]) || COLS[kind] || [];
     /* a column no unit has a reading for is left out */
     const cols = spec.map(([h, c]) => [h, list.map(q => typeof c === 'function' ? c(E, q) : val(q, c))]).filter(c => c[1].some(v => v !== '--'));
-    return `<div class="alcard dcCard dcLvCard" data-kind="${kind}"><div class="dcH"><span class="alcardt">${esc(w(E, kind))}</span><span class="dcMeta">${esc(counts(E, list))}</span></div>${grid(E, list, cols)}</div>`;
+    return `<div class="alcard dcCard dcLvCard" data-kind="${kind}"${attrs('dc.w.' + kind)}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, kind))}</span><span class="dcMeta">${esc(counts(E, list))}</span></div>${grid(E, list, cols)}</div>`;
   }
   const pointsTable = (E, list) => `<div class="alcard dcCard dcLvCard">${grid(E, list, [['points', list.map(q => String(q.pts.size))]])}</div>`;
 
@@ -200,7 +200,7 @@
   /* a figure with its own point in Data Mapping reads that point, in place of the sum over the equipment */
   const OWN = { kMdb: ['dc_mdb_power', 'kW'], kUps: ['dc_ups_output', 'kW'], kPdu: ['dc_pdu_load', 'kW'], kUpsE: ['dc_ups_efficiency', '%'], kBat: ['dc_battery_time', 'min'],
     kBatC: ['dc_battery_charge', '%'], kPf: ['dc_power_factor', ''], kTx: ['dc_tx_winding', '°C'], kChw: ['dc_chw_supply', '°C'], kCool: ['dc_chiller_cooling', 'kW'],
-    kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'] };
+    kChRun: ['dc_chillers_running', ''], kGen: ['dc_gen_state', ''], kSrc: ['dc_ats_source', ''], kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'] };
   const mapped = id => !!OWN[id] && ((window.INJECTED_PROJECT_CONFIG || {}).dcFigures || []).includes(OWN[id][0]);
   function reading(id){
     const [key, unit] = OWN[id], power = (window.DashboardData || {}).power || {}, v = power[key];
@@ -209,8 +209,11 @@
     return Number.isFinite(n) ? shown(n, (power.units || {})[key] || unit) : esc(v);
   }
   const figure = (E, F, id) => { if(mapped(id)) return reading(id); const v = FIG[id](F); return v == null ? '--' : typeof v === 'function' ? v(E) : v; };
-  const tiles = (E, F, ids) => `<div class="dcLvTiles">${ids.map(id => `<div class="dcLvTile" data-fig="${id}"><span>${esc(w(E, id))}</span><b>${figure(E, F, id)}</b></div>`).join('')}</div>`;
-  const tileList = (E, F, ids) => `<div class="dcFigs">${ids.map(id => `<div class="dcFig" data-fig="${id}"><span class="dcFigL">${esc(w(E, id))}</span><span class="dcFigV"><b>${figure(E, F, id)}</b></span></div>`).join('')}</div>`;
+  /* Dashboard Setup's switch, name and order for a card or widget of this module */
+  const attrs = id => { const c = C(); return c && c.kpiAttrs ? c.kpiAttrs(id) : ''; };
+  const figAttrs = id => OWN[id] ? attrs('dc.kpi.' + OWN[id][0].slice(3)) : '';
+  const tiles = (E, F, ids) => `<div class="dcLvTiles">${ids.map(id => `<div class="dcLvTile" data-fig="${id}"${figAttrs(id)}><span data-dashboard-kpi-label>${esc(w(E, id))}</span><b>${figure(E, F, id)}</b></div>`).join('')}</div>`;
+  const tileList = (E, F, ids) => `<div class="dcFigs">${ids.map(id => `<div class="dcFig" data-fig="${id}"${figAttrs(id)}><span class="dcFigL" data-dashboard-kpi-label>${esc(w(E, id))}</span><span class="dcFigV"><b>${figure(E, F, id)}</b></span></div>`).join('')}</div>`;
   const readAt = E => { const ms = Date.parse(E.data.equipmentAt); return Number.isFinite(ms) ? `<p class="dcMeta dcLvAt">${esc(w(E, 'read', { t: U.hhmm(ms) }))}</p>` : ''; };
 
   /* ------------------------------------------------------------------- pages */
@@ -242,9 +245,9 @@
     const rows = list.map(a => `<button type="button" class="dcAl" ${open(a.asset)} data-tab="alarms"><span class="ekPriIc" data-sev="${esc(a.sev)}" data-ack="${a.ack ? 1 : 0}" aria-hidden="true"></span><span class="dcAlTag" dir="ltr">${esc(a.asset)}</span><span class="dcAlText">${
       esc((E.lang === 'ar' ? a.plainAr : a.plainEn) || '')}</span><span class="ekNNTime">${raisedMs(a) ? esc(U.hhmm(raisedMs(a))) : ''}</span></button>`).join('');
     /* "no alarm" is said only once FIN's alarm list has been read */
-    return `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(w(E, 'alarms'))}</span></div>${rows || `<p class="alempty">${esc(E.data.alarmFeedAt ? w(E, 'noAlarm') : E.t('dc.none'))}</p>`}</div>`;
+    return `<div class="alcard dcCard"${attrs('dc.w.alarms')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'alarms'))}</span></div>${rows || `<p class="alempty">${esc(E.data.alarmFeedAt ? w(E, 'noAlarm') : E.t('dc.none'))}</p>`}</div>`;
   }
-  const equipCard = (E, F) => `<div class="alcard dcCard"><div class="dcH"><span class="alcardt">${esc(w(E, 'equip'))}</span></div>${kindList(E, F, ALL)}</div>`;
+  const equipCard = (E, F) => `<div class="alcard dcCard"${attrs('dc.w.equipment')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'equip'))}</span></div>${kindList(E, F, ALL)}</div>`;
   const eye = E => C().mkEye ? C().mkEye(E) : '';
   /* the pages that sit over the model: a summary on the start side, a panel on the end side */
   const SIDES = {

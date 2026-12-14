@@ -2140,7 +2140,9 @@
 .dashboard-native-container .secpage[data-pg="sec-evac"] .opshl[data-tone="nc"] .opshld{ background:var(--t3) }
 
 /* FIN equipment in Live: a page of figure tiles and one table a kind of equipment */
-.dashboard-native-container .dcLv.dcLv{ display:block; overflow:auto }
+.dashboard-native-container /* a card or widget switched off in Dashboard Setup */
+.dcLvTile[hidden], .dcFig[hidden], .dcCard[hidden]{display:none !important}
+.dcLv.dcLv{ display:block; overflow:auto }
 .dashboard-native-container .dcLv.dcLv > *{ margin:0 0 12px }
 .dashboard-native-container .dcLvAt{ margin:0; margin-inline-start:auto }
 .dashboard-native-container .dcLvTiles{ display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px }

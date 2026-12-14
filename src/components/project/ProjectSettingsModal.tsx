@@ -48,7 +48,7 @@ import { readModelSystemsViews, SYSTEMS_VIEWS, type ModelSystemsViews, type Syst
 import { DashboardEnergyMappings, DashboardSetupPane } from './dashboard/DashboardSetupPane'
 import { KpiProjectSources } from './dashboard/KpiProjectSources'
 import { HeatmapPane } from './dashboard/HeatmapPane'
-import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup } from '@/lib/dashboard/setup'
+import { adnocDashboard, dashboardBindingProblem, dashboardSetupProblem, resolveDashboardSetup, mappingPages } from '@/lib/dashboard/setup'
 import { applyDashboardPreset, type DashboardPreset } from '@/lib/dashboard/presets'
 import { kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 
@@ -426,6 +426,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   if (!visible || !currentProject) return null
 
   const dashboardSetup = resolveDashboardSetup(settings)
+  const pagesOn = mappingPages(settings)
+  /* a section that only the Energy pages read: left out where they are off, unless the project has set it */
+  const energyOn = !pagesOn || pagesOn.has('energy')
   const useStandardMappingKeys = isStandardProject(currentProject.projectId, settings.finProjectName, schema)
 
   // Power boards name Data Mapping keys the backend serves this project (as edited now)
@@ -499,7 +502,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const downloadMappingCsv = () => saveCsv(csvName('fin-mapping'), mappingCsv(mappings.finLivePoints.value, mappings.finEndpoints.value,
-    pointViews(finPoints), useStandardMappingKeys ? { live: schema.finLivePoints ?? [], history: schema.finEndpoints ?? [] } : {}, dashboardSetup?.template === 'datacentre'))
+    pointViews(finPoints), useStandardMappingKeys ? { live: schema.finLivePoints ?? [], history: schema.finEndpoints ?? [] } : {}, pagesOn))
   const downloadPointsCsv = () => saveCsv(csvName('fin-points'), pointListCsv(pointViews(finPoints)))
   const importCsv = async (file: File) => {
     const r = importMappingCsv(await file.text(), pointViews(finPoints))
@@ -954,7 +957,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 <MappingSection
                   key={field}
                   title={section.title}
-                  hint={section.hint}
+                  hint={field === 'finEndpoints' && pagesOn && !pagesOn.has('utilities') ? 'One history point each.' : section.hint}
                   hasValue={!!mappings[field].value}
                   error={mappings[field].error}
                   onLoad={value => loadMapping(field, value)}
@@ -962,8 +965,8 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 >
                   {field === 'finLivePoints' || field === 'finEndpoints' ? (
                     <FinPointMapping
-                      key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}-${dashboardSetup?.template === 'datacentre'}`}
-                      dataCentre={dashboardSetup?.template === 'datacentre'}
+                      key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}-${[...pagesOn ?? []].join()}`}
+                      pages={pagesOn}
                       block={field === 'finLivePoints' ? 'live' : 'history'}
                       value={mappings[field].value}
                       onChange={onChange}
@@ -1006,23 +1009,25 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               )
             })}
 
-            <MappingSection
-              title="Power boards"
-              hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
-              hasValue={!!settings.finPowerBoards?.length}
-              unsetText="Add a board to use the project’s own list on Energy › Consumption."
-              error={boardsError ?? undefined}
-              onLoad={() => { update('finPowerBoards', undefined); setBoardsRev(r => r + 1) }}
-            >
-              <PowerBoardsEditor
-                key={`${currentProject.projectId}-boards-${boardsRev}`}
-                value={settings.finPowerBoards}
-                points={finPoints}
-                onChange={boards => update('finPowerBoards', boards)}
-              />
-            </MappingSection>
+            {(energyOn || !!settings.finPowerBoards?.length || !!boardsError) && (
+              <MappingSection
+                title="Power boards"
+                hint="The boards on Energy › Consumption. Name each board and choose its FIN point; charts read the same point's history when FIN keeps it."
+                hasValue={!!settings.finPowerBoards?.length}
+                unsetText="Add a board to use the project’s own list on Energy › Consumption."
+                error={boardsError ?? undefined}
+                onLoad={() => { update('finPowerBoards', undefined); setBoardsRev(r => r + 1) }}
+              >
+                <PowerBoardsEditor
+                  key={`${currentProject.projectId}-boards-${boardsRev}`}
+                  value={settings.finPowerBoards}
+                  points={finPoints}
+                  onChange={boards => update('finPowerBoards', boards)}
+                />
+              </MappingSection>
+            )}
 
-            {dashboardSetup?.template === 'datacentre' && (
+            {pagesOn?.has('datacentre') && (
               <MappingSection
                 title="Data Centre Equipment"
                 hint="The equipment on the Data Centre pages, and the FIN point behind each reading. Not mapped shows --."
@@ -1039,30 +1044,32 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               </MappingSection>
             )}
 
-            <MappingSection
-              title="Meters"
-              hint="Choose each meter’s energy point and an optional baseline for Energy › Anomalies."
-              hasValue={!!settings.finMeters?.length}
-              unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
-              error={metersError ?? undefined}
-              onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
-            >
-              <label className="ds-setting-toggle">
-                <span>
-                  <strong id="ds-anom-meters-label">Show all meters in Anomalies charts and cards</strong>
-                  <span className="ds-setting-hint" id="ds-anom-meters-help">With this off, charts and cards use Main meters first, then linked boards when no meter is marked Main. PMU Measurements lists all meters.</span>
-                </span>
-                <input type="checkbox" checked={settings.anomalyAllMeters === true} aria-labelledby="ds-anom-meters-label" aria-describedby="ds-anom-meters-help"
-                  onChange={e => update('anomalyAllMeters', e.target.checked || undefined)} />
-              </label>
-              <MetersEditor
-                key={`${currentProject.projectId}-meters-${metersRev}`}
-                value={settings.finMeters}
-                points={finPoints}
-                prefix={typeof mappings.finMeterProfile.value?.prefix === 'string' && mappings.finMeterProfile.value.prefix.trim() ? mappings.finMeterProfile.value.prefix : 'PMU'}
-                onChange={meters => update('finMeters', meters)}
-              />
-            </MappingSection>
+            {(energyOn || !!settings.finMeters?.length || !!metersError) && (
+              <MappingSection
+                title="Meters"
+                hint="Choose each meter’s energy point and an optional baseline for Energy › Anomalies."
+                hasValue={!!settings.finMeters?.length}
+                unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
+                error={metersError ?? undefined}
+                onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
+              >
+                <label className="ds-setting-toggle">
+                  <span>
+                    <strong id="ds-anom-meters-label">Show all meters in Anomalies charts and cards</strong>
+                    <span className="ds-setting-hint" id="ds-anom-meters-help">With this off, charts and cards use Main meters first, then linked boards when no meter is marked Main. PMU Measurements lists all meters.</span>
+                  </span>
+                  <input type="checkbox" checked={settings.anomalyAllMeters === true} aria-labelledby="ds-anom-meters-label" aria-describedby="ds-anom-meters-help"
+                    onChange={e => update('anomalyAllMeters', e.target.checked || undefined)} />
+                </label>
+                <MetersEditor
+                  key={`${currentProject.projectId}-meters-${metersRev}`}
+                  value={settings.finMeters}
+                  points={finPoints}
+                  prefix={typeof mappings.finMeterProfile.value?.prefix === 'string' && mappings.finMeterProfile.value.prefix.trim() ? mappings.finMeterProfile.value.prefix : 'PMU'}
+                  onChange={meters => update('finMeters', meters)}
+                />
+              </MappingSection>
+            )}
             <MappingSection
               title="O&M and warranty"
               hint="Equipment groups and their manuals."
@@ -1085,15 +1092,19 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
             <details className="ds-mapping-section">
               <summary>Chart settings</summary>
               <div className="ds-mapping-content">
-                <DashboardEnergyMappings settings={mappingSettings} onChange={setup => update('dashboard', setup)} />
-                <label className="ds-setting-toggle">
-                  <span>
-                    <strong id="ds-hourly-energy-label">Use hourly history for energy consumption</strong>
-                    <span id="ds-hourly-energy-help" className="ds-setting-hint">Use one point’s history for hourly, daily, weekly and monthly totals. A mapped monthly point supplies the monthly total.</span>
-                  </span>
-                  <input type="checkbox" checked={settings.energyFromHourly === true} aria-labelledby="ds-hourly-energy-label" aria-describedby="ds-hourly-energy-help"
-                    onChange={e => update('energyFromHourly', e.target.checked || undefined)} />
-                </label>
+                {(energyOn || Object.keys(settings.dashboard?.bindings ?? {}).length > 0) && (
+                  <DashboardEnergyMappings settings={mappingSettings} onChange={setup => update('dashboard', setup)} />
+                )}
+                {(energyOn || settings.energyFromHourly === true) && (
+                  <label className="ds-setting-toggle">
+                    <span>
+                      <strong id="ds-hourly-energy-label">Use hourly history for energy consumption</strong>
+                      <span id="ds-hourly-energy-help" className="ds-setting-hint">Use one point’s history for hourly, daily, weekly and monthly totals. A mapped monthly point supplies the monthly total.</span>
+                    </span>
+                    <input type="checkbox" checked={settings.energyFromHourly === true} aria-labelledby="ds-hourly-energy-label" aria-describedby="ds-hourly-energy-help"
+                      onChange={e => update('energyFromHourly', e.target.checked || undefined)} />
+                  </label>
+                )}
                 <div className="ds-setting-divider ds-setting-stack">
                   <div>
                     <h3>Equipment chart points</h3>

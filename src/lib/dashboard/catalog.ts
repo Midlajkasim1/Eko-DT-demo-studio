@@ -101,6 +101,7 @@ interface DashboardWidgetGroup extends DashboardContentPage {
 }
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
+  ...PLUGIN_MODULES.flatMap(module => (module.widgets ?? []).map(group => ({ module: module.id, ...group }))),
   { module: 'overview', label: 'Overview', widgets: [
     { id: 'widget.overview.alarmsPanelT', label: 'Alarm List' },
     { id: 'widget.overview.alarmsBySys', label: 'Alarms by System' },
@@ -297,6 +298,7 @@ interface DashboardKpiGroup extends DashboardKpiAvailability, DashboardContentPa
 }
 
 export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
+  ...PLUGIN_MODULES.flatMap(module => (module.kpis ?? []).map(group => ({ module: module.id, ...group }))),
   { module: 'overview', label: 'Site Summary', cards: [
     { id: 'overview.energy', label: "Energy Today" },
     { id: 'overview.facility', label: "Facility Load", profiles: ['medicalLive', 'medicalDemo'] },

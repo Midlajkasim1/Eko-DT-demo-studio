@@ -60,6 +60,9 @@ function LockButton({ name, locked, disabled, onClick }: {
   )
 }
 
+/** The Extra readings tab is hidden for now; true shows it again */
+const SHOW_EXTRA_READINGS: boolean = false
+
 export function DashboardSetupPane({ settings, presetProject, savingSettings, onChange, onApplyPreset, onMapKpi }: DashboardSetupPaneProps & {
   presetProject?: DashboardPresetProject
   savingSettings: boolean
@@ -343,7 +346,7 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
               <button type="button" aria-pressed={section === 'pages'} onClick={() => setSection('pages')}>Subpages</button>
               <button type="button" aria-pressed={section === 'kpis'} onClick={() => setSection('kpis')}>KPIs</button>
               <button type="button" aria-pressed={section === 'widgets'} onClick={() => setSection('widgets')}>Widgets</button>
-              <button type="button" aria-pressed={section === 'extras'} onClick={() => setSection('extras')}>Extra readings</button>
+              {SHOW_EXTRA_READINGS && <button type="button" aria-pressed={section === 'extras'} onClick={() => setSection('extras')}>Extra readings</button>}
             </div>
             {section === 'widgets' && module.id === 'utilities' && <p className="ds-setup-note">
               Set widget names, visibility, and default order here. Use Customise on Water or Gas to arrange widgets and save the layout for your current role in Studio.
