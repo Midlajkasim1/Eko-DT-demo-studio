@@ -1379,6 +1379,10 @@
     }
     /* Locate in 3D on the register's strip lasts while the located asset's panel is open: its Back to Assets is in that
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
+    if(E.state.locFocus?.pending && E.state.assetSel !== E.state.locFocus.assetSel) {
+      E.state.locFocus = null;
+      E.state.modelFs = false;
+    }
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
     applyPageOrder();
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
@@ -1582,6 +1586,7 @@
   /* ------------------------------- actions --------------------------------- */
   /* D75: every transient message goes through the ONE feedback toast */
   function toast(msg, tone, action){ if(window.EKO_FB) window.EKO_FB.toast({ text: msg, tone: tone || 'info', action }); }
+  let locateRequest = 0;
   /* Keep the model highlight in sync with the equipment selected in the viewer. */
   let painted = null;
   function syncPaint(){
@@ -1625,7 +1630,7 @@
       leave(){ window.EKO_SECW.leave(E); E.set({}); } },
     { on(){ const b = E.state.secLocated; return b && window.EKO_SEC ? { text: b.id } : null; }, leave(){ window.EKO_SEC.ACTS.secLocatedBack(); } },
     { on(){ const v = E.state.hmRoomView, room = v && ((E.data.heat || {}).rooms || []).find(r => r.guid === v.guid); return room ? { text: room.name || room.guid } : null; }, leave(){ endRoomFly(); } },
-    { on(){ const lf = E.state.locFocus; return lf ? { text: located(), key: lf.back ? 'backToAssets' : 'back' } : null; }, leave(){ ACTS.locBack(); } },
+    { on(){ const lf = E.state.locFocus; return lf && !lf.pending ? { text: located(), key: lf.back ? 'backToAssets' : 'back' } : null; }, leave(){ ACTS.locBack(); } },
     { on(){ const from = E.state.mkFrom; return from && !from.pending && from.for === E.state.paint ? { text: located() } : null; }, leave: leaveSelection },
     { on(){ const b = E.state.bimBack; return b ? { text: b.label || '', key: b.labelKey } : null; }, leave(){ ACTS.bimBack(); } }
   ];
@@ -2077,26 +2082,55 @@
       if(window.EKO_CMMS) window.EKO_CMMS.createWorkOrder({ assetId: id });
       else { delete E.state.woPhase[id]; render(); } },
     woOpen(el){ E.set({ assetSel: el.dataset.asset, apTab: 'alarms' }); },
-    locate(el){ const id = el.dataset.asset;
-      const a = E.data.alarms.find(x => x.asset === id);
+    async locate(el){ const id = el.dataset.asset;
+      if(E.state.locFocus?.pending && E.state.locFocus.assetSel === id) return;
+      const selectedAlarm = E.alarm(E.state.apAlarmId);
+      const a = selectedAlarm?.asset === id ? selectedAlarm : E.data.alarms.find(x => x.asset === id);
+      const request = ++locateRequest;
+      const current = (page, asset) => window.EKO === E && !E.state.signedOut && request === locateRequest
+        && E.state.pageId === page && E.state.assetSel === asset;
+      const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
+      const selected = E.state.assetSel;
+      const options = { besidePanel: true, bimId: a?.bimId };
+      let found;
+      try {
+        const engine = E.engine;
+        found = engine.canFrameAsset ? await engine.canFrameAsset(id, options) : engine.locatable?.(id);
+      } catch { found = false; }
+      if(!current(from.pageId, selected)) return;
+      if(found === false){ toast(E.t('assetLocateFailed', { name: id }), 'warn'); return; }
       /* Three cases, none saved. The desktop Asset Register has its own model strip: Locate in 3D is a view
          state there (locFocus) that hides only the central grid, so the Studio chrome and the asset panel stay.
          A stacked layout (no strip) opens the Overview's full-screen model, and Back returns to this page.
          Any other page just moves the camera, as it always did. */
       const strip = document.querySelector('.regmodelwrap, .regrail');   /* the collapsed model is the Model rail: Locate opens it */
       const onStrip = !!strip && strip.getClientRects().length > 0;
-      const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
+      const prevFocus = E.state.locFocus?.pending ? null : E.state.locFocus;
+      const prevFullscreen = E.state.modelFs;
+      let focus = null;
       if(!onStrip && E.stacked()){
         if(E.state.pageId !== 'marsa-overview') E.go('marsa-overview', 'overview', null);   /* go() ends any focus and resets the model */
-        E.state.locFocus = { assetSel: id, back: from.pageId === 'marsa-overview' ? null : from };
-        E.state.assetSel = id; E.state.modelFs = true; E.state.mkPop = null;
+        focus = { assetSel: id, back: from.pageId === 'marsa-overview' ? null : from, pending: true };
+        E.set({ locFocus: focus, assetSel: id, modelFs: true, mkPop: null });
       } else if(onStrip){
-        E.state.locFocus = { assetSel: id, back: null }; E.state.assetSel = id; E.state.mkPop = null;
+        focus = { assetSel: id, back: null, pending: true };
+        E.set({ locFocus: focus, assetSel: id, mkPop: null });
       }
-      E.state.mkFrom = wayBack(id);
-      E.state.mkPulse = a ? a.id : null; E.state.paint = id; render();   /* located equipment is coloured like a marker tap */
-      E.engine.flyTo(id);
-      setTimeout(() => { E.state.mkPulse = null; render(); }, 2200); },
+      const page = E.state.pageId, asset = E.state.assetSel;
+      const back = wayBack(id);
+      try { found = await E.engine.flyTo(id, options); }
+      catch { found = false; }
+      if(!current(page, asset)) return;
+      if(found === false){
+        if(focus?.back) E.go(from.pageId, from.module, from.sub);
+        if(focus) E.set({ locFocus: prevFocus, modelFs: prevFullscreen, assetSel: selected });
+        toast(E.t('assetLocateFailed', { name: id }), 'warn');
+        return;
+      }
+      if(focus) focus.pending = false;
+      E.set({ mkFrom: back, mkPulse: a?.id || null, paint: id });
+      if(a) setTimeout(() => { if(E.state.mkFrom === back) E.set({ mkPulse: null }); }, 2200);
+    },
     /* Back to Assets (also Escape): leaves the focus. On the strip that is only the flag (the panel and the
        highlight stay); a stacked layout goes back to the page it came from, and go() resets the model for it. */
     /* Back from the model to the view that opened it (Live Twin: Back to Schematic), stored in state.bimBack by that view */

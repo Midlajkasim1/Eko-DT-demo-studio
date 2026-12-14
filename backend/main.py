@@ -487,6 +487,7 @@ polling_tasks: list[asyncio.Task] = []
 
 # Cached data (updated by background polling)
 cached_equip_data: dict = {}
+cached_unreported_control_equipment: list[dict] = []
 cached_power_data: dict = {}
 cached_building_data: dict = {}
 cached_sensor_avg: dict = {"temp": None, "humidity": None, "co2": None}
@@ -508,20 +509,23 @@ _alarm_ready = asyncio.Event()
 
 def _publish_equipment(realtime: dict, *, points_ready: bool) -> None:
     """Cache the floor tree and the flat list the dashboard reads. A new timestamp is what tells the page the list changed."""
-    global cached_equip_data, cached_realtime_tree
+    global cached_equip_data, cached_realtime_tree, cached_unreported_control_equipment
     if realtime is None:
         return
     cached_realtime_tree = realtime
     excluded: list = []
+    unreported_control: list[dict] = []
+    equipment = _flatten_equip(realtime, excluded, unreported_control=unreported_control)
     cached_equip_data = {
         "timestamp": datetime.now().isoformat(),
         # False until the points grid is joined, so the page can show names first and keep asking for readings
         "pointsReady": points_ready,
-        "equipment": _flatten_equip(realtime, excluded),
+        "equipment": equipment,
         # what the name rule leaves out (energy meters, KPI calculations), kept apart so no existing reader sees it.
         # The Hospital Live Twin reads it to show its energy meters as unverified candidates.
         "excluded": excluded,
     }
+    cached_unreported_control_equipment = unreported_control
     _equip_ready.set()
 
 
@@ -829,25 +833,25 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
     prefixes = tuple(filter(None, map(_meter_words, _meter_prefixes(profile or {"prefix": "PMU"}))))
     point_map = {**_PMU_ALIASES, **(profile.get("point_map") or {})}
     by_name: dict = {}
-    power_factor_sources = set()
+    mapped_sources = set()
     for link in links:
         if isinstance(link, dict) and all(isinstance(link.get(key), str) and link[key].strip() for key in ("name", "equip")):
             by_name.setdefault(_meter_words(link["equip"]), []).append(link)
-            source = safe_get(link.get("measurements"), "power_factor")
-            if isinstance(source, str) and _BOARD_POINT.fullmatch(source):
-                power_factor_sources.add(source)
+            for source in (link.get("point"), safe_get(link.get("measurements"), "power_factor")):
+                if isinstance(source, str) and _BOARD_POINT.fullmatch(source):
+                    mapped_sources.add(source)
 
     by_equipment: dict = {}
-    mapped_power_factor: dict = {}
+    mapped_readings: dict = {}
     for pt in point_rows or []:
         equip_id = str(safe_get(pt.get("equipRef"), "val") or "").lstrip("@")
         if equip_id:
             by_equipment.setdefault(equip_id, []).append(pt)
-        # Explicit PF mappings may point to other equipment in the project.
-        if power_factor_sources and _meter_ref(pt) in power_factor_sources:
+        # Explicit energy and power-factor points can belong to other equipment.
+        if mapped_sources and _meter_ref(pt) in mapped_sources:
             reading = _meter_reading(pt)
             if reading is not None:
-                mapped_power_factor[reading[1]] = [reading]
+                mapped_readings[reading[1]] = [reading]
 
     meters: dict = {}
     for floor_data in realtime.values():
@@ -875,18 +879,18 @@ def _extract_meters(realtime: dict, profile: dict, links=(), point_rows=None) ->
                 shared_equipment = len({link["name"] for link in selected}) > 1
                 for link in selected or [{"name": name}]:
                     sources = link.get("measurements")
-                    pf_source = safe_get(sources, "power_factor")
-                    pf_readings = mapped_power_factor.get(pf_source, readings) if isinstance(pf_source, str) else readings
                     metrics = {}
                     for key, aliases in point_map.items():
                         if not isinstance(aliases, list):
                             continue
                         source = safe_get(sources, key)
-                        # Separate meter rows on one FIN equipment need separate energy and power sources.
-                        if shared_equipment and key == "total_energy" and not source:
+                        if key == "total_energy" and not source:
                             source = link.get("point")
+                        candidates = readings
+                        if key in ("power_factor", "total_energy") and isinstance(source, str):
+                            candidates = mapped_readings.get(source, readings)
                         metrics[key] = _meter_metric(
-                            pf_readings if key == "power_factor" else readings, key, aliases, source,
+                            candidates, key, aliases, source,
                             require_source=shared_equipment and key in ("active_power", "total_energy"),
                         )
                     meters[link["name"]] = metrics
@@ -1010,7 +1014,8 @@ def _flatten_alarms(rows: list, bands: dict) -> dict:
     }
 
 
-def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict]:
+def _flatten_equip(realtime: dict, excluded: Optional[list] = None, *,
+                   unreported_control: Optional[list[dict]] = None) -> list[dict]:
     """Flatten floor-wise equipment into a single list for the frontend. Equipment the name rule skips goes to `excluded`
     when given, in the same shape (the list itself is unchanged)."""
     classes = CONFIG.get("equipment_classes", {})
@@ -1027,7 +1032,7 @@ def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict
                     continue
                 alarms = eq.get("alarms", [])
                 tags = eq.get("tags") or []
-                (excluded if skipped else equip_list).append({
+                row = {
                     "name": eq_name,
                     "floor": floor_name,
                     "category": category,
@@ -1041,7 +1046,13 @@ def _flatten_equip(realtime: dict, excluded: Optional[list] = None) -> list[dict
                     "finId": eq.get("finId") or "",
                     "equipId": eq.get("equipId") or "",
                     "points": _with_control(eq_name, tags, eq.get("points", [])),
-                })
+                }
+                (excluded if skipped else equip_list).append(row)
+                if not skipped and unreported_control is not None and eq.get("_unreported_writable_points"):
+                    points = _with_control(eq_name, tags, eq["_unreported_writable_points"])
+                    candidates = [p for p in points if p.get("control")]
+                    if candidates:
+                        unreported_control.append({**row, "points": candidates})
     return equip_list
 
 
@@ -1310,11 +1321,12 @@ async def _sleep_while_watched(seconds: float) -> bool:
 
 def _reset_caches():
     """Drop data polled under the previous configuration so it is never served for the next."""
-    global cached_equip_data, cached_power_data, cached_building_data, cached_sensor_avg
+    global cached_equip_data, cached_power_data, cached_building_data, cached_sensor_avg, cached_unreported_control_equipment
     global cached_power_history, cached_power_history_at, cached_point_units, cached_fdd_summary, cached_meter_data, cached_alarm_data
     global cached_facility, cached_workorders, cached_realtime_tree
     global _equip_ready, _alarm_ready
     cached_equip_data = {}
+    cached_unreported_control_equipment = []
     cached_power_data = {}
     cached_building_data = {}
     cached_sensor_avg = {"temp": None, "humidity": None, "co2": None}
@@ -1487,6 +1499,18 @@ async def _serves_standard_site(c) -> bool:
     return found
 
 
+async def _fill_bundled_fin_mappings(c) -> None:
+    """Fill missing readings from the shipped profile after FIN verifies the bundled project's site."""
+    missing = {}
+    for block in ("live_point_ids", "power_endpoints"):
+        configured = CONFIG.get(block) or {}
+        additions = {key: value for key, value in (BASE_CONFIG.get(block) or {}).items() if key not in configured}
+        if additions:
+            missing[block] = {**configured, **additions}
+    if missing and await _serves_standard_site(c):
+        CONFIG.update(missing)
+
+
 # (project_id, name) typed at sign-in. Kept for that one project only: it is never saved, so a
 # later settings sync of the same project must not drop it, and another project must not get it.
 TYPED_NAME: Optional[tuple] = None
@@ -1627,9 +1651,16 @@ async def _install_login(req, request: Request, response: Response, candidate, m
     global client, FIN_SERVER_URL, PROJECT_NAME, PROJECT_CHECK, TYPED_NAME, STANDARD_VERIFIED, POLL_OWNER, APPLIED_SWITCH
     STANDARD_VERIFIED = None   # a new session proves the standard site again (below), or not at all
     APPLIED_SWITCH = None
+    bundled = False
     if managed:
         # its own mappings until the signed-in session proves it reads config.json's site (below)
         apply_studio_settings(req.settings, req.project_id, standard=False)
+    elif ACTIVE_PROJECT_ID and not ACTIVE_ISOLATED:
+        bundled_settings, bundled_id = _bundled_project()
+        if bundled_settings is not None and bundled_id == ACTIVE_PROJECT_ID:
+            # Re-evaluate any profile fallbacks for the server this sign-in reached.
+            apply_project_settings(bundled_settings, bundled_id)
+            bundled = True
     TYPED_NAME = (req.project_id, typed) if managed and typed else None
     FIN_SERVER_URL = server_url
     PROJECT_NAME = project
@@ -1649,6 +1680,8 @@ async def _install_login(req, request: Request, response: Response, candidate, m
         if managed and await _serves_standard_site(client):
             apply_studio_settings(req.settings, req.project_id, standard=True)
             FIN_SERVER_URL, PROJECT_NAME = server_url, project   # the session's, not config.json's
+        elif bundled and PROJECT_CHECK["validated"] is True:
+            await _fill_bundled_fin_mappings(client)
         if PROJECT_CHECK["validated"] is True:
             _read_after_sign_in()
         else:
@@ -1765,11 +1798,17 @@ async def get_project_settings(request: Request):
     supplies the block, "default" when config.json does (standalone / default site only), and
     "not_configured" when a Studio project has not set it (its config is then empty).
     """
-    _require_user(request)
+    user = _require_user(request)
     blocks = ["live_point_ids", "power_endpoints", "equipment_classes", "meter_profile", "severity_bands"]
     return {
         "project_id": ACTIVE_PROJECT_ID,
         "project_name": PROJECT_NAME,
+        "server_url": FIN_SERVER_URL,
+        "standard_site": bool(STANDARD_VERIFIED and client and client.is_authenticated
+                              and STANDARD_VERIFIED["project_id"] == ACTIVE_PROJECT_ID
+                              and STANDARD_VERIFIED["project_name"] == PROJECT_NAME
+                              and user.get("site") == PROJECT_NAME
+                              and user.get("fin_server") == client.base_url),
         "config": {key: CONFIG.get(key) for key in blocks},
         "source": {key: _block_source(key) for key in blocks},
     }
@@ -2730,6 +2769,12 @@ def _control_point_details(eq: dict, point: dict) -> dict:
             "name": point.get("navName") or "", "unit": point.get("unit") or ""}
 
 
+def _point_approval_equipment() -> list[dict]:
+    # A point may be approved before it reports. The live equipment and write
+    # endpoints still use only the dashboard's equipment data.
+    return [*(cached_equip_data.get("equipment") or []), *cached_unreported_control_equipment]
+
+
 def _point_control_rights(user: dict) -> set[str]:
     scope = _control_scope(user)
     if not scope:
@@ -2766,19 +2811,18 @@ async def list_point_approvals(request: Request, response: Response):
     if not can_manage:
         return {"can_manage": False}
     live = cached_equip_data or {}
-    equipment = live.get("equipment") or []
     approvals = _notif_call(lambda store: _point_approvals(store, scope))
     candidates = []
     eligible_equipment = {}
     approved_details = {}
-    for eq in equipment:
+    for eq in _point_approval_equipment():
         for point in eq.get("points") or []:
             point_id = point.get("id")
             eligible = _eligible_control_point(eq, point)
             if eligible or point_id in approvals:
                 details = _control_point_details(eq, point)
                 if eligible:
-                    candidates.append({"id": point_id, **details})
+                    candidates.append({"id": point_id, **details, "reporting": point.get("reporting", True)})
                     eligible_equipment[details["equipment_id"]] = _control_equipment(eq)
                 if point_id in approvals:
                     approved_details[point_id] = details
@@ -2803,7 +2847,7 @@ def _save_point_approvals(request: Request, point_ids: list[str], approval: Opti
     changes: dict[str, Optional[dict]] = dict.fromkeys(point_ids)
     if approval is not None:
         found = {}
-        for eq in (cached_equip_data or {}).get("equipment") or []:
+        for eq in _point_approval_equipment():
             for point in eq.get("points") or []:
                 point_id = point.get("id")
                 if point_id in changes:

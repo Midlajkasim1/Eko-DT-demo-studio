@@ -40,6 +40,7 @@
   const L = rows => rows.map(r => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4] }));
   K.register({
     pageId: 'anom', version: 1, cats: ['kpi', 'chart', 'list'], widgets, hint: 'cv.anom.hint', projectHint: 'cv.anom.projectHint',
+    availabilityKey: E => Math.min(6, window.EKO_A.anomMeters(E).length),
     /* A full-width table follows the meter tiles. Without tiles it settles into the first row. */
     defaults: { '*': L([['at1', 0, 0, 2, 4], ['at2', 2, 0, 2, 4], ['at3', 4, 0, 2, 4], ['at4', 6, 0, 2, 4], ['at5', 8, 0, 2, 4], ['at6', 10, 0, 2, 4],
       ['arail', 0, 4, 12, 6], ['aev', 0, 10, 12, 8], ['atod', 0, 18, 12, 7]]) },

@@ -140,8 +140,8 @@
       '<button type="button" class="btnP" data-ekctl="apply"' + dis + '>' + esc(w(lang, S.busy ? 'sending' : 'apply')) + '</button></div>' : '';
     var ask = S.ask ? '<div class="ekCtlAsk" role="alertdialog"><p>' + esc(w(lang, 'stop', { equip: ltr(S.tag), effect: '' }).trim()) + '</p><div class="row gap8">' +
       '<button type="button" class="btnG" data-ekctl="askNo">' + esc(w(lang, 'cancel')) + '</button><button type="button" class="btnP" data-ekctl="askYes">' + esc(w(lang, 'ok')) + '</button></div></div>' : '';
-    return '<div class="ekCtl"><div class="ekCtlTop"><h3 class="apsec">' + esc(w(lang, 'title') + ' · ') + '<span class="ekTag">' + esc(S.tag) + '</span></h3>' +
-      '<span class="ekCtlLive"><i></i>' + esc(w(lang, 'live')) + '</span></div>' +
+    return '<div class="ekCtl"><div class="ekCtlTop"><h3 class="ekCtlTitle">' + esc(w(lang, 'title')) + ' <bdi class="ekTag" dir="ltr">' + esc(S.tag) + '</bdi></h3>' +
+      '<span class="ekCtlLive"><i aria-hidden="true"></i><span>' + esc(w(lang, 'live')) + '</span></span></div>' +
       '<span class="ekCtlSub">' + esc(manual ? w(lang, 'nManual', { n: manual }) : w(lang, 'allAuto') + ' · ' + w(lang, 'allAutoSub')) + '</span>' +
       sections + ask + bar + '</div>';
   }

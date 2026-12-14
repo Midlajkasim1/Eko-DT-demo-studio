@@ -16,13 +16,13 @@
   'use strict';
 
   var WORDS = {
-    en: { show: 'Show in model', cafm: 'Open in CAFM', cafmNoRec: 'Not linked to a CAFM record', ask: 'Ask EKO', more: 'More', close: 'Close',
+    en: { show: 'Show in model', noModel: 'No model element linked', cafm: 'Open in CAFM', cafmNoRec: 'Not linked to a CAFM record', ask: 'Ask EKO', more: 'More', close: 'Close',
           sumIn: 'In warranty to {d}', sumOut: 'Warranty ended {d}', sumNone: 'Warranty not recorded',
           alarm: 'Alarm', analytics: 'Analytics', activity: 'Activity', docs: 'Documents', control: 'Control',
           ack: 'Acknowledge in EKO', ackArm: 'Acknowledge {a} in EKO? Press again', ackOnly: 'Acknowledging is recorded in EKO only',
           raise: 'Raise work order', view: 'View work order {w}', shelve: 'Shelve', shelveFor: 'Shelve for', unshelve: 'End shelving',
           shelveLife: 'Life safety alarms (medical gas, fire, smoke) are never shelved', h: '{n} h' },
-    ar: { show: 'إظهار في النموذج', cafm: 'فتح في CAFM', cafmNoRec: 'غير مرتبط بسجل في نظام إدارة المرافق', ask: 'اسأل EKO', more: 'المزيد', close: 'إغلاق',
+    ar: { show: 'إظهار في النموذج', noModel: 'لا يوجد عنصر مرتبط في النموذج', cafm: 'فتح في CAFM', cafmNoRec: 'غير مرتبط بسجل في نظام إدارة المرافق', ask: 'اسأل EKO', more: 'المزيد', close: 'إغلاق',
           sumIn: 'ضمن الضمان حتى {d}', sumOut: 'انتهى الضمان في {d}', sumNone: 'الضمان غير مسجل',
           alarm: 'التنبيه', analytics: 'التحليلات', activity: 'النشاط', docs: 'المستندات', control: 'التحكم',
           ack: 'إقرار في EKO', ackArm: 'تسجيل الإقرار ب{a} في EKO؟ اضغط مرة أخرى', ackOnly: 'الإقرار يُسجل في EKO فقط',
@@ -88,7 +88,7 @@
       '<span class="ekMenu" role="menu" hidden>' + sector.map(function (x) { return '<button type="button" role="menuitem" data-ekact="card.action" data-v="' + esc(x.id) + '">' + esc(x.label) + '</button>'; }).join('') + '</span></span>' : '';
     var place = lang === 'ar' ? (a.levelAr || a.level) : a.level, type = lang === 'ar' ? (a.typeAr || a.typeEn) : a.typeEn;
     var sub = [place, type].filter(Boolean).map(esc).join(' · ');
-    var note = o.showPointNote === false ? '' : U.pointNote(a, { lang: lang, demo: o.demo });
+    var note = o.modelNote || (o.showPointNote === false ? (a.modelEl === false ? w(lang, 'noModel') : '') : U.pointNote(a, { lang: lang, demo: o.demo }));
     var src = cur ? '<span class="ekPri ekSrc">' + esc(U.sourceWord(cur, o.site, lang)) + '</span> ' : '';
     var head = '<div class="aphead ekCardHead" data-asset="' + id + '">' +
       '<div class="ekCardL1"><div class="ekCardIdentity">' + ic + '<h2 class="ekCardName">' + U.displayName(a, lang) + '</h2></div>' +

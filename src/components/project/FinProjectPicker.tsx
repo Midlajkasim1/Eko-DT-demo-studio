@@ -9,6 +9,7 @@ import {
 } from '@/lib/finProjects'
 
 interface FinProjectPickerProps {
+  id?: string
   /** This Eko-DT project's saved FIN project identifier ('' = none) */
   value: string
   /** FIN session is signed in; the list can only be read through it */
@@ -22,7 +23,7 @@ type Loaded =
 
 /** FIN Project: a dropdown of the projects FIN reports. It stores the identifier, shows the name,
  *  never picks a project for the user, and keeps manual entry for when the list cannot be loaded. */
-export function FinProjectPicker({ value, connected, onChange }: FinProjectPickerProps) {
+export function FinProjectPicker({ id, value, connected, onChange }: FinProjectPickerProps) {
   // `attempt` counts loads (Retry adds one); an answer for an older attempt counts as still loading
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -46,9 +47,10 @@ export function FinProjectPicker({ value, connected, onChange }: FinProjectPicke
 
   const manualInput = (
     <input
+      id={id}
       type="text"
       value={value}
-      placeholder="FIN project identifier, e.g. the name in /api/{project}/"
+      placeholder="e.g. marsaAlArab"
       onChange={e => onChange(e.target.value.trim())}
     />
   )
@@ -57,31 +59,23 @@ export function FinProjectPicker({ value, connected, onChange }: FinProjectPicke
     return (
       <>
         {manualInput}
-        <p className="ds-hint" style={{ margin: '4px 0 0' }}>
-          Connect to FIN to choose from the projects on the server. Until then the identifier can be typed.
-        </p>
+        <p className="ds-setting-hint">Sign in to FIN to choose from the server’s project list.</p>
       </>
     )
   }
 
   if (!load) {
-    return <p className="ds-hint" style={{ margin: 0 }}>Loading FIN projects...{value ? ` (saved: ${value})` : ''}</p>
+    return <p className="ds-setting-hint" role="status">Loading FIN projects…{value ? ` (saved: ${value})` : ''}</p>
   }
 
   if (load.state === 'error') {
     return (
       <>
-        <div style={{ color: 'var(--red)', fontSize: '12px', marginBottom: '6px' }} role="alert">
-          Unable to load FIN projects. {load.message}
-        </div>
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
-          <button type="button" className="ds-btn ds-btn-secondary" style={{ padding: '4px 12px', fontSize: '12px' }}
-            onClick={() => setAttempt(n => n + 1)}>
-            Retry
-          </button>
+        <div className="ds-setting-error" role="alert">
+          {load.message}
         </div>
         {manualInput}
-        <p className="ds-hint" style={{ margin: '4px 0 0' }}>Enter the project identifier manually until the list loads.</p>
+        <button type="button" className="ds-setting-link" onClick={() => setAttempt(n => n + 1)}>Retry loading projects</button>
       </>
     )
   }
@@ -93,8 +87,7 @@ export function FinProjectPicker({ value, connected, onChange }: FinProjectPicke
     return (
       <>
         {manualInput}
-        <button type="button" className="ds-btn ds-btn-secondary" style={{ padding: '4px 12px', fontSize: '12px', marginTop: '6px' }}
-          onClick={() => setManual(false)}>
+        <button type="button" className="ds-setting-link" onClick={() => setManual(false)}>
           Choose from the list
         </button>
       </>
@@ -103,21 +96,20 @@ export function FinProjectPicker({ value, connected, onChange }: FinProjectPicke
 
   return (
     <>
-      <select value={value} onChange={e => onChange(projectIdFromSelection(projects, e.target.value))}>
+      <select id={id} value={value} onChange={e => onChange(projectIdFromSelection(projects, e.target.value))}>
         <option value="">{projects.length ? 'Select FIN project' : 'No FIN projects returned'}</option>
         {saved === 'missing' && <option value={value}>{value} (not available on this FIN server)</option>}
         {projects.map(p => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
       </select>
       {saved === 'missing' && (
-        <div style={{ color: 'var(--red)', fontSize: '12px', marginTop: '4px' }} role="alert">
-          FIN project is no longer available: {value}. Nothing was changed; pick another project or keep it.
+        <div className="ds-setting-error" role="alert">
+          FIN did not return {value} for this account. Choose another project or keep the saved identifier.
         </div>
       )}
       {!projects.length && (
-        <p className="ds-hint" style={{ margin: '4px 0 0' }}>FIN returned no projects for this account.</p>
+        <p className="ds-setting-hint">You can enter a project ID manually.</p>
       )}
-      <button type="button" className="ds-btn ds-btn-secondary" style={{ padding: '4px 12px', fontSize: '12px', marginTop: '6px' }}
-        onClick={() => setManual(true)}>
+      <button type="button" className="ds-setting-link" onClick={() => setManual(true)}>
         Enter project ID manually
       </button>
     </>

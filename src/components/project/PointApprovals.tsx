@@ -12,7 +12,7 @@ const CONTROL_ROLES = {
 type ControlRole = keyof typeof CONTROL_ROLES
 type Risk = 'low' | 'medium'
 type Equipment = { id: string; name: string; floor: string }
-type Candidate = { id: string; equipment_id: string; name: string; unit: string }
+type Candidate = { id: string; equipment_id: string; name: string; unit: string; reporting?: boolean }
 type Approval = {
   id: string
   risk: Risk
@@ -359,7 +359,7 @@ function EquipmentPicker({ equipment, pointsReady, selection, approvedIds, searc
                   <label className="ds-control-picker-row" key={point.id}>
                     <input type="checkbox" checked={checked.includes(point.id)}
                       onChange={e => selectPoints([[item.id, e.target.checked ? [...checked, point.id] : checked.filter(id => id !== point.id)]])} />
-                    <span title={point.id}>{pointLabel(point)}</span>
+                    <span title={point.id}>{pointLabel(point)}{point.reporting === false && <small>No live value</small>}</span>
                     {approvedIds.has(point.id) && <small>Approved</small>}
                   </label>
                 ))}
