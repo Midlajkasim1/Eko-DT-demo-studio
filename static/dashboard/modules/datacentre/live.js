@@ -42,6 +42,10 @@
     kOut: ['Outside air', 'الهواء الخارجي'], kCop: ['Chiller COP, average', 'متوسط معامل أداء المبردات'], kLoad: ['Chiller load, average', 'متوسط حمل المبردات'], kChRun: ['Chillers running', 'المبردات العاملة'],
     kCdu: ['Liquid cooling output', 'خرج التبريد السائل'], kUpsE: ['UPS efficiency, average', 'متوسط كفاءة UPS'], kPf: ['Power factor, average', 'متوسط معامل القدرة'], kGen: ['Generator', 'المولد'], kSrc: ['Transfer switch on', 'مفتاح التحويل على'],
     kEq: ['Equipment mapped', 'المعدات المربوطة'], kRead: ['Equipment with readings', 'معدات لها قراءات'], kPts: ['Readings received', 'القراءات المستلمة'], kNone: ['Equipment without readings', 'معدات بلا قراءات'], kTx: ['Hottest transformer winding', 'أسخن ملف محول'],
+    kInlet: ['Hottest rack inlet', 'أعلى دخول خزانة'], kEnv: ['Time in the recommended envelope', 'الوقت ضمن النطاق الموصى به'], kPue: ['PUE', 'PUE'], kCue: ['CUE', 'CUE'],
+    kCoolIt: ['Cooling per kW of IT', 'التبريد لكل ك.و من تقنية المعلومات'], kCo2: ['CO2, this month', 'CO2 هذا الشهر'], kWue: ['WUE', 'WUE'], kWater: ['Water use, this month', 'استهلاك المياه هذا الشهر'],
+    kFac: ['Facility energy, this month', 'طاقة المنشأة هذا الشهر'], kIt: ['IT energy, this month', 'طاقة تقنية المعلومات هذا الشهر'], kPeak: ['Peak demand, this month', 'ذروة الطلب هذا الشهر'],
+    kGenP: ['Generator output', 'خرج المولدات'], kGenF: ['Lowest generator fuel', 'أقل وقود مولد'], kGenT: ['Hottest generator coolant', 'أسخن سائل تبريد مولد'], kGenV: ['Lowest start battery voltage', 'أقل جهد لبطارية البدء'],
     ofN: ['{a} of {n}', '{a} من {n}'], equip: ['Equipment', 'المعدات'], running: ['{a} of {n} running', '{a} من {n} تعمل'], normalN: ['{a} of {n} normal', '{a} من {n} طبيعية'],
     inAlarm: ['{n} in alarm', '{n} في إنذار'], read: ['FIN data, read at {t}', 'بيانات FIN، قُرئت {t}'], noAlarm: ['No active alarm in FIN.', 'لا إنذار نشط في FIN.'], alarms: ['Active alarms', 'الإنذارات النشطة'],
     switch: ['Data shown', 'البيانات المعروضة'], sLive: ['Live from FIN', 'مباشر من FIN'], sDemo: ['Demo', 'عرض تجريبي']
@@ -194,13 +198,23 @@
     kOut: F => fig(avg(vals(F.of('rtu'), 'OATemp')), '°C'),
     kSrc: F => { const x = F.of('ats').map(q => textOf(q, 'ActiveSource')).find(Boolean); return x ? esc(x) : null; },
     kGen: F => { const g = F.of('gen')[0]; return g ? E => stateCell(E, g) : null; },
+    kInlet: F => fig(most([].concat(...['InletTempTop', 'InletTempMiddle', 'InletTempBottom'].map(n => vals(F.of('rack'), n)))), '°C'),
+    kGenP: F => fig(sum(vals(F.of('gen'), 'ActivePower')), 'kW'),
+    kGenF: F => fig(least(vals(F.of('gen'), 'FuelLevel')), '%'),
+    kGenT: F => fig(most(vals(F.of('gen'), 'CoolantTemp')), '°C'),
+    kGenV: F => fig(least(vals(F.of('gen'), 'StartBatteryVoltage')), 'V'),
+    /* site totals: only FIN's own point can say these */
+    kEnv: () => null, kPue: () => null, kCue: () => null, kCoolIt: () => null, kCo2: () => null, kWue: () => null, kWater: () => null, kFac: () => null, kIt: () => null, kPeak: () => null,
     kEq: F => String(F.list.length), kRead: F => String(F.list.filter(q => q.pts.size).length), kNone: F => String(F.list.filter(q => !q.pts.size).length),
     kPts: F => String(F.list.reduce((n, q) => n + q.pts.size, 0))
   };
   /* a figure with its own point in Data Mapping reads that point, in place of the sum over the equipment */
   const OWN = { kMdb: ['dc_mdb_power', 'kW'], kUps: ['dc_ups_output', 'kW'], kPdu: ['dc_pdu_load', 'kW'], kUpsE: ['dc_ups_efficiency', '%'], kBat: ['dc_battery_time', 'min'],
     kBatC: ['dc_battery_charge', '%'], kPf: ['dc_power_factor', ''], kTx: ['dc_tx_winding', '°C'], kChw: ['dc_chw_supply', '°C'], kCool: ['dc_chiller_cooling', 'kW'],
-    kChRun: ['dc_chillers_running', ''], kGen: ['dc_gen_state', ''], kSrc: ['dc_ats_source', ''], kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'] };
+    kChRun: ['dc_chillers_running', ''], kGen: ['dc_gen_state', ''], kSrc: ['dc_ats_source', ''], kLoad: ['dc_chiller_load', '%'], kCop: ['dc_chiller_cop', ''], kCoolP: ['dc_cooling_power', 'kW'], kCdu: ['dc_cdu_cooling', 'kW'], kAir: ['dc_return_air', '°C'], kOut: ['dc_outside_air', '°C'],
+    kInlet: ['dc_rack_inlet', '°C'], kEnv: ['dc_envelope', '%'], kPue: ['dc_pue', ''], kCue: ['dc_cue', ''], kCoolIt: ['dc_cooling_ratio', ''], kCo2: ['dc_co2', 't'], kWue: ['dc_wue', 'L/kWh'],
+    kWater: ['dc_water_use', 'm³'], kFac: ['dc_facility_energy', 'MWh'], kIt: ['dc_it_energy', 'MWh'], kPeak: ['dc_peak_power', 'kW'],
+    kGenP: ['dc_gen_power', 'kW'], kGenF: ['dc_gen_fuel', '%'], kGenT: ['dc_gen_coolant', '°C'], kGenV: ['dc_gen_battery', 'V'] };
   const mapped = id => !!OWN[id] && ((window.INJECTED_PROJECT_CONFIG || {}).dcFigures || []).includes(OWN[id][0]);
   function reading(id){
     const [key, unit] = OWN[id], power = (window.DashboardData || {}).power || {}, v = power[key];
@@ -221,11 +235,11 @@
     dcPower: { page: 'dc-power', sub: 'power', figs: ['kMdb', 'kUps', 'kPdu', 'kBat', 'kSrc'], kinds: ['rmu', 'tx', 'ats', 'mdb', 'ups', 'upsdb', 'pdu', 'smdb', 'mcc', 'db'] },
     dcPq: { page: 'dc-pq', sub: 'pq', figs: ['kPf', 'kTx', 'kSrc'], kinds: ['mdb', 'ups', 'tx', 'gen'], view: 'pq' },
     dcSchem: { page: 'dc-schem', sub: 'schem', figs: ['kChRun', 'kChw', 'kMdb', 'kUps', 'kPdu'], kinds: ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'fd'] },
-    dcGens: { page: 'dc-gens', sub: 'gens', figs: ['kGen', 'kSrc'], kinds: ['gen', 'ats', 'rmu'], need: ['gen'] },
+    dcGens: { page: 'dc-gens', sub: 'gens', figs: ['kGen', 'kSrc', 'kGenP', 'kGenF', 'kGenT', 'kGenV'], kinds: ['gen', 'ats', 'rmu'], need: ['gen'] },
     dcCdu: { page: 'dc-cdu', sub: 'cdu', figs: ['kCdu', 'kChw'], kinds: ['cdu'] },
     dcCap: { page: 'dc-capacity', sub: 'capacity', figs: ['kLoad', 'kUps', 'kPdu'], kinds: ['ups', 'pdu', 'chiller', 'fcw', 'crah', 'cdu'], view: 'capacity' },
-    dcEff: { page: 'dc-eff', sub: 'eff', figs: ['kCop', 'kCool', 'kCoolP', 'kUpsE'], kinds: ['chiller', 'ups'], view: 'eff' },
-    dcKpi: { page: 'dc-kpi', sub: 'kpi', figs: ['kChRun', 'kLoad', 'kCop', 'kCool', 'kCoolP', 'kCdu', 'kChw', 'kAir', 'kOut', 'kMdb', 'kUps', 'kPdu', 'kUpsE', 'kPf', 'kBat', 'kBatC', 'kTx'], kinds: [], need: ['chiller', 'ups', 'pdu', 'mdb'] },
+    dcEff: { page: 'dc-eff', sub: 'eff', figs: ['kPue', 'kCoolIt', 'kCop', 'kCool', 'kCoolP', 'kUpsE'], kinds: ['chiller', 'ups'], view: 'eff' },
+    dcKpi: { page: 'dc-kpi', sub: 'kpi', figs: ['kChRun', 'kLoad', 'kCop', 'kCool', 'kCoolP', 'kCdu', 'kChw', 'kAir', 'kOut', 'kMdb', 'kUps', 'kPdu', 'kUpsE', 'kPf', 'kBat', 'kBatC', 'kTx', 'kInlet', 'kEnv', 'kPue', 'kCue', 'kCoolIt', 'kCo2', 'kWue', 'kWater', 'kFac', 'kIt', 'kPeak', 'kGen', 'kSrc', 'kGenP', 'kGenF', 'kGenT', 'kGenV'], kinds: [], need: ['chiller', 'ups', 'pdu', 'mdb'] },
     dcPt: { page: 'dc-points', sub: 'points', figs: ['kEq', 'kPts', 'kRead', 'kNone'], body: (E, F) => pointsTable(E, F.list) },
     /* the equipment with the fewest readings first */
     dcDh: { page: 'dc-health', sub: 'health', figs: ['kEq', 'kRead', 'kNone', 'kPts'], body: (E, F) => pointsTable(E, F.list.slice().sort((a, b) => a.pts.size - b.pts.size)) }
@@ -253,7 +267,7 @@
   const SIDES = {
     dcSummary: (E, F) => C().summaryShell(E, E.t('dc.ov.summary'), readAt(E) + tileList(E, F, ['kChRun', 'kCool', 'kChw', 'kAir', 'kMdb', 'kUps', 'kPdu', 'kBat', 'kSrc', 'kGen', 'kOut'])),
     dcPanel: (E, F) => C().modShell(E, E.t('dc.ov.panel'), '', eye(E), alarmCard(E) + equipCard(E, F), 'alarms', true),
-    dcThermalSummary: (E, F) => C().summaryShell(E, E.t('dc.th.t'), readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut', 'kCool', 'kCdu', 'kCoolP']) + kindList(E, F, ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'rack'])),
+    dcThermalSummary: (E, F) => C().summaryShell(E, E.t('dc.th.t'), readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut', 'kCool', 'kCdu', 'kCoolP', 'kInlet', 'kEnv']) + kindList(E, F, ['chiller', 'cdu', 'crah', 'fcw', 'rtu', 'vav', 'rack'])),
     dcThermalPanel: (E, F) => C().modShell(E, E.t('dc.th.t'), '', eye(E), ['rack', 'fcw', 'crah', 'rtu', 'vav'].filter(k => F.of(k).length).map(k => table(E, k, F.of(k), 'thermal')).join(''), 'alarms', true),
     dcTriageSummary: (E, F) => C().summaryShell(E, w(E, 'equip'), readAt(E) + kindList(E, F, ALL)),
     dcTriagePanel: E => C().modShell(E, E.t('dc.tg.t'), '', '', alarmCard(E))
@@ -282,7 +296,7 @@
   const OVER = {
     dcSummary: (E, F, html) => html.replace('<section class="dcRed"', () => readAt(E) + tileList(E, F, ['kChRun', 'kCool', 'kChw', 'kAir', 'kMdb', 'kUps', 'kPdu']) + '<section class="dcRed"'),
     dcPanel: (E, F, html) => html.replace('<div class="alcard dcCard">', () => equipCard(E, F) + '<div class="alcard dcCard">'),
-    dcThermalSummary: (E, F, html) => html.replace('<div class="dcThermal">', () => '<div class="dcThermal">' + readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut']))
+    dcThermalSummary: (E, F, html) => html.replace('<div class="dcThermal">', () => '<div class="dcThermal">' + readAt(E) + tileList(E, F, ['kChw', 'kAir', 'kOut', 'kInlet']))
   };
   Object.entries(SIDES).forEach(([id, draw]) => {
     const some = F => F.list.length || Object.keys(OWN).some(mapped);

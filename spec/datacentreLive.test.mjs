@@ -10,7 +10,7 @@ const point = (navName, currentValue, unit = '', bool = null) => ({ navName, cur
 const unit = (id, ...points) => ({ id, finId: 'x', st: 'ok', points: points.map(p => ({ ...p, id: `p:dc:r:${id}.${p.navName}` })) })
 const link = (type, name, ...fields) => ({ type, name, equip: name, points: Object.fromEntries(fields.map(f => [f, `p:{project}:r:${name}.${f}`])) })
 function load(mode, { demo, links = [], figures = [], power } = {}) {
-  const own = () => 'OWN', ids = ['dcSummary', 'dcPanel', 'dcPower', 'dcCdu', 'dcCfdPg']
+  const own = () => 'OWN', ids = ['dcSummary', 'dcPanel', 'dcPower', 'dcCdu', 'dcCfdPg', 'dcGens', 'dcKpi']
   const WIDGETS = Object.fromEntries(ids.map(id => [id, demo ? () => '<div class="pwarea">DEMO</div>' : own]))
   const site = { alarms: [], assets: demo ? [{ id: 'CH-DC-GF-01' }] : [], dataCentre: demo }
   const window = {
@@ -55,6 +55,17 @@ test('a figure with its own point in Data Mapping reads it, with no equipment ne
   assert.match(html, /data-fig="kMdb"><span[^>]*>[^<]*<\/span><b>1234 <small>kW/)
   assert.match(html, /data-fig="kUps"><span[^>]*>[^<]*<\/span><b>--</)
   assert.equal(W.dcCdu(E), 'OWN')
+})
+
+test('Thermal, Energy and water and Generators cards: FIN point when mapped, else the equipment, else "--"', () => {
+  const figure = (html, id) => html.match(new RegExp(`data-fig="${id}"><span[^>]*>[^<]*</span><b>(.*?)</b>`))?.[1]
+  const power = { dc_pue: 1.42, units: {} }
+  const { W, E, site } = load('live', { links: [link('gen', 'GEN_01', 'FuelLevel', 'ActivePower')], figures: ['dc_pue'], power })
+  site.assets = [unit('GEN_01', point('FuelLevel', '64%', '%'), point('ActivePower', '900kW', 'kW'))]
+  assert.equal(figure(W.dcGens(E), 'kGenF'), '64 <small>%</small>')
+  assert.equal(figure(W.dcGens(E), 'kGenP'), '900 <small>kW</small>')
+  assert.equal(figure(W.dcKpi(E), 'kPue'), '1.42')
+  assert.equal(figure(W.dcKpi(E), 'kWue'), '--')
 })
 
 const ctx = { console: {}, window: {} }
