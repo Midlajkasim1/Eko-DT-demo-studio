@@ -390,8 +390,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       updatedAt: Date.now(),
     }
 
+    const removed = currentProject.models.find(m => m.modelId === modelId)
+    const fileError = await deleteModelFromProject(folderHandle, modelId).then(() => null, (err: unknown) => err)
     try {
-      await deleteModelFromProject(folderHandle, modelId)
       await saveProjectMeta(folderHandle, updated)
       await cacheHandle(updated.projectId, folderHandle, updated, updated.thumbnail)
     } catch (err: any) {
@@ -406,6 +407,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     const recent = refreshCard(get().recentProjects, updated)
     set({ currentProject: updated, isDirty: false, recentProjects: recent })
+    if (fileError) {
+      const reason = fileError instanceof Error ? fileError.message : String(fileError)
+      alert(`${removed?.originalFileName ?? 'The model'} was removed from the project, but its file could not be deleted (${reason}). It is listed under unused model files in Loaded Models.`)
+    }
   },
 
   updateThumbnail: async (dataUrl: string) => {

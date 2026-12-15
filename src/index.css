@@ -1519,6 +1519,34 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   opacity: 1;
 }
 
+.model-unused {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.model-unused-btn {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.model-unused-btn:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
 /* ─── Picker Cursor ──────────────────────────────────────────────────────────── */
 .picker-cursor,
 .viewer-canvas-container.measure-cursor,

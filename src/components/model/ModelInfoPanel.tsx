@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Box3 } from 'three'
 import { useModelStore } from '@/store/useModelStore'
 import { useProjectStore } from '@/store/useProjectStore'
@@ -9,6 +9,8 @@ import { useFragmentDownload } from '@/hooks/useFragmentDownload'
 import { useSpatialTree } from '@/hooks/useSpatialTree'
 import { ModelTreeViewer } from './ModelTreeViewer'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { deleteUnusedModelFiles, findUnusedModelFiles, type UnusedModelFile } from '@/lib/projectDb'
+import type { ProjectMeta } from '@/types'
 
 interface ModelInfoPanelProps {
   engineRef: React.MutableRefObject<FragmentsEngine | null>
@@ -58,6 +60,24 @@ export function ModelInfoPanel({ engineRef }: ModelInfoPanelProps) {
   const removeModelEntry = useProjectStore(s => s.removeModelEntry)
   const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null)
   const [removing, setRemoving] = useState(false)
+
+  const folderHandle = useProjectStore(s => s.folderHandle)
+  const [scan, setScan] = useState<{ project: ProjectMeta; files: UnusedModelFile[] } | null>(null)
+  const [unusedOpen, setUnusedOpen] = useState(false)
+  const [removingUnused, setRemovingUnused] = useState(false)
+
+  useEffect(() => {
+    if (!folderHandle || !currentProject) return
+    let live = true
+    findUnusedModelFiles(folderHandle, currentProject).then(
+      files => { if (live) setScan({ project: currentProject, files }) },
+      err => console.warn('Could not list the project\'s model files', err),
+    )
+    return () => { live = false }
+  }, [folderHandle, currentProject])
+
+  const unused = scan && scan.project === currentProject ? scan.files : []
+  const unusedBytes = unused.reduce((sum, file) => sum + file.size, 0)
 
   if (!models || models.length === 0) return null
 
@@ -126,6 +146,20 @@ export function ModelInfoPanel({ engineRef }: ModelInfoPanelProps) {
 
     // Remove from the model store
     removeModel(modelId)
+  }
+
+  const confirmRemoveUnused = async () => {
+    const project = useProjectStore.getState().currentProject
+    if (!folderHandle || !project) return
+    setRemovingUnused(true)
+    try {
+      const failed = await deleteUnusedModelFiles(folderHandle, project, unused.map(file => file.name))
+      setScan({ project, files: await findUnusedModelFiles(folderHandle, project) })
+      if (failed.length) alert(`${failed.length} of ${unused.length} files could not be deleted: ${failed.join(', ')}`)
+    } finally {
+      setRemovingUnused(false)
+      setUnusedOpen(false)
+    }
   }
 
   const confirmRemove = async () => {
@@ -268,6 +302,35 @@ export function ModelInfoPanel({ engineRef }: ModelInfoPanelProps) {
           )
         })}
       </div>
+
+      {unused.length > 0 && (
+        <div className="model-unused">
+          <span title={unused.map(file => file.name).join('\n')}>
+            <span style={{ fontFamily: 'var(--font-mono)' }}>{unused.length}</span> unused model {unused.length === 1 ? 'file' : 'files'} · {formatBytes(unusedBytes)}
+          </span>
+          <button className="model-unused-btn" onClick={() => setUnusedOpen(true)}>Remove</button>
+        </div>
+      )}
+
+      {unusedOpen && currentProject && (
+        <ConfirmDialog
+          title="Remove unused model files?"
+          message={
+            <>
+              <p>
+                <b>{unused.length} {unused.length === 1 ? 'file' : 'files'}</b> ({formatBytes(unusedBytes)}) in the models folder of <b>{currentProject.name}</b> are not part of the project.
+                They are left from removed models, failed imports or an earlier project in this folder, and are never loaded.
+              </p>
+              <p className="confirm-note">They are deleted from the project folder. The {models.length} models in the project stay as they are.</p>
+            </>
+          }
+          confirmLabel="Remove files"
+          busyLabel="Removing…"
+          busy={removingUnused}
+          onConfirm={confirmRemoveUnused}
+          onCancel={() => setUnusedOpen(false)}
+        />
+      )}
 
       {pendingRemove && (
         <ConfirmDialog
