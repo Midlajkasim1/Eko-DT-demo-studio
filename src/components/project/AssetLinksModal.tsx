@@ -36,6 +36,7 @@ import {
 } from '@/lib/assetLinks'
 import { holdFinWatch } from '@/lib/finWatch'
 import { defaultSpaceModelKeys, guidsInModel, guidsInModels, listModelElements, listScannedModels, roomsContaining, type ScannedModel } from '@/lib/modelElements'
+import { ModelElementsPanel } from '@/components/project/ModelElementsPanel'
 
 interface AssetLinksModalProps {
   visible: boolean
@@ -210,6 +211,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [confirmClose, setConfirmClose] = useState(false)
   const [cameraSource, setCameraSource] = useState<CameraSource>(initialSource)
   const [exportOpen, setExportOpen] = useState(false)
+  const [modelView, setModelView] = useState(false)
+  const modelCount = useModelStore(s => s.models.filter(m => m.type !== 'glb').length)
   const exportMenu = useRef<HTMLDivElement>(null)
   const spaceMode = mode === 'space'
 
@@ -1476,16 +1479,29 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   <button
                     key={tab.id}
                     role="tab"
-                    aria-selected={mode === tab.id}
-                    className={`ds-toggle-btn ${mode === tab.id ? 'active' : ''}`}
-                    onClick={() => switchMode(tab.id)}
+                    aria-selected={!modelView && mode === tab.id}
+                    className={`ds-toggle-btn ${!modelView && mode === tab.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setModelView(false)
+                      switchMode(tab.id)
+                    }}
                     title={tab.tip}
                   >
                     {tab.label}<span className="al-count">{tab.count}</span>
                   </button>
                 ))}
+                <button
+                  role="tab"
+                  aria-selected={modelView}
+                  className={`ds-toggle-btn ${modelView ? 'active' : ''}`}
+                  onClick={() => setModelView(true)}
+                  title="Every element of the loaded models, to export as CSV or JSON"
+                >
+                  Model<span className="al-count">{modelCount}</span>
+                </button>
               </div>
 
+              {modelView ? <ModelElementsPanel engineRef={engineRef} projectName={projectName} /> : <>
               <p className="ds-hint al-hint">{HINTS[mode]}</p>
 
               {mode === 'cctv' && (
@@ -1863,6 +1879,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   </datalist>
                 </>
               )}
+              </>}
             </div>
 
             <div className="dashboard-settings-footer">

@@ -89,6 +89,39 @@ export function categoryLabel(category: string | null): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
+const IFC_WORDS = new Set((
+  'accessory actuator air alarm annotation appliance assembly audio bar beam bearing board boiler box building burner cable carrier case ' +
+  'chamber chiller chimney civil coil collector column communications compressor condenser control controller conversion cooler cooling ' +
+  'course covering curtain damper device discrete distribution door duct electric element elemented energy engine equipment evaporative ' +
+  'evaporator exchanger external fan fastener feature filter fire fitting fixture flight flow footing furnishing furniture generator ' +
+  'geographic grid heat humidifier interceptor junction kerb lamp light mechanical medical member meter mobile motor moving opening outlet ' +
+  'panel part pavement pile pipe plate project protective proxy pump railing ramp reinforcing roof sanitary segment sensor shading sign ' +
+  'signal site slab solar space spatial stack stair standard storage storey suppression surface switching system tank telecommunications ' +
+  'tendon terminal tower transformer transport treatment unit unitary valve virtual visual wall waste window zone'
+).split(' '))
+
+/** "IFCBUILDINGELEMENTPROXY" -> "Building Element Proxy", split on IFC's own words; anything else as categoryLabel */
+export function ifcClassLabel(category: string | null): string {
+  const bare = (category ?? '').replace(/^ifc/i, '')
+  if (!bare || /[a-z]/.test(bare)) return categoryLabel(category)
+  const s = bare.toLowerCase()
+  const fewest = Array<number>(s.length + 1).fill(Infinity)
+  const from = Array<number>(s.length + 1).fill(-1)
+  fewest[0] = 0
+  for (let i = 1; i <= s.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (fewest[j] + 1 < fewest[i] && IFC_WORDS.has(s.slice(j, i))) {
+        fewest[i] = fewest[j] + 1
+        from[i] = j
+      }
+    }
+  }
+  if (!Number.isFinite(fewest[s.length])) return categoryLabel(category)
+  const words: string[] = []
+  for (let i = s.length; i > 0; i = from[i]) words.unshift(s.slice(from[i], i))
+  return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
 /** Every item below this one that has geometry. Marked seen so nothing is listed twice. */
 const partsOf = (item: SpatialNode, geometry: Set<number>, seen: Set<number>): number[] => {
   const out: number[] = []
