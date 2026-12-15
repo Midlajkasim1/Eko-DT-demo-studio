@@ -37,6 +37,8 @@ async function convert(wasmPath: string, removeRelationIds: number[]) {
 
   const importer = new FRAGS.IfcImporter()
   importer.wasm = { absolute: true, path: wasmPath }
+  importer.includeMepConnectivity = true
+  importer.parseOnce = true
   const start = performance.now()
   let lastPct = -1
   const result = await importer.process({
