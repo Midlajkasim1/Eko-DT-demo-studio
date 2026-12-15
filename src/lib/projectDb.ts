@@ -178,6 +178,24 @@ export async function deleteFile(dir: FileSystemDirectoryHandle, filename: strin
 // ─── Project Operations ───────────────────────────────────────────────────────
 
 /** Pick a parent folder and create a new project subfolder inside it */
+async function hasFile(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+  try {
+    await dir.getFileHandle(name)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `name`, or `name (2)`, `name (3)`…: never a folder that already holds a project */
+async function freeProjectFolder(parent: FileSystemDirectoryHandle, name: string): Promise<FileSystemDirectoryHandle> {
+  for (let n = 1; n <= 100; n++) {
+    const folder = await parent.getDirectoryHandle(n === 1 ? name : `${name} (${n})`, { create: true })
+    if (!(await hasFile(folder, 'project.json'))) return folder
+  }
+  throw new Error(`Every folder from "${name}" to "${name} (100)" already holds a project`)
+}
+
 export async function createProjectInFolder(name: string, isFinProject?: boolean): Promise<FolderProject | null> {
   try {
     // 1. User picks a workspace/parent folder
@@ -188,7 +206,7 @@ export async function createProjectInFolder(name: string, isFinProject?: boolean
     
     // 2. Create a subfolder for this specific project
     const safeName = name.replace(/[^a-z0-9 _-]/gi, '_').trim() || 'Untitled_Project'
-    const handle = await parentHandle.getDirectoryHandle(safeName, { create: true })
+    const handle = await freeProjectFolder(parentHandle, safeName)
 
     // 3. Create the models directory inside the new project folder
     await handle.getDirectoryHandle('models', { create: true })
@@ -367,18 +385,67 @@ export async function loadModelsFromProject(
 }
 
 /** Delete a model's .frag from disk */
+async function modelsFolder(handle: FileSystemDirectoryHandle): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return await handle.getDirectoryHandle('models')
+  } catch {
+    return null
+  }
+}
+
+/** Throws when a model file is there but could not be deleted */
 export async function deleteModelFromProject(
   handle: FileSystemDirectoryHandle,
   modelId: string
 ) {
-  try {
-    const modelsDir = await handle.getDirectoryHandle('models')
-    await modelsDir.removeEntry(`${modelId}.frag`)
-  } catch { /* ignore if not found */ }
-  try {
-    const modelsDir = await handle.getDirectoryHandle('models')
-    await modelsDir.removeEntry(`${modelId}.glb`)
-  } catch { /* ignore if not found */ }
+  const modelsDir = await modelsFolder(handle)
+  if (!modelsDir) return
+  for (const name of [`${modelId}.frag`, `${modelId}.glb`]) {
+    try {
+      await modelsDir.removeEntry(name)
+    } catch (err) {
+      if ((err as DOMException)?.name !== 'NotFoundError') throw err
+    }
+  }
+}
+
+export interface UnusedModelFile {
+  name: string
+  size: number
+}
+
+const MODEL_FILE = /^(.+)\.(frag|glb)$/i
+
+/** Model files in models/ that project.json does not list: left by a failed delete or import, or by an older project in the same folder */
+export async function findUnusedModelFiles(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<UnusedModelFile[]> {
+  const modelsDir = await modelsFolder(handle)
+  if (!modelsDir) return []
+  const listed = new Set(meta.models.map(m => m.modelId))
+  const unused: UnusedModelFile[] = []
+  for await (const entry of modelsDir.values()) {
+    const match = entry.kind === 'file' ? MODEL_FILE.exec(entry.name) : null
+    if (!match || listed.has(match[1])) continue
+    const file = await (entry as FileSystemFileHandle).getFile()
+    unused.push({ name: entry.name, size: file.size })
+  }
+  return unused.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Deletes the named files that are still unused under `meta`; returns the names that could not be deleted */
+export async function deleteUnusedModelFiles(handle: FileSystemDirectoryHandle, meta: ProjectMeta, names: string[]): Promise<string[]> {
+  const modelsDir = await modelsFolder(handle)
+  if (!modelsDir) return []
+  const wanted = new Set(names)
+  const failed: string[] = []
+  for (const file of await findUnusedModelFiles(handle, meta)) {
+    if (!wanted.has(file.name)) continue
+    try {
+      await modelsDir.removeEntry(file.name)
+    } catch (err) {
+      if ((err as DOMException)?.name !== 'NotFoundError') failed.push(file.name)
+    }
+  }
+  return failed
 }
 
 /** Save canvas thumbnail as webp */
