@@ -21,7 +21,7 @@ const btn = (pt, act, v) => ({ getAttribute: k => ({ 'data-pt': pt, 'data-ekctl'
 test('the card: title with the unit, one block per controlled point (not the read only ones), a manual point offers Release', () => {
   const { C } = load(() => ({ ok: true, data: {} })), h = C.html({ assetId: 'FCU_03', tag: 'FCU_03', points: pts() })
   const t = plainText(h)
-  assert.match(t, /Controls · FCU_03/); assert.match(t, /1 manual/)
+  assert.match(t, /Controls FCU_03/); assert.match(t, /1 manual/)
   assert.match(t, /Live · BMS/); assert.match(t, /− 18 28 21\.0 °C set point \+/, 'the dial: its range, the value, the unit')
   assert.match(t, /▲ Room 25\.2 °C · 4\.2 above set point/, 'the room against the set point'); assert.match(t, /Allowed 18\.0 to 28\.0 °C/)
   assert.match(h, /<svg viewBox="0 0 200 200" class="ekCtlG"/); assert.equal((h.match(/class="ekCtlTk on/g) || []).length > 0, true, 'ticks lit up to the value')
@@ -66,5 +66,5 @@ test('another unit drops the held changes; Arabic words', () => {
   const { C } = load(() => ({ ok: true, data: {} }))
   C.html({ assetId: 'A', points: pts() }); C.ACT.step(btn('sp', 'step', '1'))
   assert.doesNotMatch(plainText(C.html({ assetId: 'B', points: pts() })), /not applied/)
-  assert.match(plainText(C.html({ assetId: 'B', tag: 'FCU_03', points: pts(), lang: 'ar' })), /التحكم · FCU_03.*يدوي: 1.*المسموح من 18\.0 إلى 28\.0/)
+  assert.match(plainText(C.html({ assetId: 'B', tag: 'FCU_03', points: pts(), lang: 'ar' })), /التحكم FCU_03.*يدوي: 1.*المسموح من 18\.0 إلى 28\.0/)
 })
