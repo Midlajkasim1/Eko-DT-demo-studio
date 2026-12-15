@@ -1,8 +1,11 @@
 import type { PluginModule } from '../registry'
 
-/** A figure at the top of the pages: its card ID is its Data Mapping key (dc_mdb_power -> dc.kpi.mdb_power, as live.js reads it) */
-const card = (input: string, label: string) => ({ id: `dc.kpi.${input.slice(3)}`, label, input })
-/** The equipment table of one kind (live.js: dc.w.<kind>) */
+/** A page's KPI cards, as [card, name, figure]. The figure is its Data Mapping key without "dc_", as live.js reads it; without one, EKO counts it
+    itself. liveOnly: the cards the demo page has no box for */
+const page = (at: string, list: readonly (readonly [string, string, string?])[], liveOnly = '') =>
+  list.map(([key, label, figure]) => ({ id: `dc.${at}.${key}`, label, input: figure && `dc_${figure}`,
+    availability: liveOnly.split(' ').includes(key) ? 'Shown in the Live view.' : undefined }))
+/** The equipment table of one kind, in the Live view (live.js: dc.w.<kind>) */
 const table = (kind: string, label: string) => ({ id: `dc.w.${kind}`, label })
 
 // The name is also in static/dashboard/modules/datacentre/module.js ('dc.mod', English and Arabic)
@@ -37,24 +40,172 @@ export const datacentreModule = {
   demoData: true,
   hybrid: true,
   mappingByPage: true,
+  // In the order of the pages and of what each page shows. The Overview's are listed under Overview, in place of the standard ones.
+  overview: {
+    kpis: [
+    { label: 'Overview', cards: page('ov', [
+      ['it', 'IT load', 'it_load'],
+      ['pue', 'PUE', 'pue'],
+      ['inlet', 'Worst inlet', 'rack_inlet'],
+      ['ups', 'UPS autonomy', 'battery_time'],
+      ['fuel', 'Fuel autonomy', 'fuel_autonomy'],
+      ['mttr', 'Mean work order duration', 'mttr'],
+      ['wue', 'WUE', 'wue'],
+      ['chrun', 'Chillers running', 'chillers_running'],
+      ['chcool', 'Cooling output, chillers', 'chiller_cooling'],
+      ['chw', 'Chilled water supply', 'chw_supply'],
+      ['air', 'Warmest hall return air', 'return_air'],
+      ['mdb', 'Main board power', 'mdb_power'],
+      ['upsout', 'UPS output', 'ups_output'],
+      ['pdu', 'PDU load', 'pdu_load'],
+      ['ats', 'Transfer switch on', 'ats_source'],
+      ['gen', 'Generator', 'gen_state'],
+      ['out', 'Outside air', 'outside_air'],
+    ], 'chrun chcool chw air mdb upsout pdu ats gen out') },
+    ],
+    widgets: [
+    { label: 'Overview', widgets: [{ id: 'dc.ov.w.status', label: 'Site status' }, { id: 'dc.ov.w.notnormal', label: 'Not normal now' }, { id: 'dc.ov.w.halls', label: 'Data halls' }, { id: 'dc.ov.w.alarms', label: 'Site alarms, critical and high' }, { id: 'dc.w.alarms', label: 'Active alarms (Live view)' }, { id: 'dc.w.equipment', label: 'Equipment summary (Live view)' }] },
+    ],
+  },
   kpis: [
-    { label: 'Power', cards: [card('dc_mdb_power', 'Main board power'), card('dc_ups_output', 'UPS output'), card('dc_pdu_load', 'PDU load'),
-      card('dc_ups_efficiency', 'UPS efficiency, average'), card('dc_battery_time', 'Lowest battery time'), card('dc_battery_charge', 'Lowest battery charge'),
-      card('dc_power_factor', 'Power factor, average'), card('dc_tx_winding', 'Hottest transformer winding'), card('dc_ats_source', 'Transfer switch on'),
-      card('dc_gen_state', 'Generator')] },
-    { label: 'Cooling', cards: [card('dc_chillers_running', 'Chillers running'), card('dc_chw_supply', 'Chilled water supply'),
-      card('dc_chiller_cooling', 'Cooling output, chillers'), card('dc_chiller_load', 'Chiller load, average'), card('dc_chiller_cop', 'Chiller COP, average'),
-      card('dc_cooling_power', 'Cooling power'), card('dc_cdu_cooling', 'Liquid cooling output'), card('dc_return_air', 'Warmest hall return air'),
-      card('dc_outside_air', 'Outside air')] },
+    { label: 'Power chain', subpage: 'power', cards: page('power', [
+      ['chillers', 'Chillers', 'chillers_running'],
+      ['generators', 'Generators', 'gen_state'],
+      ['ups', 'UPS feeds', 'ups_feeds'],
+      ['halls', 'Hall feeds', 'hall_feeds'],
+      ['mdb', 'Main board power', 'mdb_power'],
+      ['upsout', 'UPS output', 'ups_output'],
+      ['pdu', 'PDU load', 'pdu_load'],
+      ['batt', 'Lowest battery time', 'battery_time'],
+      ['charge', 'Lowest battery charge', 'battery_charge'],
+      ['ats', 'Transfer switch on', 'ats_source'],
+    ], 'mdb upsout pdu batt charge ats') },
+    { label: 'Power quality', subpage: 'pq', cards: page('pq', [
+      ['pf', 'Power factor, average', 'power_factor'],
+      ['winding', 'Hottest transformer winding', 'tx_winding'],
+      ['ats', 'Transfer switch on', 'ats_source'],
+    ], 'pf winding ats') },
+    { label: 'Schematic', subpage: 'schem', cards: page('schem', [
+      ['chrun', 'Chillers running', 'chillers_running'],
+      ['chw', 'Chilled water supply', 'chw_supply'],
+      ['mdb', 'Main board power', 'mdb_power'],
+      ['upsout', 'UPS output', 'ups_output'],
+      ['pdu', 'PDU load', 'pdu_load'],
+    ], 'chrun chw mdb upsout pdu') },
+    { label: 'Thermal', subpage: 'thermal', cards: page('thermal', [
+      ['inlet', 'Hottest rack inlet', 'rack_inlet'],
+      ['envelope', 'Time in the recommended envelope', 'envelope'],
+      ['air', 'Warmest hall return air', 'return_air'],
+      ['out', 'Outside air', 'outside_air'],
+      ['chw', 'Chilled water supply', 'chw_supply'],
+      ['chcool', 'Cooling output, chillers', 'chiller_cooling'],
+      ['cdu', 'Liquid cooling output', 'cdu_cooling'],
+      ['coolp', 'Cooling power', 'cooling_power'],
+    ], 'inlet envelope air out chw chcool cdu coolp') },
+    { label: 'Capacity', subpage: 'capacity', cards: page('capacity', [
+      ['site', 'Site IT load', 'it_load'],
+      ['top', 'Most loaded hall', 'loaded_hall'],
+      ['days', 'Days to 80 percent power', 'days_to_80'],
+      ['stranded', 'Stranded capacity', 'stranded'],
+      ['load', 'Chiller load, average', 'chiller_load'],
+      ['upsout', 'UPS output', 'ups_output'],
+      ['pdu', 'PDU load', 'pdu_load'],
+    ], 'load upsout pdu') },
+    { label: 'Liquid cooling (CDU)', subpage: 'cdu', cards: page('cdu', [
+      ['sup', 'TCS supply', 'tcs_supply'],
+      ['ret', 'Return and ΔT', 'tcs_return'],
+      ['flow', 'Flow', 'tcs_flow'],
+      ['dp', 'Differential pressure', 'tcs_dp'],
+      ['app', 'Approach', 'approach'],
+      ['heat', 'Heat to liquid', 'cdu_cooling'],
+      ['chw', 'Chilled water supply', 'chw_supply'],
+    ], 'chw') },
+    { label: 'Generators', subpage: 'gens', cards: page('gens', [
+      ['av', 'Available', 'gen_available'],
+      ['dry', 'First set dry', 'fuel_autonomy'],
+      ['next', 'Next monthly test', 'gen_next_test'],
+      ['bank', 'Oldest load bank test', 'gen_load_bank'],
+      ['gen', 'Generator', 'gen_state'],
+      ['ats', 'Transfer switch on', 'ats_source'],
+      ['genp', 'Generator output', 'gen_power'],
+      ['genf', 'Lowest generator fuel', 'gen_fuel'],
+      ['gent', 'Hottest generator coolant', 'gen_coolant'],
+      ['genv', 'Lowest start battery voltage', 'gen_battery'],
+    ], 'gen ats genp genf gent genv') },
+    { label: 'Efficiency', subpage: 'eff', cards: page('eff', [
+      ['pue', 'PUE', 'pue'],
+      ['cue', 'CUE', 'cue'],
+      ['clf', 'Cooling energy / IT energy (CLF)', 'cooling_ratio'],
+      ['kwt', 'Cooling system, estimated', 'cooling_power'],
+      ['cop', 'Chiller COP, average', 'chiller_cop'],
+      ['chcool', 'Cooling output, chillers', 'chiller_cooling'],
+      ['upseff', 'UPS efficiency, average', 'ups_efficiency'],
+    ], 'cop chcool upseff') },
+    { label: 'KPIs · Energy', subpage: 'kpi', cards: page('kpi', [
+      ['pue', 'PUE', 'pue'],
+      ['cue', 'CUE', 'cue'],
+      ['cool', 'Cooling per kW of IT', 'cooling_ratio'],
+      ['co2', 'CO2', 'co2'],
+      ['wue', 'WUE', 'wue'],
+      ['mwo', 'Mean work order duration', 'mttr'],
+    ]) },
+    { label: 'KPIs · Thermal', subpage: 'kpi', cards: page('kpi', [
+      ['worst', 'Worst inlet now', 'rack_inlet'],
+      ['envelope', 'Time in the recommended envelope', 'envelope'],
+    ], 'envelope') },
+    { label: 'KPIs · Utilisation', subpage: 'kpi', cards: page('kpi', [
+      ['days', 'Days to 80 percent power', 'days_to_80'],
+    ]) },
+    { label: 'KPIs · Energy and water', subpage: 'kpi', cards: page('kpi', [
+      ['fac', 'Facility energy', 'facility_energy'],
+      ['it', 'IT energy', 'it_energy'],
+      ['mpue', 'Period PUE', 'period_pue'],
+      ['rate', 'Last 28 days run rate', 'run_rate'],
+      ['peak', 'Peak hourly demand this month', 'peak_power'],
+      ['water', 'Water use', 'water_use'],
+    ], 'water') },
+    { label: 'Points used', subpage: 'points', cards: page('points', [
+      ['tot', 'Points read by EKO'],
+      ['src', 'By source system'],
+      ['kind', 'Raw or aggregate'],
+      ['rec', 'Read, not counted as points'],
+      ['equip', 'Equipment mapped'],
+      ['points', 'Readings received'],
+      ['read', 'Equipment with readings'],
+      ['none', 'Equipment without readings'],
+    ], 'equip points read none') },
+    { label: 'Data health', subpage: 'health', cards: page('health', [
+      ['online', 'Points online'],
+      ['stale', 'Stale'],
+      ['offline', 'Offline'],
+      ['flat', 'Flatlined or out of range'],
+      ['never', 'Never online'],
+      ['equip', 'Equipment mapped'],
+      ['read', 'Equipment with readings'],
+      ['none', 'Equipment without readings'],
+      ['points', 'Readings received'],
+    ], 'equip read none points') },
   ],
   widgets: [
-    { label: 'Side panels', widgets: [{ id: 'dc.w.alarms', label: 'Active alarms' }, { id: 'dc.w.equipment', label: 'Equipment summary' }] },
-    { label: 'Equipment tables', widgets: [table('chiller', 'Chillers'), table('cdu', 'Liquid cooling units (CDU)'), table('crah', 'CRAH units'),
-      table('fcw', 'Fan coil walls'), table('rtu', 'Rooftop units'), table('vav', 'VAV units'), table('fd', 'Fire dampers'), table('rmu', 'Ring main unit'),
-      table('tx', 'Transformers'), table('ats', 'Transfer switch'), table('gen', 'Generators'), table('mdb', 'Main boards (MDB)'), table('ups', 'UPS'),
-      table('upsdb', 'UPS boards'), table('pdu', 'PDUs'), table('smdb', 'Sub-main boards'), table('mcc', 'Motor control centres'),
-      table('db', 'Distribution boards'), table('rack', 'Racks')] },
+    { label: 'Power chain', subpage: 'power', widgets: [{ id: 'dc.power.w.chain', label: 'Power chain drawing' }, { id: 'dc.power.w.events', label: 'Sequence of events' }] },
+    { label: 'Power quality', subpage: 'pq', widgets: [{ id: 'dc.pq.w.synopsis', label: 'Synopsis, last 24 h' }, { id: 'dc.pq.w.itic', label: 'ITIC curve' }, { id: 'dc.pq.w.events', label: 'Events' }, { id: 'dc.pq.w.harmonics', label: 'Harmonics' }] },
+    { label: 'Schematic', subpage: 'schem', widgets: [{ id: 'dc.schem.w.panel', label: 'Side panel: active alarms' }] },
+    { label: 'Thermal', subpage: 'thermal', widgets: [{ id: 'dc.thermal.w.hot', label: 'Hot spots by row' }, { id: 'dc.thermal.w.hall', label: 'Hall detail' }] },
+    { label: 'Alarm Center', subpage: 'triage', widgets: [{ id: 'dc.triage.w.filters', label: 'Filters' }, { id: 'dc.triage.w.shelved', label: 'Shelved' }, { id: 'dc.triage.w.cleared', label: 'Cleared this shift' }] },
+    { label: 'Capacity', subpage: 'capacity', widgets: [{ id: 'dc.capacity.w.stranded', label: 'Stranded capacity by what limits it' }, { id: 'dc.capacity.w.perhall', label: 'Power, cooling and space per hall' }, { id: 'dc.capacity.w.peak', label: 'Peak power against design' }, { id: 'dc.capacity.w.detail', label: 'Detail per hall' }] },
+    { label: 'Liquid cooling (CDU)', subpage: 'cdu', widgets: [{ id: 'dc.cdu.w.loop', label: 'Loop view' }, { id: 'dc.cdu.w.health', label: 'Loop health' }, { id: 'dc.cdu.w.pod', label: 'Alarms on this pod and control state' }] },
+    { label: 'Generators', subpage: 'gens', widgets: [{ id: 'dc.gens.w.units', label: 'All generators' }] },
+    { label: 'Efficiency', subpage: 'eff', widgets: [{ id: 'dc.eff.w.chart', label: 'PUE and the outdoor air' }, { id: 'dc.eff.w.rules', label: 'Rules' }] },
+    { label: 'KPIs', subpage: 'kpi', widgets: [{ id: 'dc.kpi.w.ch', label: 'PUE and where the power goes' }, { id: 'dc.kpi.w.env', label: 'Time in the ASHRAE envelope, by row' }, { id: 'dc.kpi.w.env24', label: 'Time in the envelope per row, 24 hours' }, { id: 'dc.kpi.w.util', label: 'Power, cooling and space by room and row' }, { id: 'dc.kpi.w.day', label: 'Daily energy, last 30 days' }, { id: 'dc.kpi.w.mon', label: 'Monthly energy, last 12 months' }, { id: 'dc.kpi.w.by', label: 'By period' }, { id: 'dc.kpi.w.water', label: 'Water' }] },
+    { label: 'CFD', subpage: 'cfd', widgets: [{ id: 'dc.cfd.w.scenarios', label: 'Scenarios' }, { id: 'dc.cfd.w.row', label: 'Row inlets, measured and modelled' }, { id: 'dc.cfd.w.vs', label: 'Model against sensors' }, { id: 'dc.cfd.w.pictures', label: 'Pictures of the air' }, { id: 'dc.cfd.w.plane', label: 'Modelled air temperature' }] },
+    { label: 'Correlation', subpage: 'corr', widgets: [{ id: 'dc.corr.w.chart', label: 'IT load, power, cooling and heat over time' }] },
+    { label: 'Points used', subpage: 'points', widgets: [{ id: 'dc.points.w.table', label: 'By use case' }, { id: 'dc.points.w.halls', label: 'By hall' }] },
+    { label: 'Rack changes (DCIM)', subpage: 'rc', widgets: [{ id: 'dc.rc.w.list', label: 'Changes from the DCIM' }, { id: 'dc.rc.w.elev', label: 'Rack elevation' }, { id: 'dc.rc.w.checks', label: 'Checks after the change' }, { id: 'dc.rc.w.rule', label: 'Flag rule' }] },
+    { label: 'Data health', subpage: 'health', widgets: [{ id: 'dc.health.w.detail', label: 'Integrations and detail tabs' }] },
+    { label: 'Equipment tables (Live view)', widgets: [table('chiller', 'Chillers'), table('cdu', 'Liquid cooling units (CDU)'), table('crah', 'CRAH units'), table('fcw', 'Fan coil walls'), table('rtu', 'Rooftop units'), table('vav', 'VAV units'), table('fd', 'Fire dampers'), table('rmu', 'Ring main unit'), table('tx', 'Transformers'), table('ats', 'Transfer switch'), table('gen', 'Generators'), table('mdb', 'Main boards (MDB)'), table('ups', 'UPS'), table('upsdb', 'UPS boards'), table('pdu', 'PDUs'), table('smdb', 'Sub-main boards'), table('mcc', 'Motor control centres'), table('db', 'Distribution boards'), table('rack', 'Racks')] },
   ],
+  // Its Alarm Center: its own menu entry by default, or inside Data Centre (Dashboard Setup)
+  alarmCenter: 'triage',
   // Each also in module.js: its nav "subs" entry, page and words
   subpages: [
     { id: 'power', label: 'Power chain' },
@@ -75,7 +226,7 @@ export const datacentreModule = {
   ],
   // As in the reference: these four pages, with the subpages a data centre has. HVAC and the rest can be ticked.
   pages: {
-    on: ['systems', 'assets', 'maintenance', 'security'],
+    on: ['alarm-center', 'systems', 'assets', 'maintenance', 'security'],
     off: ['systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
       'security.intr', 'security.fire', 'security.power', 'security.nurse', 'security.health'],
   },

@@ -229,7 +229,7 @@ export interface ProjectNavigation {
   tileNearPlane?: boolean
 }
 
-export type DashboardCanvasPage = 'power' | 'anom'
+export type DashboardCanvasPage = 'power' | 'anom' | 'water' | 'gas'
 export type DashboardCanvasRole = 'operator' | 'executive' | 'engineer' | 'security' | 'fm'
 
 interface DashboardCanvasWidget {
@@ -507,7 +507,7 @@ export interface ProjectApiSettings {
   finMeters?: MeterLink[]
   /** Data Centre: each piece of equipment and the FIN point behind each of its readings */
   finDcEquipment?: DcEquipmentLink[]
-  /** PMU measurement: Anomalies leads with every meter, not only the main ones */
+  /** Show all available meters in the Anomalies charts and cards. */
   anomalyAllMeters?: boolean
   finBaseUrl?: string
   finProjectName?: string

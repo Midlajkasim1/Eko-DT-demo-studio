@@ -28,6 +28,7 @@ window.EKO_SEC = (function(){
     const eng = E && E.engine, d = E && E.data.security;
     const setup = eng && eng.cameraSetup ? eng.cameraSetup() : null;
     if(!d || !setup || setup === camSetup) return;
+    if(d.demoCameras && !(setup.cameras || []).length) return;
     camSetup = setup;
     d.cameras = (setup.cameras || []).map(c => ({ id: c.name, gid: c.guid, en: c.name, ar: c.name, room: c.room, storey: c.storey, clip: c.clip, recording: c.clip !== 'none' }));
   }

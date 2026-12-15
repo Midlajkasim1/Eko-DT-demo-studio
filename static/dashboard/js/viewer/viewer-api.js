@@ -29,7 +29,8 @@ window.EKO_VIEWER = (function(){
        onError(cb)                    cb({code, message}) on failure.
 
      camera
-       flyTo(assetId)                 frame the asset. No-op + warn if unknown.
+       canFrameAsset(assetId, options) optional async check for a model element before opening the viewer
+       flyTo(assetId)                 frame the asset, returning false if it cannot be framed
        resetView()                    home camera.
        cameraMoved() → bool           D71 (optional): camera differs from home —
                                       drives the Reset button's live state.

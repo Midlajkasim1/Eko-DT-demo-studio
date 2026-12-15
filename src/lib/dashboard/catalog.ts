@@ -93,6 +93,37 @@ interface DashboardWidget {
 interface DashboardContentPage {
   module: DashboardModuleId
   subpage?: string
+  /** A plug-in's own list for a page of the dashboard: only its template shows it */
+  template?: string
+}
+
+/** The page itself, as against one of its subpages */
+export const MAIN_PAGE = '#page'
+
+/** The subpage of a page that a KPI card or widget is on (the card's own, else its group's), or MAIN_PAGE. A subpage the page does
+    not list (a plug-in's Alarm Center shown as its own page) counts as the page itself. */
+export function contentSubpage(page: { subpages: readonly { id: string }[] }, group: { subpage?: string }, item?: { subpage?: string }): string {
+  const id = item?.subpage ?? group.subpage
+  return id && page.subpages.some(sub => sub.id === id) ? id : MAIN_PAGE
+}
+
+/** A page's KPI or widget groups with only the items of one subpage (or of MAIN_PAGE); '' keeps them all. Groups left empty go. */
+export function groupsOnSubpage<G extends { subpage?: string }, I extends object>(page: { subpages: readonly { id: string }[] },
+  groups: readonly G[], items: (group: G) => readonly I[], subpage: string, withItems: (group: G, items: I[]) => G): G[] {
+  if (!subpage) return [...groups]
+  return groups.map(group => withItems(group, items(group).filter(item => contentSubpage(page, group, item as { subpage?: string }) === subpage)))
+    .filter(group => items(group).length > 0)
+}
+
+/** A page's groups for one template. A plug-in template with its own Overview lists that in place of the standard one, which it does not draw.
+    A plug-in's Alarm Center in the menu (alarmCenterPlace 'menu', the default) lists its groups under the Alarm Center page. */
+export function templateContent<G extends DashboardContentPage>(groups: readonly G[], module: DashboardModuleId, template: string | undefined,
+  alarmCenterPlace?: 'menu' | 'module'): G[] {
+  const plugin = PLUGIN_MODULES.find(item => item.id === template)
+  const own = module === 'overview' && !!plugin?.overview
+  const moved = plugin?.alarmCenter && alarmCenterPlace !== 'module' ? plugin.alarmCenter : undefined
+  return groups.filter(group => moved && group.module === plugin?.id && group.subpage === moved ? module === 'alarm-center'
+    : group.module === module && (own ? group.template === template : !group.template))
 }
 
 interface DashboardWidgetGroup extends DashboardContentPage {
@@ -102,6 +133,7 @@ interface DashboardWidgetGroup extends DashboardContentPage {
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
   ...PLUGIN_MODULES.flatMap(module => (module.widgets ?? []).map(group => ({ module: module.id, ...group }))),
+  ...PLUGIN_MODULES.flatMap(module => (module.overview?.widgets ?? []).map(group => ({ module: 'overview' as const, template: module.id, ...group }))),
   { module: 'overview', label: 'Overview', widgets: [
     { id: 'widget.overview.alarmsPanelT', label: 'Alarm List' },
     { id: 'widget.overview.alarmsBySys', label: 'Alarms by System' },
@@ -272,13 +304,13 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetGroup[] = [
     { id: 'widget.utilities.alarms', label: 'Active Utility Alarms' },
   ] },
   { module: 'utilities', subpage: 'water', label: 'Water', widgets: [
-    { id: 'widget.wtDaily', label: "Daily Water Usage", fixedPosition: true },
-    { id: 'widget.waterAlarmsT', label: "Water Alarms", fixedPosition: true },
+    { id: 'widget.wtDaily', label: "Daily Water Usage" },
+    { id: 'widget.waterAlarmsT', label: "Water Alarms" },
   ] },
   { module: 'utilities', subpage: 'gas', label: 'Gas', widgets: [
     { id: 'widget.gasDailyT', label: "Daily Gas Consumption", excludeAdnoc: true },
+    { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true },
     { id: 'widget.gasBasis', label: "Gas Meter Basis", excludeAdnoc: true },
-    { id: 'widget.gasAlarmsT', label: "Gas Alarms", excludeAdnoc: true, fixedPosition: true },
   ] },
 ]
 
@@ -299,6 +331,7 @@ interface DashboardKpiGroup extends DashboardKpiAvailability, DashboardContentPa
 
 export const DASHBOARD_KPIS: readonly DashboardKpiGroup[] = [
   ...PLUGIN_MODULES.flatMap(module => (module.kpis ?? []).map(group => ({ module: module.id, ...group }))),
+  ...PLUGIN_MODULES.flatMap(module => (module.overview?.kpis ?? []).map(group => ({ module: 'overview' as const, template: module.id, ...group }))),
   { module: 'overview', label: 'Site Summary', cards: [
     { id: 'overview.energy', label: "Energy Today" },
     { id: 'overview.facility', label: "Facility Load", profiles: ['medicalLive', 'medicalDemo'] },

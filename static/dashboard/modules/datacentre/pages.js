@@ -240,6 +240,13 @@
   };
 
   /* ---------- Security ---------- */
+  /* the hospital's Security & life safety demo, as the extended module set shows it */
+  const med = window.EKO_DATA.medical;
+  if(med && med.security && !site.security){
+    site.security = Object.assign(JSON.parse(JSON.stringify(med.security)), { demoCameras: true });
+    const plan = (((med.viewer || {}).scene || {}).images || {}).photo;
+    if(plan) site.planImage = plan.charAt(0) === '/' ? plan : '/static/dashboard/' + plan.replace(/^\.\//, '');
+  }
   const slot = (E, k, state) => row('ring', esc(w(E, 'sec.' + k)), w(E, 'sec.' + state));
   P.WIDGETS.dcSecSummary = E => C().summaryShell(E, E.t('sec.ovT'), `<section class="dcSy">${[['cams', 'notModel'], ['access', 'notModel'], ['fire', 'notModel'], ['evac', 'evacNo']].map(x => slot(E, x[0], x[1])).join('')}</section>`);
   P.WIDGETS.dcSecPanel = E => C().modShell(E, w(E, 'sec.slots'), '', '', block(E, w(E, 'sec.slots'), ['slotAcc', 'slotCctv', 'slotFire', 'slotSupp'].map(k => slot(E, k, 'notConn')), w(E, 'sec.slotsI'), 'slots'));
@@ -274,7 +281,7 @@
   const full = (id, type) => { L[id] = { schemaVersion: 1, pageId: id, archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type, grid: { x: 0, y: 0, w: 24, h: 12 } } ] }; };
   over('systems', 'dcSysSummary', 'dcSysPanel');
-  over('sec', 'dcSecSummary', 'dcSecPanel');
+  if(site.security) over('sec', 'secSummary', 'secPanel'); else over('sec', 'dcSecSummary', 'dcSecPanel');
   full('sys-data', 'dcDh');
   full('sec-evac', 'dcEvac');
   full('mnt', 'dcMnt');

@@ -1,64 +1,5 @@
 import { useEffect, useState } from 'react'
-
-// Current routes first, legacy second — matches backend/login.html behavior
-const STATUS_URLS = ['/api/auth/status', '/api/fin/status']
-const LOGIN_URLS = ['/api/auth/login', '/api/fin/login']
-// Who THIS browser is signed in as (its session cookie). The status above says only whether the
-// backend is connected to FIN, which another browser's sign-in also makes true.
-const ME_URLS = ['/api/auth/me', '/api/fin/me']
-
-async function requestFirst(urls: string[], options?: RequestInit): Promise<Response | null> {
-  let lastErr: unknown = null
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, options)
-      if (res.status !== 404) return res
-    } catch (err) {
-      lastErr = err
-    }
-  }
-  if (lastErr) throw lastErr
-  return null
-}
-
-export interface SessionStatus {
-  reachable: boolean
-  /** This browser has a session (from /api/auth/me), not "the backend is connected to FIN" */
-  authenticated: boolean
-  /** The session could not be checked (server or network error): retry, never assume */
-  error?: boolean
-  displayName?: string
-  serverUrl?: string
-}
-
-/** 'signed_in' | 'signed_out' (401, or a backend without /me) | 'error' */
-async function sessionHere(): Promise<'signed_in' | 'signed_out' | 'error'> {
-  try {
-    const res = await requestFirst(ME_URLS, { cache: 'no-store', credentials: 'same-origin' })
-    if (!res || res.status === 401) return 'signed_out'
-    return res.ok ? 'signed_in' : 'error'
-  } catch {
-    return 'error'
-  }
-}
-
-export async function checkSession(): Promise<SessionStatus> {
-  try {
-    const res = await requestFirst(STATUS_URLS, { cache: 'no-store' })
-    if (!res || !res.ok) return { reachable: false, authenticated: false }
-    const data = await res.json()
-    const here = await sessionHere()
-    return {
-      reachable: true,
-      authenticated: here === 'signed_in',
-      error: here === 'error',
-      displayName: data.display_name,
-      serverUrl: data.server_url,
-    }
-  } catch {
-    return { reachable: false, authenticated: false }
-  }
-}
+import { signInHere } from '@/viewer/finSession'
 
 interface SignInOverlayProps {
   ready: boolean
@@ -86,42 +27,13 @@ export function SignInOverlay({ ready, displayName, serverUrl, notice, onRetry, 
     e.preventDefault()
     setMessage('')
     setBusy(true)
-    try {
-      const res = await requestFirst(LOGIN_URLS, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username,
-          password,
-          server_url: server.trim().replace(/\/+$/, ''),
-        }),
-      })
-      if (!res) {
-        setMessage('Login endpoint not found. Restart the server and try again.')
-        setBusy(false)
-        return
-      }
-      const data = await res.json().catch(() => ({}))
-      if (res.ok && data.status === 'success') {
-        // FIN accepted the sign-in; carry on once the server confirms this browser's session
-        const here = await sessionHere()
-        if (here === 'signed_in') {
-          window.dispatchEvent(new Event('eko-auth-changed'))   // the dashboard bell asks the server again
-          onSuccess()
-          return
-        }
-        setMessage(here === 'signed_out'
-          ? 'Signed in, but this browser did not keep the session. Allow cookies for this site and try again.'
-          : 'Signed in, but the session could not be confirmed. Try again.')
-        setBusy(false)
-        return
-      }
-      setMessage(`Access Denied: ${data.detail || data.message || 'Invalid Credentials'}`)
-      setBusy(false)
-    } catch {
-      setMessage('Connection Error: Server Unreachable')
-      setBusy(false)
+    const { result, message } = await signInHere(username, password, server)
+    if (result === 'ok') {
+      onSuccess()
+      return
     }
+    setMessage(message)
+    setBusy(false)
   }
 
   return (

@@ -969,7 +969,16 @@
           <button class="nvi" data-act="nfPage"><span class="nvic">${icon('bell',17)}</span><span class="nlbl">${esc(E.t('nfTitle'))}</span></button>`}
           <button class="nvi" data-act="dlg" data-v="help" aria-haspopup="dialog"><span class="nvic">${icon('help',17)}</span><span class="nlbl">${esc(E.t('hpTitle'))}</span></button></div></div>`;
     }
-    if(E.state.signedOut) return `<div class="signedout" role="dialog" aria-modal="true" aria-label="${esc(E.t('signedOutT'))}"><div class="signedoutcard">${C.brandLogo(E)}<h2>${esc(E.t('signedOutT'))}</h2><p class="tCap">${esc(E.t('signedOutD'))}</p><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div></div>`;   /* D129 */
+    if(E.state.signedOut){ const lost = E.state.signedOutWhy === 'lost', tk = lost ? 'sessionLostT' : 'signedOutT', f = hostSignIn() && E.state.signInForm;
+      const act = f ? `<form class="signinform">
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInServer'))}</span><input class="dgfin" name="server" type="text" dir="ltr" autocomplete="url" required value="${esc(f.server)}"></label>
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInUser'))}</span><input class="dgfin" name="user" type="text" dir="auto" autocomplete="username" required value="${esc(f.user)}"></label>
+          <label class="rpfld"><span class="tCap">${esc(E.t('signInPass'))}</span><input class="dgfin" name="pass" type="password" dir="ltr" autocomplete="current-password" required></label>
+          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(f.err === 'denied' ? 'signInDenied' : 'signInFailed'))}</p>` : ''}
+          <button class="btnP" type="submit"${f.busy ? ' disabled' : ''}>${esc(E.t(f.busy ? 'signingIn' : 'signIn'))}</button></form>`
+        : `<div class="row gap8"><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div>`;
+      return `<div class="scrim"></div><div class="dlg dlgsignin" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}">
+        <div class="dlghead"><h2>${esc(E.t(tk))}</h2></div><p class="tCap">${esc(E.t(lost ? 'sessionLostD' : 'signedOutD'))}</p>${act}</div>`; }   /* D129 */
     if(window.EKO_BRIEF) out += window.EKO_BRIEF.overlay(E);   /* E15: the Brief floats over the page, a transient surface */
     if(window.EKO_AI) out += window.EKO_AI.launcher(E) + window.EKO_AI.panel(E);   /* D132/D133: the launcher, the scrim and the conversation, with or without a dialog */
     if(!d) return out + (window.EKO_POINT_CONTROL ? window.EKO_POINT_CONTROL.overlay(E) : '') + (window.EKO_CTL ? window.EKO_CTL.overlays(E) : '') + (window.EKO_NF ? window.EKO_NF.overlays(E) : '') + (window.EKO_PWA ? window.EKO_PWA.overlays(E) : '');
@@ -1225,7 +1234,7 @@
           ${filtered ? `<button class="statlink acreset" data-act="fltReset">${esc(E.t('acReset'))}</button>` : ''}</div>
         ${E.wording() === 'plain' ? `<div class="alldisc"><button class="statlink" data-act="alertDetails" aria-pressed="${details}">${esc(E.t(details ? 'hideTech' : 'discloseTech'))}</button></div>` : ''}
         <div class="aclist">${rows || `<p class="alempty">${esc(E.t(filtered ? 'acNoMatches' : 'allClearShort'))}</p>`}</div>
-        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}${acPage ? `<button type="button" class="statlink acpagelink" data-act="goMod" data-mod="alarm-center" data-page="alarm-center">${esc(E.t('acOpenCenter'))}</button>` : ''}</div>
+        <div class="alfoot">${safetyRoute ? `<button type="button" class="statlink" data-act="goSub" data-mod="${safetyRoute.mod}" data-sub="${safetyRoute.sub}" data-page="${esc(safetyRoute.page)}">${safetyLabel}</button>` : safetyLabel}${acPage ? `<button type="button" class="statlink acpagelink" data-act="goMod" data-mod="alarm-center" data-page="${esc(acPage.pageId)}">${esc(E.t('acOpenCenter'))}</button>` : ''}</div>
       </div>`;
     } else if(d === 'switcher'){
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
@@ -1277,9 +1286,13 @@
     }
     slot.replaceChildren(...document.querySelectorAll('#overlays > .pwastale, #overlays > .pwaupdate'));
   }
+  let signedOutHtml = '';
   function paintOverlays(){
     const host = $('overlays');
     const html = overlays();
+    /* an unchanged signed-out screen is not rebuilt, so the sign-in form keeps what is typed and the focus */
+    if (E.state.signedOut && html === signedOutHtml && host.querySelector('.dlgsignin')) { placeStatusBand(); return; }
+    signedOutHtml = E.state.signedOut ? html : '';
     if (E.coreUi && E.state.dlg === 'alerts' && host.querySelector('.dlgalerts') && window.EKO_MORPH) {
       window.EKO_MORPH.into(host, html);
     } else host.innerHTML = html;
@@ -1378,6 +1391,10 @@
     }
     /* Locate in 3D on the register's strip lasts while the located asset's panel is open: its Back to Assets is in that
        panel. Closing the panel, or Reset clearing the selection, brings the table back instead of leaving the view stuck. */
+    if(E.state.locFocus?.pending && E.state.assetSel !== E.state.locFocus.assetSel) {
+      E.state.locFocus = null;
+      E.state.modelFs = false;
+    }
     if(E.state.locFocus && !E.state.assetSel && !E.state.locFocus.back && !E.stacked()) E.state.locFocus = null;
     applyPageOrder();
     if(window.EKO_ADDONS) window.EKO_ADDONS.apply(E);   /* D125: entitlements stamp locked/hidden before anything reads the nav */
@@ -1581,6 +1598,7 @@
   /* ------------------------------- actions --------------------------------- */
   /* D75: every transient message goes through the ONE feedback toast */
   function toast(msg, tone, action){ if(window.EKO_FB) window.EKO_FB.toast({ text: msg, tone: tone || 'info', action }); }
+  let locateRequest = 0;
   /* Keep the model highlight in sync with the equipment selected in the viewer. */
   let painted = null;
   function syncPaint(){
@@ -1624,7 +1642,7 @@
       leave(){ window.EKO_SECW.leave(E); E.set({}); } },
     { on(){ const b = E.state.secLocated; return b && window.EKO_SEC ? { text: b.id } : null; }, leave(){ window.EKO_SEC.ACTS.secLocatedBack(); } },
     { on(){ const v = E.state.hmRoomView, room = v && ((E.data.heat || {}).rooms || []).find(r => r.guid === v.guid); return room ? { text: room.name || room.guid } : null; }, leave(){ endRoomFly(); } },
-    { on(){ const lf = E.state.locFocus; return lf ? { text: located(), key: lf.back ? 'backToAssets' : 'back' } : null; }, leave(){ ACTS.locBack(); } },
+    { on(){ const lf = E.state.locFocus; return lf && !lf.pending ? { text: located(), key: lf.back ? 'backToAssets' : 'back' } : null; }, leave(){ ACTS.locBack(); } },
     { on(){ const from = E.state.mkFrom; return from && !from.pending && from.for === E.state.paint ? { text: located() } : null; }, leave: leaveSelection },
     { on(){ const b = E.state.bimBack; return b ? { text: b.label || '', key: b.labelKey } : null; }, leave(){ ACTS.bimBack(); } }
   ];
@@ -1705,6 +1723,59 @@
       try { window.dispatchEvent(new Event('eko-auth-changed')); } catch(e){}
     });
   }
+  /* The host's sign-in; FIN-hosted copies have no backend to sign in to */
+  function hostSignIn(){
+    const inj = window.INJECTED_PROJECT_CONFIG || {};
+    return typeof inj.signIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.signIn : null;
+  }
+  const signInField = name => document.querySelector(`.signinform input[name="${name}"]`);
+  function showSignedOut(why){
+    try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
+    if(window.EKO_SURF) window.EKO_SURF.closeAll(); E.state.rolePreview = null;
+    const form = hostSignIn() ? { user:'', server:'', busy:false, err:null } : null;
+    E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true, signedOutWhy:why, signInForm:form });
+    if(!form) return;
+    signInField('user')?.focus();
+    fetch('/api/fin/status', { cache:'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null).then(status => {
+      const input = signInField('server');
+      if(input && !input.value && status && status.server_url) input.value = status.server_url;
+    });
+  }
+  function resumeSignedIn(){
+    E.set({ signedOut:false, signedOutWhy:null, signInForm:null });
+    try { if(window.DashboardData && window.DashboardData.start) window.DashboardData.start(); } catch(e){}
+  }
+  listen(document, 'submit', ev => {
+    if(window.EKO !== E || !(ev.target instanceof Element) || !ev.target.matches('.signinform')) return;
+    ev.preventDefault();
+    const signIn = hostSignIn(), f = E.state.signInForm;
+    if(!signIn || !f || f.busy) return;
+    const user = signInField('user').value.trim(), server = signInField('server').value.trim(), pass = signInField('pass').value;
+    E.set({ signInForm:{ user, server, busy:true, err:null } });
+    Promise.resolve().then(() => signIn(user, pass, server)).catch(() => 'failed').then(result => {
+      if(window.EKO !== E || !E.state.signedOut) return;
+      if(result === 'ok'){ resumeSignedIn(); return; }
+      E.set({ signInForm:{ user, server, busy:false, err: result === 'denied' ? 'denied' : 'failed' } });
+      signInField('pass')?.focus();
+    });
+  });
+  /* A session that was live and now answers 401: expired, FIN dropped it, or the backend restarted */
+  listen(window, 'eko-session-lost', () => {
+    if(window.EKO !== E || E.state.signedOut || signingOut) return;
+    try { if(window.DashboardData && window.DashboardData.stop) window.DashboardData.stop(); } catch(e){}
+    showSignedOut('lost');
+  });
+  /* Signed in again from anywhere: back once this browser has a session and FIN is connected */
+  let signInCheck = 0;
+  listen(window, 'eko-auth-changed', () => {
+    if(window.EKO !== E || !E.state.signedOut) return;
+    const check = ++signInCheck;
+    const ok = url => fetch(url, { cache:'no-store', credentials:'same-origin' }).then(res => res.ok ? res.json() : null).catch(() => null);
+    Promise.all([ok('/api/auth/me'), ok('/api/fin/status')]).then(([me, status]) => {
+      if(check !== signInCheck || window.EKO !== E || !E.state.signedOut || !me || !status || !status.connected) return;
+      resumeSignedIn();
+    });
+  });
 
   /* Reset is everything back to how the viewer opens: camera, floor, style,
      layers, and the selection too (popup, equipment colour, asset panel).
@@ -1943,8 +2014,7 @@
       signingOut = true;
       endFinSession().finally(() => {
         signingOut = false;
-        try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
-        if(window.EKO_SURF) window.EKO_SURF.closeAll(); E.state.rolePreview = null; E.set({ dlg:null, assetSel:null, mobMore:false, signedOut:true });
+        showSignedOut('signedOut');
       });
     },
     /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
@@ -2042,26 +2112,55 @@
       if(window.EKO_CMMS) window.EKO_CMMS.createWorkOrder({ assetId: id });
       else { delete E.state.woPhase[id]; render(); } },
     woOpen(el){ E.set({ assetSel: el.dataset.asset, apTab: 'alarms' }); },
-    locate(el){ const id = el.dataset.asset;
-      const a = E.data.alarms.find(x => x.asset === id);
+    async locate(el){ const id = el.dataset.asset;
+      if(E.state.locFocus?.pending && E.state.locFocus.assetSel === id) return;
+      const selectedAlarm = E.alarm(E.state.apAlarmId);
+      const a = selectedAlarm?.asset === id ? selectedAlarm : E.data.alarms.find(x => x.asset === id);
+      const request = ++locateRequest;
+      const current = (page, asset) => window.EKO === E && !E.state.signedOut && request === locateRequest
+        && E.state.pageId === page && E.state.assetSel === asset;
+      const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
+      const selected = E.state.assetSel;
+      const options = { besidePanel: true, bimId: a?.bimId };
+      let found;
+      try {
+        const engine = E.engine;
+        found = engine.canFrameAsset ? await engine.canFrameAsset(id, options) : engine.locatable?.(id);
+      } catch { found = false; }
+      if(!current(from.pageId, selected)) return;
+      if(found === false){ toast(E.t('assetLocateFailed', { name: id }), 'warn'); return; }
       /* Three cases, none saved. The desktop Asset Register has its own model strip: Locate in 3D is a view
          state there (locFocus) that hides only the central grid, so the Studio chrome and the asset panel stay.
          A stacked layout (no strip) opens the Overview's full-screen model, and Back returns to this page.
          Any other page just moves the camera, as it always did. */
       const strip = document.querySelector('.regmodelwrap, .regrail');   /* the collapsed model is the Model rail: Locate opens it */
       const onStrip = !!strip && strip.getClientRects().length > 0;
-      const from = { pageId: E.state.pageId, module: E.state.module, sub: E.state.sub };
+      const prevFocus = E.state.locFocus?.pending ? null : E.state.locFocus;
+      const prevFullscreen = E.state.modelFs;
+      let focus = null;
       if(!onStrip && E.stacked()){
         if(E.state.pageId !== 'marsa-overview') E.go('marsa-overview', 'overview', null);   /* go() ends any focus and resets the model */
-        E.state.locFocus = { assetSel: id, back: from.pageId === 'marsa-overview' ? null : from };
-        E.state.assetSel = id; E.state.modelFs = true; E.state.mkPop = null;
+        focus = { assetSel: id, back: from.pageId === 'marsa-overview' ? null : from, pending: true };
+        E.set({ locFocus: focus, assetSel: id, modelFs: true, mkPop: null });
       } else if(onStrip){
-        E.state.locFocus = { assetSel: id, back: null }; E.state.assetSel = id; E.state.mkPop = null;
+        focus = { assetSel: id, back: null, pending: true };
+        E.set({ locFocus: focus, assetSel: id, mkPop: null });
       }
-      E.state.mkFrom = wayBack(id);
-      E.state.mkPulse = a ? a.id : null; E.state.paint = id; render();   /* located equipment is coloured like a marker tap */
-      E.engine.flyTo(id);
-      setTimeout(() => { E.state.mkPulse = null; render(); }, 2200); },
+      const page = E.state.pageId, asset = E.state.assetSel;
+      const back = wayBack(id);
+      try { found = await E.engine.flyTo(id, options); }
+      catch { found = false; }
+      if(!current(page, asset)) return;
+      if(found === false){
+        if(focus?.back) E.go(from.pageId, from.module, from.sub);
+        if(focus) E.set({ locFocus: prevFocus, modelFs: prevFullscreen, assetSel: selected });
+        toast(E.t('assetLocateFailed', { name: id }), 'warn');
+        return;
+      }
+      if(focus) focus.pending = false;
+      E.set({ mkFrom: back, mkPulse: a?.id || null, paint: id });
+      if(a) setTimeout(() => { if(E.state.mkFrom === back) E.set({ mkPulse: null }); }, 2200);
+    },
     /* Back to Assets (also Escape): leaves the focus. On the strip that is only the flag (the panel and the
        highlight stay); a stacked layout goes back to the page it came from, and go() resets the model for it. */
     /* Back from the model to the view that opened it (Live Twin: Back to Schematic), stored in state.bimBack by that view */
@@ -2566,6 +2665,7 @@
   listen(document, 'keydown', ev => {
     if (window.EKO !== E) return;
     if(E.state.wall){ if(window.EKO_WALL) window.EKO_WALL.onKey(ev); return; }   /* D108: Escape exits; any other key only raises the exit hint */
+    if(E.state.signedOut) return;   /* the page behind the sign-in takes no shortcuts */
     if(ev.target.classList && ev.target.classList.contains('aphnav')){
       const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 }[ev.key], n = +ev.target.dataset.n;
       const k = ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : d != null ? apHistAt() + d : null;

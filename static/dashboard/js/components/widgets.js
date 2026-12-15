@@ -1731,9 +1731,9 @@ window.EKO_C = (function(){
       data-tip="${esc(t('cwo'))}" aria-label="${esc(t('cwo'))}">${icon('wrench',15)}</button>`;
   }
   /* the other two header actions share one shape */
-  function apAct(act, id, ic, label){
+  function apAct(act, id, ic, label, disabled){
     return `<button class="iconbtn icon28 apact tipU" data-act="${act}" data-asset="${esc(id)}"
-      data-tip="${esc(label)}" aria-label="${esc(label)}">${ic === 'external' ? dicon('external',15) : icon(ic,15)}</button>`;
+      data-tip="${esc(label)}" aria-label="${esc(label)}"${disabled ? ' disabled' : ''}>${ic === 'external' ? dicon('external',15) : icon(ic,15)}</button>`;
   }
 
   /* --------------------- D147: THE PANEL'S BUILDING BLOCKS ------------------
@@ -2082,6 +2082,9 @@ window.EKO_C = (function(){
     const als = (r.alarms||[]).map(x=>E.alarm(x)).filter(Boolean);   /* a refresh can retire an alarm id the row still lists */
     const worst = ['critical','high','medium'].map(s => als.find(a => a.sev === s)).find(Boolean) || als[0];
     const selectedAlarm = als.find(a => a.id === E.state.apAlarmId) || worst;
+    const modelState = E.engine?.modelElementState?.(id, r.bimId || selectedAlarm?.bimId);
+    const modelKey = { unlinked: 'assetModelUnlinked', missing: 'assetModelMissing', checking: 'assetModelChecking' }[modelState];
+    const modelNote = modelKey ? t(modelKey) : '';
     /* The floor and the type; whichever is missing leaves no stray separator */
     const ctx = [arL ? (r.levelAr || r.level) : r.level, arL ? (r.typeAr || r.typeEn) : r.typeEn].filter(Boolean).join(' \u00b7 ');
     const controlPoints = (r.points || []).filter(p => p?.id && p.control);
@@ -2287,7 +2290,7 @@ window.EKO_C = (function(){
         docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
       });
     }
-    const back = E.state.locFocus && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
+    const back = E.state.locFocus && !E.state.locFocus.pending && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
     const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
     const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
     if (medicalCard) {
@@ -2295,12 +2298,13 @@ window.EKO_C = (function(){
       const raisedWo = !E.medicalLiveUi && E.state.woRaised[id];
       const alarms = als.map(a => raisedWo ? { ...medicalAlarm(E, a), wo: { id: String(raisedWo), status: 'open' } } : medicalAlarm(E, a));
       const asset = medicalAsset(r);
+      if(modelState) asset.modelEl = modelState === 'ready';
       if (endYmd) asset.wtyEnd = new Date(endYmd.y, endYmd.m - 1, endYmd.d, 23, 59, 59, 999).toISOString();
       const cardTab = { alarms: 'alarm', om: 'docs', warranty: 'docs', workorder: 'activity' }[tab] || tab;
       const sector = r.workOrders?.length ? [{ id: 'workorder', label: t('apWoTab') }] : [];
       return panel + window.EKO_CARDUI.frame({
         asset, alarms, alarm: alarms.find(a => a.id === selectedAlarm?.id),
-        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: !E.medicalLiveUi, shelve: ['technician', 'engineer', 'manager'].includes(E.role()) }, showPointNote: false,
+        lang: E.lang, tab: cardTab, body, sector, can: { control: !!ctl, raise: !E.medicalLiveUi, shelve: ['technician', 'engineer', 'manager'].includes(E.role()) }, showPointNote: false, modelNote,
         headerActions: eqLabelsEye(E, r) + wide
       }) + '</aside>';
     }
@@ -2309,24 +2313,26 @@ window.EKO_C = (function(){
     const badge = `<span class="cbadge" data-sev="${worst ? worst.sev : 'none'}">${als.length}</span>`;
     const woBadge = orders.length ? `<span class="cbadge" data-sev="${woOver ? 'high' : 'none'}">${orders.length}</span>` : '';
     const tabBtn = (k, lbl, extra) => `<button class="aptab" data-on="${tab===k}" data-act="apTab" data-v="${k}">${esc(lbl)}${extra||''}</button>`;
+    const mobileLocate = `<button class="btnG" data-act="locate" data-asset="${esc(id)}"${modelNote ? ' disabled' : ''}>${esc(t('locate3d'))}</button>`;
     return `${panel}
       <div class="aphead">
         <span class="tMono grow fw6" data-tip="${esc(id)}" data-tipif="trunc">${esc(id)}</span>
         <span class="apacts" role="group" aria-label="${esc(t('apActions'))}">
-          ${apAct('locate', id, 'box', t('locate3d'))}${woIcon(E, id)}${apAct('none', id, 'external', t('apCafmOpen'))}</span>
+          ${apAct('locate', id, 'box', t('locate3d'), !!modelNote)}${woIcon(E, id)}${apAct('none', id, 'external', t('apCafmOpen'))}</span>
         ${eqLabelsEye(E, r)}
         <button class="iconbtn icon26 aibtn tipU" data-act="aiOpen" data-ai-label="${esc(id)}" data-ai-topic="alarms" data-ai-cap="${esc(arL?(r.levelAr||r.level):r.level)}" data-tip="${esc(t('ai.about'))}" aria-label="${esc(t('ai.about'))}">${icon('spark',16)}</button>
         ${wide}
         <button class="iconbtn icon26" data-act="closeAsset" aria-label="${esc(t('close'))}">${icon('x',12)}</button>
       </div>
       <div class="apctx" data-tip="${esc(ctx)}" data-tipif="trunc">${esc(ctx)}</div>
+      ${modelNote ? `<div class="apctx">${esc(modelNote)}</div>` : ''}
       <div class="aptabs">${tabBtn('alarms', t('apAlarms'), badge)}${tabBtn('activity', t('apActivityTab'))}${tabBtn('analytics', t('apFullT'))}${tabBtn('om', t('apOmTab'))}${tabBtn('warranty', t('apWtyTab'))}${tabBtn('workorder', t('apWoTab'), woBadge)}${ctl?tabBtn('control', t('apControlTab')):''}</div>
       <div class="apbody">${body}</div>
       <div class="apfoot apfootmob">
         ${E.state.woRaised[id] || (E.state.woPhase||{})[id]
-          ? `${woBtn(E, id)}<button class="btnG" data-act="locate" data-asset="${esc(id)}">${esc(t('locate3d'))}</button>`
+          ? `${woBtn(E, id)}${mobileLocate}`
           : `<button class="btnP" data-act="cwo" data-asset="${esc(id)}">${esc(t('cwo'))}</button>
-             <button class="btnG" data-act="locate" data-asset="${esc(id)}">${esc(t('locate3d'))}</button>`}
+             ${mobileLocate}`}
         <button class="btnG apcafm" aria-disabled="true" data-tip="${esc(t('apCafmOpen'))}" aria-label="${esc(t('apCafmOpen'))}">${dicon('external',15)}</button>
       </div></aside>`;
   }

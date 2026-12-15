@@ -38,6 +38,7 @@ import { pluginModule } from '../../modules/registry'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import { DashboardModelTree } from '@/components/viewer/DashboardModelTree'
+import { signInHere } from '@/viewer/finSession'
 import { isJunkStorey } from '@/lib/modelTree'
 import { aliasFloor, properFloor } from '@/lib/storeyFloors'
 
@@ -398,7 +399,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       if (located.has(bimId)) return true
       if (!missing.has(bimId) && !pending.has(bimId)) {
         void locate(bimId).then(e => {
-          if (!e || foundRedraw) return
+          if ((!e && !missing.has(bimId)) || foundRedraw) return
           foundRedraw = window.setTimeout(() => {
             foundRedraw = 0
             try { (window as { EKO?: { set?: (patch: object) => void } }).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
@@ -1006,6 +1007,19 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       eko.set({ cctvFeed: next })
     }
 
+    const assetGeometry = (assetIdOrBimId: string, fallbackId?: string) => {
+      const bimId = toBimId(assetIdOrBimId) || toBimId(fallbackId)
+      return bimId ? locate(bimId) : Promise.resolve(null)
+    }
+    const canFrameAsset = async (assetId: string, options?: { bimId?: string }) =>
+      !!(engine?.world?.camera?.controls && await assetGeometry(assetId, options?.bimId))
+    const modelElementState = (assetId: string, fallbackId?: string) => {
+      const bimId = toBimId(assetId) || toBimId(fallbackId)
+      if (!bimId) return 'unlinked'
+      if (inModel(bimId)) return 'ready'
+      return missing.has(bimId) ? 'missing' : 'checking'
+    }
+
     const flyToAsset = async (assetIdOrBimId: string, options?: { besidePanel?: boolean; bimId?: string }) => {
       const saved = savedCctv(assetIdOrBimId)
       if (!options?.besidePanel && saved && poseExact(saved.view)) {
@@ -1016,8 +1030,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       }
       noteCctv(null)
       const controls = engine?.world?.camera?.controls
-      const bimId = toBimId(assetIdOrBimId) || toBimId(options?.bimId)
-      const entry = bimId ? await locate(bimId) : null
+      const entry = await assetGeometry(assetIdOrBimId, options?.bimId)
       if (!controls || !entry) return false
       const box = worldBoxOf(entry)
       const camera = engine?.world?.camera?.three as THREE.PerspectiveCamera | undefined
@@ -3150,6 +3163,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       resolveAllAssetPositions,
       // data-map.js calls this on refresh: keep the selected equipment's colour current
       applyStatusColors: () => { syncColour(); void syncAlarmGlow() },
+      canFrameAsset,
+      modelElementState,
       flyToAsset,
       highlightAsset,
       clearHighlight,
@@ -3498,6 +3513,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       }
     }
     window.addEventListener('dashboard-event', handler)
+    const onSessionLost = () => { if (adminMode) void useFinStore.getState().fetchStatus() }
+    window.addEventListener('eko-session-lost', onSessionLost)
 
     fetch('templates/index.html?v=' + Date.now())
       .then(res => res.text())
@@ -3576,6 +3593,10 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
 
         const injected = (window as any).INJECTED_PROJECT_CONFIG || {}
         injected.dashboardLayouts = savedLayouts ?? currentProject?.dashboardLayouts
+        // The Studio signs in through the FIN store, so the open project's settings go with it
+        injected.signIn = async (username: string, password: string, serverUrl: string) => adminMode
+          ? useFinStore.getState().login({ username, password, server_url: serverUrl.trim().replace(/\/+$/, '') || undefined })
+          : (await signInHere(username, password, serverUrl)).result
         if (adminMode && layoutFolder && currentProject) {
           injected.saveDashboardLayout = (page: DashboardCanvasPage, role: DashboardCanvasRole, layout: DashboardCanvasLayout) => {
             if (!signal.mounted) throw new Error('The project dashboard has closed.')
@@ -3585,9 +3606,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
           }
         }
         // A script marked data-sample-data belongs to one sample data set. The medical set also
-        // loads for the extended module set, so ESG and Security & life safety can show their mocks.
+        // loads for the extended module set, so ESG and Security & life safety can show their mocks,
+        // and for the Data Centre demo's Security & life safety pages.
         const sampleData = injected.sampleData || null
-        const medicalMocks = sampleData === 'medical' || injected.modules === 'extended'
+        const dcDemo = injected.dashboard?.template === 'datacentre' && injected.dashboard?.mode !== 'live'
+        const medicalMocks = sampleData === 'medical' || injected.modules === 'extended' || dcDemo
         const scripts = Array.from(doc.querySelectorAll('script')).filter(s => {
           if (s.hasAttribute('data-medical-live-ui') && !medicalLiveUi) return false
           return !s.dataset.sampleData || s.dataset.sampleData === sampleData || (s.dataset.sampleData === 'medical' && medicalMocks)
@@ -3608,6 +3631,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       lifetime.abort()
       if ((window as any).EKO_DASHBOARD_LIFETIME === lifetime.signal) delete (window as any).EKO_DASHBOARD_LIFETIME
       window.removeEventListener('dashboard-event', handler)
+      window.removeEventListener('eko-session-lost', onSessionLost)
       try {
         document.querySelector('.dashboard-native-container')?.removeAttribute('data-wall')
         document.querySelectorAll('.wmodelhit').forEach((el) => el.remove())

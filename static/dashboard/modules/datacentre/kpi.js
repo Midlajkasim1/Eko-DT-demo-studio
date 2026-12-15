@@ -285,9 +285,9 @@
   const hallsShown = E => { const all = (dcOf(E).halls || []), r = E.state.dcKpRoom; return r ? all.filter(h => h.id === r) : all; };
   const span = (E, p) => { const now = nowMin(E), a = now - p * HOUR; return t(E, 'dc.kpi.span', p === 24 ? { a: tgDay(E, a) + ' ' + hhmm(a), b: tgDay(E, now) + ' ' + hhmm(now) } : { a: hhmm(a), b: hhmm(now) }); };
   const priority = a => `<span class="ekPriIc" data-sev="${esc(a.sev)}" data-ack="${a.ack ? 1 : 0}" aria-hidden="true"></span>`;
-  const tile = (E, key, label, value, unit, subs, lines, cls, extra) => `<div class="dcTile dcKpTile${cls ? ' ' + cls : ''}"><div class="dcH"><span>${esc(label)}</span>${info(E, lines, 'dc-kp-' + key)}</div>
+  const tile = (E, key, label, value, unit, subs, lines, cls, extra) => `<div class="dcTile dcKpTile${cls ? ' ' + cls : ''}"${U.tag('dc.kpi.' + key)}><div class="dcH"><span data-dashboard-kpi-label>${esc(label)}</span>${info(E, lines, 'dc-kp-' + key)}</div>
     ${value == null ? '' : `<p class="dcGnV"><b>${esc(iso(E, value))}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</p>`}${subs.filter(Boolean).map(s => `<p class="dcGnSub">${esc(iso(E, s))}</p>`).join('')}${extra || ''}</div>`;
-  const card = (E, key, title, lines, body, cls) => `<div class="alcard dcCard dcKpCard${cls ? ' ' + cls : ''}"><div class="dcH"><span class="alcardt">${esc(title)}</span>${info(E, lines, 'dc-kp-' + key)}</div>${body}</div>`;
+  const card = (E, key, title, lines, body, cls) => `<div class="alcard dcCard dcKpCard${cls ? ' ' + cls : ''}"${U.tag('dc.kpi.w.' + key)}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(title)}</span>${info(E, lines, 'dc-kp-' + key)}</div>${body}</div>`;
   const heads = list => `<thead><tr>${list.map(([h, n]) => `<th scope="col"${n ? ' class="dcCpN"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>`;
 
   /* ---------- the status banner ---------- */
@@ -364,7 +364,7 @@
     const dc = dcOf(E), B = dc.band, p = periodOf(E), env = envelope(E, p), env24 = p === 24 ? env : envelope(E, 24), w = worstRack(E);
     if(!w) return `<p class="dcNone">${esc(E.t('dc.none'))}</p>`;
     const state = w.k.inletC > B.allowableC ? t(E, 'dc.kpi.wOver32', { a: B.allowableC }) : w.k.inletC > B.recommendedC[1] ? E.t('dc.kpi.wOver') : E.t('dc.kpi.wIn');
-    const worstTile = `<div class="dcTile dcKpTile dcKpWorst" data-b="${w.k.inletC > B.allowableC ? 'crit' : w.k.inletC > B.recommendedC[1] ? 'high' : 'ok'}"><div class="dcH"><span>${esc(E.t('dc.kpi.wT'))}</span>${info(E, [E.t('dc.kpi.wI1'), t(E, 'dc.kpi.wI2', { a: w.k.id }), E.t('dc.kpi.wI3'), t(E, 'dc.kpi.wI4', { r: B.recommendedC[1], a: B.allowableC }), E.t('dc.kpi.wI5'), read(E, E.nowMs())], 'dc-kp-worst')}</div>
+    const worstTile = `<div class="dcTile dcKpTile dcKpWorst" data-b="${w.k.inletC > B.allowableC ? 'crit' : w.k.inletC > B.recommendedC[1] ? 'high' : 'ok'}"${U.tag('dc.kpi.worst')}><div class="dcH"><span data-dashboard-kpi-label>${esc(E.t('dc.kpi.wT'))}</span>${info(E, [E.t('dc.kpi.wI1'), t(E, 'dc.kpi.wI2', { a: w.k.id }), E.t('dc.kpi.wI3'), t(E, 'dc.kpi.wI4', { r: B.recommendedC[1], a: B.allowableC }), E.t('dc.kpi.wI5'), read(E, E.nowMs())], 'dc-kp-worst')}</div>
       <p class="dcGnV"><b>${esc(iso(E, num(w.k.inletC, 1)))}</b> <small>°C</small></p>
       <p class="dcGnSub"><bdi dir="ltr" class="dcMono">${esc(w.k.id)}</bdi></p><p class="dcGnSub">${esc(t(E, 'dc.kpi.wWhere', { r: iso(E, w.r.row), h: hallName(E, w.r.hall) }))}</p>
       <p class="dcKpState" data-b="${w.k.inletC > B.allowableC ? 'crit' : w.k.inletC > B.recommendedC[1] ? 'high' : 'ok'}"><i aria-hidden="true"></i>${esc(state)}</p>

@@ -361,7 +361,6 @@ window.EKO_A = (function(){
     return { vals, labels: keys.map(k => k.lab), titles: keys.map(k => k.title), keys, per };
   }
   let lastEvidence = null;
-  let lastTod = null;
   const ANOM_RANGES = ['24h','7d','30d','6M'];
   function evidenceWindow(series, E){
     const n = series.vals.length;
@@ -424,9 +423,8 @@ window.EKO_A = (function(){
     { en: 'Afternoon', ar: '\u0628\u0639\u062f \u0627\u0644\u0638\u0647\u0631', range: '11:00-15:00', from: 11, to: 15 },
     { en: 'Evening', ar: '\u0627\u0644\u0645\u0633\u0627\u0621', range: '15:00-19:00', from: 15, to: 19 },
     { en: 'Night', ar: '\u0627\u0644\u0644\u064a\u0644', range: '19:00-24:00', from: 19, to: 24 } ];
-  function selectedBaseline(E, pmuSel){
+  function selectedBaseline(E, ids){
     const map = (E.data.power && E.data.power.baselines) || {};
-    const ids = pmuSel && pmuSel.length ? pmuSel : Object.keys(map);
     let sum = 0, n = 0;
     ids.forEach(id => {
       const v = map[id];
@@ -551,18 +549,38 @@ window.EKO_A = (function(){
     });
     return { rows, any: rows.some(r => r.pct != null || (r.slots || []).some(s => s.avg != null)) };
   }
+  function allAnomalyMeters(E){
+    const live = E.data.power.pmus || [];
+    const configured = window.INJECTED_PROJECT_CONFIG?.meters?.filter(m => m?.name);
+    if(!configured?.length) return live;
+    const byId = new Map(live.map(m => [m.id, m]));
+    return configured.map(m => {
+      const reading = byId.get(m.name);
+      return { ...reading, id: m.name, db: reading?.db || m.equip || m.name, main: m.main === true };
+    });
+  }
+  function anomMeters(E, meters = allAnomalyMeters(E)){
+    if(window.INJECTED_PROJECT_CONFIG?.anomalyAllMeters === true) return meters;
+    const main = meters.filter(m => m.main);
+    if(main.length) return main;
+    /* data-map.js supplies the board links. The sample dashboard has six example boards. */
+    const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
+    const available = new Map(meters.map(m => [m.id, m]));
+    const boards = boardIds.map(id => available.get(id)).filter(Boolean);
+    return boards.length ? boards : meters;
+  }
   function anomParts(E){ return anomPage(E, true); }
   function anomPage(E, partsOnly){
     const d = E.data.anom || {}, ar = E.lang === 'ar';
-    const pmus = E.data.power.pmus || [];
-    /* anomIds comes from data-map.js; the standalone prototype keeps Marsa Al Arab's six */
-    const boardIds = E.data.power.anomIds || ['PMU09','PMU04','PMU05','PMU06','PMU07','PMU08'];
-    const boards = boardIds.map(id => pmus.find(u => u.id === id)).filter(Boolean);
+    const allPmus = allAnomalyMeters(E);
+    const pmus = anomMeters(E, allPmus);
+    const pmuIds = pmus.map(u => u.id);
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
-    const kwhVals = pmus.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(v => isFinite(v));
-    const maxKwh = Math.max(0, ...kwhVals.map(Math.abs));
-    const totKwh = kwhVals.length ? kwhVals.reduce((s2, v) => s2 + v, 0) : null;
-    const heroes = (boards.length ? boards : pmus).slice(0, 6).map(u => {
+    const kwhValues = meters => meters.filter(u => u.kwh != null).map(u => Number(u.kwh)).filter(Number.isFinite);
+    const maxKwh = Math.max(0, ...kwhValues(pmus).map(Math.abs));
+    const tableKwh = kwhValues(allPmus);
+    const totKwh = tableKwh.length ? tableKwh.reduce((sum, value) => sum + value, 0) : null;
+    const heroes = pmus.slice(0, 6).map(u => {
       const bar = maxKwh && u.kwh != null ? Math.round(Math.abs(Number(u.kwh)) / maxKwh * 100) : 0;
       return `<div class="pwtile"${C().kpiAttrs('anom.meterEnergy')}><div class="pwth"><span class="ovklbl" data-dashboard-kpi-label-suffix="${esc(u.id)}">${esc(u.id)}</span>${C().ctl(E, u.id, u.db, { topic:'peak' })}</div>
         <div class="ovkval"><span class="ovknum">${nd(u.kwh)}</span><span class="ovkunit">kWh</span></div>
@@ -581,17 +599,17 @@ window.EKO_A = (function(){
       E.state.anomWinRange = null;
     }
     const daySel = E.state.anomDays || [];
-    const pmuSel = E.state.anomPmus || [];
-    const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, boards.length ? boards : pmus);
+    const pmuSel = (E.state.anomPmus || []).filter(id => pmuIds.includes(id));
+    const evFull = anomEvidenceSeries(E.data.power, range, daySel, pmuSel, pmus);
     lastEvidence = evFull;
     const evWin = evidenceWindow(evFull, E);
     const evSeries = evidenceSlice(evFull, evWin.from, evWin.to);
-    const evCap = pmuSel.length ? evFull.per.map(row => row.n).join(' · ') : E.t('showingAllDP');
+    const evCap = pmuSel.length ? pmuSel.join(' · ') : E.t('showingAnomMeters', { n: pmus.length });
     const evidence = `<article class="pwwidget"${C().kpiAttrs('widget.anomEvidence')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomEvidence'))}</span>${chrome2}
         <span class="segbox row msA">${ANOM_RANGES.map(r2=>`<button class="seg" data-on="${range===r2}" data-act="anomRange" data-v="${r2}">${r2}</button>`).join('')}</span></div>
       <div class="fchips">${days.map((k,di)=>`<button class="fchip" data-act="anomDay" data-d="${di+1}" data-on="${daySel.indexOf(di+1)>=0}">${esc(E.t(k))}</button>`).join('')}</div>
-      <div class="fchips">${(boards.length ? boards : pmus).map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.indexOf(u.id)>=0}">${esc(u.id)}</button>`).join('')}</div>
+      <div class="fchips">${pmus.map(u=>`<button class="fchip fchipB" data-act="anomPmu" data-id="${esc(u.id)}" data-on="${pmuSel.includes(u.id)}">${esc(u.id)}</button>`).join('')}</div>
       <div class="fcap">${esc(evCap)}</div>
       <div class="ch39 anch39"><div class="chy39">${evidenceTicks(evSeries).map(v=>`<span>${v}</span>`).join('')}</div>
         <div class="chplot39">
@@ -619,10 +637,8 @@ window.EKO_A = (function(){
     const todLen = evWin.to - evWin.from + 1;
     const todKeys = (evFull.keys || []).slice(evWin.from, evWin.to + 1);
     const todPrev = (evFull.keys || []).slice(Math.max(0, evWin.from - todLen), evWin.from);
-    const todMeters = boards.length ? boards : pmus;
-    lastTod = { power: E.data.power, range, daySel, pmuSel, meters: todMeters, ar };
-    const todBase = selectedBaseline(E, pmuSel);
-    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, todMeters, todKeys, todPrev, todBase);
+    const todBase = selectedBaseline(E, pmuSel.length ? pmuSel : pmuIds);
+    const todLive = anomTodBands(E.data.power, range, daySel, pmuSel, pmus, todKeys, todPrev, todBase);
     const todRows = todLive.any ? todLive.rows : (d.todParts || TOD_PARTS);
     const tod = `<article class="pwwidget"${C().kpiAttrs('widget.anomTod')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomTod'))}</span>
@@ -650,7 +666,7 @@ window.EKO_A = (function(){
         : `<span class="ovkcap">${esc(todLive.any ? E.t('anomTodLive') : E.t('anomTodEmpty'))}</span>`}</article>`;
     const rail = `<article class="pwwidget"${C().kpiAttrs('widget.anomPmuT')}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t('anomPmuT'))}</span>
-        <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:pmus.length}))}</span>${chrome2}</div>
+        <span class="alcardm msA">${esc(E.t('anomPmuCap',{n:allPmus.length}))}</span>${chrome2}</div>
       <div class="pmurows">
         <table class="pmutable39" aria-label="${esc(E.t('anomPmuT'))}">
           <thead><tr>
@@ -661,7 +677,7 @@ window.EKO_A = (function(){
             <th scope="col">${esc(E.t('pmuCol4'))}<small>kW</small></th>
             <th scope="col">${esc(E.t('pmuCol5'))}<small>kWh</small></th>
           </tr></thead>
-          <tbody>${pmus.map(u => `<tr>
+          <tbody>${allPmus.map(u => `<tr>
             <th scope="row">${esc(u.id).replace(/_/g, '_<wbr>')}</th>
             <td>${nd(u.a,1)}</td><td>${nd(u.v,1)}</td><td>${nd(u.hz,2)}</td>
             <td>${nd(u.kw)}</td><td>${nd(u.kwh)}</td>
@@ -727,10 +743,10 @@ window.EKO_A = (function(){
     return `<article class="pwwidget"${C().kpiAttrs('widget.' + titleKey)}>
       <div class="pwwh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(titleKey))}</span>
         <span class="alcardm msA">${esc(E.t('pgAlarmsCap',{n:list.length}))}</span>${chrome(E, E.t(titleKey), E.t('pgAlarmsCap',{n:list.length}))}</div>
-      <div class="col grow jcSB">${rows}</div>
+      <div class="col grow jcSB ualist">${rows}</div>
       <span class="ovkcap">${esc(E.t(footKey))}</span></article>`;
   }
-  function waterPage(E){
+  function waterParts(E){
     const d = E.data.water || {};
     const nd = (v, d2) => (v == null || !isFinite(Number(v))) ? '--' : fmt(v, d2 == null ? 1 : d2);
     const todayVal = d.todayM3, avgVal = d.avgDrawM3Day;
@@ -754,20 +770,22 @@ window.EKO_A = (function(){
       return `<div class="pwmini2"><svg viewBox="0 0 100 32" preserveAspectRatio="none" class="wtsp40">
       <polyline points="${spts}" fill="none" stroke="#38BDF8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
     })() : '';
-    const heroes = `<div class="pwhero cols4">
-      ${hero('wtToday', E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark)}
-      ${hero('wtAvg', E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap'))}
-      ${hero('wtTank', E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)}))}
-      ${hero('wtAutonomy', E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading'))}</div>`;
+    const heroes = {
+      wtToday: hero('wtToday', E.t('wtToday'), nd(todayVal), todayVal!=null?'m\u00b3':'', todayCap, spark),
+      wtAvg: hero('wtAvg', E.t('wtAvg'), nd(avgVal), avgVal!=null?E.t('unitM3Day'):'', E.t('wtAvgCap')),
+      wtTank: hero('wtTank', E.t('wtTank'), nd(tankFill), tankFill!=null?'%':'', E.t('wtTankCap',{cur:nd(d.tankVolumeM3),cap:nd(d.tankCapacityM3)})),
+      wtAutonomy: hero('wtAutonomy', E.t('wtAutonomy'), nd(autonomy), autonomy!=null?E.t('wtDaysUnit'):'', E.t(d.autonomyDays == null ? 'wtAutonomyCap' : 'wtAutonomyReading')),
+    };
     const leakActive = d.leak?.active;
     const leakEvents = d.leak?.events30Days;
     const leakStatus = leakActive == null ? '--' : E.t(leakActive ? 'wtLeakDetected' : 'wtLeakClear');
-    const details = `<div class="pwhero">
-      ${hero('wtCap', E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : '')}
-      ${hero('wtVol', E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : '')}
-      ${hero('wtRefillFrequency', E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || '')}
-      ${hero('wtLeakStatus', E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral')}
-      ${hero('wtLeakEvents', E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : '')}</div>`;
+    const details = {
+      wtCap: hero('wtCap', E.t('wtCap'), nd(d.tankCapacityM3), d.tankCapacityM3 != null ? 'm³' : ''),
+      wtVol: hero('wtVol', E.t('wtVol'), nd(d.tankVolumeM3), d.tankVolumeM3 != null ? 'm³' : ''),
+      wtRefillFrequency: hero('wtRefillFrequency', E.t('wtRefillFrequency'), nd(d.refillFrequency), d.refillFrequencyUnit || ''),
+      wtLeakStatus: hero('wtLeakStatus', E.t('wtLeakStatus'), leakStatus, '', '', '', leakActive ? 'warn' : 'neutral'),
+      wtLeakEvents: hero('wtLeakEvents', E.t('wtLeakEvents'), nd(leakEvents, 0), '', leakEvents == null ? E.t('wtNoRecentLeakHistory') : ''),
+    };
     /* Missing hours and cumulative-meter resets leave gaps in the chart. */
     const tr = E.state.wtTrendRange || 'today';
     const liveS = { hourly: d.hourly, today: d.todayH, weekly: d.weekly, monthly: d.monthly }[tr];
@@ -812,26 +830,34 @@ window.EKO_A = (function(){
         <div class="chx39" style="grid-template-columns:repeat(${Math.max(n,1)},minmax(0,1fr))">${(n?xLive:['']).map(t2=>`<span>${esc(t2||'')}</span>`).join('')}</div>
         </div></div>
       <span class="ovkcap">${esc(d.historyHourly ? E.t('wtDailyFootHourly') : E.t('wtDailyFoot',{m:d.meter && d.meter.id ? d.meter.id : '--'}))}</span></article>`;
+    return { heroes, details, daily, alarms: utilAlarmCard(E, 'waterAlarmsT', [], 'waterAlarmsFoot') };
+  }
+
+  function waterPage(E){
+    const { heroes, details, daily, alarms } = waterParts(E);
     return `<div class="pwarea" data-pg="water">
       <div class="pwheadrow"><div><span class="alcardt pgtitle">${esc(E.t('wtHdrT'))}</span>
         <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div></div>
-      ${heroes}${details}
+      <div class="pwhero cols4">${Object.values(heroes).join('')}</div>
+      <div class="pwhero">${Object.values(details).join('')}</div>
       <div class="wtgrid">
         <div class="col gap10">${daily}</div>
-        ${utilAlarmCard(E,'waterAlarmsT',[],'waterAlarmsFoot')}
+        ${alarms}
       </div></div>`;
   }
 
   /* --------------------------------- GAS ----------------------------------- */
-  function gasPage(E){
+  function gasParts(E){
     const d = E.data.gas || {}, ar = E.lang === 'ar';
     const hero = (id, lbl,v,u,cap)=>`<div class="pwtile"${C().kpiAttrs(id)}><div class="pwth"><span class="ovklbl">${esc(lbl)}</span>${tileCtl(E, lbl, cap)}</div>
       <div class="ovkval"><span class="ovknum">${esc(v)}</span><span class="ovkunit">${esc(u)}</span></div>
       <span class="ovkcap">${esc(cap)}</span></div>`;
-    const heroes = `<div class="pwhero cols3">
-      ${hero('kGasToday', E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631',''))}
-      ${hero('gasAvg7', E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap'))}
-      ${hero('gasMtd', E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', (ar?(d.meterAr||d.meterEn):d.meterEn) ? (ar?(d.meterAr||d.meterEn):d.meterEn).split(' \u00b7')[0] : '')}</div>`;
+    const meter = ar ? (d.meterAr || d.meterEn) : d.meterEn;
+    const heroes = {
+      kGasToday: hero('kGasToday', E.t('kGasToday'), d.todayM3 == null ? '--' : fmt(d.todayM3, 1), 'm\u00b3', E.t('capToNow',{time:E.data.basis.asOf}).replace(' \u00b7 live','').replace(' \u00b7 \u0645\u0628\u0627\u0634\u0631','')),
+      gasAvg7: hero('gasAvg7', E.t('gasAvg7'), d.avg7M3 == null ? '--' : fmt(d.avg7M3, 1), 'm\u00b3', E.t('gasAvg7Cap')),
+      gasMtd: hero('gasMtd', E.t('gasMtd'), d.mtdM3 == null ? '--' : fmt(d.mtdM3, 1), 'm\u00b3', meter ? meter.split(' \u00b7')[0] : ''),
+    };
 
     // --- Live-data chart (toggle-aware) ---
     const tr = E.state.gsTrendRange || 'today';
@@ -888,18 +914,24 @@ window.EKO_A = (function(){
       <span class="ovkcap">${esc(E.t('gasFoot',{m:d.meterEn ? d.meterEn.split(' ')[0] : '--', s:src || '--'}))}</span></article>`;
 
     const dl = (k,v) => `<div class="aprow"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+    const showTariff = !window.EKO_PERSONA || window.EKO_PERSONA.money(E);
     const basis = configuredWidget(E, 'gasBasis', E.t('gasBasis'), '',
-      dl(E.t('gasMeterLbl'), esc((ar?(d.meterAr||d.meterEn):d.meterEn) || '--'))
+      dl(E.t('gasMeterLbl'), esc(meter || '--'))
       + dl(E.t('gasSourceLbl'), esc(src || '--'))
-      + dl(E.t('gasTariffLbl'), d.tariffAedM3 == null ? '--' : esc(E.t('gasTariffV',{v:fmt(d.tariffAedM3,1)}))),
+      + (showTariff ? dl(E.t('gasTariffLbl'), d.tariffAedM3 == null ? '--' : esc(E.t('gasTariffV',{v:fmt(d.tariffAedM3,1)}))) : ''),
       E.t('gasFoot',{m: d.meterEn ? d.meterEn.split(' ')[0] : '--', s:src || '--'}));
+    return { heroes, daily, basis, alarms: utilAlarmCard(E, 'gasAlarmsT', d.alarms, 'gasAlarmsFoot') };
+  }
+
+  function gasPage(E){
+    const { heroes, daily, basis, alarms } = gasParts(E);
     return `<div class="pwarea" data-pg="gas">
       <div class="pwheadrow"><div><span class="alcardt pgtitle">${esc(E.t('gasHdrT'))}</span>
         <span class="alcardm"> ${esc(E.t('pwSub'))}</span></div></div>
-      ${heroes}
+      <div class="pwhero cols3">${Object.values(heroes).join('')}</div>
       <div class="wtgrid">
         <div class="col gap10">${daily}${basis}</div>
-        ${utilAlarmCard(E,'gasAlarmsT',d.alarms,'gasAlarmsFoot')}
+        ${alarms}
       </div></div>`;
   }
 
@@ -1494,7 +1526,7 @@ window.EKO_A = (function(){
     }
   }
 
-  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, fcstPage, redrawEvidence,
-           waterPage, gasPage, spacesSummary, assetsSummary, modRowsPanel,
+  return { kpiTile, systemsSummary, systemsPanel, benchPage, anomPage, anomParts, anomMeters, fcstPage, redrawEvidence,
+           waterPage, waterParts, gasPage, gasParts, spacesSummary, assetsSummary, modRowsPanel,
            heatMode, heatZonesForMode, heatPanel, heatOverlay, fillHeatRooms, widget, configuredWidget, heroTile, chrome, sysPage, lockedSummary, fcstFit, fcstFitTiles };
 })();

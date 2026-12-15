@@ -35,8 +35,8 @@ window.EKO_P = (function(){
     benchPage:        E => window.EKO_A.benchPage(E),
     anomPage:         E => window.EKO_CANVAS?.on(E, 'anom') ? window.EKO_CANVAS.page(E, 'anom') : window.EKO_A.anomPage(E),
     fcstPage:         E => window.EKO_A.fcstPage(E),
-    waterPage:        E => window.EKO_A.waterPage(E),
-    gasPage:          E => window.EKO_A.gasPage(E),
+    waterPage:        E => window.EKO_CANVAS?.on(E, 'water') ? window.EKO_CANVAS.page(E, 'water') : window.EKO_A.waterPage(E),
+    gasPage:          E => window.EKO_CANVAS?.on(E, 'gas') ? window.EKO_CANVAS.page(E, 'gas') : window.EKO_A.gasPage(E),
     heatPanel:        E => window.EKO_A.heatPanel(E),
     /* E15: the module pages, empty until their module is loaded (ESG, Maintenance, Security and life safety, the Priority 2 pages, Executive summary, prediction and proof) */
     esgSummary:       E => window.EKO_ESG ? window.EKO_ESG.summary(E) : '',        /* D175: the ESG module */

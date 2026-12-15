@@ -612,7 +612,7 @@
   const popLines = (E, v, calcd, pts, line) => [calcd ? w(E, 'srcCalc', { p: pts }) : w(E, 'srcCdu'), w(E, 'ivl', { s: cduOf(E).interval.s, n: cduOf(E).interval.staleN, t: iso(E, hms(v.last)) }), line];
   function tiles(E, v, c){
     const X = cduOf(E), cool = X.coolant, sp = v.ctl.valveSpC, a04 = X.rules.find(r => r.id === 'A04').v, b = c.band, minF = X.rackLimits.minFlowLpm * v.racks;
-    const T = (k, label, val, unit, ref, lines, metric, calcd) => `<div class="dcTile dcCduTile" data-k="${k}"><div class="dcH"><span>${esc(label)}</span>${info(E, lines, 'dc-cdu-t-' + k)}</div>`
+    const T = (k, label, val, unit, ref, lines, metric, calcd) => `<div class="dcTile dcCduTile" data-k="${k}"${U.tag('dc.cdu.' + k)}><div class="dcH"><span data-dashboard-kpi-label>${esc(label)}</span>${info(E, lines, 'dc-cdu-t-' + k)}</div>`
       + `<button type="button" class="dcCduTv" data-act="dcCduMetric" data-v="${metric}" aria-label="${esc(w(E, 'tileGo', { t: label }))}"><span class="dcGnV"><b>${esc(val)}</b><small>${esc(NB + unit)}</small></span></button>`
       + `<p class="dcGnSub">${calcd ? `<span class="dcCduCalc">${esc(w(E, 'calcd'))}</span> · ` : ''}${esc(ref)}</p></div>`;
     return `<div class="dcCduTiles" data-zone="B">${[
@@ -769,7 +769,7 @@
       [w(E, 'ctlPr'), w(E, 'ctlPrV', { s: R3(E, c.C09), a: c.pa, n: c.pr })], [w(E, 'ctlCr'), w(E, 'ctlPrV', { s: R3(E, c.C10), a: c.ca, n: c.cr })],
       [w(E, 'ctlFeeds'), Object.keys(v.P30).every(f => v.P30[f] === 'OK') ? w(E, 'feedsOk') : w(E, 'feedsX', { f: Object.keys(v.P30).filter(f => v.P30[f] !== 'OK').join(', ') })],
       [w(E, 'ctlAge'), w(E, 'ctlAgeV', { s: X.interval.s, t: iso(E, hms(v.last)) })]];
-    return `<div class="alcard dcCard dcCduD" data-zone="D"><div class="dcH"><span class="alcardt">${esc(w(E, 'zD'))}</span>${info(E, [w(E, 'zDinfo')], 'dc-cdu-d')}<button type="button" class="btnG btnSm dcCduRulesB" data-act="dcCduOv" data-v="rules">${esc(w(E, 'rulesBtn', { n: X.rules.length }))}</button></div>${rows}`
+    return `<div class="alcard dcCard dcCduD" data-zone="D"${U.tag('dc.cdu.w.pod')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'zD'))}</span>${info(E, [w(E, 'zDinfo')], 'dc-cdu-d')}<button type="button" class="btnG btnSm dcCduRulesB" data-act="dcCduOv" data-v="rules">${esc(w(E, 'rulesBtn', { n: X.rules.length }))}</button></div>${rows}`
       + `<div class="dcH dcCduH2"><span class="alcardt">${esc(w(E, 'ctl'))}</span>${info(E, [w(E, 'ctlInfo')], 'dc-cdu-ctl')}</div>`
       + `<dl class="dcCduKv">${kv.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`;
   }
@@ -860,7 +860,7 @@
   }
   function zoneE(E, v, c){
     const tab = tabOf(E), body = tab === 'coolant' ? coolant(E, v) : tab === 'baseline' ? baseline(E, v, c) : tab === 'maint' ? maint(E, v, c) : trendsBody(E, v, c);
-    return `<div class="alcard dcCard dcCduE" data-zone="E" data-tab="${tab}"><div class="dcH"><span class="alcardt">${esc(w(E, 'zE'))}</span>`
+    return `<div class="alcard dcCard dcCduE" data-zone="E" data-tab="${tab}"${U.tag('dc.cdu.w.health')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'zE'))}</span>`
       + `<div class="pftabs dcTabs" role="tablist" aria-label="${esc(w(E, 'zE'))}">${TABS.map(([k, t]) => `<button type="button" class="pftab" role="tab" data-act="dcCduTab" data-v="${k}" aria-selected="${tab === k}">${esc(w(E, t))}</button>`).join('')}</div></div>${body}</div>`;
   }
 
@@ -963,7 +963,7 @@
     if(!cduOf(E)) return `<div class="pwarea dcCdu" data-pg="dc-cdu"><p class="dcNone">${esc(E.t('dc.none'))}</p></div>`;
     const v = V(E), c = calc(E, v), A = alarms(E, v, c), L = chips(E, v, c, A);
     return `<div class="pwarea dcPower dcCdu" data-pg="dc-cdu"><div class="dcCduTop"><h2 class="dcCduTtl">${esc(w(E, 'p_title'))}</h2>${info(E, [w(E, 'p_illus'), w(E, 'p_info'), w(E, 'p_info2')], 'dc-cdu-info')}${walkBtn(E)}</div>`
-      + `${walkBar(E)}${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"><div class="dcH"><span class="alcardt">${esc(w(E, 'zC'))}</span>${lkOf(E) ? `<span class="dcCduZl"><i aria-hidden="true"></i>${esc(w(E, 'k_zoneL', { z: iso(E, cduOf(E).leakDemo.zone) }))}</span>` : ''}${loopInfo(E)}${outLine(E) ? `<span class="dcCduOut" title="${esc(outLine(E))}">${esc(outLine(E, true))}</span>` : ''}</div>${drawing(E, v, c)}</div>`
+      + `${walkBar(E)}${strip(E, L)}${tiles(E, v, c)}<div class="dcCduBody"><div class="dcCduMain"><div class="alcard dcCard dcCduLoop" data-zone="C"${U.tag('dc.cdu.w.loop')}><div class="dcH"><span class="alcardt" data-dashboard-kpi-label>${esc(w(E, 'zC'))}</span>${lkOf(E) ? `<span class="dcCduZl"><i aria-hidden="true"></i>${esc(w(E, 'k_zoneL', { z: iso(E, cduOf(E).leakDemo.zone) }))}</span>` : ''}${loopInfo(E)}${outLine(E) ? `<span class="dcCduOut" title="${esc(outLine(E))}">${esc(outLine(E, true))}</span>` : ''}</div>${drawing(E, v, c)}</div>`
       + `${zoneE(E, v, c)}</div><aside class="dcCduSide">${overlay(E) || walkCard(E, v, c) || partCard(E, v, c) || zoneD(E, v, c, A)}</aside></div></div>`;
   };
 

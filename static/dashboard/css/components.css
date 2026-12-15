@@ -15773,6 +15773,21 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
   margin:0 0 6px
 }
 
+.dashboard-native-container .signinform {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:14px
+}
+
+.dashboard-native-container .signinform .btnP {
+  margin-top:4px
+}
+
+.dashboard-native-container .signinerr {
+  color:var(--crit)
+}
+
 @media (max-width:767px) {
   .dashboard-native-container #topbar .themebtn {
     display:none

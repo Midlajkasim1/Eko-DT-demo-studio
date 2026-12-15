@@ -988,6 +988,7 @@ class FinScramClient:
 
             # Format points
             formatted_points = []
+            unreported_writable_points = []
             seen_navs: set[str] = set()
 
             for p in equip_points:
@@ -1018,15 +1019,16 @@ class FinScramClient:
 
                 val = p.get("curVal")
 
-                # A point with no current value is not reporting, but if it is
-                # historized we still keep it so its trend stays chartable.
+                # Keep history visible without a reading. Writable points without
+                # history are kept separately so they can still be approved.
                 is_his = p.get("his") is True
                 empty = val is None or val == "" or val == "N/A"
                 if isinstance(val, dict):
                     empty = not (val.get("dis") or val.get("val"))
                 reporting = not empty
+                approval_only = not reporting and not is_his
                 if not reporting:
-                    if not is_his:
+                    if approval_only and p.get("writable") is not True:
                         continue
                     val = None
 
@@ -1039,11 +1041,12 @@ class FinScramClient:
                 state = bool_state(val)
 
                 nav_key = nav_lower.replace(" ", "_")
-                if nav_key in seen_navs:
-                    continue
-                seen_navs.add(nav_key)
+                if not approval_only:
+                    if nav_key in seen_navs:
+                        continue
+                    seen_navs.add(nav_key)
 
-                formatted_points.append({
+                point = {
                     "navName": p_nav,
                     "currentValue": display_val,
                     "status": p.get("curStatus"),
@@ -1064,7 +1067,11 @@ class FinScramClient:
                     "minVal": p.get("minVal"),
                     "maxVal": p.get("maxVal"),
                     "writeLevel": p.get("writeLevel"),
-                })
+                }
+                if approval_only:
+                    unreported_writable_points.append(point)
+                else:
+                    formatted_points.append(point)
 
             floor = safe_get(equip.get("floorRef"), "dis", "Unknown Floor")
             type_tag = "cctv" if "cctv" in nav_name.lower() else "hvac"
@@ -1088,6 +1095,8 @@ class FinScramClient:
                 "tags": tags,
                 "system": system,
             }
+            if unreported_writable_points:
+                equip_data["_unreported_writable_points"] = unreported_writable_points
 
             if floor not in floor_wise:
                 floor_wise[floor] = {"cctv": [], "hvac": []}

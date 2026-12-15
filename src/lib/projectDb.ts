@@ -4,7 +4,7 @@ import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from 
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
-import { exportedSiteConfig, finExportMappings, toBackendSettings } from '@/lib/finSettings'
+import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
@@ -576,10 +576,13 @@ const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
 const shipsAsset = (meta: ProjectMeta, path: string) =>
   !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
 
+// The exported viewer runs alongside FIN. Studio's host is only used to verify the mappings before export.
+const EXPORTED_FIN_BASE_URL = 'https://localhost'
+
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withDashboardLayouts(handle, meta)
+  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()
@@ -594,10 +597,13 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // Project metadata and models go inside backend/ so FastAPI can serve them.
   // Force finDirectMode off — this bundle ships the FastAPI backend, so the viewer
   // must proxy through it instead of calling FIN straight from the browser.
-  const backendMeta = { ...exportedMeta, apiSettings: { ...(exportedMeta.apiSettings || {}), finDirectMode: false } }
+  const apiSettings = { ...exportedMeta.apiSettings, finBaseUrl: EXPORTED_FIN_BASE_URL, finDirectMode: false }
+  const backendSettings = toBackendSettings(apiSettings)
+  // The shipped config supplies the default, so config.local.json can still set the installation's endpoint.
+  delete backendSettings.finBaseUrl
   // The installed backend polls exactly what the Studio sends it at sign-in (toBackendSettings: the hourly energy history, ADNOC's Carbon,
   // water and Cost histories). The exported viewer never re-sends settings, so without this it served the raw apiSettings and lacked those.
-  zip.file('backend/project.json', JSON.stringify({ ...backendMeta, backendSettings: toBackendSettings(backendMeta.apiSettings) }, null, 2))
+  zip.file('backend/project.json', JSON.stringify({ ...exportedMeta, apiSettings, backendSettings }, null, 2))
 
   // Thumbnail
   try {
@@ -637,7 +643,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // holds equipment_classes / meter_profile / realtime_endpoints and an audited
   // live_point_ids set that the modal does not model, so overwriting them from
   // apiSettings would drop backend-only mappings and revive retired point IDs.
-  const siteConfig = exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), meta.apiSettings)
+  const siteConfig = exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), apiSettings)
   if (pointApprovals) siteConfig.point_control_approvals = pointApprovals
   zip.file('backend/config.json', JSON.stringify(siteConfig, null, 2))
 
@@ -653,7 +659,7 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 /** Export FIN Project as a lightweight static viewer ZIP */
 export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withDashboardLayouts(handle, meta)
+  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
   const viewerFiles = await loadViewerAssets()
@@ -683,8 +689,10 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   // Force finDirectMode to true for the FIN standalone viewer since there is no backend
   const finMeta = {
     ...exportedMeta,
+    backendSettings: undefined, // A project reopened from a backend export may carry this block.
     apiSettings: {
       ...(exportedMeta.apiSettings || {}),
+      finBaseUrl: EXPORTED_FIN_BASE_URL,
       finProjectName: projectName,
       finDirectMode: true,
       ...mapped,
@@ -702,7 +710,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   // Also include api-config.json for standalone FIN dashboard (direct API mode)
   const apiConfig = {
     project_name: projectName,
-    fin_server_url: apiSettings.finBaseUrl || 'https://localhost',
+    fin_server_url: finMeta.apiSettings.finBaseUrl,
     display_name: apiSettings.finDisplayName,
     direct_mode: true, // Always true for FIN standalone viewer
     polling_interval: apiSettings.finInterval || 5000,

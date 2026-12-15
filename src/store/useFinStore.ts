@@ -4,6 +4,7 @@ import type {
   FinPowerLiveResponse,
   FinStatusResponse,
   FinLoginRequest,
+  FinLoginResult,
   FinSession,
 } from '@/types/fin'
 import type { ProjectApiSettings } from '@/types'
@@ -30,7 +31,7 @@ interface FinState {
   lastUpdated: string | null
 
   // Actions
-  login: (req: FinLoginRequest) => Promise<boolean>
+  login: (req: FinLoginRequest) => Promise<FinLoginResult>
   logout: () => Promise<void>
   fetchStatus: () => Promise<void>
   fetchEquipment: () => Promise<void>
@@ -101,7 +102,7 @@ export const useFinStore = create<FinState>((set, get) => ({
   powerData: null,
   lastUpdated: null,
 
-  login: async (req: FinLoginRequest): Promise<boolean> => {
+  login: async (req: FinLoginRequest): Promise<FinLoginResult> => {
     set({ isAuthenticating: true, connectionError: null })
     try {
       // The backend signs in with this project's FIN configuration, not just its config.json defaults
@@ -115,7 +116,7 @@ export const useFinStore = create<FinState>((set, get) => ({
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Login failed' }))
         set({ isAuthenticating: false, connectionError: err.detail || 'Login failed' })
-        return false
+        return res.status === 401 ? 'denied' : 'failed'
       }
       appliedConfigKey = config?.key ?? null
       // FIN accepted the sign-in; this browser counts as signed in once the server confirms its session
@@ -128,7 +129,7 @@ export const useFinStore = create<FinState>((set, get) => ({
             : 'Signed in, but your session could not be confirmed. Retry.',
         })
         announceAuthChange()
-        return false
+        return 'failed'
       }
       set({ isConnected: true, isAuthenticating: false, connectionError: null, session: me.session, sessionCheck: 'signed_in' })
       announceAuthChange()
@@ -141,13 +142,13 @@ export const useFinStore = create<FinState>((set, get) => ({
         get().fetchPower()
       }, 2000)
 
-      return true
+      return 'ok'
     } catch (e) {
       set({
         isAuthenticating: false,
         connectionError: e instanceof Error ? e.message : 'Network error',
       })
-      return false
+      return 'failed'
     }
   },
 

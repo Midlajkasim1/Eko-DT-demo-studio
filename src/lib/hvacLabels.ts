@@ -121,9 +121,10 @@ export function createHvacLabels(getHost: () => HTMLElement | null, noValue = 'â
       host.toggleAttribute('data-off', !visible)
     },
     setReading(reading) {
-      // A schematic labelled by the unit's own FIN points (ADNOC's FCU) changes its anchors with the point list: rebuild then.
-      // Every other schematic's anchors are fixed, so this never fires for it.
-      if (schematic && schematic.anchors.map(a => a.key).join('\n') !== items.map(it => it.anchor.key).join('\n')) {
+      if (!schematic) return
+      const anchors = schematic.anchors ?? []
+      // Some schematics change their labels when the FIN point list changes.
+      if (anchors.length !== items.length || anchors.some((anchor, index) => anchor.key !== items[index].anchor.key)) {
         api.show(schematic, reading)
         return
       }
