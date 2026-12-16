@@ -34,6 +34,7 @@ import { useFinStore } from '@/store/useFinStore'
 import type { ProjectApiSettings, ProjectCamera } from '@/types'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
 import { createLayerPresetStore } from '@/lib/dashboard/layerPresets'
+import { describeTrace, readMepGraph, traceFrom, type MepModel, type MepSummary } from '@/lib/mepTrace'
 import { pluginModule } from '../../modules/registry'
 
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
@@ -73,6 +74,14 @@ function loadScripts(scripts: HTMLScriptElement[], signal: { mounted: boolean })
     }
   })), Promise.resolve())
 }
+
+type MeshPart = { positions?: ArrayLike<number>; indices?: ArrayLike<number>; transform?: unknown }
+type TracedModel = MepModel & {
+  object: THREE.Object3D
+  getItemsGeometry(ids: number[]): Promise<MeshPart[][]>
+  getLocalIdsByGuids(guids: string[]): Promise<Array<number | null>>
+}
+type DashboardWindow = { EKO?: { state?: { assetSel?: string; apTab?: string }; data?: { assets?: Array<{ id?: string }> }; set?: (patch: object) => void } }
 
 export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = false }: DashboardOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -541,6 +550,29 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     watchClipping(ghostFill)
     watchClipping(ghostEdge)
     let ghost: { group: THREE.Group; model: any } | null = null
+    // Connected equipment: the runs a unit is joined to, drawn in the same see-through pass
+    const TRACE = new THREE.Color(0x38bdf8)
+    const traceFill = ghostFill.clone()
+    traceFill.uniforms.uColor.value.copy(TRACE)
+    traceFill.uniforms.uOpacity.value = 0.5
+    const traceUnitFill = ghostFill.clone()
+    traceUnitFill.uniforms.uColor.value.copy(TRACE)
+    traceUnitFill.uniforms.uOpacity.value = 0.85
+    const traceEdge = new THREE.LineBasicMaterial({ color: TRACE.clone().multiplyScalar(0.45), transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
+    watchClipping(traceFill)
+    watchClipping(traceUnitFill)
+    watchClipping(traceEdge)
+    let traceGlow: { group: THREE.Group; model: TracedModel; bimId: string; geoms: THREE.BufferGeometry[] } | null = null
+    let traceSeq = 0
+    const dropTrace = () => {
+      traceSeq++
+      if (!traceGlow) return
+      traceGlow.group.removeFromParent()
+      traceGlow.geoms.forEach(g => g.dispose())
+      traceGlow = null
+      const renderer = engine.world?.renderer as { needsUpdate?: boolean } | undefined
+      if (renderer) renderer.needsUpdate = true
+    }
     // X-ray: alarmed equipment glows red, drawn in the selection highlight's pass
     const alarmFill = ghostFill.clone()
     alarmFill.uniforms.uColor.value.copy(ALARM)
@@ -658,6 +690,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       if (crowdGlowMesh) heatGroups.push(crowdGlowMesh)
       const seeThrough: THREE.Object3D[] = []
       if (ghost?.group) seeThrough.push(ghost.group)
+      if (traceGlow) seeThrough.push(traceGlow.group)
       if (floorOutline) seeThrough.push(floorOutline)
       alarmGlow.forEach(rec => seeThrough.push(rec.group))
       const heatDrawn = heatGroups.some(g => g.visible)
@@ -738,6 +771,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         ghost.group.matrix.copy(ghost.model.object.matrixWorld)
         ghost.group.matrixWorldNeedsUpdate = true
         ghost.group.visible = ghost.model.object.visible !== false
+      }
+      if (traceGlow) {
+        traceGlow.group.matrix.copy(traceGlow.model.object.matrixWorld)
+        traceGlow.group.matrixWorldNeedsUpdate = true
+        traceGlow.group.visible = traceGlow.model.object.visible !== false
       }
       heatRoots.forEach((root, model) => {
         if (!model?.object) return
@@ -919,6 +957,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       highlightSeq++                      // cancels a highlight still in flight
       colored = null
       removeGhost()
+      dropTrace()
     }
 
     /* Equipment is red in alarm and green when healthy. Any other object
@@ -934,6 +973,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       }
       colored = null
       removeGhost()
+      if (traceGlow && traceGlow.bimId !== bimId) dropTrace()
       const entry = bimId ? await locate(bimId) : null
       if (seq !== highlightSeq || !bimId || !entry) return false
       if (lensId && bimId === lensId) return false
@@ -2695,6 +2735,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     const unsubLinks = useProjectStore.subscribe((s, prev) => {
       if (s.currentProject?.assetLinks === prev.currentProject?.assetLinks
         && s.currentProject?.apiSettings?.dashboardCameraSource === prev.currentProject?.apiSettings?.dashboardCameraSource) return
+      connected.clear()
       void resolveAllAssetPositions()
       try { (window as { EKO_HEAT?: { relink?: () => void } }).EKO_HEAT?.relink?.() } catch { /* the next equipment refresh rebuilds the zones */ }
       try { (window as { EKO?: { set?: (patch: object) => void } }).EKO?.set?.({}) } catch { /* the dashboard redraws on its next refresh */ }
@@ -3158,6 +3199,125 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       return undefined
     }
 
+    type Connected =
+      | { state: 'loading' }
+      | { state: 'none'; at: number }
+      | { state: 'noPorts'; model: TracedModel }
+      | { state: 'ready'; model: TracedModel; summary: MepSummary; items: number[]; units: number[] }
+    const connected = new Map<string, Connected>()
+    const linkedIn = new WeakMap<object, { sig: string; ids: Promise<Set<number>> }>()
+    const linkedIds = (model: TracedModel) => {
+      const guids = [...new Set(links().list.filter(m => m.kind !== 'cctv').map(m => m.guid).filter(isGuid))]
+      const sig = guids.join(',')
+      const hit = linkedIn.get(model)
+      if (hit?.sig === sig) return hit.ids
+      const ids = (async () => {
+        const found: Array<number | null> = guids.length ? await model.getLocalIdsByGuids(guids) : []
+        return new Set(found.filter((id): id is number => id != null))
+      })()
+      linkedIn.set(model, { sig, ids })
+      return ids
+    }
+    const assetForGuid = (guid: string | null) => {
+      if (!guid) return null
+      const assets = (window as DashboardWindow).EKO?.data?.assets || []
+      const asset = assets.find(a => a?.id && bimIdFor(a.id) === guid)
+      return asset?.id ?? links().list.find(m => m.guid === guid && m.kind !== 'cctv')?.equip ?? null
+    }
+    const connectedView = (bimId: string, c: Connected) => c.state !== 'ready' ? { state: c.state } : {
+      state: c.state,
+      total: c.summary.total,
+      capped: c.summary.capped,
+      shown: traceGlow?.bimId === bimId,
+      runs: c.summary.runs.map(r => ({ ...r, units: r.units.map(u => ({ name: u.name, asset: assetForGuid(u.guid) })) })),
+    }
+    /* What a unit is joined to through MEP ports. Answers at once; the dashboard redraws when the answer is ready. */
+    const connectedEquipment = (id: string) => {
+      const bimId = toBimId(id)
+      if (!bimId) return { state: 'none' }
+      const hit = connected.get(bimId)
+      const model = located.get(bimId)?.model
+      const fresh = hit && (hit.state === 'loading' || (hit.state === 'none' ? performance.now() - hit.at < 15000 : hit.model === model))
+      if (hit && fresh) return connectedView(bimId, hit)
+      connected.set(bimId, { state: 'loading' })
+      void (async () => {
+        let next: Connected = { state: 'none', at: performance.now() }
+        try {
+          const entry = await locate(bimId)
+          if (entry) {
+            const graph = await readMepGraph(entry.model)
+            if (!graph) next = { state: 'noPorts', model: entry.model }
+            else {
+              const trace = traceFrom(graph, entry.localId, await linkedIds(entry.model))
+              next = { state: 'ready', model: entry.model, summary: await describeTrace(entry.model, trace), items: trace.items, units: trace.units }
+            }
+          }
+        } catch { /* a model still registering: asked again after a while */ }
+        if (connected.get(bimId)?.state !== 'loading') return
+        connected.set(bimId, next)
+        const dashboard = (window as DashboardWindow).EKO
+        const sel = dashboard?.state?.assetSel
+        if (sel && toBimId(sel) === bimId && ['om', 'warranty'].includes(dashboard?.state?.apTab ?? '')) dashboard?.set?.({})
+      })()
+      return { state: 'loading' }
+    }
+    const showConnected = async (id: string, on: boolean) => {
+      const bimId = toBimId(id)
+      dropTrace()
+      const c = bimId ? connected.get(bimId) : undefined
+      if (!on || !bimId || c?.state !== 'ready' || !c.items.length) return false
+      const seq = traceSeq
+      let meshes: MeshPart[][] = []
+      try { meshes = await c.model.getItemsGeometry(c.items) } catch { return false }
+      if (seq !== traceSeq) return false
+      const unitSet = new Set(c.units)
+      const run = { pos: [] as number[], idx: [] as number[] }
+      const unit = { pos: [] as number[], idx: [] as number[] }
+      const v = new THREE.Vector3()
+      c.items.forEach((localId, i) => {
+        const into = unitSet.has(localId) ? unit : run
+        for (const g of meshes?.[i] || []) {
+          if (!g?.positions || !g.indices) continue
+          const t = partMatrix(g), p = g.positions as ArrayLike<number>, ix = g.indices as ArrayLike<number>
+          const base = into.pos.length / 3
+          for (let k = 0; k < p.length; k += 3) {
+            v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(t)
+            into.pos.push(v.x, v.y, v.z)
+          }
+          for (let k = 0; k < ix.length; k++) into.idx.push(base + ix[k])
+        }
+      })
+      const group = new THREE.Group()
+      group.matrixAutoUpdate = false
+      const geoms: THREE.BufferGeometry[] = []
+      const add = (part: { pos: number[]; idx: number[] }, fill: THREE.Material, edged: boolean) => {
+        if (!part.idx.length) return
+        const geom = new THREE.BufferGeometry()
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(part.pos, 3))
+        geom.setIndex(new THREE.Uint32BufferAttribute(part.idx, 1))
+        geoms.push(geom)
+        const depth = new THREE.Mesh(geom, ghostDepth)
+        const mesh = new THREE.Mesh(geom, fill)
+        depth.renderOrder = 0
+        mesh.renderOrder = 1
+        group.add(depth, mesh)
+        if (!edged) return
+        const edge = new THREE.EdgesGeometry(geom, 25)
+        geoms.push(edge)
+        const line = new THREE.LineSegments(edge, traceEdge)
+        line.renderOrder = 2
+        group.add(line)
+      }
+      add(run, traceFill, false)
+      add(unit, traceUnitFill, true)
+      if (!group.children.length) return false
+      traceGlow = { group, model: c.model, bimId, geoms }
+      overlay.add(group)
+      syncGhost()
+      wakeView()
+      return true
+    }
+
     ;(window as any).EKO_HOST_ENGINE = {
       projectPoint,
       resolveAllAssetPositions,
@@ -3177,6 +3337,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       setDashboardOpen,
       bimIdFor,
       equipmentMetadata,
+      connectedEquipment,
+      showConnected,
       linkedEquipment: (id: string, finId?: string) => {
         const linked = equipmentLink(id, finRecordRef(finId))
         return linked ? { id: linked.equip, guid: linked.guid } : null
@@ -3441,6 +3603,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       void clearHighlight()
       void clearSpaceHeat()
       removeGhost()
+      dropTrace()
       unsubTemplate()
       unsubLinks()
       unsubVisibility()
@@ -3459,6 +3622,10 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       ghostDepth.dispose()
       ghostFill.dispose()
       ghostEdge.dispose()
+      for (const m of [traceFill, traceUnitFill, traceEdge]) {
+        unwatchClipping(m)
+        m.dispose()
+      }
       fcuEnv?.dispose()
       delete (window as any).EKO_HOST_ENGINE
       delete (window as any).EKO_MODEL_DISCIPLINES

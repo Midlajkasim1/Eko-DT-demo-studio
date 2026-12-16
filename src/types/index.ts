@@ -509,6 +509,8 @@ export interface ProjectApiSettings {
   finDcEquipment?: DcEquipmentLink[]
   /** Show all available meters in the Anomalies charts and cards. */
   anomalyAllMeters?: boolean
+  /** The equipment card lists what each unit is joined to through the MEP model's ports. */
+  connectedEquipment?: boolean
   finBaseUrl?: string
   finProjectName?: string
   finDisplayName?: string

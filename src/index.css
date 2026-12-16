@@ -2116,6 +2116,10 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   padding: 16px;
 }
 
+.ds-connected-setting {
+  margin-bottom: 20px;
+}
+
 .ds-setting-panel h3,
 .ds-mapping-content h3,
 .ds-setting-heading > label,

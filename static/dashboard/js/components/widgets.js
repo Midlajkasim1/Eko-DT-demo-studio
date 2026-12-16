@@ -2290,6 +2290,7 @@ window.EKO_C = (function(){
         docs: { om: doc(omDocs[0]) }, warranty: { end: endYmd ? new Date(endYmd.y, endYmd.m - 1, endYmd.d).toISOString() : null, cert: doc(warranty) },
       });
     }
+    if (tab === 'om' || (medicalCard && tab === 'warranty')) body += connectedSection(E, id);
     const back = E.state.locFocus && !E.state.locFocus.pending && !E.stacked() ? `<div class="apback"><button class="btnG btnSm" data-act="locBack">${icon('chevL',14)} ${esc(t('backToAssets'))}</button></div>` : '';
     const wide = `<button class="iconbtn icon26" data-act="apWide" data-on="${E.state.apWide?1:0}" aria-pressed="${E.state.apWide?'true':'false'}" aria-label="${esc(t('mpExpand'))}">${icon('maximize',14)}</button>`;
     const panel = `<aside id="assetpanel" data-born="${E.state.born==='asset'?1:0}" data-wide="${E.state.apWide?1:0}" data-tab="${tab}" role="dialog" aria-label="${esc(id)}"><div class="draghandle"></div>${back}`;
@@ -2335,6 +2336,40 @@ window.EKO_C = (function(){
              ${mobileLocate}`}
         <button class="btnG apcafm" aria-disabled="true" data-tip="${esc(t('apCafmOpen'))}" aria-label="${esc(t('apCafmOpen'))}">${dicon('external',15)}</button>
       </div></aside>`;
+  }
+
+  /* What the unit is joined to through the MEP model's ports, one row per run; Dashboard Settings › Disciplines turns it on */
+  function connectedSection(E, id){
+    if(window.INJECTED_PROJECT_CONFIG?.connectedEquipment !== true) return '';
+    const c = E.engine?.connectedEquipment?.(id);
+    if(!c) return '';
+    const t = (k, v) => E.t(k, v);
+    const head = `<section class="ekSec apconn"><h3 class="apsec">${esc(t('conn.title'))}</h3>`;
+    const note = key => `${head}<p class="tCap">${esc(t(key))}</p></section>`;
+    if(c.state === 'loading') return note('conn.loading');
+    if(c.state === 'noPorts') return note('conn.noPorts');
+    if(c.state !== 'ready') return note('conn.none');
+    if(!c.runs.length) return note('conn.empty');
+    const count = (n, one, many) => t(n === 1 ? one : many, { n: fmt(n, 0) });
+    const runName = r => {
+      if(!r.system) return t('conn.' + r.kind);
+      const type = r.system.type && !r.system.name.toLowerCase().includes(r.system.type.toLowerCase()) ? r.system.type : '';
+      return type ? `${r.system.name} \u00b7 ${type}` : r.system.name;
+    };
+    const runs = c.runs.map(r => {
+      const bits = [];
+      if(r.valves) bits.push(r.kind === 'air' ? count(r.valves, 'conn.damper', 'conn.dampers') : count(r.valves, 'conn.valve', 'conn.valves'));
+      if(r.ends.length) bits.push(t('conn.ends', { list: r.ends.map(e => `${fmt(e.count, 0)} \u00d7 ${e.name}`).join(', ') }));
+      const units = r.units.map(u => u.asset
+        ? `<button class="aplink" data-act="openAsset" data-asset="${esc(u.asset)}">${esc(u.asset)}</button>`
+        : `<span class="apconnu">${esc(t('conn.notLinked', { name: u.name }))}</span>`);
+      return `<div class="ekRow"><span class="ekRowL">${esc(runName(r))}</span><span class="ekRowV">${esc(count(r.count, 'conn.element', 'conn.elements'))}</span>`
+        + (bits.length ? `<span class="ekRowS">${esc(bits.join(' \u00b7 '))}</span>` : '')
+        + (units.length ? `<span class="ekRowS">${esc(t('conn.shared'))} ${units.join(', ')}</span>` : '') + '</div>';
+    }).join('');
+    const total = t(c.capped ? 'conn.capped' : 'conn.total', { n: fmt(c.total, 0) });
+    const show = `<button class="btnG btnSm apconnshow" data-act="connShow" data-asset="${esc(id)}" aria-pressed="${c.shown ? 'true' : 'false'}">${esc(t(c.shown ? 'conn.hide' : 'conn.show'))}</button>`;
+    return `${head}${runs}<p class="tCap">${esc(total)}</p>${show}</section>`;
   }
 
   /* Equipment whose 3D graphic carries point labels: the types the viewer draws live internals for (the same words airKind
