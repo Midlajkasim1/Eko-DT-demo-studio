@@ -1605,6 +1605,7 @@
   function syncPaint(){
     const want = E.state.paint || null;
     if(want === painted || !E.engine) return;
+    if(painted) window.EKO_HOST_ENGINE?.showConnected?.(painted, false);
     painted = want;
     if(want){ if(typeof E.engine.highlightAsset === 'function') E.engine.highlightAsset(want); }
     else if(typeof E.engine.clearHighlight === 'function') E.engine.clearHighlight();

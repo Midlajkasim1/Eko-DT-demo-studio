@@ -647,6 +647,7 @@ window.EKO_I18N.ar = {
   "conn.show": "عرض في 3D",
   "conn.hide": "إخفاء في 3D",
   "conn.showFailed": "تعذّر رسم الخطوط المتصلة.",
+  "conn.locateFirst": "حدّد الوحدة في النموذج لعرض هذه الخطوط.",
   "conn.air": "خط مجاري هواء",
   "conn.water": "خط أنابيب",
   "conn.drain": "خط صرف",

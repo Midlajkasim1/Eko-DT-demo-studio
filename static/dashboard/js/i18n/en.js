@@ -597,6 +597,7 @@ window.EKO_I18N.en = {
   "conn.show": "Show in 3D",
   "conn.hide": "Hide in 3D",
   "conn.showFailed": "The connected runs couldn't be drawn.",
+  "conn.locateFirst": "Locate the unit in 3D to show these runs.",
   "conn.air": "Duct run",
   "conn.water": "Pipe run",
   "conn.drain": "Drain run",
