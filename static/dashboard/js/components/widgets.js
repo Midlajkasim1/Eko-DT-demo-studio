@@ -2341,7 +2341,7 @@ window.EKO_C = (function(){
   /* What the unit is joined to through the MEP model's ports, one row per run; Dashboard Settings › Disciplines turns it on */
   function connectedSection(E, id){
     if(window.INJECTED_PROJECT_CONFIG?.connectedEquipment !== true) return '';
-    const c = E.engine?.connectedEquipment?.(id);
+    const c = window.EKO_HOST_ENGINE?.connectedEquipment?.(id);
     if(!c) return '';
     const t = (k, v) => E.t(k, v);
     const head = `<section class="ekSec apconn"><h3 class="apsec">${esc(t('conn.title'))}</h3>`;
