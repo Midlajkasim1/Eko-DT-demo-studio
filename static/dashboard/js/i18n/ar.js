@@ -1672,7 +1672,7 @@ window.EKO_I18N.ar = {
   "hmFloorOn": "المعروض",
   "hmNoRoomsFloor": "لا غرف مرتبطة في هذا الطابق.",
   "hmNoLevel": "بدون طابق",
-  "hmNoRooms": "لا غرف مربوطة. أضفها من المعدات والمساحات.",
+  "hmNoRooms": "لا غرف مربوطة. أضفها من روابط النموذج › المساحات في الاستوديو.",
   "hmRoomPick": "اختر غرفة من القائمة",
   "hmRoomLevel": "الطابق",
   "hmRoomSensor": "EKO",

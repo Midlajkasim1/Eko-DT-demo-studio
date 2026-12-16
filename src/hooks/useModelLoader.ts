@@ -123,7 +123,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
         useModelStore.getState().markModelLoadedInEngine(modelId)
 
         /* Rooms are not read here. The spaces file stays hidden until the heatmap,
-           and Equipment & Spaces reads IfcSpace only when Scan is pressed. */
+           and Model Links reads IfcSpace only when Scan is pressed. */
 
         // Measured now even without a fit, so Reset view and Top view have it ready; stray elements far
         // from the building do not move the camera's aim. Never rejects.

@@ -1586,7 +1586,7 @@ window.EKO_I18N.en = {
   "hmFloorOn": "Showing",
   "hmNoRoomsFloor": "No linked rooms on this floor.",
   "hmNoLevel": "No level",
-  "hmNoRooms": "No rooms are linked. Add them in Equipment & Spaces.",
+  "hmNoRooms": "No rooms are linked. Add them in Model Links › Spaces in the Studio.",
   "hmRoomPick": "select a room in the list",
   "hmRoomLevel": "Floor",
   "hmRoomSensor": "EKO",
