@@ -3256,8 +3256,75 @@ details > summary.fpm-gh { cursor: pointer; }
   background: var(--accent-dim);
   border-color: var(--accent);
 }
-.al-list {
+.al-mt-card.al-list {
   overflow: clip;
+  scroll-margin-top: 12px;
+}
+.al-mt-card.al-summary {
+  overflow: visible;
+}
+.al-summary .al-stats {
+  border-top-left-radius: calc(var(--radius) - 1px);
+  overflow: hidden;
+}
+.al-summary .al-mt-tiles {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+}
+.al-summary .al-mt-tile:first-child {
+  border-bottom-left-radius: calc(var(--radius) - 1px);
+}
+.al-summary .al-mt-tile:last-child {
+  border-bottom-right-radius: calc(var(--radius) - 1px);
+}
+.al-file {
+  position: relative;
+}
+.al-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.al-file:focus-within {
+  outline: 2px solid var(--accent-glow);
+  outline-offset: 1px;
+}
+.al-top-wrap {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  z-index: 3;
+}
+.al-top {
+  position: absolute;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px 7px 9px;
+  background: var(--text-primary);
+  color: #fff;
+  border: none;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.al-top .bx {
+  font-size: 16px;
+}
+.al-top:hover {
+  background: var(--accent);
+}
+.asset-links-modal input[type="checkbox"] {
+  accent-color: var(--accent);
 }
 .al-list-bar {
   display: flex;
@@ -3279,7 +3346,7 @@ details > summary.fpm-gh { cursor: pointer; }
   border-top: 1px solid var(--border-soft);
 }
 @media (max-width: 1000px) {
-  .asset-links-modal .al-mt-tiles {
+  .asset-links-modal .al-mt-summary .al-mt-tiles {
     grid-template-columns: 1fr;
   }
   .al-sources {
@@ -3366,6 +3433,9 @@ details > summary.fpm-gh { cursor: pointer; }
   padding: 0;
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border-soft);
+  position: sticky;
+  top: 10px;
+  z-index: 1;
 }
 .al-level-head {
   display: flex;
@@ -3615,11 +3685,13 @@ details > summary.fpm-gh { cursor: pointer; }
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
-  padding: 8px 12px;
+  height: 34px;
+  padding: 0 12px;
+  white-space: nowrap;
   border-bottom: 1px solid var(--border-soft);
   position: sticky;
   top: -24px;
-  z-index: 1;
+  z-index: 2;
   background: var(--bg-surface);
 }
 .al-table td {

@@ -45,7 +45,7 @@ interface AssetLinksModalProps {
 }
 
 type Mode = 'equip' | 'cctv' | 'space'
-type Filter = 'all' | 'linked' | 'unlinked' | 'noroom' | 'problems' | 'added' | 'open'
+type Filter = 'all' | 'linked' | 'unlinked' | 'suggested' | 'noroom' | 'problems' | 'added' | 'open'
 
 interface Row {
   key: string
@@ -212,6 +212,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [cameraSource, setCameraSource] = useState<CameraSource>(initialSource)
   const [exportOpen, setExportOpen] = useState(false)
   const [modelView, setModelView] = useState(false)
+  const [importFile, setImportFile] = useState<string | null>(null)
+  const [showTop, setShowTop] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLElement>(null)
   const modelCount = useModelStore(s => s.models.filter(m => m.type !== 'glb').length)
   const exportMenu = useRef<HTMLDivElement>(null)
   const spaceMode = mode === 'space'
@@ -430,6 +434,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
 
   const switchMode = (next: Mode) => {
     if (next === mode) return
+    bodyRef.current?.scrollTo({ top: 0 })
     setMode(next)
     setQuery('')
     setFilter('all')
@@ -895,6 +900,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   }
 
   const readFile = async (file: File | undefined) => {
+    setImportFile(file?.name ?? null)
     if (file) setImportText(await file.text())
   }
 
@@ -940,10 +946,12 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
 
   const statuses = new Map(rows.map(r => [r, statusOf(r)]))
   const q = query.trim().toLowerCase()
+  const suggestedKeys = new Set(autoMatches.map(m => foldName(m.eq.name)))
   const shown = scoped.filter(r => {
     const st = statuses.get(r)!
     if (filter === 'linked' && !r.link) return false
     if (filter === 'unlinked' && r.link) return false
+    if (filter === 'suggested' && !suggestedKeys.has(r.key)) return false
     if (filter === 'noroom' && !(r.link && !r.link.room)) return false
     if (filter === 'problems' && st.tone !== 'bad' && st.tone !== 'warn') return false
     if (!q) return true
@@ -1035,6 +1043,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     ['all', 'All', scoped.length],
     ['linked', 'Linked', tabLinks.length],
     ['unlinked', 'Not linked', unlinked.length],
+    ['suggested', 'Suggested', autoMatches.length],
     ...(mode === 'cctv' ? [['noroom', 'No room', camsWithoutRoom] as [Filter, string, number]] : []),
     ['problems', 'Problems', problemCount],
   ]
@@ -1491,6 +1500,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   aria-selected={!modelView && mode === tab.id}
                   className={`ds-tab ${!modelView && mode === tab.id ? 'active' : ''}`}
                   onClick={() => {
+                    if (modelView) bodyRef.current?.scrollTo({ top: 0 })
                     setModelView(false)
                     switchMode(tab.id)
                   }}
@@ -1505,7 +1515,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 role="tab"
                 aria-selected={modelView}
                 className={`ds-tab ${modelView ? 'active' : ''}`}
-                onClick={() => setModelView(true)}
+                onClick={() => {
+                  if (!modelView) bodyRef.current?.scrollTo({ top: 0 })
+                  setModelView(true)
+                }}
                 title="Every element of the loaded models, to export as CSV or JSON"
               >
                 <i className="bx bxs-data" aria-hidden="true" />
@@ -1514,11 +1527,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               </button>
             </div>
 
-            <div className="dashboard-settings-body">
+            <div className="dashboard-settings-body" ref={bodyRef} onScroll={e => setShowTop(e.currentTarget.scrollTop > 400)}>
               {modelView ? <ModelElementsPanel engineRef={engineRef} projectName={projectName} /> : <>
               <p className="ds-hint al-hint">{HINTS[mode]}</p>
 
-              <section className="al-mt-card al-mt-summary">
+              <section className="al-mt-card al-mt-summary al-summary">
                 <div className="al-mt-summary-top">
                   <div className="al-mt-stats al-stats">
                     {stats.map(([label, value, tone]) => (
@@ -1660,6 +1673,15 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                             {findingRooms ? 'Finding rooms…' : `Find rooms (${camsWithoutRoom})`}
                           </button>
                         )}
+                        <button type="button" className="al-mt-btn" disabled={!autoMatches.length}
+                          title={`Lists the ${thing.many} that Link all would link`}
+                          onClick={() => {
+                            setFilter('suggested')
+                            listRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                          }}>
+                          <i className="bx bx-list-check" aria-hidden="true" />
+                          Review
+                        </button>
                         <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={linkAll} disabled={!autoMatches.length}
                           title={`Links every unlinked ${thing.one} to its best suggestion of ${pct(AUTO_MIN)} or more`}>
                           <i className="bx bx-link" aria-hidden="true" />
@@ -1696,7 +1718,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                     </span>
                     <span className="al-mt-tile-actions">
                       <button type="button" className={`al-mt-btn ${importText !== null ? 'active' : ''}`} aria-expanded={importText !== null}
-                        onClick={() => setImportText(importText === null ? '' : null)}>
+                        onClick={() => {
+                          setImportText(importText === null ? '' : null)
+                          setImportFile(null)
+                        }}>
                         <i className="bx bx-upload" aria-hidden="true" />
                         {importText === null ? 'Import' : 'Close import'}
                       </button>
@@ -1740,7 +1765,14 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                         : 'CSV or JSON: equip,guid,type,finId,element,kind,room,level,clip'}
                     />
                     <div className="al-import-row">
-                      <input type="file" accept=".csv,.json,.txt" onChange={e => readFile(e.target.files?.[0])} />
+                      <span className="al-group">
+                        <label className="al-mt-btn al-file">
+                          <i className="bx bx-file" aria-hidden="true" />
+                          Choose file
+                          <input type="file" accept=".csv,.json,.txt" onChange={e => readFile(e.target.files?.[0])} />
+                        </label>
+                        <span className="al-sub">{importFile ?? 'CSV, JSON or text. Or paste above.'}</span>
+                      </span>
                       <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={doImport} disabled={!importText.trim()}>Add to links</button>
                     </div>
                   </div>
@@ -1762,7 +1794,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               )}
               {error && <p className="al-error">{error}</p>}
 
-              <section className="al-mt-card al-list">
+              <section className="al-mt-card al-list" ref={listRef}>
                 <header className="al-mt-head">
                   <i className={`bx ${mode === 'space' ? 'bxs-grid' : mode === 'cctv' ? 'bxs-cctv' : 'bxs-cog'} al-mt-head-icon`} aria-hidden="true" />
                   <span className="al-mt-head-title">{listTitle}</span>
@@ -1986,6 +2018,14 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 </>
               )}
               </>}
+              {showTop && (
+                <div className="al-top-wrap">
+                  <button type="button" className="al-top" onClick={() => bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to top">
+                    <i className="bx bx-up-arrow-alt" aria-hidden="true" />
+                    Top
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="dashboard-settings-footer">
