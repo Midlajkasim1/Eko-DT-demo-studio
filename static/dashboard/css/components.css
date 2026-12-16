@@ -6698,6 +6698,57 @@
   text-decoration:underline
 }
 
+.dashboard-native-container .apconn {
+  display:grid;
+  gap:6px;
+  min-width:0;
+  margin-block-start:14px
+}
+
+.dashboard-native-container .apconn .ekRow {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:2px 10px;
+  align-items:baseline;
+  padding:6px 0;
+  border-block-start:1px solid var(--bd2)
+}
+
+.dashboard-native-container .apconn .ekRowL {
+  font-weight:500;
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .apconn .ekRowV {
+  color:var(--t2);
+  white-space:nowrap
+}
+
+.dashboard-native-container .apconn .ekRowS {
+  grid-column:1 / -1;
+  color:var(--t2);
+  font-size:var(--txSubSz);
+  overflow-wrap:anywhere
+}
+
+.dashboard-native-container .apconn .aplink {
+  font-size:inherit;
+  padding:0
+}
+
+.dashboard-native-container .apconnu {
+  white-space:nowrap
+}
+
+.dashboard-native-container .apconnshow {
+  justify-self:start
+}
+
+.dashboard-native-container .apconnshow[aria-pressed="true"] {
+  border-color:var(--acc);
+  color:var(--acc)
+}
+
 .dashboard-native-container .apctx .tMonoS {
   color:var(--t1)
 }

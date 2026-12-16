@@ -18,9 +18,9 @@
     "build:city": "node scripts/buildCityMap.mjs"
   },
   "dependencies": {
-    "@thatopen/components": "^3.4.6",
-    "@thatopen/components-front": "^3.4.3",
-    "@thatopen/fragments": "^3.4.5",
+    "@thatopen/components": "^3.6.1",
+    "@thatopen/components-front": "^3.6.2",
+    "@thatopen/fragments": "^3.6.2",
     "@types/jszip": "^3.4.1",
     "esbuild": "^0.28.0",
     "idb-keyval": "^6.2.5",
@@ -32,6 +32,7 @@
     "rollup": "^4.60.4",
     "suncalc": "^2.0.0",
     "three": "^0.184.0",
+    "web-ifc": "^0.0.81",
     "zustand": "^5.0.13"
   },
   "devDependencies": {

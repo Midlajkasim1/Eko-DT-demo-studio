@@ -1161,6 +1161,19 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           {activeTab === 'navigation' && <NavigationPane nav={navDraft} onChange={setNavDraft} />}
 
           {activeTab === 'models' && (
+            <section className="ds-setting-panel ds-connected-setting">
+              <label className="ds-setting-toggle">
+                <span>
+                  <strong id="ds-connected-label">Connected equipment</strong>
+                  <span id="ds-connected-help" className="ds-setting-hint">The equipment card lists the ducts, pipes, grilles and other units each unit is joined to in the MEP models, and can show them in 3D. A model converted before ports were kept must be converted again.</span>
+                </span>
+                <input type="checkbox" checked={settings.connectedEquipment === true} aria-labelledby="ds-connected-label" aria-describedby="ds-connected-help"
+                  onChange={e => update('connectedEquipment', e.target.checked || undefined)} />
+              </label>
+            </section>
+          )}
+
+          {activeTab === 'models' && (
             <DisciplinePane
               projectModels={currentProject.models}
               loaded={loadedModels}

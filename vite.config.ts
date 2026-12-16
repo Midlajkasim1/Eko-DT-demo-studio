@@ -9,7 +9,6 @@ import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
 import { studioPresetsPlugin } from './scripts/studioPresets.ts'
-import { fragmentsWorkerPlugin } from './scripts/fragmentsWorker.ts'
 
 function viewerAssetsPlugin() {
   return {
@@ -165,7 +164,7 @@ function dashboardFilesPlugin() {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), fragmentsWorkerPlugin(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
   server: {
     proxy: {
       '/api/fin': {
@@ -201,7 +200,6 @@ export default defineConfig({
   },
   worker: {
     format: 'es',
-    plugins: () => [fragmentsWorkerPlugin()],
   },
   build: {
     // Disable chunk size warning

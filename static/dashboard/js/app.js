@@ -484,6 +484,7 @@
     set(patch){
       const { assetSel, apTab, apAlarmId } = this.state;
       Object.assign(this.state, patch);
+      if (assetSel && this.state.assetSel !== assetSel) this.engine?.showConnected?.(assetSel, false);
       if (this.coreUi && (this.state.assetSel !== assetSel || this.state.apTab !== apTab || this.state.apAlarmId !== apAlarmId)) {
         window.EKO_CARDUI.clearConfirmation();
       }
@@ -2081,6 +2082,14 @@
       const assetId = el.dataset.asset;
       const tab = el.dataset.tab || E.state.apTab || 'alarms';
       E.set({ born: E.state.assetSel?null:'asset', assetSel: assetId, apTab: tab, apAlarmId: null, mkPop:null });   /* the camera stays put: Locate in 3D moves it */
+    },
+    async connShow(el){
+      const on = el.getAttribute('aria-pressed') !== 'true';
+      let shown = false;
+      try { shown = await E.engine?.showConnected?.(el.dataset.asset, on); } catch { shown = false; }
+      if(window.EKO !== E) return;
+      if(on && !shown) toast(E.t('conn.showFailed'), 'warn');
+      render();
     },
     closeAsset(){
       const patch = { assetSel: null, apAlarmId: null };
