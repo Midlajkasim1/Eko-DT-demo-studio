@@ -1,4 +1,5 @@
 import * as FRAGS from '@thatopen/fragments'
+import { IFCDISTRIBUTIONCIRCUIT, IFCDISTRIBUTIONSYSTEM, IFCRELASSIGNSTOGROUP, IFCSYSTEM } from 'web-ifc'
 import { removeRanges, scanIfcGeometry, type IfcGeometryScan } from '@/lib/ifcGeometryScan'
 
 export type IfcWorkerRequest =
@@ -38,6 +39,8 @@ async function convert(wasmPath: string, removeRelationIds: number[]) {
   const importer = new FRAGS.IfcImporter()
   importer.wasm = { absolute: true, path: wasmPath }
   importer.includeMepConnectivity = true
+  for (const system of [IFCSYSTEM, IFCDISTRIBUTIONSYSTEM, IFCDISTRIBUTIONCIRCUIT]) importer.classes.abstract.add(system)
+  importer.relations.set(IFCRELASSIGNSTOGROUP, { forRelating: 'IsGroupedBy', forRelated: 'HasAssignments' })
   importer.parseOnce = true
   const start = performance.now()
   let lastPct = -1
