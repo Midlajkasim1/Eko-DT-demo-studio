@@ -11,7 +11,7 @@ useLoadingProgressStore.subscribe(({ startedAt, order, entries }) => {
   if (!order.length || startedAt === recordedSession) return
   if (!order.every(id => entries[id] && isFinishedPhase(entries[id].phase))) return
   recordedSession = startedAt
-  lastLoad = { totalMs: performance.now() - startedAt, models: order.map(id => entries[id]) }
+  lastLoad = { startedAt, totalMs: performance.now() - startedAt, models: order.map(id => entries[id]) }
 })
 
 /** Shown with the Stats box. Copy puts the same text on the clipboard. */

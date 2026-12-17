@@ -13,6 +13,9 @@ export interface ModelLoadProgress {
   phase: LoadPhase
   readMs?: number
   parseMs?: number
+  /** performance.now() when the engine took the model, and when everything for it was done */
+  openStartedAt?: number
+  finishedAt?: number
   /** 0-1 across the whole parse, mapped from the engine's per-stage events */
   parseProgress?: number
   error?: string

@@ -26,7 +26,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
     setIsLoading(true)
     setError(null)
     const progress = useLoadingProgressStore.getState()
-    progress.updateEntry(modelId, { phase: 'parsing' })
+    progress.updateEntry(modelId, { phase: 'parsing', openStartedAt: performance.now() })
 
     try {
       if (type === 'glb') {
@@ -141,7 +141,7 @@ export function useModelLoader(engineRef: React.MutableRefObject<FragmentsEngine
 
       // Notify that the model is fully loaded so overrides can be applied
       window.dispatchEvent(new CustomEvent('model-loaded', { detail: { modelId } }))
-      progress.updateEntry(modelId, { phase: 'done' })
+      progress.updateEntry(modelId, { phase: 'done', finishedAt: performance.now() })
     } catch (err: any) {
       setError(err?.message ?? 'Failed to load model')
       progress.updateEntry(modelId, { phase: 'error', error: err?.message ?? 'parse failed' })

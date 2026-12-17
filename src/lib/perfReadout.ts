@@ -49,8 +49,20 @@ export function createFrameMeter() {
 }
 
 export interface LoadRecord {
+  startedAt: number
   totalMs: number
-  models: { name: string; sizeBytes: number; readMs?: number; parseMs?: number; phase: string }[]
+  models: { name: string; sizeBytes: number; readMs?: number; parseMs?: number; openStartedAt?: number; finishedAt?: number; phase: string }[]
+}
+
+/** Splits the total load time. Models open one at a time, so the four parts add up to the total.
+ *  Reading runs alongside them, so it is not a part of its own. */
+export function loadBreakdown({ startedAt, totalMs, models }: LoadRecord) {
+  const timed = models.filter(m => m.openStartedAt !== undefined && m.finishedAt !== undefined)
+  if (!timed.length) return null
+  const before = Math.min(...timed.map(m => m.openStartedAt!)) - startedAt
+  const busy = timed.reduce((sum, m) => sum + (m.finishedAt! - m.openStartedAt!), 0)
+  const opening = timed.reduce((sum, m) => sum + (m.parseMs ?? 0), 0)
+  return { before, opening, after: busy - opening, between: totalMs - before - busy }
 }
 
 export interface GraphicsInfo {
@@ -90,6 +102,15 @@ export function reportLines(input: {
   if (load) {
     const size = load.models.reduce((sum, m) => sum + m.sizeBytes, 0)
     lines.push(`Load: ${seconds(load.totalMs)} · ${load.models.length} models · ${megabytes(size)}`)
+    const parts = loadBreakdown(load)
+    if (parts) {
+      lines.push(
+        `  before the first model opened: ${seconds(parts.before)}`,
+        `  opening models: ${seconds(parts.opening)}`,
+        `  after opening (measure, camera fit): ${seconds(parts.after)}`,
+        `  between models: ${seconds(parts.between)}`,
+      )
+    }
     for (const m of load.models) {
       lines.push(m.phase === 'done'
         ? `  ${m.name}: read ${seconds(m.readMs ?? 0)}, open ${seconds(m.parseMs ?? 0)}`
