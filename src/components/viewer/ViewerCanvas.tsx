@@ -20,6 +20,7 @@ import { ModelLoadingProgress } from '@/components/viewer/ModelLoadingProgress'
 import { EkoLoading } from '@/components/viewer/EkoLoading'
 import { OrientationCube } from '@/components/viewer/OrientationCube'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
+import { PerfPanel } from './PerfPanel'
 import { unloadAllModels } from '@/lib/sceneTeardown'
 import { attachDevBridge } from '@/lib/devBridge'
 import { installStudioViewerApi } from '@/lib/studioViewerApi'
@@ -877,6 +878,7 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
 
       {/* Stats overlay */}
       <div ref={statsContainerRef} className="stats-overlay" />
+      {statsVisible && isReady && <PerfPanel engineRef={engineRef} />}
 
       {/* Dashboard Overlay */}
       {step === 'viewing' && (

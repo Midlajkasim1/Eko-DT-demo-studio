@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import { createFrameMeter, graphicsInfo, reportLines, type LoadRecord } from '@/lib/perfReadout'
+import { isFinishedPhase, useLoadingProgressStore } from '@/store/useLoadingProgressStore'
+import type { FragmentsEngine } from '@/lib/fragmentsEngine'
+
+// Loading usually ends before Stats is opened, and the store is cleared then, so the last load is kept here
+let lastLoad: LoadRecord | null = null
+let recordedSession = 0
+
+useLoadingProgressStore.subscribe(({ startedAt, order, entries }) => {
+  if (!order.length || startedAt === recordedSession) return
+  if (!order.every(id => entries[id] && isFinishedPhase(entries[id].phase))) return
+  recordedSession = startedAt
+  lastLoad = { totalMs: performance.now() - startedAt, models: order.map(id => entries[id]) }
+})
+
+/** Shown with the Stats box. Copy puts the same text on the clipboard. */
+export function PerfPanel({ engineRef }: { engineRef: React.MutableRefObject<FragmentsEngine | null> }) {
+  const [lines, setLines] = useState<string[]>([])
+  const [copied, setCopied] = useState(false)
+  const meter = useRef(createFrameMeter())
+
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine) return
+    const onFrame = () => meter.current.frame(performance.now())
+    engine.world.renderer.onAfterUpdate.add(onFrame)
+
+    const refresh = () => {
+      const renderer = engine.world.renderer.three
+      const canvas = renderer.domElement
+      setLines(reportLines({
+        graphics: graphicsInfo(renderer.getContext()),
+        load: lastLoad,
+        fps: meter.current.read(),
+        heapBytes: (performance as any).memory?.usedJSHeapSize ?? null,
+        screen: `${canvas.width} × ${canvas.height}`,
+      }))
+    }
+    refresh()
+    const timer = setInterval(refresh, 1000)
+
+    return () => {
+      clearInterval(timer)
+      engine.world.renderer.onAfterUpdate.remove(onFrame)
+    }
+  }, [engineRef])
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(lines.join('\n'))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <div className="perf-panel">
+      <pre>{lines.join('\n')}</pre>
+      <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    </div>
+  )
+}

@@ -842,7 +842,30 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   pointer-events: none;
 }
 
-/* ─── Viewer Toolbar ─────────────────────────────────────────────────────────── */
+/* Sits under the 48px Stats box */
+.perf-panel {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 420px;
+  padding: 8px 10px;
+  background: rgba(10, 14, 20, 0.85);
+  color: #e8eef5;
+  font-size: 11px;
+}
+
+.perf-panel pre {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}
+
+.perf-panel button {
+  cursor: pointer;
+}
+
+/* ─── Viewer Toolbar─────────────────────────────────────────────────────────── */
 .viewer-toolbar {
   position: absolute;
   bottom: 20px;
