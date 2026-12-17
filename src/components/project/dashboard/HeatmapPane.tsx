@@ -55,7 +55,7 @@ function Readings({ settings, sample, allowSampleReadings, onChange }: HeatSetti
 
   return (
     <>
-      <p className="heat-settings-hint">Choose the measures to show. Assign room sources in Equipment &amp; Spaces.</p>
+      <p className="heat-settings-hint">Choose the measures to show. Assign room sources in Model Links › Spaces.</p>
       <div className="heat-settings-readings">
         {rows.map(row => {
           const label = HEAT_LABEL[row.id]

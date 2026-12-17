@@ -484,7 +484,7 @@
     set(patch){
       const { assetSel, apTab, apAlarmId } = this.state;
       Object.assign(this.state, patch);
-      if (assetSel && this.state.assetSel !== assetSel) this.engine?.showConnected?.(assetSel, false);
+      if (assetSel && this.state.assetSel !== assetSel) window.EKO_HOST_ENGINE?.showConnected?.(assetSel, false);
       if (this.coreUi && (this.state.assetSel !== assetSel || this.state.apTab !== apTab || this.state.apAlarmId !== apAlarmId)) {
         window.EKO_CARDUI.clearConfirmation();
       }
@@ -1605,6 +1605,7 @@
   function syncPaint(){
     const want = E.state.paint || null;
     if(want === painted || !E.engine) return;
+    if(painted) window.EKO_HOST_ENGINE?.showConnected?.(painted, false);
     painted = want;
     if(want){ if(typeof E.engine.highlightAsset === 'function') E.engine.highlightAsset(want); }
     else if(typeof E.engine.clearHighlight === 'function') E.engine.clearHighlight();
@@ -2086,7 +2087,7 @@
     async connShow(el){
       const on = el.getAttribute('aria-pressed') !== 'true';
       let shown = false;
-      try { shown = await E.engine?.showConnected?.(el.dataset.asset, on); } catch { shown = false; }
+      try { shown = await window.EKO_HOST_ENGINE?.showConnected?.(el.dataset.asset, on); } catch { shown = false; }
       if(window.EKO !== E) return;
       if(on && !shown) toast(E.t('conn.showFailed'), 'warn');
       render();

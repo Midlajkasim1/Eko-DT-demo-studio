@@ -2341,7 +2341,7 @@ window.EKO_C = (function(){
   /* What the unit is joined to through the MEP model's ports, one row per run; Dashboard Settings › Disciplines turns it on */
   function connectedSection(E, id){
     if(window.INJECTED_PROJECT_CONFIG?.connectedEquipment !== true) return '';
-    const c = E.engine?.connectedEquipment?.(id);
+    const c = window.EKO_HOST_ENGINE?.connectedEquipment?.(id);
     if(!c) return '';
     const t = (k, v) => E.t(k, v);
     const head = `<section class="ekSec apconn"><h3 class="apsec">${esc(t('conn.title'))}</h3>`;
@@ -2368,7 +2368,9 @@ window.EKO_C = (function(){
         + (units.length ? `<span class="ekRowS">${esc(t('conn.shared'))} ${units.join(', ')}</span>` : '') + '</div>';
     }).join('');
     const total = t(c.capped ? 'conn.capped' : 'conn.total', { n: fmt(c.total, 0) });
-    const show = `<button class="btnG btnSm apconnshow" data-act="connShow" data-asset="${esc(id)}" aria-pressed="${c.shown ? 'true' : 'false'}">${esc(t(c.shown ? 'conn.hide' : 'conn.show'))}</button>`;
+    const show = E.state.paint === id
+      ? `<button class="btnG btnSm apconnshow" data-act="connShow" data-asset="${esc(id)}" aria-pressed="${c.shown ? 'true' : 'false'}">${esc(t(c.shown ? 'conn.hide' : 'conn.show'))}</button>`
+      : `<p class="tCap">${esc(t('conn.locateFirst'))}</p>`;
     return `${head}${runs}<p class="tCap">${esc(total)}</p>${show}</section>`;
   }
 

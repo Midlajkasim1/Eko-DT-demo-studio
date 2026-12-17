@@ -133,7 +133,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
 
     const normAssetId = (id: string) => (id.startsWith('ast-') ? id.substring(4) : id)
     const fold = foldName
-    // Read from the open project on use, so links saved in Equipment & Spaces apply without a reload
+    // Read from the open project on use, so links saved in Model Links apply without a reload
     let linkSrc: AssetLink[] | undefined | null = null
     let linkIdx = indexLinks(undefined)
     const links = () => {

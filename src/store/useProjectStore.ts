@@ -98,7 +98,7 @@ interface ProjectState {
    *  Throws when anything is not written, so the caller never reports a save that did not happen.
    *  navigation (Dashboard Settings → Navigation) goes into the same project.json write: undefined leaves it as it is, null removes it. */
   saveApiSettings: (apiSettings: import('@/types').ProjectApiSettings, navigation?: import('@/types').ProjectNavigation | null) => Promise<ProjectMeta>
-  /** Equipment & Spaces → Save. Writes project.json, then makes the links the open project's; throws when not written */
+  /** Model Links → Save. Writes project.json, then makes the links the open project's; throws when not written */
   saveAssetLinks: (assetLinks: import('@/types').AssetLink[]) => Promise<void>
   setMaterialOverride: (modelId: string, override: import('@/types').MaterialOverride) => Promise<void>
   removeMaterialOverride: (modelId: string, overrideId: string) => Promise<void>

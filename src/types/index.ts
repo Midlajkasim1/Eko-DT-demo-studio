@@ -278,7 +278,7 @@ export interface ProjectMeta {
   materialOverrides?: Record<string, MaterialOverride>
   mapConfig?: MapConfig
   mapAssets?: Record<string, MapAsset>
-  /** FIN equipment and heatmap spaces ↔ model elements, edited in Equipment & Spaces */
+  /** FIN equipment and heatmap spaces ↔ model elements, edited in Model Links */
   assetLinks?: AssetLink[]
   /** Attached from thumbnail.webp on open, and persisted back by saveProjectMeta */
   thumbnail?: string
@@ -353,7 +353,7 @@ export type RoomHeatSources = Partial<Record<RoomHeatReading, string>>
 
 /**
  * How one reading becomes a colour. Absent fields keep that reading's usual scale.
- * The room's point is chosen in Equipment & Spaces, not here.
+ * The room's point is chosen in Model Links, not here.
  */
 export interface HeatMeasure {
   id: HeatMeasureId

@@ -126,7 +126,7 @@ window.EKO_SECW = (function(){
         <div class="alfoot">${esc(t('sw.listFoot'))}</div></div>`);
   }
   const CLIPS = { marsa: { GF: 'GF', '1F': '1stF', '2F': '2ndF', '3F': '3rdF', '4F': '4thF', '5F': '5thF', RF: 'RF_CCTV_new' } };
-  /* a camera's own clip, set in the Studio's Equipment & Spaces; 'none' is a still frame */
+  /* a camera's own clip, set in the Studio's Model Links; 'none' is a still frame */
   const own = c => ({ clip: c.clip === 'none' ? null : c.clip, why: c.clip === 'none' ? 'off' : null });
   function clipOf(E, c, i){
     if(c.clip) return own(c).clip;

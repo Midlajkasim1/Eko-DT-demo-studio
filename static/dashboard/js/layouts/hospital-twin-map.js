@@ -1023,7 +1023,7 @@
   }
 
   /* ── BIM: one IFC GlobalId per drawn machine, or why there is none ──
-     Same rule as the Asset Register (DashboardOverlay.tsx bimIdFor): the project's saved equipment link (Dashboard Settings > Equipment & Spaces, read through
+     Same rule as the Asset Register (DashboardOverlay.tsx bimIdFor): the project's saved equipment link (Dashboard Settings > Model Links, read through
      EKO_HOST_ENGINE.listMapped(): [{ id: FIN name, bimId: GlobalId }]) wins; the feed's own bimId (bimOf: a 22-character IFC GUID, never the FIN id or name the
      backend falls back to) is used only where no link is saved. Nothing else, and no guess.
      state: verified (source link · fin · both) · missing · shared (another equipment resolves to the same GlobalId) ·

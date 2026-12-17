@@ -83,10 +83,11 @@ window.EKO_SURF = (function(){
       const newest = opened[opened.length - 1];
       if(byId[newest].kind !== 'dialog' && !byId[newest].sticky){
         /* one transient surface: everything else that is open closes now (a sticky companion, D132, stays).
-           Levels, Layers, Style, and the right-click tool wheel sit over the marker card, so the card stays. */
+           Levels, Layers, Style, and the right-click tool wheel sit over the marker card, so the card stays; the wheel also keeps the equipment card. */
         DEFS.forEach(d => {
           if(d.id === newest || d.sticky || !now.has(d.id)) return;
           if((newest === 'fly' || newest === 'radial') && d.id === 'mkpop') return;
+          if(newest === 'radial' && d.id === 'asset') return;
           if(newest === 'elmenu' && (d.id === 'mkpop' || d.id === 'asset')) return;
           d.close();
         });
