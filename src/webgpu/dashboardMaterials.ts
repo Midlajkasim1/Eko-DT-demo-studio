@@ -8,7 +8,10 @@ import * as THREE from 'three'
 const webgpu = () => THREE as any
 
 /** The heat map's room solid: each vertex's RGBA as is. The GLSL wrote the colour out with no colour
- *  conversion, and WebGPU converts its output to sRGB, so the colour is taken back first to match. */
+ *  conversion, and WebGPU converts its output to sRGB, so the colour is taken back first to match.
+ *  WebGPU also mixes a see-through colour with what is behind it in linear light (WebGL mixes the
+ *  sRGB values), which lifts the dark channels and makes the rooms look paler. A higher opacity,
+ *  1 - (1 - a)^1.6 (0.55 becomes about 0.72), brings the look back close to WebGL's. */
 export function heatRoomNodeMaterial(): THREE.Material {
   const { MeshBasicNodeMaterial, TSL } = webgpu()
   const { attribute, sRGBTransferEOTF } = TSL
@@ -21,7 +24,7 @@ export function heatRoomNodeMaterial(): THREE.Material {
     toneMapped: false,
   })
   mat.colorNode = sRGBTransferEOTF(color.rgb)
-  mat.opacityNode = color.a
+  mat.opacityNode = color.a.oneMinus().pow(1.6).oneMinus()
   return mat
 }
 
