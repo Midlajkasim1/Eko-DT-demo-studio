@@ -390,6 +390,8 @@ export interface HeatmapSetup {
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
+  /** Numbered storeys count from Level 1 as the ground floor, and Level 0 is the basement. Absent counts from Level 0. */
+  levelOneGround?: boolean
   /** Draw room colours and occupancy markers through the walls. Absent is off. */
   seeThrough?: boolean
   /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */

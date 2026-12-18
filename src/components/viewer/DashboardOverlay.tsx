@@ -1120,6 +1120,9 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       return raw == null || raw === '' ? '' : String(raw)
     }
     const savedStoreyFloors = () => useProjectStore.getState().currentProject?.apiSettings?.heatmap?.storeyFloors
+    const floorNumbering = () => ({ levelOneGround: useProjectStore.getState().currentProject?.apiSettings?.heatmap?.levelOneGround === true })
+    const floorNaming = () => JSON.stringify([savedStoreyFloors() ?? null, floorNumbering().levelOneGround])
+    let builtFloorNaming = floorNaming()
     const adopt = (spec: { id: string; name: string; rank: number }): Floor => {
       let floor = floorCatalog.get(spec.id)
       if (!floor) {
@@ -1133,7 +1136,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     const floorKey = (raw: string): Floor | null => {
       const name = raw.trim()
       if (!name || isJunkStorey(name)) return null
-      const proper = properFloor(name)
+      const proper = properFloor(name, floorNumbering())
       if (proper) return adopt(proper)
       const alias = aliasFloor(name, savedStoreyFloors())
       return alias ? adopt(alias) : null
@@ -3328,6 +3331,24 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       return true
     }
 
+    const rebuildFloors = async () => {
+      builtFloorNaming = floorNaming()
+      storeyGen++
+      floorGen++
+      floorCatalog.clear()
+      floorSamples.clear()
+      floorRooms.clear()
+      guidFloor.clear()
+      assetFloor.clear()
+      storeyNames.clear()
+      dropHeatSheets()
+      heatSig = ''
+      lastLevelId = null
+      await refreshLevels()
+      const level = (window as any).EKO?.state?.dock?.level as string | undefined
+      if (level) await isolateLevel(level, true)
+      if (spaceHeatActive && heatReq) await applySpaceHeat(heatReq.zones, heatReq.mode)
+    }
     ;(window as any).EKO_HOST_ENGINE = {
       projectPoint,
       resolveAllAssetPositions,
@@ -3375,22 +3396,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         .flatMap(l => !l.kind && l.servedRoomGuids?.length ? [{ equip: l.equip, rooms: l.servedRoomGuids }] : []),
       listLevels: () => levels.map(l => ({ id: l.id, name: l.name, rank: l.rank })),
       listStoreys: () => [...storeyNames.values()],
-      rebuildFloors: async () => {
-        storeyGen++
-        floorGen++
-        floorCatalog.clear()
-        floorSamples.clear()
-        floorRooms.clear()
-        guidFloor.clear()
-        storeyNames.clear()
-        dropHeatSheets()
-        heatSig = ''
-        lastLevelId = null
-        await refreshLevels()
-        const level = (window as any).EKO?.state?.dock?.level as string | undefined
-        if (level) await isolateLevel(level, true)
-        if (spaceHeatActive && heatReq) await applySpaceHeat(heatReq.zones, heatReq.mode)
-      },
+      rebuildFloors,
       /* The toolbar name for a storey string: "Level 1" and "LEVEL 1" are both First floor. */
       floorOf: (raw: string) => {
         const text = String(raw || '').trim()
@@ -3523,6 +3529,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     const resolveTimer = setInterval(() => {
       const loading = useLoadingProgressStore.getState().sessionActive
       if (loading) { modelsWereLoading = true; return }
+      // Storey aliases or numbering saved while the dashboard was closed
+      if (floorNaming() !== builtFloorNaming) void rebuildFloors()
       const justLoaded = modelsWereLoading
       modelsWereLoading = false
       ensureProfiles()
@@ -3849,7 +3857,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     }
     try { (window as any).EKO_HEAT?.relink?.() } catch { /* the next data tick rebuilds the zones */ }
     const eko = (window as any).EKO
-    const prev = savedSettings.current as { heatmap?: { style?: string; storeyFloors?: unknown } } | undefined
+    const prev = savedSettings.current as { heatmap?: { style?: string; storeyFloors?: unknown; levelOneGround?: boolean } } | undefined
     const next = currentProject.apiSettings
     savedSettings.current = next
     if (medicalLiveUi && prev !== next) {
@@ -3861,8 +3869,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         }
       })
     }
-    const prevFloors = JSON.stringify(prev?.heatmap?.storeyFloors ?? null)
-    const nextFloors = JSON.stringify(next?.heatmap?.storeyFloors ?? null)
+    const prevFloors = JSON.stringify([prev?.heatmap?.storeyFloors ?? null, prev?.heatmap?.levelOneGround === true])
+    const nextFloors = JSON.stringify([next?.heatmap?.storeyFloors ?? null, next?.heatmap?.levelOneGround === true])
     if (prev !== undefined && prevFloors !== nextFloors) {
       try { void (window as any).EKO_HOST_ENGINE?.rebuildFloors?.() } catch { /* the next model load reads the names */ }
     }

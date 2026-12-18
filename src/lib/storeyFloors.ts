@@ -52,14 +52,21 @@ export function storeyRows(saved: unknown): StoreyFloorRow[] {
   return out
 }
 
+export interface FloorNumbering {
+  /** Numbered storeys count from Level 1 as the ground floor, and Level 0 is the basement */
+  levelOneGround?: boolean
+}
+
+const BASEMENT: FloorSpec = { id: 'Basement', name: 'Basement', rank: -10 }
+
 /** Ground, Level 1, Roof, and the other names the model already uses as floors. */
-export function properFloor(raw: string): FloorSpec | null {
+export function properFloor(raw: string, numbering: FloorNumbering = {}): FloorSpec | null {
   const name = raw.trim()
   if (!name) return null
   const s = name.toUpperCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
-  if (/\bBASEMENT\b|^BF$|^B\d+$/.test(s)) return { id: 'Basement', name: 'Basement', rank: -10 }
+  if (/\bBASEMENT\b|^BF$|^B\d+$/.test(s)) return BASEMENT
   if (/\bROOF\b|^RF$/.test(s)) return { id: 'Roof', name: 'Roof', rank: 1000 }
-  if (/\bGROUND\b|^GF$|\bENTRANCE\b|^LEVEL\s*0+$|^00$|^L0$/.test(s)) return numbered(0)
+  if (/\bGROUND\b|^GF$|\bENTRANCE\b/.test(s)) return numbered(0)
   const words: [RegExp, number][] = [
     [/\bFIRST\b|\b1ST\b/, 1], [/\bSECOND\b|\b2ND\b/, 2], [/\bTHIRD\b|\b3RD\b/, 3],
     [/\bFOURTH\b|\b4TH\b/, 4], [/\bFIFTH\b|\b5TH\b/, 5], [/\bSIXTH\b|\b6TH\b/, 6],
@@ -70,7 +77,9 @@ export function properFloor(raw: string): FloorSpec | null {
   const lv = s.match(/\bLEVEL\s*0*(\d+)\b/) || s.match(/^L\s*0*(\d+)$/) || s.match(/^0*(\d+)\s*F$/) || s.match(/^0*(\d+)$/)
   if (!lv) return null
   const n = parseInt(lv[1], 10)
-  return Number.isFinite(n) ? numbered(n) : null
+  if (!Number.isFinite(n)) return null
+  if (numbering.levelOneGround) return n === 0 ? BASEMENT : numbered(n - 1)
+  return numbered(n)
 }
 
 export function isProperStorey(raw: string): boolean {
