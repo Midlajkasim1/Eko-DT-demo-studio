@@ -4053,25 +4053,6 @@
   font-weight:600
 }
 
-.dashboard-native-container .hmfloor {
-  padding:3px 9px;
-  border:1px solid var(--bd1);
-  border-radius:4px;
-  font-size:var(--txCapSz);
-  color:var(--t2)
-}
-
-.dashboard-native-container .hmfloor:hover {
-  color:var(--t1);
-  border-color:var(--bd2)
-}
-
-.dashboard-native-container .hmfloor[data-on="true"] {
-  border-color:var(--acc);
-  color:var(--acc);
-  background:var(--accT)
-}
-
 .dashboard-native-container .hmrank {
   font-size:var(--txValueSz);
   color:var(--t1);
@@ -4588,7 +4569,7 @@
     min-height:44px;
     min-width:44px
   }
-  .dashboard-native-container .kbd,.dashboard-native-container button.seg,.dashboard-native-container button.chip,.dashboard-native-container .vrb,.dashboard-native-container .hmfloor,.dashboard-native-container .hmseg,.dashboard-native-container .wcb,.dashboard-native-container .alghost,.dashboard-native-container .alprim,.dashboard-native-container .anbtn,.dashboard-native-container button.mkswitch,.dashboard-native-container .statlink,.dashboard-native-container .mkclu {
+  .dashboard-native-container .kbd,.dashboard-native-container button.seg,.dashboard-native-container button.chip,.dashboard-native-container .vrb,.dashboard-native-container .hmseg,.dashboard-native-container .wcb,.dashboard-native-container .alghost,.dashboard-native-container .alprim,.dashboard-native-container .anbtn,.dashboard-native-container button.mkswitch,.dashboard-native-container .statlink,.dashboard-native-container .mkclu {
     min-height:0;
     min-width:0
   }
@@ -11693,10 +11674,6 @@ body.spdrag #modpanel,body.spdrag #assetpanel,body.spdrag #ekonav,body.spdrag .r
 .dashboard-native-container .hmwrap > .row.gap8 {
   flex-wrap:wrap;
   row-gap:6px
-}
-
-.dashboard-native-container .hmwrap > .row.gap8 > .msA {
-  margin-inline-start:auto
 }
 
 @media (max-width:767px) {

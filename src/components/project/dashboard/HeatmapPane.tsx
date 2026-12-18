@@ -252,7 +252,7 @@ function Occupancy({ settings, floors, onChange }: HeatSettings & Pick<HeatmapPa
 }
 
 function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<HeatmapPaneProps, 'storeys'>) {
-  const rows = Array.isArray(settings.storeyFloors) ? settings.storeyFloors : [{ name: 'FPL', floor: 'ground' }]
+  const rows = Array.isArray(settings.storeyFloors) ? settings.storeyFloors : []
   const write = (storeyFloors: StoreyFloorRow[]) => onChange({ ...settings, storeyFloors })
   const taken = new Set(rows.map(row => row.name.trim().toUpperCase()))
   const spare = storeys.filter(name => name.trim() && !isProperStorey(name) && !taken.has(name.trim().toUpperCase()))
@@ -261,6 +261,11 @@ function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<Heatma
     <details className="heat-settings-group heat-settings-storeys">
       <summary>Storey aliases</summary>
       <div className="heat-settings-storey-body">
+        <label className="heat-settings-check">
+          <input type="checkbox" checked={settings.levelOneGround === true}
+            onChange={e => onChange({ ...settings, levelOneGround: e.target.checked || undefined })} />
+          Level 1 is the ground floor
+        </label>
         <p className="heat-settings-hint">Map IFC storey names such as FPL to the floors shown in the viewer.</p>
         {rows.map((row, index) => (
           <div key={index} className="heat-settings-storey-row">

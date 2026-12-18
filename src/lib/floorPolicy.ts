@@ -55,8 +55,8 @@ export interface LevelIndex {
    * stands on. They are not part of the floor stack, so a pick that keeps the floors below keeps them too.
    */
   ground?: ReadonlySet<number>
-  /** The model still has storeys with no floor, so a pick leaves the whole model visible. */
-  open?: boolean
+  /** Items on storeys that match no floor. Every pick keeps them, and the rest of the model is filtered as usual. */
+  offFloor?: ReadonlySet<number>
 }
 
 export interface PickedFloor {
@@ -79,7 +79,6 @@ export function levelHides(
   rankOf: (floorId: string) => number | undefined,
   options: LevelOptions = {},
 ): number[] | null {
-  if (ix.open) return null
   if (!picked) return ix.geom
   const alone = !!options.alone
   /** Is a floor of this rank one the picked floor shows? */
@@ -95,7 +94,7 @@ export function levelHides(
   }
   if (covered && !show.size) {
     // Nothing to filter by, unless the model does place elements on other floors: then this floor is simply empty
-    const informative = alone && [...ix.byFloor.values()].some(list => list.length > 0)
+    const informative = [...ix.byFloor.values()].some(list => list.length > 0)
     if (!informative) return null
   }
 
@@ -108,6 +107,8 @@ export function levelHides(
 
   // The ground the model carries is under every floor, so only isolating a floor takes it away
   if (!alone && ix.ground) for (const id of ix.ground) show.add(id)
+
+  if (ix.offFloor) for (const id of ix.offFloor) show.add(id)
 
   // The picked floor's own ceilings. Ceilings of the floors below are under the plan and stay.
   if (ix.ceilings.size) {
@@ -130,6 +131,8 @@ export interface LevelReport {
   skipped: boolean
   /** Ground items of this model (IfcSite, terrain) the pick keeps because the floor is not isolated */
   groundKept: number
+  /** Items on storeys that match no floor, which every pick keeps */
+  offFloorKept: number
 }
 
 /**
@@ -152,5 +155,6 @@ export function reportLevel(
   const skipped = floorFilterSkips(group, !!options.alone)
   const hides = skipped ? [] : (levelHides(ix, picked, rankOf, options) ?? [])
   const groundKept = skipped || options.alone ? 0 : (ix.ground?.size ?? 0)
-  return { geometry: ix.geom.length, floors, hidden: hides.length, onNoFloor: hides.filter(id => !onAFloor.has(id)), skipped, groundKept }
+  const offFloorKept = skipped ? 0 : (ix.offFloor?.size ?? 0)
+  return { geometry: ix.geom.length, floors, hidden: hides.length, onNoFloor: hides.filter(id => !onAFloor.has(id)), skipped, groundKept, offFloorKept }
 }

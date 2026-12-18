@@ -2440,7 +2440,6 @@
       run();
       E._hmTimer = setInterval(run, 1000);
     },
-    hmFloor(el){ E.set({ hmFloor: el.dataset.v }); },
     hmList(el){
       const next = el.dataset.v === 'rooms' ? 'rooms' : 'sensors';
       if(next !== 'rooms' && E.state.hmRoomView){ endRoomFly({ hmList: next }); return; }
