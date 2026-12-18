@@ -252,7 +252,7 @@ function Occupancy({ settings, floors, onChange }: HeatSettings & Pick<HeatmapPa
 }
 
 function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<HeatmapPaneProps, 'storeys'>) {
-  const rows = Array.isArray(settings.storeyFloors) ? settings.storeyFloors : [{ name: 'FPL', floor: 'ground' }]
+  const rows = Array.isArray(settings.storeyFloors) ? settings.storeyFloors : []
   const write = (storeyFloors: StoreyFloorRow[]) => onChange({ ...settings, storeyFloors })
   const taken = new Set(rows.map(row => row.name.trim().toUpperCase()))
   const spare = storeys.filter(name => name.trim() && !isProperStorey(name) && !taken.has(name.trim().toUpperCase()))

@@ -386,7 +386,7 @@ export interface HeatmapSetup {
   /**
    * Storey names that are not Ground, Level 1, or Roof. `name` is the name in the model.
    * `floor` is ground, basement, roof, or a level number (1 is the first floor).
-   * Absent keeps FPL as the ground floor. A saved list replaces that.
+   * Each project keeps its own list. Absent maps nothing.
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]

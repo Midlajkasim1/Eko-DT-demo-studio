@@ -27,9 +27,6 @@ export const STOREY_FLOOR_OPTIONS: { floor: string; label: string }[] = [
   ...ORDINALS.slice(1, 11).map((label, i) => ({ floor: String(i + 1), label })),
 ]
 
-/** Used when the project has not saved its own list. */
-export const BUILTIN_STOREY_FLOORS: StoreyFloorRow[] = [{ name: 'FPL', floor: 'ground' }]
-
 export function floorOfToken(floor: string): FloorSpec | null {
   const s = floor.trim().toLowerCase()
   if (s === 'ground' || s === '0') return numbered(0)
@@ -41,9 +38,9 @@ export function floorOfToken(floor: string): FloorSpec | null {
   return numbered(n)
 }
 
-/** A saved list replaces the built-in FPL row. Absent keeps it. An empty list maps nothing. */
+/** The project's saved aliases. Absent maps nothing. */
 export function storeyRows(saved: unknown): StoreyFloorRow[] {
-  if (!Array.isArray(saved)) return BUILTIN_STOREY_FLOORS.map(row => ({ ...row }))
+  if (!Array.isArray(saved)) return []
   const out: StoreyFloorRow[] = []
   for (const row of saved) {
     if (!row || typeof row !== 'object') continue
@@ -80,7 +77,7 @@ export function isProperStorey(raw: string): boolean {
   return properFloor(raw) != null
 }
 
-/** The floor a coded storey name belongs to. Absent settings keep FPL as the ground floor. */
+/** The floor a coded storey name belongs to, from the project's own aliases. */
 export function aliasFloor(raw: string, saved: unknown): FloorSpec | null {
   const key = raw.trim().toUpperCase()
   if (!key) return null
