@@ -28,6 +28,7 @@ import { SnappingClass, type FragmentsModel, type RaycastResult } from '@thatope
 import { chooseSnapPoint, createMeasure, measureTool, setMeasureTool, type SnapCandidate } from '@/lib/measureTool'
 import { createSlice, hasCuts, pointKept, setSliceTool, sliceTool } from '@/lib/sliceTool'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
+import { WEBGPU } from '@/lib/rendererApi'
 
 // The fragments snap window is about 10px. A corner on that same surface, a
 // little deeper than the face under the cursor, should still win.
@@ -309,6 +310,8 @@ export function ViewerCanvas({ onEngineReady, adminMode = true, isFinProject = f
       getCamera: () => engine.world.camera.three,
       getViewHeight: () => containerRef.current?.clientHeight || 800,
       controls: engine.world.camera.controls,
+      // WebGL keeps drawing long enough to show a point placed after its click; the WebGPU test does not
+      requestFrame: WEBGPU ? () => { engine.world.renderer.needsUpdate = true } : undefined,
     })
     setMeasureTool(tool)
     const dom = containerRef.current

@@ -82,6 +82,19 @@ export function graphicsInfo(gl: any): GraphicsInfo {
   }
 }
 
+/** Same readout for the WebGPU test build. WebGPURenderer can quietly fall back to its own WebGL 2 backend,
+ *  so this only says "WebGPU" when the WebGPU backend is the one actually drawing. */
+export function webgpuGraphicsInfo(renderer: any): GraphicsInfo {
+  const backend = renderer?.backend
+  if (!backend?.isWebGPUBackend) {
+    const inner = backend?.gl ? graphicsInfo(backend.gl) : null
+    return { api: 'WebGPU renderer on its WebGL 2 fallback', gpu: inner?.gpu ?? 'unknown', software: inner?.software ?? false }
+  }
+  const info = backend.device?.adapterInfo
+  const gpu = [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(' · ') || 'unknown'
+  return { api: 'WebGPU', gpu, software: info?.isFallbackAdapter === true || /swiftshader|software/i.test(gpu) }
+}
+
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(0)} MB`
 

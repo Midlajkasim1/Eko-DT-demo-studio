@@ -162,8 +162,29 @@ function dashboardFilesPlugin() {
   }
 }
 
-export default defineConfig({
+// `vite --mode webgpu` builds the WebGPU test: three resolves to its WebGPU build, and the
+// WebGL-only addons are swapped for the stand-ins That Open and src/webgpu provide. The normal
+// build (no mode) is today's WebGL viewer and is untouched by any of this.
+const webgpuAliases = [
+  { find: /^three$/, replacement: 'three/webgpu' },
+  {
+    find: /^three\/(examples\/jsm|addons)\/lines\/(Line2|LineSegments2|LineMaterial|Wireframe)\.js$/,
+    replacement: '@thatopen/components-front/webgpu/lines.mjs',
+  },
+  {
+    find: /^three\/(examples\/jsm|addons)\/postprocessing\/.*$/,
+    replacement: path.resolve(__dirname, './src/webgpu/webglAddonsStub.ts'),
+  },
+  {
+    find: /^three\/(examples\/jsm|addons)\/objects\/Sky\.js$/,
+    replacement: path.resolve(__dirname, './src/webgpu/Sky.ts'),
+  },
+]
+
+export default defineConfig(({ mode }) => ({
   base: './',
+  // Each build pre-bundles three differently, so they must not share a cache
+  ...(mode === 'webgpu' ? { cacheDir: 'node_modules/.vite-webgpu' } : {}),
   plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
   server: {
     proxy: {
@@ -190,9 +211,10 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: [
+      ...(mode === 'webgpu' ? webgpuAliases : []),
+      { find: '@', replacement: path.resolve(__dirname, './src') },
+    ],
   },
   optimizeDeps: {
     include: ['meshoptimizer/simplifier', 'meshoptimizer/encoder'],
@@ -202,6 +224,7 @@ export default defineConfig({
     format: 'es',
   },
   build: {
+    ...(mode === 'webgpu' ? { outDir: 'dist-webgpu' } : {}),
     // Disable chunk size warning
     chunkSizeWarningLimit: 10000,
     rollupOptions: {
@@ -219,4 +242,4 @@ export default defineConfig({
       }
     }
   }
-})
+}))

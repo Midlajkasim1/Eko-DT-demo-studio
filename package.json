@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
+    "dev:webgpu": "vite --host --mode webgpu",
+    "build:webgpu": "tsc -b && vite build --mode webgpu",
     "lint": "eslint .",
     "preview": "vite preview",
     "vendor:boxicons": "node scripts/vendorBoxicons.mjs",

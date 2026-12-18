@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { FragmentsEngine } from './fragmentsEngine'
+import { WEBGPU } from './rendererApi'
 
 const SIZE = 256
 /** Unreal MiniMapCapture bRotateWithPlayer. Map forward stays up. */
@@ -216,8 +217,25 @@ export function createMiniMap(engine: FragmentsEngine): MiniMapHandle {
     frustEl.setAttribute('points', pts.join(' '))
   }
 
+  /* WebGPU can only read pixels back asynchronously. The copy is queued right after the
+     map render, so it holds this frame; one read at a time, a busy frame keeps the last map. */
+  let reading = false
+  const blitAsync = (gl: any) => {
+    if (reading) return
+    reading = true
+    gl.readRenderTargetPixelsAsync(rt, 0, 0, SIZE, SIZE)
+      .then((data: Uint8Array) => {
+        if (!ctx) return
+        img.data.set(data.subarray(0, SIZE * SIZE * 4))
+        ctx.putImageData(img, 0, 0)
+      })
+      .catch(() => { /* a lost read only skips one map frame */ })
+      .finally(() => { reading = false })
+  }
+
   const blit = (gl: THREE.WebGLRenderer) => {
     if (!ctx) return
+    if (WEBGPU) return blitAsync(gl)
     gl.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, pixels)
     const dst = img.data
     for (let y = 0; y < SIZE; y++) {

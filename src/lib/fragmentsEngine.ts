@@ -21,6 +21,8 @@ import { GodRayShader } from './GodRayShader'
 import { CustomEdgeShader } from './CustomEdgeShader'
 import { InkPass } from './InkPass'
 import { setHidden } from './visibilityCoordinator'
+import { WEBGPU, webgpuAvailable } from './rendererApi'
+import { releaseUploadedGeometry } from '@/webgpu/releaseUploadedGeometry'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import {
   dressMaterial,
@@ -82,8 +84,20 @@ export async function initFragmentsEngine(
   world.scene.setup()
   world.scene.three.background = null
 
-  world.renderer = new OBC.SimpleRenderer(components, container, { preserveDrawingBuffer: true, antialias: true })
-  
+  // The WebGPU test build has no WebGL renderer to fall back to: say so rather than draw nothing
+  if (WEBGPU && !(await webgpuAvailable())) {
+    throw new Error('This is the WebGPU test build, and this browser or device does not support WebGPU. Open the normal Studio instead.')
+  }
+  world.renderer = WEBGPU
+    ? new OBC.SimpleRenderer(components, container, { mode: 'webgpu', antialias: true })
+    : new OBC.SimpleRenderer(components, container, { preserveDrawingBuffer: true, antialias: true })
+  // WebGPU starts its device asynchronously; the environment map below needs it ready.
+  // That Open already called init(), and a second call returns the same promise.
+  if (WEBGPU) {
+    await (world.renderer.three as any).init()
+    releaseUploadedGeometry(world.renderer.three)
+  }
+
   // Prepare Environment
   // IMPORTANT: We NEVER change these properties after initialization!
   // Changing them at runtime forces a global shader recompile, which breaks LodMaterial.
@@ -185,6 +199,8 @@ export async function initFragmentsEngine(
   const rgbeLoader = new RGBELoader()
   rgbeLoader.load('/hdri/venice_sunset_1k.hdr', (texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping
+    // The engine may have been torn down while the file loaded (a remount); a disposed WebGPU renderer throws
+    if (WEBGPU && !world.renderer) return
     const hdriTexture = pmremGenerator.fromEquirectangular(texture).texture
     envTexture = hdriTexture
     if (isRealistic) {
@@ -230,7 +246,8 @@ export async function initFragmentsEngine(
   // Clouds
   const cloudGeo = new THREE.SphereGeometry(190000, 64, 64)
   const cloudMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.clone(CloudShader.uniforms),
+    // three's WebGPU build has no UniformsUtils; there the clouds are never drawn, so sharing the values is harmless
+    uniforms: WEBGPU ? { ...CloudShader.uniforms } : THREE.UniformsUtils.clone(CloudShader.uniforms),
     vertexShader: CloudShader.vertexShader,
     fragmentShader: CloudShader.fragmentShader,
     transparent: true,
@@ -244,7 +261,9 @@ export async function initFragmentsEngine(
 
   const fog = new THREE.FogExp2(RENDER_DEFAULTS.fogColor, RENDER_DEFAULTS.fogDensity)
 
-  realisticGroup.add(sky, rAmbient, rDir, cloudsDome)
+  // The cloud dome is a WebGL shader; the WebGPU test leaves it out of the scene
+  realisticGroup.add(sky, rAmbient, rDir)
+  if (!WEBGPU) realisticGroup.add(cloudsDome)
   world.scene.three.add(realisticGroup)
 
   // ── Render Lite ──────────────────────────────────
@@ -1588,7 +1607,10 @@ export async function initFragmentsEngine(
   composer.addPass(renderPass)
 
   // Ambient Occlusion (N8AO)
-  ssaoPass = new N8AOPass(world.scene.three, world.camera.three, composerCss.x, composerCss.y)
+  // N8AO is a WebGL program; the WebGPU test runs without effects, so it gets the same inert pass as the rest
+  ssaoPass = WEBGPU
+    ? new RenderPass(world.scene.three, world.camera.three)
+    : new N8AOPass(world.scene.three, world.camera.three, composerCss.x, composerCss.y)
   ssaoPass.configuration.aoRadius = 16.0        // Tight — just at corners/crevices (in pixels since screenSpaceRadius is true)
   ssaoPass.configuration.intensity = 0.5         // Very subtle
   ssaoPass.configuration.aoSamples = 16          // Lower samples = better FPS
@@ -1758,6 +1780,15 @@ export async function initFragmentsEngine(
     }
 
     const delta = clock.getDelta()
+
+    // The WebGPU test draws the scene directly, with no effects chain: That Open's own update
+    // waits for the WebGPU device and applies the section planes, which WebGPU needs per material
+    if (WEBGPU) {
+      rendererNeedsUpdate = true
+      defaultUpdate()
+      settleFrame()
+      return
+    }
 
     // A template renders through its own chain and touches none of the studio's
     if (activeTemplate && templateComposer) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { createFrameMeter, graphicsInfo, reportLines, type LoadRecord } from '@/lib/perfReadout'
+import { createFrameMeter, graphicsInfo, reportLines, webgpuGraphicsInfo, type LoadRecord } from '@/lib/perfReadout'
+import { WEBGPU } from '@/lib/rendererApi'
 import { isFinishedPhase, useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 
@@ -30,7 +31,7 @@ export function PerfPanel({ engineRef }: { engineRef: React.MutableRefObject<Fra
       const renderer = engine.world.renderer.three
       const canvas = renderer.domElement
       setLines(reportLines({
-        graphics: graphicsInfo(renderer.getContext()),
+        graphics: WEBGPU ? webgpuGraphicsInfo(renderer) : graphicsInfo(renderer.getContext()),
         load: lastLoad,
         fps: meter.current.read(),
         heapBytes: (performance as any).memory?.usedJSHeapSize ?? null,

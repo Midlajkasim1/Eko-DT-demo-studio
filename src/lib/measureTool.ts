@@ -181,6 +181,9 @@ export function createMeasure(opts: {
   getViewHeight: () => number
   controls?: { addEventListener: (type: string, cb: () => void) => void; removeEventListener: (type: string, cb: () => void) => void }
   onResult?: (result: MeasureResult | null) => void
+  /** Asks the viewer for a frame after the marks change. A click places its point after an
+   *  async surface lookup, so the frame drawn for the click itself comes too early. */
+  requestFrame?: () => void
 }): MeasureHandle {
   const root = new THREE.Group()
   root.name = 'eko-measures'
@@ -545,6 +548,17 @@ export function createMeasure(opts: {
       tickMat.dispose()
       if (active === handle) active = null
     },
+  }
+
+  const { requestFrame } = opts
+  if (requestFrame) {
+    for (const key of ['cancel', 'clear', 'finish', 'click', 'hover'] as const) {
+      const run = handle[key] as (...args: any[]) => void
+      ;(handle as any)[key] = (...args: any[]) => {
+        run(...args)
+        requestFrame()
+      }
+    }
   }
 
   return handle
