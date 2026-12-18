@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createFrameMeter, graphicsInfo, reportLines, webgpuGraphicsInfo, type LoadRecord } from '@/lib/perfReadout'
 import { WEBGPU } from '@/lib/rendererApi'
-import { describeGpuClass, type EnginePref } from '@/lib/rendererChoice'
-import { RUNNING, engineForPref, engineState, setEnginePref } from '@/lib/rendererSwitch'
+import { describeGpuClass } from '@/lib/rendererChoice'
+import { RUNNING, engineState } from '@/lib/rendererSwitch'
 import { isFinishedPhase, useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 
@@ -65,22 +65,8 @@ export function PerfPanel({ engineRef }: { engineRef: React.MutableRefObject<Fra
     setTimeout(() => setCopied(false), 1500)
   }
 
-  const pickEngine = (pref: EnginePref) => {
-    // A different engine means reloading Studio, which closes the open project
-    if (engineForPref(pref) !== RUNNING && !window.confirm('Studio reloads to change the graphics engine, and the open project closes. Continue?')) return
-    setEnginePref(pref)
-  }
-
   return (
     <div className="perf-panel">
-      <label className="perf-engine">
-        Graphics engine{' '}
-        <select value={engineState().pref} onChange={e => pickEngine(e.target.value as EnginePref)}>
-          <option value="auto">Automatic</option>
-          <option value="webgl">WebGL</option>
-          <option value="webgpu">WebGPU</option>
-        </select>
-      </label>
       <pre>{lines.join('\n')}</pre>
       <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
     </div>

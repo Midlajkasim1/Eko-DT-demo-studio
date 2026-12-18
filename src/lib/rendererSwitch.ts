@@ -6,13 +6,14 @@
  */
 import { WEBGPU } from './rendererApi'
 import {
-  classifyGpu, decideEngine, parseFailure, parsePref,
-  type Engine, type EngineDecision, type EngineFailure, type EnginePref, type GpuClass,
+  classifyGpu, decideEngine, parseFailure,
+  type Engine, type EngineDecision, type EngineFailure, type GpuClass,
 } from './rendererChoice'
 
 export const RUNNING: Engine = WEBGPU ? 'webgpu' : 'webgl'
 
-const PREF_KEY = 'eko.engine.pref'
+/** Held a manual pick in an earlier test version; removed so nothing overrides the automatic choice */
+const OLD_PREF_KEY = 'eko.engine.pref'
 const FAILURE_KEY = 'eko.engine.failure'
 const NOTICE_KEY = 'eko.engine.failureShown'
 const SWITCH_KEY = 'eko.engine.switching'
@@ -21,7 +22,6 @@ const COOKIE = 'eko-engine'
 const SWITCH_WINDOW_MS = 30000
 
 export interface EngineState extends EngineDecision {
-  pref: EnginePref
   gpu: string
   gpuClass: GpuClass
   failure: EngineFailure | null
@@ -56,12 +56,14 @@ function readGpuName(): string {
 }
 
 function decide(): EngineState {
-  const pref = parsePref(read(localStorage, PREF_KEY))
+  write(localStorage, OLD_PREF_KEY, null)
   const failure = parseFailure(read(localStorage, FAILURE_KEY))
+  // An expired failure is forgotten, so its notice can show again if WebGPU fails again
+  if (!failure) { write(localStorage, FAILURE_KEY, null); write(localStorage, NOTICE_KEY, null) }
   const gpu = readGpuName()
   const gpuClass = classifyGpu(gpu)
-  const decision = decideEngine({ pref, gpuClass, failure, hasWebgpu: 'gpu' in navigator })
-  return { ...decision, pref, gpu, gpuClass, failure, stuck: null }
+  const decision = decideEngine({ gpuClass, failure, hasWebgpu: 'gpu' in navigator })
+  return { ...decision, gpu, gpuClass, failure, stuck: null }
 }
 
 /** How Studio picked its engine this time, for the Stats panel */
@@ -94,18 +96,6 @@ export function startEngineChoice(): boolean {
   return true
 }
 
-/** The Stats setting. Picking any engine clears an earlier WebGPU failure, so it can be tried again. */
-export function setEnginePref(pref: EnginePref) {
-  write(localStorage, PREF_KEY, pref === 'auto' ? null : pref)
-  write(localStorage, FAILURE_KEY, null)
-  write(localStorage, NOTICE_KEY, null)
-  state = decide()
-  if (state.engine === RUNNING) return
-  write(sessionStorage, SWITCH_KEY, JSON.stringify({ to: state.engine, at: Date.now() }))
-  setCookie(state.engine)
-  location.reload()
-}
-
 /** The safety net: WebGPU is missing, would not start, or stopped. Note why and reopen Studio with WebGL. */
 export function fallBackToWebgl(reason: string) {
   if (!WEBGPU) return
@@ -126,13 +116,7 @@ export function fallbackNotice(): string | null {
   notice = null
   if (RUNNING === 'webgl' && s.failure && !read(localStorage, NOTICE_KEY)) {
     write(localStorage, NOTICE_KEY, '1')
-    notice = `WebGPU did not work on this PC (${s.failure.reason}), so Studio opened with WebGL. You can try WebGPU again under Stats.`
+    notice = `WebGPU did not work on this PC (${s.failure.reason}), so Studio opened with WebGL. It tries WebGPU again in a week.`
   }
   return notice
-}
-
-/** The engine a pick in Stats would give, without applying it (an earlier failure is cleared by the pick) */
-export function engineForPref(pref: EnginePref): Engine {
-  const s = engineState()
-  return decideEngine({ pref, gpuClass: s.gpuClass, failure: null, hasWebgpu: 'gpu' in navigator }).engine
 }

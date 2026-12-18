@@ -1,18 +1,26 @@
 /**
- * Which graphics engine Studio starts with: today's WebGL viewer or the WebGPU version. The rules only;
+ * Which graphics engine Studio starts with: today's WebGL viewer or the WebGPU version. Always automatic,
+ * there is no setting for it. The rules only;
  * rendererSwitch.ts applies them in the browser. Plain functions with no imports, so node can test them.
  */
 
 export type Engine = 'webgl' | 'webgpu'
-/** What the person picked in Stats. Automatic follows the rules below. */
-export type EnginePref = 'auto' | Engine
 /** A separate graphics card (NVIDIA, AMD Radeon RX, Intel Arc A/B), built-in graphics, or none at all */
 export type GpuClass = 'separate' | 'built-in' | 'software' | 'unknown'
 
 /** Automatic picks WebGPU on a separate graphics card only once this is true. It stays false until the
  *  WebGPU version has its effects (colour grading, soft shadows, ink lines) and a re-test shows it turns
  *  at least as smoothly as WebGL: until then it would give those PCs a flatter picture for no gain. */
-export const AUTO_USES_WEBGPU = false
+export const AUTO_USES_WEBGPU = readFlag()
+
+/** Off unless the server is started with VITE_AUTO_WEBGPU=1 (for testing the rule before it is switched on) */
+function readFlag(): boolean {
+  // Written out in full so Vite fills it in; plain node (the unit tests) has no import.meta.env
+  return import.meta.env?.VITE_AUTO_WEBGPU === '1'
+}
+
+/** After this long, a PC where WebGPU failed tries it again (the driver may have been updated) */
+export const FAILURE_EXPIRES_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface EngineFailure {
   reason: string
@@ -57,35 +65,30 @@ export function describeGpuClass(gpuClass: GpuClass): string {
 }
 
 export function decideEngine(input: {
-  pref: EnginePref
   gpuClass: GpuClass
   /** The browser offers WebGPU at all (navigator.gpu) */
   hasWebgpu: boolean
-  /** WebGPU already failed on this PC; kept until someone picks an engine again */
+  /** WebGPU already failed on this PC (an expired failure is passed as null) */
   failure: EngineFailure | null
   autoUsesWebgpu?: boolean
 }): EngineDecision {
-  const { pref, gpuClass, hasWebgpu, failure } = input
+  const { gpuClass, hasWebgpu, failure } = input
   const autoUsesWebgpu = input.autoUsesWebgpu ?? AUTO_USES_WEBGPU
-  if (pref === 'webgl') return { engine: 'webgl', why: 'set to WebGL' }
   if (!hasWebgpu) return { engine: 'webgl', why: 'this browser has no WebGPU' }
   if (failure) return { engine: 'webgl', why: `WebGPU did not work on this PC: ${failure.reason}` }
-  if (pref === 'webgpu') return { engine: 'webgpu', why: 'set to WebGPU' }
   if (!autoUsesWebgpu) return { engine: 'webgl', why: `automatic: WebGL for now (${describeGpuClass(gpuClass)})` }
   return gpuClass === 'separate'
     ? { engine: 'webgpu', why: `automatic: ${describeGpuClass(gpuClass)}` }
     : { engine: 'webgl', why: `automatic: ${describeGpuClass(gpuClass)}` }
 }
 
-export function parsePref(value: string | null | undefined): EnginePref {
-  return value === 'webgl' || value === 'webgpu' ? value : 'auto'
-}
-
-export function parseFailure(value: string | null | undefined): EngineFailure | null {
+/** A stored failure, or null when there is none, it cannot be read, or it has expired */
+export function parseFailure(value: string | null | undefined, now = Date.now()): EngineFailure | null {
   if (!value) return null
   try {
     const f = JSON.parse(value)
-    return typeof f?.reason === 'string' && typeof f?.at === 'number' ? { reason: f.reason, at: f.at } : null
+    if (typeof f?.reason !== 'string' || typeof f?.at !== 'number') return null
+    return now - f.at < FAILURE_EXPIRES_MS ? { reason: f.reason, at: f.at } : null
   } catch {
     return null
   }

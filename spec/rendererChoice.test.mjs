@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AUTO_USES_WEBGPU, classifyGpu, decideEngine, parseFailure, parsePref } from '../src/lib/rendererChoice.ts'
+import { AUTO_USES_WEBGPU, FAILURE_EXPIRES_MS, classifyGpu, decideEngine, parseFailure } from '../src/lib/rendererChoice.ts'
 
 test('graphics names sort into separate card, built-in, software or unknown', () => {
   const cases = {
@@ -21,7 +21,7 @@ test('graphics names sort into separate card, built-in, software or unknown', ()
   for (const [name, want] of Object.entries(cases)) assert.equal(classifyGpu(name), want, name)
 })
 
-const base = { pref: 'auto', gpuClass: 'separate', hasWebgpu: true, failure: null }
+const base = { gpuClass: 'separate', hasWebgpu: true, failure: null }
 
 test('automatic is WebGL for now, everywhere', () => {
   assert.equal(AUTO_USES_WEBGPU, false)
@@ -38,22 +38,22 @@ test('once switched on, automatic picks WebGPU on a separate graphics card only'
   assert.equal(decideEngine({ ...on, failure: { reason: 'x', at: 1 } }).engine, 'webgl')
 })
 
-test('a forced pick wins, except where WebGPU is missing or already failed', () => {
-  assert.equal(decideEngine({ ...base, pref: 'webgpu', gpuClass: 'built-in' }).engine, 'webgpu')
-  assert.equal(decideEngine({ ...base, pref: 'webgl' }).engine, 'webgl')
-  const noGpu = decideEngine({ ...base, pref: 'webgpu', hasWebgpu: false })
-  assert.equal(noGpu.engine, 'webgl')
-  assert.match(noGpu.why, /no WebGPU/)
-  const failed = decideEngine({ ...base, pref: 'webgpu', failure: { reason: 'the graphics device stopped', at: 1 } })
-  assert.equal(failed.engine, 'webgl')
-  assert.match(failed.why, /device stopped/)
+test('the reason for WebGL is given', () => {
+  assert.match(decideEngine({ ...base, hasWebgpu: false }).why, /no WebGPU/)
+  assert.match(decideEngine({ ...base, failure: { reason: 'the graphics device stopped', at: 1 } }).why, /device stopped/)
+  assert.match(decideEngine({ ...base, gpuClass: 'built-in' }).why, /built-in graphics/)
 })
 
 test('stored values are read safely', () => {
-  assert.equal(parsePref(null), 'auto')
-  assert.equal(parsePref('webgpu'), 'webgpu')
-  assert.equal(parsePref('junk'), 'auto')
-  assert.equal(parseFailure('{"reason":"r","at":5}').reason, 'r')
+  assert.equal(parseFailure('{"reason":"r","at":5}', 10).reason, 'r')
+  assert.equal(parseFailure(null), null)
   assert.equal(parseFailure('not json'), null)
   assert.equal(parseFailure('{"reason":3}'), null)
+})
+
+test('a WebGPU failure is forgotten after a week, so WebGPU is tried again', () => {
+  const stored = JSON.stringify({ reason: 'r', at: 1000 })
+  assert.ok(parseFailure(stored, 1000 + FAILURE_EXPIRES_MS - 1))
+  assert.equal(parseFailure(stored, 1000 + FAILURE_EXPIRES_MS), null)
+  assert.equal(FAILURE_EXPIRES_MS, 7 * 24 * 60 * 60 * 1000)
 })
