@@ -24,6 +24,7 @@ import { setHidden } from './visibilityCoordinator'
 import { WEBGPU, webgpuAvailable } from './rendererApi'
 import { fallBackToWebgl } from './rendererSwitch'
 import { releaseUploadedGeometry } from '@/webgpu/releaseUploadedGeometry'
+import { createWebgpuTemplateGrade, type WebgpuTemplateGrade } from '@/webgpu/templateGrade'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import {
   dressMaterial,
@@ -1754,6 +1755,31 @@ export async function initFragmentsEngine(
   const depthMaterial = new THREE.MeshDepthMaterial()
   const defaultUpdate = world.renderer.update.bind(world.renderer)
 
+  // WebGPU: a view style's colour grade (the WebGL build runs it in the template's effects chain).
+  // Made on first use, so a project that never picks a graded style never pays for its frame.
+  let webgpuGrade: WebgpuTemplateGrade | null = null
+  const thatOpenRenderer = world.renderer as unknown as {
+    _webgpuInitialized: boolean
+    syncWebGPUClipping(scene: THREE.Object3D): void
+  }
+  /** That Open's own update, with the scene drawn graded. Same order: clipping, before, draw, after. */
+  const drawGradedWebgpu = (grade: NonNullable<TemplateScene['frame']['grade']>) => {
+    if (!thatOpenRenderer._webgpuInitialized) return
+    rendererNeedsUpdate = false
+    world.renderer.onBeforeUpdate.trigger(world.renderer)
+    const scene = world.scene.three
+    thatOpenRenderer.syncWebGPUClipping(scene)
+    webgpuGrade ??= createWebgpuTemplateGrade(world.renderer.three)
+    // Fewer pixels while the view moves and frames come slowly, as the WebGL template chain does
+    const now = performance.now()
+    const moving = progressiveRenderingEnabled && (cameraMoving || now - cameraChangedAt < MOTION_SETTLE_MS)
+    trackMotionFrame(moving, now)
+    paceTemplateSun(moving || settlingSince > 0, now)
+    // Multisampled like the WebGL template frame, except a large federation, where the buffer is what runs out
+    webgpuGrade.render(scene, world.camera.three, grade, heavyScene() ? 0 : 4, moving ? motionScale : 1)
+    world.renderer.onAfterUpdate.trigger(world.renderer)
+  }
+
   // Clouds and a focus pull are the only things that move while the camera is still.
   // God rays and a template sky do not, so an idle view can stop requesting frames.
   const keepsDrawing = () => {
@@ -1781,6 +1807,55 @@ export async function initFragmentsEngine(
     parkedSinceTemplateFrame = true
   }
 
+  /** A template's sun follows the view's target. Its shadow is redrawn on a full frame once the scene or the sun
+   *  has changed, at most once per SHADOW_GAP_MS, and not while the view moves (`light`). */
+  const paceTemplateSun = (light: boolean, now: number) => {
+    if (tSun.userData.sunOffset && world.camera.controls) {
+      const target = new THREE.Vector3()
+      world.camera.controls.getTarget(target)
+      tSun.target.position.copy(target)
+      tSun.position.copy(target).add(tSun.userData.sunOffset)
+      if (tSun.castShadow) tSun.shadow.camera.updateProjectionMatrix()
+    }
+
+    const shadowMap = world.renderer.three.shadowMap
+    shadowMap.autoUpdate = false
+    if (tSun.castShadow && !light && (sceneRequested || !tSun.position.equals(shadowSunAt))) {
+      const wait = shadowDrawnAt + SHADOW_GAP_MS - now
+      if (wait <= 0) {
+        shadowMap.needsUpdate = true
+        shadowDrawnAt = now
+        sceneRequested = false
+        shadowSunAt.copy(tSun.position)
+      } else if (!shadowTimer) {
+        shadowTimer = setTimeout(() => {
+          shadowTimer = null
+          requestFrame()
+        }, wait + 5)
+      }
+    }
+    if (WEBGPU) passShadowFlagsToLights()
+  }
+
+  // WebGPU reads each light's own shadow flags, not the renderer's shadowMap ones
+  const shadowLights = [tSun, rDir, liteDirLight]
+  let webgpuShadowsPaced = false
+  const passShadowFlagsToLights = () => {
+    const shadowMap = world.renderer.three.shadowMap
+    for (const lightSource of shadowLights) {
+      lightSource.shadow.autoUpdate = false
+      if (shadowMap.needsUpdate) lightSource.shadow.needsUpdate = true
+    }
+    shadowMap.needsUpdate = false
+    webgpuShadowsPaced = true
+  }
+  /** Out of a template the other modes draw their shadows every frame again */
+  const unpaceWebgpuShadows = () => {
+    if (!webgpuShadowsPaced) return
+    for (const lightSource of shadowLights) lightSource.shadow.autoUpdate = true
+    webgpuShadowsPaced = false
+  }
+
   world.renderer.update = () => {
     if (!world.renderer.enabled || !world.renderer.currentWorld) return
 
@@ -1796,11 +1871,18 @@ export async function initFragmentsEngine(
 
     const delta = clock.getDelta()
 
-    // The WebGPU test draws the scene directly, with no effects chain: That Open's own update
-    // waits for the WebGPU device and applies the section planes, which WebGPU needs per material
+    // The WebGPU build has no effects chain yet. A style with a colour grade (and its sky behind) is
+    // drawn graded; everything else goes through That Open's own update, which waits for the WebGPU
+    // device and applies the section planes, which WebGPU needs per material.
     if (WEBGPU) {
-      rendererNeedsUpdate = true
-      defaultUpdate()
+      const grade = activeTemplate?.frame.grade
+      if (grade && world.scene.three.background) {
+        drawGradedWebgpu(grade)
+      } else {
+        unpaceWebgpuShadows()
+        rendererNeedsUpdate = true
+        defaultUpdate()
+      }
       settleFrame()
       return
     }
@@ -1857,31 +1939,7 @@ export async function initFragmentsEngine(
         }, 200)
       }
 
-      if (tSun.userData.sunOffset && world.camera.controls) {
-        const target = new THREE.Vector3()
-        world.camera.controls.getTarget(target)
-        tSun.target.position.copy(target)
-        tSun.position.copy(target).add(tSun.userData.sunOffset)
-        if (tSun.castShadow) tSun.shadow.camera.updateProjectionMatrix()
-      }
-
-      // The sun shadow is redrawn on a full frame once the scene or the sun has changed, at most once per SHADOW_GAP_MS
-      const shadowMap = world.renderer.three.shadowMap
-      shadowMap.autoUpdate = false
-      if (tSun.castShadow && !light && (sceneRequested || !tSun.position.equals(shadowSunAt))) {
-        const wait = shadowDrawnAt + SHADOW_GAP_MS - now
-        if (wait <= 0) {
-          shadowMap.needsUpdate = true
-          shadowDrawnAt = now
-          sceneRequested = false
-          shadowSunAt.copy(tSun.position)
-        } else if (!shadowTimer) {
-          shadowTimer = setTimeout(() => {
-            shadowTimer = null
-            requestFrame()
-          }, wait + 5)
-        }
-      }
+      paceTemplateSun(light, now)
 
       world.renderer.onBeforeUpdate.trigger(world.renderer)
       templateComposer.render()
@@ -2813,6 +2871,7 @@ export async function initFragmentsEngine(
     templateSky?.dispose()
     templateEnv?.dispose()
     disposeTemplateComposer()
+    webgpuGrade?.dispose()
     components.dispose()
   }
 
