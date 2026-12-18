@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { WEBGPU } from './rendererApi'
 
 export function planeFromHit(
   point: THREE.Vector3,
@@ -73,6 +74,21 @@ export function watchClipping(material: THREE.Material) {
 
 export function unwatchClipping(material: THREE.Material) {
   watched.delete(material)
+}
+
+/**
+ * WebGPU reads neither the renderer's nor a material's clipping planes: it clips only what sits
+ * under a ClippingGroup. This flags an object in place, as That Open does with the scene, so all
+ * of it follows the cuts. The plane list is the one live array, so later cuts need no new call.
+ */
+export function clipWithCuts(object: THREE.Object3D) {
+  const group = object as THREE.Object3D & Record<string, unknown>
+  group.isGroup = true
+  group.isClippingGroup = true
+  group.enabled = true
+  group.clipIntersection = false
+  group.clipShadows = true
+  group.clippingPlanes = clipPlanes
 }
 
 export function hasCuts() {
@@ -161,11 +177,12 @@ export function createSlice(opts: {
   let controlsWereEnabled = true
   let refreshAt = 0
 
-  const bindModel = (model: { getClippingPlanesEvent: () => THREE.Plane[] }) => {
+  const bindModel = (model: { getClippingPlanesEvent: () => THREE.Plane[]; object?: THREE.Object3D }) => {
     model.getClippingPlanesEvent = () => clipPlanes
+    if (WEBGPU && model.object) clipWithCuts(model.object)
   }
   const onMaterial = ({ value }: { value: THREE.Material }) => applyMaterial(value)
-  const onModel = ({ value }: { value: { getClippingPlanesEvent: () => THREE.Plane[] } }) => bindModel(value)
+  const onModel = ({ value }: { value: { getClippingPlanesEvent: () => THREE.Plane[]; object?: THREE.Object3D } }) => bindModel(value)
   fragments.models.materials.list.onItemSet.add(onMaterial)
   fragments.models.list.onItemSet.add(onModel)
 

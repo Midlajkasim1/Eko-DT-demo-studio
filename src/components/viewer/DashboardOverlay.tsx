@@ -25,7 +25,9 @@ import { HVAC_GENERIC, HVAC_SPECIFIC, floorFilterSkips, isCeilingType, levelHide
 import { choosePlate, plateLoops, platePrism, type XzTri } from '@/lib/floorOutline'
 import { setHidden, isHidden, hiddenBy, onVisibilityApplied } from '@/lib/visibilityCoordinator'
 import { measureTool } from '@/lib/measureTool'
-import { sliceTool, unwatchClipping, watchClipping } from '@/lib/sliceTool'
+import { clipWithCuts, sliceTool, unwatchClipping, watchClipping } from '@/lib/sliceTool'
+import { WEBGPU } from '@/lib/rendererApi'
+import { ghostFillNodeMaterial, heatRoomNodeMaterial } from '@/webgpu/dashboardMaterials'
 import { hasEquipmentGraphics, resolveEquipmentGraphics } from '@/lib/equipmentGraphics/catalog'
 import { createHvacLabels } from '@/lib/hvacLabels'
 import type { HvacSchematic } from '@/lib/hvacGeometry'
@@ -437,6 +439,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
        materials are left alone. */
     const heatRoots = new Map<any, THREE.Group>()
     const overlay = new THREE.Scene()
+    // WebGPU clips only inside a clipping group, so the overlay follows the cuts as a whole
+    if (WEBGPU) clipWithCuts(overlay)
     // Standard-material parts need lights. The ghost shader ignores them.
     const fcuHemi = new THREE.HemisphereLight(0xf5f7fa, 0x7d858f, 0.42)
     const fcuKey = new THREE.DirectionalLight(0xfff4ea, 1.55)
@@ -514,7 +518,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     }
     // Flat-shaded towards the camera (face normals from screen derivatives), so
     // the shape reads the same whatever lights the style has
-    const ghostFill = new THREE.ShaderMaterial({
+    const ghostFill = WEBGPU ? ghostFillNodeMaterial() : new THREE.ShaderMaterial({
       uniforms: { uColor: { value: new THREE.Color() }, uOpacity: { value: 0.6 } },
       vertexShader: /* glsl */ `
         #include <common>
@@ -545,6 +549,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, clipping: true,
     })
+    // A node material's clone shares its uniforms, so under WebGPU each copy is a new one
+    const copyGhostFill = () => WEBGPU ? ghostFillNodeMaterial() : ghostFill.clone()
     const ghostEdge = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })
     watchClipping(ghostDepth)
     watchClipping(ghostFill)
@@ -552,10 +558,10 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     let ghost: { group: THREE.Group; model: any } | null = null
     // Connected equipment: the runs a unit is joined to, drawn in the same see-through pass
     const TRACE = new THREE.Color(0x38bdf8)
-    const traceFill = ghostFill.clone()
+    const traceFill = copyGhostFill()
     traceFill.uniforms.uColor.value.copy(TRACE)
     traceFill.uniforms.uOpacity.value = 0.5
-    const traceUnitFill = ghostFill.clone()
+    const traceUnitFill = copyGhostFill()
     traceUnitFill.uniforms.uColor.value.copy(TRACE)
     traceUnitFill.uniforms.uOpacity.value = 0.85
     const traceEdge = new THREE.LineBasicMaterial({ color: TRACE.clone().multiplyScalar(0.45), transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
@@ -574,7 +580,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       if (renderer) renderer.needsUpdate = true
     }
     // X-ray: alarmed equipment glows red, drawn in the selection highlight's pass
-    const alarmFill = ghostFill.clone()
+    const alarmFill = copyGhostFill()
     alarmFill.uniforms.uColor.value.copy(ALARM)
     alarmFill.uniforms.uOpacity.value = 0.5
     const alarmEdge = new THREE.LineBasicMaterial({ color: ALARM, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
@@ -2340,6 +2346,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     /* See-through (a room's faces do not hide one another) and with no depth pull: the solid already sits inside the room,
        and a pull grows with the slope, so its walls seen from above came through a closed ceiling as lines */
     const heatRoomMat = () => {
+      if (WEBGPU) {
+        const nodeMat = heatRoomNodeMaterial()
+        watchClipping(nodeMat)
+        return nodeMat
+      }
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
