@@ -1140,7 +1140,8 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
     }
     let storeyGen = 0
     const storeyCache = new WeakMap<object, { gen: number; job: Promise<{ localId: number; floor: Floor; elevation: number }[]> }>()
-    const storeyOpen = new WeakMap<object, boolean>()
+    const storeysOffFloor = new WeakMap<object, number[]>()
+    const OFF_FLOOR = '#off-floor'
     const storeyNames = new Map<string, string>()
     const rememberStorey = (raw: string) => {
       const shown = raw.trim()
@@ -1161,24 +1162,24 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
       const cats = await model.getItemsOfCategories([/IFCBUILDINGSTOREY/i])
       const ids = Object.values(cats || {}).flat() as number[]
       if (!ids.length) {
-        storeyOpen.set(model, false)
+        storeysOffFloor.set(model, [])
         return []
       }
       const rows = typeof model.getItemsData === 'function' ? await model.getItemsData(ids) : []
       const out: { localId: number; floor: Floor; elevation: number }[] = []
-      let unresolved = 0
+      const offFloor: number[] = []
       ids.forEach((localId, i) => {
         const raw = attrText(rows[i], 'Name') || attrText(rows[i], 'LongName')
         rememberStorey(raw)
         const floor = floorKey(raw)
         if (!floor) {
-          if (raw.trim() && !isJunkStorey(raw)) unresolved++
+          if (raw.trim() && !isJunkStorey(raw)) offFloor.push(localId)
           return
         }
         const elevation = parseFloat(attrText(rows[i], 'Elevation'))
         if (Number.isFinite(elevation)) out.push({ localId, floor, elevation })
       })
-      storeyOpen.set(model, unresolved > 0)
+      storeysOffFloor.set(model, offFloor)
       return out
     }
     /* BIMvision shows an element on the storey that contains it. A wall on
@@ -1240,18 +1241,25 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         const geom: number[] = typeof model.getItemsIdsWithGeometry === 'function' ? await model.getItemsIdsWithGeometry() : []
         const boxes: THREE.Box3[] = geom.length && typeof model.getBoxes === 'function' ? await model.getBoxes(geom) : []
         const storeys = await readStoreys(model)
+        const offFloorStoreys = storeysOffFloor.get(model) ?? []
         const byFloor = new Map<string, number[]>()
         const owned = new Map<number, string>()
         if (storeys.length && typeof model.getRelations === 'function') {
-          const storeyRels = relationData(await model.getRelations(storeys.map(s => s.localId)))
+          const storeyRels = relationData(await model.getRelations([...storeys.map(s => s.localId), ...offFloorStoreys]))
           for (const s of storeys) {
             if (!byFloor.has(s.floor.id)) byFloor.set(s.floor.id, [])
             for (const id of storeyRels.get(s.localId)?.ContainsElements || []) {
               if (!owned.has(id)) owned.set(id, s.floor.id)
             }
           }
+          for (const storey of offFloorStoreys) {
+            for (const id of storeyRels.get(storey)?.ContainsElements || []) {
+              if (!owned.has(id)) owned.set(id, OFF_FLOOR)
+            }
+          }
           const loose = geom.filter(id => !owned.has(id))
           const storeyFloor = new Map(storeys.map(s => [s.localId, s.floor.id]))
+          for (const storey of offFloorStoreys) storeyFloor.set(storey, OFF_FLOOR)
           if (loose.length && owned.size) {
             const partRels = relationData(await model.getRelations(loose))
             const claim = (id: number) => {
@@ -1277,9 +1285,11 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
             }
           }
         }
+        const offFloor = new Set<number>()
         for (const id of geom) {
           const floorId = owned.get(id)
           if (!floorId) continue
+          if (floorId === OFF_FLOOR) { offFloor.add(id); continue }
           if (!byFloor.has(floorId)) byFloor.set(floorId, [])
           byFloor.get(floorId)!.push(id)
         }
@@ -1337,7 +1347,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
             }
           }
         } catch { /* plain floor filter */ }
-        return { geom, byFloor, ceilings, hvac, ground, open: storeyOpen.get(model) === true }
+        return { geom, byFloor, ceilings, hvac, ground, offFloor }
       })().catch((err) => { floorJobs.delete(model); throw err })
       floorJobs.set(model, { gen, job })
       return job
@@ -1676,7 +1686,7 @@ export function DashboardOverlay({ visible, adminMode, engineRef, engineReady = 
         }
         models.push({
           file: rec?.originalFileName ?? m.modelId, group: cls?.group ?? 'unknown', classified: cls?.known ?? false,
-          skippedByFloorPick: rep.skipped, groundKept: rep.groundKept, geometry: rep.geometry, floors: rep.floors, hidden: rep.hidden,
+          skippedByFloorPick: rep.skipped, groundKept: rep.groundKept, offFloorKept: rep.offFloorKept, geometry: rep.geometry, floors: rep.floors, hidden: rep.hidden,
           onNoFloor: rep.onNoFloor.length, onNoFloorClasses: Object.entries(classes).sort((a, b) => b[1] - a[1]).slice(0, 8),
         })
       }
