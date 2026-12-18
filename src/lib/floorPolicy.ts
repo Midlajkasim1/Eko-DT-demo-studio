@@ -94,7 +94,7 @@ export function levelHides(
   }
   if (covered && !show.size) {
     // Nothing to filter by, unless the model does place elements on other floors: then this floor is simply empty
-    const informative = alone && [...ix.byFloor.values()].some(list => list.length > 0)
+    const informative = [...ix.byFloor.values()].some(list => list.length > 0)
     if (!informative) return null
   }
 
