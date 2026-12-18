@@ -22,6 +22,7 @@ import { CustomEdgeShader } from './CustomEdgeShader'
 import { InkPass } from './InkPass'
 import { setHidden } from './visibilityCoordinator'
 import { WEBGPU, webgpuAvailable } from './rendererApi'
+import { fallBackToWebgl } from './rendererSwitch'
 import { releaseUploadedGeometry } from '@/webgpu/releaseUploadedGeometry'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import {
@@ -84,9 +85,10 @@ export async function initFragmentsEngine(
   world.scene.setup()
   world.scene.three.background = null
 
-  // The WebGPU test build has no WebGL renderer to fall back to: say so rather than draw nothing
+  // No WebGPU here: reopen Studio with WebGL (the WebGPU build has no WebGL renderer of its own)
   if (WEBGPU && !(await webgpuAvailable())) {
-    throw new Error('This is the WebGPU test build, and this browser or device does not support WebGPU. Open the normal Studio instead.')
+    fallBackToWebgl('this browser or graphics driver offers no WebGPU')
+    throw new Error('WebGPU is not available here. Reopening Studio with WebGL.')
   }
   world.renderer = WEBGPU
     ? new OBC.SimpleRenderer(components, container, { mode: 'webgpu', antialias: true })
@@ -94,7 +96,20 @@ export async function initFragmentsEngine(
   // WebGPU starts its device asynchronously; the environment map below needs it ready.
   // That Open already called init(), and a second call returns the same promise.
   if (WEBGPU) {
-    await (world.renderer.three as any).init()
+    const renderer = world.renderer.three as any
+    await renderer.init()
+    // three quietly runs its WebGPU renderer on WebGL 2 when the device will not start. That is slower than
+    // today's WebGL viewer and has none of its effects, so use the real one instead.
+    if (!renderer.backend?.isWebGPUBackend) {
+      fallBackToWebgl('the graphics device would not start')
+      throw new Error('WebGPU did not start. Reopening Studio with WebGL.')
+    }
+    // A lost device draws nothing more (driver reset, graphics switched, out of memory): reopen with WebGL
+    const deviceLost = renderer.onDeviceLost
+    renderer.onDeviceLost = (info: { message?: string }) => {
+      deviceLost.call(renderer, info)
+      fallBackToWebgl(`the graphics device stopped (${info?.message || 'no reason given'})`)
+    }
     releaseUploadedGeometry(world.renderer.three)
   }
 

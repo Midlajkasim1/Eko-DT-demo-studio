@@ -1,14 +1,6 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './styles/fonts.css'
-import './styles/boxicons.css'
-import './index.css'
-import App from './App'
+import { startEngineChoice } from './lib/rendererSwitch'
 
 ;(window as unknown as { EKO_RUNTIME?: string }).EKO_RUNTIME = 'studio'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Pick WebGL or WebGPU before anything heavy loads: a switch is a reload into the other build
+if (!startEngineChoice()) void import('./boot')

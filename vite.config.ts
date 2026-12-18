@@ -9,6 +9,7 @@ import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
 import { studioPresetsPlugin } from './scripts/studioPresets.ts'
+import { engineSwitchPlugin } from './scripts/engineSwitch.ts'
 
 function viewerAssetsPlugin() {
   return {
@@ -185,7 +186,9 @@ export default defineConfig(({ mode }) => ({
   base: './',
   // Each build pre-bundles three differently, so they must not share a cache
   ...(mode === 'webgpu' ? { cacheDir: 'node_modules/.vite-webgpu' } : {}),
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin(),
+    // Last, so the routes above stay on this server: the app itself goes to the WebGPU build for browsers set to it
+    engineSwitchPlugin(path.resolve(__dirname, 'vite.config.ts'))],
   server: {
     proxy: {
       '/api/fin': {

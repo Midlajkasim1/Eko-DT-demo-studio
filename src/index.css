@@ -865,6 +865,11 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   cursor: pointer;
 }
 
+.perf-engine {
+  display: block;
+  margin-bottom: 6px;
+}
+
 /* ─── Viewer Toolbar─────────────────────────────────────────────────────────── */
 .viewer-toolbar {
   position: absolute;

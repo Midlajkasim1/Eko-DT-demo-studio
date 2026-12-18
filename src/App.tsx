@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/layout/Sidebar'
 import { ViewerCanvas } from '@/components/viewer/ViewerCanvas'
 import { ProjectListPage } from '@/components/project/ProjectListPage'
 import { MapLayer } from '@/components/map/MapLayer'
+import { EngineNotice } from '@/components/layout/EngineNotice'
 import { useIfcConverter } from '@/hooks/useIfcConverter'
 import { useAppStore } from '@/store/useAppStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -85,6 +86,7 @@ export default function App() {
 
   return (
     <div className="app-layout">
+      <EngineNotice />
       {!isFullscreen && step !== 'map' && <Header />}
       <div className="app-body">
         {!isFullscreen && step !== 'projects' && step !== 'map' && <Sidebar onFiles={handleFiles} engineRef={engineRef} />}
