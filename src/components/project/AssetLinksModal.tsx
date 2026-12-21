@@ -1190,6 +1190,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     )
   }
 
+  const clipLabel = (clip: string) => clipFiles.listed && !clipFiles.names.includes(clip) ? `${clip} (not in the folder)` : clip
+
   const renderLinkRow = (row: Row) => {
     const st = statuses.get(row)!
     const sugg = suggestions.get(row.key) ?? []
@@ -1251,6 +1253,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   <div>{roomName(row.link.room) ?? 'Not in Spaces'}</div>
                   {autoRooms.has(row.key) && <div className="al-sub al-auto">Found from the model</div>}
                   <code className="al-guid">{row.link.room}</code>
+                  <button className="ds-btn ds-btn-secondary al-small al-clear-room" onClick={() => setRoom(row, null)}>Clear room</button>
                 </div>
               ) : row.link ? (
                 spaceLinks.length ? (
@@ -1266,9 +1269,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
           {mode === 'cctv' && (
             <td>
               {row.link ? (
-                <select className="al-clip" value={row.link.clip ?? ''} onChange={e => setClip(row, e.target.value)} aria-label={`Footage of ${row.link.equip}`}>
+                <select className="al-clip" title={row.link.clip && clipLabel(row.link.clip)} value={row.link.clip ?? ''} onChange={e => setClip(row, e.target.value)} aria-label={`Footage of ${row.link.equip}`}>
                   <option value="">{defaultClip(row.link.equip)} (in order)</option>
-                  {clipOptions.map(c => <option key={c} value={c}>{clipFiles.listed && !clipFiles.names.includes(c) ? `${c} (not in the folder)` : c}</option>)}
+                  {clipOptions.map(c => <option key={c} value={c}>{clipLabel(c)}</option>)}
                   <option value="none">None</option>
                 </select>
               ) : <span className="al-sub">Link the camera first</span>}
@@ -1300,9 +1303,6 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 setPickerFor(null)
                 setRoomsFor(editingRooms ? null : row.key)
               }}>Rooms served{row.link.servedRoomGuids?.length ? ` (${row.link.servedRoomGuids.length})` : ''}</button>
-            )}
-            {mode === 'cctv' && row.link?.room && (
-              <button className="ds-btn ds-btn-secondary al-small" onClick={() => setRoom(row, null)}>Clear room</button>
             )}
             {row.link && <button className="ds-btn ds-btn-secondary al-small" onClick={() => unlink(row)}>Unlink</button>}
           </td>
@@ -1938,7 +1938,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 )}
 
                 {mode !== 'space' ? (
-                  <table className="al-table">
+                  <table className={mode === 'cctv' ? 'al-table al-cams' : 'al-table'}>
                     <thead>
                       <tr>
                         <th>{mode === 'cctv' ? 'FIN camera' : 'FIN equipment'}</th>

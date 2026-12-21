@@ -3817,6 +3817,49 @@ select.fpm-keyin { font-family: inherit; }
   justify-content: space-between;
   gap: 8px;
 }
+.al-cams .al-linked {
+  flex-wrap: wrap;
+}
+.al-cams .al-linked > div {
+  flex: 1 1 150px;
+}
+.al-cams .al-status {
+  white-space: normal;
+}
+.al-cams .al-type {
+  width: 76px;
+}
+.al-cams .al-clip {
+  width: 100%;
+  min-width: 130px;
+}
+.al-cams th:nth-child(3) {
+  width: 40%;
+}
+.al-cams .al-search-row {
+  flex-wrap: wrap;
+}
+.al-cams .al-search-row .ds-btn {
+  white-space: nowrap;
+}
+@media (max-width: 1160px) {
+  .al-cams th,
+  .al-cams tr:not(.al-level-row, .al-picker-row) > td {
+    padding-inline: 8px;
+  }
+  .al-cams .al-search-row .ds-btn {
+    white-space: normal;
+  }
+}
+.al-cams .al-search-row input {
+  flex: 1 1 110px;
+  width: 110px;
+  min-width: 0;
+}
+.ds-btn.al-clear-room {
+  display: block;
+  margin-top: 6px;
+}
 .al-table tr.al-row-picking td {
   border-bottom-color: transparent;
   background: var(--accent-dim);
