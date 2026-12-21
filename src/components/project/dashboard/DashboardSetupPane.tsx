@@ -227,7 +227,7 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
   )
 
   const placeChoice = (name: string, id?: string) => place && setup && plugin && (
-    <select id={id} className="ds-setup-place" aria-label={`Where ${name} is shown`} value={place} onChange={e => {
+    <select id={id} aria-label={`Where ${name} is shown`} value={place} onChange={e => {
       const next = e.target.value === 'module' ? 'module' : 'menu'
       setModuleId(next === 'menu' ? 'alarm-center' : plugin.id)
       change(moveAlarmCenter(settings, setup, next))

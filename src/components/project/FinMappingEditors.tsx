@@ -297,7 +297,7 @@ export function SeverityEditor({ value, onChange }: MeterProfileEditorProps) {
 
   return (
     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-      <div className="ds-field" style={{ flex: 1, minWidth: '140px' }}>
+      <div className="ds-field" style={{ flex: 2, minWidth: '220px' }}>
         <label>Direction</label>
         <select value={order} onChange={e => { setOrder(e.target.value); emit(e.target.value, critical, warning) }}>
           <option value="">Not set</option>
