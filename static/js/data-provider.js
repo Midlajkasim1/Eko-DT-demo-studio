@@ -210,21 +210,12 @@
   }
 
   // A session this page had now answers 401: the dashboard asks to sign in again
-  let hadSession = false, asked = false;
-  async function noteSession(data) {
-    if (usable(data)) { hadSession = true; asked = false; return; }
-    if (!data || !data.unauthorized || asked) return;
-    const had = hadSession;
-    if (!had) {
-      // A standalone export has no start screen to sign in on. One refused point is not a lost session.
-      if (!state.config || !state.config.directMode) return;
-      asked = true;
-      const status = await state.provider.getStatus();
-      if (status && status.connected) return;
-    }
+  let hadSession = false;
+  function noteSession(data) {
+    if (usable(data)) { hadSession = true; return; }
+    if (!data || !data.unauthorized || !hadSession) return;
     hadSession = false;
-    asked = true;
-    window.dispatchEvent(new CustomEvent('eko-session-lost', { detail: { had } }));
+    window.dispatchEvent(new Event('eko-session-lost'));
   }
 
   // While the backend is still on another project, ask again soon rather than at the next

@@ -272,10 +272,6 @@ async function syncOnce(get: Get, set: Set): Promise<void> {
     void get().fetchStatus()
     // Whatever was polled under the previous project must not linger on screen
     set({ equipment: [], excluded: [], powerData: null, lastUpdated: null })
-    const data = await res.json().catch(() => ({}))
-    if (data.reconnect_required) {
-      set({ connectionError: 'This project uses a different FIN server. Disconnect and sign in again.' })
-    }
     setTimeout(() => {
       get().fetchEquipment()
       get().fetchPower()

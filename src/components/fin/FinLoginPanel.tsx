@@ -29,7 +29,7 @@ export function FinLoginPanel() {
   const [typedServer, setServerUrl] = useState<string | null>(null)
   const [typedUser, setUsername] = useState<string | null>(null)
   const savedServer = useProjectStore(s => s.currentProject?.apiSettings?.finBaseUrl?.trim())
-  const serverUrl = typedServer ?? (savedServer || finEnded && status?.server_url || 'https://localhost')
+  const serverUrl = typedServer ?? (finEnded && status?.server_url || savedServer || 'https://localhost')
   const username = typedUser ?? (finEnded && session?.user_id || '')
   const [password, setPassword] = useState('')
   const [checking, setChecking] = useState(false)

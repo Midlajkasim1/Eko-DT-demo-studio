@@ -1709,6 +1709,8 @@
   /* Sign out ends the FIN session only. The backend process stays up, so the
      packaged Sign in button can open /login on the same server. */
   let signingOut = false;
+  /* A standalone export sits inside FIN, which asks for its own sign-in on a reload */
+  const readsFinDirectly = () => !!(window.INJECTED_PROJECT_CONFIG?.fin?.directMode);
   function packagedViewer(){
     if(window.EKO_RUNTIME === 'studio') return false;
     if(window.EKO_RUNTIME === 'packaged') return true;
@@ -1763,9 +1765,8 @@
     });
   });
   /* A session that was live and now answers 401: expired, FIN dropped it, or the backend restarted */
-  listen(window, 'eko-session-lost', ev => {
+  listen(window, 'eko-session-lost', () => {
     if(window.EKO !== E || E.state.signedOut || signingOut) return;
-    if(ev.detail && ev.detail.had === false && !packagedViewer()) return;
     try { if(window.DashboardData && window.DashboardData.stop) window.DashboardData.stop(); } catch(e){}
     showSignedOut('lost');
   });
@@ -2022,7 +2023,7 @@
       });
     },
     /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
-    signIn(){ if(packagedViewer()){ location.assign('/login'); return; } location.reload(); },
+    signIn(){ if(packagedViewer() && !readsFinDirectly()){ location.assign('/login'); return; } location.reload(); },
     wallOpen(){ const url = wallUrl(wallScope(), 'tab', E.state.wallCfgId); E.state.dlg = null; if(window.__wallOpenHook) window.__wallOpenHook(url); else window.open(url, '_blank', 'noopener'); render(); },   /* D107 */
     /* D109: the control room settings dialog, per display */
     wallCfg(el){ const id = E.state.wallCfgId || 'default', k = el.dataset.k, v = el.value, patch = {};
