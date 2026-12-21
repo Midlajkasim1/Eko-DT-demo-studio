@@ -28,11 +28,10 @@ export function FinLoginPanel() {
   const finEnded = sessionCheck === 'signed_in' && status?.connected === false
   const [typedServer, setServerUrl] = useState<string | null>(null)
   const [typedUser, setUsername] = useState<string | null>(null)
-  const serverUrl = typedServer ?? (finEnded && status?.server_url || 'https://localhost')
+  const savedServer = useProjectStore(s => s.currentProject?.apiSettings?.finBaseUrl?.trim())
+  const serverUrl = typedServer ?? (savedServer || finEnded && status?.server_url || 'https://localhost')
   const username = typedUser ?? (finEnded && session?.user_id || '')
   const [password, setPassword] = useState('')
-  const [projectName, setProjectName] = useState('')
-  const [showAdvanced, setShowAdvanced] = useState(false)
   const [checking, setChecking] = useState(false)
 
   const syncProjectSettings = useFinStore(s => s.syncProjectSettings)
@@ -67,9 +66,8 @@ export function FinLoginPanel() {
       username,
       password,
       server_url: serverUrl || undefined,
-      project_name: projectName || undefined,
     })
-  }, [login, username, password, serverUrl, projectName])
+  }, [login, username, password, serverUrl])
 
   const handleLogout = useCallback(async () => {
     await logout()
@@ -187,27 +185,6 @@ export function FinLoginPanel() {
             required
           />
         </div>
-
-        <button
-          type="button"
-          className="fin-advanced-toggle"
-          onClick={() => setShowAdvanced(!showAdvanced)}
-        >
-          {showAdvanced ? '▾ Advanced' : '▸ Advanced'}
-        </button>
-
-        {showAdvanced && (
-          <div className="fin-field">
-            <label htmlFor="fin-project">Project Name</label>
-            <input
-              id="fin-project"
-              type="text"
-              value={projectName}
-              onChange={e => setProjectName(e.target.value)}
-              placeholder="Blank = this project's FIN Project Name"
-            />
-          </div>
-        )}
 
         {connectionError && (
           <div className="fin-error">

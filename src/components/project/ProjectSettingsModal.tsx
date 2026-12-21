@@ -390,24 +390,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     setSaveError(null)
     setValidation(null)
     setValidateError(null)
-    const mergedSettings = { ...savedSettings }
-
-    // FIN never returns a project name. The one name that is known to work is the one this
-    // project was just connected with, so offer it, but only into an empty field of the project
-    // that made the connection. It is saved with Save Settings like any other edit.
-    const fin = useFinStore.getState()
-    const connectedName = fin.status?.project_name
-    if (
-      currentProject.isFinProject && !savedSettings.finProjectName && connectedName &&
-      fin.isConnected && fin.status?.project_validated === true &&
-      fin.status.project_source === 'request' && fin.status.project_id === currentProject.projectId
-    ) {
-      mergedSettings.finProjectName = connectedName
-    }
-    
     // Start from this project's own settings. Carrying the previous project's state
     // over (the modal stays mounted) would leak its mappings into this one on save.
-    const { modelSystemsViews, modelsInBothSystemsViews, ...projectSettings } = mergedSettings
+    const { modelSystemsViews, modelsInBothSystemsViews, ...projectSettings } = savedSettings
     const views = readModelSystemsViews(modelSystemsViews, modelsInBothSystemsViews)
     setSettings({ ...CONNECTION_DEFAULTS, ...projectSettings, modelSystemsViews: Object.keys(views).length ? views : undefined })
     setNavDraft(currentProject.navigation)
