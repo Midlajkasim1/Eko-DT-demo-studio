@@ -230,6 +230,15 @@ export function documentsCsv(families: FinDocumentFamily[] | undefined): string 
 }
 
 /** The site catalog as written into an export. Null when this project has not saved one. */
+/** The groups whose manuals are records of this FIN project, without any other project's manuals. */
+export function projectDocuments(families: FinDocumentFamily[] | undefined, finProject: string): FinDocumentFamily[] {
+  if (!Array.isArray(families) || !finProject) return []
+  const own = (doc: FinManual | undefined) => (doc?.ref && refProject(doc.ref) === finProject ? doc : undefined)
+  return families
+    .map(family => ({ ...family, om: own(family.om), warranty: own(family.warranty) }))
+    .filter(family => family.om || family.warranty)
+}
+
 export function documentCatalogText(families: FinDocumentFamily[] | undefined): string | null {
   if (!Array.isArray(families)) return null
   return JSON.stringify({ families }, null, 2) + '\n'

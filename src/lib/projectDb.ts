@@ -3,7 +3,7 @@ import type JSZip from 'jszip'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
-import { documentCatalogText } from '@/lib/finDocuments'
+import { documentCatalogText, projectDocuments } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { loadExportAssets } from '@/lib/exportAssets'
@@ -646,6 +646,12 @@ const shipsAsset = (meta: ProjectMeta, path: string) =>
 // The exported viewer runs alongside FIN. Studio's host is only used to verify the mappings before export.
 const EXPORTED_FIN_BASE_URL = 'https://localhost'
 
+const DOCUMENTS_FILE = 'om-warranty.json'
+
+/** The built-in document list, only as far as it belongs to the exported FIN project */
+const bundledCatalogText = (text: string, finProject: string) =>
+  documentCatalogText(projectDocuments(JSON.parse(text).families, finProject.trim())) ?? ''
+
 /** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
 export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
   checkExportSize(await measureExportFiles(handle, meta))
@@ -700,9 +706,6 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
     zip.file(`backend/${name}`, assets.backend[name])
   }
 
-  const catalog = documentCatalogText(meta.apiSettings?.finDocuments)
-  if (catalog != null) zip.file('backend/om-warranty.json', catalog)
-
   // NOTE: backend/config.json is replaced when a newer ZIP is extracted over an installation. The operator's own settings live in backend/config.local.json, which an export
   // must never contain (config_overlay.py lays it over this file at startup; the local AI setup writes only there).
   // config.json — start from the repo file and overlay only the connection fields
@@ -713,6 +716,8 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   const siteConfig = exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), apiSettings)
   if (pointApprovals) siteConfig.point_control_approvals = pointApprovals
   zip.file('backend/config.json', JSON.stringify(siteConfig, null, 2))
+  zip.file(`backend/${DOCUMENTS_FILE}`, documentCatalogText(meta.apiSettings?.finDocuments)
+    ?? bundledCatalogText(assets.backend[DOCUMENTS_FILE], String(siteConfig.project_name ?? '')))
 
   // The lightweight distribution: the three launchers (Windows, macOS, Ubuntu; they prepare Python, Docker, Ollama and the model on the first start), the guide and the
   // file check, then SHA256SUMS.txt over everything above (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.
@@ -769,10 +774,8 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   zip.file('project.json', JSON.stringify(finMeta, null, 2))
 
   const catalog = documentCatalogText(apiSettings.finDocuments)
-  if (catalog != null) zip.file('om-warranty.json', catalog)
-  else {
-    if (assets) zip.file('om-warranty.json', assets.backend['om-warranty.json'])    // (manuals stay on the fixture set when the catalog is absent)
-  }
+  if (catalog != null) zip.file(DOCUMENTS_FILE, catalog)
+  else if (assets) zip.file(DOCUMENTS_FILE, bundledCatalogText(assets.backend[DOCUMENTS_FILE], projectName))
 
   // Also include api-config.json for standalone FIN dashboard (direct API mode)
   const apiConfig = {

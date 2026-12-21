@@ -1139,9 +1139,6 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 )}
               </div>
               <p className="ds-setting-hint">Equipment groups and their manuals.</p>
-              {!settings.finDocuments?.length && !docsError && (
-                <p className="ds-setting-hint">Marsa Al Arab uses its bundled document catalogue until equipment groups are saved here.</p>
-              )}
               {docsError && <p className="ds-setting-error" role="alert">{docsError}</p>}
               {docsLoadedFor === currentProject.projectId && (
                 <FinDocumentsEditor
