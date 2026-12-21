@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { holdFinWatch } from '@/lib/finWatch'
 import { useFinStore } from '@/store/useFinStore'
+import { useOpenKeys } from '@/hooks/useOpenKeys'
+import { ExpandAllButton } from '@/components/project/ExpandAllButton'
 
 const CONTROL_ROLES = {
   technician: 'Technician',
@@ -379,6 +381,7 @@ function ApprovedGroups({ approvals, candidates, disabled, edit, revoke }: {
   edit: (approval: Approval) => void
   revoke: (pointId: string) => void
 }) {
+  const { keys: open, toggle, openOnly } = useOpenKeys<string | undefined>()
   const groups = new Map<string | undefined, { name: string; floor: string; points: Approval[] }>()
   for (const approval of approvals) {
     const id = approval.equipment_id
@@ -389,10 +392,13 @@ function ApprovedGroups({ approvals, candidates, disabled, edit, revoke }: {
 
   return (
     <section className="ds-control-approved">
-      <h4 className="ds-section-title">Approved points</h4>
+      <div className="ds-setting-heading">
+        <h4 className="ds-section-title">Approved points</h4>
+        <ExpandAllButton rows={[...groups.keys()]} open={open} openOnly={openOnly} />
+      </div>
       {!groups.size && <p className="ds-control-description">No points approved.</p>}
       {[...groups.entries()].sort(([, a], [, b]) => byName(a, b)).map(([id, group]) => (
-        <details className="ds-control-approved-group" key={id}>
+        <details className="ds-control-approved-group" key={id} open={open.has(id)} onToggle={e => toggle(id, e.currentTarget.open)}>
           <summary>
             <strong>{group.name}</strong>{group.floor && <small>{group.floor}</small>}
             <small className="ds-control-group-count">{pointCount(group.points.length)}</small>

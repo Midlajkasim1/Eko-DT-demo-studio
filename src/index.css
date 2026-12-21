@@ -2213,6 +2213,14 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   justify-content: space-between;
 }
 
+.ds-setting-heading > .ds-section-title {
+  margin: 0;
+}
+
+.ds-control-approved > .ds-setting-heading {
+  margin-bottom: 12px;
+}
+
 .ds-setting-heading > output {
   padding: 3px 8px;
   border-radius: 6px;
@@ -2283,22 +2291,38 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   cursor: pointer;
 }
 
-.ds-mapping-section > summary::-webkit-details-marker {
+.dashboard-settings-modal summary {
+  list-style: none;
+}
+
+.dashboard-settings-modal summary::-webkit-details-marker {
   display: none;
 }
 
-.ds-mapping-section > summary::before {
+.dashboard-settings-modal summary::before {
+  display: inline-block;
+  flex: none;
   width: 7px;
   height: 7px;
-  margin-inline-end: 4px;
+  margin-inline: 2px 10px;
+  vertical-align: 1px;
   border-block-end: 1px solid currentColor;
   border-inline-end: 1px solid currentColor;
   content: '';
   transform: rotate(-45deg);
 }
 
-.ds-mapping-section[open] > summary::before {
+.dashboard-settings-modal details[open] > summary::before {
   transform: rotate(45deg);
+}
+
+.ds-mapping-section > summary::before,
+.fdoc > summary::before {
+  margin-inline: 0 4px;
+}
+
+.ds-expand-all {
+  margin-inline-start: auto;
 }
 
 .ds-mapping-section > summary > :nth-child(2) {
@@ -3131,7 +3155,12 @@ select.fpm-keyin { font-family: inherit; }
   .fpm-side { padding-top: 0; }
 }
 
-.fdoc { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0 0 12px; background: var(--bg-raised); }
+.fdoc { border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; margin: 0 0 8px; background: var(--bg-raised); }
+.fdoc[open] { padding-bottom: 12px; }
+.fdoc > summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 13px; font-weight: 600; color: var(--text-primary); list-style: none; cursor: pointer; }
+.fdoc > summary > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.fdoc > summary > :last-child { flex: none; margin-inline-start: auto; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.fdoc > summary > [data-problem='true'] { color: var(--red); }
 .fdoc-h { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
 .fdoc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fdoc-doc { margin-top: 10px; }

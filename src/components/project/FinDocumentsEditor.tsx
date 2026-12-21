@@ -10,6 +10,8 @@ import {
   type DocumentDraft,
 } from '@/lib/finDocuments'
 import { newRowId } from '@/lib/mappingRows'
+import { useOpenKeys } from '@/hooks/useOpenKeys'
+import { ExpandAllButton } from '@/components/project/ExpandAllButton'
 import type { FinDocumentFamily } from '@/types'
 
 interface FinDocumentsEditorProps {
@@ -30,6 +32,7 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState<{ project: string; items: FinFile[]; truncated: boolean; error?: string } | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
+  const { keys: openGroups, toggle: setOpen, openOnly } = useOpenKeys<number>()
   const csvInput = useRef<HTMLInputElement>(null)
   const rowsRef = useRef(rows)
   const onChangeRef = useRef(onChange)
@@ -56,6 +59,22 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
   useEffect(() => {
     onChangeRef.current(familiesFromDrafts(rowsRef.current), draftProblem(rowsRef.current, finProject))
   }, [finProject])
+
+  const problemIndex = (list: Row[]) => list.findIndex((_, i) => draftProblem(list.slice(0, i + 1), finProject))
+  const firstProblem = problemIndex(rows)
+  const showOnlyProblem = (list: Row[]) => {
+    const at = problemIndex(list)
+    openOnly(at < 0 ? [] : [list[at].key])
+  }
+  const groupNote = (row: Row, index: number) =>
+    index === firstProblem || draftProblem([row], finProject) ? 'Needs attention'
+      : [row.omRef.trim() && 'O&M', row.wRef.trim() && 'Warranty'].filter(Boolean).join(' · ') || 'No documents'
+
+  const addGroup = () => {
+    const row = withKey({ id: '', name: '', tags: '', codes: '', types: '', names: '', omName: '', omNameAr: '', omRef: '', wName: '', wNameAr: '', wRef: '' })
+    commit([...rows, row])
+    setOpen(row.key, true)
+  }
 
   const edit = (key: number, patch: Partial<DocumentDraft>) => commit(rows.map(row => (row.key === key ? { ...row, ...patch } : row)))
 
@@ -103,6 +122,7 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
       const kept = rows.filter(row => row.name.trim() && !suggested.some(item => item.name.toLowerCase() === row.name.trim().toLowerCase()))
       const next = [...kept, ...suggested]
       commit(next)
+      showOnlyProblem(next)
       const problem = draftProblem(next, finProject)
       setNotice(problem
         ? `Suggested ${suggested.length} groups. ${problem}`
@@ -130,7 +150,9 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
       setNotice(`Not imported: ${result.error}`)
       return
     }
-    commit(result.drafts.map(withKey))
+    const next = result.drafts.map(withKey)
+    commit(next)
+    showOnlyProblem(next)
     setNotice(result.error
       ? `Imported ${result.drafts.length} ${result.drafts.length === 1 ? 'group' : 'groups'}, which cannot be saved yet. ${result.error}`
       : `Imported ${result.drafts.length} ${result.drafts.length === 1 ? 'group' : 'groups'} from ${file.name}. Save Settings to keep them.`)
@@ -212,11 +234,16 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" disabled={!finConnected || !finProject} onClick={() => void suggest()}>Suggest from FIN files</button>
         <input ref={csvInput} type="file" accept=".csv,text/csv" hidden
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importCsv(file) }} />
+        <ExpandAllButton rows={rows.map(row => row.key)} open={openGroups} openOnly={openOnly} />
       </div>
       {notice && <p className="ds-hint" style={{ marginTop: 0 }} data-testid="docs-notice">{notice}</p>}
       {rows.length === 0 && <p className="ds-hint" style={{ margin: '0 0 8px' }}>No equipment groups yet. Add one below.</p>}
       {rows.map((row, index) => (
-        <div key={row.key} className="fdoc">
+        <details key={row.key} className="fdoc" open={openGroups.has(row.key)} onToggle={e => setOpen(row.key, e.currentTarget.open)}>
+          <summary>
+            <span>{row.name.trim() || 'New group'}</span>
+            <span data-problem={groupNote(row, index) === 'Needs attention'}>{groupNote(row, index)}</span>
+          </summary>
           <div className="fdoc-h">
             <div className="ds-field" style={{ margin: 0, flex: 1 }}>
               <label>Equipment group</label>
@@ -236,10 +263,9 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
           </div>
           {manual(row, 'om')}
           {manual(row, 'w')}
-        </div>
+        </details>
       ))}
-      <button type="button" className="ds-btn ds-btn-secondary fpm-btn"
-        onClick={() => commit([...rows, withKey({ id: '', name: '', tags: '', codes: '', types: '', names: '', omName: '', omNameAr: '', omRef: '', wName: '', wNameAr: '', wRef: '' })])}>
+      <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={addGroup}>
         + Add equipment group
       </button>
     </div>

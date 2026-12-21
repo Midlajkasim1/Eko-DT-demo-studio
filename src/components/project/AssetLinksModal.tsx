@@ -471,6 +471,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setPickedKeys(next)
   }
 
+  const allModelsPicked = modelChoices.every(m => pickedKeys.includes(m.key))
+
   const reloadFin = async () => {
     setLoadingFin(true)
     try {
@@ -1596,10 +1598,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                     <div className="al-models-head">
                       <span className="al-card-row-label">Models</span>
                       {modelChoices.length > 1 && (
-                        <>
-                          <button type="button" className="al-mt-link" onClick={() => applySpacePick(modelChoices.map(m => m.key))}>Tick all</button>
-                          <button type="button" className="al-mt-link" onClick={() => applySpacePick([])}>Untick all</button>
-                        </>
+                        <button type="button" className="al-mt-link" onClick={() => applySpacePick(allModelsPicked ? [] : modelChoices.map(m => m.key))}>
+                          {allModelsPicked ? 'Untick all' : 'Tick all'}
+                        </button>
                       )}
                     </div>
                     {modelChoices.length ? modelChoices.map(m => {

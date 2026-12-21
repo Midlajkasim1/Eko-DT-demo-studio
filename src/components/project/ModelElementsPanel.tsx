@@ -142,6 +142,7 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
   })
 
   const listedGroups = listed.flatMap(m => m.storeys.map(s => ({ modelId: m.rec.modelId, groups: s.groups })))
+  const listedTicked = checkStateOf(tallyCategories(listedGroups.flatMap(l => l.groups))) === 'checked'
   const setListed = (ticked: boolean) => setGroups(listedGroups.flatMap(l => l.groups), ticked)
 
   const allGroups = [...entries.values()].flatMap(e => e.data?.storeys.flatMap(s => s.categories) ?? [])
@@ -363,11 +364,8 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
             <button type="button" className="al-mt-link" disabled={!!q} onClick={() => setAllOpen(!anyLevelOpen)}>
               {anyLevelOpen ? 'Collapse all' : 'Expand all'}
             </button>
-            <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(true)}>
-              {q ? 'Tick listed' : 'Tick all'}
-            </button>
-            <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(false)}>
-              {q ? 'Untick listed' : 'Untick all'}
+            <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(!listedTicked)}>
+              {listedTicked && listedGroups.length ? 'Untick' : 'Tick'} {q ? 'listed' : 'all'}
             </button>
             <span className="al-mt-search">
               <i className="bx bx-search" aria-hidden="true" />

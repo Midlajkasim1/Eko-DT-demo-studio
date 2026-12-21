@@ -120,7 +120,7 @@ function manual(name: string, nameAr: string, ref: string): FinManual | undefine
   return doc
 }
 
-/** Groups complete enough to save. Undefined when none are, so the site file stays in use. */
+/** Groups complete enough to save. Undefined when none are. */
 export function familiesFromDrafts(rows: DocumentDraft[]): FinDocumentFamily[] | undefined {
   const used = new Set<string>()
   const out: FinDocumentFamily[] = []
