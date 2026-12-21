@@ -331,7 +331,6 @@ export interface RecentProjectCard {
 /** Same shapes as the backend config.json blocks of the same name */
 export interface FinEquipmentClasses {
   system_tags?: string[]
-  meter_tags?: string[]
   type_priority?: string[]
 }
 

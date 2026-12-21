@@ -2054,7 +2054,7 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   display: flex;
   flex-wrap: wrap;
   padding: 0 24px;
-  gap: 0 16px;
+  gap: 0 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
   flex-shrink: 0;
@@ -2125,6 +2125,7 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
 }
 
 .ds-setting-panel,
+.ds-documents,
 .ds-mapping-section {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -2132,7 +2133,8 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
   min-width: 0;
 }
 
-.ds-setting-panel {
+.ds-setting-panel,
+.ds-documents {
   display: grid;
   gap: 12px;
   padding: 16px;
@@ -2143,6 +2145,7 @@ Wait, if iframe has pointer-events: auto, it works. Let's fix this in iframe bod
 }
 
 .ds-setting-panel h3,
+.ds-documents h3,
 .ds-mapping-content h3,
 .ds-setting-heading > label,
 .ds-setting-toggle strong {

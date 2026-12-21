@@ -38,10 +38,6 @@
       "pump",
       "sumpPump"
     ],
-    "meter_tags": [
-      "meter",
-      "siteMeter"
-    ],
     "type_priority": [
       "ahu",
       "fahu",

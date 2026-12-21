@@ -255,19 +255,29 @@ const mappingStatesFrom = (s: ProjectApiSettings): MappingStates =>
 
 // What each Data Mapping block controls. No other site's values are offered here: a project's
 // mapping is only what the user enters for it.
-const MAPPING_SECTIONS: { field: MappingField; title: string; hint: string }[] = [
-  { field: 'finLivePoints', title: 'Live readings', hint: 'Choose the FIN point for each dashboard reading.' },
-  { field: 'finEndpoints', title: 'Chart history', hint: 'Choose a history point for each chart. Hourly water usage takes priority when a cumulative water meter is also mapped.' },
-  { field: 'finEquipmentClasses', title: 'Equipment classes', hint: 'FIN tags used to group equipment and meters.' },
-  { field: 'finMeterProfile', title: 'Meter profile', hint: 'Set meter name prefixes and point aliases. FIN also recognises equipment tagged elecMeter.' },
-  { field: 'finSeverityBands', title: 'Alarm severity', hint: 'Set FIN priority thresholds for critical, warning and informational alarms.' },
-]
+const MAPPING_TEXT: Record<MappingField, { title: string; hint: string; unsetLabel?: string; unsetText?: string }> = {
+  finLivePoints: { title: 'Live readings', hint: 'Choose the FIN point for each dashboard reading.' },
+  finEndpoints: { title: 'Chart history', hint: 'Choose a history point for each chart. Hourly water usage takes priority when a cumulative water meter is also mapped.' },
+  finSeverityBands: { title: 'Alarm severity', hint: 'Set FIN priority thresholds for critical, warning and informational alarms.' },
+  finMeterProfile: {
+    title: 'Automatic detection',
+    hint: 'How meters and their readings are recognised by name. FIN equipment tagged elecMeter is always recognised.',
+    unsetLabel: 'Using defaults',
+    unsetText: 'Equipment whose name starts with PMU is recognised as a meter, and common reading names are matched. Set this only if your site uses other names.',
+  },
+  finEquipmentClasses: {
+    title: 'Equipment classes',
+    hint: 'Which FIN tags Eko-Chat counts as a system, and which tag sets the type when an item has several.',
+    unsetText: 'Equipment types come from FIN tags automatically. Eko-Chat counts every item as a system until system_tags is set.',
+  },
+}
+const MAPPING_SECTIONS: MappingField[] = ['finLivePoints', 'finEndpoints', 'finSeverityBands']
 
 export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalProps) {
   const currentProject = useProjectStore(s => s.currentProject)
   const folderHandle = useProjectStore(s => s.folderHandle)
 
-  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'control'|'heat'|'models'|'navigation'>('setup')
+  const [activeTab, setActiveTab] = useState<'setup'|'fin'|'data'|'docs'|'control'|'heat'|'models'|'navigation'>('setup')
   const [navDraft, setNavDraft] = useState<ProjectNavigation | undefined>(undefined)
   const loadedModels = useModelStore(s => s.models)
   const [heatFloors, setHeatFloors] = useState<{ id: string; name: string }[]>([])
@@ -599,7 +609,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
       return
     }
     if (docsError) {
-      showAllMappings()
+      setActiveTab('docs')
       setSaveError(`Not saved. ${docsError}`)
       return
     }
@@ -684,6 +694,68 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
     })
   }
 
+  const mappingSection = (field: MappingField) => {
+    const section = MAPPING_TEXT[field]
+    const editorKey = `${currentProject.projectId}-${field}-${revs[field]}`
+    const onChange = (state: EditorState) => setMapping(field, state)
+    return (
+      <MappingSection
+        key={field}
+        title={section.title}
+        hint={field === 'finEndpoints' && pagesOn && !pagesOn.has('utilities') ? 'One history point each.' : section.hint}
+        hasValue={!!mappings[field].value}
+        error={mappings[field].error}
+        onLoad={value => loadMapping(field, value)}
+        result={validation?.blocks[field]}
+        unsetLabel={section.unsetLabel}
+        unsetText={useStandardMappingKeys ? undefined : section.unsetText}
+      >
+        {field === 'finLivePoints' || field === 'finEndpoints' ? (
+          <FinPointMapping
+            key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}-${[...pagesOn ?? []].join()}`}
+            pages={pagesOn}
+            block={field === 'finLivePoints' ? 'live' : 'history'}
+            value={mappings[field].value}
+            onChange={onChange}
+            points={finPoints}
+            results={validation?.blocks[field]?.items}
+            energyPerformanceBands={energyPerformanceBands}
+            suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
+            // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
+            // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
+            // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
+            linked={field === 'finLivePoints' && adnocDashboard(settings) ? {
+              value: mappings.finEndpoints.value,
+              onChange: value => loadMapping('finEndpoints', value),
+              results: validation?.blocks.finEndpoints?.items,
+              locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
+            } : undefined}
+            hideSaving={field === 'finEndpoints'}
+          />
+        ) : field === 'finMeterProfile' ? (
+          <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
+        ) : field === 'finSeverityBands' ? (
+          <>
+            <SeverityBandsWarning
+              value={mappings[field].value}
+              bandsFromBackend={severityBandsFromBackend(currentProject.projectId, selectedFinProject, schema, { connected: finConnected, schemaLoaded })}
+            />
+            <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
+          </>
+        ) : (
+          <KeyValueEditor
+            key={editorKey}
+            value={mappings[field].value}
+            kind="list"
+            suggestedKeys={schema[field]}
+            onChange={onChange}
+            results={validation?.blocks[field]?.items}
+          />
+        )}
+      </MappingSection>
+    )
+  }
+
   return createPortal(
     <div className="dashboard-settings-overlay">
       <div className="dashboard-settings-modal" role="dialog" aria-modal="true" aria-label="Dashboard Settings">
@@ -699,6 +771,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
           <button className={`ds-tab ${activeTab === 'setup' ? 'active' : ''}`} onClick={showDashboardSetup}>Dashboard Setup</button>
           <button className={`ds-tab ${activeTab === 'fin' ? 'active' : ''}`} onClick={() => setActiveTab('fin')}>FIN Config</button>
           <button className={`ds-tab ${activeTab === 'data' ? 'active' : ''}`} onClick={showAllMappings}>Data Mapping</button>
+          <button className={`ds-tab ${activeTab === 'docs' ? 'active' : ''}`} onClick={() => setActiveTab('docs')}>Documents</button>
           <button className={`ds-tab ${activeTab === 'control' ? 'active' : ''}`} onClick={() => setActiveTab('control')}>Control</button>
           <button className={`ds-tab ${activeTab === 'heat' ? 'active' : ''}`} onClick={() => setActiveTab('heat')}>Heatmap</button>
           <button className={`ds-tab ${activeTab === 'models' ? 'active' : ''}`} onClick={() => setActiveTab('models')}>Disciplines</button>
@@ -949,65 +1022,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               {csvNotice && <p className="ds-setting-hint" data-testid="csv-notice" role="status">{csvNotice}</p>}
             </section>
 
-            {MAPPING_SECTIONS.map(section => {
-              const { field } = section
-              const editorKey = `${currentProject.projectId}-${field}-${revs[field]}`
-              const onChange = (state: EditorState) => setMapping(field, state)
-              return (
-                <MappingSection
-                  key={field}
-                  title={section.title}
-                  hint={field === 'finEndpoints' && pagesOn && !pagesOn.has('utilities') ? 'One history point each.' : section.hint}
-                  hasValue={!!mappings[field].value}
-                  error={mappings[field].error}
-                  onLoad={value => loadMapping(field, value)}
-                  result={validation?.blocks[field]}
-                >
-                  {field === 'finLivePoints' || field === 'finEndpoints' ? (
-                    <FinPointMapping
-                      key={`${editorKey}-${useStandardMappingKeys}-${schema[field]?.length ?? 0}-${[...pagesOn ?? []].join()}`}
-                      pages={pagesOn}
-                      block={field === 'finLivePoints' ? 'live' : 'history'}
-                      value={mappings[field].value}
-                      onChange={onChange}
-                      points={finPoints}
-                      results={validation?.blocks[field]?.items}
-                      energyPerformanceBands={energyPerformanceBands}
-                      suggestedKeys={useStandardMappingKeys ? schema[field] ?? [] : undefined}
-                      // ADNOC only: Energy Saving (history) is shown and edited in the live block's Energy Waste & Risk section; its
-                      // value stays in finEndpoints. loadMapping remounts the history editor, so it never holds a stale copy.
-                      // Other projects do not use Energy Saving: no combined section, no Energy Saving group (any saved value is kept).
-                      linked={field === 'finLivePoints' && adnocDashboard(settings) ? {
-                        value: mappings.finEndpoints.value,
-                        onChange: value => loadMapping('finEndpoints', value),
-                        results: validation?.blocks.finEndpoints?.items,
-                        locked: mappings.finEndpoints.error ? 'Fix the FIN Historical Endpoints error first: these four are saved with that block.' : null,
-                      } : undefined}
-                      hideSaving={field === 'finEndpoints'}
-                    />
-                  ) : field === 'finMeterProfile' ? (
-                    <MeterProfileEditor key={editorKey} value={mappings[field].value} onChange={onChange} results={validation?.blocks[field]?.items} suggestedKeys={schema.finMeterProfile} />
-                  ) : field === 'finSeverityBands' ? (
-                    <>
-                      <SeverityBandsWarning
-                        value={mappings[field].value}
-                        bandsFromBackend={severityBandsFromBackend(currentProject.projectId, selectedFinProject, schema, { connected: finConnected, schemaLoaded })}
-                      />
-                      <SeverityEditor key={editorKey} value={mappings[field].value} onChange={onChange} />
-                    </>
-                  ) : (
-                    <KeyValueEditor
-                      key={editorKey}
-                      value={mappings[field].value}
-                      kind="list"
-                      suggestedKeys={schema[field]}
-                      onChange={onChange}
-                      results={validation?.blocks[field]?.items}
-                    />
-                  )}
-                </MappingSection>
-              )
-            })}
+            {MAPPING_SECTIONS.map(mappingSection)}
 
             {(energyOn || !!settings.finPowerBoards?.length || !!boardsError) && (
               <MappingSection
@@ -1044,13 +1059,14 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
               </MappingSection>
             )}
 
-            {(energyOn || !!settings.finMeters?.length || !!metersError) && (
+            {(energyOn || !!settings.finMeters?.length || !!metersError || !!currentProject.apiSettings?.finMeterProfile || !!mappings.finMeterProfile.error) && (
               <MappingSection
                 title="Meters"
                 hint="Choose each meter’s energy point and an optional baseline for Energy › Anomalies."
                 hasValue={!!settings.finMeters?.length}
                 unsetText="No meters set. The charts and cards use meters linked in Power Boards, or all meters FIN reports if there are no linked meters."
                 error={metersError ?? undefined}
+                attention={!!mappings.finMeterProfile.error || validation?.blocks.finMeterProfile?.status === 'not_found'}
                 onLoad={() => { update('finMeters', undefined); setMetersRev(r => r + 1) }}
               >
                 <label className="ds-setting-toggle">
@@ -1068,26 +1084,9 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                   prefix={typeof mappings.finMeterProfile.value?.prefix === 'string' && mappings.finMeterProfile.value.prefix.trim() ? mappings.finMeterProfile.value.prefix : 'PMU'}
                   onChange={meters => update('finMeters', meters)}
                 />
+                {mappingSection('finMeterProfile')}
               </MappingSection>
             )}
-            <MappingSection
-              title="O&M and warranty"
-              hint="Equipment groups and their manuals."
-              hasValue={!!settings.finDocuments?.length || !!docsError}
-              unsetText="Marsa Al Arab uses its bundled document catalogue until equipment groups are saved here."
-              error={docsError ?? undefined}
-              onLoad={() => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) }}
-            >
-              {docsLoadedFor === currentProject.projectId && (
-                <FinDocumentsEditor
-                  key={`${currentProject.projectId}-docs-${docsRev}`}
-                  value={settings.finDocuments}
-                  finProject={selectedFinProject}
-                  finConnected={finConnected}
-                  onChange={(families, error) => { update('finDocuments', families); setDocsError(error) }}
-                />
-              )}
-            </MappingSection>
 
             <details className="ds-mapping-section">
               <summary>Chart settings</summary>
@@ -1135,6 +1134,40 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 </div>
               </div>
             </details>
+
+            <details className="ds-mapping-section">
+              <summary>
+                <span>Advanced</span>
+                {mappings.finEquipmentClasses.error && <span className="ds-setting-error">Needs attention</span>}
+              </summary>
+              <div className="ds-mapping-content">{mappingSection('finEquipmentClasses')}</div>
+            </details>
+          </div>
+
+          <div className="ds-setting-stack" hidden={activeTab !== 'docs'}>
+            <section className="ds-documents" aria-labelledby="ds-documents-title">
+              <div className="ds-setting-heading">
+                <h3 id="ds-documents-title">O&M and warranty</h3>
+                {(!!settings.finDocuments?.length || !!docsError) && (
+                  <button type="button" className="ds-setting-link" aria-label="Clear O&M and warranty"
+                    onClick={() => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) }}>Clear</button>
+                )}
+              </div>
+              <p className="ds-setting-hint">Equipment groups and their manuals.</p>
+              {!settings.finDocuments?.length && !docsError && (
+                <p className="ds-setting-hint">Marsa Al Arab uses its bundled document catalogue until equipment groups are saved here.</p>
+              )}
+              {docsError && <p className="ds-setting-error" role="alert">{docsError}</p>}
+              {docsLoadedFor === currentProject.projectId && (
+                <FinDocumentsEditor
+                  key={`${currentProject.projectId}-docs-${docsRev}`}
+                  value={settings.finDocuments}
+                  finProject={selectedFinProject}
+                  finConnected={finConnected}
+                  onChange={(families, error) => { update('finDocuments', families); setDocsError(error) }}
+                />
+              )}
+            </section>
           </div>
 
           {activeTab === 'control' && (

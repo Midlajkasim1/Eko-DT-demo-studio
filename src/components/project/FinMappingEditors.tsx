@@ -329,20 +329,24 @@ interface MappingSectionProps {
   result?: BlockResult
   /** What "not set" means for this block, when it is not "the backend default applies" */
   unsetText?: string
+  unsetLabel?: string
+  /** A section nested in this one has a problem */
+  attention?: boolean
   children: ReactNode
 }
 
 /** Title, description and Clear around one mapping editor. Clear calls onLoad; the parent
  *  remounts the editor so it shows the block as unset. */
-export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, children }: MappingSectionProps) {
-  const status = result?.status
+export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, unsetLabel, attention, children }: MappingSectionProps) {
+  const hasItems = Object.keys(result?.items ?? {}).length > 0
+  const status = result?.status === 'cannot_validate' && !hasItems ? undefined : result?.status
   return (
     <details className="ds-mapping-section">
       <summary>
         <span>{title}</span>
-        {error ? <span className="ds-setting-error">Needs attention</span>
+        {error || attention ? <span className="ds-setting-error">Needs attention</span>
           : status && status !== 'not_configured' ? <StatusBadge status={status} detail={result?.detail} compact />
-          : <span className="ds-setting-hint">{hasValue ? 'Configured' : result?.backend_default ? 'Using defaults' : 'Not configured'}</span>}
+          : <span className="ds-setting-hint">{hasValue ? 'Configured' : result?.backend_default ? 'Using defaults' : unsetLabel ?? 'Not configured'}</span>}
       </summary>
       <div className="ds-mapping-content">
         <div className="ds-setting-heading">
@@ -355,7 +359,7 @@ export function MappingSection({ title, hint, hasValue, error, onLoad, result, u
             {unsetText || 'The project uses the backend’s default mappings for this section.'}
           </p>
         )}
-        {hasValue && result?.detail && !Object.keys(result.items ?? {}).length && (
+        {hasValue && result?.detail && !hasItems && (
           <p className="ds-setting-hint">{result.detail}</p>
         )}
         {error && <p className="ds-setting-error" role="alert">{error}</p>}
