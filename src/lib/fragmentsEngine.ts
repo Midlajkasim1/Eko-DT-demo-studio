@@ -24,7 +24,7 @@ import { setHidden } from './visibilityCoordinator'
 import { WEBGPU, webgpuAvailable } from './rendererApi'
 import { fallBackToWebgl } from './rendererSwitch'
 import { releaseUploadedGeometry } from '@/webgpu/releaseUploadedGeometry'
-import { createWebgpuTemplateGrade, type WebgpuTemplateGrade } from '@/webgpu/templateGrade'
+import { createWebgpuTemplateGrade, loadWebgpuAoNodes, type WebgpuAoNodes, type WebgpuTemplateGrade } from '@/webgpu/templateGrade'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import {
   dressMaterial,
@@ -86,6 +86,7 @@ export async function initFragmentsEngine(
   world.scene.setup()
   world.scene.three.background = null
 
+  let webgpuAoNodes: WebgpuAoNodes | null = null
   // No WebGPU here: reopen Studio with WebGL (the WebGPU build has no WebGL renderer of its own)
   if (WEBGPU && !(await webgpuAvailable())) {
     fallBackToWebgl('this browser or graphics driver offers no WebGPU')
@@ -112,6 +113,11 @@ export async function initFragmentsEngine(
       fallBackToWebgl(`the graphics device stopped (${info?.message || 'no reason given'})`)
     }
     releaseUploadedGeometry(world.renderer.three)
+    // The view styles' soft contact shading; without it the styles still draw, only flatter
+    webgpuAoNodes = await loadWebgpuAoNodes().catch(err => {
+      console.warn('Studio: WebGPU soft shading did not load', err)
+      return null
+    })
   }
 
   // Prepare Environment
@@ -1763,20 +1769,23 @@ export async function initFragmentsEngine(
     syncWebGPUClipping(scene: THREE.Object3D): void
   }
   /** That Open's own update, with the scene drawn graded. Same order: clipping, before, draw, after. */
-  const drawGradedWebgpu = (grade: NonNullable<TemplateScene['frame']['grade']>) => {
+  const drawGradedWebgpu = (frame: TemplateScene['frame'], grade: NonNullable<TemplateScene['frame']['grade']>) => {
     if (!thatOpenRenderer._webgpuInitialized) return
     rendererNeedsUpdate = false
     world.renderer.onBeforeUpdate.trigger(world.renderer)
     const scene = world.scene.three
     thatOpenRenderer.syncWebGPUClipping(scene)
-    webgpuGrade ??= createWebgpuTemplateGrade(world.renderer.three)
+    webgpuGrade ??= createWebgpuTemplateGrade(world.renderer.three, webgpuAoNodes)
     // Fewer pixels while the view moves and frames come slowly, as the WebGL template chain does
     const now = performance.now()
     const moving = progressiveRenderingEnabled && (cameraMoving || now - cameraChangedAt < MOTION_SETTLE_MS)
     trackMotionFrame(moving, now)
-    paceTemplateSun(moving || settlingSince > 0, now)
+    // No soft shading while the view moves or settles, as in the WebGL template chain
+    const light = moving || settlingSince > 0
+    paceTemplateSun(light, now)
+    const ao = frame.ao && !light ? { ...frame.ao, half: heavyScene() } : null
     // Multisampled like the WebGL template frame, except a large federation, where the buffer is what runs out
-    webgpuGrade.render(scene, world.camera.three, grade, heavyScene() ? 0 : 4, moving ? motionScale : 1)
+    webgpuGrade.render(scene, world.camera.three, grade, heavyScene() ? 0 : 4, moving ? motionScale : 1, ao)
     world.renderer.onAfterUpdate.trigger(world.renderer)
   }
 
@@ -1876,8 +1885,8 @@ export async function initFragmentsEngine(
     // device and applies the section planes, which WebGPU needs per material.
     if (WEBGPU) {
       const grade = activeTemplate?.frame.grade
-      if (grade && world.scene.three.background) {
-        drawGradedWebgpu(grade)
+      if (activeTemplate && grade && world.scene.three.background) {
+        drawGradedWebgpu(activeTemplate.frame, grade)
       } else {
         unpaceWebgpuShadows()
         rendererNeedsUpdate = true
