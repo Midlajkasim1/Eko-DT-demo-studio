@@ -1780,12 +1780,12 @@ export async function initFragmentsEngine(
     const now = performance.now()
     const moving = progressiveRenderingEnabled && (cameraMoving || now - cameraChangedAt < MOTION_SETTLE_MS)
     trackMotionFrame(moving, now)
-    // No soft shading while the view moves or settles, as in the WebGL template chain
+    // No soft shading or ink lines while the view moves or settles, as in the WebGL template chain
     const light = moving || settlingSince > 0
     paceTemplateSun(light, now)
-    const ao = frame.ao && !light ? { ...frame.ao, half: heavyScene() } : null
+    const effects = light ? {} : { ao: frame.ao ? { ...frame.ao, half: heavyScene() } : null, ink: frame.ink }
     // Multisampled like the WebGL template frame, except a large federation, where the buffer is what runs out
-    webgpuGrade.render(scene, world.camera.three, grade, heavyScene() ? 0 : 4, moving ? motionScale : 1, ao)
+    webgpuGrade.render(scene, world.camera.three, grade, heavyScene() ? 0 : 4, moving ? motionScale : 1, effects)
     world.renderer.onAfterUpdate.trigger(world.renderer)
   }
 
