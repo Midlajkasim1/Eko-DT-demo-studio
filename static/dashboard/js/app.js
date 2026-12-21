@@ -975,7 +975,7 @@
           <label class="rpfld"><span class="tCap">${esc(E.t('signInServer'))}</span><input class="dgfin" name="server" type="text" dir="ltr" autocomplete="url" required value="${esc(f.server)}"></label>
           <label class="rpfld"><span class="tCap">${esc(E.t('signInUser'))}</span><input class="dgfin" name="user" type="text" dir="auto" autocomplete="username" required value="${esc(f.user)}"></label>
           <label class="rpfld"><span class="tCap">${esc(E.t('signInPass'))}</span><input class="dgfin" name="pass" type="password" dir="ltr" autocomplete="current-password" required></label>
-          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(f.err === 'denied' ? 'signInDenied' : 'signInFailed'))}</p>` : ''}
+          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(SIGN_IN_ERRORS[f.err] || 'signInFailed'))}</p>` : ''}
           <button class="btnP" type="submit"${f.busy ? ' disabled' : ''}>${esc(E.t(f.busy ? 'signingIn' : 'signIn'))}</button></form>`
         : `<div class="row gap8"><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div>`;
       return `<div class="scrim"></div><div class="dlg dlgsignin" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}">
@@ -1730,6 +1730,7 @@
     const inj = window.INJECTED_PROJECT_CONFIG || {};
     return typeof inj.signIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.signIn : null;
   }
+  const SIGN_IN_ERRORS = { denied:'signInDenied', no_access:'signInNoAccess', no_site:'signInNoSite', no_answer:'signInNoAnswer' };
   const signInField = name => document.querySelector(`.signinform input[name="${name}"]`);
   function showSignedOut(why){
     try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
@@ -1757,13 +1758,14 @@
     Promise.resolve().then(() => signIn(user, pass, server)).catch(() => 'failed').then(result => {
       if(window.EKO !== E || !E.state.signedOut) return;
       if(result === 'ok'){ resumeSignedIn(); return; }
-      E.set({ signInForm:{ user, server, busy:false, err: result === 'denied' ? 'denied' : 'failed' } });
+      E.set({ signInForm:{ user, server, busy:false, err: result } });
       signInField('pass')?.focus();
     });
   });
   /* A session that was live and now answers 401: expired, FIN dropped it, or the backend restarted */
-  listen(window, 'eko-session-lost', () => {
+  listen(window, 'eko-session-lost', ev => {
     if(window.EKO !== E || E.state.signedOut || signingOut) return;
+    if(ev.detail && ev.detail.had === false && !packagedViewer()) return;
     try { if(window.DashboardData && window.DashboardData.stop) window.DashboardData.stop(); } catch(e){}
     showSignedOut('lost');
   });

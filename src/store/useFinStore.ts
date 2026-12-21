@@ -38,6 +38,7 @@ interface FinState {
   fetchPower: () => Promise<void>
   /** Point the live session at the open project's FIN configuration (mappings, severity, ...) */
   syncProjectSettings: () => Promise<void>
+  recheckProject: () => Promise<void>
   setConnectionError: (error: string | null) => void
 }
 
@@ -206,6 +207,7 @@ export const useFinStore = create<FinState>((set, get) => ({
         })
       } else if (res.status === 401) {
         set({ isConnected: false })
+        void get().fetchStatus()
       }
     } catch {
       // silent
@@ -224,6 +226,7 @@ export const useFinStore = create<FinState>((set, get) => ({
         set({ powerData: data })
       } else if (res.status === 401) {
         set({ isConnected: false })
+        void get().fetchStatus()
       }
     } catch {
       // silent
@@ -233,6 +236,12 @@ export const useFinStore = create<FinState>((set, get) => ({
   syncProjectSettings: () => {
     syncChain = syncChain.then(() => syncOnce(get, set)).catch(() => { /* the next change retries */ })
     return syncChain
+  },
+
+  recheckProject: async () => {
+    appliedConfigKey = null
+    await get().syncProjectSettings()
+    await get().fetchStatus()
   },
 
   setConnectionError: (error) => set({ connectionError: error }),
@@ -254,6 +263,7 @@ async function syncOnce(get: Get, set: Set): Promise<void> {
     })
     if (res.status === 401) {
       set({ isConnected: false })
+      void get().fetchStatus()
       return
     }
     if (!res.ok) return

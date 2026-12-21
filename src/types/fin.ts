@@ -94,6 +94,8 @@ export interface FinStatusResponse {
   display_name: string
   /** null/absent = not checked. true = the project name resolved on the FIN server and was readable. */
   project_validated?: boolean | null
+  /** Why project_validated is false. Absent from an older backend. */
+  project_problem?: 'no_answer' | 'refused' | 'not_found' | 'unknown' | null
   /** Where project_name came from. FIN never supplies it: "request" (typed at sign-in),
    *  "project" (the open project's FIN Project Name), "default" (backend config.json, standalone
    *  viewer only) or "unset" (the open project has no FIN Project Name, so nothing is polled). */
@@ -111,7 +113,7 @@ export interface FinSession {
 }
 
 /** 'denied': the server rejected the username or password */
-export type FinLoginResult = 'ok' | 'denied' | 'failed'
+export type FinLoginResult = 'ok' | 'denied' | 'failed' | 'no_access' | 'no_site' | 'no_answer'
 
 export interface FinLoginRequest {
   username: string

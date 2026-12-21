@@ -430,7 +430,7 @@
                     return;
                 }
 
-                showMessage('Access Denied: ' + (data.detail || data.message || 'Invalid Credentials'), false);
+                showMessage(res.status === 401 ? 'Access Denied: ' + (data.detail || 'Invalid Credentials') : data.detail || 'Could not sign in. Try again.', false);
                 resetButton();
             } catch (err) {
                 showMessage('Connection Error: Server Unreachable', false);
