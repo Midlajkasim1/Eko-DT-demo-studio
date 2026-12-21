@@ -52,7 +52,6 @@ export const BACKEND_EXPORT_FILES = [
   'requirements.txt',
   'requirements.lock',
   'login.html',
-  'om-warranty.json',
 ]
 
 /** backend/config.json is shipped too, but the export rewrites its connection fields from the project (exportedSiteConfig), so it is not part of the plain file list. */

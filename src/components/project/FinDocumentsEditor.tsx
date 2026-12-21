@@ -6,7 +6,6 @@ import {
   draftsFromFamilies,
   familiesFromDrafts,
   importDocumentsCsv,
-  projectDocuments,
   suggestDocuments,
   type DocumentDraft,
 } from '@/lib/finDocuments'
@@ -31,8 +30,6 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState<{ project: string; items: FinFile[]; truncated: boolean; error?: string } | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
-  const [bundled, setBundled] = useState<FinDocumentFamily[]>([])
-  const siteDocuments = projectDocuments(bundled, finProject.trim())
   const csvInput = useRef<HTMLInputElement>(null)
   const rowsRef = useRef(rows)
   const onChangeRef = useRef(onChange)
@@ -59,15 +56,6 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
   useEffect(() => {
     onChangeRef.current(familiesFromDrafts(rowsRef.current), draftProblem(rowsRef.current, finProject))
   }, [finProject])
-
-  useEffect(() => {
-    let open = true
-    fetch('/backend/om-warranty.json', { cache: 'no-store' })
-      .then(res => (res.ok ? res.json() : null))
-      .then((json: { families?: FinDocumentFamily[] } | null) => { if (open && Array.isArray(json?.families)) setBundled(json.families) })
-      .catch(() => { /* this studio has no built-in list */ })
-    return () => { open = false }
-  }, [])
 
   const edit = (key: number, patch: Partial<DocumentDraft>) => commit(rows.map(row => (row.key === key ? { ...row, ...patch } : row)))
 
@@ -124,16 +112,6 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
     } finally {
       setLoadingFiles(false)
     }
-  }
-
-  const copySite = () => {
-    const next = draftsFromFamilies(siteDocuments).map(withKey)
-    const problem = draftProblem(next, finProject)
-    const copied = `Copied ${next.length} ${next.length === 1 ? 'group' : 'groups'}`
-    commit(next)
-    setNotice(problem
-      ? `${copied}, which cannot be saved yet. ${problem}`
-      : `${copied} from om-warranty.json. Save Settings and this project stops reading that file.`)
   }
 
   const downloadCsv = () => {
@@ -228,16 +206,10 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
 
   return (
     <div data-testid="fin-documents-editor">
-      {rows.length === 0 && siteDocuments.length > 0 && (
-        <p className="ds-setting-hint" style={{ margin: '0 0 12px' }}>This project uses its built-in document list until equipment groups are saved here.</p>
-      )}
       <div className="fpm-csv">
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={downloadCsv}>Download CSV</button>
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={() => csvInput.current?.click()}>Import CSV</button>
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" disabled={!finConnected || !finProject} onClick={() => void suggest()}>Suggest from FIN files</button>
-        {siteDocuments.length > 0 && (
-          <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={copySite}>Copy om-warranty.json</button>
-        )}
         <input ref={csvInput} type="file" accept=".csv,text/csv" hidden
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importCsv(file) }} />
       </div>

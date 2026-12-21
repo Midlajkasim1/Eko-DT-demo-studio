@@ -131,7 +131,6 @@ def project_overrides(settings: Optional[dict]) -> dict:
     interval = settings.get("finInterval")
     if isinstance(interval, (int, float)) and not isinstance(interval, bool) and interval > 0:
         out["polling.live_ms"] = interval
-    # A saved list, including an empty one, replaces om-warranty.json. Absent keeps the file.
     if isinstance(settings.get("finDocuments"), list):
         out["document_families"] = clean_document_families(settings.get("finDocuments"))
     # Roles and extra names only. The site's ranges and write level are not taken from the project.
@@ -385,13 +384,6 @@ def clean_document_families(raw) -> list:
     return families
 
 
-def _documents_path() -> str:
-    name = CONFIG.get("documents_file") or "om-warranty.json"
-    if os.path.isabs(name):
-        return name
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
-
-
 def _viewer_file_url(ref: str) -> str:
     """Same-origin link. The browser never opens the FIN host, so it does not sign in again."""
     return "/api/fin/file?ref=" + quote(ref, safe="")
@@ -410,17 +402,9 @@ def _ref_project(ref: str) -> Optional[str]:
 
 
 def _stored_document_families() -> list:
-    """The list this project saved, or om-warranty.json when it saved none."""
-    if "document_families" in ACTIVE_OVERRIDES:
-        raw = CONFIG.get("document_families")
-        return raw if isinstance(raw, list) else []
-    try:
-        with open(_documents_path(), "r", encoding="utf-8") as handle:
-            raw = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return []
-    families = raw.get("families") if isinstance(raw, dict) else None
-    return families if isinstance(families, list) else []
+    """The list this project saved."""
+    raw = CONFIG.get("document_families") if "document_families" in ACTIVE_OVERRIDES else None
+    return raw if isinstance(raw, list) else []
 
 
 def _catalog_doc(ref: str) -> Optional[dict]:
@@ -442,12 +426,11 @@ def _pdf_filename(name: str) -> str:
 
 
 def load_documents(project: Optional[str] = None) -> dict:
-    """Re-read the catalog each call so an edit shows up on the next poll.
+    """The manuals saved in the project's Documents tab.
 
-    A project that saved its own list does not read om-warranty.json. A manual is a record of
-    ONE FIN project, so only that project's are listed: another project's equipment is never
-    matched to this site's manuals. `project` is the validated FIN project of the request (see
-    _documents_project); without one, the backend's active project."""
+    A manual is a record of ONE FIN project, so only that project's are listed: another project's
+    equipment is never matched to this site's manuals. `project` is the validated FIN project of the
+    request (see _documents_project); without one, the backend's active project."""
     wanted = PROJECT_NAME if project is None else project
     families = []
     for fam in _stored_document_families():

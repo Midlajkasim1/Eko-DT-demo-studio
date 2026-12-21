@@ -238,8 +238,8 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   results in the code's own words, marked `partial` ("This answer is incomplete..."); otherwise HTTP 504 `request_timeout` (hybrid: a plain "not answered
   within N seconds" reply). Nothing the model had not finished is ever made up.
 - **Documents.** `GET /api/fin/documents` needs the same session as the other data routes and lists only the manuals of the FIN project that session signed
-  in for and FIN validated (409 for a session of another project or an unvalidated one). The only catalogue configured, `om-warranty.json`, belongs to
-  marsaAlArab, so for EKO HOSPITAL the list is empty; no Hospital catalogue exists in the repository. `/api/fin/file` keeps its own project check.
+  in for and FIN validated (409 for a session of another project or an unvalidated one). The list is the one saved in Studio
+  under Dashboard Settings → Documents; a project with nothing saved there has none. `/api/fin/file` keeps its own project check.
 - **Answers are Markdown.** Ask EKO shows bold, italic, headings, lists, tables and code blocks. The text is escaped first and turned into a fixed set of tags
   (`ai/ask.js`, `mdHtml`); raw HTML, links and images are never rendered.
 - **Several questions in one message.** "How many assets are there and how many AHUs are in alarm?", "Show equipment list. Then show open alarms.",
