@@ -30,8 +30,8 @@ from pydantic import BaseModel
 
 import config_overlay
 import eko_chat
-import eko_chat_docs
-from fin_client import (
+import eko_chat.docs as eko_chat_docs
+from fin.client import (
     PROJECT_ID_RE,
     FinScramClient,
     aggregate_and_restructure,
@@ -47,7 +47,7 @@ from fin_client import (
     safe_get,
     zinc_grid_ok,
 )
-from fdd_recommendations import recommend as fdd_recommend
+from recommendations import recommend as fdd_recommend
 from point_control import control_for, encode_value, equipment_class, merge_point_control, number_of
 from workorders import error_payload, live_payload, norm_id, orders_by_equipment
 import notifications
@@ -2252,7 +2252,7 @@ def _note_alarms(site: str, alarms: list, read_ok: bool) -> None:
     The first successful read of a BRAND-NEW site (no alarm notification history yet) is quiet: alarms already open then, whose FIN time
     is earlier than that moment, are recorded as read for everyone (listed, not unread). A time that is missing or cannot be read counts
     as new; so does everything later, and everything on a site that already has alarm history (Store.claim_baseline).
-    Only the newest alarm snapshot reaches this (fin_client._take_alarms drops an older one that finished late), so a stale read can
+    Only the newest alarm snapshot reaches this (fin.client._take_alarms drops an older one that finished late), so a stale read can
     never clear, return or raise an alarm."""
     if not read_ok or not _notifying(site):
         return

@@ -1,6 +1,6 @@
 """Eko-Chat Phase 3: the LLM planner. A local model (Ollama) decides which read-only tools to call, reads their results, and explains them.
 
-chat.provider = "ollama" with the planner on (the default; chat.planner = false, or LLM_PLANNER=false, restores the one-intent path of eko_chat_llm). The
+chat.provider = "ollama" with the planner on (the default; chat.planner = false, or LLM_PLANNER=false, restores the one-intent path of eko_chat.llm). The
 request flow is unchanged up to the rules: the session and project guards, the clarification and the deterministic router answer every question they know
 with no model call, and so does a message whose parts ALL have a rule. What they do not know comes here:
 
@@ -30,11 +30,11 @@ from typing import Any, Callable, Optional
 import httpx
 
 import eko_chat
-import eko_chat_capabilities as caps
-import eko_chat_context as chat_ctx
-import eko_chat_llm as llm
-import eko_chat_text_ar as text_ar
-import eko_chat_trace as chat_trace
+import eko_chat.capabilities as caps
+import eko_chat.context as chat_ctx
+import eko_chat.llm as llm
+import eko_chat.text_ar as text_ar
+import eko_chat.trace as chat_trace
 from eko_chat import HELP_TEXT, LLM_GATE, SEVERITIES, TOOLS, DataView, LLMError, LLMRun, PlanOptions
 
 DEFAULT_ROUNDS, MAX_ROUNDS = 4, 8
@@ -217,7 +217,7 @@ _SEVERITY_SEEN = (re.compile(r'"severity"\s*:\s*"(critical|warning|info)"'), re.
 def check_answer(answer: str, results: list, question: str) -> list:
     """What in the model's answer the tool results (as shown to it) and the question do not support: numbers, equipment names, severity claims. [] when
     grounded. It runs with no tool result too: an answer that read nothing may repeat the question's numbers and names, and bring none of its own."""
-    from eko_chat_router import EQUIPMENT_ID          # imported here: the router imports eko_chat
+    from eko_chat.router import EQUIPMENT_ID          # imported here: the router imports eko_chat
     sources = list(results) + [question]
     problems = [f"number {n}" for n in eko_chat._ungrounded(answer, sources)]
     if wants_arabic(question) and (len(english_words(answer, results, question)) > 3 or not _ARABIC.search(answer)):
@@ -246,7 +246,7 @@ _LATIN_WORD = re.compile(r"[A-Za-z]{3,}")
 def english_words(answer: str, results: list, question: str) -> list:
     """The English words of an answer that is meant to be Arabic: Latin words that are not an equipment ID, a known abbreviation or unit, or a word the
     tool results or the question themselves contain (a point name or an alarm text is quoted as it is)."""
-    from eko_chat_router import EQUIPMENT_ID          # imported here: the router imports eko_chat
+    from eko_chat.router import EQUIPMENT_ID          # imported here: the router imports eko_chat
     known = {w.lower() for w in _LATIN_WORD.findall(" ".join(list(results) + [question or ""]))} | _KEEP_LATIN
     return [w for w in _LATIN_WORD.findall(EQUIPMENT_ID.sub(" ", answer or "")) if w.lower() not in known]
 
@@ -274,7 +274,7 @@ def missing_reads(question: str, tried: list) -> list:
     """[(key, tools)] for the reads the question asks for that none of the tools tried answers. With a named equipment item: identify it
     (find_equipment), its condition (get_equipment_status), its alarms (get_alarms; its status does not stand in for them), or at least some read. Without
     one: only the alarms, when the question says so."""
-    from eko_chat_router import EQUIPMENT_ID          # imported here: the router imports eko_chat
+    from eko_chat.router import EQUIPMENT_ID          # imported here: the router imports eko_chat
     text = question if isinstance(question, str) else ""
     low, done, out = text.lower(), set(tried), []
     named = any(re.search(r"\d", m.group(1)) for m in EQUIPMENT_ID.finditer(text))
@@ -327,7 +327,7 @@ def keep_units(text: str) -> str:
 
 
 def _note(result: dict, arabic: bool = False) -> str:
-    from eko_chat_router import _UNAVAILABLE        # imported here: the router imports eko_chat
+    from eko_chat.router import _UNAVAILABLE        # imported here: the router imports eko_chat
     if arabic:
         return text_ar.unavailable_ar(result)
     return str(_UNAVAILABLE.get(result.get("reason")) or result.get("message") or "This data could not be read right now.")
@@ -367,14 +367,14 @@ def options_for(cfg: dict, message: str) -> PlanOptions:
 def pre_topics() -> set:
     """The capabilities nothing answers and a model must not be asked about (a change, a theme, a page, a trend, a forecast): decided by code, as the
     rules do for the outdoor temperature. Not the ones whose words also fit a real question ("meters" is also equipment) and not the partial ones."""
-    from eko_chat_router import UNSUPPORTED_TOPICS      # imported here: the router imports eko_chat
+    from eko_chat.router import UNSUPPORTED_TOPICS      # imported here: the router imports eko_chat
     return {cid for cid, _ in UNSUPPORTED_TOPICS if (caps.get(cid) or {}).get("status") == caps.NOT_SUPPORTED} - {"meters.power"}
 
 
 def preempt(message: str, view_fn: Callable[[], DataView]) -> Optional[dict]:
     """The topic reply for a single question that asks for something nothing answers (read-only: it only reads the capability), else None. A message of
     several questions goes to the planner, which has no tool that changes anything."""
-    from eko_chat_router import plan_parts
+    from eko_chat.router import plan_parts
     if plan_parts(message) is not None:
         return None
     return eko_chat.topic_reply(message, view_fn, pre_topics())

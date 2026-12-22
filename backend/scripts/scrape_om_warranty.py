@@ -8,7 +8,7 @@ environment. Nothing is written back to FIN.
   $env:FIN_URL="https://10.10.6.71"
   $env:FIN_USER="your-user"
   $env:FIN_PASS="your-password"
-  python backend/scrape_om_warranty.py --out C:\\Temp\\om-warranty.json
+  python backend/scripts/scrape_om_warranty.py --out C:\\Temp\\om-warranty.json
 
 The link shape is the one finMobile already uses for a PDF:
   /pod/finStackMobileExt/assets/pdf/pdfview.html#?proj=...&pdf=@p:...

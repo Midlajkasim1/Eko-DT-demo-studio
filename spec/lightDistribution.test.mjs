@@ -240,7 +240,7 @@ print('ok')
   assert.equal(got.status, 0, got.stderr)
   assert.match(got.stdout, /ok/)
   // every backend module the exported files import is in the export: a fresh interpreter starts the backend's own modules
-  const mods = spawnSync(python, ['-I', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import eko_chat, eko_chat_llm, eko_chat_planner, notifications, workorders, point_control, fin_client; print("ok")', path.join(ex, 'backend')],
+  const mods = spawnSync(python, ['-I', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import eko_chat, eko_chat.llm, eko_chat.planner, notifications, workorders, point_control, fin.client; print("ok")', path.join(ex, 'backend')],
     { encoding: 'utf8', cwd: work })
   assert.equal(mods.status, 0, mods.stderr)
 })

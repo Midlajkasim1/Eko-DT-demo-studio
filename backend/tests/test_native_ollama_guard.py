@@ -14,7 +14,7 @@ BACKEND = os.path.dirname(HERE)
 sys.path.insert(0, BACKEND)
 
 import eko_chat  # noqa: E402
-import eko_chat_llm as llm  # noqa: E402
+import eko_chat.llm as llm  # noqa: E402
 from local_ai import config_policy as cp  # noqa: E402
 from local_ai import constants as C  # noqa: E402
 

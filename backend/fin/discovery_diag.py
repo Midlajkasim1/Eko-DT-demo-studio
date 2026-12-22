@@ -7,8 +7,8 @@ password, Authorization / cookie / Attest-Key / Fin-Stack-Auth values, nor any t
 
 Credentials: FIN_USERNAME / FIN_PASSWORD, or prompted locally (the password is not echoed).
 
-  PowerShell:  $env:FIN_SERVER_URL="https://10.10.6.141"; python fin_discovery_diag.py
-  bash:        FIN_SERVER_URL=https://10.10.6.141 python fin_discovery_diag.py
+  PowerShell:  $env:FIN_SERVER_URL="https://10.10.6.141"; python -m fin.discovery_diag
+  bash:        FIN_SERVER_URL=https://10.10.6.141 python -m fin.discovery_diag
 """
 
 import asyncio
@@ -19,7 +19,7 @@ import sys
 
 import httpx
 
-from fin_client import FinScramClient
+from fin.client import FinScramClient
 
 PREVIEW_CHARS = 1200
 SECRET_HEADER_NAMES = ("authorization", "cookie", "attest-key", "fin-stack-auth", "authentication-info")

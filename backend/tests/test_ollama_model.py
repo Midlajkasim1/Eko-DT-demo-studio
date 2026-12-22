@@ -7,7 +7,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-import eko_chat_llm  # noqa: E402
+import eko_chat.llm as eko_chat_llm  # noqa: E402
 from local_ai import config_policy  # noqa: E402
 from local_ai import constants  # noqa: E402
 
@@ -82,7 +82,7 @@ class ModelStandardisationTests(unittest.TestCase):
         self.assertEqual(eko_chat_llm.effective(stale, {"OLLAMA_BASE_URL": "http://127.0.0.1:11435"})["provider"], "rules")
 
     def test_the_old_defaults_are_not_used_anywhere(self):
-        for name in ("eko_chat_llm.py", os.path.join("local_ai", "constants.py"), os.path.join("local_ai", "config_policy.py"), "config.json"):
+        for name in (os.path.join("eko_chat", "llm.py"), os.path.join("local_ai", "constants.py"), os.path.join("local_ai", "config_policy.py"), "config.json"):
             with open(os.path.join(os.path.dirname(HERE), name), encoding="utf-8-sig") as f:
                 text = f.read()
             for old in ("qwen3:8b", "qwen3.5:4b"):

@@ -33,15 +33,15 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Optional, Protocol
 
 import httpx
-import eko_chat_analytics as an
+import eko_chat.analytics as an
 from local_ai import constants as managed_ai
-import eko_chat_periods as periods
-import eko_chat_docs as docs_mod
-import eko_chat_capabilities as caps
-import eko_chat_trace as chat_trace
-import eko_chat_context as chat_ctx
-import eko_chat_spelling as chat_spelling
-from fin_client import AM_PM_LOOKUP, MONTHS_ORDER
+import eko_chat.periods as periods
+import eko_chat.docs as docs_mod
+import eko_chat.capabilities as caps
+import eko_chat.trace as chat_trace
+import eko_chat.context as chat_ctx
+import eko_chat.spelling as chat_spelling
+from fin.client import AM_PM_LOOKUP, MONTHS_ORDER
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -568,7 +568,7 @@ def _live_reading(key: str, label: str, unit: str, bounds: Optional[tuple], view
 
 
 def _point_average(metric: str, view: DataView) -> tuple[Optional[dict], Optional[dict]]:
-    """The average of the equipment points that report this metric, calculated by eko_chat_analytics over the project's point index: setpoints,
+    """The average of the equipment points that report this metric, calculated by eko_chat.analytics over the project's point index: setpoints,
     unreported, stale, faulty, implausible and other-unit points are left out and counted, and the sample count and the read time come with it."""
     needle, label, unit, _bounds = ENV_POINTS[metric]
     rows = _point_index(view).by_metric[metric]
@@ -836,8 +836,8 @@ def get_energy(args: dict, view: DataView) -> dict:
 
 
 # ─── Historical queries: a date, a range, a peak, two periods compared ───────
-# The hourly series are FIN's own history (see fin_client.aggregate_and_restructure: each hour is the MEAN of the samples FIN holds for it). A period is an
-# hour-aligned interval on the site's clock (eko_chat_periods); only complete hours are read and missing hours stay missing.
+# The hourly series are FIN's own history (see fin.client.aggregate_and_restructure: each hour is the MEAN of the samples FIN holds for it). A period is an
+# hour-aligned interval on the site's clock (eko_chat.periods); only complete hours are read and missing hours stay missing.
 # What a period's value is depends on the metric (HISTORY_METRICS): energy is a sum of hourly kWh, peak demand is the maximum of the hourly
 # power values of the mapped peak-demand series, never a sum of energy. Energy and power are never mixed: each has its own series and unit.
 
@@ -997,7 +997,7 @@ def compare_periods(args: dict, view: DataView) -> dict:
 
 
 # ─── Project documents (O&M manuals, warranties) ─────────────────────────────
-# The index is built by main.py from the project's own catalogue of PDF records (see eko_chat_docs) and handed in through view.documents(), one project
+# The index is built by main.py from the project's own catalogue of PDF records (see eko_chat.docs) and handed in through view.documents(), one project
 # at a time. This tool only retrieves: passages with their document, page and section, quoted as written. What the passages do not say is "not found";
 # nothing is summarised, inferred or filled in here.
 
@@ -1143,7 +1143,7 @@ def get_hvac_status(args: dict, view: DataView) -> dict:
 #   * equipment points: each has a name, a displayed current value, a unit, a reporting flag and a status; the whole cache has ONE read time.
 #     So a calculation here is over the latest read (a point in time), never over a period, and says so (time_range).
 #   * alarm records: only the newest ALARM_RECORDS_CAP records of FIN's latest alarm read (open and cleared), not an archive.
-# The arithmetic is eko_chat_analytics's; the points are read from its per-project index, so a question does not rescan the cache.
+# The arithmetic is eko_chat.analytics's; the points are read from its per-project index, so a question does not rescan the cache.
 
 LIVE_KEY = {"co2": "ra_co2", "temperature": "avg_zone_temp"}       # the Data Mapping live point that answers the same metric as a single reading
 HISTORY_PERIODS = ["today", "yesterday", "last_7_days", "last_30_days", "this_month", "all"]
@@ -2253,8 +2253,8 @@ class LLMRun:
         self.calls = self.prompt_tokens = self.completion_tokens = 0
         self.tokens_known = False
         self.record: Optional[dict] = None
-        self.trace: Optional[chat_trace.ChatTrace] = None     # this request's diagnostics (eko_chat_trace); the endpoint sets it
-        self.deadline: Optional[chat_ctx.Deadline] = None     # this request's one time budget (eko_chat_context); the endpoint sets it
+        self.trace: Optional[chat_trace.ChatTrace] = None     # this request's diagnostics (eko_chat.trace); the endpoint sets it
+        self.deadline: Optional[chat_ctx.Deadline] = None     # this request's one time budget (eko_chat.context); the endpoint sets it
         LLM_STATS["llm_requests"] += 1
 
     def _ms(self, t: Optional[float]) -> Optional[float]:
@@ -2314,7 +2314,7 @@ def _outcome(code: str) -> str:
 
 def chat_stats() -> dict:
     """Route and LLM counters, the gate, and the recent llm_fallback timing records."""
-    from eko_chat_router import route_stats
+    from eko_chat.router import route_stats
     return {"routes": route_stats(), "llm": dict(LLM_STATS), **chat_trace.stats(),
             "gate": {"limit": LLM_GATE.limit, "configured": LLM_GATE.wanted, "active": LLM_GATE.active, "queued": LLM_GATE.waiting},
             "runs": list(LLM_RUNS)}
@@ -2322,7 +2322,7 @@ def chat_stats() -> dict:
 
 @dataclass
 class PlanOptions:
-    """How the planner (eko_chat_planner) uses conversation(): the same bounded tool-calling loop with its own rules. None: the loop as before.
+    """How the planner (eko_chat.planner) uses conversation(): the same bounded tool-calling loop with its own rules. None: the loop as before.
 
       system_prompt  the model's instructions for this question
       max_rounds     model calls allowed (a grounding correction does not count); at the limit, what was read is reported, never more
@@ -2347,7 +2347,7 @@ class PlanOptions:
     missing: Optional[Callable[[str, list], list]] = None
     nudge_text: Optional[Callable[[list, str], str]] = None
     unread_reply: Optional[Callable[[str], str]] = None
-    arabic: bool = False         # the request asks for Arabic: the texts the code writes (a partial answer and its prefix) are Arabic (eko_chat_text_ar)
+    arabic: bool = False         # the request asks for Arabic: the texts the code writes (a partial answer and its prefix) are Arabic (eko_chat.text_ar)
 
 
 # a tool that failed for a reason of the model's own request, not of the building's data: never reported as "not available"
@@ -2409,8 +2409,8 @@ async def conversation(adapter: LLMAdapter, message: str, view_fn: Callable[[], 
 
     def told() -> list:
         """What the tools read, in the code's own words and the language of the request (the model's text is never used)."""
-        from eko_chat_router import direct_text      # imported here: the router imports this module
-        import eko_chat_text_ar as text_ar
+        from eko_chat.router import direct_text      # imported here: the router imports this module
+        import eko_chat.text_ar as text_ar
         parts = []
         for tool, args, result in done_tools[-3:]:
             try:
@@ -2424,7 +2424,7 @@ async def conversation(adapter: LLMAdapter, message: str, view_fn: Callable[[], 
         """The request's deadline passed ("deadline"), the planning limit was reached ("limit") or the model stopped ("stopped"). What the tools had already
         read is reported in the code's own words, in the language of the request (nothing the model had not finished is invented); with nothing read, a plain
         timeout."""
-        import eko_chat_text_ar as text_ar
+        import eko_chat.text_ar as text_ar
         arabic = options is not None and options.arabic
         parts = told()
         if not parts:
@@ -2558,7 +2558,7 @@ async def conversation(adapter: LLMAdapter, message: str, view_fn: Callable[[], 
                                       for k in unasked_filters(name, args, message, options.filters if options else None, tool_texts if options else ())]}
             else:
                 try:
-                    view = view_fn()       # pinned to the request's project and re-checked before EVERY call (eko_chat_context)
+                    view = view_fn()       # pinned to the request's project and re-checked before EVERY call (eko_chat.context)
                 except chat_ctx.ProjectChanged as exc:
                     raise ChatFailure(exc.code, exc.message, exc.status, trace)    # the rest of the conversation is abandoned
                 result = run_tool(name, args, view)
@@ -2675,14 +2675,14 @@ def _error(status: int, code: str, message: str, **extra) -> HTTPException:
 
 
 # ─── Fast route (speed phase 2) ──────────────────────────────────────────────
-# Before any model adapter exists, eko_chat_router decides whether the question is a simple current-data
+# Before any model adapter exists, eko_chat.router decides whether the question is a simple current-data
 # question. If so it is answered here from the same tools and DataView, with a sentence written by code
 # and build_card()'s card; no adapter is created and nothing is sent to a model. Everything else goes on
 # to converse() / stream_chat() unchanged. chat.fast_router = false switches this off.
 
 def try_direct(message: str, view_fn: Callable[[], DataView], info: Optional[dict] = None) -> Optional[dict]:
     """The direct response for message, or None when it must go to the model (info["reason"] then says why)."""
-    from eko_chat_router import direct_text, execute, record, route   # imported here: the router imports this module
+    from eko_chat.router import direct_text, execute, record, route   # imported here: the router imports this module
     decision = route(message)
     if decision["route"] == "direct":
         out = execute(decision, view_fn())
@@ -2714,7 +2714,7 @@ def try_direct(message: str, view_fn: Callable[[], DataView], info: Optional[dic
 
 
 # ─── Several questions in one message (Phase 1) ──────────────────────────────
-# eko_chat_router.plan_parts() splits a compound message into at most MAX_PARTS questions, each routed by the same route() as a single question.
+# eko_chat.router.plan_parts() splits a compound message into at most MAX_PARTS questions, each routed by the same route() as a single question.
 # try_multi() runs each part through the SAME execute() / direct_text() / grounding check as try_direct(), on a view from the pinned view_fn (so
 # the session and project guard runs again before every part, and a project change abandons the whole request), and gives EVERY part a result:
 #   answered     the tool read the data and the sentence was checked against it
@@ -2798,7 +2798,7 @@ def try_multi(message: str, view_fn: Callable[[], DataView], info: Optional[dict
 
     Parts are answered in the order asked. A part no rule routes is reported (`unsupported`), never run, never dropped. With
     allow_unresolved=False (a tool-calling model, which handles compound questions itself) the message is taken only when EVERY part routes."""
-    from eko_chat_router import MAX_PARTS, clarification_for, direct_text, execute, plan_parts, record, unsupported_topic   # imported here: the router imports this module
+    from eko_chat.router import MAX_PARTS, clarification_for, direct_text, execute, plan_parts, record, unsupported_topic   # imported here: the router imports this module
     plan = plan_parts(message)
     if plan is None:
         return None
@@ -2900,7 +2900,7 @@ PRE_MODEL_TOPICS = {"environment.outdoor_temperature", "environment.supply_air_t
 
 def clarification_reply(message: str) -> Optional[dict]:
     """One short question back when the wording fits more than one reading (a bare "temperature"): nothing guessed, no tool run, no model."""
-    from eko_chat_router import clarification_for       # imported here: the router imports this module
+    from eko_chat.router import clarification_for       # imported here: the router imports this module
     ask = clarification_for(message)
     if not ask:
         return None
@@ -2911,7 +2911,7 @@ def topic_reply(message: str, view_fn: Callable[[], DataView], only: Optional[se
     """For a question that asks for a capability nothing answers (a theme change, a comparison, a work order, a write): which capability it is
     and why it is not available, from get_capabilities(about=...). None when the question names no such capability (or, with `only`, none of
     those). Read-only: it runs only get_capabilities, and a question to change anything is answered, never acted on."""
-    from eko_chat_router import direct_text, execute, unsupported_topic    # imported here: the router imports this module
+    from eko_chat.router import direct_text, execute, unsupported_topic    # imported here: the router imports this module
     topic = unsupported_topic(message, only)
     if topic is None:
         return None
@@ -2970,7 +2970,7 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
         scope = guard_fn(request) if guard_fn is not None else None
         # Pin the project: captured here, right after the guard (nothing awaits in between, so no project switch can land between the two), and
         # never rebuilt from the backend's globals again. Every view the request builds from now on is for THIS project, re-checked before it is
-        # handed out; a project change or an ended session abandons the rest of the request (see eko_chat_context).
+        # handed out; a project change or an ended session abandons the rest of the request (see eko_chat.context).
         first = view_fn()
         if not first.authenticated:
             raise _error(401, "fin_not_connected", "Sign in to FIN first.")
@@ -2994,10 +2994,10 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
         _debug("question", question)
         fallback: dict = {}
         # the deployment's environment (LLM_ENABLED, OLLAMA_MODEL, ...) is applied on top of config.json's chat block
-        from eko_chat_llm import DEFAULT_MODEL, GENERAL_RULES_ONLY, PROVIDER as HYBRID, effective, general_reply, hybrid   # imported here: that module imports this one
-        import eko_chat_planner as chat_planner                                          # (so does the planner)
-        from eko_chat_router import general_question
-        from eko_chat_llm import refine_document_answer
+        from eko_chat.llm import DEFAULT_MODEL, GENERAL_RULES_ONLY, PROVIDER as HYBRID, effective, general_reply, hybrid   # imported here: that module imports this one
+        import eko_chat.planner as chat_planner                                          # (so does the planner)
+        from eko_chat.router import general_question
+        from eko_chat.llm import refine_document_answer
         cfg = effective(cfg)
         planning = chat_planner.settings(cfg) is not None       # the ollama provider plans with tools (Phase 3) unless chat.planner is false
         trace = chat_trace.ChatTrace.for_config(cfg, DEFAULT_MODEL, t0)     # which provider and model this request would use; no text, key or address
@@ -3008,7 +3008,7 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
             rules_on = rules_only or cfg.get("fast_router", True) is not False       # chat.fast_router=false hands everything to the model, as before
             if rules_on:
                 # a misspelt Eko-DT word is read as the word meant, only where the corrected question is one the rules answer; two words that fit are asked back
-                from eko_chat_router import rules_answer          # imported here: the router imports this module
+                from eko_chat.router import rules_answer          # imported here: the router imports this module
                 fix = chat_spelling.interpret(question, rules_answer)
                 if fix.get("text"):
                     question, understood = fix["text"], fix["note"]
@@ -3034,10 +3034,10 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
                 direct = chat_planner.preempt(question, vf)           # a change, a theme, a trend...: answered by code, the model is never asked
             if direct is None and cfg.get("provider") == HYBRID:
                 if planning:
-                    # the rules did not know it: the model plans read-only tool calls, reads their results and explains them (see eko_chat_planner)
+                    # the rules did not know it: the model plans read-only tool calls, reads their results and explains them (see eko_chat.planner)
                     direct = await chat_planner.planner_reply(cfg, question, vf, fallback.get("reason"), bool(req.stream), t0, trace, deadline)
                 else:
-                    # the rules did not know it: one model call reads the intent, the existing tool answers (see eko_chat_llm)
+                    # the rules did not know it: one model call reads the intent, the existing tool answers (see eko_chat.llm)
                     direct = await hybrid(cfg, question, vf, fallback.get("reason"), bool(req.stream), t0, trace, deadline)
                 if direct.get("route") == "unsupported":    # the model did not answer it: ask back or say which capability it is, when it names one
                     direct = topic_reply(question, vf) or direct

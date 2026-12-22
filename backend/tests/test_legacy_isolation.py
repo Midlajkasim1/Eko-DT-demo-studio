@@ -19,7 +19,7 @@ LEGACY = ("local_ai_setup", "local_ai_docker")
 # the test modules of what is in use today (the legacy tests, and ai_support.py that holds their Docker fixtures, are deliberately not in this list)
 CURRENT_TESTS = sorted(f[:-3] for f in os.listdir(HERE) if re.match(r"test_(ai_.*|config_policy|config_overlay|backend_export|native_ollama_guard|ollama_model|start_viewer)\.py$", f))
 # production modules that are imported without side effects
-CURRENT_MODULES = ["eko_chat", "eko_chat_llm", "eko_chat_planner", "config_overlay", "start_viewer"] + sorted(
+CURRENT_MODULES = ["eko_chat", "eko_chat.llm", "eko_chat.planner", "config_overlay", "start_viewer"] + sorted(
     "local_ai." + f[:-3] for f in os.listdir(os.path.join(BACKEND, "local_ai")) if f.endswith(".py") and f != "__init__.py")
 
 

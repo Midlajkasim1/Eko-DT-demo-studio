@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-import eko_chat_periods as periods
+import eko_chat.periods as periods
 
 from eko_chat import MAX_MESSAGE_CHARS, TOOLS, DataView, _validate, build_card, run_tool
 
@@ -556,7 +556,7 @@ def _compare(question: str, ids: list) -> Optional[dict]:
 
 # ─── Historical questions: a date, a range, a peak, two periods ──────────────
 # Tried after the fixed energy rules, so "energy today" keeps its own handler; this catches what those do not: a named date or range, last month, a peak,
-# and every comparison. Nothing is resolved against a clock here: the question's words become period specs (eko_chat_periods) and the tool, which has the
+# and every comparison. Nothing is resolved against a clock here: the question's words become period specs (eko_chat.periods) and the tool, which has the
 # site's clock, resolves them, or asks which month or year when the question did not say.
 PEAK_WORDS = re.compile(r"\b(?:peak|maximum|max|highest) (?:power |electrical |electricity |energy )?(?:demand|load)\b|\bpeak (?:power|load)\b|\bdemand peak\b")
 ENERGY_WORDS = re.compile(r"\b(?:energy|electricity|consumption|usage)\b")
@@ -896,7 +896,7 @@ _READ_STATE = {"stale": "is stale (older than the allowed age)", "not_read": "ha
 
 def _partial_text(rows: list) -> str:
     """" Partly available: A, B (the limit); C (its limit)." The same limit is said once, with every capability it applies to."""
-    from eko_chat_capabilities import PARTIAL
+    from eko_chat.capabilities import PARTIAL
     by_limit: dict = {}
     for x in rows:
         if x.get("status") == PARTIAL:
@@ -909,7 +909,7 @@ def _partial_text(rows: list) -> str:
 
 def _capabilities_text(r: dict) -> str:
     """What the assistant can do for this project, in words, copied from the get_capabilities result."""
-    from eko_chat_capabilities import AVAILABLE, NOT_SUPPORTED, PARTIAL, UNMAPPED, where
+    from eko_chat.capabilities import AVAILABLE, NOT_SUPPORTED, PARTIAL, UNMAPPED, where
     project = (r.get("project") or {}).get("name") or "this project"
     a = r.get("about")
     if a:
@@ -956,7 +956,7 @@ def _capabilities_text(r: dict) -> str:
 
 def _unavailable_text(r: dict, project: str, rows: list, counts: dict) -> str:
     """What this project cannot answer, from the get_capabilities(show=unavailable) result: not mapped (and what to map), not supported yet, never."""
-    from eko_chat_capabilities import UNMAPPED, where
+    from eko_chat.capabilities import UNMAPPED, where
     unmapped = [x for x in rows if x.get("status") == UNMAPPED]
     planned = [x for x in rows if x.get("status") != UNMAPPED and x.get("reason") == "planned"]
     never = [x for x in rows if x.get("status") != UNMAPPED and x.get("reason") == "read_only"]
@@ -1335,7 +1335,7 @@ def direct_text(out: dict, rule: str = "") -> str:
 
 
 def rules_answer(text: str) -> bool:
-    """True when the fixed rules answer this text: one rule matches it, or every part of a compound message has a rule. (eko_chat_spelling asks this
+    """True when the fixed rules answer this text: one rule matches it, or every part of a compound message has a rule. (eko_chat.spelling asks this
     before it lets a corrected word stand.)"""
     if route(text)["route"] == "direct" or clarification_for(text):
         return True

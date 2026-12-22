@@ -16,8 +16,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-BUNDLE_DIR = os.path.dirname(os.path.abspath(__file__))
-SITE_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")   # the FIN project-name rule (fin_client.PROJECT_ID_RE)
+BUNDLE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # backend/ (this file is backend/notifications/__init__.py)
+SITE_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")   # the FIN project-name rule (fin.client.PROJECT_ID_RE)
 NOTIFICATION_RETENTION = timedelta(days=90)    # notifications + delivery history
 RECORD_RETENTION = timedelta(days=730)         # acknowledgements, shelving + audit: 24 months
 PURGE_EVERY = timedelta(hours=24)

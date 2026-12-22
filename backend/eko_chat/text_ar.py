@@ -2,7 +2,7 @@
 
 The planner writes its own answers through the model, but some replies are written by code from the tool results: the reply of a request that ran out of
 time, a partial answer (deadline, planning limit, model stopped) that reports what had already been read, and the fixed replies for a model that is down or
-not understood. For a request in English these are eko_chat_router.direct_text and the texts in eko_chat_context / eko_chat_llm. For a request that asks for
+not understood. For a request in English these are eko_chat.router.direct_text and the texts in eko_chat.context / eko_chat.llm. For a request that asks for
 Arabic they are these, with the same rules:
 
   * every value, equipment ID and unit is the tool result's own (AHU_01, 24 °C, 600 ppm, 3.5 kW): nothing is translated, converted or rounded differently
@@ -58,7 +58,7 @@ def rounds_text(n: int) -> str:
 # ─── A tool result in Arabic ─────────────────────────────────────────────────
 
 def _g(value: Any) -> str:
-    from eko_chat_router import _g as one_decimal          # imported here: the router imports eko_chat
+    from eko_chat.router import _g as one_decimal          # imported here: the router imports eko_chat
     return one_decimal(value)
 
 

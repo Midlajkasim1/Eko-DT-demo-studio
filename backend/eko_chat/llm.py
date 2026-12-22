@@ -27,9 +27,9 @@ import httpx
 
 import eko_chat
 from local_ai import constants as managed
-import eko_chat_capabilities as caps
-import eko_chat_trace as chat_trace
-import eko_chat_context as chat_ctx
+import eko_chat.capabilities as caps
+import eko_chat.trace as chat_trace
+import eko_chat.context as chat_ctx
 from eko_chat import (ENV_METRICS, HELP_TEXT, LLM_GATE, MAX_LIMIT, NOT_VERIFIED, PERIODS, SEVERITIES, TOOLS, DataView,
                       LLMError, LLMRun, _fold, _limit_from, _project, _ungrounded, _validate, leaks_reasoning, strip_reasoning)
 
@@ -91,7 +91,7 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
             out["provider"] = eko_chat.RULES_PROVIDER
         elif env.get("OLLAMA_MODEL"):
             out["model"] = env["OLLAMA_MODEL"].strip()
-    planner = (env.get("LLM_PLANNER") or "").strip().lower()      # the Phase 3 planner (eko_chat_planner): on by default for ollama
+    planner = (env.get("LLM_PLANNER") or "").strip().lower()      # the Phase 3 planner (eko_chat.planner): on by default for ollama
     if planner in ("0", "false", "no", "off"):
         out["planner"] = False
     elif planner in ("1", "true", "yes", "on"):
@@ -256,7 +256,7 @@ def to_decision(parsed: Any, question: str) -> tuple[str, Optional[dict]]:
             del given["severity"]
         # an item the question names but the model left out: the one explicit id the user wrote, as written (the rules read it the same way)
         if "equipment" not in given:
-            from eko_chat_router import EQUIPMENT_ID    # imported here: the router imports eko_chat
+            from eko_chat.router import EQUIPMENT_ID    # imported here: the router imports eko_chat
             ids = list(dict.fromkeys(m.group(1) for m in EQUIPMENT_ID.finditer(question) if re.search(r"\d", m.group(1))))
             if len(ids) == 1:
                 given["equipment"] = ids[0]
@@ -430,8 +430,8 @@ async def hybrid(cfg: dict, message: str, view_fn: Callable[[], DataView], reaso
                  t0: Optional[float] = None, trace: Optional[chat_trace.ChatTrace] = None,
                  deadline: Optional[chat_ctx.Deadline] = None) -> dict:
     """The response for a question the rules did not answer. Raises only chat_ctx.ProjectChanged (the project changed under the request).
-    `trace` (eko_chat_trace) only records what happens; `deadline` is the request's one time budget, which every model call here is bounded by."""
-    from eko_chat_router import direct_text, execute   # imported here: the router imports eko_chat
+    `trace` (eko_chat.trace) only records what happens; `deadline` is the request's one time budget, which every model call here is bounded by."""
+    from eko_chat.router import direct_text, execute   # imported here: the router imports eko_chat
     trace = trace or chat_trace.ChatTrace.null()
     trace.deferred = True        # the endpoint prints the summary: it may still replace this reply with a topic reply
     if reason in NO_MODEL_FOR:

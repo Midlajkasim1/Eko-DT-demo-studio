@@ -123,7 +123,7 @@ another project a 409 (`session_project_mismatch`); a notification or site that 
     resolves and an `alarm.cleared` event says how long it lasted (not when it was only re-graded between critical and warning). An alarm
     that returns within 24 hours of clearing also gets an `alarm.reraised` event next to its new row; later than that it is a new alarm.
     Polling again changes nothing (Store.condition deduplicates on site + asset + type + state).
-  - **FIN connection** (`int.connector_down`, `int.connector_restored`): the client records, per read, why it failed (`fin_client.py`
+  - **FIN connection** (`int.connector_down`, `int.connector_restored`): the client records, per read, why it failed (`fin/client.py`
     `_fetch`: session ended by a 401/403, timeout, network error, server error; any other HTTP answer, or an error grid inside a 200, is
     FIN answering and is not a link failure), when ANY read last succeeded (a poll, a live point, a user's action) and whether the
     latest **realtime poll** (equipment, points and alarms read together) got no answer from FIN to every one of its reads. Only that poll
@@ -177,7 +177,7 @@ compared exactly as FIN returned them (case is not folded). Sessions are in memo
 `POST /api/chat` answers a question about the open project from **typed, read-only tools** over the caches the polling loops
 already keep (`get_building_snapshot`, `find_equipment`, `get_equipment_status`, `get_alarms`). Nothing in it can write, acknowledge or
 reach FIN, and a model can only call those four tools; every number in an answer must come from a tool result, and the card shown
-with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_router.py`; browser side: `static/dashboard/js/llm/eko-chat.js`.
+with it is built by code from the tool result. Code: `eko_chat/__init__.py`, `eko_chat/router.py`; browser side: `static/dashboard/js/llm/eko-chat.js`.
 
 - **Off by default.** `config.json` has a `chat` block with `"enabled": false`; nothing is answered until it is `true`.
   `fast_router` answers simple English questions from the tools with no model. For the rest, `provider: "openai_compatible"` talks to any
@@ -195,7 +195,7 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   belong to its own site only). `chat.allowed_projects` (a list of FIN project names) is an optional operator allow-list: absent, nobody is
   excluded; present, a project not in it answers 403 `project_not_supported`, and so does an empty list or a value that is not a list.
   `config.json` ships `["marsaAlArab", "ekoHospital"]`, so a third project needs its FIN project name added there. Names match exactly (case included).
-- **Capabilities.** `eko_chat_capabilities.py` is the inventory of what Eko-Chat covers (equipment, alarms, notifications, indoor environment,
+- **Capabilities.** `eko_chat/capabilities.py` is the inventory of what Eko-Chat covers (equipment, alarms, notifications, indoor environment,
   energy, HVAC, building overview) and of what it does not (comparisons and trends, water and gas, power meters, work orders, documents, Studio
   controls, and anything that writes). For the open project it reports each capability as `available`, `partial` (answered, with a stated limit),
   `unmapped` (naming the Dashboard Settings > Data Mapping entry, or the equipment points, it needs, from the project's own mappings and points; never a
@@ -210,7 +210,7 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   `search_points` (which equipment has temperature, humidity, CO2 or power points, and which of them have a usable reading), `calculate_metric` (sum, average,
   min, max, count or a top-N ranking of one of those metrics), `compare_equipment` (two equipment items named exactly: open alarms, and the difference and
   percentage difference of the numeric points they share) and `get_alarm_history` (counts of the alarm records in FIN's latest alarm read). The arithmetic is
-  `eko_chat_analytics.py`, never a model: units are kept and never combined (a point in another unit than the metric's is left out and counted; a point with
+  `eko_chat/analytics.py`, never a model: units are kept and never combined (a point in another unit than the metric's is left out and counted; a point with
   no unit takes the metric's unit and is counted as assumed), a point that is missing, not reporting, stale, faulty, a setpoint, not a number or outside a
   sanity range is left out and counted by reason, ties are ordered by name, a zero denominator is `zero_denominator` (never a number), only power may be
   summed, and every answer carries its sample count and the time of the read. **What FIN gives it, and what it does not:** an equipment point has a name, a
@@ -218,7 +218,7 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   time) and says so; stored point history is not read, and a question about a past period of a point is answered as not supported. Alarm records are only the
   newest 200 of FIN's latest alarm read (the configured read is `alarms(today)`), so `get_alarm_history` states the days that read covers, flags a period it does
   not reach and a read that is full, gives a severity breakdown only when Severity Bands are mapped, and never counts the open alarms in its place. The points are
-  indexed once per project and read (`eko_chat_analytics.index_for`: one memo entry per project, rebuilt when the cache is not the same object with the same
+  indexed once per project and read (`eko_chat.analytics.index_for`: one memo entry per project, rebuilt when the cache is not the same object with the same
   timestamp, at most 4 held), so a message of several questions scans the points once. A project with no point for a metric is told so, with the live point
   (`ra_co2`) that would answer a single reading and whether the project maps it. Rules route "compare AHU-01 and AHU-02", "which AHU has the highest
   temperature", "top 3 AHUs by CO2", "highest temperature", "average humidity of the AHUs", "list AHUs with CO2 measurements" and "alarm history / how many
@@ -226,10 +226,10 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   (nothing else is guessed), and an operation is shared with a bare second metric ("the highest temperature and humidity"). The humidity and CO2 averages of
   `get_environment` run on the same analytics. The new tools take the same filters-the-user-wrote guard as the old ones (`ASKED_FILTERS`).
 - **Failed reads.** A read that fails is told to the browser as a tool event `{tool, status: "failed", reason, missing?}`. `reason` is one of
-  `SAFE_REASONS` in `eko_chat.py` (anything else is an internal error); `missing` holds Data Mapping NAMES only (`{mapping, key}`, at most 6, never a
+  `SAFE_REASONS` in `eko_chat/__init__.py` (anything else is an internal error); `missing` holds Data Mapping NAMES only (`{mapping, key}`, at most 6, never a
   point ID, expression or exception text), so the dashboard can say "not mapped: Live Points: avg_zone_temp". Every reason, tool and mapping name has
   an English and an Arabic text in `static/dashboard/js/i18n/en.js` and `ar.js`.
-- **One project, one deadline per request** (`eko_chat_context.py`). Right after the session guard the endpoint captures an immutable project context (the Studio
+- **One project, one deadline per request** (`eko_chat/context.py`). Right after the session guard the endpoint captures an immutable project context (the Studio
   project id and the FIN project name, kept apart) and never rebuilds it from the backend's globals. Before EVERY tool call or model step the same guard runs
   again and the live project is compared with the captured one; a project change or an ended session abandons the request (HTTP 409 `project_changed`, or 401
   `session_required`; in a stream an `error` event) and nothing is shown or read for the other project. The whole request has one deadline,
@@ -243,7 +243,7 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
 - **Answers are Markdown.** Ask EKO shows bold, italic, headings, lists, tables and code blocks. The text is escaped first and turned into a fixed set of tags
   (`ai/ask.js`, `mdHtml`); raw HTML, links and images are never rendered.
 - **Several questions in one message.** "How many assets are there and how many AHUs are in alarm?", "Show equipment list. Then show open alarms.",
-  "Show notifications, humidity and CO2." `eko_chat_router.plan_parts()` splits the message into at most four questions (sentences first, then `and`,
+  "Show notifications, humidity and CO2." `eko_chat.router.plan_parts()` splits the message into at most four questions (sentences first, then `and`,
   `then`, `also`, `plus`, `&` and commas inside a sentence; `?` `!` `.` and the Arabic `؟` `،` count; a number such as 1,000, a word such as "android"
   and a message that already matches one rule are never split). A list that shares a verb ("Show notifications, humidity and CO2") borrows it for the
   pieces that do not route alone. A message is split only when every piece either matches a rule or is plainly a question of its own; "Show critical
@@ -265,7 +265,7 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   say is dropped, and the one explicit equipment id the user wrote is used when the model left it out. Equipment `type` comes only from the project's
   Equipment Classes (`type_priority`); with none mapped it is `other` for every item, the answer says so, and the item's own FIN tags are listed (nothing
   is classified from a name).
-- **Is the model being used?** Every request writes one `CHAT_RESULT` line to the backend's console (`eko_chat_trace.py`), and a model call writes
+- **Is the model being used?** Every request writes one `CHAT_RESULT` line to the backend's console (`eko_chat/trace.py`), and a model call writes
   `LLM_CALL_STARTED` / `LLM_CALL_COMPLETED` (provider, model, milliseconds, whether a tool was chosen) around it:
 
   ```
@@ -283,9 +283,9 @@ with it is built by code from the tool result. Code: `eko_chat.py`, `eko_chat_ro
   environment is applied (`LLM_ENABLED`, `OLLAMA_MODEL`, ... over `chat` in config.json). Nothing else is written: not the question or the answer, a key,
   the server address, a cookie, a FIN point ID or a tool argument. `chat.diagnostics: false` silences the lines. `GET /api/chat/stats` (signed in) shows
   the running totals as `modes` and `llm_calls`.
-- **Logging.** Tool-selection diagnostics (`CHAT_DEBUG` in `eko_chat.py`) are off: they would print each user's question to the server log.
+- **Logging.** Tool-selection diagnostics (`CHAT_DEBUG` in `eko_chat/__init__.py`) are off: they would print each user's question to the server log.
 - **Load test.** `scripts/eko_chat_load_test.py` needs `--cookie` (the `eko_session` value, or `EKO_SESSION_COOKIE`) and `--project`.
-- **Export.** `eko_chat.py`, `eko_chat_router.py` and `eko_chat_llm.py` are in the backend export list (`src/lib/backendExport.ts`): `main.py` imports them.
+- **Export.** `eko_chat/__init__.py`, `eko_chat/router.py` and `eko_chat/llm.py` are in the backend export list (`src/lib/backendExport.ts`): `main.py` imports them.
 
 ### Local AI setup: the launchers and `backend/local_ai/`
 
@@ -328,7 +328,7 @@ and nothing large is downloaded twice; progress is in `<data>/setup-state.json`)
    refused. If another program already holds port 11435 the setup stops with a message; it never uses that program and never another port (on Windows it also checks who owns the port).
 4. downloads `qwen3:4b` into the volume, verifies the API, the model and its tool support with a real test question, and **only then** records these `chat` keys in **`config.local.json`** (never in
    `config.json`): `enabled`, `provider` (`ollama`), `base_url` and `local_ai_port` (the managed endpoint), `model` (only if absent or the rules default), and the marker. The backend uses an Ollama only
-   while `chat.base_url` is that recorded endpoint (`eko_chat_llm.effective`); `LLM_PROVIDER`, `LLM_ENABLED` and `OLLAMA_BASE_URL` cannot change that, and every client (`OllamaClient`, the
+   while `chat.base_url` is that recorded endpoint (`eko_chat.llm.effective`); `LLM_PROVIDER`, `LLM_ENABLED` and `OLLAMA_BASE_URL` cannot change that, and every client (`OllamaClient`, the
    `openai_compatible` provider, the dashboard's own adapter) refuses the native `127.0.0.1:11434`. Every other setting and custom value stays; a file that was already there is copied to
    `config.local.json.pre-local-ai.bak` once; the write is atomic.
 5. if anything fails, a saved endpoint that is not the managed one (for example a native `127.0.0.1:11434` kept by an earlier build) is switched to `provider: "rules"` in `config.local.json`, only that
@@ -371,7 +371,7 @@ in the repository, unused, until their retirement is approved; none of it is in 
 
 ### The planner: a local model that plans read-only tool calls and explains the results (Ollama, Phase 3)
 
-`chat.provider = "ollama"` runs the **planner** (`eko_chat_planner.py`) for every question the rules do not answer, unless `chat.planner` is `false` (or
+`chat.provider = "ollama"` runs the **planner** (`eko_chat/planner.py`) for every question the rules do not answer, unless `chat.planner` is `false` (or
 `LLM_PLANNER=false`), which restores the one-intent path described under Hybrid mode below. The order of a request is unchanged up to the rules: the session
 and project checks, the clarification, the deterministic router, and a message whose parts ALL have a rule are answered with **no model call**. A single
 question for something nothing answers (a change, a theme or page, a trend, a forecast, the outdoor temperature) is also answered by code, before any model.
@@ -401,7 +401,7 @@ What is left (a question the rules do not know, or a message with at least one p
    the answer is rejected once if it is not (more than three English words that are not an equipment ID, a known abbreviation or unit, or a word of the tool
    results, or no Arabic at all), then replaced by an Arabic notice. Equipment IDs, abbreviations and numbers are checked as before; units the model spelled out
    in Arabic (جزء في المليون, °م, كيلوواط ساعة) are written back as the data writes them (ppm, °C, kWh); the lines the code adds ("غير متاح:", "لم يُفحص:") are
-   Arabic. The replies the code writes itself follow the language of the request too (`eko_chat_text_ar.py`): the timeout reply, a partial answer (deadline,
+   Arabic. The replies the code writes itself follow the language of the request too (`eko_chat/text_ar.py`): the timeout reply, a partial answer (deadline,
    planning limit, model stopped) with the sentences that report what was read (all 13 tools; IDs, numbers and units such as AHU_01, 24 °C, 600 ppm, 3.5 kW are
    the results' own, text from FIN such as an alarm message is quoted as it is), and the replies for a model that is down or not understood. For a request in
    English they are unchanged. Nothing else in the model's text is changed.
@@ -423,7 +423,7 @@ results give them). A 4B model needs 10 to 40 seconds for a question that takes 
 `chat.provider = "ollama"` adds a small **local** model behind the rules. The order of a request is unchanged up to the rules:
 session and project checks, then the deterministic router answers everything it knows with **no model call**. Only a question the rules do not
 recognise goes to Ollama, once, and the model's whole job is to return one JSON intent (schema-constrained, `think` off, at most 160 tokens).
-The backend then checks the intent against an allowlist (the eight existing read-only tools; `INTENTS` in `eko_chat_llm.py`), checks the
+The backend then checks the intent against an allowlist (the eight existing read-only tools; `INTENTS` in `eko_chat/llm.py`), checks the
 parameters against that tool's own schema, requires any equipment name, class or floor to be written in the question itself, and runs the same
 tool the rules use over the signed-in user's own project. The answer text and the card are built by code from the tool result, so numbers,
 units and times are never the model's. The model never sees FIN data, credentials or other projects, and cannot name a tool, endpoint or
@@ -434,7 +434,7 @@ When Ollama is not running, is slow, or the model is not installed, the reply is
 answering, and the model is not called again for `llm_cooldown_s` (30 s) so a dead server does not delay every question (a refused
 connection alone takes about 2 s on Windows). Latency and an error category are logged (`[eko-chat-llm]`, and `/api/chat/stats`), never the question.
 
-**Model.** The only approved model is `qwen3:4b` (a 4-billion-parameter model, about 2.5 GB), the default in `config.json`, `eko_chat_llm.py` and the
+**Model.** The only approved model is `qwen3:4b` (a 4-billion-parameter model, about 2.5 GB), the default in `config.json`, `eko_chat/llm.py` and the
 local AI setup. A deployment that must use another model sets `OLLAMA_MODEL` (or `chat.model` in `config.local.json`); nothing else changes, and the setup never downloads it.
 
 **Setup.** Docker is the only Ollama: see "Local AI setup" and its **Development** paragraph above. There is no manual native-Ollama setup; `python backend/start_viewer.py` (or
@@ -471,7 +471,7 @@ python scripts/eko_chat_llm_benchmark.py --simulate      # checks the harness on
 ```
 
 The two test modules cover the rule-based answers (`chat.provider = "rules"`) and the building-metric questions, against a fake FIN (`tests/fake_fin.py`) and a
-throwaway notification database; no model is built or called and there is no network. The planner (`test_eko_chat_planner.py`: the Ollama wire against a mock transport, every tool through the planning loop, grounding, rounds, deadline, project and session scope) is tested with scripted models; the one-intent path (`eko_chat_llm.py`) is covered by the older suites with `chat.planner` false, and
+throwaway notification database; no model is built or called and there is no network. The planner (`test_eko_chat_planner.py`: the Ollama wire against a mock transport, every tool through the planning loop, grounding, rounds, deadline, project and session scope) is tested with scripted models; the one-intent path (`eko_chat/llm.py`) is covered by the older suites with `chat.planner` false, and
 neither test checks a real model's accuracy or speed, or live FIN. `pytest tests/test_eko_chat_rules.py tests/test_eko_chat_metrics.py` also works from `backend/`.
 
 **Limitations.** A 4B model misreads some phrasings (the benchmark's accuracy line shows how many on your machine); a misread becomes a

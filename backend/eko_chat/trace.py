@@ -83,7 +83,7 @@ class ChatTrace:
 
     @classmethod
     def for_config(cls, cfg: dict, default_model: str, t0: Optional[float] = None) -> "ChatTrace":
-        """The provider and model the request would use: after the environment is applied (see eko_chat_llm.effective)."""
+        """The provider and model the request would use: after the environment is applied (see eko_chat.llm.effective)."""
         provider = cfg.get("provider") if isinstance(cfg.get("provider"), str) and cfg.get("provider") else "none"
         if provider == "rules":
             model = "-"

@@ -25,8 +25,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import httpx  # noqa: E402
 
 import eko_chat  # noqa: E402
-import eko_chat_llm  # noqa: E402
-import eko_chat_router  # noqa: E402
+import eko_chat.llm as eko_chat_llm  # noqa: E402
+import eko_chat.router as eko_chat_router  # noqa: E402
 
 # (area, question, expected tool, expected parameters that must match; tool None = the model should ask for clarification / refuse)
 QUESTIONS = [
