@@ -48,7 +48,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 # The answer while chat.enabled is not true (there is no config.json in the repository any more).
 CHAT_OFF = ("Eko-Chat is switched off (chat.enabled is not true). In an installation the local AI setup switches it on; "
-            "while developing, start the backend with EKO_DEV_NATIVE_OLLAMA=1 or set chat.enabled in backend/config.local.json.")
+            "in the source checkout it is on unless config.json or config.local.json sets chat.enabled to false.")
 
 # Data older than this is reported as stale rather than served. The realtime loop polls every 30 s
 # and the live loop every 5 s, so several missed polls in a row are needed to cross it.

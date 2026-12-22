@@ -75,11 +75,25 @@ if LOCAL_CONFIG_INFO["error"]:
 elif LOCAL_CONFIG_INFO["overridden"]:
     print("[config] config.local.json overrides: " + ", ".join(LOCAL_CONFIG_INFO["overridden"]))
 
-# DEVELOPMENT ONLY (EKO_DEV_NATIVE_OLLAMA=1 with the source checkout): the developer's own Ollama serves the chat, so the chat is switched on without the local AI setup.
-# An exported package never has the checkout files, so this never applies there. See eko_chat/llm.py dev_native_ollama.
+# DEVELOPMENT ONLY, in the source checkout (eko_chat/llm.py dev_checkout). An exported package never has the checkout files, so none of this applies there.
+# With EKO_DEV_NATIVE_OLLAMA=1 the developer's own Ollama serves the chat, so the chat is switched on without the local AI setup (dev_native_ollama).
+# Without it the chat is still on, with rule-based answers, unless config.json or config.local.json says chat.enabled itself or config.local.json cannot be read.
+def _chat_enabled_written() -> bool:
+    local, _exists, _problem = config_overlay.read_local(LOCAL_CONFIG_PATH)
+    for source in (_FILE_CONFIG, local):
+        chat = source.get("chat") if isinstance(source, dict) else None
+        if isinstance(chat, dict) and "enabled" in chat:
+            return True
+    return False
+
+
 if eko_chat.llm.dev_native_ollama():
     BASE_CONFIG["chat"] = {**(BASE_CONFIG.get("chat") or {}), "enabled": True, "provider": "ollama"}
     print("[chat] DEVELOPMENT: using the Ollama installed on this computer (EKO_DEV_NATIVE_OLLAMA=1); exports and the local AI setup are unaffected")
+elif eko_chat.llm.dev_checkout() and not LOCAL_CONFIG_INFO["error"] and not _chat_enabled_written():
+    BASE_CONFIG["chat"] = {**(BASE_CONFIG.get("chat") or {}), "enabled": True}
+    print("[chat] DEVELOPMENT: Eko-Chat is on with rule-based answers (source checkout). EKO_DEV_NATIVE_OLLAMA=1 adds your own Ollama; "
+          "\"chat\": {\"enabled\": false} in config.local.json turns it off. Exports are unaffected")
 
 # CONFIG is what the polling loops and parsers read. It starts as the file defaults and is
 # replaced by BASE_CONFIG overlaid with the open project's settings (see below). Whether

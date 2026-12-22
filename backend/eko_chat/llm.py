@@ -49,16 +49,21 @@ DEV_DEFAULT_BASE = f"http://127.0.0.1:{managed.NATIVE_OLLAMA_PORT}"
 _STUDIO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the folder that holds backend/
 
 
+def dev_checkout(root: Optional[str] = None) -> bool:
+    """True when the backend runs from the Studio's source checkout: its package.json and vite.config.ts sit beside backend/. An exported package never has them."""
+    base = _STUDIO_ROOT if root is None else root
+    return os.path.isfile(os.path.join(base, "package.json")) and os.path.isfile(os.path.join(base, "vite.config.ts"))
+
+
 def dev_native_ollama(env: Optional[dict] = None, root: Optional[str] = None) -> bool:
     """DEVELOPMENT ONLY: the Ollama installed on this computer (port 11434) may serve the chat while a developer runs the backend from the source checkout.
 
-    Needs both EKO_DEV_NATIVE_OLLAMA=1 and the Studio's own package.json and vite.config.ts beside backend/. An exported package never has them, so the switch does
+    Needs both EKO_DEV_NATIVE_OLLAMA=1 and the source checkout (dev_checkout). An exported package never has the checkout files, so the switch does
     nothing there (the launchers and the local AI setup keep using Docker only), whatever the environment says."""
     env = os.environ if env is None else env
     if (env.get(DEV_SWITCH) or "").strip().lower() not in ("1", "true", "yes", "on"):
         return False
-    base = _STUDIO_ROOT if root is None else root
-    return os.path.isfile(os.path.join(base, "package.json")) and os.path.isfile(os.path.join(base, "vite.config.ts"))
+    return dev_checkout(root)
 
 
 def _dev_base_url(env: dict, cfg_base: Any) -> str:

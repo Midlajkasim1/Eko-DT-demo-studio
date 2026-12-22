@@ -11,7 +11,8 @@
 > **AI while developing (development only).** The exported package uses Docker's Ollama only (`python -m local_ai.cli run`). To use the Ollama installed on your own computer
 > while you run the backend from this repository, start it with `EKO_DEV_NATIVE_OLLAMA=1` (PowerShell: `$env:EKO_DEV_NATIVE_OLLAMA="1"`), with the model pulled
 > (`ollama pull qwen3:4b`). The chat is then switched on and uses `http://127.0.0.1:11434` (`OLLAMA_BASE_URL` / `OLLAMA_MODEL` change the address and model; this computer only).
-> It works only beside the Studio's `package.json` and `vite.config.ts`, so an export ignores it.
+> It works only beside the Studio's `package.json` and `vite.config.ts`, so an export ignores it. In that source checkout Eko-Chat itself is on by default, with
+> rule-based answers when the switch is not set; `{"chat": {"enabled": false}}` in `config.local.json` turns it off.
 
 
 This is a FastAPI-based backend server designed to act as a connector between the FIN Framework and the IFC Digital Twin Viewer frontend. It exposes a REST API for the frontend to consume, providing real-time equipment data, power histories, and building information.
@@ -193,7 +194,9 @@ already keep (`get_building_snapshot`, `find_equipment`, `get_equipment_status`,
 reach FIN, and a model can only call those four tools; every number in an answer must come from a tool result, and the card shown
 with it is built by code from the tool result. Code: `eko_chat/__init__.py`, `eko_chat/router.py`; browser side: `static/dashboard/js/llm/eko-chat.js`.
 
-- **Off by default.** `config.json` has a `chat` block with `"enabled": false`; nothing is answered until it is `true`.
+- **Off by default in an installation.** The built-in default (`site_defaults.py`) is `"chat": {"enabled": false}`; nothing is answered until it is `true`.
+  The local AI setup switches it on in `config.local.json` once the AI passes its checks. In the source checkout (beside the Studio's `package.json` and
+  `vite.config.ts`) it is on by default with rule-based answers, unless `config.json` or `config.local.json` sets `enabled` itself.
   `fast_router` answers simple English questions from the tools with no model. For the rest, `provider: "openai_compatible"` talks to any
   OpenAI-style `/chat/completions` server with native tool calling (Ollama at `http://localhost:11434/v1` by default) with `model`,
   `timeout_s` and `max_concurrent_llm`. An API key is read only from the environment variable named by `api_key_env` (`EKO_CHAT_API_KEY`);
