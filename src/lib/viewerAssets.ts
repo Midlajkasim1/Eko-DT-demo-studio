@@ -4,9 +4,12 @@ export const VIEWER_ASSETS_FILE = 'viewer-assets.json'
 export const DASHBOARD_TEMPLATE = 'templates/index.html'
 export const DASHBOARD_CLIPS = 'static/dashboard/assets/video/clips.json'
 
+// Names the export must not take from the viewer build. Most are files the export writes itself.
+// 'om-warranty.json' is retired: nothing writes it any more (a project's manuals travel inside
+// project.json) and the client does not want it shipped, so a stray copy in dist/ is left out.
 const RESERVED_ROOTS = new Set([
   'backend', 'models', 'mapassets', 'textures', 'wasm', 'project.json', 'models.json',
-  'api-config.json', 'thumbnail.webp', 'config.local.json',
+  'api-config.json', 'thumbnail.webp', 'om-warranty.json', 'config.local.json',
   VIEWER_ASSETS_FILE, 'export-assets.json', 'sha256sums.txt',
   ...DISTRIBUTION_ROOT_FILES.map(name => name.toLowerCase()),
 ])
