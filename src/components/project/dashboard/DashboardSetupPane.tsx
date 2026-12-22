@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useConfirm } from '@/hooks/useConfirm'
 import { DASHBOARD_KPIS, DASHBOARD_MODULES, DASHBOARD_WIDGETS, MAIN_PAGE, groupsOnSubpage, templateContent } from '@/lib/dashboard/catalog'
 import { kpiDataSource, kpiInputKeys, type KpiDataSource } from '@/lib/dashboard/kpiDataSources'
 import type { DashboardPreset, DashboardPresetProject } from '@/lib/dashboard/presets'
@@ -69,6 +70,7 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
   onApplyPreset: (preset: DashboardPreset) => Promise<void>
   onMapKpi: (opener: HTMLButtonElement, name: string, source: KpiDataSource, availability?: string) => void
 }) {
+  const [confirmDialog, askConfirm] = useConfirm()
   const setup = settings.dashboard
   const current = resolveDashboardSetup(settings)
   const [moduleId, setModuleId] = useState<DashboardModuleId>('energy')
@@ -227,7 +229,7 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
   )
 
   const placeChoice = (name: string, id?: string) => place && setup && plugin && (
-    <select id={id} className="ds-setup-place" aria-label={`Where ${name} is shown`} value={place} onChange={e => {
+    <select id={id} aria-label={`Where ${name} is shown`} value={place} onChange={e => {
       const next = e.target.value === 'module' ? 'module' : 'menu'
       setModuleId(next === 'menu' ? 'alarm-center' : plugin.id)
       change(moveAlarmCenter(settings, setup, next))
@@ -275,8 +277,14 @@ export function DashboardSetupPane({ settings, presetProject, savingSettings, on
           <div className="ds-setup-template-heading">
             <label htmlFor="ds-dashboard-template">Template</label>
             {current?.template === 'neutral' && (
-              <button type="button" className="ds-setup-reset" onClick={resetNeutral}>Reset to default</button>
+              <button type="button" className="ds-setup-reset" onClick={() => askConfirm({
+                title: 'Reset the dashboard to default?',
+                message: 'The pages, KPIs and widgets go back to the default layout. Data mappings stay. Nothing is kept until you press Save Settings.',
+                confirmLabel: 'Reset',
+                onConfirm: resetNeutral,
+              })}>Reset to default</button>
             )}
+            {confirmDialog}
           </div>
           <select id="ds-dashboard-template" value={current?.template ?? ''} onChange={e => {
             const template = e.target.value as DashboardTemplate | ''

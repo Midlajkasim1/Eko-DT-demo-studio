@@ -1307,7 +1307,6 @@
     this.workorderPayload = { timestamp: null, source: 'fin', orders: [], error: '' };
     this._flight = null;
     this._at = 0;
-    this._docs = undefined;
   }
 
   Session.prototype._load = async function () {
@@ -1550,20 +1549,7 @@
       if (!project) return null;
       return catalogFrom({ families: own }, project);
     }
-    if (this._docs !== undefined) return this._docs;
-    var raw = null;
-    var urls = ['om-warranty.json', '/backend/om-warranty.json'];
-    for (var i = 0; i < urls.length; i++) {
-      try {
-        var res = await fetch(urls[i], { cache: 'no-store' });
-        if (!res.ok) continue;
-        var json = await res.json();
-        if (json && Array.isArray(json.families)) { raw = json; break; }
-      } catch (e) { /* catalog is optional */ }
-    }
-    if (!raw || !project) return null;
-    this._docs = catalogFrom(raw, project);
-    return this._docs;
+    return null;
   };
 
   Session.prototype.evalQuery = async function (expr) {

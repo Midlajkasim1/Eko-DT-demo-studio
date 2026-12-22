@@ -5,7 +5,6 @@ import type { FinEquipmentClasses, FinMeterProfile, FinSeverityBands } from '@/t
 
 export const SITE_FIN_EQUIPMENT_CLASSES: FinEquipmentClasses = {
   system_tags: ['ahu', 'fahu', 'mahu', 'fcu', 'pump', 'sumpPump'],
-  meter_tags: ['meter', 'siteMeter'],
   type_priority: [
     'ahu', 'fahu', 'mahu', 'fcu', 'vav', 'fan', 'exhaust', 'pump', 'sumpPump',
     'meter', 'siteMeter', 'elecPanel', 'sitePanel', 'smdb', 'mcc', 'facp', 'fm200',

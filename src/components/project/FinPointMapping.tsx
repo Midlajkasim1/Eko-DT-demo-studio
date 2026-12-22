@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId, parseImport, type JsonObject } from '@/lib/mappingRows'
 import type { ItemResult } from '@/lib/mappingValidation'
@@ -360,15 +361,16 @@ export function FinPointMapping({ block, value, onChange, points, results, sugge
           </div>
           <div className="fpm-side">
             {(r.text.trim() || canRemoveKey) && !locked && (
-              <button
-                type="button"
+              <ConfirmButton
                 className="fpm-x"
                 title={canRemoveKey ? 'Remove this key' : 'Clear this mapping'}
                 aria-label={canRemoveKey ? `Remove ${r.key || 'key'}` : `Clear ${entry?.label ?? r.key}`}
-                onClick={() => (canRemoveKey ? commit(rows.filter(x => x.id !== r.id)) : setText(r.id, ''))}
+                question={canRemoveKey ? 'Remove this key?' : 'Clear this mapping?'}
+                confirmLabel={canRemoveKey ? 'Remove' : 'Clear'}
+                onConfirm={() => (canRemoveKey ? commit(rows.filter(x => x.id !== r.id)) : setText(r.id, ''))}
               >
                 ✕
-              </button>
+              </ConfirmButton>
             )}
           </div>
         </div>

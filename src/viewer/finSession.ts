@@ -7,6 +7,9 @@ const LOGIN_URLS = ['/api/auth/login', '/api/fin/login']
 // backend is connected to FIN, which another browser's sign-in also makes true.
 const ME_URLS = ['/api/auth/me', '/api/fin/me']
 
+// The backend's answers when the account is right but the site cannot be opened
+const SITE_RESULTS: Record<number, FinLoginResult> = { 403: 'no_access', 409: 'no_site', 503: 'no_answer' }
+
 async function requestFirst(urls: string[], options?: RequestInit): Promise<Response | null> {
   let lastErr: unknown = null
   for (const url of urls) {
@@ -27,6 +30,8 @@ export interface SessionStatus {
   authenticated: boolean
   /** The session could not be checked (server or network error): retry, never assume */
   error?: boolean
+  /** This browser has a session, but the server's connection behind it has ended */
+  ended?: boolean
   displayName?: string
   serverUrl?: string
 }
@@ -48,9 +53,11 @@ export async function checkSession(): Promise<SessionStatus> {
     if (!res || !res.ok) return { reachable: false, authenticated: false }
     const data = await res.json()
     const here = await sessionHere()
+    const ended = here === 'signed_in' && (data.authenticated ?? data.connected) === false
     return {
       reachable: true,
-      authenticated: here === 'signed_in',
+      authenticated: here === 'signed_in' && !ended,
+      ended,
       error: here === 'error',
       displayName: data.display_name,
       serverUrl: data.server_url,
@@ -72,8 +79,8 @@ export async function signInHere(username: string, password: string, serverUrl: 
     if (!res) return failed('Login endpoint not found. Restart the server and try again.')
     const data = await res.json().catch(() => ({}))
     if (!res.ok || data.status !== 'success') {
-      const message = `Access Denied: ${data.detail || data.message || 'Invalid Credentials'}`
-      return res.status === 401 ? { result: 'denied', message } : failed(message)
+      if (res.status === 401) return { result: 'denied', message: `Access Denied: ${data.detail || 'Invalid Credentials'}` }
+      return { result: SITE_RESULTS[res.status] ?? 'failed', message: data.detail || 'Could not sign in. Try again.' }
     }
     // FIN accepted the sign-in; carry on once the server confirms this browser's session
     const here = await sessionHere()

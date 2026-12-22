@@ -2,7 +2,6 @@
   "project_name": "marsaAlArab",
   "fin_server_url": "https://localhost",
   "display_name": "Marsa Al Arab",
-  "documents_file": "om-warranty.json",
   "chat": {
     "enabled": false,
     "fast_router": true,
@@ -37,10 +36,6 @@
       "fcu",
       "pump",
       "sumpPump"
-    ],
-    "meter_tags": [
-      "meter",
-      "siteMeter"
     ],
     "type_priority": [
       "ahu",

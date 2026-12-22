@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { pointRefOf, pointTitle, pointViews } from '@/lib/finMappingCatalog'
 import { Chips, PointPicker } from '@/components/project/FinPointMapping'
+import { ExpandAllButton } from '@/components/project/ExpandAllButton'
+import { useOpenKeys } from '@/hooks/useOpenKeys'
 import { DC_TYPES, dcFill, dcSuggestions, dcType } from '@/modules/datacentre/equipment'
 import type { DcEquipmentLink } from '@/types'
 
@@ -22,7 +25,7 @@ const saved = (rows: Row[]): DcEquipmentLink[] | undefined =>
 export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => (value ?? []).map(r => ({ ...r, points: r.points ?? {}, id: newRowId() })))
   /** the equipment rows drawn open, and the one point list open ("row:field") */
-  const [open, setOpen] = useState<Set<number>>(new Set())
+  const { keys: open, toggle, openOnly } = useOpenKeys<number>()
   const [picking, setPicking] = useState<string | null>(null)
   const views = useMemo(() => pointViews(points), [points])
   const byRef = useMemo(() => new Map(views.map(v => [v.ref, v])), [views])
@@ -40,13 +43,6 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
     else delete next[field]
     edit(row.id, { points: next })
   }
-  const toggle = (id: number, on: boolean) => setOpen(prev => {
-    if (prev.has(id) === on) return prev
-    const next = new Set(prev)
-    if (on) next.add(id)
-    else next.delete(id)
-    return next
-  })
   const add = (list: DcEquipmentLink[]) => commit([...rows, ...list.map(r => ({ ...r, id: newRowId() }))])
 
   const row = (r: Row) => {
@@ -79,8 +75,9 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
               )}
             </div>
             <div className="fpm-side">
-              <button type="button" className="fpm-x" title="Delete this equipment" aria-label={`Delete ${r.name || 'equipment'}`}
-                onClick={() => commit(rows.filter(x => x.id !== r.id))}>✕</button>
+              <ConfirmButton className="fpm-x" title="Delete this equipment" aria-label={`Delete ${r.name || 'equipment'}`}
+                question="Delete this equipment?" confirmLabel="Delete"
+                onConfirm={() => commit(rows.filter(x => x.id !== r.id))}>✕</ConfirmButton>
             </div>
           </div>
           {fields.map(field => {
@@ -106,8 +103,9 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
                   </div>
                   <div className="fpm-side">
                     {current && (
-                      <button type="button" className="fpm-x" title="Clear this mapping" aria-label={`Clear ${field.label}`}
-                        onClick={() => setPoint(r, field.key, '')}>✕</button>
+                      <ConfirmButton className="fpm-x" title="Clear this mapping" aria-label={`Clear ${field.label}`}
+                        question="Clear this mapping?" confirmLabel="Clear"
+                        onConfirm={() => setPoint(r, field.key, '')}>✕</ConfirmButton>
                     )}
                   </div>
                 </div>
@@ -134,6 +132,7 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
           <button type="button" className="fpm-use" onClick={() => add(offered)}>+ Add all, with matching points</button>
         </div>
       )}
+      {rows.length > 1 && <div className="fpm-csv"><ExpandAllButton rows={rows.map(r => r.id)} open={open} openOnly={openOnly} /></div>}
       {DC_TYPES.map(t => {
         const list = rows.filter(r => r.type === t.id)
         if (!list.length) return null

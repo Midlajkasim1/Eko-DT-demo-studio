@@ -120,7 +120,7 @@ function manual(name: string, nameAr: string, ref: string): FinManual | undefine
   return doc
 }
 
-/** Groups complete enough to save. Undefined when none are, so the site file stays in use. */
+/** Groups complete enough to save. Undefined when none are. */
 export function familiesFromDrafts(rows: DocumentDraft[]): FinDocumentFamily[] | undefined {
   const used = new Set<string>()
   const out: FinDocumentFamily[] = []
@@ -230,11 +230,6 @@ export function documentsCsv(families: FinDocumentFamily[] | undefined): string 
 }
 
 /** The site catalog as written into an export. Null when this project has not saved one. */
-export function documentCatalogText(families: FinDocumentFamily[] | undefined): string | null {
-  if (!Array.isArray(families)) return null
-  return JSON.stringify({ families }, null, 2) + '\n'
-}
-
 const HEADER_ALIAS: Record<string, string> = {
   group: 'group', name: 'group', equipment: 'group', 'equipment group': 'group',
   om: 'om_name', 'o&m': 'om_name', 'om name': 'om_name', manual: 'om_name', 'o&m name': 'om_name',

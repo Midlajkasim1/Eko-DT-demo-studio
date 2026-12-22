@@ -331,7 +331,6 @@ export interface RecentProjectCard {
 /** Same shapes as the backend config.json blocks of the same name */
 export interface FinEquipmentClasses {
   system_tags?: string[]
-  meter_tags?: string[]
   type_priority?: string[]
 }
 
@@ -450,8 +449,8 @@ export interface FinManual {
   ref: string
 }
 
-/** Equipment that share one O&M manual and one warranty. Match words are the same ones
- *  om-warranty.json uses: tags, codes in the asset id, and words in the type or the id. */
+/** Equipment that share one O&M manual and one warranty. Match words are
+ *  tags, codes in the asset id, and words in the type or the id. */
 export interface FinDocumentFamily {
   id: string
   /** The name typed in Dashboard Settings. The id stays put when this is renamed. */
@@ -526,8 +525,7 @@ export interface ProjectApiSettings {
   finMeterProfile?: FinMeterProfile
   finSeverityBands?: FinSeverityBands
   finEquipmentClasses?: FinEquipmentClasses
-  /** O&M and warranty manuals for this project. Saved: the dashboard uses this list and does not
-   *  read om-warranty.json. Absent: that file stays the catalog for the site it belongs to. */
+  /** O&M and warranty manuals for this project, saved in the Documents tab */
   finDocuments?: FinDocumentFamily[]
   finRealtimeEndpoints?: Record<string, string>
   finRealtimeMs?: number

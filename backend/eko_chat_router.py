@@ -1259,7 +1259,7 @@ def direct_text(out: dict, rule: str = "") -> str:
         if kind and not total:
             return f"No equipment of type {kind} was found in this project's data."
         lead = f"Equipment of type {kind}: {total}." if kind else f"Equipment items: {total}."
-        untyped = (" No equipment types are mapped for this project (Dashboard Settings > Data Mapping > Equipment Classes), so the type shows other for "
+        untyped = (" No equipment types are mapped for this project (Dashboard Settings > Data Mapping > Advanced > Equipment classes), so the type shows other for "
                    "every item; each item's own FIN tags are listed instead." if r.get("types_mapped") is False and total else "")
         return lead + (f" Including {_names(names)}." if names else "") + _shown(r) + untyped
     if intent in ("search_points", "calculate_metric", "compare_equipment", "get_alarm_history"):

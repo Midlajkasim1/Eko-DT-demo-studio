@@ -1,6 +1,18 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useFinStore } from '@/store/useFinStore'
 import { useProjectStore } from '@/store/useProjectStore'
+import type { FinStatusResponse } from '@/types/fin'
+
+function projectProblem(status: FinStatusResponse, user?: string): string {
+  const name = status.project_name || 'this project'
+  const where = 'Dashboard Settings → FIN Config'
+  switch (status.project_problem) {
+    case 'no_answer': return `FIN did not answer, so ${name} could not be checked.`
+    case 'refused': return `FIN did not let ${user || 'this user'} open ${name}. Sign in with a user who has access to it.`
+    case 'not_found': return `FIN could not open a project named ${name}. Check the FIN Project Name in ${where}.`
+    default: return `${name} could not be checked. Disconnect and sign in again. If this message comes back, check the FIN Project Name in ${where}.`
+  }
+}
 
 export function FinLoginPanel() {
   const isConnected = useFinStore(s => s.isConnected)
@@ -13,13 +25,17 @@ export function FinLoginPanel() {
   const session = useFinStore(s => s.session)
   const sessionCheck = useFinStore(s => s.sessionCheck)
 
-  const [serverUrl, setServerUrl] = useState('https://localhost')
-  const [username, setUsername] = useState('')
+  const finEnded = sessionCheck === 'signed_in' && status?.connected === false
+  const [typedServer, setServerUrl] = useState<string | null>(null)
+  const [typedUser, setUsername] = useState<string | null>(null)
+  const savedServer = useProjectStore(s => s.currentProject?.apiSettings?.finBaseUrl?.trim())
+  const serverUrl = typedServer ?? (finEnded && status?.server_url || savedServer || 'https://localhost')
+  const username = typedUser ?? (finEnded && session?.user_id || '')
   const [password, setPassword] = useState('')
-  const [projectName, setProjectName] = useState('')
-  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   const syncProjectSettings = useFinStore(s => s.syncProjectSettings)
+  const recheckProject = useFinStore(s => s.recheckProject)
   const projectId = useProjectStore(s => s.currentProject?.projectId)
   const apiSettings = useProjectStore(s => s.currentProject?.apiSettings)
 
@@ -38,15 +54,20 @@ export function FinLoginPanel() {
     if (isConnected) syncProjectSettings()
   }, [isConnected, projectId, apiSettings, syncProjectSettings])
 
+  const handleRecheck = useCallback(async () => {
+    setChecking(true)
+    await recheckProject()
+    setChecking(false)
+  }, [recheckProject])
+
   const handleLogin = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
     await login({
       username,
       password,
       server_url: serverUrl || undefined,
-      project_name: projectName || undefined,
     })
-  }, [login, username, password, serverUrl, projectName])
+  }, [login, username, password, serverUrl])
 
   const handleLogout = useCallback(async () => {
     await logout()
@@ -62,7 +83,7 @@ export function FinLoginPanel() {
       <div className="fin-login-panel fin-connected">
         <div className="fin-status-badge">
           <span className="fin-status-dot connected" style={notValidated || unset ? { background: '#d9a400' } : undefined} />
-          <span className="fin-status-label">{unset ? 'No FIN project set' : notValidated ? 'Not validated' : 'FIN Connected'}</span>
+          <span className="fin-status-label" style={notValidated || unset ? { color: '#8a6500' } : undefined}>{unset ? 'No FIN project set' : notValidated ? 'Not validated' : 'FIN Connected'}</span>
         </div>
         {status?.project_validated === true && (
           <div className="fin-validated" style={{ fontSize: '12px', opacity: 0.85 }}>✓ Project validated</div>
@@ -72,10 +93,16 @@ export function FinLoginPanel() {
             Signed in to FIN, but this project has no FIN Project Name. Set it in Dashboard Settings → FIN Config.
           </div>
         )}
-        {notValidated && (
+        {status && notValidated && (
           <div className="fin-error" role="alert">
-            FIN connection succeeded, but the selected FIN project could not be validated.
-            {status?.project_name ? ` Check the FIN Project Name (${status.project_name}).` : ''}
+            <span>
+              {projectProblem(status, session?.user_id)}
+              {status.project_problem === 'no_answer' && (
+                <button type="button" className="fin-advanced-toggle fin-check-again" disabled={checking} onClick={() => { void handleRecheck() }}>
+                  {checking ? 'Checking…' : 'Check again'}
+                </button>
+              )}
+            </span>
           </div>
         )}
         <div className="fin-connected-info">
@@ -107,6 +134,11 @@ export function FinLoginPanel() {
       {status?.connected && sessionCheck === 'signed_out' && (
         <div className="fin-validated" data-testid="fin-shared-hint" style={{ fontSize: '12px', opacity: 0.85 }}>
           FIN is already connected from another browser. Sign in to use it in this one.
+        </div>
+      )}
+      {finEnded && !connectionError && (
+        <div className="fin-error" role="alert" data-testid="fin-session-ended">
+          Your FIN session ended. Sign in again.
         </div>
       )}
       {sessionCheck === 'error' && (
@@ -153,27 +185,6 @@ export function FinLoginPanel() {
             required
           />
         </div>
-
-        <button
-          type="button"
-          className="fin-advanced-toggle"
-          onClick={() => setShowAdvanced(!showAdvanced)}
-        >
-          {showAdvanced ? '▾ Advanced' : '▸ Advanced'}
-        </button>
-
-        {showAdvanced && (
-          <div className="fin-field">
-            <label htmlFor="fin-project">Project Name</label>
-            <input
-              id="fin-project"
-              type="text"
-              value={projectName}
-              onChange={e => setProjectName(e.target.value)}
-              placeholder="Blank = this project's FIN Project Name"
-            />
-          </div>
-        )}
 
         {connectionError && (
           <div className="fin-error">

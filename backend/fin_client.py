@@ -1198,15 +1198,17 @@ class FinScramClient:
                 req.headers.pop("Cookie", None)
             resp = await self.client.send(req)
         except Exception as e:
-            return False, f"FIN could not be reached: {e}"
+            print(f"[FIN] Write error: {e}")
+            return False, "The building server could not be reached."
         text = resp.text or ""
         if resp.status_code != 200:
             plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<head.*?</head>", " ", text))).strip()
-            return False, f"FIN answered {resp.status_code}: {plain[:200]}"
+            print(f"[FIN] Write answered {resp.status_code}: {plain[:200]}")
+            return False, f"The building server answered with an error ({resp.status_code})."
         first = text.lstrip().split("\n", 1)[0]
         if re.search(r"\berr\b", first):
             dis = re.search(r'dis:"((?:[^"\\]|\\.)*)"', first)
-            return False, f"FIN refused the write: {dis.group(1) if dis else 'unknown error'}"
+            return False, f"The building server refused the change: {dis.group(1) if dis else 'unknown error'}"
         return True, ""
 
     async def read_point(self, point_id: str) -> Optional[dict]:
