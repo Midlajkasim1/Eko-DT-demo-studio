@@ -11,7 +11,7 @@ Every tool:
   * returns compact, bounded output (never every point of every equipment)
   * returns {"available": False, "reason": ...} instead of inventing a value
 
-The chat endpoint is disabled unless config.json has "chat": {"enabled": true}. The model is reached
+The chat endpoint is disabled unless the settings have "chat": {"enabled": true} (see CHAT_OFF). The model is reached
 through an adapter selected by "chat": {"provider": ...}; "openai_compatible" (Phase 2) talks to any
 OpenAI-compatible /chat/completions server with native tool calling, over the existing httpx dependency.
 The browser only ever calls POST /api/chat; the model server address and API key stay in the backend.
@@ -45,6 +45,10 @@ from fin.client import AM_PM_LOOKUP, MONTHS_ORDER
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
+
+# The answer while chat.enabled is not true (there is no config.json in the repository any more).
+CHAT_OFF = ("Eko-Chat is switched off (chat.enabled is not true). In an installation the local AI setup switches it on; "
+            "while developing, start the backend with EKO_DEV_NATIVE_OLLAMA=1 or set chat.enabled in backend/config.local.json.")
 
 # Data older than this is reported as stale rather than served. The realtime loop polls every 30 s
 # and the live loop every 5 s, so several missed polls in a row are needed to cross it.
@@ -824,7 +828,7 @@ def get_energy(args: dict, view: DataView) -> dict:
         else:
             boards.append({"name": b["name"], **got})
     if not boards:
-        why = ("no distribution board is mapped for this project (boards come from the backend's power_boards setting; a project's own boards are not sent to it yet)"
+        why = ("no distribution board is mapped for this project (add them in Dashboard Settings > Data Mapping > Power boards)"
                if not view.power_boards else
                "none of the mapped boards has an hourly sample for " + base["date"])
         return _unavailable("metric_unavailable", f"Energy by equipment: energy is measured per distribution board only, and {why}. "
@@ -2966,7 +2970,7 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
         t0 = time.perf_counter()
         cfg = config_fn() or {}
         if cfg.get("enabled") is not True:
-            raise _error(503, "chat_disabled", "Eko-Chat is disabled in config.json.")
+            raise _error(503, "chat_disabled", CHAT_OFF)
         scope = guard_fn(request) if guard_fn is not None else None
         # Pin the project: captured here, right after the guard (nothing awaits in between, so no project switch can land between the two), and
         # never rebuilt from the backend's globals again. Every view the request builds from now on is for THIS project, re-checked before it is
@@ -3101,7 +3105,7 @@ def build_router(view_fn: Callable[[], DataView], config_fn: Callable[[], dict],
         """Counters and recent llm_fallback timings for load tests: no questions, answers, arguments or
         credentials. Same gate as the chat itself: chat enabled, and the same user-session and project guard."""
         if (config_fn() or {}).get("enabled") is not True:
-            raise _error(503, "chat_disabled", "Eko-Chat is disabled in config.json.")
+            raise _error(503, "chat_disabled", CHAT_OFF)
         if guard_fn is not None:
             guard_fn(request)
         if not view_fn().authenticated:

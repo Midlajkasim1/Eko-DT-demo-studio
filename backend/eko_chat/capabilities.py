@@ -271,5 +271,5 @@ def where(missing: dict) -> str:
     if missing.get("mapping") == "power_boards":
         if key:
             return "the distribution boards' hourly series under Dashboard Settings > Data Mapping > Endpoints"
-        return "distribution boards (set in the backend's power_boards; a project's own boards are not sent to the backend yet)"
+        return "distribution boards under Dashboard Settings > Data Mapping > Power boards"
     return f"Dashboard Settings > Data Mapping > {block}" + (f": {key}" if key else "")
