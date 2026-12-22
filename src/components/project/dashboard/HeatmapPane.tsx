@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
+import { useConfirm } from '@/hooks/useConfirm'
 import { HEAT_ADNOC_ENERGY, HEAT_BUILTIN, HEAT_LABEL, HEAT_UNIT, heatMeasures } from '@/lib/heatMeasures'
 import { isProperStorey, STOREY_FLOOR_OPTIONS, type StoreyFloorRow } from '@/lib/storeyFloors'
 import type { HeatmapSetup, HeatMeasure, HeatMeasureId, ProjectCamera } from '@/types'
@@ -48,6 +50,7 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
 function Readings({ settings, sample, allowSampleReadings, onChange }: HeatSettings &
   Pick<HeatmapPaneProps, 'sample' | 'allowSampleReadings'>) {
   const [expanded, setExpanded] = useState<HeatMeasureId | null>(null)
+  const [confirmDialog, askConfirm] = useConfirm()
   const rows = heatMeasures(settings.measures, sample)
   const enabled = rows.filter(row => row.on !== false).length
   const edit = (id: HeatMeasureId, changes: Partial<HeatMeasure>) =>
@@ -120,13 +123,15 @@ function Readings({ settings, sample, allowSampleReadings, onChange }: HeatSetti
                           onClick={() => edit(row.id, { colors: [...colors, colors[colors.length - 1]] })}>Add colour</button>
                       )}
                       {colors.length > 2 && (
-                        <button type="button" className="ds-btn ds-btn-secondary al-small"
-                          onClick={() => edit(row.id, { colors: colors.slice(0, -1) })}>Remove last</button>
+                        <ConfirmButton className="ds-btn ds-btn-secondary al-small"
+                          question="Remove the last colour?" confirmLabel="Remove"
+                          onConfirm={() => edit(row.id, { colors: colors.slice(0, -1) })}>Remove last</ConfirmButton>
                       )}
-                      <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
-                        const defaults = row.id === 'energy' && sample === 'adnoc' ? HEAT_ADNOC_ENERGY : HEAT_BUILTIN[row.id]
-                        edit(row.id, { colors: defaults.colors?.slice() })
-                      }}>Reset colours</button>
+                      <ConfirmButton className="ds-btn ds-btn-secondary al-small"
+                        question="Reset these colours?" confirmLabel="Reset" onConfirm={() => {
+                          const defaults = row.id === 'energy' && sample === 'adnoc' ? HEAT_ADNOC_ENERGY : HEAT_BUILTIN[row.id]
+                          edit(row.id, { colors: defaults.colors?.slice() })
+                        }}>Reset colours</ConfirmButton>
                     </div>
                   </div>
                   {!occupancy && (
@@ -158,11 +163,17 @@ function Readings({ settings, sample, allowSampleReadings, onChange }: HeatSetti
       </div>
       <div className="heat-settings-actions heat-settings-reading-actions">
         {settings.measures?.length > 0 && (
-          <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => {
-            onChange({ ...settings, measures: undefined })
-            setExpanded(null)
-          }}>Reset reading settings</button>
+          <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => askConfirm({
+            title: 'Reset reading settings?',
+            message: 'Every reading goes back to its default range, colours and on or off. Nothing is kept until you press Save Settings.',
+            confirmLabel: 'Reset',
+            onConfirm: () => {
+              onChange({ ...settings, measures: undefined })
+              setExpanded(null)
+            },
+          })}>Reset reading settings</button>
         )}
+        {confirmDialog}
         {allowSampleReadings && (
           <label className="heat-settings-check">
             <input type="checkbox" checked={settings.sampleSpaces !== false}
@@ -252,6 +263,7 @@ function Occupancy({ settings, floors, onChange }: HeatSettings & Pick<HeatmapPa
 }
 
 function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<HeatmapPaneProps, 'storeys'>) {
+  const [confirmDialog, askConfirm] = useConfirm()
   const rows = Array.isArray(settings.storeyFloors) ? settings.storeyFloors : []
   const write = (storeyFloors: StoreyFloorRow[]) => onChange({ ...settings, storeyFloors })
   const taken = new Set(rows.map(row => row.name.trim().toUpperCase()))
@@ -276,9 +288,10 @@ function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<Heatma
               {!STOREY_FLOOR_OPTIONS.some(option => option.floor === row.floor) && <option value={row.floor}>{row.floor}</option>}
               {STOREY_FLOOR_OPTIONS.map(option => <option key={option.floor} value={option.floor}>{option.label}</option>)}
             </select>
-            <button type="button" className="ds-btn ds-btn-secondary al-small"
+            <ConfirmButton className="ds-btn ds-btn-secondary al-small"
               aria-label={`Remove storey alias ${row.name || index + 1}`}
-              onClick={() => write(rows.filter((_, at) => at !== index))}>Remove</button>
+              question="Remove this alias?" confirmLabel="Remove"
+              onConfirm={() => write(rows.filter((_, at) => at !== index))}>Remove</ConfirmButton>
           </div>
         ))}
         <div className="heat-settings-actions">
@@ -286,8 +299,14 @@ function StoreyNames({ settings, storeys, onChange }: HeatSettings & Pick<Heatma
             onClick={() => write([...rows, { name: '', floor: 'ground' }])}>Add alias</button>
           {settings.storeyFloors && (
             <button type="button" className="ds-btn ds-btn-secondary al-small"
-              onClick={() => onChange({ ...settings, storeyFloors: undefined })}>Reset aliases</button>
+              onClick={() => askConfirm({
+                title: 'Reset storey aliases?',
+                message: 'Every alias here is removed and the built-in ones are used. Nothing is kept until you press Save Settings.',
+                confirmLabel: 'Reset',
+                onConfirm: () => onChange({ ...settings, storeyFloors: undefined }),
+              })}>Reset aliases</button>
           )}
+          {confirmDialog}
         </div>
         {spare.length > 0 && (
           <div className="heat-settings-control">
@@ -333,9 +352,10 @@ function ModelView({ settings, floors, models, storeys, onChange }: HeatSettings
         <div className="heat-settings-actions">
           <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={capture}>Use current view</button>
           {(settings.view || settings.camera === 'inside') && (
-            <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={resetView}>
+            <ConfirmButton className="ds-btn ds-btn-secondary al-small"
+              question="Reset to the automatic view?" confirmLabel="Reset" onConfirm={resetView}>
               Reset to automatic view
-            </button>
+            </ConfirmButton>
           )}
           <p className="heat-settings-hint" role="status">{cameraStatus || (
             settings.camera === 'inside' ? 'Opens inside the floor.' : settings.view ? 'Opens with a custom view.' : 'Opens from above.'

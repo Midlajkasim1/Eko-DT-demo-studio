@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { baselineSuggestions, boardSuggestions, historyExpression, meterSuggestions, pointRefOf, pointTitle, pointViews, type PointView } from '@/lib/finMappingCatalog'
@@ -174,10 +175,11 @@ export function MetersEditor({ value, points, prefix, onChange }: MetersEditorPr
             ))}
           </div>
           <div className="fpm-side">
-            <button type="button" className="fpm-x" title="Delete this meter" aria-label={`Delete meter ${i + 1}`}
-              onClick={() => commit(rows.filter(x => x.id !== r.id))}>
+            <ConfirmButton className="fpm-x" title="Delete this meter" aria-label={`Delete meter ${i + 1}`}
+              question="Delete this meter?" confirmLabel="Delete"
+              onConfirm={() => commit(rows.filter(x => x.id !== r.id))}>
               ✕
-            </button>
+            </ConfirmButton>
           </div>
         </div>
         <details className="fmt-measurements">

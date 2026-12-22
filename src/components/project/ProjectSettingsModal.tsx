@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useConfirm } from '@/hooks/useConfirm'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -297,6 +298,7 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
   const [dcRev, setDcRev] = useState(0)
   const [metersRev, setMetersRev] = useState(0)
   const [docsRev, setDocsRev] = useState(0)
+  const [confirmDialog, askConfirm] = useConfirm()
   const [docsError, setDocsError] = useState<string | null>(null)
   // Mount the editor only after this open has copied the saved catalog, so an empty first mount cannot clear it.
   const [docsLoadedFor, setDocsLoadedFor] = useState<string | null>(null)
@@ -1135,8 +1137,14 @@ export function ProjectSettingsModal({ visible, onClose }: ProjectSettingsModalP
                 <h3 id="ds-documents-title">O&M and warranty</h3>
                 {(!!settings.finDocuments?.length || !!docsError) && (
                   <button type="button" className="ds-setting-link" aria-label="Clear O&M and warranty"
-                    onClick={() => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) }}>Clear</button>
+                    onClick={() => askConfirm({
+                      title: 'Clear O&M and warranty?',
+                      message: 'Every document group here is removed. Nothing is kept until you press Save Settings.',
+                      confirmLabel: 'Clear',
+                      onConfirm: () => { update('finDocuments', undefined); setDocsError(null); setDocsRev(r => r + 1) },
+                    })}>Clear</button>
                 )}
+                {confirmDialog}
               </div>
               <p className="ds-setting-hint">Equipment groups and their manuals.</p>
               {docsError && <p className="ds-setting-error" role="alert">{docsError}</p>}

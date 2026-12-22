@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { pointRefOf, pointTitle, pointViews } from '@/lib/finMappingCatalog'
@@ -74,8 +75,9 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
               )}
             </div>
             <div className="fpm-side">
-              <button type="button" className="fpm-x" title="Delete this equipment" aria-label={`Delete ${r.name || 'equipment'}`}
-                onClick={() => commit(rows.filter(x => x.id !== r.id))}>✕</button>
+              <ConfirmButton className="fpm-x" title="Delete this equipment" aria-label={`Delete ${r.name || 'equipment'}`}
+                question="Delete this equipment?" confirmLabel="Delete"
+                onConfirm={() => commit(rows.filter(x => x.id !== r.id))}>✕</ConfirmButton>
             </div>
           </div>
           {fields.map(field => {
@@ -101,8 +103,9 @@ export function DcEquipmentEditor({ value, points, onChange }: DcEquipmentEditor
                   </div>
                   <div className="fpm-side">
                     {current && (
-                      <button type="button" className="fpm-x" title="Clear this mapping" aria-label={`Clear ${field.label}`}
-                        onClick={() => setPoint(r, field.key, '')}>✕</button>
+                      <ConfirmButton className="fpm-x" title="Clear this mapping" aria-label={`Clear ${field.label}`}
+                        question="Clear this mapping?" confirmLabel="Clear"
+                        onConfirm={() => setPoint(r, field.key, '')}>✕</ConfirmButton>
                     )}
                   </div>
                 </div>

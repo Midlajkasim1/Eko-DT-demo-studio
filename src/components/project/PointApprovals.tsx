@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { holdFinWatch } from '@/lib/finWatch'
 import { useFinStore } from '@/store/useFinStore'
 import { useOpenKeys } from '@/hooks/useOpenKeys'
@@ -411,8 +412,9 @@ function ApprovedGroups({ approvals, candidates, disabled, edit, revoke }: {
                 </span>
                 <button type="button" className="ds-btn ds-btn-secondary" disabled={disabled || !candidates.has(approval.id)}
                   onClick={() => edit(approval)}>Edit</button>
-                <button type="button" className="ds-btn ds-btn-danger" disabled={disabled}
-                  onClick={() => revoke(approval.id)}>Revoke</button>
+                <ConfirmButton className="ds-btn ds-btn-danger" disabled={disabled}
+                  question="Revoke this approval?" confirmLabel="Revoke"
+                  onConfirm={() => revoke(approval.id)}>Revoke</ConfirmButton>
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import type { FinResource } from '@/lib/finProjects'
 import { newRowId } from '@/lib/mappingRows'
 import { powerBoardRows, powerBoardsFromRows, type PowerBoardRow } from '@/lib/finSettings'
@@ -83,10 +84,11 @@ export function PowerBoardsEditor({ value, points, onChange }: PowerBoardsEditor
             )}
           </div>
           <div className="fpm-side">
-            <button type="button" className="fpm-x" title="Delete this board" aria-label={`Delete board ${i + 1}`}
-              onClick={() => commit(rows.filter(x => x.id !== r.id))}>
+            <ConfirmButton className="fpm-x" title="Delete this board" aria-label={`Delete board ${i + 1}`}
+              question="Delete this board?" confirmLabel="Delete"
+              onConfirm={() => commit(rows.filter(x => x.id !== r.id))}>
               ✕
-            </button>
+            </ConfirmButton>
           </div>
         </div>
         {isOpen && (

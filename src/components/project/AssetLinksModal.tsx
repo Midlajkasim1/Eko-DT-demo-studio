@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
+import { useConfirm } from '@/hooks/useConfirm'
 import { useProjectStore } from '@/store/useProjectStore'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
@@ -95,6 +97,7 @@ const levelLabel = (key: string) => key || 'No level'
 const isCctvRow = (r: Row) => (r.eq ? !!r.eq.cctv : r.link?.kind === 'cctv')
 const pct = (score: number) => `${Math.round(score * 100)}%`
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+const KEPT_ON_SAVE = 'Nothing is kept until you press Save.'
 const fileLabel = (name: string) => name.split(/[/\\]/).pop() || name
 const PICKER_LIMIT = 60
 
@@ -209,6 +212,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const declinedRef = useRef<Set<string>>(new Set())
   const declinedRoomsRef = useRef<Set<string>>(new Set())
   const [confirmClose, setConfirmClose] = useState(false)
+  const [confirmDialog, askConfirm] = useConfirm()
   const [cameraSource, setCameraSource] = useState<CameraSource>(initialSource)
   const [exportOpen, setExportOpen] = useState(false)
   const [modelView, setModelView] = useState(false)
@@ -1000,7 +1004,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
           ? !modelChoices.length
             ? 'No model is loaded.'
             : pickedKeys.length
-              ? `${elements.length.toLocaleString()} spaces from ${pickedKeys.length} of ${modelChoices.length} models`
+              ? `${elements.length.toLocaleString()} rooms from ${pickedKeys.length} of ${modelChoices.length} models`
               : 'No model ticked. Tick a model, then Scan.'
           : spaceLinks.length
             ? `${spaceLinks.length} saved rooms. Scan only to look for new ones.`
@@ -1179,8 +1183,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               return (
                 <li key={guid}>
                   <span>{name}{room?.level ? ` · ${room.level}` : ''}</span>{' '}
-                  <button className="ds-btn ds-btn-secondary al-small" aria-label={`Remove room ${name}`}
-                    onClick={() => setServedRooms(row, guids.filter(item => item !== guid))}>Remove</button>
+                  <ConfirmButton className="ds-btn ds-btn-secondary al-small" aria-label={`Remove room ${name}`}
+                    question="Remove this room?" confirmLabel="Remove"
+                    onConfirm={() => setServedRooms(row, guids.filter(item => item !== guid))}>Remove</ConfirmButton>
                 </li>
               )
             })}
@@ -1253,7 +1258,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   <div>{roomName(row.link.room) ?? 'Not in Spaces'}</div>
                   {autoRooms.has(row.key) && <div className="al-sub al-auto">Found from the model</div>}
                   <code className="al-guid">{row.link.room}</code>
-                  <button className="ds-btn ds-btn-secondary al-small al-clear-room" onClick={() => setRoom(row, null)}>Clear room</button>
+                  <span className="al-clear-room">
+                    <ConfirmButton className="ds-btn ds-btn-secondary al-small" question="Clear this room?" confirmLabel="Clear"
+                      onConfirm={() => setRoom(row, null)}>Clear room</ConfirmButton>
+                  </span>
                 </div>
               ) : row.link ? (
                 spaceLinks.length ? (
@@ -1285,7 +1293,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                     {row.link.view ? 'Update view' : 'Save this view'}
                   </button>
                   {row.link.view && (
-                    <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => setCamView(row, null)}>Clear</button>
+                    <ConfirmButton className="ds-btn ds-btn-secondary al-small" question="Clear the saved view?" confirmLabel="Clear"
+                      onConfirm={() => setCamView(row, null)}>Clear</ConfirmButton>
                   )}
                 </span>
               ) : <span className="al-sub">Link the camera first</span>}
@@ -1304,7 +1313,10 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 setRoomsFor(editingRooms ? null : row.key)
               }}>Rooms served{row.link.servedRoomGuids?.length ? ` (${row.link.servedRoomGuids.length})` : ''}</button>
             )}
-            {row.link && <button className="ds-btn ds-btn-secondary al-small" onClick={() => unlink(row)}>Unlink</button>}
+            {row.link && (
+              <ConfirmButton className="ds-btn ds-btn-secondary al-small" question={`Unlink ${row.link.equip}?`} confirmLabel="Unlink"
+                onConfirm={() => unlink(row)}>Unlink</ConfirmButton>
+            )}
           </td>
         </tr>
         {picking && (
@@ -1468,7 +1480,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
           <td><span className={`al-status al-${st.tone}`}>{st.text}</span></td>
           <td className="al-row-actions">
             {row.link
-              ? <button className="ds-btn ds-btn-secondary al-small" onClick={() => unlinkSpace(row.guid)}>Remove</button>
+              ? <ConfirmButton className="ds-btn ds-btn-secondary al-small" question="Remove this room?" confirmLabel="Remove"
+                  onConfirm={() => unlinkSpace(row.guid)}>Remove</ConfirmButton>
               : <button className="ds-btn ds-btn-secondary al-small" disabled={!row.el} onClick={() => row.el && addSpace(row.el)}>Add</button>}
           </td>
         </tr>
@@ -1628,18 +1641,24 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                               title="Adds the rooms of this file that are not added yet"
                               onClick={() => addSpaces(pending)}
                             >
-                              Add all ({pending.length})
+                              Add rooms ({pending.length})
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="al-mt-link"
-                            disabled={!inFile.length}
-                            title="Removes the added rooms that are in this file"
-                            onClick={() => removeSpaces(inFile, ` from ${fileLabel(m.name)}`)}
-                          >
-                            Remove all ({inFile.length})
-                          </button>
+                          {inFile.length > 0 && (
+                            <button
+                              type="button"
+                              className="al-mt-link"
+                              title="Removes the added rooms that are in this file"
+                              onClick={() => askConfirm({
+                                title: `Remove ${plural(inFile.length, 'room')} of ${fileLabel(m.name)}?`,
+                                message: `They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                                confirmLabel: `Remove ${plural(inFile.length, 'room')}`,
+                                onConfirm: () => removeSpaces(inFile, ` from ${fileLabel(m.name)}`),
+                              })}
+                            >
+                              Remove rooms ({inFile.length})
+                            </button>
+                          )}
                           </span>
                         </div>
                       )
@@ -1706,7 +1725,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                           title="Adds every room read from the ticked models. Rooms already added keep their names."
                         >
                           <i className="bx bx-plus" aria-hidden="true" />
-                          Add all ({openCount})
+                          Add all rooms ({openCount})
                         </button>
                       </span>
                     </div>
@@ -1841,16 +1860,34 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   <div className="al-list-actions">
                     {mode !== 'space' ? (
                       <>
-                        <button type="button" className="al-mt-link" onClick={unlinkAll} disabled={!tabLinks.length}
+                        <button type="button" className="al-mt-link" disabled={!tabLinks.length}
+                          onClick={() => askConfirm({
+                            title: `Unlink ${plural(tabLinks.length, thing.one, thing.many)}${where}?`,
+                            message: `${mode === 'cctv' ? 'Each camera loses its model element, room, footage and saved view.' : 'Each one loses its model element and the rooms it serves.'} ${KEPT_ON_SAVE}`,
+                            confirmLabel: `Unlink ${plural(tabLinks.length, thing.one, thing.many)}`,
+                            onConfirm: unlinkAll,
+                          })}
                           title={`Removes every ${thing.one} link ${scopeText}`}>
-                          Unlink all ({tabLinks.length})
+                          Unlink all {thing.many} ({tabLinks.length})
                         </button>
-                        <button type="button" className="al-mt-link" onClick={unlinkMissing} disabled={!missingLinks.length}
+                        <button type="button" className="al-mt-link" disabled={!missingLinks.length}
+                          onClick={() => askConfirm({
+                            title: `Unlink ${plural(missingLinks.length, thing.one, thing.many)} not in the model?`,
+                            message: `Their elements are not in any loaded model. ${KEPT_ON_SAVE}`,
+                            confirmLabel: `Unlink ${plural(missingLinks.length, thing.one, thing.many)}`,
+                            onConfirm: unlinkMissing,
+                          })}
                           title="Removes the links whose element is not in any loaded model">
                           Unlink not in model ({missingLinks.length})
                         </button>
                         {mode === 'cctv' && (
-                          <button type="button" className="al-mt-link" onClick={clearRooms} disabled={!roomLinks.length}
+                          <button type="button" className="al-mt-link" disabled={!roomLinks.length}
+                            onClick={() => askConfirm({
+                              title: `Clear the room of ${plural(roomLinks.length, 'camera')}${where}?`,
+                              message: `The cameras stay linked. Only their rooms are cleared. ${KEPT_ON_SAVE}`,
+                              confirmLabel: `Clear ${plural(roomLinks.length, 'room')}`,
+                              onConfirm: clearRooms,
+                            })}
                             title="Clears the room of every camera; the camera links stay">
                             Clear rooms ({roomLinks.length})
                           </button>
@@ -1858,11 +1895,23 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                       </>
                     ) : (
                       <>
-                        <button type="button" className="al-mt-link" onClick={() => removeSpaces(addedSpaces, where)} disabled={!addedSpaces.length}
+                        <button type="button" className="al-mt-link" disabled={!addedSpaces.length}
+                          onClick={() => askConfirm({
+                            title: `Remove ${plural(addedSpaces.length, 'room')}${where}?`,
+                            message: `They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                            confirmLabel: `Remove ${plural(addedSpaces.length, 'room')}`,
+                            onConfirm: () => removeSpaces(addedSpaces, where),
+                          })}
                           title={`Removes every added room ${scopeText} from the heatmap`}>
-                          Remove all ({addedSpaces.length})
+                          Remove all rooms ({addedSpaces.length})
                         </button>
-                        <button type="button" className="al-mt-link" onClick={() => removeSpaces(missingSpaces, `${where} that are not in the loaded models`)} disabled={!missingSpaces.length}
+                        <button type="button" className="al-mt-link" disabled={!missingSpaces.length}
+                          onClick={() => askConfirm({
+                            title: `Remove ${plural(missingSpaces.length, 'room')} not in the model?`,
+                            message: `These rooms are not in any loaded model. They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                            confirmLabel: `Remove ${plural(missingSpaces.length, 'room')}`,
+                            onConfirm: () => removeSpaces(missingSpaces, `${where} that are not in the loaded models`),
+                          })}
                           title="Removes the rooms that are not in any loaded model">
                           Remove not in model ({missingSpaces.length})
                         </button>
@@ -1991,7 +2040,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                           {spaceRows.length
                             ? 'Nothing matches.'
                             : scan.state === 'scanning'
-                              ? 'Reading spaces…'
+                              ? 'Reading rooms…'
                               : 'No rooms yet. Tick a model, then Scan. Or add a room by its GlobalId above.'}
                         </td></tr>
                       )}
@@ -2040,6 +2089,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         </div>,
         document.body,
       )}
+      {confirmDialog}
       {confirmClose && (
         <ConfirmDialog
           title="Discard changes?"

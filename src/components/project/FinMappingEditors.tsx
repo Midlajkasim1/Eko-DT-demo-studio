@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
+import { useConfirm } from '@/hooks/useConfirm'
 import type { FinResource } from '@/lib/finProjects'
 import {
   mergeEntries,
@@ -170,16 +172,16 @@ export function KeyValueEditor({ value, kind, onChange, results, suggestions, su
           {results?.[row.key.trim()] && (
             <StatusBadge status={results[row.key.trim()].status} detail={results[row.key.trim()].detail} />
           )}
-          <button
-            type="button"
-            className="ds-btn ds-btn-secondary"
-            style={smallBtn}
+          <ConfirmButton
+            className="ds-btn ds-btn-secondary fpm-btn"
             title="Delete this entry"
             aria-label={`Delete ${row.key || 'entry'}`}
-            onClick={() => commit(rows.filter(r => r.id !== row.id))}
+            question="Delete this entry?"
+            confirmLabel="Delete"
+            onConfirm={() => commit(rows.filter(r => r.id !== row.id))}
           >
             ✕
-          </button>
+          </ConfirmButton>
         </div>
       ))}
 
@@ -338,6 +340,7 @@ interface MappingSectionProps {
 /** Title, description and Clear around one mapping editor. Clear calls onLoad; the parent
  *  remounts the editor so it shows the block as unset. */
 export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, unsetLabel, attention, children }: MappingSectionProps) {
+  const [confirmDialog, askConfirm] = useConfirm()
   const hasItems = Object.keys(result?.items ?? {}).length > 0
   const status = result?.status === 'cannot_validate' && !hasItems ? undefined : result?.status
   return (
@@ -352,7 +355,13 @@ export function MappingSection({ title, hint, hasValue, error, onLoad, result, u
         <div className="ds-setting-heading">
           <p className="ds-setting-hint">{hint}</p>
           {hasValue && <button type="button" className="ds-setting-link" aria-label={`Clear ${title}`}
-            onClick={() => onLoad(undefined)}>Clear</button>}
+            onClick={() => askConfirm({
+              title: `Clear ${title}?`,
+              message: `Every entry of ${title} is removed. Nothing is kept until you press Save Settings.`,
+              confirmLabel: 'Clear',
+              onConfirm: () => onLoad(undefined),
+            })}>Clear</button>}
+          {confirmDialog}
         </div>
         {!hasValue && (unsetText || result?.backend_default) && (
           <p className="ds-setting-hint" data-testid="block-unset">

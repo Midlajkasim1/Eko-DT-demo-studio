@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { fetchFinFiles, type FinFile } from '@/lib/finProjects'
 import {
   documentsCsv,
@@ -250,10 +251,11 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
               <input type="text" value={row.name} placeholder="e.g. Fan coil" aria-label={`Group ${index + 1} name`}
                 onChange={e => edit(row.key, { name: e.target.value })} />
             </div>
-            <button type="button" className="ds-btn ds-btn-secondary fpm-btn" aria-label={`Remove group ${index + 1}`}
-              onClick={() => commit(rows.filter(item => item.key !== row.key))}>
+            <ConfirmButton className="ds-btn ds-btn-secondary fpm-btn" aria-label={`Remove group ${index + 1}`}
+              question="Remove this group?" confirmLabel="Remove"
+              onConfirm={() => commit(rows.filter(item => item.key !== row.key))}>
               Remove
-            </button>
+            </ConfirmButton>
           </div>
           <div className="fdoc-grid">
             {field('Tags', row.tags, text => edit(row.key, { tags: text }), 'fcu, ahu')}
