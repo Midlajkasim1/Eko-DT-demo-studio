@@ -1,5 +1,5 @@
 /* The EKO Hospital Live Twin's mapping: which FIN equipment each drawn machine is, which FIN floor each drawn level is, how a FIN point, a FIN alarm and
-   an FD&D point are read, and the reference schematic's equipment relationships (upstream / downstream, for trace and impact). Data and pure functions only (no DOM), used by hospital-twin.js and tested against the saved exports in spec/fixtures/eko-hospital.
+   an FD&D point are read, and the reference schematic's equipment relationships (upstream / downstream, for trace and impact). Data and pure functions only (no DOM), used by hospital-twin.js. The saved exports it was audited against (spec/fixtures/eko-hospital) are in git tag pre-test-and-json-removal.
 
    EVIDENCE (FIN exports of 6 Nov 2026, audited 7 Nov 2026):
      - equipment.json: the Studio's equipment feed as FIN gave it (64 equipment: name, FIN id, floor, type tags, BIM id, every live point). PRIMARY.
@@ -23,7 +23,7 @@
 
   /* Every FIN equipment the twin draws, from equipment.json: FIN id, floor, type, type tags, BIM id (Zinc's \$ escape removed; null when FIN has none and
      the feed sent the FIN id instead) and points. A point is [navName, unit, flags, enum]: flags = FIN pointKind (B Bool, N Number, S Str) then
-     h historised, a alarm point, s setpoint. Generated from spec/fixtures/eko-hospital/equipment.json; the tests check it still equals the export. */
+     h historised, a alarm point, s setpoint. Generated from the Hospital's FIN equipment export. */
   var REF = {
     "PMU_Main": { id: "p:ekoHospital:r:3260b50c-de068b48", floor: "LEVEL-01", type: "pmu", tags: ["elec", "main", "pmu"], bim: null, points: [
       ["Voltage", "V", "N"],

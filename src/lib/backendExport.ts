@@ -1,28 +1,30 @@
 /**
  * What "Export with FIN Backend" ships. The files themselves are read at build time by scripts/exportAssets.ts and reach the Studio as export-assets.json (dev server and
- * production build alike); this file only names them, so a test can check the list against the backend's real imports (backend/tests/test_backend_export.py).
+ * production build alike); this file only names them. Keep it in step with the backend's real imports: a module an exported file imports that is missing here makes the exported backend fail at start with ModuleNotFoundError.
  */
 export const BACKEND_EXPORT_FILES = [
   'main.py',
-  'fin_client.py',
-  'eko_chat.py',
-  'eko_chat_router.py',
-  'eko_chat_llm.py',
-  'eko_chat_capabilities.py',
-  'eko_chat_trace.py',
-  'eko_chat_context.py',
-  'eko_chat_analytics.py',
-  'eko_chat_planner.py',
-  'eko_chat_text_ar.py',
-  'eko_chat_spelling.py',
-  'eko_chat_periods.py',
-  'eko_chat_docs.py',
-  'workorders.py',
-  'point_control.py',
-  'notifications.py',
-  'fdd_recommendations.py',
+  'fin/__init__.py',
+  'fin/client.py',
+  'eko_chat/__init__.py',
+  'eko_chat/router.py',
+  'eko_chat/llm.py',
+  'eko_chat/capabilities.py',
+  'eko_chat/trace.py',
+  'eko_chat/context.py',
+  'eko_chat/analytics.py',
+  'eko_chat/planner.py',
+  'eko_chat/text_ar.py',
+  'eko_chat/spelling.py',
+  'eko_chat/periods.py',
+  'eko_chat/docs.py',
+  'workorders/__init__.py',
+  'point_control/__init__.py',
+  'notifications/__init__.py',
+  'recommendations/__init__.py',
   'start_viewer.py',
   'config_overlay.py',
+  'site_defaults.py',
   // The automatic local AI setup (Docker Engine in a private WSL distro / Colima / Ubuntu, Ollama in a container, qwen3:4b) that the three launchers run with
   // `python -m local_ai.cli run`. uv-pins.txt and tool-pins.txt hold the pinned download checksums the setup verifies. The OLD offline setup (local_ai_setup.py,
   // local_ai_docker.py, which could start or install Docker Desktop) is not shipped and was removed from the repository (git tag pre-legacy-cleanup has it).
@@ -54,8 +56,7 @@ export const BACKEND_EXPORT_FILES = [
   'login.html',
 ]
 
-/** backend/config.json is shipped too, but the export rewrites its connection fields from the project (exportedSiteConfig), so it is not part of the plain file list. */
-export const BACKEND_CONFIG_FILE = 'config.json'
+/** There is no config.json in the repository: the backend's built-in settings are site_defaults.py (listed above), and the export writes backend/config.json from the project (exportedSiteConfig). */
 
 /** Files read from launchers/ into the ZIP's root: the three launchers, the user guide and the file check. */
 export const DISTRIBUTION_ROOT_FILES = [

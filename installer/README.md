@@ -50,11 +50,6 @@ extracted and checked against its `SHA256SUMS.txt` first, and `SHA256SUMS-instal
 `/SKIPAI=1` skips step 3 (silent deployments); `/LOG=file` writes Setup's log. **Uninstall removes only the files Setup copied.** Docker Desktop, WSL, the Eko-DT container,
 image and volume, `config.local.json` and Eko-DT's data stay (files the running app created, such as `__pycache__`, may stay in the folder).
 
-## Tests
-
-`cd backend && python -m unittest tests.test_installer_script` checks the scripts statically (restart-resume name, the bundled-Python call, slices and no recompression,
-nothing machine-specific shipped or removed, no destructive Docker/WSL commands, a read-only pre-check, the Docker prerequisite and the licence guard).
-
 ## What is not verified
 
 - The wizard pages and dialogs, the finish page and the restart prompt (only silent installs were run).

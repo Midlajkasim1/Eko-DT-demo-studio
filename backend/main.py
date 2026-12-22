@@ -29,9 +29,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config_overlay
+import site_defaults
 import eko_chat
-import eko_chat_docs
-from fin_client import (
+import eko_chat.docs as eko_chat_docs
+import eko_chat.llm
+from fin.client import (
     PROJECT_ID_RE,
     FinScramClient,
     aggregate_and_restructure,
@@ -47,7 +49,7 @@ from fin_client import (
     safe_get,
     zinc_grid_ok,
 )
-from fdd_recommendations import recommend as fdd_recommend
+from recommendations import recommend as fdd_recommend
 from point_control import control_for, encode_value, equipment_class, merge_point_control, number_of
 from workorders import error_payload, live_payload, norm_id, orders_by_equipment
 import notifications
@@ -56,8 +58,13 @@ import notifications
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 
-with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
-    BASE_CONFIG = json.load(f)
+# Built-in defaults (site_defaults.py) < config.json (optional: the file may be absent or hold only some keys) < config.local.json.
+try:
+    with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
+        _FILE_CONFIG = json.load(f)
+except FileNotFoundError:
+    _FILE_CONFIG = None
+BASE_CONFIG = site_defaults.with_defaults(_FILE_CONFIG)
 
 # config.json is replaced by every update (the export writes it); config.local.json is the operator's file, which an update cannot touch (the export never
 # contains it), laid over it here. See config_overlay.py. A file that cannot be read keeps the AI assistant off.
@@ -67,6 +74,26 @@ if LOCAL_CONFIG_INFO["error"]:
     print(f"[config] {LOCAL_CONFIG_INFO['error']}: it is ignored and the AI assistant is off until it is fixed")
 elif LOCAL_CONFIG_INFO["overridden"]:
     print("[config] config.local.json overrides: " + ", ".join(LOCAL_CONFIG_INFO["overridden"]))
+
+# DEVELOPMENT ONLY, in the source checkout (eko_chat/llm.py dev_checkout). An exported package never has the checkout files, so none of this applies there.
+# With EKO_DEV_NATIVE_OLLAMA=1 the developer's own Ollama serves the chat, so the chat is switched on without the local AI setup (dev_native_ollama).
+# Without it the chat is still on, with rule-based answers, unless config.json or config.local.json says chat.enabled itself or config.local.json cannot be read.
+def _chat_enabled_written() -> bool:
+    local, _exists, _problem = config_overlay.read_local(LOCAL_CONFIG_PATH)
+    for source in (_FILE_CONFIG, local):
+        chat = source.get("chat") if isinstance(source, dict) else None
+        if isinstance(chat, dict) and "enabled" in chat:
+            return True
+    return False
+
+
+if eko_chat.llm.dev_native_ollama():
+    BASE_CONFIG["chat"] = {**(BASE_CONFIG.get("chat") or {}), "enabled": True, "provider": "ollama"}
+    print("[chat] DEVELOPMENT: using the Ollama installed on this computer (EKO_DEV_NATIVE_OLLAMA=1); exports and the local AI setup are unaffected")
+elif eko_chat.llm.dev_checkout() and not LOCAL_CONFIG_INFO["error"] and not _chat_enabled_written():
+    BASE_CONFIG["chat"] = {**(BASE_CONFIG.get("chat") or {}), "enabled": True}
+    print("[chat] DEVELOPMENT: Eko-Chat is on with rule-based answers (source checkout). EKO_DEV_NATIVE_OLLAMA=1 adds your own Ollama; "
+          "\"chat\": {\"enabled\": false} in config.local.json turns it off. Exports are unaffected")
 
 # CONFIG is what the polling loops and parsers read. It starts as the file defaults and is
 # replaced by BASE_CONFIG overlaid with the open project's settings (see below). Whether
@@ -107,6 +134,23 @@ def safe_workorder_expr(expr: str) -> bool:
     return bool(_WO_SQL_READ.match(expr)) or (bool(_WO_READ.match(expr)) and not _WO_BLOCKED.search(expr))
 
 
+_BOARD_REF = re.compile(r"^[A-Za-z0-9_]{1,80}$")
+
+
+def project_power_boards(boards: Any) -> list:
+    """The project's distribution boards as Eko-Chat reads them: [{"name", "live", "history"}] (the Studio's PowerBoard: name, liveKey, historyKey).
+    A board needs a name and an hourly-energy series (historyKey): without one the chat has nothing to total, so it is left out."""
+    out: list = []
+    for board in boards if isinstance(boards, list) else []:
+        if not isinstance(board, dict):
+            continue
+        name, live, history = board.get("name"), board.get("liveKey"), board.get("historyKey")
+        if (isinstance(name, str) and name.strip() and isinstance(live, str) and _BOARD_REF.match(live)
+                and isinstance(history, str) and _BOARD_REF.match(history)):
+            out.append({"name": name.strip(), "live": live, "history": history})
+    return out
+
+
 def project_overrides(settings: Optional[dict]) -> dict:
     """The config.json keys a project's apiSettings replaces, with the values it supplies.
 
@@ -131,8 +175,12 @@ def project_overrides(settings: Optional[dict]) -> dict:
     interval = settings.get("finInterval")
     if isinstance(interval, (int, float)) and not isinstance(interval, bool) and interval > 0:
         out["polling.live_ms"] = interval
+    # A saved list (an empty one too) is the project's manuals. Absent: the project has none; there is no shared catalogue file.
     if isinstance(settings.get("finDocuments"), list):
         out["document_families"] = clean_document_families(settings.get("finDocuments"))
+    boards = project_power_boards(settings.get("finPowerBoards"))
+    if boards:
+        out["power_boards"] = boards
     # Roles and extra names only. The site's ranges and write level are not taken from the project.
     if isinstance(settings.get("pointControl"), dict):
         out["point_control"] = merge_point_control(BASE_CONFIG.get("point_control") or {}, settings.get("pointControl"))
@@ -402,9 +450,11 @@ def _ref_project(ref: str) -> Optional[str]:
 
 
 def _stored_document_families() -> list:
-    """The list this project saved."""
-    raw = CONFIG.get("document_families") if "document_families" in ACTIVE_OVERRIDES else None
-    return raw if isinstance(raw, list) else []
+    """The manuals list this project saved (Dashboard Settings > Documents). A project that saved none has no manuals: there is no shared catalogue file."""
+    if "document_families" in ACTIVE_OVERRIDES:
+        raw = CONFIG.get("document_families")
+        return raw if isinstance(raw, list) else []
+    return []
 
 
 def _catalog_doc(ref: str) -> Optional[dict]:
@@ -428,9 +478,10 @@ def _pdf_filename(name: str) -> str:
 def load_documents(project: Optional[str] = None) -> dict:
     """The manuals saved in the project's Documents tab.
 
-    A manual is a record of ONE FIN project, so only that project's are listed: another project's
-    equipment is never matched to this site's manuals. `project` is the validated FIN project of the
-    request (see _documents_project); without one, the backend's active project."""
+    Only the list the project saved is read. A manual is a record of
+    ONE FIN project, so only that project's are listed: another project's equipment is never
+    matched to this site's manuals. `project` is the validated FIN project of the request (see
+    _documents_project); without one, the backend's active project."""
     wanted = PROJECT_NAME if project is None else project
     families = []
     for fam in _stored_document_families():
@@ -2256,7 +2307,7 @@ def _note_alarms(site: str, alarms: list, read_ok: bool) -> None:
     The first successful read of a BRAND-NEW site (no alarm notification history yet) is quiet: alarms already open then, whose FIN time
     is earlier than that moment, are recorded as read for everyone (listed, not unread). A time that is missing or cannot be read counts
     as new; so does everything later, and everything on a site that already has alarm history (Store.claim_baseline).
-    Only the newest alarm snapshot reaches this (fin_client._take_alarms drops an older one that finished late), so a stale read can
+    Only the newest alarm snapshot reaches this (fin.client._take_alarms drops an older one that finished late), so a stale read can
     never clear, return or raise an alarm."""
     if not read_ok or not _notifying(site):
         return

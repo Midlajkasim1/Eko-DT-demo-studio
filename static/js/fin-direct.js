@@ -1549,7 +1549,7 @@
       if (!project) return null;
       return catalogFrom({ families: own }, project);
     }
-    return null;
+    return null;   // no list saved for this project: it has no manuals (there is no shared catalogue file)
   };
 
   Session.prototype.evalQuery = async function (expr) {

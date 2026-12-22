@@ -30,7 +30,6 @@ venv
 
 
 backend/__pycache__/
-backend/tests/__pycache__/
 CLAUDE.md
 *.md
 !README.md
@@ -83,7 +82,7 @@ graphify-out/
 # Python bytecode
 __pycache__/
 
-# Generated test output and caches (the shared tests in spec/ and backend/tests/ stay tracked; /tests above is local-only scripts)
+# Generated test output and caches (the repository has no tests; /tests above is local-only scripts)
 .pytest_cache/
 .coverage
 coverage/

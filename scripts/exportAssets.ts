@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { BACKEND_EXPORT_FILES, BACKEND_CONFIG_FILE, DISTRIBUTION_ROOT_FILES, EXPORT_ASSETS_FORMAT } from '../src/lib/backendExport.ts'
+import { BACKEND_EXPORT_FILES, DISTRIBUTION_ROOT_FILES, EXPORT_ASSETS_FORMAT } from '../src/lib/backendExport.ts'
 
 export const EXPORT_ASSETS_FILE = 'export-assets.json'
 
@@ -39,7 +39,7 @@ function readText(file: string, what: string): string {
 /** Reads every shipped file under `root` (the repository). */
 export function buildExportAssets(root: string): ExportAssets {
   const backend: Record<string, string> = {}
-  for (const name of [...BACKEND_EXPORT_FILES, BACKEND_CONFIG_FILE]) {
+  for (const name of BACKEND_EXPORT_FILES) {
     backend[name] = withLineEndings(name, readText(path.join(root, 'backend', name), `backend/${name}`))
   }
   const rootFiles: Record<string, RootAsset> = {}

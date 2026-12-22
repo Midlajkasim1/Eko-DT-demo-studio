@@ -221,9 +221,9 @@
 .dashboard-native-container .dcMkHit{ fill:transparent }
 .dashboard-native-container .dcMk:hover .dcNodeMark, .dashboard-native-container .dcMk:focus-visible .dcNodeMark{ stroke:var(--t1); stroke-width:1.6 }
 .dashboard-native-container .dcMk:focus-visible{ outline:none }
-.dashboard-native-container .dcMkWoC{ fill:var(--s2); stroke:var(--t3); stroke-width:1.2 }
-.dashboard-native-container .dcMkWoP{ fill:var(--t2) }
-.dashboard-native-container .dcMkWo:hover .dcMkWoC, .dashboard-native-container .dcMkWo:focus-visible .dcMkWoC{ stroke:var(--t1) }
+.dashboard-native-container .dcMkWoC{ fill:var(--s3); stroke:var(--t3); stroke-width:1.5 }
+.dashboard-native-container .dcMkWoP{ fill:none; stroke:var(--t1); stroke-width:1.6; stroke-linejoin:round; pointer-events:none }
+.dashboard-native-container .dcMkWo:hover .dcMkWoC, .dashboard-native-container .dcMkWo:focus-visible .dcMkWoC, .dashboard-native-container .dcMkWo[data-sel="1"] .dcMkWoC{ stroke:var(--link); stroke-width:2.5 }
 .dashboard-native-container .dcLegend{ display:flex; gap:22px; margin-block-start:10px; color:var(--t3); font-size:11px }
 .dashboard-native-container .dcLegend span::before{ content:''; display:inline-block; width:22px; margin-inline-end:6px; vertical-align:middle; border-block-start:1.5px solid var(--t2) }
 .dashboard-native-container .dcLegend span[data-state="standby"]::before{ border-block-start-style:dashed }
