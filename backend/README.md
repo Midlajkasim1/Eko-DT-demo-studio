@@ -5,6 +5,11 @@
 > `config.local.json` (the operator's own). A site's points, endpoints, boards and work-order query come from its Studio project (`project.json` `apiSettings`).
 > Where this file below says "config.json", read: the settings above.
 
+> **AI while developing (development only).** The exported package uses Docker's Ollama only (`python -m local_ai.cli run`). To use the Ollama installed on your own computer
+> while you run the backend from this repository, start it with `EKO_DEV_NATIVE_OLLAMA=1` (PowerShell: `$env:EKO_DEV_NATIVE_OLLAMA="1"`), with the model pulled
+> (`ollama pull qwen3:4b`). The chat is then switched on and uses `http://127.0.0.1:11434` (`OLLAMA_BASE_URL` / `OLLAMA_MODEL` change the address and model; this computer only).
+> It works only beside the Studio's `package.json` and `vite.config.ts`, so an export ignores it.
+
 
 This is a FastAPI-based backend server designed to act as a connector between the FIN Framework and the IFC Digital Twin Viewer frontend. It exposes a REST API for the frontend to consume, providing real-time equipment data, power histories, and building information.
 

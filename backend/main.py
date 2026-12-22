@@ -32,6 +32,7 @@ import config_overlay
 import site_defaults
 import eko_chat
 import eko_chat.docs as eko_chat_docs
+import eko_chat.llm
 from fin.client import (
     PROJECT_ID_RE,
     FinScramClient,
@@ -73,6 +74,12 @@ if LOCAL_CONFIG_INFO["error"]:
     print(f"[config] {LOCAL_CONFIG_INFO['error']}: it is ignored and the AI assistant is off until it is fixed")
 elif LOCAL_CONFIG_INFO["overridden"]:
     print("[config] config.local.json overrides: " + ", ".join(LOCAL_CONFIG_INFO["overridden"]))
+
+# DEVELOPMENT ONLY (EKO_DEV_NATIVE_OLLAMA=1 with the source checkout): the developer's own Ollama serves the chat, so the chat is switched on without the local AI setup.
+# An exported package never has the checkout files, so this never applies there. See eko_chat/llm.py dev_native_ollama.
+if eko_chat.llm.dev_native_ollama():
+    BASE_CONFIG["chat"] = {**(BASE_CONFIG.get("chat") or {}), "enabled": True, "provider": "ollama"}
+    print("[chat] DEVELOPMENT: using the Ollama installed on this computer (EKO_DEV_NATIVE_OLLAMA=1); exports and the local AI setup are unaffected")
 
 # CONFIG is what the polling loops and parsers read. It starts as the file defaults and is
 # replaced by BASE_CONFIG overlaid with the open project's settings (see below). Whether

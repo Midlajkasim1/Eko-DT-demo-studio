@@ -43,6 +43,33 @@ MAX_QUESTION_CHARS = 500            # the model sees no more of a question than 
 DEFAULT_COOLDOWN_S = 30             # after the server was unreachable, slow or missing the model: no model call for this long
 OUTAGE = ("llm_unavailable", "llm_timeout", "llm_model_missing")
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+DEV_SWITCH = "EKO_DEV_NATIVE_OLLAMA"
+DEV_DEFAULT_BASE = f"http://127.0.0.1:{managed.NATIVE_OLLAMA_PORT}"
+_STUDIO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the folder that holds backend/
+
+
+def dev_native_ollama(env: Optional[dict] = None, root: Optional[str] = None) -> bool:
+    """DEVELOPMENT ONLY: the Ollama installed on this computer (port 11434) may serve the chat while a developer runs the backend from the source checkout.
+
+    Needs both EKO_DEV_NATIVE_OLLAMA=1 and the Studio's own package.json and vite.config.ts beside backend/. An exported package never has them, so the switch does
+    nothing there (the launchers and the local AI setup keep using Docker only), whatever the environment says."""
+    env = os.environ if env is None else env
+    if (env.get(DEV_SWITCH) or "").strip().lower() not in ("1", "true", "yes", "on"):
+        return False
+    base = _STUDIO_ROOT if root is None else root
+    return os.path.isfile(os.path.join(base, "package.json")) and os.path.isfile(os.path.join(base, "vite.config.ts"))
+
+
+def _dev_base_url(env: dict, cfg_base: Any) -> str:
+    """The native Ollama a developer points the chat at: OLLAMA_BASE_URL, else chat.base_url when it is not the managed one, else port 11434. Only this computer."""
+    for candidate in (env.get("OLLAMA_BASE_URL"), cfg_base):
+        text = str(candidate or "").strip().rstrip("/")
+        text = text[:-3] if text.endswith("/v1") else text
+        parsed = urlparse(text)
+        if text and parsed.scheme in ("http", "https") and (parsed.hostname or "").lower() in LOCAL_HOSTS and parsed.port != managed.HOST_PORT:
+            return text
+    return DEV_DEFAULT_BASE
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,80}$")
 
 
@@ -87,7 +114,11 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
     elif flag in ("1", "true", "yes", "on") and out.get("provider") in (None, "", eko_chat.RULES_PROVIDER):
         out["provider"] = PROVIDER
     if out.get("provider") == PROVIDER:
-        if not _docker_endpoint(out):
+        if dev_native_ollama(env):
+            out["base_url"] = _dev_base_url(env, out.get("base_url"))        # developer's own Ollama; not used by an export
+            if env.get("OLLAMA_MODEL"):
+                out["model"] = env["OLLAMA_MODEL"].strip()
+        elif not _docker_endpoint(out):
             out["provider"] = eko_chat.RULES_PROVIDER
         elif env.get("OLLAMA_MODEL"):
             out["model"] = env["OLLAMA_MODEL"].strip()
@@ -121,7 +152,7 @@ class OllamaClient:
         parsed = urlparse(base)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("chat.base_url must be an http(s) URL.")
-        if managed.is_native_ollama(base):
+        if managed.is_native_ollama(base) and not dev_native_ollama():
             raise ValueError("chat.base_url is the native Ollama of this computer (port 11434), which Eko-DT never uses.")
         if parsed.hostname not in LOCAL_HOSTS and cfg.get("allow_remote_llm") is not True:
             raise ValueError("chat.base_url must be on this machine (localhost); set chat.allow_remote_llm to use another host.")
