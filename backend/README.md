@@ -10,7 +10,7 @@
 
 > **AI while developing (development only).** The exported package uses Docker's Ollama only (`python -m local_ai.cli run`). To use the Ollama installed on your own computer
 > while you run the backend from this repository, start it with `EKO_DEV_NATIVE_OLLAMA=1` (PowerShell: `$env:EKO_DEV_NATIVE_OLLAMA="1"`), with the model pulled
-> (`ollama pull qwen3:4b`). The chat is then switched on and uses `http://127.0.0.1:11434` (`OLLAMA_BASE_URL` / `OLLAMA_MODEL` change the address and model; this computer only).
+> (`ollama pull qwen3:4b-instruct`). The chat is then switched on and uses `http://127.0.0.1:11434` (`OLLAMA_BASE_URL` / `OLLAMA_MODEL` change the address and model; this computer only).
 > It works only beside the Studio's `package.json` and `vite.config.ts`, so an export ignores it. In that source checkout Eko-Chat itself is on by default, with
 > rule-based answers when the switch is not set; `{"chat": {"enabled": false}}` in `config.local.json` turns it off.
 
@@ -286,10 +286,10 @@ with it is built by code from the tool result. Code: `eko_chat/__init__.py`, `ek
   `LLM_CALL_STARTED` / `LLM_CALL_COMPLETED` (provider, model, milliseconds, whether a tool was chosen) around it:
 
   ```
-  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3:4b reason=rules_matched
+  [eko-chat] LLM_CALL_SKIPPED   provider=ollama model=qwen3:4b-instruct reason=rules_matched
   [eko-chat] CHAT_RESULT        mode=RULES_ONLY handler=rules rule=equipment.list.read tool=find_equipment llm_called=false ...
-  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3:4b
-  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3:4b ms=2175 tool_selected=yes tool=get_environment outcome=ok
+  [eko-chat] LLM_CALL_STARTED   stage=interpret provider=ollama model=qwen3:4b-instruct
+  [eko-chat] LLM_CALL_COMPLETED stage=interpret provider=ollama model=qwen3:4b-instruct ms=2175 tool_selected=yes tool=get_environment outcome=ok
   [eko-chat] CHAT_RESULT        mode=LLM_USED handler=llm_intent tool=get_environment llm_called=true llm_calls=1 llm_ms=2175 ...
   ```
 
@@ -306,7 +306,7 @@ with it is built by code from the tool result. Code: `eko_chat/__init__.py`, `ek
 
 ### Local AI setup: the launchers and `backend/local_ai/`
 
-**Eko-DT's own Ollama in a container is the only AI it uses.** The assistant answers from `qwen3:4b` running in the container `eko-dt-ollama` (image `ollama/ollama:0.40.16`, model
+**Eko-DT's own Ollama in a container is the only AI it uses.** The assistant answers from `qwen3:4b-instruct` running in the container `eko-dt-ollama` (image `ollama/ollama:0.40.16`, model
 volume `eko-dt-ollama-data`, published on **`127.0.0.1:11435` only**) inside a container runtime that Eko-DT prepares for itself: **never Docker Desktop**, and **never the native Ollama**
 of the PC (port 11434), whatever models it has and whatever the environment says. If the runtime cannot be prepared the assistant stays off (rules-only answers) and every start tries again.
 
@@ -343,7 +343,7 @@ and nothing large is downloaded twice; progress is in `<data>/setup-state.json`)
    - **Ubuntu 22.04 / 24.04:** Docker Engine CE from Docker's official repository; the system asks for the `sudo` password once.
 3. pulls the pinned image, creates the volume and the container (`--restart unless-stopped`, `127.0.0.1:11435` only), and waits until it answers. An engine that turns out to be Docker Desktop is
    refused. If another program already holds port 11435 the setup stops with a message; it never uses that program and never another port (on Windows it also checks who owns the port).
-4. downloads `qwen3:4b` into the volume, verifies the API, the model and its tool support with a real test question, and **only then** records these `chat` keys in **`config.local.json`** (never in
+4. downloads `qwen3:4b-instruct` into the volume, verifies the API, the model and its tool support with a real test question, and **only then** records these `chat` keys in **`config.local.json`** (never in
    `config.json`): `enabled`, `provider` (`ollama`), `base_url` and `local_ai_port` (the managed endpoint), `model` (only if absent or the rules default), and the marker. The backend uses an Ollama only
    while `chat.base_url` is that recorded endpoint (`eko_chat.llm.effective`); `LLM_PROVIDER`, `LLM_ENABLED` and `OLLAMA_BASE_URL` cannot change that, and every client (`OllamaClient`, the
    `openai_compatible` provider, the dashboard's own adapter) refuses the native `127.0.0.1:11434`. Every other setting and custom value stays; a file that was already there is copied to
@@ -450,8 +450,10 @@ When Ollama is not running, is slow, or the model is not installed, the reply is
 answering, and the model is not called again for `llm_cooldown_s` (30 s) so a dead server does not delay every question (a refused
 connection alone takes about 2 s on Windows). Latency and an error category are logged (`[eko-chat-llm]`, and `/api/chat/stats`), never the question.
 
-**Model.** The only approved model is `qwen3:4b` (a 4-billion-parameter model, about 2.5 GB), the default in `config.json`, `eko_chat/llm.py` and the
-local AI setup. A deployment that must use another model sets `OLLAMA_MODEL` (or `chat.model` in `config.local.json`); nothing else changes, and the setup never downloads it.
+**Model.** The only approved model is `qwen3:4b-instruct` (Qwen3 4B, the build that answers directly; about 2.5 GB), set once in `local_ai/constants.py` (`MODEL`) and
+used by `site_defaults.py`, `eko_chat/llm.py` and the local AI setup. It replaced `qwen3:4b`: Ollama's plain `qwen3:4b` tag now points to the *thinking* build, which writes
+its reasoning before every answer and ignores `"think": false`, so it was slow and often gave no answer within the token limit. An installation that saved `qwen3:4b` in
+`config.local.json` is moved to the new model by the setup (and at run time), because that was the old default, not a choice (`OLD_MODELS`). A deployment that must use another model sets `OLLAMA_MODEL` (or `chat.model` in `config.local.json`); nothing else changes, and the setup never downloads it.
 
 **Setup.** Docker is the only Ollama: see "Local AI setup" and its **Development** paragraph above. There is no manual native-Ollama setup; `python backend/start_viewer.py` (or
 `python -m local_ai.cli setup` from `backend/`) prepares Eko-DT's own Ollama in its container.
@@ -461,7 +463,7 @@ local AI setup. A deployment that must use another model sets `OLLAMA_MODEL` (or
 | `LLM_ENABLED` | env | `false` is the kill switch (rules only), whatever `config.json` says; `true` selects `ollama`, which is used only at the recorded Docker endpoint |
 | `LLM_PROVIDER` | env | `ollama` (only at the recorded Docker endpoint, else rules), `rules` or `openai_compatible` (the older tool-calling provider) |
 | `OLLAMA_BASE_URL` | env | **not applied**: Docker is the only Ollama, and the endpoint is `chat.base_url` as recorded by the setup (`chat.local_ai_port`) |
-| `OLLAMA_MODEL` | env | default `qwen3:4b`; applies only at the recorded Docker endpoint (the package holds only `qwen3:4b`) |
+| `OLLAMA_MODEL` | env | default `qwen3:4b-instruct`; applies only at the recorded Docker endpoint (the package holds only `qwen3:4b-instruct`) |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_OUTPUT_TOKENS` | env | defaults 30 s (config.json: `timeout_s`) and 160 (`max_output_tokens`); the planner's are 60 s and 512 |
 | `LLM_PLANNER`, `LLM_PLANNER_MAX_ROUNDS` | env | `false` selects the one-intent path; `true` turns the planner on; rounds 1 to 8 (config.json: `chat.planner`, `false` or `{"enabled", "max_rounds"}`) |
 | `num_ctx`, `keep_alive`, `llm_cooldown_s`, `max_concurrent_llm` | config.json `chat` | context 2048, model kept loaded 10m, cooldown 30 s, 2 model calls at once |

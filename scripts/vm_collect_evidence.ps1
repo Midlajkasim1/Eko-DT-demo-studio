@@ -44,7 +44,7 @@ Save '05-ollama-api.txt' {
   '--- GET /api/tags';    Invoke-RestMethod "$base/api/tags" -TimeoutSec 10 | ConvertTo-Json -Depth 5
   '--- POST /api/chat (real inference)'
   $sw = [Diagnostics.Stopwatch]::StartNew()
-  $body = @{ model = 'qwen3:4b'; stream = $false; think = $false; messages = @(@{ role = 'user'; content = 'Reply with the single word: pong' }); options = @{ num_predict = 16 } } | ConvertTo-Json -Depth 5
+  $body = @{ model = 'qwen3:4b-instruct'; stream = $false; think = $false; messages = @(@{ role = 'user'; content = 'Reply with the single word: pong' }); options = @{ num_predict = 16 } } | ConvertTo-Json -Depth 5
   $r = Invoke-RestMethod "$base/api/chat" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 600
   "answered in $([int]$sw.Elapsed.TotalSeconds)s: " + ($r.message.content | Out-String)
   '--- GET /api/ps (size_vram > 0 means the GPU is used)'; Invoke-RestMethod "$base/api/ps" -TimeoutSec 10 | ConvertTo-Json -Depth 5

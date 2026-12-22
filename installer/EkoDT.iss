@@ -4,7 +4,7 @@
 ; Eko-DT Windows installer (Inno Setup 6.5.2 or later). Built by scripts/build_installer.py from an old-style distribution ZIP (made by the removed scripts/build_distribution.py, see installer/README.md):
 ;   Eko-DT-Setup.exe + Eko-DT-Setup-1.bin  (a payload over 4 GB cannot live inside one .exe, so Setup reads the .bin next to it; hand both over together)
 ; It installs the distribution's files (Studio export, backend, eko-python/, eko-llm/) for the current user, then runs the SAME local AI setup the batch file
-; runs (backend/local_ai_setup.py: Docker, WSL 2, offline image + qwen3:4b, port choice, config.local.json). Nothing about that logic is repeated here.
+; runs (backend/local_ai_setup.py: Docker, WSL 2, offline image + qwen3:4b-instruct, port choice, config.local.json). Nothing about that logic is repeated here.
 ; Uninstall removes only the files Setup copied. Docker Desktop, WSL, the Eko-DT container/image/volume, config.local.json and Eko-DT's data are left alone.
 #if Ver < 0x06050200
   #error Inno Setup 6.5.2 or later is required: earlier versions cannot hold more than 2 GB in one Setup.exe or disk slice

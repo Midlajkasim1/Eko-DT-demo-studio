@@ -34,7 +34,8 @@ def backend_config_ok(chat: Optional[dict]) -> Check:
     """The backend will use Eko-DT's own Ollama and no other: provider ollama, the managed endpoint, the managed model."""
     chat = chat if isinstance(chat, dict) else {}
     base = str(chat.get("base_url") or "").strip().rstrip("/").removesuffix("/v1").lower().replace("localhost", C.HOST)
-    ok = chat.get("provider") == "ollama" and base == C.BASE_URL and str(chat.get("model") or C.MODEL) == C.MODEL
+    model = str(chat.get("model") or C.MODEL).strip()
+    ok = chat.get("provider") == "ollama" and base == C.BASE_URL and (model == C.MODEL or model in C.OLD_MODELS)   # an old default is replaced at run time (eko_chat.llm.effective)
     return Check("backend configuration", ok, "" if ok else f"provider={chat.get('provider')!r} base_url={chat.get('base_url')!r}")
 
 

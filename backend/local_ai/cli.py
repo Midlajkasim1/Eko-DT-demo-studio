@@ -1,7 +1,7 @@
 """The command the three launchers run (on the managed Python 3.12, standard library only):
 
     python -m local_ai.cli run      prepare the Python environment and the AI, then start Eko-DT (the backend and the viewer)
-    python -m local_ai.cli setup    only the AI (container runtime, Ollama container, qwen3:4b)
+    python -m local_ai.cli setup    only the AI (container runtime, Ollama container, qwen3:4b-instruct)
     python -m local_ai.cli python   only the Python environment
     python -m local_ai.cli doctor   a read-only report of what is installed; changes nothing
 
