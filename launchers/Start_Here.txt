@@ -18,7 +18,7 @@ What the first start does (about 30 to 60 minutes on a normal connection; the la
                asks for administrator approval and a restart; start Eko-DT again afterwards and it continues where it stopped.
       macOS    Colima, Lima and the Docker command-line tool (about 100 MB) in Eko-DT's folder. No administrator rights, no Homebrew, no Docker Desktop.
       Ubuntu   Docker Engine from Docker's official repository. This asks for your sudo password once.
-  - Ollama in a container named eko-dt-ollama (about 3 GB) and the language model qwen3:4b (about 2.5 GB), kept in the volume eko-dt-ollama-data.
+  - Ollama in a container named eko-dt-ollama (about 3 GB) and the language model qwen3:4b-instruct (about 2.5 GB), kept in the volume eko-dt-ollama-data.
   - The assistant is reachable only on this computer at http://127.0.0.1:11435. Eko-DT never uses another AI service, and never an Ollama you have on port 11434.
 
 Needs: 8 GB memory or more; free disk space of about 15 GB (Windows) or 20 GB (macOS); a Windows 10 22H2 / 11, macOS 13+ or Ubuntu 22.04 / 24.04 PC with hardware

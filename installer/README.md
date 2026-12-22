@@ -42,7 +42,7 @@ extracted and checked against its `SHA256SUMS.txt` first, and `SHA256SUMS-instal
    rights. A blocker is explained and Setup offers to install Eko-DT without the AI assistant; a silent install continues without it and logs why.
 2. Copies the files for the current user (default `%LOCALAPPDATA%\Programs\Eko-DT`, no administrator rights). The machine-specific `config.local.json`, notification databases
    and `__pycache__` are never shipped.
-3. Runs the AI step in a visible window: the same `backend/local_ai_setup.py` as `Start_Viewer_Windows.bat`, on the bundled Python. It loads the packaged image and `qwen3:4b`
+3. Runs the AI step in a visible window: the same `backend/local_ai_setup.py` as `Start_Viewer_Windows.bat`, on the bundled Python. It loads the packaged image and `qwen3:4b-instruct`
    offline, picks a free port when 11434 is taken, and writes `config.local.json` (never `backend/config.json`).
 4. If Windows must restart, the setup has registered its resume (HKCU `RunOnce`) and Setup shows the normal Windows restart prompt.
 5. Start-menu shortcuts: **Eko Digital Twin** and **Set up the local AI assistant** (retry; every step checks before it acts). A failing AI step never fails the installation.

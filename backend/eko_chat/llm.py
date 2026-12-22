@@ -35,7 +35,7 @@ from eko_chat import (ENV_METRICS, HELP_TEXT, LLM_GATE, MAX_LIMIT, NOT_VERIFIED,
 
 PROVIDER = "ollama"
 DEFAULT_BASE_URL = managed.BASE_URL       # Eko-DT's own Ollama; never the native one on 11434
-DEFAULT_MODEL = "qwen3:4b"
+DEFAULT_MODEL = managed.MODEL
 DEFAULT_TIMEOUT_S = 30.0
 DEFAULT_MAX_OUTPUT_TOKENS = 160     # an intent is about 40 tokens; this is the ceiling for it and for a narration
 DEFAULT_NUM_CTX = 2048              # the prompts are far smaller; a small context keeps the model inside a 4 GB GPU
@@ -110,6 +110,8 @@ def effective(cfg: Any, environ: Optional[dict] = None) -> dict:
     LLM_PROVIDER, LLM_ENABLED and OLLAMA_BASE_URL cannot change that: OLLAMA_BASE_URL is never applied, so no request goes to any other Ollama."""
     env = os.environ if environ is None else environ
     out = dict(cfg) if isinstance(cfg, dict) else {}
+    if str(out.get("model") or "").strip() in managed.OLD_MODELS:
+        out["model"] = managed.MODEL          # an earlier release's default saved in config.local.json, not somebody's choice
     provider = (env.get("LLM_PROVIDER") or "").strip().lower()
     if provider:
         out["provider"] = provider

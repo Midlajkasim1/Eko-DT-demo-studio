@@ -18,7 +18,7 @@ OFF = ("0", "false", "no", "off")
 PROXY_VARS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
 LOCAL_BACKUP = co.LOCAL_NAME + ".pre-local-ai.bak"
 # what the shipped config.json says about AI, and the keys this setup (or an operator) may have changed in it
-SHIPPED_CHAT = {"enabled": False, "provider": "rules", "base_url": C.BASE_URL + "/v1", "model": "qwen3:4b", "local_ai": "auto"}
+SHIPPED_CHAT = {"enabled": False, "provider": "rules", "base_url": C.BASE_URL + "/v1", "model": C.MODEL, "local_ai": "auto"}
 OLD_SHIPPED_BASE_URL = "http://localhost:11434/v1"          # what releases before the managed endpoint shipped: still a default, never an operator's choice
 AI_KEYS = ("local_ai", "local_ai_enabled_by_setup", "enabled", "provider", "base_url", "model")
 
@@ -49,7 +49,9 @@ def decide(cfg: Any, env: dict) -> dict:
     enabled = chat.get("enabled") is True
     if not enabled and chat.get("local_ai_enabled_by_setup") is True:
         return {"skip": "chat was turned off after this setup turned it on"}
-    model = str(env.get("OLLAMA_MODEL") or chat.get("model") or "").strip()   # the same precedence the backend applies at run time
+    saved = str(chat.get("model") or "").strip()
+    saved = "" if saved in C.OLD_MODELS else saved                 # an earlier release's default (qwen3:4b), not an operator's choice: moved to C.MODEL
+    model = str(env.get("OLLAMA_MODEL") or saved).strip()          # the same precedence the backend applies at run time
     managed = (provider == "rules" and not str(env.get("OLLAMA_MODEL") or "").strip()) or not model or model == C.MODEL
     return {"skip": None, "provider": provider, "enabled": enabled, "model": C.MODEL if managed else model, "model_managed": managed, "port": hint}
 
@@ -62,7 +64,8 @@ def legacy_ai_settings(chat: Any) -> dict:
     shows = chat.get("local_ai_enabled_by_setup") is True or chat.get("local_ai") == "off" or str(chat.get("provider") or "rules").strip().lower() != "rules"
     if not shows:
         return {}
-    return {k: chat[k] for k in AI_KEYS if k in chat and (k == "local_ai_enabled_by_setup" or (chat[k] != SHIPPED_CHAT.get(k) and not (k == "base_url" and chat[k] == OLD_SHIPPED_BASE_URL)))}
+    return {k: chat[k] for k in AI_KEYS if k in chat and (k == "local_ai_enabled_by_setup" or (chat[k] != SHIPPED_CHAT.get(k) and not (k == "base_url" and chat[k] == OLD_SHIPPED_BASE_URL)
+                                                                                                and not (k == "model" and chat[k] in C.OLD_MODELS)))}
 
 
 def same_url(a: Any, b: Any) -> bool:
@@ -93,7 +96,7 @@ def merge(cfg: dict, plan: dict, base: str, port: Optional[int] = None) -> tuple
     else:
         if not chat.get("base_url") or not same_url(chat["base_url"], base):
             put("base_url", base)
-        if not chat.get("model"):
+        if not chat.get("model") or str(chat["model"]).strip() in C.OLD_MODELS:     # missing, or an earlier release's default: the model this setup verified
             put("model", plan["model"])
     if port is not None:
         put("local_ai_port", port)
