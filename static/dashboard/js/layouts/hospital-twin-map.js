@@ -23,7 +23,7 @@
 
   /* Every FIN equipment the twin draws, from equipment.json: FIN id, floor, type, type tags, BIM id (Zinc's \$ escape removed; null when FIN has none and
      the feed sent the FIN id instead) and points. A point is [navName, unit, flags, enum]: flags = FIN pointKind (B Bool, N Number, S Str) then
-     h historised, a alarm point, s setpoint. Generated from spec/fixtures/eko-hospital/equipment.json; the tests check it still equals the export. */
+     h historised, a alarm point, s setpoint. Generated from the Hospital's FIN equipment export. */
   var REF = {
     "PMU_Main": { id: "p:ekoHospital:r:3260b50c-de068b48", floor: "LEVEL-01", type: "pmu", tags: ["elec", "main", "pmu"], bim: null, points: [
       ["Voltage", "V", "N"],

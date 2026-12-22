@@ -449,7 +449,7 @@ export interface FinManual {
 }
 
 /** Equipment that share one O&M manual and one warranty. Match words are the same ones
- *  om-warranty.json uses: tags, codes in the asset id, and words in the type or the id. */
+ *  the manuals list uses: tags, codes in the asset id, and words in the type or the id. */
 export interface FinDocumentFamily {
   id: string
   /** The name typed in Dashboard Settings. The id stays put when this is renamed. */
@@ -524,8 +524,7 @@ export interface ProjectApiSettings {
   finMeterProfile?: FinMeterProfile
   finSeverityBands?: FinSeverityBands
   finEquipmentClasses?: FinEquipmentClasses
-  /** O&M and warranty manuals for this project. Saved: the dashboard uses this list and does not
-   *  read om-warranty.json. Absent: that file stays the catalog for the site it belongs to. */
+  /** O&M and warranty manuals for this project. Saved: the dashboard and the backend use this list. Absent: the project has no manuals (there is no shared catalogue file). */
   finDocuments?: FinDocumentFamily[]
   finRealtimeEndpoints?: Record<string, string>
   finRealtimeMs?: number

@@ -6,7 +6,7 @@ export const DASHBOARD_CLIPS = 'static/dashboard/assets/video/clips.json'
 
 const RESERVED_ROOTS = new Set([
   'backend', 'models', 'mapassets', 'textures', 'wasm', 'project.json', 'models.json',
-  'api-config.json', 'thumbnail.webp', 'om-warranty.json', 'config.local.json',
+  'api-config.json', 'thumbnail.webp', 'config.local.json',
   VIEWER_ASSETS_FILE, 'export-assets.json', 'sha256sums.txt',
   ...DISTRIBUTION_ROOT_FILES.map(name => name.toLowerCase()),
 ])

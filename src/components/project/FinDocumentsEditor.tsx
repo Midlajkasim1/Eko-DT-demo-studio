@@ -114,30 +114,6 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
     }
   }
 
-  const copySite = async () => {
-    setNotice(null)
-    try {
-      const res = await fetch('/backend/om-warranty.json?t=' + Date.now(), { cache: 'no-store' })
-      if (!res.ok) {
-        setNotice('om-warranty.json is not available from this studio.')
-        return
-      }
-      const json = await res.json() as { families?: FinDocumentFamily[] }
-      const next = draftsFromFamilies(Array.isArray(json.families) ? json.families : []).map(withKey)
-      if (!next.length) {
-        setNotice('om-warranty.json has no manuals.')
-        return
-      }
-      const problem = draftProblem(next, finProject)
-      commit(next)
-      setNotice(problem
-        ? `Copied ${next.length} ${next.length === 1 ? 'group' : 'groups'}, which cannot be saved yet. ${problem}`
-        : `Copied ${next.length} ${next.length === 1 ? 'group' : 'groups'} from om-warranty.json. Save Settings and this project stops reading that file.`)
-    } catch {
-      setNotice('Could not read om-warranty.json.')
-    }
-  }
-
   const downloadCsv = () => {
     const text = documentsCsv(familiesFromDrafts(rows))
     const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }))
@@ -234,7 +210,6 @@ export function FinDocumentsEditor({ value, finProject, finConnected, onChange }
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={downloadCsv}>Download CSV</button>
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={() => csvInput.current?.click()}>Import CSV</button>
         <button type="button" className="ds-btn ds-btn-secondary fpm-btn" disabled={!finConnected || !finProject} onClick={() => void suggest()}>Suggest from FIN files</button>
-        <button type="button" className="ds-btn ds-btn-secondary fpm-btn" onClick={() => void copySite()}>Copy om-warranty.json</button>
         <input ref={csvInput} type="file" accept=".csv,text/csv" hidden
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importCsv(file) }} />
       </div>

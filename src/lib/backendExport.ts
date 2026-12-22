@@ -54,7 +54,6 @@ export const BACKEND_EXPORT_FILES = [
   'requirements.txt',
   'requirements.lock',
   'login.html',
-  'om-warranty.json',
 ]
 
 /** There is no config.json in the repository: the backend's built-in settings are site_defaults.py (listed above), and the export writes backend/config.json from the project (exportedSiteConfig). */

@@ -229,12 +229,6 @@ export function documentsCsv(families: FinDocumentFamily[] | undefined): string 
   return lines.join('\n') + '\n'
 }
 
-/** The site catalog as written into an export. Null when this project has not saved one. */
-export function documentCatalogText(families: FinDocumentFamily[] | undefined): string | null {
-  if (!Array.isArray(families)) return null
-  return JSON.stringify({ families }, null, 2) + '\n'
-}
-
 const HEADER_ALIAS: Record<string, string> = {
   group: 'group', name: 'group', equipment: 'group', 'equipment group': 'group',
   om: 'om_name', 'o&m': 'om_name', 'om name': 'om_name', manual: 'om_name', 'o&m name': 'om_name',

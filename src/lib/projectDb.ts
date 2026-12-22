@@ -3,7 +3,6 @@ import type JSZip from 'jszip'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
-import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
@@ -701,9 +700,6 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
     zip.file(`backend/${name}`, assets.backend[name])
   }
 
-  const catalog = documentCatalogText(meta.apiSettings?.finDocuments)
-  if (catalog != null) zip.file('backend/om-warranty.json', catalog)
-
   // NOTE: backend/config.json is replaced when a newer ZIP is extracted over an installation. The operator's own settings live in backend/config.local.json, which an export
   // must never contain (config_overlay.py lays it over this file at startup; the local AI setup writes only there).
   // config.json — the shared settings (siteDefaults.ts) with the connection fields the settings modal owns. The site's points travel in backend/project.json
@@ -737,11 +733,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, '')
 
   // The shared FIN settings (query endpoints, polling pace) are src/lib/siteDefaults.ts; every site's points are the project's own.
-  const siteCfg: Record<string, any> = EXPORT_BASE_CONFIG
-  let assets: Awaited<ReturnType<typeof loadExportAssets>> | null = null
-  try {
-    assets = await loadExportAssets()
-  } catch { /* the export files are not available: the manuals stay as the project has them */ }
+  const siteCfg = EXPORT_BASE_CONFIG
 
   const apiSettings = meta.apiSettings || {}
   // An unnamed project is not config.json's site: it never takes that site's name or maps
@@ -763,12 +755,6 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
     },
   }
   zip.file('project.json', JSON.stringify(finMeta, null, 2))
-
-  const catalog = documentCatalogText(apiSettings.finDocuments)
-  if (catalog != null) zip.file('om-warranty.json', catalog)
-  else {
-    if (assets) zip.file('om-warranty.json', assets.backend['om-warranty.json'])    // (manuals stay on the fixture set when the catalog is absent)
-  }
 
   // Also include api-config.json for standalone FIN dashboard (direct API mode)
   const apiConfig = {

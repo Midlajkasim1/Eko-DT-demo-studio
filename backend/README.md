@@ -4,6 +4,9 @@
 > point-control policy, Eko-Chat and local-AI defaults; no site data), then a `config.json` if one is present (an export writes one from the project), then
 > `config.local.json` (the operator's own). A site's points, endpoints, boards and work-order query come from its Studio project (`project.json` `apiSettings`).
 > Where this file below says "config.json", read: the settings above.
+>
+> **No automated tests in the repository (2026-12-22).** The test suites (`spec/`, `backend/tests/`), the Eko-Chat benchmark and the fixture JSON files were removed; git tag
+> `pre-test-and-json-removal` is the last commit that has them. Mentions of tests, `tests/...` or `npm run test:*` below describe that earlier state.
 
 > **AI while developing (development only).** The exported package uses Docker's Ollama only (`python -m local_ai.cli run`). To use the Ollama installed on your own computer
 > while you run the backend from this repository, start it with `EKO_DEV_NATIVE_OLLAMA=1` (PowerShell: `$env:EKO_DEV_NATIVE_OLLAMA="1"`), with the model pulled
@@ -249,8 +252,8 @@ with it is built by code from the tool result. Code: `eko_chat/__init__.py`, `ek
   results in the code's own words, marked `partial` ("This answer is incomplete..."); otherwise HTTP 504 `request_timeout` (hybrid: a plain "not answered
   within N seconds" reply). Nothing the model had not finished is ever made up.
 - **Documents.** `GET /api/fin/documents` needs the same session as the other data routes and lists only the manuals of the FIN project that session signed
-  in for and FIN validated (409 for a session of another project or an unvalidated one). The only catalogue configured, `om-warranty.json`, belongs to
-  marsaAlArab, so for EKO HOSPITAL the list is empty; no Hospital catalogue exists in the repository. `/api/fin/file` keeps its own project check.
+  in for and FIN validated (409 for a session of another project or an unvalidated one). There is no shared catalogue file: a
+  project's manuals are the list it saved in Dashboard Settings > Documents (`finDocuments`, sent to the backend as `document_families`), so a project that saved none has an empty list. `/api/fin/file` keeps its own project check.
 - **Answers are Markdown.** Ask EKO shows bold, italic, headings, lists, tables and code blocks. The text is escaped first and turned into a fixed set of tags
   (`ai/ask.js`, `mdHtml`); raw HTML, links and images are never rendered.
 - **Several questions in one message.** "How many assets are there and how many AHUs are in alarm?", "Show equipment list. Then show open alarms.",
@@ -351,15 +354,14 @@ Every failure is a plain sentence on screen; the diagnostic log is `<data>/logs/
 not skip the launchers' setup.)
 
 **Development.** In a checkout (no launcher beside `backend/`) `python backend/start_viewer.py` runs `python -m local_ai.cli setup` first, then starts the backend. The setup package is Python
-standard library only, so it runs before the backend's own dependencies exist. Tests: `python -m unittest discover -s tests` from `backend/` (the setup is tested with fakes: nothing real is installed,
-started or downloaded).
+standard library only, so it runs before the backend's own dependencies exist.
 
 **Export with FIN Backend (the Studio).** The button builds the whole ZIP in the browser, from `npm run dev` or from a production build (`dist/`) alike, and downloads it; no dev server, no Python on the
 Studio's PC and no packages are needed. The backend, `config.json` and the launchers reach the Studio as `export-assets.json` (`scripts/exportAssets.ts`: served by the dev server, written into `dist/`
 by `vite build`); a missing file stops the build, and the Studio refuses an incomplete set. A project whose models, textures and map images total more than 3 GiB, or with a single file of 2 GiB or more,
 is refused before anything is read or built (`src/lib/exportLimits.ts`); the project folder is only read, never changed. `SHA256SUMS.txt` lists every file except itself; check it with
 `Verify_Files.bat` (Windows), `shasum -a 256 -c SHA256SUMS.txt` (macOS) or `sha256sum -c SHA256SUMS.txt` (Ubuntu). To add a backend file to the export, name it in `BACKEND_EXPORT_FILES`
-(`src/lib/backendExport.ts`; `backend/tests/test_backend_export.py` fails when an exported module imports one that is not listed). Tests: `npm run test:export-distribution`.
+(`src/lib/backendExport.ts`; an exported module that imports one the list lacks makes the exported backend fail at start with `ModuleNotFoundError`).
 
 **Updating an installation (`config.local.json`).** Every export writes `backend/config.json`, so extracting a newer ZIP over an installation replaces it, before any
 script runs; nothing kept in `config.json` can survive an update. The operator's settings therefore live in `backend/config.local.json`, which no export contains: the
@@ -469,23 +471,7 @@ Environment values override `config.json`; an invalid value is ignored. No API k
 "Do I have anything unread waiting for me?", "Can you explain the current building conditions?" The rule-known "What is the current IAQ index?" must not
 call the model (`/api/chat/stats` shows the runs).
 
-**Tests and measurement**
-
-```powershell
-cd backend
-$env:EKO_NOTIFICATION_DB = "$env:TEMP\eko-test-notifications.db"      # keeps the tests off the real notification history
-python -m unittest tests.test_eko_chat_rules tests.test_eko_chat_metrics tests.test_eko_chat_projects tests.test_eko_chat_inventory tests.test_eko_chat_capabilities tests.test_eko_chat_messages tests.test_eko_chat_trace tests.test_eko_chat_alarms tests.test_eko_chat_scope tests.test_eko_chat_multi tests.test_eko_chat_analytics tests.test_eko_chat_points tests.test_eko_chat_analytics_chat tests.test_eko_chat_analytics_capabilities tests.test_eko_chat_planner tests.test_eko_chat_arabic_partial tests.test_config_overlay tests.test_fin_documents tests.test_backend_export tests.test_fin_projects
-cd ..
-python scripts/eko_chat_llm_benchmark.py                 # live: cold start, intent latency, end-to-end, accuracy (needs Ollama + the model)
-python scripts/eko_chat_llm_benchmark.py --unavailable   # how the chat behaves with Ollama off
-python scripts/eko_chat_llm_benchmark.py --simulate      # checks the harness only; its times mean nothing
-```
-
-The two test modules cover the rule-based answers (`chat.provider = "rules"`) and the building-metric questions, against a fake FIN (`tests/fake_fin.py`) and a
-throwaway notification database; no model is built or called and there is no network. The planner (`test_eko_chat_planner.py`: the Ollama wire against a mock transport, every tool through the planning loop, grounding, rounds, deadline, project and session scope) is tested with scripted models; the one-intent path (`eko_chat/llm.py`) is covered by the older suites with `chat.planner` false, and
-neither test checks a real model's accuracy or speed, or live FIN. `pytest tests/test_eko_chat_rules.py tests/test_eko_chat_metrics.py` also works from `backend/`.
-
-**Limitations.** A 4B model misreads some phrasings (the benchmark's accuracy line shows how many on your machine); a misread becomes a
+**Limitations.** A 4B model misreads some phrasings; a misread becomes a
 wrong-but-read-only lookup or a "could you be more specific", never a write. The model sees one question at a time (no conversation memory)
 and the English prompt works best for English. Equipment names must be written in the question, so "the fan coil on level 2" cannot be resolved.
 Streaming is not used: the answer arrives whole, after the model call.

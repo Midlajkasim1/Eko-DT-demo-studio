@@ -10,7 +10,6 @@ import copy
 DEFAULTS = {'project_name': '',
  'fin_server_url': 'https://localhost',
  'display_name': '',
- 'documents_file': 'om-warranty.json',
  'chat': {'enabled': False,
           'fast_router': True,
           'max_concurrent_llm': 2,
