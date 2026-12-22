@@ -75,6 +75,27 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
   const [withProperties, setWithProperties] = useState(false)
   const [busy, setBusy] = useState<{ done: number; total: number; job: string } | null>(null)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [rowExport, setRowExport] = useState<string | null>(null)
+  const exportRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!exportOpen) return
+    const onPointer = (e: MouseEvent) => {
+      if (!exportRef.current?.contains(e.target as Node)) setExportOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setExportOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [exportOpen])
 
   useEffect(() => {
     const engine = engineRef.current
@@ -142,6 +163,7 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
   })
 
   const listedGroups = listed.flatMap(m => m.storeys.map(s => ({ modelId: m.rec.modelId, groups: s.groups })))
+  const listedTicked = checkStateOf(tallyCategories(listedGroups.flatMap(l => l.groups))) === 'checked'
   const setListed = (ticked: boolean) => setGroups(listedGroups.flatMap(l => l.groups), ticked)
 
   const allGroups = [...entries.values()].flatMap(e => e.data?.storeys.flatMap(s => s.categories) ?? [])
@@ -205,8 +227,8 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
       setMessage({
         tone: 'error',
         text: includeHidden
-          ? 'Nothing here is ticked.'
-          : 'Nothing ticked here is shown in the 3D view. Turn on Include hidden to export it.',
+          ? 'Nothing here is selected.'
+          : 'Nothing selected here is shown in the 3D view. Select Include hidden elements to export it.',
       })
       return
     }
@@ -246,21 +268,30 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
     }
   }
 
-  const exportButtons = (scope: Scope, title: string) => (
+  const exportButtons = (scope: Scope, title: string, key: string) => (
     <span className="al-mt-export">
-      {(['csv', 'json'] as Format[]).map(format => (
-        <button
-          key={format}
-          type="button"
-          className="al-mt-export-btn"
-          disabled={!!busy}
-          title={`Export ${title} as ${format.toUpperCase()}`}
-          aria-label={`Export ${title} as ${format.toUpperCase()}`}
-          onClick={() => void runExport(scope, format)}
-        >
-          {format.toUpperCase()}
-        </button>
-      ))}
+      {rowExport === key
+        ? (['csv', 'json'] as Format[]).map(format => (
+            <button
+              key={format}
+              type="button"
+              className="al-mt-export-btn"
+              disabled={!!busy}
+              aria-label={`Export ${title} as ${format.toUpperCase()}`}
+              onClick={() => {
+                setRowExport(null)
+                void runExport(scope, format)
+              }}
+            >
+              {format.toUpperCase()}
+            </button>
+          ))
+        : (
+            <button type="button" className="al-mt-export-icon" disabled={!!busy} title={`Export ${title}`}
+              aria-label={`Export ${title}`} onClick={() => setRowExport(key)}>
+              <i className="bx bx-download" aria-hidden="true" />
+            </button>
+          )}
     </span>
   )
 
@@ -273,81 +304,78 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
   }).length
   const percent = busy?.total ? Math.round((busy.done / busy.total) * 100) : 0
 
-  const exportTile = (perModel: boolean, iconName: string, title: string, detail: string) => (
-    <div className="al-mt-tile">
-      <span className="al-mt-tile-icon"><i className={`bx ${iconName}`} aria-hidden="true" /></span>
-      <span className="al-mt-tile-text">
-        <span className="al-mt-tile-title">{title}</span>
-        <span className="al-mt-tile-detail">{loading ? 'Reading the models…' : detail}</span>
+  const exportRow = (perModel: boolean, title: string, detail: string) => (
+    <div className="al-export-choice">
+      <span className="al-export-choice-text">
+        <span className="al-export-choice-title">{title}</span>
+        <span className="al-sub">{loading ? 'Reading the models…' : detail}</span>
       </span>
-      <span className="al-mt-tile-actions">
-        {(['csv', 'json'] as Format[]).map(format => {
-          const running = busy?.job === `all-models|${perModel}|${format}`
-          return (
-            <button
-              key={format}
-              type="button"
-              className={`al-mt-btn ${format === 'csv' ? 'al-mt-btn-primary' : ''}`}
-              disabled={!!busy || loading || !tickedModels}
-              aria-label={`${title}: export ${format.toUpperCase()}`}
-              onClick={() => void runExport({ label: 'all-models', modelIds: records.map(r => r.modelId) }, format, perModel)}
-            >
-              <i className={`bx ${running ? 'bx-loader-alt bx-spin' : 'bx-download'}`} aria-hidden="true" />
-              {running ? `${percent}%` : format.toUpperCase()}
-            </button>
-          )
-        })}
-      </span>
+      {(['csv', 'json'] as Format[]).map(format => (
+        <button
+          key={format}
+          type="button"
+          className="al-mt-btn"
+          disabled={!!busy || loading || !tickedModels}
+          aria-label={`${title}: export ${format.toUpperCase()}`}
+          onClick={() => {
+            setExportOpen(false)
+            void runExport({ label: 'all-models', modelIds: records.map(r => r.modelId) }, format, perModel)
+          }}
+        >
+          {format.toUpperCase()}
+        </button>
+      ))}
     </div>
   )
 
   return (
     <div className="al-mt">
-      <p className="ds-hint al-hint">
-        Tick what to export; the 3D view does not change. Include hidden also exports what the 3D view hides right now.
-        Each model, level and class exports on its own from its row.
+      <div className="al-toolbar">
+        <span className="al-mt-search">
+          <i className="bx bx-search" aria-hidden="true" />
+          <input placeholder="Search models, levels and classes" aria-label="Search models, levels and classes" value={query} onChange={e => setQuery(e.target.value)} />
+        </span>
+        <button type="button" className="al-mt-link" disabled={!!q} onClick={() => setAllOpen(!anyLevelOpen)}>
+          {anyLevelOpen ? 'Collapse all' : 'Expand all'}
+        </button>
+        <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(!listedTicked)}>
+          {listedTicked && listedGroups.length ? 'Clear selection' : q ? 'Select listed' : 'Select all'}
+        </button>
+        <span className="al-toolbar-end">
+          <div className="al-menu-wrap" ref={exportRef}>
+            <button type="button" className="al-mt-btn al-mt-btn-primary" aria-haspopup="menu" aria-expanded={exportOpen}
+              disabled={loading || !records.length} onClick={() => setExportOpen(!exportOpen)}>
+              <i className={`bx ${busy ? 'bx-loader-alt bx-spin' : 'bx-download'}`} aria-hidden="true" />
+              {busy ? `Exporting ${percent}%` : 'Export'}
+              <i className="bx bx-chevron-down" aria-hidden="true" />
+            </button>
+            {exportOpen && (
+              <div className="al-menu al-export-pop" role="menu">
+                {exportRow(false, 'All models, one file', `${plural(ticked, 'element')} from ${plural(tickedModels, 'model')}`)}
+                {exportRow(true, 'Each model, separate files', `${plural(tickedModels, 'file')} in one .zip`)}
+                <hr className="al-menu-sep" />
+                <label className="al-mt-option" title="Also export elements the 3D view hides right now: hidden models and layers, levels, or elements hidden in the dashboard tree.">
+                  <input type="checkbox" checked={includeHidden} onChange={e => setIncludeHidden(e.target.checked)} />
+                  Include hidden elements
+                </label>
+                <label className="al-mt-option" title="Adds every property set and quantity as extra columns. Slower on large models.">
+                  <input type="checkbox" checked={withProperties} onChange={e => setWithProperties(e.target.checked)} />
+                  All properties
+                </label>
+              </div>
+            )}
+          </div>
+        </span>
+      </div>
+      <p className="al-hint-line">
+        Select what to export. The 3D view does not change.{' '}
+        {loading ? 'Reading the models…' : `${ticked.toLocaleString()} of ${plural(overall.total, 'element')} selected in ${plural(records.length, 'model')}.`}
       </p>
-
-      <section className="al-mt-card al-mt-summary">
-        <div className="al-mt-summary-top">
-          <div className="al-mt-stats">
-            <div className="info-stat">
-              <span className="info-stat-label">Ticked</span>
-              <span className="info-stat-value accent">{loading ? '…' : ticked.toLocaleString()}</span>
-            </div>
-            <div className="info-stat">
-              <span className="info-stat-label">Elements</span>
-              <span className="info-stat-value">{loading ? '…' : overall.total.toLocaleString()}</span>
-            </div>
-            <div className="info-stat">
-              <span className="info-stat-label">Models</span>
-              <span className="info-stat-value">{records.length}</span>
-            </div>
-          </div>
-          <div className="al-mt-options">
-            <label className="al-mt-option" title="Also export elements the 3D view hides right now: hidden models and layers, levels, or elements hidden in the dashboard tree.">
-              <input type="checkbox" checked={includeHidden} onChange={e => setIncludeHidden(e.target.checked)} />
-              Include hidden
-            </label>
-            <label className="al-mt-option" title="Adds every property set and quantity as extra columns. Slower on large models.">
-              <input type="checkbox" checked={withProperties} onChange={e => setWithProperties(e.target.checked)} />
-              All properties
-            </label>
-          </div>
+      {busy && (
+        <div className="al-mt-progress" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          <span style={{ width: `${percent}%` }} />
         </div>
-        <div className="al-mt-tiles">
-          {exportTile(false, 'bxs-file', 'All models, one file',
-            `${plural(ticked, 'element')} from ${plural(tickedModels, 'model')}`)}
-          {exportTile(true, 'bxs-file-archive', 'Each model, separate files',
-            `${plural(tickedModels, 'file')} in one .zip`)}
-        </div>
-        {busy && (
-          <div className="al-mt-progress" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-            <span style={{ width: `${percent}%` }} />
-          </div>
-        )}
-      </section>
-
+      )}
       {busy && (
         <p className="al-mt-status">
           Reading {busy.done.toLocaleString()} of {plural(busy.total, 'element')}{withProperties ? ' with their properties' : ''}…
@@ -356,25 +384,6 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
       {!busy && message && <p className={message.tone === 'ok' ? 'al-notice' : 'al-error'}>{message.text}</p>}
 
       <section className="al-mt-card">
-        <header className="al-mt-head">
-          <i className="bx bxs-data al-mt-head-icon" aria-hidden="true" />
-          <span className="al-mt-head-title">Model elements</span>
-          <span className="al-mt-head-tools">
-            <button type="button" className="al-mt-link" disabled={!!q} onClick={() => setAllOpen(!anyLevelOpen)}>
-              {anyLevelOpen ? 'Collapse all' : 'Expand all'}
-            </button>
-            <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(true)}>
-              {q ? 'Tick listed' : 'Tick all'}
-            </button>
-            <button type="button" className="al-mt-link" disabled={!listedGroups.length} onClick={() => setListed(false)}>
-              {q ? 'Untick listed' : 'Untick all'}
-            </button>
-            <span className="al-mt-search">
-              <i className="bx bx-search" aria-hidden="true" />
-              <input placeholder="Search models, levels and classes" aria-label="Search models, levels and classes" value={query} onChange={e => setQuery(e.target.value)} />
-            </span>
-          </span>
-        </header>
         <div className="al-mt-tree" role="tree" aria-label="Model elements">
           {!records.length && <p className="al-sub al-empty">No model is loaded.</p>}
           {records.length > 0 && !listed.length && <p className="al-sub al-empty">Nothing matches.</p>}
@@ -398,7 +407,7 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
                   <span className="al-mt-count">
                     {entry?.status === 'ready' ? countText(modelTally) : entry?.status === 'error' ? 'Could not read' : 'Reading…'}
                   </span>
-                  {entry?.data && exportButtons({ label: name, modelIds: [modelId] }, name)}
+                  {entry?.data && exportButtons({ label: name, modelIds: [modelId] }, name, modelKey)}
                 </div>
 
                 {modelOpen && storeys.map(({ storey, groups }) => {
@@ -415,7 +424,7 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
                         {icon('bx-layer')}
                         <button type="button" className="al-mt-label" onClick={() => toggle(storey.key)}>{level}</button>
                         <span className="al-mt-count">{countText(storeyTally)}</span>
-                        {exportButtons({ label: `${name}-${level}`, modelIds: [modelId], only: (s, g) => s === storey && groups.includes(g) }, `${name} ${level}`)}
+                        {exportButtons({ label: `${name}-${level}`, modelIds: [modelId], only: (s, g) => s === storey && groups.includes(g) }, `${name} ${level}`, storey.key)}
                       </div>
 
                       {storeyOpen && groups.map(group => {
@@ -433,7 +442,7 @@ export function ModelElementsPanel({ engineRef, projectName }: Props) {
                               {icon('bxs-folder', 'al-mt-icon-folder')}
                               <button type="button" className="al-mt-label" title={group.category ?? undefined} onClick={() => toggle(group.key)}>{label}</button>
                               <span className="al-mt-count">{countText(groupTally)}</span>
-                              {exportButtons({ label: `${name}-${level}-${label}`, modelIds: [modelId], only: (_, g) => g === group }, `${label} on ${level}`)}
+                              {exportButtons({ label: `${name}-${level}-${label}`, modelIds: [modelId], only: (_, g) => g === group }, `${label} on ${level}`, group.key)}
                             </div>
 
                             {groupOpen && shown.map(id => (

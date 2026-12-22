@@ -29,7 +29,7 @@ export default function ViewerApp() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [standalone, setStandalone] = useState(false)
-  const [auth, setAuth] = useState<'checking' | 'required' | 'error' | 'authed'>('checking')
+  const [auth, setAuth] = useState<'checking' | 'required' | 'ended' | 'error' | 'authed'>('checking')
   const [sessionInfo, setSessionInfo] = useState<{ displayName?: string; serverUrl?: string }>({})
   const progressActive = useLoadingProgressStore(s => s.sessionActive)
 
@@ -45,7 +45,7 @@ export default function ViewerApp() {
     checkSession().then(s => {
       if (!mounted) return
       setSessionInfo({ displayName: s.displayName, serverUrl: s.serverUrl })
-      setAuth(!s.reachable || s.authenticated ? 'authed' : s.error ? 'error' : 'required')
+      setAuth(!s.reachable || s.authenticated ? 'authed' : s.error ? 'error' : s.ended ? 'ended' : 'required')
     })
     return () => { mounted = false }
   }, [authTry])
@@ -306,11 +306,12 @@ export default function ViewerApp() {
           {/* Sign-in gate — models keep streaming in behind it */}
           {auth !== 'authed' && (
             <SignInOverlay
-              ready={auth === 'required' || auth === 'error'}
+              ready={auth !== 'checking'}
               displayName={sessionInfo.displayName}
               serverUrl={sessionInfo.serverUrl}
-              notice={auth === 'error' ? 'Your sign-in could not be checked (server or network error). Retry, or sign in again.' : undefined}
-              onRetry={() => setAuthTry(n => n + 1)}
+              notice={auth === 'error' ? 'Your sign-in could not be checked (server or network error). Retry, or sign in again.'
+                : auth === 'ended' ? 'Your session ended. Sign in again.' : undefined}
+              onRetry={auth === 'error' ? () => setAuthTry(n => n + 1) : undefined}
               onSuccess={() => setAuth('authed')}
             />
           )}

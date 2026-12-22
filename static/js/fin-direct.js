@@ -1307,7 +1307,6 @@
     this.workorderPayload = { timestamp: null, source: 'fin', orders: [], error: '' };
     this._flight = null;
     this._at = 0;
-    this._docs = undefined;
   }
 
   Session.prototype._load = async function () {

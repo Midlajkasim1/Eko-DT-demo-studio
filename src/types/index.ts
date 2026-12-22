@@ -331,7 +331,6 @@ export interface RecentProjectCard {
 /** Same shapes as the backend config.json blocks of the same name */
 export interface FinEquipmentClasses {
   system_tags?: string[]
-  meter_tags?: string[]
   type_priority?: string[]
 }
 
@@ -386,10 +385,12 @@ export interface HeatmapSetup {
   /**
    * Storey names that are not Ground, Level 1, or Roof. `name` is the name in the model.
    * `floor` is ground, basement, roof, or a level number (1 is the first floor).
-   * Absent keeps FPL as the ground floor. A saved list replaces that.
+   * Each project keeps its own list. Absent maps nothing.
    * The level list keeps the floor's own name, such as Ground floor.
    */
   storeyFloors?: { name: string; floor: string }[]
+  /** Numbered storeys count from Level 1 as the ground floor, and Level 0 is the basement. Absent counts from Level 0. */
+  levelOneGround?: boolean
   /** Draw room colours and occupancy markers through the walls. Absent is off. */
   seeThrough?: boolean
   /** Hide roofs and ceilings while the heatmap is open. Absent leaves them on. */

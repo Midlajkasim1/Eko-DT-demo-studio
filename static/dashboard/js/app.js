@@ -975,7 +975,7 @@
           <label class="rpfld"><span class="tCap">${esc(E.t('signInServer'))}</span><input class="dgfin" name="server" type="text" dir="ltr" autocomplete="url" required value="${esc(f.server)}"></label>
           <label class="rpfld"><span class="tCap">${esc(E.t('signInUser'))}</span><input class="dgfin" name="user" type="text" dir="auto" autocomplete="username" required value="${esc(f.user)}"></label>
           <label class="rpfld"><span class="tCap">${esc(E.t('signInPass'))}</span><input class="dgfin" name="pass" type="password" dir="ltr" autocomplete="current-password" required></label>
-          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(f.err === 'denied' ? 'signInDenied' : 'signInFailed'))}</p>` : ''}
+          ${f.err ? `<p class="tCap signinerr" role="alert">${esc(E.t(SIGN_IN_ERRORS[f.err] || 'signInFailed'))}</p>` : ''}
           <button class="btnP" type="submit"${f.busy ? ' disabled' : ''}>${esc(E.t(f.busy ? 'signingIn' : 'signIn'))}</button></form>`
         : `<div class="row gap8"><button class="btnP" data-act="signIn">${esc(E.t('signIn'))}</button></div>`;
       return `<div class="scrim"></div><div class="dlg dlgsignin" role="dialog" aria-modal="true" aria-label="${esc(E.t(tk))}">
@@ -1709,6 +1709,8 @@
   /* Sign out ends the FIN session only. The backend process stays up, so the
      packaged Sign in button can open /login on the same server. */
   let signingOut = false;
+  /* A standalone export sits inside FIN, which asks for its own sign-in on a reload */
+  const readsFinDirectly = () => !!(window.INJECTED_PROJECT_CONFIG?.fin?.directMode);
   function packagedViewer(){
     if(window.EKO_RUNTIME === 'studio') return false;
     if(window.EKO_RUNTIME === 'packaged') return true;
@@ -1730,6 +1732,7 @@
     const inj = window.INJECTED_PROJECT_CONFIG || {};
     return typeof inj.signIn === 'function' && !(inj.fin && inj.fin.directMode) ? inj.signIn : null;
   }
+  const SIGN_IN_ERRORS = { denied:'signInDenied', no_access:'signInNoAccess', no_site:'signInNoSite', no_answer:'signInNoAnswer' };
   const signInField = name => document.querySelector(`.signinform input[name="${name}"]`);
   function showSignedOut(why){
     try{ if(window.EKO_CTL && window.EKO_CTL.ACTS.ctlLockNow) window.EKO_CTL.ACTS.ctlLockNow(); }catch(e){}   /* the control session ends with the user */
@@ -1757,7 +1760,7 @@
     Promise.resolve().then(() => signIn(user, pass, server)).catch(() => 'failed').then(result => {
       if(window.EKO !== E || !E.state.signedOut) return;
       if(result === 'ok'){ resumeSignedIn(); return; }
-      E.set({ signInForm:{ user, server, busy:false, err: result === 'denied' ? 'denied' : 'failed' } });
+      E.set({ signInForm:{ user, server, busy:false, err: result } });
       signInField('pass')?.focus();
     });
   });
@@ -2020,7 +2023,7 @@
       });
     },
     /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
-    signIn(){ if(packagedViewer()){ location.assign('/login'); return; } location.reload(); },
+    signIn(){ if(packagedViewer() && !readsFinDirectly()){ location.assign('/login'); return; } location.reload(); },
     wallOpen(){ const url = wallUrl(wallScope(), 'tab', E.state.wallCfgId); E.state.dlg = null; if(window.__wallOpenHook) window.__wallOpenHook(url); else window.open(url, '_blank', 'noopener'); render(); },   /* D107 */
     /* D109: the control room settings dialog, per display */
     wallCfg(el){ const id = E.state.wallCfgId || 'default', k = el.dataset.k, v = el.value, patch = {};
@@ -2440,7 +2443,6 @@
       run();
       E._hmTimer = setInterval(run, 1000);
     },
-    hmFloor(el){ E.set({ hmFloor: el.dataset.v }); },
     hmList(el){
       const next = el.dataset.v === 'rooms' ? 'rooms' : 'sensors';
       if(next !== 'rooms' && E.state.hmRoomView){ endRoomFly({ hmList: next }); return; }

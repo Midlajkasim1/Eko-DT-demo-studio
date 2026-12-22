@@ -462,7 +462,7 @@ def _pdf_filename(name: str) -> str:
 
 
 def load_documents(project: Optional[str] = None) -> dict:
-    """Re-read the catalog each call so an edit shows up on the next poll.
+    """The manuals saved in the project's Documents tab.
 
     Only the list the project saved is read. A manual is a record of
     ONE FIN project, so only that project's are listed: another project's equipment is never
@@ -1320,7 +1320,7 @@ def _polling_alive() -> bool:
 
 def _ensure_polling():
     """Start the FIN loops when a dashboard is open, and stop them when none is."""
-    if _polling_wanted() and client and client.is_authenticated and PROJECT_NAME:
+    if _polling_wanted() and client and client.is_authenticated and PROJECT_NAME and PROJECT_CHECK.get("problem") != "refused":
         if not _polling_alive():
             _start_polling()
     elif _polling_alive():
@@ -1465,6 +1465,8 @@ class StatusResponse(BaseModel):
     # None = not checked (no session). The name never comes from FIN, so `project_source` says
     # where it came from: "request" (typed at sign-in), "project" (the open project) or "default" (config.json)
     project_validated: Optional[bool] = None
+    # Why it was not validated: "no_answer", "refused", "not_found" or "unknown"
+    project_problem: Optional[str] = None
     project_source: Optional[str] = None
     project_id: Optional[str] = None
 
@@ -1479,7 +1481,7 @@ class ValidateMappingRequest(BaseModel):
 
 # What the last sign-in / project switch found. FIN does not return a project name, so
 # `source` records where the name in use came from.
-PROJECT_CHECK: dict = {"validated": None, "source": None}
+PROJECT_CHECK: dict = {"validated": None, "problem": None, "source": None}
 # The Studio project and settings the last sign-in or switch applied
 APPLIED_SWITCH: Optional[str] = None
 
@@ -1494,11 +1496,17 @@ def _is_error_grid(text: str) -> bool:
     return bool(re.search(r"\berr\b", first))
 
 
-async def _validate_project(c) -> bool:
-    """One project-scoped read of a single equip record: proves the project name resolves
+async def _project_problem(c) -> Optional[str]:
+    """One project-scoped read of a single equip record. None proves the project name resolves
     on this FIN server and the session can read it. Cheap by design, no site scan."""
     status, text = await c.fetch_probe(f"/api/{quote(c.project_name, safe='')}/read?filter=equip&limit=1")
-    return status == 200 and text is not None and not _is_error_grid(text)
+    if status is None or status >= 500:
+        return "no_answer"
+    if status in (401, 403):
+        return "refused"
+    if status == 404 or (status == 200 and _is_error_grid(text)):
+        return "not_found"
+    return None if status == 200 else "unknown"
 
 
 async def _serves_standard_site(c) -> bool:
@@ -1633,6 +1641,14 @@ def _login_target(req, managed: bool, typed: str) -> tuple[str, str]:
     return server_url, typed or base_name
 
 
+# Shown on an exported dashboard's sign-in screen. Never 404: the viewer reads that as a missing route.
+SITE_REFUSALS = {
+    "refused": (403, "This account does not have access to this site. Sign in with another account."),
+    "not_found": (409, "This site was not found on the server. Check the server address."),
+    "no_answer": (503, "The building server did not answer. Try again in a moment."),
+}
+
+
 @app.post("/api/fin/login")
 async def login(req: LoginRequest, request: Request, response: Response):
     """Authenticate with FIN server using SCRAM-SHA-256. Success also opens this browser's user
@@ -1652,9 +1668,13 @@ async def login(req: LoginRequest, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Authentication failed")
 
     try:
+        problem = await _project_problem(candidate) if project else None
+        if problem in SITE_REFUSALS and not managed:
+            status, detail = SITE_REFUSALS[problem]
+            raise HTTPException(status_code=status, detail=detail)
         await candidate.check_superuser()
         async with _fin_lock():
-            return await _install_login(req, request, response, candidate, managed, typed, server_url, project)
+            return await _install_login(req, request, response, candidate, managed, typed, server_url, project, problem)
     except BaseException:
         if client is not candidate:   # it never became the shared client (the request ended while it waited)
             try:
@@ -1665,7 +1685,7 @@ async def login(req: LoginRequest, request: Request, response: Response):
 
 
 async def _install_login(req, request: Request, response: Response, candidate, managed: bool, typed: str,
-                         server_url: str, project: str):
+                         server_url: str, project: str, problem: Optional[str]):
     """FIN accepted the sign-in: only now does anything shared change. Runs under _fin_lock, so no other sign-in, project
     switch or sign-out changes the client, the project or the polling while this one is part way through."""
     global client, FIN_SERVER_URL, PROJECT_NAME, PROJECT_CHECK, TYPED_NAME, STANDARD_VERIFIED, POLL_OWNER, APPLIED_SWITCH
@@ -1696,7 +1716,7 @@ async def _install_login(req, request: Request, response: Response, candidate, m
     # Signed in is not the same as usable: the project name must resolve on this server too.
     # With no project name there is nothing to check or poll.
     if project:
-        PROJECT_CHECK = {"validated": await _validate_project(client), "source": name_source}
+        PROJECT_CHECK = {"validated": problem is None, "problem": problem, "source": name_source}
         if managed and await _serves_standard_site(client):
             apply_studio_settings(req.settings, req.project_id, standard=True)
             FIN_SERVER_URL, PROJECT_NAME = server_url, project   # the session's, not config.json's
@@ -1707,7 +1727,7 @@ async def _install_login(req, request: Request, response: Response, candidate, m
         else:
             _ensure_polling()
     else:
-        PROJECT_CHECK = {"validated": None, "source": name_source}
+        PROJECT_CHECK = {"validated": None, "problem": None, "source": name_source}
     if managed:
         APPLIED_SWITCH = _switch_key(req.settings, req.project_id)
     _open_session(request, response, req.username, candidate.project_name or "", candidate.base_url)
@@ -1782,10 +1802,10 @@ async def _switch_project(req: ProjectSettingsRequest, request: Request):
     client.last_point_rows = []
     client.last_alarm_read_ok = None   # the previous project's "FIN answered" says nothing about this one
     name_source = _name_source(bool(kept) and "project_name" not in ACTIVE_OVERRIDES)
-    PROJECT_CHECK = {
-        "validated": await _validate_project(client) if PROJECT_NAME else None,
-        "source": name_source,
-    }
+    problem = await _project_problem(client) if PROJECT_NAME else None
+    PROJECT_CHECK = {"validated": problem is None if PROJECT_NAME else None, "problem": problem, "source": name_source}
+    if problem == "refused":
+        client.is_authenticated = False   # the FIN session ended, as in FinScramClient._fetch
     if PROJECT_NAME and await _serves_standard_site(client):
         apply_studio_settings(req.settings, req.project_id, standard=True)
         FIN_SERVER_URL, PROJECT_NAME = client.base_url, client.project_name
@@ -2162,6 +2182,7 @@ async def get_status():
         server_url=FIN_SERVER_URL,
         display_name=_display_name(),
         project_validated=PROJECT_CHECK["validated"] if client and client.is_authenticated else None,
+        project_problem=PROJECT_CHECK.get("problem") if client and client.is_authenticated else None,
         project_source=PROJECT_CHECK["source"] if client and client.is_authenticated else None,
         project_id=ACTIVE_PROJECT_ID,
     )
@@ -2940,11 +2961,11 @@ async def write_point(req: PointWriteRequest, request: Request):
     async with _fin_lock():
         user = _require_user(request)
         if PROJECT_CHECK.get("validated") is not True or user["site"] != client.project_name:
-            raise HTTPException(status_code=409, detail="Sign in for the current FIN project before changing a point.")
+            raise HTTPException(status_code=409, detail="Sign in again for this project before changing a point.")
         if ACTIVE_PROJECT_ID and unquote(request.headers.get(PROJECT_HEADER, "")) != ACTIVE_PROJECT_ID:
             raise HTTPException(status_code=409, detail="The backend is serving a different project.")
         if user["user_id"] != POLL_OWNER or user.get("fin_server") != client.base_url:
-            raise HTTPException(status_code=403, detail="This browser does not hold the active FIN control session.")
+            raise HTTPException(status_code=403, detail="This browser does not hold the active control session.")
         return await _write_scoped_point(req, user)
 
 
@@ -2955,7 +2976,7 @@ async def _write_scoped_point(req: PointWriteRequest, user: dict):
     if req.action not in ("set", "auto"):
         raise HTTPException(status_code=400, detail="action is set or auto")
     if _ref_project("@" + point_id) != client.project_name:
-        raise HTTPException(status_code=403, detail="The point does not belong to this FIN project.")
+        raise HTTPException(status_code=403, detail="The point does not belong to this project.")
     eq, point = _controlled_point(point_id)
     if not _eligible_control_point(eq, point) or point_id not in _point_control_rights(user):
         raise HTTPException(status_code=403, detail="This point is not approved for this operator.")
@@ -3164,7 +3185,7 @@ async def logout(request: Request, response: Response):
         # Drop the reference before the await so a second sign-out does not close the same client twice.
         current = client
         client = None
-        PROJECT_CHECK = {"validated": None, "source": None}
+        PROJECT_CHECK = {"validated": None, "problem": None, "source": None}
         if current:
             try:
                 await current.close()
@@ -3212,11 +3233,11 @@ async def get_fin_file(request: Request, ref: str, download: int = 0):
     if resp.status_code in (401, 403):
         await resp.aclose()
         client.is_authenticated = False
-        raise HTTPException(status_code=401, detail="FIN session ended")
+        raise HTTPException(status_code=401, detail="Your session ended. Sign in again.")
     ctype = (resp.headers.get("content-type") or "").lower()
     if resp.status_code != 200 or "html" in ctype or ctype.startswith("text/") or "json" in ctype:
         await resp.aclose()
-        raise HTTPException(status_code=502, detail="FIN did not return the PDF")
+        raise HTTPException(status_code=502, detail="The document could not be opened.")
 
     async def body():
         try:
@@ -3495,7 +3516,7 @@ async def _fetch_fin_pdf(ref: str) -> bytes:
     try:
         ctype = (resp.headers.get("content-type") or "").lower()
         if resp.status_code != 200 or "html" in ctype or ctype.startswith("text/") or "json" in ctype:
-            raise eko_chat_docs.DocError("FIN did not return the PDF.")
+            raise eko_chat_docs.DocError("The document could not be opened.")
         data = bytearray()
         async for chunk in resp.aiter_bytes(65536):
             data += chunk
@@ -3520,7 +3541,7 @@ async def build_doc_index(project: str) -> Optional[dict]:
             except eko_chat_docs.DocError as exc:
                 entry.update(status="failed", reason=str(exc))
             except Exception:                    # a link failure, a closed session: this document is left out for now, and says so
-                entry.update(status="failed", reason="FIN could not be reached for this document.")
+                entry.update(status="failed", reason="The building server could not be reached for this document.")
         if pages:
             entry.update(status="ok", pages=len(pages))
             chunks += eko_chat_docs.chunk_pages(pages, entry)

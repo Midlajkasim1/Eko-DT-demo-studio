@@ -1322,11 +1322,6 @@ window.EKO_A = (function(){
       : '';
     const unit = mode === 'occ' ? '' : mode === 'comfort' ? E.t('hmUnitDt') : mode === 'hum' ? E.t('hmUnitPpl') : mode === 'energy' ? E.t('hmUnitKwh') : E.t('hmUnitTemp');
     const mseg = (lbl, on, v) => `<button class="hmseg" data-on="${on}" data-act="hmMode" data-v="${v}">${esc(lbl)}</button>`;
-    const fseg = (lbl, on, v) => `<button class="hmfloor" data-on="${on}" data-act="hmFloor" data-v="${esc(v)}">${esc(lbl)}</button>`;
-    const realFloors = (d.floors || []).filter(f => f && f !== 'All');
-    const floorBar = realFloors.length > 1
-      ? `<span class="row gap4 msA">${['All'].concat(realFloors).map(f => fseg(f==='All'?E.t('fltAll'):f, s.hmFloor===f, f)).join('')}</span>`
-      : '';
     const kwhs = [...new Map((d.zones || []).filter(z => z.kwh != null && isFinite(z.kwh))
       .map(z => [z.kwhId || z, z.kwh])).values()];
     const siteKwh = kwhs.length ? kwhs.reduce((n, v) => n + v, 0) : ((E.data.metrics || {}).energyTodayKwh);
@@ -1346,8 +1341,7 @@ window.EKO_A = (function(){
       : `${mseg(E.t('hmTemp'), mode==='temp', 'temp')}${mseg(E.t('hmComfort'), mode==='comfort', 'comfort')}${mseg(E.t('hmOcc'), mode==='hum', 'hum')}${mseg(E.t('hmPeople'), mode==='occ', 'occ')}`;
     return C().modShell(E, E.t('subHeat'), '', '',
       `<div class="hmwrap"><div class="row gap8">
-        <span class="row gap2">${modeBar}</span>
-        ${floorBar}</div>
+        <span class="row gap2">${modeBar}</span></div>
       <div class="alcard"${C().kpiAttrs('widget.heat.ranking')}><div class="alcardh"><span class="alcardt" data-dashboard-kpi-label>${esc(E.t(roomsOn ? 'hmRooms' : 'hmRanking'))}</span>
         ${listSwitch}<span class="alcardm">${esc(cap)}</span></div>
         <div class="col${roomsOn ? ' hmrooms' : ''}">${roomsOn ? roomRows : rankRows}</div>

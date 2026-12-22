@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
+import { useConfirm } from '@/hooks/useConfirm'
 import { useProjectStore } from '@/store/useProjectStore'
 import { hospitalHvacEnabled } from '@/lib/hospitalHvac'
 import { useFinStore } from '@/store/useFinStore'
@@ -95,6 +97,7 @@ const levelLabel = (key: string) => key || 'No level'
 const isCctvRow = (r: Row) => (r.eq ? !!r.eq.cctv : r.link?.kind === 'cctv')
 const pct = (score: number) => `${Math.round(score * 100)}%`
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+const KEPT_ON_SAVE = 'Nothing is kept until you press Save.'
 const fileLabel = (name: string) => name.split(/[/\\]/).pop() || name
 const PICKER_LIMIT = 60
 
@@ -119,10 +122,9 @@ function newLink(eq: LinkEquipment, guid: string, nameWords: boolean, el?: Model
   }
 }
 
-const HINTS: Record<Mode, string> = {
-  equip: 'Link each FIN equipment to its element in the model, or add one by name and GlobalId. A link keeps the IFC GlobalId, so it carries over to a revised model.',
-  cctv: 'Link each FIN camera to its element in the model, or add a camera by name and GlobalId, then set the room it is in. Frame the model as that camera should see the building, then Save this view. Locate in 3D opens that picture. FIN’s bimId is suggested first. Rooms come from the Spaces tab.',
-  space: 'Use a shared FIN source for a room, or choose separate sources for its readings. Select rooms to apply a source in bulk.',
+const HINTS: Record<Exclude<Mode, 'space'>, string> = {
+  equip: 'Link each FIN equipment to its model element. Click a row to see and change it.',
+  cctv: 'Link each FIN camera to its model element and room. Click a camera to see and change it.',
 }
 
 export function AssetLinksModal({ visible, onClose, engineRef }: AssetLinksModalProps) {
@@ -193,13 +195,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [pickerQuery, setPickerQuery] = useState('')
   const [pickerAll, setPickerAll] = useState(false)
-  const [roomsFor, setRoomsFor] = useState<string | null>(null)
   const [finFor, setFinFor] = useState<RoomSourcePicker | null>(null)
   const [finQuery, setFinQuery] = useState('')
   const [finKind, setFinKind] = useState<'all' | 'sensor' | 'equip' | 'kpi'>('all')
   const [separateRoom, setSeparateRoom] = useState<string | null>(null)
   const [selectedSpaces, setSelectedSpaces] = useState<Set<string>>(new Set())
-  const [batchOpen, setBatchOpen] = useState(false)
   const [batchReading, setBatchReading] = useState<RoomSource>('shared')
   const [batchSource, setBatchSource] = useState<{ name: string; finId?: string }>({ name: '' })
   const [batchSharedOnly, setBatchSharedOnly] = useState(false)
@@ -209,15 +209,21 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const declinedRef = useRef<Set<string>>(new Set())
   const declinedRoomsRef = useRef<Set<string>>(new Set())
   const [confirmClose, setConfirmClose] = useState(false)
+  const [confirmDialog, askConfirm] = useConfirm()
   const [cameraSource, setCameraSource] = useState<CameraSource>(initialSource)
-  const [exportOpen, setExportOpen] = useState(false)
+  const [selKey, setSelKey] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [subOpen, setSubOpen] = useState(false)
+  const [modelsOpen, setModelsOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [modelView, setModelView] = useState(false)
   const [importFile, setImportFile] = useState<string | null>(null)
   const [showTop, setShowTop] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const modelCount = useModelStore(s => s.models.filter(m => m.type !== 'glb').length)
-  const exportMenu = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const modelsRef = useRef<HTMLDivElement>(null)
   const spaceMode = mode === 'space'
 
   const initialText = useMemo(() => JSON.stringify(initial), [initial])
@@ -228,25 +234,28 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     if (confirmClose) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (pickerFor) setPickerFor(null)
-      else if (roomsFor) setRoomsFor(null)
+      if (menuOpen) setMenuOpen(false)
+      else if (modelsOpen) setModelsOpen(false)
+      else if (pickerFor) setPickerFor(null)
       else if (finFor) setFinFor(null)
-      else if (exportOpen) setExportOpen(false)
+      else if (selKey) setSelKey(null)
       else if (dirty) setConfirmClose(true)
       else onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dirty, confirmClose, onClose, pickerFor, roomsFor, finFor, exportOpen])
+  }, [dirty, confirmClose, onClose, pickerFor, finFor, menuOpen, modelsOpen, selKey])
 
   useEffect(() => {
-    if (!exportOpen) return
+    if (!menuOpen && !modelsOpen) return
     const onPointer = (e: MouseEvent) => {
-      if (!exportMenu.current?.contains(e.target as Node)) setExportOpen(false)
+      const target = e.target as Node
+      if (menuOpen && !menuRef.current?.contains(target)) setMenuOpen(false)
+      if (modelsOpen && !modelsRef.current?.contains(target)) setModelsOpen(false)
     }
     document.addEventListener('mousedown', onPointer)
     return () => document.removeEventListener('mousedown', onPointer)
-  }, [exportOpen])
+  }, [menuOpen, modelsOpen])
 
   useEffect(() => { linksRef.current = links }, [links])
   useEffect(() => {
@@ -441,11 +450,14 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     setLevel(ALL_LEVELS)
     setCollapsed(new Set())
     setPickerFor(null)
-    setRoomsFor(null)
     setFinFor(null)
     setSeparateRoom(null)
-    setBatchOpen(false)
     setSelectedSpaces(new Set())
+    setSelKey(null)
+    setMenuOpen(false)
+    setModelsOpen(false)
+    setAdding(false)
+    setImportText(null)
     setNotice(null)
     setError(null)
     if (next === 'space') {
@@ -470,6 +482,8 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     spacePick.current = next
     setPickedKeys(next)
   }
+
+  const allModelsPicked = modelChoices.every(m => pickedKeys.includes(m.key))
 
   const reloadFin = async () => {
     setLoadingFin(true)
@@ -684,11 +698,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const unlink = (row: Row) => {
     declinedRef.current.add(row.key)
     forget(row.key)
-    if (roomsFor === row.key) setRoomsFor(null)
     setLinks(prev => prev.filter(l => l !== row.link))
   }
   const openPicker = (row: Row) => {
-    setRoomsFor(null)
     setPickerFor(pickerFor === row.key ? null : row.key)
     setPickerQuery(finGuid(row.eq?.bimId) ?? '')
     setPickerAll(false)
@@ -911,12 +923,11 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     a.download = `${projectName || 'project'}-${file}.csv`
     a.click()
     URL.revokeObjectURL(url)
-    setExportOpen(false)
+    setMenuOpen(false)
   }
   const equipCsv = links.filter(l => l.kind !== 'space' && l.kind !== 'cctv')
   const cameraCsv = links.filter(l => l.kind === 'cctv')
   const roomCsv = links.filter(l => l.kind === 'space')
-  const tabCsv = mode === 'cctv' ? cameraCsv : mode === 'space' ? roomCsv : equipCsv
   const tabFile = mode === 'cctv' ? 'cctv' : mode === 'space' ? 'spaces' : 'equipment'
 
   const handleSave = async () => {
@@ -963,6 +974,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
   const shownSpaces = scopedSpaces.filter(r => {
     if (filter === 'added' && !r.link) return false
     if (filter === 'open' && r.link) return false
+    if (filter === 'problems' && spaceStatuses.get(r)!.tone !== 'bad') return false
     if (!q) return true
     const text = `${r.label} ${r.link?.equip ?? ''} ${Object.values(r.link?.heatSources ?? {}).join(' ')} ${r.guid} ${r.el?.modelName ?? ''}`
     return text.toLowerCase().includes(q)
@@ -987,25 +999,6 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     }
   }
 
-  const scanText = loadingModels
-    ? 'Models are still loading.'
-    : scan.state === 'scanning'
-    ? 'Reading the model…'
-    : scan.state === 'error'
-      ? `Model not read: ${scan.message}`
-      : mode === 'space'
-        ? elements
-          ? !modelChoices.length
-            ? 'No model is loaded.'
-            : pickedKeys.length
-              ? `${elements.length.toLocaleString()} spaces from ${pickedKeys.length} of ${modelChoices.length} models`
-              : 'No model ticked. Tick a model, then Scan.'
-          : spaceLinks.length
-            ? `${spaceLinks.length} saved rooms. Scan only to look for new ones.`
-            : 'Not scanned. Tick a model, then Scan.'
-        : elements
-          ? `${elements.length.toLocaleString()} equipment elements in the loaded models`
-          : 'No model read yet'
   const camsWithoutRoom = scoped.filter(r => r.link && !r.link.room).length
   const tabAuto = rows.filter(r => r.link && autoKeys.has(r.key)).length
   const tabAutoRooms = mode === 'cctv' ? rows.filter(r => r.link?.room && autoRooms.has(r.key)).length : 0
@@ -1052,20 +1045,23 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     { id: 'cctv', label: 'CCTV', icon: 'bxs-cctv', count: `${cctvLinkedCount}/${cctvRows.length}`, tip: 'Linked of all FIN cameras' },
     { id: 'space', label: 'Spaces', icon: 'bxs-grid', count: String(spaceLinks.length), tip: 'Rooms added for the heatmap' },
   ]
-  const listTitle = mode === 'space' ? 'Heatmap rooms' : mode === 'cctv' ? 'Camera links' : 'Equipment links'
-  const stats: [string, number, string?][] = mode === 'space'
-    ? [['Added', addedCount, 'accent'], ['Not added', openCount], ['Not in model', missingSpaces.length, missingSpaces.length ? 'bad' : undefined]]
-    : [
-        ['Linked', tabLinks.length, 'accent'],
-        ['Not linked', unlinked.length],
-        ['Suggested', autoMatches.length],
-        ...(mode === 'cctv' ? [['No room', camsWithoutRoom] as [string, number]] : []),
-        ['Problems', problemCount, problemCount ? 'bad' : undefined],
-      ]
 
   const roomPick = (row: Row) => picks[`room:${row.key}`] ?? ''
+  const selRow = mode === 'space' ? null : shown.find(r => r.key === selKey) ?? null
+  const selSpace = mode === 'space' ? shownSpaces.find(r => r.guid === selKey) ?? null : null
+  const cols = mode === 'space' ? 4 : 5
+  const selectRow = (key: string | null) => {
+    setSelKey(key === (selRow?.key ?? selSpace?.guid) ? null : key)
+    setPickerFor(null)
+    setFinFor(prev => (prev?.guid === null ? prev : null))
+    setSeparateRoom(null)
+  }
+  const panelClose = (
+    <button type="button" className="ds-close-btn al-panel-close" aria-label="Close the panel" title="Close"
+      onClick={() => selectRow(null)}>×</button>
+  )
 
-  const renderGroup = (key: string, cols: number, body: ReactNode[]) => {
+  const renderGroup = (key: string, body: ReactNode[]) => {
     const lv = levels.find(l => l.key === key)
     const open = !collapsed.has(key)
     const summary = !lv ? '' : mode === 'space'
@@ -1076,7 +1072,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         {showLevelHeads && (
           <tr className="al-level-row">
             <td colSpan={cols}>
-              <button className="al-level-head" onClick={() => toggleLevel(key)} aria-expanded={open}>
+              <button type="button" className="al-level-head" onClick={() => toggleLevel(key)} aria-expanded={open}>
                 <i className={`bx bx-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></i>
                 <span className="al-level-name">{levelLabel(key)}</span>
                 <span className="al-sub">{summary}</span>
@@ -1144,7 +1140,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
           )}
           {!hits.length && !pasted && (
             <div className="al-sub al-empty">
-              {onlyType ? `No ${typeName} match. Untick Only ${typeName} to search every element.` : 'No element matches.'}
+              {onlyType ? `No ${typeName} match. Clear Only ${typeName} to search every element.` : 'No element matches.'}
             </div>
           )}
         </div>
@@ -1156,166 +1152,202 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
     const guids = row.link?.servedRoomGuids ?? []
     const canAdd = roomGuid && roomsByGuid.has(roomGuid) && !guids.includes(roomGuid)
     return (
-      <div className="al-picker">
-        <div className="al-picker-head">
-          <strong>Rooms served</strong>
-          {spaceLinks.length > 0 ? (
-            <>
-              <input autoFocus className="al-search" list="al-rooms" aria-label="Room to add"
-                placeholder="Room name or GlobalId" value={roomPick(row)}
-                onChange={e => setPicks(prev => ({ ...prev, [`room:${row.key}`]: e.target.value }))} />
-              <button className="ds-btn ds-btn-secondary al-small" disabled={!canAdd}
-                onClick={() => canAdd && setServedRooms(row, [...guids, roomGuid])}>Add room</button>
-            </>
-          ) : <span className="al-sub">Add rooms in Spaces first</span>}
-        </div>
+      <section className="al-panel-section">
+        <h4 className="al-panel-label">Rooms served</h4>
         {guids.length > 0 ? (
-          <ul>
+          <ul className="al-served">
             {guids.map(guid => {
               const room = roomsByGuid.get(guid)
               const name = room?.equip ?? guid
               return (
                 <li key={guid}>
-                  <span>{name}{room?.level ? ` · ${room.level}` : ''}</span>{' '}
-                  <button className="ds-btn ds-btn-secondary al-small" aria-label={`Remove room ${name}`}
-                    onClick={() => setServedRooms(row, guids.filter(item => item !== guid))}>Remove</button>
+                  <span>{name}{room?.level ? ` · ${room.level}` : ''}</span>
+                  <ConfirmButton className="ds-btn ds-btn-secondary al-small" aria-label={`Remove room ${name}`}
+                    question="Remove this room?" confirmLabel="Remove"
+                    onConfirm={() => setServedRooms(row, guids.filter(item => item !== guid))}>Remove</ConfirmButton>
                 </li>
               )
             })}
           </ul>
-        ) : <span className="al-sub">No rooms assigned</span>}
-      </div>
+        ) : <p className="al-sub">No rooms yet.</p>}
+        {spaceLinks.length > 0 ? (
+          <div className="al-search-row">
+            <input className="al-search" list="al-rooms" aria-label={`Room served by ${row.link?.equip}`}
+              placeholder="Room name or GlobalId" value={roomPick(row)}
+              onChange={e => setPicks(prev => ({ ...prev, [`room:${row.key}`]: e.target.value }))} />
+            <button type="button" className="ds-btn ds-btn-secondary al-small" disabled={!canAdd}
+              onClick={() => canAdd && setServedRooms(row, [...guids, roomGuid])}>Add room</button>
+          </div>
+        ) : <p className="al-sub">Add rooms in the Spaces tab first.</p>}
+      </section>
     )
   }
 
+  const clipLabel = (clip: string) => clipFiles.listed && !clipFiles.names.includes(clip) ? `${clip} (not in the folder)` : clip
+
   const renderLinkRow = (row: Row) => {
+    const st = statuses.get(row)!
+    const best = row.link ? undefined : suggestions.get(row.key)?.[0]
+    const shownEl = byGuid.get(row.link?.guid ?? best?.guid ?? '')
+    const name = row.eq?.name ?? row.link?.equip ?? ''
+    const selected = selRow === row
+    return (
+      <tr key={`${row.key}:${row.link?.guid ?? ''}`} className={`al-row${selected ? ' al-row-sel' : ''}`} onClick={() => selectRow(row.key)}>
+        <td>
+          <button type="button" className="al-row-name" aria-pressed={selected}
+            onClick={e => { e.stopPropagation(); selectRow(row.key) }}>{name}</button>
+          {!showLevelHeads && row.eq?.floor && <div className="al-sub">{row.eq.floor}</div>}
+        </td>
+        {mode === 'equip' && (
+          <td>
+            {(type => <span className="al-type-text" title={type}>{type}</span>)(row.link?.type || (row.eq ? defaultType(row.eq, nameWords) : ''))}
+          </td>
+        )}
+        <td>
+          <span className={`al-clamp${row.link ? '' : ' al-sub'}`}>
+            {row.link ? (shownEl ? elementLabel(shownEl) : row.link.element || '—') : shownEl ? elementLabel(shownEl) : '—'}
+          </span>
+        </td>
+        {mode === 'cctv' && (
+          <td><span className="al-clamp">{row.link?.room ? roomName(row.link.room) ?? 'Not in Spaces' : '—'}</span></td>
+        )}
+        {mode === 'cctv' && (
+          <td>
+            <span className="al-sub">
+              {!row.link ? '—' : row.link.clip === 'none' ? 'None' : row.link.clip ? clipLabel(row.link.clip) : 'In order'}
+            </span>
+          </td>
+        )}
+        {mode === 'equip' && (
+          <td><span className="al-sub">{row.link?.servedRoomGuids?.length ? plural(row.link.servedRoomGuids.length, 'room') : '—'}</span></td>
+        )}
+        <td><span className={`al-status al-${st.tone}`} title={autoKeys.get(row.key)}>{st.text}</span></td>
+      </tr>
+    )
+  }
+
+  const renderLinkPanel = (row: Row) => {
     const st = statuses.get(row)!
     const sugg = suggestions.get(row.key) ?? []
     const roomGuid = pickedRoom(roomPick(row))
     const shared = row.link ? (linkedBy.get(row.link.guid) ?? []).filter(n => n !== row.link?.equip) : []
     const linkedEl = row.link ? byGuid.get(row.link.guid) : undefined
     const picking = pickerFor === row.key
-    const editingRooms = mode === 'equip' && !!row.link && roomsFor === row.key
+    const name = row.eq?.name ?? row.link?.equip ?? ''
+    const cctv = mode === 'cctv'
+    const source = row.eq ? (cctv ? 'FIN camera' : 'FIN equipment') : finList.length ? 'Not in FIN' : null
     return (
-      <Fragment key={`${row.key}:${row.link?.guid ?? ''}`}>
-        <tr className={picking ? 'al-row-picking' : undefined}>
-          <td>
-            <div className="al-name">{row.eq?.name ?? row.link?.equip}</div>
-            <div className="al-sub">{[showLevelHeads ? null : row.eq?.floor, row.eq?.type && row.eq.type !== 'other' ? row.eq.type : null].filter(Boolean).join(' · ')}</div>
-          </td>
-          <td>
-            {row.link
-              ? <input className="al-type" list="al-types" value={row.link.type} onChange={e => setType(row, e.target.value)} />
-              : <span className="al-sub">{isCctvRow(row) ? 'CCTV' : row.eq ? defaultType(row.eq, nameWords) : ''}</span>}
-          </td>
-          <td>
-            {row.link ? (
-              <div className="al-linked">
-                <div>
-                  <div>{linkedEl ? elementLabel(linkedEl) : row.link.element || '—'}</div>
-                  <div className="al-sub">{[linkedEl?.level, linkedEl ? fileLabel(linkedEl.modelName) : null].filter(Boolean).join(' · ')}</div>
-                  <code className="al-guid">{row.link.guid}</code>
-                  {shared.length > 0 && <div className="al-option-used">Also linked to {shared.join(', ')}</div>}
+      <aside key={row.key} className="al-panel" aria-label={name}>
+        <div className="al-panel-head">
+          <div className="al-panel-title">
+            <h3>{name}</h3>
+            <div className="al-sub">
+              {[rowLevel(row) || null, source, row.eq?.type && row.eq.type !== 'other' ? row.eq.type : null].filter(Boolean).join(' · ')}
+            </div>
+          </div>
+          <span className={`al-status al-${st.tone}`} title={autoKeys.get(row.key)}>{st.text}</span>
+          {panelClose}
+        </div>
+        {row.renamedFrom && (
+          <button type="button" className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => followRename(row)}>Use the new name</button>
+        )}
+        {row.link && (
+          <label className="al-panel-field">
+            <span className="al-panel-label">Type</span>
+            <input className="al-type" list="al-types" value={row.link.type} onChange={e => setType(row, e.target.value)} />
+          </label>
+        )}
+        <section className="al-panel-section">
+          <h4 className="al-panel-label">Model element</h4>
+          {row.link ? (
+            <>
+              <div>{linkedEl ? elementLabel(linkedEl) : row.link.element || '—'}</div>
+              {linkedEl && <div className="al-sub">{[linkedEl.level, fileLabel(linkedEl.modelName)].filter(Boolean).join(' · ')}</div>}
+              <code className="al-guid">{row.link.guid}</code>
+              {shared.length > 0 && <div className="al-option-used">Also linked to {shared.join(', ')}</div>}
+              {st.tone === 'bad' && <div className="al-sub al-bad">This element is not in the loaded models. Choose another, or unlink.</div>}
+              {!picking && (
+                <div className="al-panel-actions">
+                  <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => openPicker(row)} disabled={!prepared.length}>Change</button>
                 </div>
-                {!picking && (
-                  <button className="ds-btn ds-btn-secondary al-small" onClick={() => openPicker(row)} disabled={!prepared.length}>Change</button>
-                )}
-              </div>
-            ) : (
-              <div className="al-pick">
-                {sugg.map(s => {
-                  const el = byGuid.get(s.guid)
-                  return (
-                    <button key={s.guid} className="al-chip" onClick={() => linkRow(row, s.guid)}
-                      title={`${s.reason}\n${s.guid}${linkedBy.has(s.guid) ? `\nAlready linked to ${linkedBy.get(s.guid)!.join(', ')}` : ''}`}>
-                      <b>{pct(s.score)}</b> {el ? elementLabel(el) : s.guid}
-                      <span className="al-sub">{[el?.level, el ? fileLabel(el.modelName) : null, linkedBy.has(s.guid) ? 'in use' : null].filter(Boolean).join(' · ')}</span>
-                    </button>
-                  )
-                })}
-                {!sugg.length && <span className="al-sub">{prepared.length ? 'No match found in the model' : 'Waiting for the model'}</span>}
-                {!picking && (
-                  <button className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => openPicker(row)} disabled={!prepared.length}>
-                    {sugg.length ? 'Choose another…' : 'Choose element…'}
+              )}
+            </>
+          ) : (
+            <div className="al-pick">
+              {sugg.map(s => {
+                const el = byGuid.get(s.guid)
+                return (
+                  <button key={s.guid} type="button" className="al-chip" onClick={() => linkRow(row, s.guid)}
+                    title={`${s.reason}\n${s.guid}${linkedBy.has(s.guid) ? `\nAlready linked to ${linkedBy.get(s.guid)!.join(', ')}` : ''}`}>
+                    <b>{pct(s.score)}</b> {el ? elementLabel(el) : s.guid}
+                    <span className="al-sub">{[el?.level, el ? fileLabel(el.modelName) : null, linkedBy.has(s.guid) ? 'in use' : null].filter(Boolean).join(' · ')}</span>
                   </button>
-                )}
-              </div>
-            )}
-          </td>
-          {mode === 'cctv' && (
-            <td>
-              {row.link?.room ? (
-                <div>
+                )
+              })}
+              {!sugg.length && <span className="al-sub">{prepared.length ? 'No match found in the model' : 'Waiting for the model'}</span>}
+              {!picking && (
+                <button type="button" className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => openPicker(row)} disabled={!prepared.length}>
+                  {sugg.length ? 'Choose another…' : 'Choose element…'}
+                </button>
+              )}
+            </div>
+          )}
+          {picking && renderPicker(row)}
+        </section>
+        {cctv && row.link && (
+          <>
+            <section className="al-panel-section">
+              <h4 className="al-panel-label">Room</h4>
+              {row.link.room ? (
+                <>
                   <div>{roomName(row.link.room) ?? 'Not in Spaces'}</div>
                   {autoRooms.has(row.key) && <div className="al-sub al-auto">Found from the model</div>}
                   <code className="al-guid">{row.link.room}</code>
+                  <div className="al-panel-actions">
+                    <ConfirmButton className="ds-btn ds-btn-secondary al-small" question="Clear this room?" confirmLabel="Clear"
+                      onConfirm={() => setRoom(row, null)}>Clear room</ConfirmButton>
+                  </div>
+                </>
+              ) : spaceLinks.length ? (
+                <div className="al-search-row">
+                  <input className="al-search" list="al-rooms" aria-label={`Room of ${name}`} placeholder="Room name or GlobalId" value={roomPick(row)}
+                    onChange={e => setPicks(prev => ({ ...prev, [`room:${row.key}`]: e.target.value }))} />
+                  <button type="button" className="ds-btn ds-btn-secondary al-small" disabled={!roomGuid} onClick={() => roomGuid && setRoom(row, roomGuid)}>Set</button>
                 </div>
-              ) : row.link ? (
-                spaceLinks.length ? (
-                  <span className="al-search-row">
-                    <input list="al-rooms" placeholder="Room name or GlobalId" value={roomPick(row)}
-                      onChange={e => setPicks(prev => ({ ...prev, [`room:${row.key}`]: e.target.value }))} />
-                    <button className="ds-btn ds-btn-secondary al-small" disabled={!roomGuid} onClick={() => roomGuid && setRoom(row, roomGuid)}>Set</button>
-                  </span>
-                ) : <span className="al-sub">Add rooms in Spaces first</span>
-              ) : <span className="al-sub">Link the camera first</span>}
-            </td>
-          )}
-          {mode === 'cctv' && (
-            <td>
-              {row.link ? (
-                <select className="al-clip" value={row.link.clip ?? ''} onChange={e => setClip(row, e.target.value)} aria-label={`Footage of ${row.link.equip}`}>
-                  <option value="">{defaultClip(row.link.equip)} (in order)</option>
-                  {clipOptions.map(c => <option key={c} value={c}>{clipFiles.listed && !clipFiles.names.includes(c) ? `${c} (not in the folder)` : c}</option>)}
-                  <option value="none">None</option>
-                </select>
-              ) : <span className="al-sub">Link the camera first</span>}
-            </td>
-          )}
-          {mode === 'cctv' && (
-            <td>
-              {row.link ? (
-                <span className="al-search-row">
-                  <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => saveCamView(row)}>
-                    {row.link.view ? 'Update view' : 'Save this view'}
-                  </button>
-                  {row.link.view && (
-                    <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => setCamView(row, null)}>Clear</button>
-                  )}
-                </span>
-              ) : <span className="al-sub">Link the camera first</span>}
-            </td>
-          )}
-          <td>
-            <span className={`al-status al-${st.tone}`} title={autoKeys.get(row.key)}>{st.text}</span>
-            {row.renamedFrom && (
-              <button className="ds-btn ds-btn-secondary al-small" onClick={() => followRename(row)}>Use new name</button>
-            )}
-          </td>
-          <td className="al-row-actions">
-            {mode === 'equip' && row.link && (
-              <button className="ds-btn ds-btn-secondary al-small" aria-expanded={editingRooms} onClick={() => {
-                setPickerFor(null)
-                setRoomsFor(editingRooms ? null : row.key)
-              }}>Rooms served{row.link.servedRoomGuids?.length ? ` (${row.link.servedRoomGuids.length})` : ''}</button>
-            )}
-            {mode === 'cctv' && row.link?.room && (
-              <button className="ds-btn ds-btn-secondary al-small" onClick={() => setRoom(row, null)}>Clear room</button>
-            )}
-            {row.link && <button className="ds-btn ds-btn-secondary al-small" onClick={() => unlink(row)}>Unlink</button>}
-          </td>
-        </tr>
-        {picking && (
-          <tr className="al-picker-row">
-            <td colSpan={mode === 'cctv' ? 8 : 5}>{renderPicker(row)}</td>
-          </tr>
+              ) : <p className="al-sub">Add rooms in the Spaces tab first.</p>}
+            </section>
+            <section className="al-panel-section">
+              <label className="al-panel-label" htmlFor="al-clip">Footage</label>
+              <select id="al-clip" className="al-clip" title={row.link.clip && clipLabel(row.link.clip)} value={row.link.clip ?? ''}
+                onChange={e => setClip(row, e.target.value)}>
+                <option value="">{defaultClip(row.link.equip)} (in order)</option>
+                {clipOptions.map(c => <option key={c} value={c}>{clipLabel(c)}</option>)}
+                <option value="none">None</option>
+              </select>
+            </section>
+            <section className="al-panel-section">
+              <h4 className="al-panel-label">Camera view</h4>
+              <p className="al-sub">{row.link.view ? 'Saved. Locate in 3D opens it.' : 'Not saved. Frame the model as this camera should see it, then save.'}</p>
+              <div className="al-panel-actions">
+                <button type="button" className="ds-btn ds-btn-secondary al-small" onClick={() => saveCamView(row)}>
+                  {row.link.view ? 'Update view' : 'Save this view'}
+                </button>
+                {row.link.view && (
+                  <ConfirmButton className="ds-btn ds-btn-secondary al-small" question="Clear the saved view?" confirmLabel="Clear"
+                    onConfirm={() => setCamView(row, null)}>Clear</ConfirmButton>
+                )}
+              </div>
+            </section>
+          </>
         )}
-        {editingRooms && (
-          <tr className="al-picker-row">
-            <td colSpan={5}>{renderServedRooms(row, roomGuid)}</td>
-          </tr>
+        {mode === 'equip' && row.link && renderServedRooms(row, roomGuid)}
+        {row.link && (
+          <div className="al-panel-foot">
+            <ConfirmButton className="ds-btn ds-btn-secondary al-small al-danger" question={`Unlink ${row.link.equip}?`} confirmLabel="Unlink"
+              onConfirm={() => unlink(row)}>{cctv ? 'Unlink camera' : 'Unlink equipment'}</ConfirmButton>
+          </div>
         )}
-      </Fragment>
+      </aside>
     )
   }
 
@@ -1393,7 +1425,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
       <div className="al-search-row">
         <input className="al-search" aria-label={inputLabel}
           list={reading === 'shared' ? 'al-fin-names' : undefined}
-          placeholder={reading === 'shared' ? 'FIN source' : 'Use shared source'}
+          placeholder={reading === 'shared' ? 'FIN source' : 'Uses the FIN source'}
           value={reading === 'shared' ? link.equip : link.heatSources?.[reading] ?? ''}
           onChange={e => setRoomSource(link.guid, reading, e.target.value)} />
         <button type="button" className="ds-btn ds-btn-secondary al-small" aria-label={`Choose ${inputLabel}`}
@@ -1406,78 +1438,157 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
 
   const renderSpaceRow = (row: SpaceRow) => {
     const st = spaceStatuses.get(row)!
-    const picking = finFor?.guid === row.guid
-    const modelName = row.el ? spaceLabel(row.el) : ''
-    const named = (row.link?.element || '').trim()
+    const selected = selSpace === row
+    const name = row.link?.element || row.label
+    const separate = row.link?.heatSources ? Object.keys(row.link.heatSources).length : 0
     return (
-      <Fragment key={row.guid}>
-        <tr className={picking ? 'al-row-picking' : undefined}>
-          <td className="al-space-select">
-            <input type="checkbox" aria-label={`Select ${row.label}`} checked={selectedSpaces.has(row.guid)}
-              onChange={e => selectSpaces([row.guid], e.target.checked)} />
-          </td>
-          <td>
-            {row.link ? (
-              <input
-                className="al-search"
-                aria-label={`Name of ${modelName || row.label}`}
-                value={row.link.element ?? row.label}
-                placeholder={modelName || 'Name on the heat map'}
-                onChange={e => setSpaceName(row.guid, e.target.value)}
-              />
-            ) : (
-              <div className="al-name">{row.label}</div>
-            )}
-            <code className="al-guid">{row.guid}</code>
-            {modelName && named && named !== modelName && <div className="al-sub">Model: {modelName}</div>}
-            {row.el?.modelName && <div className="al-sub">{row.el.modelName}</div>}
-          </td>
-          <td>
-            {row.link ? (
-              <div className="al-room-sources">
-                {roomSourceInput(row.link, 'shared', 'Shared source', row.label)}
-                <button type="button" className="ds-btn ds-btn-secondary al-small al-choose"
-                  aria-label={`Separate readings for ${row.label}`} aria-expanded={separateRoom === row.guid}
-                  onClick={() => {
-                    setSeparateRoom(separateRoom === row.guid ? null : row.guid)
-                    if (picking) setFinFor(null)
-                  }}>
-                  Separate readings{row.link.heatSources ? ` (${Object.keys(row.link.heatSources).length})` : ''}
-                </button>
-                {separateRoom === row.guid && (
-                  <div className="al-room-readings">
-                    {ROOM_READINGS.map(([reading, title]) => (
-                      <div key={reading} className="al-room-reading">
-                        <span>{title}</span>
-                        {roomSourceInput(row.link!, reading, `${title} source`, row.label)}
-                      </div>
-                    ))}
-                    {row.link.heatSources && (
-                      <button type="button" className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => {
-                        setFinFor(null)
-                        setLinks(prev => prev.map(l => l.kind === 'space' && l.guid === row.guid ? { ...l, heatSources: undefined } : l))
-                      }}>Use shared source for all</button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : null}
-          </td>
-          <td><span className={`al-status al-${st.tone}`}>{st.text}</span></td>
-          <td className="al-row-actions">
-            {row.link
-              ? <button className="ds-btn ds-btn-secondary al-small" onClick={() => unlinkSpace(row.guid)}>Remove</button>
-              : <button className="ds-btn ds-btn-secondary al-small" disabled={!row.el} onClick={() => row.el && addSpace(row.el)}>Add</button>}
-          </td>
-        </tr>
-        {picking && finFor && (
-          <tr className="al-picker-row">
-            <td colSpan={5}>{renderFinPick(finFor)}</td>
-          </tr>
-        )}
-      </Fragment>
+      <tr key={row.guid} className={`al-row${selected ? ' al-row-sel' : ''}`} onClick={() => selectRow(row.guid)}>
+        <td className="al-space-select" onClick={e => e.stopPropagation()}>
+          <input type="checkbox" aria-label={`Select ${name}`} checked={selectedSpaces.has(row.guid)}
+            onChange={e => selectSpaces([row.guid], e.target.checked)} />
+        </td>
+        <td>
+          <button type="button" className="al-row-name" aria-pressed={selected}
+            onClick={e => { e.stopPropagation(); selectRow(row.guid) }}>{name}</button>
+        </td>
+        <td>
+          <span className="al-sub al-clamp">
+            {row.link ? [row.link.equip || '—', separate ? `${separate} separate` : null].filter(Boolean).join(' · ') : '—'}
+          </span>
+        </td>
+        <td><span className={`al-status al-${st.tone}`}>{st.text}</span></td>
+      </tr>
     )
   }
+
+  const renderSpacePanel = (row: SpaceRow) => {
+    const st = spaceStatuses.get(row)!
+    const modelName = row.el ? spaceLabel(row.el) : ''
+    const named = (row.link?.element || '').trim()
+    const name = row.link?.element || row.label
+    const link = row.link
+    return (
+      <aside key={row.guid} className="al-panel" aria-label={name}>
+        <div className="al-panel-head">
+          <div className="al-panel-title">
+            <h3>{name}</h3>
+            <div className="al-sub">{[spaceLevel(row) || null, row.el ? fileLabel(row.el.modelName) : null].filter(Boolean).join(' · ')}</div>
+          </div>
+          <span className={`al-status al-${st.tone}`}>{st.text}</span>
+          {panelClose}
+        </div>
+        {link ? (
+          <>
+            <section className="al-panel-section">
+              <label className="al-panel-label" htmlFor="al-room-name">Name on the heatmap</label>
+              <input id="al-room-name" className="al-search" value={link.element ?? row.label}
+                placeholder={modelName || 'Name on the heatmap'} onChange={e => setSpaceName(row.guid, e.target.value)} />
+              {modelName && named && named !== modelName && <div className="al-sub">Model: {modelName}</div>}
+              <code className="al-guid">{row.guid}</code>
+            </section>
+            <section className="al-panel-section">
+              <span className="al-panel-label">FIN source</span>
+              {roomSourceInput(link, 'shared', 'FIN source', name)}
+              {finFor?.guid === row.guid && finFor.reading === 'shared' && renderFinPick(finFor)}
+              <p className="al-sub">Every reading of this room comes from this source, unless a reading has its own below.</p>
+              <button type="button" className="ds-btn ds-btn-secondary al-small al-choose"
+                aria-label={`Separate readings for ${name}`} aria-expanded={separateRoom === row.guid}
+                onClick={() => {
+                  setSeparateRoom(separateRoom === row.guid ? null : row.guid)
+                  if (finFor?.guid === row.guid) setFinFor(null)
+                }}>
+                Separate readings{link.heatSources ? ` (${Object.keys(link.heatSources).length})` : ''}
+              </button>
+              {separateRoom === row.guid && (
+                <div className="al-room-readings">
+                  {ROOM_READINGS.map(([reading, title]) => (
+                    <Fragment key={reading}>
+                      <div className="al-room-reading">
+                        <span>{title}</span>
+                        {roomSourceInput(link, reading, `${title} source`, name)}
+                      </div>
+                      {finFor?.guid === row.guid && finFor.reading === reading && renderFinPick(finFor)}
+                    </Fragment>
+                  ))}
+                  {link.heatSources && (
+                    <button type="button" className="ds-btn ds-btn-secondary al-small al-choose" onClick={() => {
+                      setFinFor(null)
+                      setLinks(prev => prev.map(l => l.kind === 'space' && l.guid === row.guid ? { ...l, heatSources: undefined } : l))
+                    }}>Use the FIN source for every reading</button>
+                  )}
+                </div>
+              )}
+            </section>
+            <div className="al-panel-foot">
+              <ConfirmButton className="ds-btn ds-btn-secondary al-small al-danger" question="Remove this room?" confirmLabel="Remove"
+                onConfirm={() => unlinkSpace(row.guid)}>Remove from the heatmap</ConfirmButton>
+            </div>
+          </>
+        ) : (
+          <section className="al-panel-section">
+            <p className="al-sub">This room is not on the heatmap.</p>
+            <div className="al-panel-actions">
+              <button type="button" className="ds-btn ds-btn-primary al-small" disabled={!row.el} onClick={() => row.el && addSpace(row.el)}>Add to the heatmap</button>
+            </div>
+          </section>
+        )}
+      </aside>
+    )
+  }
+
+  const exportChoices: [string, AssetLink[], string][] = [
+    ['Export equipment links (CSV)', equipCsv, 'equipment'],
+    ['Export CCTV links (CSV)', cameraCsv, 'cctv'],
+    ['Export rooms (CSV)', roomCsv, 'spaces'],
+  ]
+  const tabExport = exportChoices.find(([, , file]) => file === tabFile)!
+  const exportMenuItems: [string, AssetLink[], string][] = [
+    tabExport,
+    ['Export all links (CSV)', links, 'model-links'],
+    ...exportChoices.filter(choice => choice !== tabExport),
+  ]
+  const finText = !finConnected
+    ? 'FIN: not connected'
+    : readingFin ? 'FIN: reading…' : `FIN: ${plural(rows.filter(r => r.eq).length, thing.one, thing.many)}`
+  const modelText = loadingModels
+    ? 'Models are still loading'
+    : scan.state === 'scanning'
+      ? 'Reading the model…'
+      : elements && mode !== 'space' ? `${elements.length.toLocaleString()} equipment elements in the models` : ''
+  const footInfo = mode === 'space'
+    ? `${plural(spaceLinks.length, 'room')} on the heatmap`
+    : [finText, modelText].filter(Boolean).join(' · ')
+  const linkHint = mode === 'space'
+    ? ''
+    : `${HINTS[mode]}${!finConnected ? ' FIN is not connected, so only saved links are listed. They can still be imported and edited.' : readingFin ? ' Reading equipment from FIN…' : ''}`
+  const notScanned = mode === 'space' && !elements && !loadingModels && scan.state === 'idle' && modelChoices.length > 0
+  const spaceHint = loadingModels
+    ? 'Models are still loading. Scan once they are in.'
+    : scan.state === 'scanning'
+      ? `Reading the rooms of ${plural(pickedKeys.length, 'model')}…`
+      : scan.state === 'error'
+        ? `Rooms not read: ${scan.message}`
+        : !modelChoices.length
+          ? 'No model is loaded.'
+          : elements
+            ? `Scanned ${pickedKeys.length} of ${plural(modelChoices.length, 'model')}: ${plural(elements.length, 'room')} found. Select rooms to give them one FIN source. Click a room to change it.`
+            : 'Select rooms to give them one FIN source. Click a room to change it.'
+  const roomsToFind = mode === 'cctv' && spaceLinks.length ? camsWithoutRoom : 0
+  const suggestText = [
+    autoMatches.length
+      ? `${plural(autoMatches.length, thing.one, thing.many)} ${autoMatches.length === 1 ? 'has' : 'have'} a likely match in the model (${pct(AUTO_MIN)} or more).`
+      : '',
+    roomsToFind ? `${plural(roomsToFind, 'linked camera')} without a room can take it from the model.` : '',
+  ].filter(Boolean).join(' ')
+  const filterChips = (mode === 'space'
+    ? [
+        ['all', 'All', scopedSpaces.length],
+        ['added', 'Added', addedCount],
+        ['open', 'Not added', openCount],
+        ['problems', 'Not in model', missingSpaces.length],
+      ] as [Filter, string, number][]
+    : linkFilters).filter(([id, , count]) => id === 'all' || count > 0 || filter === id)
+  const thingAdd = mode === 'space' ? 'room' : mode === 'cctv' ? 'camera' : 'equipment'
 
   return (
     <>
@@ -1529,255 +1640,350 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
 
             <div className="dashboard-settings-body" ref={bodyRef} onScroll={e => setShowTop(e.currentTarget.scrollTop > 400)}>
               {modelView ? <ModelElementsPanel engineRef={engineRef} projectName={projectName} /> : <>
-              <p className="ds-hint al-hint">{HINTS[mode]}</p>
-
-              <section className="al-mt-card al-mt-summary al-summary">
-                <div className="al-mt-summary-top">
-                  <div className="al-mt-stats al-stats">
-                    {stats.map(([label, value, tone]) => (
-                      <div key={label} className="info-stat">
-                        <span className="info-stat-label">{label}</span>
-                        <span className={`info-stat-value ${tone ?? ''}`}>{value.toLocaleString()}</span>
-                      </div>
+              <div className="al-toolbar">
+                <span className="al-mt-search">
+                  <i className="bx bx-search" aria-hidden="true" />
+                  <input
+                    placeholder={mode === 'space' ? 'Search rooms' : mode === 'cctv' ? 'Search cameras or rooms' : 'Search equipment'}
+                    aria-label={mode === 'space' ? 'Search rooms' : mode === 'cctv' ? 'Search cameras or rooms' : 'Search equipment'}
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                  />
+                </span>
+                {levels.length > 1 && (
+                  <select className="al-level" value={levelKey} onChange={e => setLevel(e.target.value)} aria-label="Level"
+                    title="Shows one level. The counts and the actions in the ⋯ menu then work on that level only.">
+                    <option value={ALL_LEVELS}>All levels ({levels.length})</option>
+                    {levels.map(l => (
+                      <option key={`opt:${l.key}`} value={l.key}>{levelLabel(l.key)} · {l.done}/{l.total}</option>
                     ))}
-                  </div>
-                  <div className="al-sources">
-                    {mode !== 'space' ? (
-                      <span className="al-source">
-                        <i className={`bx bx-broadcast ${finConnected ? 'al-on' : ''}`} aria-hidden="true" />
-                        <span className="al-source-text">
-                          {finConnected
-                            ? readingFin ? 'FIN: reading equipment…' : `FIN: ${plural(rows.filter(r => r.eq).length, thing.one, thing.many)}`
-                            : 'FIN is not connected. Connect to list its equipment; links can still be imported and edited.'}
-                        </span>
-                        {finConnected && (
-                          <button type="button" className="al-mt-link" onClick={reloadFin} disabled={loadingFin}>
-                            {loadingFin ? 'Loading…' : 'Reload FIN'}
-                          </button>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="al-source">
-                        <i className="bx bxs-thermometer al-on" aria-hidden="true" />
-                        <span className="al-source-text">{plural(spaceLinks.length, 'room')} added for the heatmap</span>
-                      </span>
-                    )}
-                    <span className="al-source">
-                      <i className="bx bxs-cube al-on" aria-hidden="true" />
-                      <span className="al-source-text">{scanText}</span>
-                      <button type="button" className="al-mt-link" onClick={rescan} disabled={scan.state === 'scanning' || loadingModels}>
-                        {scan.state === 'scanning' ? 'Reading…' : mode === 'space' && !elements ? 'Scan' : 'Rescan'}
-                      </button>
-                    </span>
-                  </div>
-                </div>
-
-                {mode === 'cctv' && (
-                  <div className="al-card-row">
-                    <span className="al-card-row-label">Dashboard shows</span>
-                    <div className="al-seg" role="radiogroup" aria-label="Cameras the dashboard shows">
-                      <button type="button" role="radio" aria-checked={cameraSource === 'fin'} className={cameraSource === 'fin' ? 'active' : ''} onClick={() => setCameraSource('fin')}>
-                        FIN cameras linked here ({cctvLinkedCount})
-                      </button>
-                      <button type="button" role="radio" aria-checked={cameraSource === 'model'} className={cameraSource === 'model' ? 'active' : ''} onClick={() => setCameraSource('model')}>
-                        Every camera in the model
-                      </button>
-                    </div>
-                    <span className="al-sub">
-                      {cameraSource === 'fin'
-                        ? 'Only the cameras linked below appear in Security: in the camera grid, on the model and in the counts.'
-                        : 'Every CCTV camera in the loaded model appears, whether FIN has it or not.'}
-                    </span>
-                  </div>
+                  </select>
                 )}
-
-                {mode === 'space' && (
-                  <div className="al-card-row al-models">
-                    <div className="al-models-head">
-                      <span className="al-card-row-label">Models</span>
-                      {modelChoices.length > 1 && (
-                        <>
-                          <button type="button" className="al-mt-link" onClick={() => applySpacePick(modelChoices.map(m => m.key))}>Tick all</button>
-                          <button type="button" className="al-mt-link" onClick={() => applySpacePick([])}>Untick all</button>
-                        </>
+                {levels.length > 1 && levelKey === ALL_LEVELS && (
+                  <button type="button" className="al-mt-link" onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(levels.map(l => l.key)))}>
+                    {collapsed.size ? 'Expand all' : 'Collapse all'}
+                  </button>
+                )}
+                <span className="al-toolbar-end">
+                  {mode === 'space' && (
+                    <div className="al-menu-wrap" ref={modelsRef}>
+                      <button type="button" className={`al-mt-btn${modelsOpen ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={modelsOpen}
+                        onClick={() => {
+                          setModelsOpen(!modelsOpen)
+                          setMenuOpen(false)
+                        }}>
+                        <i className="bx bxs-cube" aria-hidden="true" />
+                        Models: {pickedKeys.length} of {modelChoices.length} selected
+                        <i className="bx bx-chevron-down" aria-hidden="true" />
+                      </button>
+                      {modelsOpen && (
+                        <div className="al-menu al-models-pop" role="dialog" aria-label="Models to read rooms from">
+                          <div className="al-models-head">
+                            <span className="al-panel-label">Read rooms from</span>
+                            {modelChoices.length > 1 && (
+                              <button type="button" className="al-mt-link" onClick={() => applySpacePick(allModelsPicked ? [] : modelChoices.map(m => m.key))}>
+                                {allModelsPicked ? 'Clear selection' : 'Select all'}
+                              </button>
+                            )}
+                          </div>
+                          {modelChoices.length ? modelChoices.map(m => {
+                            const pending = openByModel.get(m.name) ?? []
+                            const inFile = [...new Set([...(savedByModel[m.key] ?? []), ...(addedByModel.get(m.name) ?? [])])]
+                            return (
+                              <div key={m.key} className="al-model">
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={pickedKeys.includes(m.key)}
+                                    onChange={() => applySpacePick(
+                                      pickedKeys.includes(m.key) ? pickedKeys.filter(k => k !== m.key) : [...pickedKeys, m.key],
+                                    )}
+                                  />
+                                  <i className="bx bxs-cube" aria-hidden="true" />
+                                  <span className="al-model-name">{fileLabel(m.name)}</span>
+                                </label>
+                                <span className="al-model-actions">
+                                  {pickedKeys.includes(m.key) && pending.length > 0 && (
+                                    <button type="button" className="al-mt-link" disabled={scan.state === 'scanning'}
+                                      title="Adds the rooms of this file that are not added yet" onClick={() => addSpaces(pending)}>
+                                      Add rooms ({pending.length})
+                                    </button>
+                                  )}
+                                  {inFile.length > 0 && (
+                                    <button
+                                      type="button"
+                                      className="al-mt-link al-danger"
+                                      title="Removes the added rooms that are in this file"
+                                      onClick={() => {
+                                        setModelsOpen(false)
+                                        askConfirm({
+                                          title: `Remove ${plural(inFile.length, 'room')} of ${fileLabel(m.name)}?`,
+                                          message: `They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                                          confirmLabel: `Remove ${plural(inFile.length, 'room')}`,
+                                          onConfirm: () => removeSpaces(inFile, ` from ${fileLabel(m.name)}`),
+                                        })
+                                      }}
+                                    >
+                                      Remove rooms ({inFile.length})
+                                    </button>
+                                  )}
+                                </span>
+                              </div>
+                            )
+                          }) : <span className="al-sub">No model is loaded.</span>}
+                          <p className="al-sub al-models-note">Scan reads the rooms of the selected models.</p>
+                        </div>
                       )}
                     </div>
-                    {modelChoices.length ? modelChoices.map(m => {
-                      const pending = openByModel.get(m.name) ?? []
-                      const inFile = [...new Set([...(savedByModel[m.key] ?? []), ...(addedByModel.get(m.name) ?? [])])]
-                      return (
-                        <div key={m.key} className="al-model">
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={pickedKeys.includes(m.key)}
-                              onChange={() => applySpacePick(
-                                pickedKeys.includes(m.key) ? pickedKeys.filter(k => k !== m.key) : [...pickedKeys, m.key],
-                              )}
-                            />
-                            <i className="bx bxs-cube" aria-hidden="true" />
-                            {fileLabel(m.name)}
-                          </label>
-                          <span className="al-model-actions">
-                          {pickedKeys.includes(m.key) && (
-                            <button
-                              type="button"
-                              className="al-mt-link"
-                              disabled={!pending.length || scan.state === 'scanning'}
-                              title="Adds the rooms of this file that are not added yet"
-                              onClick={() => addSpaces(pending)}
-                            >
-                              Add all ({pending.length})
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="al-mt-link"
-                            disabled={!inFile.length}
-                            title="Removes the added rooms that are in this file"
-                            onClick={() => removeSpaces(inFile, ` from ${fileLabel(m.name)}`)}
-                          >
-                            Remove all ({inFile.length})
+                  )}
+                  {mode === 'space' && (
+                    <button type="button" className="al-mt-btn" onClick={rescan}
+                      disabled={scan.state === 'scanning' || loadingModels || !pickedKeys.length} title="Reads the rooms of the selected models">
+                      <i className={`bx ${scan.state === 'scanning' ? 'bx-loader-alt bx-spin' : 'bx-scan'}`} aria-hidden="true" />
+                      {scan.state === 'scanning' ? 'Scanning…' : elements ? 'Rescan' : 'Scan'}
+                    </button>
+                  )}
+                  <button type="button" className={`al-mt-btn${adding ? ' active' : ''}`} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                    <i className="bx bx-plus" aria-hidden="true" />
+                    Add {thingAdd}
+                  </button>
+                  <div className="al-menu-wrap" ref={menuRef}>
+                    <button type="button" className={`al-mt-btn al-icon-btn${menuOpen ? ' active' : ''}`} aria-label="More actions"
+                      aria-haspopup="menu" aria-expanded={menuOpen}
+                      onClick={() => {
+                        setMenuOpen(!menuOpen)
+                        setSubOpen(false)
+                        setModelsOpen(false)
+                      }}>
+                      <i className="bx bx-dots-horizontal-rounded" aria-hidden="true" />
+                    </button>
+                    {menuOpen && (
+                      <div className="al-menu" role="menu">
+                        <div className="al-menu-sub" onMouseEnter={() => setSubOpen(true)} onMouseLeave={() => setSubOpen(false)}>
+                          <button type="button" role="menuitem" className="al-menu-item" aria-haspopup="menu" aria-expanded={subOpen}
+                            onClick={() => setSubOpen(!subOpen)}>
+                            <i className="bx bx-chevron-left" aria-hidden="true" />
+                            Import or export
                           </button>
-                          </span>
+                          {subOpen && (
+                            <div className="al-menu al-submenu" role="menu">
+                              <button type="button" role="menuitem" className="al-menu-item" onClick={() => {
+                                setMenuOpen(false)
+                                setImportText('')
+                                setImportFile(null)
+                              }}>Import CSV or JSON…</button>
+                              <hr className="al-menu-sep" />
+                              {exportMenuItems.map(([text, list, file]) => (
+                                <button key={file} type="button" role="menuitem" className="al-menu-item" disabled={!list.length}
+                                  onClick={() => downloadCsv(list, file)}>{text}</button>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      )
-                    }) : <span className="al-sub">No model is loaded.</span>}
-                  </div>
-                )}
-
-                <div className="al-mt-tiles">
-                  {mode !== 'space' ? (
-                    <div className="al-mt-tile">
-                      <span className="al-mt-tile-icon"><i className="bx bxs-magic-wand" aria-hidden="true" /></span>
-                      <span className="al-mt-tile-text">
-                        <span className="al-mt-tile-title">Suggested links</span>
-                        <span className="al-mt-tile-detail">
-                          {autoMatches.length
-                            ? `${plural(autoMatches.length, thing.one, thing.many)} match at ${pct(AUTO_MIN)} or more`
-                            : `Nothing unlinked matches at ${pct(AUTO_MIN)} or more`}
-                        </span>
-                      </span>
-                      <span className="al-mt-tile-actions">
-                        {mode === 'cctv' && (
-                          <button
-                            type="button"
-                            className="al-mt-btn"
-                            onClick={findRooms}
-                            disabled={!camsWithoutRoom || !spaceLinks.length || findingRooms || loadingModels}
-                            title={spaceLinks.length
-                              ? 'Sets the room of every linked camera that has none, from where it sits in the model'
-                              : 'Add rooms in the Spaces tab first'}
-                          >
-                            <i className={`bx ${findingRooms ? 'bx-loader-alt bx-spin' : 'bx-door-open'}`} aria-hidden="true" />
-                            {findingRooms ? 'Finding rooms…' : `Find rooms (${camsWithoutRoom})`}
+                        <hr className="al-menu-sep" />
+                        {mode !== 'space' && finConnected && (
+                          <button type="button" role="menuitem" className="al-menu-item" disabled={loadingFin} onClick={() => {
+                            setMenuOpen(false)
+                            void reloadFin()
+                          }}>
+                            {loadingFin ? 'Reloading from FIN…' : `Reload ${thing.many} from FIN`}
                           </button>
                         )}
-                        <button type="button" className="al-mt-btn" disabled={!autoMatches.length}
-                          title={`Lists the ${thing.many} that Link all would link`}
-                          onClick={() => {
-                            setFilter('suggested')
-                            listRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                        {mode !== 'space' && (
+                          <button type="button" role="menuitem" className="al-menu-item" disabled={scan.state === 'scanning' || loadingModels} onClick={() => {
+                            setMenuOpen(false)
+                            rescan()
                           }}>
-                          <i className="bx bx-list-check" aria-hidden="true" />
-                          Review
-                        </button>
-                        <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={linkAll} disabled={!autoMatches.length}
-                          title={`Links every unlinked ${thing.one} to its best suggestion of ${pct(AUTO_MIN)} or more`}>
-                          <i className="bx bx-link" aria-hidden="true" />
-                          Link all ({autoMatches.length})
-                        </button>
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="al-mt-tile">
-                      <span className="al-mt-tile-icon"><i className="bx bxs-grid" aria-hidden="true" /></span>
-                      <span className="al-mt-tile-text">
-                        <span className="al-mt-tile-title">Rooms from the ticked models</span>
-                        <span className="al-mt-tile-detail">{openCount ? `${plural(openCount, 'room')} not added yet` : 'Every room read is added'}</span>
-                      </span>
-                      <span className="al-mt-tile-actions">
-                        <button
-                          type="button"
-                          className="al-mt-btn al-mt-btn-primary"
-                          onClick={() => addSpaces(scopedSpaces.flatMap(r => r.el && !r.link ? [r.el] : []), where)}
-                          disabled={!openCount || scan.state === 'scanning'}
-                          title="Adds every room read from the ticked models. Rooms already added keep their names."
-                        >
-                          <i className="bx bx-plus" aria-hidden="true" />
-                          Add all ({openCount})
-                        </button>
-                      </span>
-                    </div>
-                  )}
-                  <div className="al-mt-tile">
-                    <span className="al-mt-tile-icon"><i className="bx bx-transfer-alt" aria-hidden="true" /></span>
-                    <span className="al-mt-tile-text">
-                      <span className="al-mt-tile-title">Import or export</span>
-                      <span className="al-mt-tile-detail">CSV or JSON</span>
-                    </span>
-                    <span className="al-mt-tile-actions">
-                      <button type="button" className={`al-mt-btn ${importText !== null ? 'active' : ''}`} aria-expanded={importText !== null}
-                        onClick={() => {
-                          setImportText(importText === null ? '' : null)
-                          setImportFile(null)
-                        }}>
-                        <i className="bx bx-upload" aria-hidden="true" />
-                        {importText === null ? 'Import' : 'Close import'}
-                      </button>
-                      <div className="al-export" ref={exportMenu}>
-                        <button type="button" className="al-mt-btn" onClick={() => downloadCsv(tabCsv, tabFile)} disabled={!tabCsv.length}>
-                          <i className="bx bx-download" aria-hidden="true" />
-                          Export CSV
-                        </button>
-                        <button
-                          type="button"
-                          className="al-mt-btn al-export-more"
-                          onClick={() => setExportOpen(open => !open)}
-                          disabled={!links.length}
-                          aria-haspopup="menu"
-                          aria-expanded={exportOpen}
-                          aria-label="More exports"
-                          title="Export all, or equipment, cameras, or rooms on their own"
-                        >
-                          <i className="bx bx-chevron-down" aria-hidden="true" />
-                        </button>
-                        {exportOpen && (
-                          <div className="al-export-menu" role="menu">
-                            <button role="menuitem" disabled={!links.length} onClick={() => downloadCsv(links, 'model-links')}>All ({links.length})</button>
-                            <button role="menuitem" disabled={!equipCsv.length} onClick={() => downloadCsv(equipCsv, 'equipment')}>Equipment ({equipCsv.length})</button>
-                            <button role="menuitem" disabled={!cameraCsv.length} onClick={() => downloadCsv(cameraCsv, 'cctv')}>CCTV ({cameraCsv.length})</button>
-                            <button role="menuitem" disabled={!roomCsv.length} onClick={() => downloadCsv(roomCsv, 'spaces')}>Spaces ({roomCsv.length})</button>
-                          </div>
+                            Rescan the model
+                          </button>
+                        )}
+                        {mode !== 'space' && <hr className="al-menu-sep" />}
+                        {mode !== 'space' ? (
+                          <>
+                            <button type="button" role="menuitem" className="al-menu-item al-danger" disabled={!tabLinks.length}
+                              title={`Removes every ${thing.one} link ${scopeText}`}
+                              onClick={() => {
+                                setMenuOpen(false)
+                                askConfirm({
+                                  title: `Unlink ${plural(tabLinks.length, thing.one, thing.many)}${where}?`,
+                                  message: `${mode === 'cctv' ? 'Each camera loses its model element, room, footage and saved view.' : 'Each one loses its model element and the rooms it serves.'} ${KEPT_ON_SAVE}`,
+                                  confirmLabel: `Unlink ${plural(tabLinks.length, thing.one, thing.many)}`,
+                                  onConfirm: unlinkAll,
+                                })
+                              }}>
+                              Unlink all {thing.many} ({tabLinks.length})…
+                            </button>
+                            <button type="button" role="menuitem" className="al-menu-item al-danger" disabled={!missingLinks.length}
+                              title="Removes the links whose element is not in any loaded model"
+                              onClick={() => {
+                                setMenuOpen(false)
+                                askConfirm({
+                                  title: `Unlink ${plural(missingLinks.length, thing.one, thing.many)} not in the model?`,
+                                  message: `Their elements are not in any loaded model. ${KEPT_ON_SAVE}`,
+                                  confirmLabel: `Unlink ${plural(missingLinks.length, thing.one, thing.many)}`,
+                                  onConfirm: unlinkMissing,
+                                })
+                              }}>
+                              Unlink {thing.many} not in the model ({missingLinks.length})…
+                            </button>
+                            {mode === 'cctv' && (
+                              <button type="button" role="menuitem" className="al-menu-item al-danger" disabled={!roomLinks.length}
+                                title="Clears the room of every camera; the camera links stay"
+                                onClick={() => {
+                                  setMenuOpen(false)
+                                  askConfirm({
+                                    title: `Clear the room of ${plural(roomLinks.length, 'camera')}${where}?`,
+                                    message: `The cameras stay linked. Only their rooms are cleared. ${KEPT_ON_SAVE}`,
+                                    confirmLabel: `Clear ${plural(roomLinks.length, 'camera room')}`,
+                                    onConfirm: clearRooms,
+                                  })
+                                }}>
+                                Clear all camera rooms ({roomLinks.length})…
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" role="menuitem" className="al-menu-item al-danger" disabled={!addedSpaces.length}
+                              title={`Removes every added room ${scopeText} from the heatmap`}
+                              onClick={() => {
+                                setMenuOpen(false)
+                                askConfirm({
+                                  title: `Remove ${plural(addedSpaces.length, 'room')}${where}?`,
+                                  message: `They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                                  confirmLabel: `Remove ${plural(addedSpaces.length, 'room')}`,
+                                  onConfirm: () => removeSpaces(addedSpaces, where),
+                                })
+                              }}>
+                              Remove all rooms ({addedSpaces.length})…
+                            </button>
+                            <button type="button" role="menuitem" className="al-menu-item al-danger" disabled={!missingSpaces.length}
+                              title="Removes the rooms that are not in any loaded model"
+                              onClick={() => {
+                                setMenuOpen(false)
+                                askConfirm({
+                                  title: `Remove ${plural(missingSpaces.length, 'room')} not in the model?`,
+                                  message: `These rooms are not in any loaded model. They are taken off the heatmap. ${KEPT_ON_SAVE}`,
+                                  confirmLabel: `Remove ${plural(missingSpaces.length, 'room')}`,
+                                  onConfirm: () => removeSpaces(missingSpaces, `${where} that are not in the loaded models`),
+                                })
+                              }}>
+                              Remove rooms not in the model ({missingSpaces.length})…
+                            </button>
+                          </>
                         )}
                       </div>
+                    )}
+                  </div>
+                </span>
+              </div>
+
+              <div className="al-chips" role="group" aria-label="Show">
+                {filterChips.map(([id, text, count]) => (
+                  <button key={id} type="button" aria-pressed={filter === id} className={`al-chip-filter${filter === id ? ' active' : ''}`} onClick={() => setFilter(id)}>
+                    {text}<span className="al-count">{count.toLocaleString()}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="al-hint-line">{mode === 'space' ? spaceHint : linkHint}</p>
+
+              {notScanned && (
+                <div className="al-strip">
+                  <i className="bx bx-info-circle" aria-hidden="true" />
+                  <span className="al-strip-text">
+                    {spaceLinks.length
+                      ? `${plural(spaceLinks.length, 'saved room')} ${spaceLinks.length === 1 ? 'is' : 'are'} listed. The models are not scanned yet, so rooms that are not added do not show.`
+                      : 'No rooms yet. Select the models that have rooms under Models, then scan them.'}
+                  </span>
+                  <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={rescan} disabled={!pickedKeys.length}>
+                    <i className="bx bx-scan" aria-hidden="true" />
+                    Scan
+                  </button>
+                </div>
+              )}
+              {mode === 'space' && elements && openCount > 0 && (
+                <div className="al-strip">
+                  <i className="bx bxs-grid" aria-hidden="true" />
+                  <span className="al-strip-text">{plural(openCount, 'room')} in the selected models {openCount === 1 ? 'is' : 'are'} not added yet{where}.</span>
+                  <button type="button" className="al-mt-btn" onClick={() => setFilter('open')}>Review</button>
+                  <button type="button" className="al-mt-btn al-mt-btn-primary" disabled={scan.state === 'scanning'}
+                    title="Adds every room read from the selected models. Rooms already added keep their names."
+                    onClick={() => addSpaces(scopedSpaces.flatMap(r => r.el && !r.link ? [r.el] : []), where)}>
+                    <i className="bx bx-plus" aria-hidden="true" />
+                    Add all rooms ({openCount})
+                  </button>
+                </div>
+              )}
+              {mode !== 'space' && suggestText && (
+                <div className="al-strip">
+                  <i className="bx bxs-magic-wand" aria-hidden="true" />
+                  <span className="al-strip-text">{suggestText}</span>
+                  {autoMatches.length > 0 && (
+                    <>
+                      <button type="button" className="al-mt-btn" title={`Lists the ${thing.many} that Link all would link`}
+                        onClick={() => {
+                          setFilter('suggested')
+                          listRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                        }}>Review</button>
+                      <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={linkAll}
+                        title={`Links every unlinked ${thing.one} to its best suggestion of ${pct(AUTO_MIN)} or more`}>
+                        <i className="bx bx-link" aria-hidden="true" />
+                        Link all ({autoMatches.length})
+                      </button>
+                    </>
+                  )}
+                  {roomsToFind > 0 && (
+                    <button type="button" className="al-mt-btn" onClick={findRooms} disabled={findingRooms || loadingModels}
+                      title="Sets the room of every linked camera that has none, from where it sits in the model">
+                      <i className={`bx ${findingRooms ? 'bx-loader-alt bx-spin' : 'bx-door-open'}`} aria-hidden="true" />
+                      {findingRooms ? 'Finding rooms…' : `Find rooms (${roomsToFind})`}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {adding && (
+                <div className="al-manual">
+                  <span className="al-sub">New {thingAdd}</span>
+                  <input
+                    placeholder={mode === 'space' ? 'Name on the heatmap' : mode === 'cctv' ? 'Camera name' : 'Equipment name'}
+                    aria-label={mode === 'space' ? 'Name on the heatmap' : mode === 'cctv' ? 'Camera name' : 'Equipment name'}
+                    value={manualName}
+                    onChange={e => setManualName(e.target.value)}
+                  />
+                  <input placeholder="IFC GlobalId" aria-label="IFC GlobalId" value={manualGuid} onChange={e => setManualGuid(e.target.value)} />
+                  <button type="button" className="al-mt-btn al-mt-btn-primary" disabled={!manualName.trim() || !isGuid(manualGuid.trim())}
+                    onClick={mode === 'space' ? addManualSpace : addManualLink}>Add</button>
+                  <button type="button" className="al-mt-link" onClick={() => setAdding(false)}>Close</button>
+                </div>
+              )}
+
+              {importText !== null && (
+                <div className="al-import">
+                  <textarea
+                    value={importText}
+                    onChange={e => setImportText(e.target.value)}
+                    aria-label="Links to import"
+                    placeholder={mode === 'space'
+                      ? 'CSV or JSON: equip,guid,kind,element,level,temperatureSource,humiditySource,co2Source,energySource'
+                      : 'CSV or JSON: equip,guid,type,finId,element,kind,room,level,clip'}
+                  />
+                  <div className="al-import-row">
+                    <span className="al-group">
+                      <label className="al-mt-btn al-file">
+                        <i className="bx bx-file" aria-hidden="true" />
+                        Choose file
+                        <input type="file" accept=".csv,.json,.txt" onChange={e => readFile(e.target.files?.[0])} />
+                      </label>
+                      <span className="al-sub">{importFile ?? 'CSV, JSON or text. Or paste above.'}</span>
+                    </span>
+                    <span className="al-group">
+                      <button type="button" className="al-mt-link" onClick={() => setImportText(null)}>Close</button>
+                      <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={doImport} disabled={!importText.trim()}>Add to links</button>
                     </span>
                   </div>
                 </div>
-
-                {importText !== null && (
-                  <div className="al-import">
-                    <textarea
-                      value={importText}
-                      onChange={e => setImportText(e.target.value)}
-                      placeholder={mode === 'space'
-                        ? 'CSV or JSON: equip,guid,kind,element,level,temperatureSource,humiditySource,co2Source,energySource'
-                        : 'CSV or JSON: equip,guid,type,finId,element,kind,room,level,clip'}
-                    />
-                    <div className="al-import-row">
-                      <span className="al-group">
-                        <label className="al-mt-btn al-file">
-                          <i className="bx bx-file" aria-hidden="true" />
-                          Choose file
-                          <input type="file" accept=".csv,.json,.txt" onChange={e => readFile(e.target.files?.[0])} />
-                        </label>
-                        <span className="al-sub">{importFile ?? 'CSV, JSON or text. Or paste above.'}</span>
-                      </span>
-                      <button type="button" className="al-mt-btn al-mt-btn-primary" onClick={doImport} disabled={!importText.trim()}>Add to links</button>
-                    </div>
-                  </div>
-                )}
-              </section>
+              )}
 
               {mode !== 'space' && (tabAuto > 0 || tabAutoRooms > 0) && (
                 <p className="al-banner">
@@ -1792,212 +1998,114 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                   {canUndo && <button className="al-undo" onClick={undoBulk}>Undo</button>}
                 </p>
               )}
+              {mode !== 'space' && scan.state === 'error' && <p className="al-error">Model not read: {scan.message}</p>}
               {error && <p className="al-error">{error}</p>}
 
-              <section className="al-mt-card al-list" ref={listRef}>
-                <header className="al-mt-head">
-                  <i className={`bx ${mode === 'space' ? 'bxs-grid' : mode === 'cctv' ? 'bxs-cctv' : 'bxs-cog'} al-mt-head-icon`} aria-hidden="true" />
-                  <span className="al-mt-head-title">{listTitle}</span>
-                  <span className="al-mt-head-tools">
-                    {levels.length > 1 && (
-                      <select className="al-level" value={levelKey} onChange={e => setLevel(e.target.value)} aria-label="Level"
-                        title="Shows one level. The counts and the buttons below then work on that level only.">
-                        <option value={ALL_LEVELS}>All levels ({levels.length})</option>
-                        {levels.map(l => (
-                          <option key={`opt:${l.key}`} value={l.key}>{levelLabel(l.key)} · {l.done}/{l.total}</option>
-                        ))}
-                      </select>
-                    )}
-                    {levels.length > 1 && levelKey === ALL_LEVELS && (
-                      <button type="button" className="al-mt-link" onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(levels.map(l => l.key)))}>
-                        {collapsed.size ? 'Expand all' : 'Collapse all'}
-                      </button>
-                    )}
-                    <span className="al-mt-search">
-                      <i className="bx bx-search" aria-hidden="true" />
-                      <input
-                        placeholder={mode === 'space' ? 'Search rooms' : mode === 'cctv' ? 'Search cameras' : 'Search equipment'}
-                        aria-label={mode === 'space' ? 'Search rooms' : mode === 'cctv' ? 'Search cameras' : 'Search equipment'}
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                      />
-                    </span>
-                  </span>
-                </header>
-
-                <div className="al-list-bar">
-                  <div className="al-seg" role="group" aria-label="Show">
-                    {(mode !== 'space' ? linkFilters : ([
-                      ['all', 'All', spaceRows.length],
-                      ['added', 'Added', addedCount],
-                      ['open', 'Not added', openCount],
-                    ] as [Filter, string, number][])).map(([id, text, count]) => (
-                      <button key={id} type="button" aria-pressed={filter === id} className={filter === id ? 'active' : ''} onClick={() => setFilter(id)}>
-                        {text}<span className="al-count">{count}</span>
-                      </button>
-                    ))}
+              {mode === 'space' && selectedSpaceRows.length > 0 && (
+                <div className="al-room-batch">
+                  <div className="al-group">
+                    <span className="al-batch-count">{plural(selectedSpaceRows.length, 'room')} selected</span>
+                    <select className="al-level" aria-label="Reading for the selected rooms" value={batchReading} onChange={e => {
+                      setBatchReading(e.target.value as RoomSource)
+                      setBatchSource({ name: '' })
+                      setBatchSharedOnly(false)
+                      setFinFor(null)
+                    }}>
+                      <option value="shared">FIN source</option>
+                      {ROOM_READINGS.map(([reading, label]) => <option key={reading} value={reading}>{label}</option>)}
+                    </select>
+                    <input className="al-search" placeholder="FIN source" aria-label="FIN source for the selected rooms"
+                      value={batchSource.name} onChange={e => setBatchSource({ name: e.target.value })} />
+                    <button type="button" className="ds-btn ds-btn-secondary al-small"
+                      aria-expanded={finFor?.guid === null} onClick={() => openSourcePicker(null, batchReading)}>Choose</button>
+                    <button type="button" className="ds-btn ds-btn-primary al-small" disabled={!batchSource.name.trim()} onClick={() => {
+                      const name = batchSource.name.trim()
+                      const finId = batchReading === 'shared' ? batchSource.finId ?? sourceId(name) : undefined
+                      updateSpaceSources(selectedSpaceRows,
+                        link => withRoomSource(link, batchReading, name, finId, batchSharedOnly),
+                        `Set the source for ${plural(selectedSpaceRows.length, 'room')}. Save to keep it.`)
+                      setFinFor(null)
+                    }}>Apply</button>
+                    <button type="button" className="al-mt-link" onClick={() => {
+                      setSelectedSpaces(new Set())
+                      setFinFor(null)
+                    }}>Clear selection</button>
                   </div>
-                  <div className="al-list-actions">
-                    {mode !== 'space' ? (
-                      <>
-                        <button type="button" className="al-mt-link" onClick={unlinkAll} disabled={!tabLinks.length}
-                          title={`Removes every ${thing.one} link ${scopeText}`}>
-                          Unlink all ({tabLinks.length})
-                        </button>
-                        <button type="button" className="al-mt-link" onClick={unlinkMissing} disabled={!missingLinks.length}
-                          title="Removes the links whose element is not in any loaded model">
-                          Unlink not in model ({missingLinks.length})
-                        </button>
-                        {mode === 'cctv' && (
-                          <button type="button" className="al-mt-link" onClick={clearRooms} disabled={!roomLinks.length}
-                            title="Clears the room of every camera; the camera links stay">
-                            Clear rooms ({roomLinks.length})
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" className="al-mt-link" onClick={() => removeSpaces(addedSpaces, where)} disabled={!addedSpaces.length}
-                          title={`Removes every added room ${scopeText} from the heatmap`}>
-                          Remove all ({addedSpaces.length})
-                        </button>
-                        <button type="button" className="al-mt-link" onClick={() => removeSpaces(missingSpaces, `${where} that are not in the loaded models`)} disabled={!missingSpaces.length}
-                          title="Removes the rooms that are not in any loaded model">
-                          Remove not in model ({missingSpaces.length})
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  {batchReading === 'shared' && selectedSpaceRows.some(row => row.link?.heatSources) && (
+                    <label className="al-picker-only">
+                      <input type="checkbox" checked={batchSharedOnly} onChange={e => setBatchSharedOnly(e.target.checked)} />
+                      Use this source for every reading
+                    </label>
+                  )}
+                  {finFor?.guid === null && renderFinPick(finFor)}
                 </div>
+              )}
 
-                <div className="al-manual">
-                  <i className="bx bx-plus-circle" aria-hidden="true" />
-                  <span className="al-sub">{mode === 'space' ? 'Add a room by GlobalId' : mode === 'cctv' ? 'Add a camera by GlobalId' : 'Add equipment by GlobalId'}</span>
-                  <input
-                    placeholder={mode === 'space' ? 'Heatmap name' : mode === 'cctv' ? 'Camera name' : 'Equipment name'}
-                    aria-label={mode === 'space' ? 'Heatmap name' : mode === 'cctv' ? 'Camera name' : 'Equipment name'}
-                    value={manualName}
-                    onChange={e => setManualName(e.target.value)}
-                  />
-                  <input placeholder="IFC GlobalId" aria-label="IFC GlobalId" value={manualGuid} onChange={e => setManualGuid(e.target.value)} />
-                  <button type="button" className="al-mt-btn" disabled={!manualName.trim() || !isGuid(manualGuid.trim())} onClick={mode === 'space' ? addManualSpace : addManualLink}>Add</button>
-                </div>
-
-                {mode === 'space' && selectedSpaceRows.length > 0 && (
-                  <div className="al-room-batch">
-                    <div className="al-group">
-                      <span className="al-card-row-label">{plural(selectedSpaceRows.length, 'room')} selected</span>
-                      <button type="button" className="al-mt-btn" aria-expanded={batchOpen}
-                        onClick={() => {
-                          setBatchOpen(!batchOpen)
-                          setBatchSharedOnly(false)
-                          setFinFor(null)
-                        }}>Set sources ({selectedSpaceRows.length})</button>
-                      <button type="button" className="al-mt-link" onClick={() => {
-                        setSelectedSpaces(new Set())
-                        setBatchOpen(false)
-                        setFinFor(null)
-                      }}>Clear selection</button>
-                    </div>
-                    {batchOpen && (
-                      <div className="al-room-batch-fields">
-                        <div className="al-group">
-                          <select className="al-level" aria-label="Reading for selected rooms" value={batchReading} onChange={e => {
-                            setBatchReading(e.target.value as RoomSource)
-                            setBatchSource({ name: '' })
-                            setBatchSharedOnly(false)
-                            setFinFor(null)
-                          }}>
-                            <option value="shared">Shared source</option>
-                            {ROOM_READINGS.map(([reading, label]) => <option key={reading} value={reading}>{label}</option>)}
-                          </select>
-                          <input className="al-search" placeholder="FIN source" aria-label="FIN source for selected rooms"
-                            value={batchSource.name} onChange={e => setBatchSource({ name: e.target.value })} />
-                          <button type="button" className="ds-btn ds-btn-secondary al-small"
-                            aria-expanded={finFor?.guid === null} onClick={() => openSourcePicker(null, batchReading)}>Choose FIN source</button>
-                          <button type="button" className="ds-btn ds-btn-primary al-small" disabled={!batchSource.name.trim()} onClick={() => {
-                            const name = batchSource.name.trim()
-                            const finId = batchReading === 'shared' ? batchSource.finId ?? sourceId(name) : undefined
-                            updateSpaceSources(selectedSpaceRows,
-                              link => withRoomSource(link, batchReading, name, finId, batchSharedOnly),
-                              `Set the source for ${plural(selectedSpaceRows.length, 'room')}. Save to keep it.`)
-                            setFinFor(null)
-                          }}>Apply to selected rooms</button>
-                        </div>
-                        {batchReading === 'shared' && selectedSpaceRows.some(row => row.link?.heatSources) && (
-                          <label className="al-picker-only">
-                            <input type="checkbox" checked={batchSharedOnly} onChange={e => setBatchSharedOnly(e.target.checked)} />
-                            Use this source for all readings
-                          </label>
+              <div className="al-split" ref={listRef}>
+                <div className="al-list-pane">
+                  {mode !== 'space' ? (
+                    <table className="al-table al-fixed">
+                      <thead>
+                        <tr>
+                          <th style={{ width: mode === 'cctv' ? '19%' : '25%' }}>{mode === 'cctv' ? 'Camera' : 'Equipment'}</th>
+                          {mode === 'equip' && <th style={{ width: '13%' }}>Type</th>}
+                          <th>Model element</th>
+                          {mode === 'cctv' && <th style={{ width: '27%' }}>Room</th>}
+                          {mode === 'cctv' && <th style={{ width: '13%' }}>Footage</th>}
+                          {mode === 'equip' && <th style={{ width: '12%' }}>Rooms</th>}
+                          <th style={{ width: '16%' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {groupRows(shown, rowLevel).map(g => renderGroup(g.key, g.rows.map(renderLinkRow)))}
+                        {!shown.length && (
+                          <tr><td colSpan={cols} className="al-sub al-empty">
+                            {rows.length
+                              ? 'Nothing matches.'
+                              : !finConnected
+                                ? 'FIN is not connected. Connect to FIN, or import links from the ⋯ menu.'
+                                : readingFin
+                                  ? 'Reading equipment from FIN. The first read can take a few seconds.'
+                                  : !equipment.length
+                                    ? `FIN sent no equipment for this project. Use Reload ${thing.many} from FIN in the ⋯ menu to ask again.`
+                                    : mode === 'cctv'
+                                      ? 'FIN has no cameras for this project. Add one with Add camera, or import a list from the ⋯ menu. A FIN camera is equipment with the cctv tag.'
+                                      : 'FIN has no equipment outside the cameras for this project. Add one with Add equipment, or import a list from the ⋯ menu.'}
+                          </td></tr>
                         )}
-                        {finFor?.guid === null && renderFinPick(finFor)}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {mode !== 'space' ? (
-                  <table className="al-table">
-                    <thead>
-                      <tr>
-                        <th>{mode === 'cctv' ? 'FIN camera' : 'FIN equipment'}</th>
-                        <th>Type</th>
-                        <th>Model element</th>
-                        {mode === 'cctv' && <th>Room</th>}
-                        {mode === 'cctv' && <th>Footage</th>}
-                        {mode === 'cctv' && <th>View</th>}
-                        <th>Status</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {groupRows(shown, rowLevel).map(g => renderGroup(g.key, mode === 'cctv' ? 8 : 5, g.rows.map(renderLinkRow)))}
-                      {!shown.length && (
-                        <tr><td colSpan={mode === 'cctv' ? 8 : 5} className="al-sub al-empty">
-                          {rows.length
-                            ? 'Nothing matches.'
-                            : !finConnected
-                              ? 'FIN is not connected. Connect to FIN, or import links.'
-                              : readingFin
-                                ? 'Reading equipment from FIN. The first read can take a few seconds.'
-                                : !equipment.length
-                                  ? 'FIN sent no equipment for this project. Press Reload FIN to ask again.'
-                                  : mode === 'cctv'
-                                    ? 'FIN has no cameras for this project. Add one by name and GlobalId, or import a list. A FIN camera is equipment with the cctv tag.'
-                                    : 'FIN has no equipment outside the cameras for this project. Add one by name and GlobalId, or import a list.'}
-                        </td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                ) : (
-                  <table className="al-table">
-                    <thead>
-                      <tr>
-                        <th className="al-space-select">
-                          <input type="checkbox" aria-label="Select all listed rooms" checked={allListedSelected}
-                            disabled={!listedSpaceGuids.length} onChange={e => selectSpaces(listedSpaceGuids, e.target.checked)} />
-                        </th>
-                        <th>Name</th>
-                        <th>FIN sources</th>
-                        <th>Status</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {groupRows(shownSpaces, spaceLevel).map(g => renderGroup(g.key, 5, g.rows.map(renderSpaceRow)))}
-                      {!shownSpaces.length && (
-                        <tr><td colSpan={5} className="al-sub al-empty">
-                          {spaceRows.length
-                            ? 'Nothing matches.'
-                            : scan.state === 'scanning'
-                              ? 'Reading spaces…'
-                              : 'No rooms yet. Tick a model, then Scan. Or add a room by its GlobalId above.'}
-                        </td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                )}
-              </section>
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="al-table al-fixed">
+                      <thead>
+                        <tr>
+                          <th className="al-space-select">
+                            <input type="checkbox" aria-label="Select all listed rooms" checked={allListedSelected}
+                              disabled={!listedSpaceGuids.length} onChange={e => selectSpaces(listedSpaceGuids, e.target.checked)} />
+                          </th>
+                          <th style={{ width: '44%' }}>Room</th>
+                          <th>FIN source</th>
+                          <th style={{ width: '17%' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {groupRows(shownSpaces, spaceLevel).map(g => renderGroup(g.key, g.rows.map(renderSpaceRow)))}
+                        {!shownSpaces.length && (
+                          <tr><td colSpan={cols} className="al-sub al-empty">
+                            {spaceRows.length
+                              ? 'Nothing matches.'
+                              : scan.state === 'scanning'
+                                ? 'Reading rooms…'
+                                : 'No rooms yet. Select the models that have rooms under Models, then press Scan. Or add a room with Add room.'}
+                          </td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                {(selRow ? [selRow] : []).map(renderLinkPanel)}
+                {(selSpace ? [selSpace] : []).map(renderSpacePanel)}
+              </div>
 
               {mode !== 'space' && (
                 <datalist id="al-rooms">
@@ -2011,11 +2119,9 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
                 </datalist>
               )}
               {mode !== 'space' && (
-                <>
-                  <datalist id="al-types">
-                    {KNOWN_TYPES.map(t => <option key={t} value={t} />)}
-                  </datalist>
-                </>
+                <datalist id="al-types">
+                  {KNOWN_TYPES.map(t => <option key={t} value={t} />)}
+                </datalist>
               )}
               </>}
               {showTop && (
@@ -2028,7 +2134,19 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
               )}
             </div>
 
-            <div className="dashboard-settings-footer">
+            <div className="dashboard-settings-footer al-footer">
+              {!modelView && <span className="al-foot-info">{footInfo}</span>}
+              {!modelView && mode === 'cctv' && (
+                <label className="al-foot-field" title={cameraSource === 'fin'
+                  ? 'Only the cameras linked here appear in Security: in the camera grid, on the model and in the counts.'
+                  : 'Every CCTV camera in the loaded model appears, whether FIN has it or not.'}>
+                  Dashboard shows
+                  <select className="al-level" value={cameraSource} onChange={e => setCameraSource(e.target.value as CameraSource)}>
+                    <option value="fin">FIN cameras linked here ({cctvLinkedCount})</option>
+                    <option value="model">Every camera in the model</option>
+                  </select>
+                </label>
+              )}
               <span className={`al-dirty ${dirty ? '' : 'al-clean'}`}>{dirty ? 'Unsaved changes' : 'No changes'}</span>
               <button className="ds-btn ds-btn-secondary" onClick={requestClose}>Cancel</button>
               <button className="ds-btn ds-btn-primary" onClick={handleSave} disabled={saving || !dirty}>
@@ -2039,6 +2157,7 @@ function AssetLinksDialog({ initial, initialSource, projectName, nameWords, onCl
         </div>,
         document.body,
       )}
+      {confirmDialog}
       {confirmClose && (
         <ConfirmDialog
           title="Discard changes?"

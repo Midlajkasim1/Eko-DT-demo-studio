@@ -23,8 +23,8 @@ export const MAPPING_FIELDS: MappingField[] = [
 export const MAPPING_TITLES: Record<MappingField, string> = {
   finLivePoints: 'Live readings (FIN Live Points)',
   finEndpoints: 'Chart history (FIN Historical Endpoints)',
-  finEquipmentClasses: 'Equipment Classes',
-  finMeterProfile: 'Meter Profile',
+  finEquipmentClasses: 'Equipment classes (under Advanced)',
+  finMeterProfile: 'Automatic detection (under Meters)',
   finSeverityBands: 'Severity Configuration',
 }
 
@@ -41,9 +41,9 @@ export function mappingProblem(field: MappingField, value: JsonObject): string |
       case 'finEndpoints':
         return Object.values(value).every(v => typeof v === 'string') ? null : 'every value must be a string'
       case 'finEquipmentClasses':
-        return ['system_tags', 'meter_tags', 'type_priority'].every(k => value[k] === undefined || isStringArray(value[k]))
+        return ['system_tags', 'type_priority'].every(k => value[k] === undefined || isStringArray(value[k]))
           ? null
-          : 'system_tags, meter_tags and type_priority must be lists of strings'
+          : 'system_tags and type_priority must be lists of strings'
       case 'finMeterProfile': {
         if (value.prefix !== undefined && typeof value.prefix !== 'string') return 'prefix must be text'
         const map = value.point_map
@@ -230,7 +230,7 @@ export function powerBoardsProblem(
     }
     const meter = b.meter?.trim().toUpperCase()
     if (meter && prefixes.length && !prefixes.some(p => meter.startsWith(p)) && ![...listed].some(n => n === meter || n.startsWith(meter + '_'))) {
-      return `${at}: meter "${b.meter}" matches no meter prefix (${prefixes.join(', ')}) and is not in Meters. Add it to Meters, or add its prefix in Meter Profile.`
+      return `${at}: meter "${b.meter}" matches no meter prefix (${prefixes.join(', ')}) and is not in Meters. Add it to Meters, or add its prefix under Automatic detection in Meters.`
     }
   }
   return null

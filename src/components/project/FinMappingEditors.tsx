@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
+import { useConfirm } from '@/hooks/useConfirm'
 import type { FinResource } from '@/lib/finProjects'
 import {
   mergeEntries,
@@ -170,16 +172,16 @@ export function KeyValueEditor({ value, kind, onChange, results, suggestions, su
           {results?.[row.key.trim()] && (
             <StatusBadge status={results[row.key.trim()].status} detail={results[row.key.trim()].detail} />
           )}
-          <button
-            type="button"
-            className="ds-btn ds-btn-secondary"
-            style={smallBtn}
+          <ConfirmButton
+            className="ds-btn ds-btn-secondary fpm-btn"
             title="Delete this entry"
             aria-label={`Delete ${row.key || 'entry'}`}
-            onClick={() => commit(rows.filter(r => r.id !== row.id))}
+            question="Delete this entry?"
+            confirmLabel="Delete"
+            onConfirm={() => commit(rows.filter(r => r.id !== row.id))}
           >
             ✕
-          </button>
+          </ConfirmButton>
         </div>
       ))}
 
@@ -297,7 +299,7 @@ export function SeverityEditor({ value, onChange }: MeterProfileEditorProps) {
 
   return (
     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-      <div className="ds-field" style={{ flex: 1, minWidth: '140px' }}>
+      <div className="ds-field" style={{ flex: 2, minWidth: '220px' }}>
         <label>Direction</label>
         <select value={order} onChange={e => { setOrder(e.target.value); emit(e.target.value, critical, warning) }}>
           <option value="">Not set</option>
@@ -329,33 +331,44 @@ interface MappingSectionProps {
   result?: BlockResult
   /** What "not set" means for this block, when it is not "the backend default applies" */
   unsetText?: string
+  unsetLabel?: string
+  /** A section nested in this one has a problem */
+  attention?: boolean
   children: ReactNode
 }
 
 /** Title, description and Clear around one mapping editor. Clear calls onLoad; the parent
  *  remounts the editor so it shows the block as unset. */
-export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, children }: MappingSectionProps) {
-  const status = result?.status
+export function MappingSection({ title, hint, hasValue, error, onLoad, result, unsetText, unsetLabel, attention, children }: MappingSectionProps) {
+  const [confirmDialog, askConfirm] = useConfirm()
+  const hasItems = Object.keys(result?.items ?? {}).length > 0
+  const status = result?.status === 'cannot_validate' && !hasItems ? undefined : result?.status
   return (
     <details className="ds-mapping-section">
       <summary>
         <span>{title}</span>
-        {error ? <span className="ds-setting-error">Needs attention</span>
+        {error || attention ? <span className="ds-setting-error">Needs attention</span>
           : status && status !== 'not_configured' ? <StatusBadge status={status} detail={result?.detail} compact />
-          : <span className="ds-setting-hint">{hasValue ? 'Configured' : result?.backend_default ? 'Using defaults' : 'Not configured'}</span>}
+          : <span className="ds-setting-hint">{hasValue ? 'Configured' : result?.backend_default ? 'Using defaults' : unsetLabel ?? 'Not configured'}</span>}
       </summary>
       <div className="ds-mapping-content">
         <div className="ds-setting-heading">
           <p className="ds-setting-hint">{hint}</p>
           {hasValue && <button type="button" className="ds-setting-link" aria-label={`Clear ${title}`}
-            onClick={() => onLoad(undefined)}>Clear</button>}
+            onClick={() => askConfirm({
+              title: `Clear ${title}?`,
+              message: `Every entry of ${title} is removed. Nothing is kept until you press Save Settings.`,
+              confirmLabel: 'Clear',
+              onConfirm: () => onLoad(undefined),
+            })}>Clear</button>}
+          {confirmDialog}
         </div>
         {!hasValue && (unsetText || result?.backend_default) && (
           <p className="ds-setting-hint" data-testid="block-unset">
             {unsetText || 'The project uses the backend’s default mappings for this section.'}
           </p>
         )}
-        {hasValue && result?.detail && !Object.keys(result.items ?? {}).length && (
+        {hasValue && result?.detail && !hasItems && (
           <p className="ds-setting-hint">{result.detail}</p>
         )}
         {error && <p className="ds-setting-error" role="alert">{error}</p>}
