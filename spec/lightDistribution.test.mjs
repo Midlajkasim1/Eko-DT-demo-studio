@@ -33,7 +33,7 @@ const assets = A.buildExportAssets(root)
 // ── the assets ───────────────────────────────────────────────────────────────
 
 test('every backend, config and launcher file the export ships is read from the repository, with the line endings its platform needs', () => {
-  for (const name of [...A.BACKEND_EXPORT_FILES, A.BACKEND_CONFIG_FILE]) assert.equal(typeof assets.backend[name], 'string', `backend/${name}`)
+  for (const name of A.BACKEND_EXPORT_FILES) assert.equal(typeof assets.backend[name], 'string', `backend/${name}`)
   assert.deepEqual(Object.keys(assets.root).sort(), [...A.DISTRIBUTION_ROOT_FILES].sort())
   for (const [name, f] of Object.entries(assets.root)) {
     if (/\.(bat|ps1)$/.test(name)) assert.ok(/\r\n/.test(f.text) && !/[^\r]\n/.test(f.text), `${name} is CRLF`)
@@ -182,8 +182,9 @@ test('config.json follows the project like before and never carries the operator
   spawnSync(python, ['-I', '-c', 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', zipPath, ex])
   const cfg = JSON.parse(fs.readFileSync(path.join(ex, 'backend', 'config.json'), 'utf8'))
   assert.equal(cfg.chat.local_ai, 'auto')
-  assert.equal(cfg.chat.base_url, 'http://127.0.0.1:11435/v1', 'the shipped AI endpoint is the managed one')
-  assert.ok(!JSON.stringify(cfg.chat).includes('11434'), 'the native Ollama port is nowhere in the shipped chat settings')
+  assert.deepEqual(cfg.chat, { local_ai: 'auto' }, 'only the opt-in is written: the AI endpoint and model are the backend\'s built-in defaults (site_defaults.py)')
+  assert.ok(!JSON.stringify(cfg).includes('11434'), 'the native Ollama port is nowhere in the shipped settings')
+  assert.ok(!fs.existsSync(path.join(root, 'backend', 'config.json')), 'the repository has no config.json: the export writes its own from the project')
   assert.ok(!names.some(n => /config\.local/.test(n)))
   const project = JSON.parse(fs.readFileSync(path.join(ex, 'backend', 'project.json'), 'utf8'))
   assert.equal(project.apiSettings.finDirectMode, false)

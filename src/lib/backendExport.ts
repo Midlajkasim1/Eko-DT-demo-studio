@@ -24,6 +24,7 @@ export const BACKEND_EXPORT_FILES = [
   'recommendations/__init__.py',
   'start_viewer.py',
   'config_overlay.py',
+  'site_defaults.py',
   // The automatic local AI setup (Docker Engine in a private WSL distro / Colima / Ubuntu, Ollama in a container, qwen3:4b) that the three launchers run with
   // `python -m local_ai.cli run`. uv-pins.txt and tool-pins.txt hold the pinned download checksums the setup verifies. The OLD offline setup (local_ai_setup.py,
   // local_ai_docker.py, which could start or install Docker Desktop) is not shipped and was removed from the repository (git tag pre-legacy-cleanup has it).
@@ -56,8 +57,7 @@ export const BACKEND_EXPORT_FILES = [
   'om-warranty.json',
 ]
 
-/** backend/config.json is shipped too, but the export rewrites its connection fields from the project (exportedSiteConfig), so it is not part of the plain file list. */
-export const BACKEND_CONFIG_FILE = 'config.json'
+/** There is no config.json in the repository: the backend's built-in settings are site_defaults.py (listed above), and the export writes backend/config.json from the project (exportedSiteConfig). */
 
 /** Files read from launchers/ into the ZIP's root: the three launchers, the user guide and the file check. */
 export const DISTRIBUTION_ROOT_FILES = [

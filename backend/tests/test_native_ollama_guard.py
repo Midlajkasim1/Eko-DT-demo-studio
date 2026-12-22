@@ -25,8 +25,8 @@ NOT_NATIVE = ("http://127.0.0.1:11435", "http://127.0.0.1:11435/v1", "http://loc
 
 
 def shipped_chat():
-    with open(os.path.join(BACKEND, "config.json"), encoding="utf-8-sig") as f:
-        return json.load(f)["chat"]
+    import site_defaults
+    return site_defaults.defaults()["chat"]
 
 
 class IsNativeOllamaTests(unittest.TestCase):
@@ -48,9 +48,9 @@ class ShippedConfigTests(unittest.TestCase):
         self.assertEqual(chat["base_url"], "http://127.0.0.1:11435/v1")
         self.assertTrue(cp.same_url(chat["base_url"], C.BASE_URL))
         self.assertFalse(C.is_native_ollama(chat["base_url"]))
-        with open(os.path.join(BACKEND, "config.json"), encoding="utf-8-sig") as f:
+        with open(os.path.join(BACKEND, "site_defaults.py"), encoding="utf-8") as f:
             self.assertNotIn("11434", f.read(), "no trace of the native port anywhere in the shipped configuration")
-        self.assertEqual(cp.SHIPPED_CHAT["base_url"], chat["base_url"], "the setup's idea of the shipped default is the file's")
+        self.assertEqual(cp.SHIPPED_CHAT["base_url"], chat["base_url"], "the setup's idea of the shipped default is the built-in one")
 
     def test_the_shipped_configuration_alone_never_selects_a_model_server(self):
         """Before the setup has recorded the endpoint (local_ai_port) the chat is rules only, with or without the environment forcing ollama."""

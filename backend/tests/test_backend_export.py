@@ -3,7 +3,7 @@
 Run from backend/:   python -m unittest tests.test_backend_export
 The export copies exactly the files in BACKEND_EXPORT_FILES. A module that eko_chat/__init__.py imports but the list lacks makes the exported backend fail with
 ModuleNotFoundError (it happened with eko_chat/capabilities.py and eko_chat/trace.py). These tests read the list, follow the imports of every listed file, and import
-the backend from a folder holding ONLY the listed files (plus the config.json the exporter writes itself).
+the backend from a folder holding ONLY the listed files (no config.json: the backend runs on site_defaults.py, and the exporter writes its own).
 """
 import ast
 import os
@@ -98,7 +98,6 @@ class ExportListTests(unittest.TestCase):
         try:
             for name in LISTED:
                 copy_listed(name, tmp)                                               # keeps local_ai/ as a folder, as the export does
-            shutil.copy(os.path.join(BACKEND, "config.json"), tmp)               # the exporter writes backend/config.json itself
             env = dict(os.environ, EKO_NOTIFICATION_DB=os.path.join(tmp, "n.sqlite3"), PYTHONDONTWRITEBYTECODE="1")
             code = ("import sys; sys.path.insert(0, %r); import main, eko_chat, eko_chat.llm, eko_chat.router, eko_chat.capabilities, "
                     "eko_chat.trace, eko_chat.context; print('import ok')" % tmp)
@@ -114,7 +113,6 @@ class ExportListTests(unittest.TestCase):
                 for name in LISTED:
                     if name != leave_out:
                         copy_listed(name, tmp)
-                shutil.copy(os.path.join(BACKEND, "config.json"), tmp)
                 env = dict(os.environ, EKO_NOTIFICATION_DB=os.path.join(tmp, "n.sqlite3"), PYTHONDONTWRITEBYTECODE="1")
                 r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); import main" % tmp], cwd=tmp, env=env,
                                    capture_output=True, text=True, timeout=180)

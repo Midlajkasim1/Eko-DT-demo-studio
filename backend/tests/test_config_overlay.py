@@ -130,8 +130,8 @@ class BackendTests(unittest.TestCase):
         return json.loads(run.stdout.strip().splitlines()[-1]), run.stdout + run.stderr
 
     def shipped(self):
-        with open(os.path.join(BACKEND, "config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        import site_defaults
+        return site_defaults.defaults()
 
     def test_without_the_file_the_backend_serves_config_json_as_before(self):
         got, _ = self.chat(self.folder(self.shipped()))
@@ -141,7 +141,7 @@ class BackendTests(unittest.TestCase):
         got, out = self.chat(self.folder(self.shipped(), {"chat": {"enabled": True, "provider": "ollama", "model": "qwen3:8b", "base_url": "http://127.0.0.1:11434"}}))
         self.assertEqual((got["chat"]["enabled"], got["chat"]["provider"], got["chat"]["model"]), (True, "ollama", "qwen3:8b"))
         self.assertEqual(got["base"]["model"], "qwen3:8b")                         # also what a project switch restores
-        self.assertEqual(got["chat"]["allowed_projects"], self.shipped()["chat"]["allowed_projects"])
+        self.assertEqual(got["chat"]["timeout_s"], self.shipped()["chat"]["timeout_s"])                 # the keys the operator did not set stay
         logged = " ".join(line for line in out.splitlines() if line.startswith("[config]"))
         self.assertIn("config.local.json overrides", logged)
         self.assertIn("chat.model", logged)

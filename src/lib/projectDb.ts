@@ -5,7 +5,8 @@ import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAsset
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { documentCatalogText } from '@/lib/finDocuments'
 import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
-import { BACKEND_CONFIG_FILE, BACKEND_EXPORT_FILES } from '@/lib/backendExport'
+import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
+import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
 import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
@@ -705,12 +706,9 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 
   // NOTE: backend/config.json is replaced when a newer ZIP is extracted over an installation. The operator's own settings live in backend/config.local.json, which an export
   // must never contain (config_overlay.py lays it over this file at startup; the local AI setup writes only there).
-  // config.json — start from the repo file and overlay only the connection fields
-  // the settings modal owns. Point maps are deliberately left alone: config.json
-  // holds equipment_classes / meter_profile / realtime_endpoints and an audited
-  // live_point_ids set that the modal does not model, so overwriting them from
-  // apiSettings would drop backend-only mappings and revive retired point IDs.
-  const siteConfig = exportedSiteConfig(JSON.parse(assets.backend[BACKEND_CONFIG_FILE]), apiSettings)
+  // config.json — the shared settings (siteDefaults.ts) with the connection fields the settings modal owns. The site's points travel in backend/project.json
+  // (apiSettings), which the backend lays over its built-in defaults (site_defaults.py); nothing site-specific is written here.
+  const siteConfig = exportedSiteConfig(EXPORT_BASE_CONFIG, apiSettings)
   if (pointApprovals) siteConfig.point_control_approvals = pointApprovals
   zip.file('backend/config.json', JSON.stringify(siteConfig, null, 2))
 
@@ -738,14 +736,12 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
   const texturedMeta = await addTexturesToZip(handle, bundledMeta, zip, '')
   const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, '')
 
-  // The audited point maps live in backend/config.json. The settings modal's
-  // copies are older and still contain retired ekoMedical ids.
-  let siteCfg: Record<string, any> = {}
+  // The shared FIN settings (query endpoints, polling pace) are src/lib/siteDefaults.ts; every site's points are the project's own.
+  const siteCfg: Record<string, any> = EXPORT_BASE_CONFIG
   let assets: Awaited<ReturnType<typeof loadExportAssets>> | null = null
   try {
     assets = await loadExportAssets()
-    siteCfg = JSON.parse(assets.backend[BACKEND_CONFIG_FILE])
-  } catch { /* the export files are not available: the maps stay at the settings modal's copies */ }
+  } catch { /* the export files are not available: the manuals stay as the project has them */ }
 
   const apiSettings = meta.apiSettings || {}
   // An unnamed project is not config.json's site: it never takes that site's name or maps

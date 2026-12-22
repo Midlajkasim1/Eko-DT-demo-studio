@@ -1,5 +1,11 @@
 # FIN Connector Backend
 
+> **Settings (changed 2026-12-22).** There is no `config.json` in the repository. The backend runs on built-in defaults (`site_defaults.py`: the FIN query endpoints, polling,
+> point-control policy, Eko-Chat and local-AI defaults; no site data), then a `config.json` if one is present (an export writes one from the project), then
+> `config.local.json` (the operator's own). A site's points, endpoints, boards and work-order query come from its Studio project (`project.json` `apiSettings`).
+> Where this file below says "config.json", read: the settings above.
+
+
 This is a FastAPI-based backend server designed to act as a connector between the FIN Framework and the IFC Digital Twin Viewer frontend. It exposes a REST API for the frontend to consume, providing real-time equipment data, power histories, and building information.
 
 ## Features

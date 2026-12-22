@@ -1,4 +1,4 @@
-"""One model everywhere: qwen3:4b in config.json, eko_chat_llm and the local AI setup (local_ai/), and the environment overrides still work."""
+"""One model everywhere: qwen3:4b in the built-in settings (site_defaults.py), eko_chat_llm and the local AI setup (local_ai/), and the environment overrides still work."""
 import json
 import os
 import sys
@@ -16,8 +16,8 @@ APPROVED = "qwen3:4b"
 
 class ModelStandardisationTests(unittest.TestCase):
     def test_every_default_is_the_approved_model(self):
-        with open(os.path.join(os.path.dirname(HERE), "config.json"), encoding="utf-8-sig") as f:
-            shipped = json.load(f)["chat"]["model"]
+        import site_defaults
+        shipped = site_defaults.defaults()["chat"]["model"]
         self.assertEqual((shipped, eko_chat_llm.DEFAULT_MODEL, constants.MODEL, config_policy.SHIPPED_CHAT["model"]), (APPROVED,) * 4)
 
     def test_the_client_uses_the_default_when_no_model_is_configured(self):
@@ -82,7 +82,7 @@ class ModelStandardisationTests(unittest.TestCase):
         self.assertEqual(eko_chat_llm.effective(stale, {"OLLAMA_BASE_URL": "http://127.0.0.1:11435"})["provider"], "rules")
 
     def test_the_old_defaults_are_not_used_anywhere(self):
-        for name in (os.path.join("eko_chat", "llm.py"), os.path.join("local_ai", "constants.py"), os.path.join("local_ai", "config_policy.py"), "config.json"):
+        for name in (os.path.join("eko_chat", "llm.py"), os.path.join("local_ai", "constants.py"), os.path.join("local_ai", "config_policy.py"), "site_defaults.py"):
             with open(os.path.join(os.path.dirname(HERE), name), encoding="utf-8-sig") as f:
                 text = f.read()
             for old in ("qwen3:8b", "qwen3.5:4b"):

@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config_overlay
+import site_defaults
 import eko_chat
 import eko_chat.docs as eko_chat_docs
 from fin.client import (
@@ -56,8 +57,13 @@ import notifications
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 
-with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
-    BASE_CONFIG = json.load(f)
+# Built-in defaults (site_defaults.py) < config.json (optional: the file may be absent or hold only some keys) < config.local.json.
+try:
+    with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
+        _FILE_CONFIG = json.load(f)
+except FileNotFoundError:
+    _FILE_CONFIG = None
+BASE_CONFIG = site_defaults.with_defaults(_FILE_CONFIG)
 
 # config.json is replaced by every update (the export writes it); config.local.json is the operator's file, which an update cannot touch (the export never
 # contains it), laid over it here. See config_overlay.py. A file that cannot be read keeps the AI assistant off.
@@ -107,6 +113,23 @@ def safe_workorder_expr(expr: str) -> bool:
     return bool(_WO_SQL_READ.match(expr)) or (bool(_WO_READ.match(expr)) and not _WO_BLOCKED.search(expr))
 
 
+_BOARD_REF = re.compile(r"^[A-Za-z0-9_]{1,80}$")
+
+
+def project_power_boards(boards: Any) -> list:
+    """The project's distribution boards as Eko-Chat reads them: [{"name", "live", "history"}] (the Studio's PowerBoard: name, liveKey, historyKey).
+    A board needs a name and an hourly-energy series (historyKey): without one the chat has nothing to total, so it is left out."""
+    out: list = []
+    for board in boards if isinstance(boards, list) else []:
+        if not isinstance(board, dict):
+            continue
+        name, live, history = board.get("name"), board.get("liveKey"), board.get("historyKey")
+        if (isinstance(name, str) and name.strip() and isinstance(live, str) and _BOARD_REF.match(live)
+                and isinstance(history, str) and _BOARD_REF.match(history)):
+            out.append({"name": name.strip(), "live": live, "history": history})
+    return out
+
+
 def project_overrides(settings: Optional[dict]) -> dict:
     """The config.json keys a project's apiSettings replaces, with the values it supplies.
 
@@ -134,6 +157,9 @@ def project_overrides(settings: Optional[dict]) -> dict:
     # A saved list, including an empty one, replaces om-warranty.json. Absent keeps the file.
     if isinstance(settings.get("finDocuments"), list):
         out["document_families"] = clean_document_families(settings.get("finDocuments"))
+    boards = project_power_boards(settings.get("finPowerBoards"))
+    if boards:
+        out["power_boards"] = boards
     # Roles and extra names only. The site's ranges and write level are not taken from the project.
     if isinstance(settings.get("pointControl"), dict):
         out["point_control"] = merge_point_control(BASE_CONFIG.get("point_control") or {}, settings.get("pointControl"))

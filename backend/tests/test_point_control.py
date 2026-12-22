@@ -1,10 +1,12 @@
-"""Point control: which units and points the dashboard may change (backend/point_control.py, config.json point_control)."""
+"""Point control: which units and points the dashboard may change (backend/point_control.py, site_defaults.py point_control)."""
 import json
 from pathlib import Path
 
 import point_control as pc
 
-POLICY = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text(encoding="utf-8"))["point_control"]
+import site_defaults
+
+POLICY = site_defaults.defaults()["point_control"]
 
 
 def test_the_unit_type_is_a_whole_word_anywhere_in_the_name():
