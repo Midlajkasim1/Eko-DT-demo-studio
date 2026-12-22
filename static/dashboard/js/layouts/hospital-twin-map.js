@@ -1,5 +1,5 @@
 /* The EKO Hospital Live Twin's mapping: which FIN equipment each drawn machine is, which FIN floor each drawn level is, how a FIN point, a FIN alarm and
-   an FD&D point are read, and the reference schematic's equipment relationships (upstream / downstream, for trace and impact). Data and pure functions only (no DOM), used by hospital-twin.js and tested against the saved exports in spec/fixtures/eko-hospital.
+   an FD&D point are read, and the reference schematic's equipment relationships (upstream / downstream, for trace and impact). Data and pure functions only (no DOM), used by hospital-twin.js. The saved exports it was audited against (spec/fixtures/eko-hospital) are in git tag pre-test-and-json-removal.
 
    EVIDENCE (FIN exports of 6 Nov 2026, audited 7 Nov 2026):
      - equipment.json: the Studio's equipment feed as FIN gave it (64 equipment: name, FIN id, floor, type tags, BIM id, every live point). PRIMARY.

@@ -1,6 +1,5 @@
 /**
- * The shared FIN settings the Studio's exports fall back to when a project does not set its own. They are the same values as backend/site_defaults.py (a test,
- * backend/tests/test_site_defaults.py, keeps the two equal). Nothing here belongs to one site: a project brings its own points, endpoints and boards.
+ * The shared FIN settings the Studio's exports fall back to when a project does not set its own. They are the same values as backend/site_defaults.py (change both together). Nothing here belongs to one site: a project brings its own points, endpoints and boards.
  */
 export interface ExportBaseConfig {
   realtime_endpoints: Record<string, string>

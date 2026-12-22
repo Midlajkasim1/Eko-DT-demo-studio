@@ -1,6 +1,6 @@
 /**
  * What "Export with FIN Backend" ships. The files themselves are read at build time by scripts/exportAssets.ts and reach the Studio as export-assets.json (dev server and
- * production build alike); this file only names them, so a test can check the list against the backend's real imports (backend/tests/test_backend_export.py).
+ * production build alike); this file only names them. Keep it in step with the backend's real imports: a module an exported file imports that is missing here makes the exported backend fail at start with ModuleNotFoundError.
  */
 export const BACKEND_EXPORT_FILES = [
   'main.py',
