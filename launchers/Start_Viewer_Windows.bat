@@ -21,14 +21,14 @@ cd /d "%~dp0backend"
 "%EKO_DT_UV%" run --no-project --python 3.12 python -m local_ai.cli run
 set "EKO_EXIT=%ERRORLEVEL%"
 if "%EKO_EXIT%"=="0" goto :done
-if "%EKO_EXIT%"=="2" goto :restart
+if "%EKO_EXIT%"=="3010" goto :restart
 goto :failed
 :restart
 echo.
 echo Windows must restart to finish setting up the AI environment. Restart Windows, then
 echo start Eko-DT again: the setup continues where it stopped.
 pause
-exit /b 2
+exit /b 3010
 :failed
 echo.
 echo Setup could not continue. Please check the diagnostic log:

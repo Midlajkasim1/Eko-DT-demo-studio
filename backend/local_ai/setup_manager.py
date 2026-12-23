@@ -28,7 +28,9 @@ from .platform_detector import PlatformInfo
 from .runner import Runner, subprocess_runner
 from .setup_state import SetupState
 
-EXIT_READY, EXIT_FAILED, EXIT_RESTART = 0, 1, 2
+# EXIT_RESTART is 3010, Windows' standard "restart required" code, and NOT 2: uv (which runs this module) exits with 2 when it fails itself, and the Windows launcher
+# would then wrongly tell the user to restart Windows.
+EXIT_READY, EXIT_FAILED, EXIT_RESTART = 0, 1, 3010
 
 
 @dataclass

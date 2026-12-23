@@ -46,6 +46,12 @@ DefaultGroupName=Eko-DT
 DisableProgramGroupPage=yes
 ; Per-user install: no administrator prompt, and the files live where the user can run them.
 PrivilegesRequired=lowest
+; Inno Setup 6.7+ turns on Windows' RedirectionGuard by default, and Eko-DT started from the last page ("Start ... now") inherits it. It then cannot follow the folder link
+; uv keeps for its managed Python (%LOCALAPPDATA%\EKO-DT\python\cpython-3.12-...), and the first start fails with os error 448 ("untrusted mount point"). The guard protects
+; installers that run as administrator; this one never does, so it is off. (The directive exists from Inno Setup 6.7.0; older versions do not enable the guard.)
+#if Ver >= 0x06070000
+RedirectionGuard=no
+#endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
