@@ -1,0 +1,238 @@
+"""Windows desktop plumbing for the installed, always-on backend (eko_backend.py `background` / `open` / `stop` / `restart`): no terminal window, so questions become
+message boxes, output goes to rotating log files in the install folder, console child programs (wsl.exe, powershell.exe) get no window, one background copy per install,
+and a port per install that is remembered. Standard library and ctypes only.
+
+The install folder (APP_DIR) is the parent of backend/. It holds logs\\launcher.log (the background program and the AI setup), logs\\backend.log (the web server) and
+eko-dt-port.txt (this install's port, so a bookmark keeps working)."""
+import datetime
+import hashlib
+import io
+import json
+import os
+import socket
+import subprocess
+import threading
+import urllib.request
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_DIR = os.path.dirname(BACKEND_DIR)
+LOG_DIR = os.path.join(APP_DIR, "logs")
+PORT_FILE = os.path.join(APP_DIR, "eko-dt-port.txt")
+FIRST_PORT, LAST_PORT = 8000, 8099
+CREATE_NO_WINDOW, DETACHED_PROCESS, CREATE_NEW_CONSOLE, CREATE_NEW_PROCESS_GROUP = 0x08000000, 0x8, 0x10, 0x200
+
+
+def instance_id() -> str:
+    """Identifies THIS install (its backend folder); the server reports it at /__eko/instance so the launcher knows the port answers with its own backend."""
+    return hashlib.sha1(os.path.normcase(os.path.abspath(BACKEND_DIR)).encode("utf-8")).hexdigest()[:16]
+
+
+# ── output to rotating log files ──
+class RotatingLog(io.TextIOBase):
+    """A text stream for sys.stdout/sys.stderr: each line timestamped, the file rotated at max_bytes into .1 … .<backups> so logs never fill the disk."""
+
+    def __init__(self, path: str, max_bytes: int = 10 * 1024 * 1024, backups: int = 5):
+        super().__init__()
+        self.path, self.max_bytes, self.backups = path, max_bytes, backups
+        self.lock = threading.Lock()
+        self.line_start = True
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.f = open(path, "a", encoding="utf-8", errors="replace")
+
+    def _rotate(self) -> None:
+        self.f.close()
+        for i in range(self.backups - 1, 0, -1):
+            src = f"{self.path}.{i}"
+            if os.path.exists(src):
+                os.replace(src, f"{self.path}.{i + 1}")
+        os.replace(self.path, f"{self.path}.1")
+        self.f = open(self.path, "a", encoding="utf-8", errors="replace")
+
+    def write(self, s: str) -> int:
+        if not s:
+            return 0
+        with self.lock:
+            try:
+                if self.f.tell() > self.max_bytes:
+                    self._rotate()
+                out = []
+                for part in s.splitlines(keepends=True):
+                    if self.line_start:
+                        out.append(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S "))
+                    out.append(part)
+                    self.line_start = part.endswith("\n")
+                self.f.write("".join(out))
+                self.f.flush()
+            except (OSError, ValueError):
+                pass
+        return len(s)
+
+    def flush(self) -> None:
+        with self.lock:
+            try:
+                self.f.flush()
+            except (OSError, ValueError):
+                pass
+
+    def isatty(self) -> bool:
+        return False
+
+    @property
+    def encoding(self):
+        return "utf-8"
+
+
+def redirect_output(name: str) -> str:
+    """Sends print() and errors to logs\\<name> (there is no console to show them)."""
+    import sys
+    path = os.path.join(LOG_DIR, name)
+    sys.stdout = sys.stderr = RotatingLog(path)
+    return path
+
+
+def hide_child_consoles() -> None:
+    """Without a console of our own, every console program we start (wsl.exe, powershell.exe, netstat) would open a window of its own. Give them none."""
+    if os.name != "nt":
+        return
+    original = subprocess.Popen.__init__
+
+    def init(self, *args, **kwargs):
+        flags = kwargs.get("creationflags", 0) or 0
+        if not flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS):
+            kwargs["creationflags"] = flags | CREATE_NO_WINDOW
+        original(self, *args, **kwargs)
+
+    subprocess.Popen.__init__ = init
+
+
+# ── message boxes instead of terminal prompts ──
+MB_YESNO, MB_ICONERROR, MB_ICONQUESTION, MB_ICONINFO, MB_TOPMOST, MB_SETFOREGROUND, IDYES = 0x4, 0x10, 0x20, 0x40, 0x40000, 0x10000, 6
+
+
+def message(text: str, title: str = "Eko-DT", icon: int = MB_ICONINFO) -> None:
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, title, icon | MB_TOPMOST | MB_SETFOREGROUND)
+    except (OSError, AttributeError):
+        print(f"{title}: {text}")
+
+
+def ask(prompt: str) -> bool:
+    """A Yes/No question (the local AI setup's approval questions)."""
+    try:
+        import ctypes
+        return ctypes.windll.user32.MessageBoxW(None, prompt, "Eko-DT", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
+    except (OSError, AttributeError):
+        return False
+
+
+# ── one background copy per install ──
+_mutex = None
+
+
+def _mutex_name() -> str:
+    return "Local\\EkoDT-" + instance_id()
+
+
+def claim_single_instance() -> bool:
+    """True if this process is now THE background copy for this install; False if another one already runs. Held until the process ends."""
+    global _mutex
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.CreateMutexW(None, False, _mutex_name())
+    if not handle:
+        return False
+    if kernel32.GetLastError() == 183:      # ERROR_ALREADY_EXISTS
+        kernel32.CloseHandle(handle)
+        return False
+    _mutex = handle
+    return True
+
+
+def background_running() -> bool:
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenMutexW(0x00100000, False, _mutex_name())     # SYNCHRONIZE
+    if handle:
+        kernel32.CloseHandle(handle)
+        return True
+    return False
+
+
+# ── this install's port ──
+def saved_port():
+    try:
+        with open(PORT_FILE, encoding="utf-8") as f:
+            port = int(f.read().strip())
+        return port if FIRST_PORT <= port <= LAST_PORT else None
+    except (OSError, ValueError):
+        return None
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("0.0.0.0", port))
+            return True
+        except OSError:
+            return False
+
+
+def answers_as_us(port: int, timeout: float = 1.5) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/__eko/instance", timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8")).get("instance") == instance_id()
+    except (OSError, ValueError):
+        return False
+
+
+def choose_port() -> int:
+    """This install's remembered port if it is free, else the first free one from 8000 (remembered from then on). Never stops another program to take a port."""
+    preferred = saved_port()
+    candidates = ([preferred] if preferred else []) + [p for p in range(FIRST_PORT, LAST_PORT + 1) if p != preferred]
+    for port in candidates:
+        if port_free(port):
+            if port != preferred:
+                with open(PORT_FILE, "w", encoding="utf-8") as f:
+                    f.write(str(port))
+            return port
+    raise OSError(f"No free port between {FIRST_PORT} and {LAST_PORT}.")
+
+
+# ── this program's other running copies ──
+def program_processes() -> list:
+    """[(pid, command line)] of every running copy of this program except this process (Win32_Process: the command line says which sub-command each runs)."""
+    from .bundle import program_path
+    exe = program_path().replace("'", "''")
+    script = ("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '" + exe + "' } | "
+              "ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; cmd = $_.CommandLine } } | ConvertTo-Json -Compress")
+    try:
+        out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True, timeout=60,
+                             creationflags=CREATE_NO_WINDOW).stdout.strip()
+        rows = json.loads(out) if out else []
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+    rows = rows if isinstance(rows, list) else [rows]
+    return [(int(r["pid"]), str(r.get("cmd") or "")) for r in rows if int(r["pid"]) != os.getpid()]
+
+
+def sub_command(cmd: str) -> str:
+    """The sub-command in a command line: the first argument after the program (no argument = `run`)."""
+    cmd = cmd.strip()
+    at = cmd.lower().find(".exe")                   # the program path may hold spaces and may or may not be quoted: the arguments start after ".exe"
+    rest = cmd[at + 4:].lstrip('"') if at >= 0 else ""
+    args = rest.split()
+    return args[0].lower() if args else "run"
+
+
+def stop_backend() -> int:
+    """Stops this install's background copy and its web server (not a waiting `open`, not this process). Returns how many were stopped."""
+    stopped = 0
+    for _ in range(5):                                   # the background copy restarts its server if the server alone dies: repeat until none is left
+        targets = [pid for pid, cmd in program_processes() if sub_command(cmd) in ("background", "serve", "run", "viewer")]
+        if not targets:
+            break
+        for pid in targets:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=CREATE_NO_WINDOW)
+            stopped += 1
+    return stopped

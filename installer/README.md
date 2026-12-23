@@ -42,13 +42,29 @@ upgrades, version, output path, and an optional code-signing tool) through a tin
    re-export of the same project (same AppId) upgrades its own folder in place.
 2. On an upgrade, clears the previously shipped `backend\models`, `backend\static`, `backend\textures` and `backend\mapassets` before copying, so renamed or removed files do
    not linger. The operator's own `backend\config.local.json` and the runtime data under `%LOCALAPPDATA%\EKO-DT` are never touched.
-3. Creates a Start-menu entry and (optional) a desktop shortcut to `Start_Viewer_Windows.bat`, and offers to start Eko-DT at the end.
-4. **The automatic first-run AI setup is unchanged.** The launcher the shortcut runs (`eko-backend.exe run`) prepares Docker/Ollama and the AI model on the first start,
-   exactly as the portable ZIP does; with the bundled backend there is no uv or Python step. The installer does not repeat or alter any of that.
+3. With the bundled backend: creates Start-menu entries ("<Project> Eko-DT" and "Restart <Project> Eko-DT") and an optional desktop shortcut, all running
+   `backend\eko-backend.exe` (`open` / `restart`), an optional **start with Windows** entry (HKCU `...\Run`, `eko-backend.exe background`), and offers to open Eko-DT at
+   the end. Without the bundle, the shortcuts run `Start_Viewer_Windows.bat` as before.
+4. **The automatic first-run AI setup is unchanged in what it does**; with the bundled backend it runs in the background (see below) and has no uv or Python step.
+
+### The installed app runs in the background, without a terminal
+
+`eko-backend.exe` is built as a windowless program (Nuitka `--windows-console-mode=attach`: no window from a shortcut, output still shown when run from a terminal).
+
+- **`open`** (the shortcuts): starts the background copy if it is not running, waits until this install's server answers (`/__eko/instance` reports a hash of its
+  backend folder, so another program on the port is never mistaken for it), then opens the browser. A second click opens the browser at once.
+- **`background`** (from `open`, or at sign-in): one copy per install (a named mutex). It picks the port — this install's remembered port (`eko-dt-port.txt`) if free,
+  else the first free one from 8000, never stopping another program — starts the web server as a child (`serve`), then runs the local AI check. Its questions (WSL
+  approval) and the "restart Windows" notice are message boxes. If the check changed `config.local.json` (chat turned on) the server is restarted once to use it. If the
+  server stops, it is restarted (given up after 6 stops in 10 minutes, with a message).
+- **`stop`** / **`restart`**: stop the background copy and its server / and open again (the "Restart" shortcut, until there is a tray icon or a Windows service).
+- **Logs** in the install folder: `logs\launcher.log` (open/background/AI setup) and `logs\backend.log` (the web server), timestamped, rotated at 10 MB × 5. The AI
+  setup's detailed log stays at `%LOCALAPPDATA%\EKO-DT\logs\setup.log`.
+- `Start_Viewer_Windows.bat` stays in the folder without a shortcut, for diagnosis: it runs the steps in a window (stop the background copy first).
 
 Before an upgrade or uninstall, `stop-eko-dt.ps1` (shipped in the ZIP's root, so it is present in the install folder) stops only the backend process tree started from THIS
 install folder — this install's `backend\eko-backend.exe` by its exact path, or `local_ai.cli` / the launcher on its command line AND the install path. It never stops another installation, another program, or the shared
-Docker/Ollama/AI. Uninstall removes the shipped files and the app's `__pycache__`/`logs`, and keeps `config.local.json`.
+Docker/Ollama/AI. Uninstall removes the shipped files, the app's `__pycache__`/`logs`/`eko-dt-port.txt` and the start-with-Windows entry, and keeps `config.local.json`.
 
 ## Code signing
 

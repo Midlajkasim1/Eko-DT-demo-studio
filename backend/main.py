@@ -3450,6 +3450,13 @@ async def serve_model(filename: str, request: Request):
     )
 
 
+@app.get("/__eko/instance")
+async def eko_instance():
+    """Which install this server belongs to (a hash of its backend folder, nothing else): the installed launcher checks it before opening the browser on this port."""
+    from local_ai.desktop import instance_id
+    return {"app": "eko-dt", "instance": instance_id()}
+
+
 @app.get("/")
 @app.get("/viewer.html")
 async def serve_viewer():

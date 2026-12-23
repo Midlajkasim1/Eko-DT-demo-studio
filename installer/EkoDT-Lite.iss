@@ -14,6 +14,8 @@
 ;   /DOutputDir=<folder>                          optional, where Setup.exe is written (default: the Stage's parent)
 ;   /DOutputBase=<filename without .exe>          optional, default "Eko-DT-Setup"
 ;   /DSignTool=<name>                             optional, an Inno [Setup] SignTool name; pass it (and define the tool with ISCC /S...) to code-sign. Unsigned without it.
+;   /DBundled                                     optional, set when backend\eko-backend.exe (the compiled backend) is in the Stage: the app then runs without a terminal
+;                                                 (shortcuts run `eko-backend.exe open`, a start-with-Windows option, a Restart shortcut)
 ;   /DIconFile=<absolute path to an .ico>         optional, the EKO logo (installer/eko.ico) for Setup.exe, the shortcuts and Add/Remove Programs
 
 #ifndef Stage
@@ -75,6 +77,9 @@ SignTool={#SignTool}
 
 [Tasks]
 Name: desktopicon; Description: "Create a &desktop shortcut"
+#ifdef Bundled
+Name: autostart; Description: "Start {#AppName} automatically when I sign in to Windows (it runs in the background)"
+#endif
 
 [InstallDelete]
 ; On an upgrade, clear the shipped content that a new export may have changed BEFORE copying, so a renamed or removed model/asset does not linger. The operator's own
@@ -106,7 +111,18 @@ Source: "{#IconFile}"; DestDir: "{app}"; DestName: "eko.ico"; Flags: ignoreversi
 #endif
 
 [Icons]
+#ifdef Bundled
+; The installed app runs without a terminal: the shortcut runs `eko-backend.exe open` (start the background copy if needed, then open the browser). Restart is for when
+; the server needs a fresh start (there is no tray icon or Windows service yet). Start_Viewer_Windows.bat stays in the folder, without a shortcut, to see the output.
 #ifdef IconFile
+  #define ShortcutIcon '; IconFilename: "{app}\eko.ico"'
+#else
+  #define ShortcutIcon ""
+#endif
+Name: "{group}\{#AppName}"; Filename: "{app}\backend\eko-backend.exe"; Parameters: "open"; WorkingDir: "{app}\backend"{#ShortcutIcon}
+Name: "{group}\Restart {#AppName}"; Filename: "{app}\backend\eko-backend.exe"; Parameters: "restart"; WorkingDir: "{app}\backend"{#ShortcutIcon}
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\backend\eko-backend.exe"; Parameters: "open"; WorkingDir: "{app}\backend"; Tasks: desktopicon{#ShortcutIcon}
+#elif defined IconFile
 Name: "{group}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; IconFilename: "{app}\eko.ico"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; IconFilename: "{app}\eko.ico"; Tasks: desktopicon
 #else
@@ -114,13 +130,25 @@ Name: "{group}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingD
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; Tasks: desktopicon
 #endif
 
+#ifdef Bundled
+[Registry]
+; Start with Windows (per user, no administrator): the background copy only - no browser opens at sign-in.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; \
+  ValueData: """{app}\backend\eko-backend.exe"" background"; Flags: uninsdeletevalue; Tasks: autostart
+#endif
+
 [Run]
+#ifdef Bundled
+Filename: "{app}\backend\eko-backend.exe"; Parameters: "open"; WorkingDir: "{app}\backend"; Description: "Open {#AppName} now"; Flags: postinstall nowait skipifsilent
+#else
 Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; Description: "Start {#AppName} now"; Flags: postinstall nowait skipifsilent shellexec
+#endif
 
 [UninstallDelete]
 ; Inno removes only what it copied; the backend writes .pyc caches and a run log under {app} at runtime. Remove those too so the folder is left clean.
 Type: filesandordirs; Name: "{app}\backend\__pycache__"
 Type: filesandordirs; Name: "{app}\logs"
+Type: files; Name: "{app}\eko-dt-port.txt"
 
 [Code]
 // Stop this installation's backend before files are replaced (upgrade) or removed (uninstall). The launcher runs `python -m local_ai.cli run`, which serves the viewer

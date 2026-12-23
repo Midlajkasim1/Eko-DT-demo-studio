@@ -127,6 +127,8 @@ export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResul
     `#define OutputBase ${q(outputBase)}`,
   ]
   if (opts.signTool) wrapperLines.push(`#define SignTool ${q(opts.signTool)}`)
+  // The compiled backend went in: the .iss then makes the app run without a terminal (shortcuts to `eko-backend.exe open`, start-with-Windows option).
+  if (opts.backendBundle) wrapperLines.push('#define Bundled')
   // The EKO logo for Setup.exe, the shortcuts (and so the launcher window and its taskbar button) and the Apps list entry. Absolute, because a relative path in the
   // included script would resolve against this wrapper's folder. Without the file the installer still builds, with Windows' default icons.
   const icon = path.join(repoRoot, 'installer', 'eko.ico')

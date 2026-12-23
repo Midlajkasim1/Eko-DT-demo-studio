@@ -2,6 +2,8 @@
 setlocal EnableExtensions
 rem The Windows INSTALLER's launcher (scripts/installer.ts installs it as Start_Viewer_Windows.bat when the bundled backend was built). backend\eko-backend.exe holds
 rem Python and every package, compiled by scripts/buildBackend.ts, so nothing is downloaded for Eko-DT itself; only the optional local AI setup still downloads.
+rem The installed app's shortcuts do NOT use this file: they run `eko-backend.exe open`, which runs Eko-DT in the background without a window. This file stays for
+rem diagnosis: it runs the same steps in this window, so their output can be seen. Stop the background copy first: backend\eko-backend.exe stop
 title EKO Digital Twin
 echo ============================================
 echo   EKO Digital Twin Viewer + FIN Backend

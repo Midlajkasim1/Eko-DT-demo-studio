@@ -16,7 +16,7 @@ import path from 'node:path'
 const NUITKA_VERSION = '4.4.4'
 const EXE_NAME = 'eko-backend.exe'
 /** Bump when the recipe below changes in a way the source hash does not see. */
-const RECIPE_VERSION = 1
+const RECIPE_VERSION = 2
 
 function nuitkaArgs(repoRoot: string, outDir: string): string[] {
   const icon = path.join(repoRoot, 'installer', 'eko.ico')
@@ -27,7 +27,8 @@ function nuitkaArgs(repoRoot: string, outDir: string): string[] {
     `--output-dir=${outDir}`, `--output-filename=${EXE_NAME}`,
     '--company-name=EKO', '--product-name=Eko-DT Backend', '--file-version=1.0.0', '--product-version=1.0.0',
     ...(fs.existsSync(icon) ? [`--windows-icon-from-ico=${icon}`] : []),
-    '--windows-console-mode=force', '--remove-output',
+    // attach: no console window when started from a shortcut or at sign-in (the installed app runs hidden); output still shows when run from a terminal.
+    '--windows-console-mode=attach', '--remove-output',
     path.join(repoRoot, 'backend', 'eko_backend.py'),
   ]
 }
