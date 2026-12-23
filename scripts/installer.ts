@@ -60,6 +60,34 @@ export interface BuildInstallerOptions {
   version?: string          // default 1.0.0
   signTool?: string         // an Inno SignTool name; omit to leave the installer unsigned
   repoRoot?: string         // where installer/EkoDT-Lite.iss lives; default: two levels up from this file's dir at build time
+  backendBundle?: string    // the bundled backend's folder (scripts/buildBackend.ts); omit to install the export's Python backend as it is (first start downloads Python)
+}
+
+/** What the bundled backend replaces in the export's backend/: the Python code (compiled into eko-backend.exe) and the files only the uv/Python path needs. */
+const REPLACED_BY_BUNDLE = new Set(['requirements.txt', 'requirements.lock', 'local_ai/bootstrap_uv.ps1', 'local_ai/bootstrap_uv.sh', 'local_ai/uv-pins.txt'])
+
+function removeBackendCode(dir: string, backendRoot: string): void {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    const rel = path.relative(backendRoot, full).replace(/\\/g, '/')
+    if (entry.isDirectory()) {
+      if (entry.name === '__pycache__') fs.rmSync(full, { recursive: true, force: true })
+      else removeBackendCode(full, backendRoot)
+    } else if (entry.name.endsWith('.py') || entry.name.endsWith('.pyc') || REPLACED_BY_BUNDLE.has(rel)) {
+      fs.rmSync(full, { force: true })
+    }
+  }
+}
+
+/** Turns an extracted export into the installer's offline form: the backend's Python code and the uv bootstrap out, the compiled eko-backend.exe folder merged into
+ * backend/ (so the program's modules sit where their source did, and every path the backend computes from __file__ is unchanged), and the launcher that runs it. */
+export function applyBackendBundle(stageDir: string, bundleDir: string, repoRoot: string): void {
+  const backend = path.join(stageDir, 'backend')
+  if (!fs.existsSync(path.join(bundleDir, 'eko-backend.exe'))) throw new Error(`The bundled backend is incomplete: ${bundleDir} has no eko-backend.exe.`)
+  removeBackendCode(backend, backend)
+  fs.cpSync(bundleDir, backend, { recursive: true, force: true })
+  const launcher = fs.readFileSync(path.join(repoRoot, 'launchers', 'Start_Viewer_Windows_Bundled.bat'), 'utf8')
+  fs.writeFileSync(path.join(stageDir, 'Start_Viewer_Windows.bat'), launcher.replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n'))
 }
 
 export interface BuildInstallerResult {
@@ -81,6 +109,7 @@ export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResul
   const repoRoot = opts.repoRoot || path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
   const iss = path.join(repoRoot, 'installer', ISS_FILE)
   if (!fs.existsSync(iss)) throw new Error(`The installer script is missing: ${iss}`)
+  if (opts.backendBundle) applyBackendBundle(opts.stageDir, opts.backendBundle, repoRoot)
 
   const name = safeName(opts.projectName)
   const outputBase = `${name}_Eko-DT_Setup`

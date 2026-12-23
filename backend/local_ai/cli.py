@@ -14,6 +14,7 @@ import sys
 from typing import Optional
 
 from . import constants as C
+from .bundle import bundled, program_path, self_command
 from .config_policy import merged_no_proxy
 from .errors import SetupError
 from .logger import Reporter
@@ -48,11 +49,14 @@ def doctor(rep: Reporter, env: dict, data_dir: str) -> int:
     if not info.supported:
         print(f"  {info.reason}")
         return EXIT_FAILED
-    try:
-        penv = PythonEnv(uv_path(env, data_dir), BACKEND_DIR, data_dir, reporter=rep)
-        print(f"python environment: {penv.status()}  ({penv.venv})")
-    except SetupError as exc:
-        print(f"python environment: {exc}")
+    if bundled():
+        print(f"python environment: bundled in {program_path()}")
+    else:
+        try:
+            penv = PythonEnv(uv_path(env, data_dir), BACKEND_DIR, data_dir, reporter=rep)
+            print(f"python environment: {penv.status()}  ({penv.venv})")
+        except SetupError as exc:
+            print(f"python environment: {exc}")
     if info.os == "windows":
         from .windows_setup import Strategy
         from .setup_manager import Context
@@ -80,7 +84,7 @@ def main(argv: Optional[list] = None) -> int:
         print(__doc__)
         return EXIT_FAILED
     python = None
-    if cmd in ("run", "python"):
+    if cmd in ("run", "python") and not bundled():          # the bundled eko-backend.exe holds Python and the packages: no environment to prepare
         penv = PythonEnv(uv_path(env, data_dir), BACKEND_DIR, data_dir, reporter=rep)
         try:
             penv.ensure()
@@ -102,8 +106,10 @@ def main(argv: Optional[list] = None) -> int:
     child_env.update(EKO_SKIP_LOCAL_AI="1",                    # the setup above already ran; the development hook in start_viewer.py must not run the old one
                      OLLAMA_BASE_URL=C.BASE_URL, OLLAMA_MODEL=C.MODEL,
                      NO_PROXY=merged_no_proxy(env))
-    # `-m start_viewer` (not "start_viewer.py") so this works whether the export ships the source or only the compiled start_viewer.pyc (scripts/exportAssets.ts).
-    return subprocess.call([python, "-m", "start_viewer"], cwd=BACKEND_DIR, env=child_env)
+    # `-m start_viewer` (not "start_viewer.py") so this works whether the export ships the source or only the compiled start_viewer.pyc (scripts/exportAssets.ts);
+    # the bundled program starts itself with its `viewer` sub-command (eko_backend.py).
+    command = self_command("viewer") if bundled() else [python, "-m", "start_viewer"]
+    return subprocess.call(command, cwd=BACKEND_DIR, env=child_env)
 
 
 if __name__ == "__main__":

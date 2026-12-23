@@ -12,6 +12,24 @@ extracts it and compiles **`installer/EkoDT-Lite.iss`** with Inno Setup's comman
 - The compile core is `scripts/installer.ts`. It is also a standalone command: `node scripts/buildInstaller.mjs --zip <Project_Eko-DT.zip> --name "ADNOC"` (or `--stage <extracted-folder>`).
 - Inno Setup 6 must be installed (`winget install JRSoftware.InnoSetup`). It is found automatically; set `EKO_ISCC=<path to ISCC.exe>` for a non-standard install.
 
+### The bundled backend (`eko-backend.exe`)
+
+The installer does not ship the export's Python code. `scripts/buildBackend.ts` compiles `backend/eko_backend.py` and everything it imports — our code, Python 3.12 and every
+package of `backend/requirements.lock` — to machine code with **Nuitka**, into one standalone folder (about 90 MB) with `eko-backend.exe`. `scripts/installer.ts`
+(`applyBackendBundle`) then removes the backend's `.py`/`.pyc`, `requirements.*` and the uv bootstrap from the extracted export, merges that folder into `backend\` (so every
+module sits where its source did and every path the backend derives from `__file__` is unchanged), and installs `launchers/Start_Viewer_Windows_Bundled.bat` as
+`Start_Viewer_Windows.bat`. The installed copy then downloads nothing for Eko-DT itself (only the optional local AI setup still downloads) and holds no Python source or
+bytecode. `eko-backend.exe` has the launcher's sub-commands: `run` (default), `setup`, `doctor`, `viewer`, `serve` (see `backend/eko_backend.py`).
+
+- The build is cached in `.eko-build/` (gitignored) and redone only when a backend `.py` file, the package lock, the Nuitka version or the recipe changes. The first export
+  after such a change waits several minutes; later exports reuse it. Build it ahead with `node scripts/buildBackend.ts` (prints "Up to date" when nothing changed).
+- The build PC needs a **full Python 3.12** (`winget install Python.Python.3.12`, or the one Eko-DT's own setup installed under `%LOCALAPPDATA%\EKO-DT\python`;
+  `EKO_BUILD_PYTHON` names another) and internet the first time: the packages, Nuitka, and — when no Microsoft C++ compiler is installed — Nuitka's own MinGW compiler,
+  which it downloads by itself. The log is `.eko-build/build.log`.
+- If the backend cannot be compiled, the installer is still built with the export's Python backend (first start downloads Python, as from the ZIP) and the Studio's
+  notice says so. `EKO_NO_BUNDLE=1` (Studio) or `--bundle no` (`buildInstaller.mjs`) skips the bundle on purpose.
+- The portable ZIP (and so Mac and Linux) keeps the Python backend; only the Windows installer is bundled.
+
 If Inno Setup is not installed, or the Studio is served from a plain static host (no server), the browser downloads the **portable ZIP** instead and the notice says why.
 The sidebar's **"Portable ZIP instead"** link always gives the ZIP. Mac and Linux are served by the ZIP's launchers; there is no separate installer for them.
 
@@ -25,11 +43,11 @@ upgrades, version, output path, and an optional code-signing tool) through a tin
 2. On an upgrade, clears the previously shipped `backend\models`, `backend\static`, `backend\textures` and `backend\mapassets` before copying, so renamed or removed files do
    not linger. The operator's own `backend\config.local.json` and the runtime data under `%LOCALAPPDATA%\EKO-DT` are never touched.
 3. Creates a Start-menu entry and (optional) a desktop shortcut to `Start_Viewer_Windows.bat`, and offers to start Eko-DT at the end.
-4. **The automatic first-run setup is unchanged.** The launcher the shortcut runs prepares uv, Python, Docker/Ollama and the AI model on the first start, exactly as it does
-   from the portable ZIP. The installer does not repeat or alter any of that.
+4. **The automatic first-run AI setup is unchanged.** The launcher the shortcut runs (`eko-backend.exe run`) prepares Docker/Ollama and the AI model on the first start,
+   exactly as the portable ZIP does; with the bundled backend there is no uv or Python step. The installer does not repeat or alter any of that.
 
 Before an upgrade or uninstall, `stop-eko-dt.ps1` (shipped in the ZIP's root, so it is present in the install folder) stops only the backend process tree started from THIS
-install folder — matched by `local_ai.cli` / the launcher on its command line AND the install path. It never stops another installation, another program, or the shared
+install folder — this install's `backend\eko-backend.exe` by its exact path, or `local_ai.cli` / the launcher on its command line AND the install path. It never stops another installation, another program, or the shared
 Docker/Ollama/AI. Uninstall removes the shipped files and the app's `__pycache__`/`logs`, and keeps `config.local.json`.
 
 ## Code signing

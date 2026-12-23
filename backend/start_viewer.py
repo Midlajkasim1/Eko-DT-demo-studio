@@ -7,7 +7,9 @@ import sys
 import time
 import webbrowser
 
-PORT = 8000
+from local_ai.bundle import bundled, self_command
+
+PORT = int(os.environ.get("EKO_DT_PORT") or 8000)     # EKO_DT_PORT: another port, e.g. for a second installed project or a test beside a running copy
 HOST = "127.0.0.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -121,7 +123,7 @@ def wait_ready(port: int, timeout: float = 45) -> bool:
 def prepare_local_ai() -> None:
     """The automatic local AI setup (local_ai.cli: Docker Engine in a private WSL distro / Colima / Ubuntu, then Ollama in Docker with qwen3:4b-instruct) in a development checkout. An
     export or installed Eko-DT has a launcher that has already run it (Start_Viewer_Windows.bat beside backend/, or EKO_SKIP_LOCAL_AI=1 set by the launcher's own `local_ai.cli run`), so it is not repeated there. A failure is only a warning: Eko-DT then answers with rules only."""
-    if os.path.isfile(os.path.join(os.path.dirname(HERE), "Start_Viewer_Windows.bat")) or os.environ.get("EKO_SKIP_LOCAL_AI") == "1":
+    if os.path.isfile(os.path.join(os.path.dirname(HERE), "Start_Viewer_Windows.bat")) or os.environ.get("EKO_SKIP_LOCAL_AI") == "1" or bundled():
         return
     try:
         done = subprocess.run([sys.executable, "-m", "local_ai.cli", "setup"], cwd=HERE)
@@ -138,10 +140,10 @@ def main() -> int:
     print("EKO viewer  http://127.0.0.1:%s/" % PORT)
     print("Stopping any previous instance on this port...")
     free_port(PORT)
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", str(PORT)],
-        cwd=HERE,
-    )
+    args = ["--host", "0.0.0.0", "--port", str(PORT)]
+    # The bundled eko-backend.exe has no python.exe to run uvicorn with: it serves through its own `serve` sub-command (eko_backend.py).
+    command = self_command("serve", *args) if bundled() else [sys.executable, "-m", "uvicorn", "main:app", *args]
+    proc = subprocess.Popen(command, cwd=HERE)
     try:
         if not wait_ready(PORT):
             print("Server did not start. Check the messages above.")

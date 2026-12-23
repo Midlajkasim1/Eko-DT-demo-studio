@@ -29,6 +29,7 @@ export const BACKEND_EXPORT_FILES = [
   // `python -m local_ai.cli run`. uv-pins.txt and tool-pins.txt hold the pinned download checksums the setup verifies. The OLD offline setup (local_ai_setup.py,
   // local_ai_docker.py, which could start or install Docker Desktop) is not shipped and was removed from the repository (git tag pre-legacy-cleanup has it).
   'local_ai/__init__.py',
+  'local_ai/bundle.py',
   'local_ai/constants.py',
   'local_ai/errors.py',
   'local_ai/runner.py',

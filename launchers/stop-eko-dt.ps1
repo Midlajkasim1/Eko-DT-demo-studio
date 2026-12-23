@@ -22,8 +22,15 @@ function Stop-Tree([int] $procId) {
   Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
 }
 
+# The installer's bundled backend (backend\eko-backend.exe, compiled by scripts/buildBackend.ts) runs as that program itself (`run`, then `viewer`, then `serve`): match its exact path.
+$bundledExe = ($root + '\backend\eko-backend.exe').ToLowerInvariant()
+
 $targets = @()
 foreach ($p in Get-CimInstance Win32_Process) {
+  if ($p.ExecutablePath -and $p.ExecutablePath.ToLowerInvariant() -eq $bundledExe) {
+    $targets += [int] $p.ProcessId
+    continue
+  }
   $cmd = $p.CommandLine
   if (-not $cmd) { continue }
   $cmdLower = $cmd.ToLowerInvariant()

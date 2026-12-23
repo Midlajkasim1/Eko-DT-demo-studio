@@ -1,0 +1,185 @@
+/**
+ * Builds the bundled Windows backend, eko-backend.exe: backend/eko_backend.py and everything it imports (our code, Python 3.12 and every package of
+ * backend/requirements.lock) compiled to machine code by Nuitka into one standalone folder. The Windows installer ships that folder inside backend/ (scripts/installer.ts),
+ * so an installed Eko-DT needs no Python, no uv and no package downloads, and holds no Python source or bytecode to read.
+ *
+ * The build is cached in .eko-build/ (gitignored) and redone only when the backend's Python files, the package lock or this recipe change, so exports stay fast:
+ * the first build takes several minutes, later exports reuse it. Windows only. The build PC needs a full Python 3.12 (python.org / `winget install Python.Python.3.12`,
+ * or the one Eko-DT's own setup installed) and internet access the first time (packages, Nuitka, and Nuitka's MinGW C compiler when no Microsoft C++ is installed).
+ * EKO_BUILD_PYTHON names the Python to use. Run it alone with `node scripts/buildBackend.ts`.
+ */
+import { execFileSync, spawn } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const NUITKA_VERSION = '4.4.4'
+const EXE_NAME = 'eko-backend.exe'
+/** Bump when the recipe below changes in a way the source hash does not see. */
+const RECIPE_VERSION = 1
+
+function nuitkaArgs(repoRoot: string, outDir: string): string[] {
+  const icon = path.join(repoRoot, 'installer', 'eko.ico')
+  return [
+    '-m', 'nuitka', '--standalone', '--assume-yes-for-downloads',
+    // local_ai picks its platform module by name (setup_manager: importlib "local_ai.<os>_setup"); uvicorn loads its loop/protocol classes by name too.
+    '--include-package=local_ai', '--include-package=uvicorn', '--include-module=main', '--include-module=start_viewer',
+    `--output-dir=${outDir}`, `--output-filename=${EXE_NAME}`,
+    '--company-name=EKO', '--product-name=Eko-DT Backend', '--file-version=1.0.0', '--product-version=1.0.0',
+    ...(fs.existsSync(icon) ? [`--windows-icon-from-ico=${icon}`] : []),
+    '--windows-console-mode=force', '--remove-output',
+    path.join(repoRoot, 'backend', 'eko_backend.py'),
+  ]
+}
+
+export interface BackendBundle {
+  dir: string               // the standalone folder: eko-backend.exe, python312.dll and the compiled packages; merged into the install's backend/
+  hash: string
+  rebuilt: boolean
+}
+
+function buildRoot(repoRoot: string): string { return path.join(repoRoot, '.eko-build') }
+
+function pyFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '__pycache__' || entry.name.startsWith('.')) continue
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) pyFiles(full, out)
+    else if (entry.name.endsWith('.py')) out.push(full)
+  }
+  return out
+}
+
+/** What the bundle is built from: every backend .py, the package lock, the Nuitka version and the recipe. */
+export function backendSourceHash(repoRoot: string): string {
+  const backend = path.join(repoRoot, 'backend')
+  const h = crypto.createHash('sha256').update(`recipe ${RECIPE_VERSION} nuitka ${NUITKA_VERSION}\n`)
+  for (const file of [...pyFiles(backend), path.join(backend, 'requirements.lock')].sort()) {
+    h.update(path.relative(backend, file).replace(/\\/g, '/') + '\n').update(fs.readFileSync(file))
+  }
+  return h.digest('hex')
+}
+
+/** The cached bundle if it matches the current sources, else null. */
+export function cachedBackendBundle(repoRoot: string): BackendBundle | null {
+  const root = buildRoot(repoRoot)
+  const dir = path.join(root, 'eko-backend')
+  try {
+    const stamp = JSON.parse(fs.readFileSync(path.join(root, 'eko-backend.json'), 'utf8')) as { hash?: string }
+    const hash = backendSourceHash(repoRoot)
+    return stamp.hash === hash && fs.existsSync(path.join(dir, EXE_NAME)) ? { dir, hash, rebuilt: false } : null
+  } catch {
+    return null
+  }
+}
+
+const CHECK_PY = [
+  'import sys, os, venv, sysconfig',
+  'ok = sys.version_info[:2] == (3, 12) and os.path.isfile(os.path.join(sys.base_prefix, "libs", "python312.lib"))',
+  'print(sys.executable if ok else "")',
+].join('\n')
+
+/** A full Python 3.12 (with venv and the python312.lib Nuitka links against: the embeddable eko-python/ has neither). */
+function findBuildPython(): string {
+  const home = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || '', 'AppData', 'Local')
+  const managed = path.join(home, 'EKO-DT', 'python')
+  const candidates: string[][] = []
+  if (process.env.EKO_BUILD_PYTHON) candidates.push([process.env.EKO_BUILD_PYTHON])
+  candidates.push(['py', '-3.12'])
+  if (fs.existsSync(managed)) {
+    for (const name of fs.readdirSync(managed).filter((n) => n.startsWith('cpython-3.12')).sort().reverse()) {
+      candidates.push([path.join(managed, name, 'python.exe')])
+    }
+  }
+  candidates.push(['python3.12'], ['python'])
+  for (const [cmd, ...pre] of candidates) {
+    try {
+      const out = execFileSync(cmd, [...pre, '-I', '-c', CHECK_PY], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }).trim()
+      if (out) return out
+    } catch { /* not there, or not usable */ }
+  }
+  throw new Error('No full Python 3.12 was found to build the bundled backend. Install it (winget install Python.Python.3.12) or set EKO_BUILD_PYTHON.')
+}
+
+function run(cmd: string, args: string[], log: fs.WriteStream, cwd: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    log.write(`\n> ${cmd} ${args.join(' ')}\n`)
+    const child = spawn(cmd, args, { cwd, windowsHide: true })
+    let tail = ''
+    const take = (chunk: Buffer) => {
+      const text = chunk.toString()
+      log.write(text)
+      tail = (tail + text).slice(-4000)
+      for (const line of text.split(/\r?\n/)) if (/^Nuitka(-\w+)?:/.test(line)) console.log(`[eko-backend] ${line.trim()}`)
+    }
+    child.stdout.on('data', take)
+    child.stderr.on('data', take)
+    child.on('error', reject)
+    child.on('close', (code) => code === 0 ? resolve() : reject(new Error(`${path.basename(cmd)} exited with ${code}:\n${tail}`)))
+  })
+}
+
+/** The build environment: a venv with the locked packages and Nuitka, remade when the lock or the Nuitka version changes. Returns its python.exe. */
+async function buildEnv(repoRoot: string, log: fs.WriteStream): Promise<string> {
+  const root = buildRoot(repoRoot)
+  const venv = path.join(root, 'venv')
+  const python = path.join(venv, 'Scripts', 'python.exe')
+  const lock = path.join(repoRoot, 'backend', 'requirements.lock')
+  const want = `${crypto.createHash('sha256').update(fs.readFileSync(lock)).digest('hex')} nuitka ${NUITKA_VERSION}`
+  const marker = path.join(venv, '.eko-build-env')
+  if (fs.existsSync(python) && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === want) return python
+  fs.rmSync(venv, { recursive: true, force: true })
+  const base = findBuildPython()
+  console.log(`[eko-backend] preparing the build environment with ${base}`)
+  await run(base, ['-m', 'venv', venv], log, root)
+  await run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--require-hashes', '-r', lock], log, root)
+  await run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', `nuitka==${NUITKA_VERSION}`, 'ordered-set'], log, root)
+  fs.writeFileSync(marker, want)
+  return python
+}
+
+let inFlight: Promise<BackendBundle> | null = null
+
+/** The bundled backend for the current sources: the cached one, or a fresh build (several minutes). One build at a time. Throws when it cannot be built. */
+export function ensureBackendBundle(repoRoot: string): Promise<BackendBundle> {
+  if (process.platform !== 'win32') return Promise.reject(new Error('The bundled backend is built on Windows only.'))
+  const cached = cachedBackendBundle(repoRoot)
+  if (cached) return Promise.resolve(cached)
+  if (!inFlight) {
+    inFlight = (async () => {
+      const root = buildRoot(repoRoot)
+      fs.mkdirSync(root, { recursive: true })
+      const log = fs.createWriteStream(path.join(root, 'build.log'))
+      try {
+        const hash = backendSourceHash(repoRoot)
+        console.log('[eko-backend] compiling the backend with Nuitka (the first build takes several minutes; later exports reuse it)')
+        const python = await buildEnv(repoRoot, log)
+        const out = path.join(root, 'out')
+        fs.rmSync(out, { recursive: true, force: true })
+        await run(python, nuitkaArgs(repoRoot, out), log, path.join(repoRoot, 'backend'))
+        const built = path.join(out, 'eko_backend.dist')
+        if (!fs.existsSync(path.join(built, EXE_NAME))) throw new Error(`Nuitka finished but ${EXE_NAME} is missing (see .eko-build/build.log).`)
+        const dir = path.join(root, 'eko-backend')
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.renameSync(built, dir)
+        fs.rmSync(out, { recursive: true, force: true })
+        fs.writeFileSync(path.join(root, 'eko-backend.json'), JSON.stringify({ hash, builtAt: new Date().toISOString(), nuitka: NUITKA_VERSION }, null, 2))
+        console.log(`[eko-backend] built ${path.join(dir, EXE_NAME)}`)
+        return { dir, hash, rebuilt: true }
+      } finally {
+        log.end()
+        inFlight = null
+      }
+    })()
+  }
+  return inFlight
+}
+
+// `node scripts/buildBackend.ts`: build (or confirm) the bundle ahead of an export.
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
+  const repoRoot = path.resolve(path.dirname(process.argv[1]), '..')
+  ensureBackendBundle(repoRoot).then(
+    (b) => console.log(b.rebuilt ? `Built: ${b.dir}` : `Up to date: ${b.dir}`),
+    (err: Error) => { console.error(err.message); process.exit(1) },
+  )
+}

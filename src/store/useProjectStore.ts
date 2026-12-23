@@ -343,7 +343,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           const exe = await res.blob()
           const fileName = decodeURIComponent(res.headers.get('X-Eko-Filename') || `${safe}_Eko-DT_Setup.exe`)
           downloadBlob(exe, fileName)
-          return { kind: 'success', fileName, size: exe.size, fileKind: 'installer', note: pointApprovalsNote(approvals) }
+          // Set when the backend could not be compiled into eko-backend.exe (vite.config.ts): the installer works, but downloads Python on first start.
+          const warning = decodeURIComponent(res.headers.get('X-Eko-Warning') || '')
+          const note = [pointApprovalsNote(approvals), warning].filter(Boolean).join(' ') || undefined
+          return { kind: 'success', fileName, size: exe.size, fileKind: 'installer', note }
         }
         let reason = ''
         try { reason = ((await res.json()) as { error?: string }).error || '' } catch { /* not JSON: the endpoint is not there */ }

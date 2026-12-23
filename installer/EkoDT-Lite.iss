@@ -83,6 +83,16 @@ Type: filesandordirs; Name: "{app}\backend\models"
 Type: filesandordirs; Name: "{app}\backend\static"
 Type: filesandordirs; Name: "{app}\backend\textures"
 Type: filesandordirs; Name: "{app}\backend\mapassets"
+; The backend's Python code from an older install (the bundled backend compiles it into backend\eko-backend.exe; an installer without the bundle copies it back anyway).
+Type: files; Name: "{app}\backend\*.py"
+Type: files; Name: "{app}\backend\*.pyc"
+Type: files; Name: "{app}\backend\eko_chat\*.py*"
+Type: files; Name: "{app}\backend\fin\*.py*"
+Type: files; Name: "{app}\backend\local_ai\*.py*"
+Type: files; Name: "{app}\backend\notifications\*.py*"
+Type: files; Name: "{app}\backend\point_control\*.py*"
+Type: files; Name: "{app}\backend\recommendations\*.py*"
+Type: files; Name: "{app}\backend\workorders\*.py*"
 
 [Files]
 ; The whole extracted export, minus the files an installed copy does not need: the file-checker and the manual-start guide are for the ZIP, config.local.json is the
