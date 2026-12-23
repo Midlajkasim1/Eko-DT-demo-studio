@@ -88,8 +88,11 @@ const COMPILER = [
   'sys.stdout.write(json.dumps(res))',
 ].join('\n')
 
-/** Compiles the given backend .py files to sourceless .pyc, returning { '<path>.pyc': base64 }. Throws with a clear message if no Python 3.12 is available. */
-function compilePyc(root: string, pyNames: string[]): Record<string, string> {
+/**
+ * Compiles the given backend .py files to sourceless .pyc, returning { '<path>.pyc': base64 }, or null when no Python 3.12 is available (or the compile fails): the caller then
+ * ships readable .py so an export is never blocked, after a loud warning. A missing SOURCE file is still a hard error (the export would be incomplete, not merely un-hidden).
+ */
+function compilePyc(root: string, pyNames: string[]): Record<string, string> | null {
   const spec = pyNames.map(name => ({ out: name.replace(/\.py$/, '.pyc'), rel: name, src: path.join(root, 'backend', name) }))
   for (const it of spec) if (!fs.existsSync(it.src)) throw new Error(`Export assets: backend/${it.rel} is missing (${it.src}).`)
   const key = crypto.createHash('sha1').update(spec.map(it => `${it.rel}:${fs.readFileSync(it.src)}`).join('\u0000')).digest('hex')
@@ -98,8 +101,9 @@ function compilePyc(root: string, pyNames: string[]): Record<string, string> {
 
   const py = findPython312(root)
   if (!py) {
-    throw new Error('Export assets: a Python 3.12 is needed to compile the backend to .pyc so the exported code is not readable. Install Python 3.12, or point EKO_PY312 at a '
-      + 'python.exe, or set EKO_NO_PYC=1 to ship readable .py source instead.')
+    console.warn('[export-assets] No Python 3.12 found, so the backend cannot be compiled: the export will ship READABLE .py source. To hide it, install Python 3.12 or set '
+      + 'EKO_PY312=<path to python.exe> on the machine that runs the Studio, then export again. (EKO_NO_PYC=1 silences this and always ships source.)')
+    return null
   }
   const specFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eko-pyc-')), 'spec.json')
   fs.writeFileSync(specFile, JSON.stringify(spec))
@@ -107,8 +111,9 @@ function compilePyc(root: string, pyNames: string[]): Record<string, string> {
   try {
     stdout = execFileSync(py[0], [...py.slice(1), '-I', '-c', COMPILER, specFile], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   } catch (err) {
-    const e = err as { stdout?: string, stderr?: string, message?: string }
-    throw new Error(`Export assets: compiling the backend to .pyc failed.\n${e.stderr || ''}${e.message || ''}`, { cause: err })
+    const e = err as { stderr?: string, message?: string }
+    console.warn(`[export-assets] Compiling the backend to .pyc failed, so the export will ship READABLE .py source:\n${e.stderr || e.message || ''}`)
+    return null
   } finally {
     fs.rmSync(path.dirname(specFile), { recursive: true, force: true })
   }
@@ -123,13 +128,14 @@ function compilePyc(root: string, pyNames: string[]): Record<string, string> {
 export function buildExportAssets(root: string): ExportAssets {
   const backend: Record<string, BackendAsset> = {}
   const pyNames = BACKEND_EXPORT_FILES.filter(name => name.endsWith('.py'))
-  const compiled = (!SHIP_PY_SOURCE && pyNames.length) ? compilePyc(root, pyNames) : {}
+  const compiled = (!SHIP_PY_SOURCE && pyNames.length) ? compilePyc(root, pyNames) : null
 
   for (const name of BACKEND_EXPORT_FILES) {
-    if (name.endsWith('.py') && !SHIP_PY_SOURCE) {
-      const out = name.replace(/\.py$/, '.pyc')
+    const out = name.replace(/\.py$/, '.pyc')
+    if (name.endsWith('.py') && compiled && compiled[out]) {
       backend[out] = { encoding: 'base64', data: compiled[out] }
     } else {
+      // A non-Python file, or Python we could not compile (no 3.12 / EKO_NO_PYC): ship it as text at its own path.
       backend[name] = { encoding: 'utf8', data: withLineEndings(name, readText(path.join(root, 'backend', name), `backend/${name}`)) }
     }
   }
