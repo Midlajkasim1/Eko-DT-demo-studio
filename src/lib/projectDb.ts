@@ -4,7 +4,6 @@ import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from 
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
 import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
-import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
 import { loadExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
@@ -695,9 +694,11 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
 
   // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
   // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
+  // Each backend file is written at the path it is stored under (Python as compiled .pyc, everything else as text). base64 entries are decoded by JSZip, like the viewer assets.
   const assets = await loadExportAssets()
-  for (const name of BACKEND_EXPORT_FILES) {
-    zip.file(`backend/${name}`, assets.backend[name])
+  for (const [name, entry] of Object.entries(assets.backend)) {
+    if (entry.encoding === 'base64') zip.file(`backend/${name}`, entry.data, { base64: true })
+    else zip.file(`backend/${name}`, entry.data)
   }
 
   // NOTE: backend/config.json is replaced when a newer ZIP is extracted over an installation. The operator's own settings live in backend/config.local.json, which an export

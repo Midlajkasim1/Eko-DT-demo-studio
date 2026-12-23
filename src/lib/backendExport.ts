@@ -66,6 +66,14 @@ export const DISTRIBUTION_ROOT_FILES = [
   'Start_Here.txt',
   'Verify_Files.bat',
   'Verify_Files.ps1',
+  // Used only by the Windows installer (installer/EkoDT-Lite.iss): it stops THIS installation's backend before an upgrade or uninstall replaces or removes its files. Harmless
+  // in the portable ZIP, where nothing runs it.
+  'stop-eko-dt.ps1',
 ]
 
-export const EXPORT_ASSETS_FORMAT = 1
+// v2: backend files carry an encoding. Python sources (.py) are compiled to sourceless bytecode at build time and ship as base64 .pyc under a .pyc path (the client never gets
+// readable Python); everything else (requirements.txt, login.html, the local_ai launchers/pins) stays utf8 text. Set EKO_NO_PYC=1 at build time to ship .py source instead.
+export const EXPORT_ASSETS_FORMAT = 2
+
+/** One backend file in export-assets.json: utf8 text, or base64 bytes (a compiled .pyc). The key it is stored under is the path it is written to inside backend/. */
+export interface BackendAsset { encoding: 'utf8' | 'base64', data: string }

@@ -102,7 +102,8 @@ def main(argv: Optional[list] = None) -> int:
     child_env.update(EKO_SKIP_LOCAL_AI="1",                    # the setup above already ran; the development hook in start_viewer.py must not run the old one
                      OLLAMA_BASE_URL=C.BASE_URL, OLLAMA_MODEL=C.MODEL,
                      NO_PROXY=merged_no_proxy(env))
-    return subprocess.call([python, "start_viewer.py"], cwd=BACKEND_DIR, env=child_env)
+    # `-m start_viewer` (not "start_viewer.py") so this works whether the export ships the source or only the compiled start_viewer.pyc (scripts/exportAssets.ts).
+    return subprocess.call([python, "-m", "start_viewer"], cwd=BACKEND_DIR, env=child_env)
 
 
 if __name__ == "__main__":

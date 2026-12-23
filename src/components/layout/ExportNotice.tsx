@@ -27,7 +27,7 @@ export function ExportNotice({ notice, onClose, onShowInstructions }: {
         <p className="export-toast-title">{isError ? 'Export failed' : 'Export completed successfully.'}</p>
         {notice.kind === 'success' ? (
           <p className="export-toast-msg">
-            ZIP size {exportSize(notice.size)}. Saved as <strong>{notice.fileName}</strong> in your browser's download folder.
+            {notice.fileKind === 'installer' ? 'Windows installer' : 'ZIP'} {exportSize(notice.size)}. Saved as <strong>{notice.fileName}</strong> in your browser's download folder.
           </p>
         ) : (
           <p className="export-toast-msg">{notice.message.replace(/^Export failed: /, '')}</p>

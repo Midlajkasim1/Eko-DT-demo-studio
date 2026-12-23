@@ -35,6 +35,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
   const currentProject = useProjectStore(s => s.currentProject)
   const closeProject = useProjectStore(s => s.closeProject)
   const exportAsZip = useProjectStore(s => s.exportAsZip)
+  const exportAsInstaller = useProjectStore(s => s.exportAsInstaller)
   const exportFinProjectAsZip = useProjectStore(s => s.exportFinProjectAsZip)
   const updateThumbnail = useProjectStore(s => s.updateThumbnail)
   const saveViewAndSettings = useProjectStore(s => s.saveViewAndSettings)
@@ -50,7 +51,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
   const closeNotice = useCallback(() => setExportNotice(null), [])
   const closeInstructions = useCallback(() => setInstructionsText(null), [])
 
-  const handleExport = async (target: 'standalone' | 'backend') => {
+  const handleExport = async (target: 'standalone' | 'backend' | 'installer') => {
     // Zipping runs on the main thread, so a scene still rendering every frame
     // starves it for the whole export
     const renderer = engineRef.current?.world.renderer
@@ -61,6 +62,8 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
       if (renderer) renderer.enabled = false
       if (target === 'standalone') {
         outcome = await exportFinProjectAsZip()
+      } else if (target === 'installer') {
+        outcome = await exportAsInstaller()
       } else {
         outcome = await exportAsZip()
       }
@@ -213,15 +216,24 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
                 <button
                   className="download-btn"
                   style={{ background: 'var(--bg-raised)', color: 'var(--text-primary)' }}
-                  onClick={() => handleExport('backend')}
+                  onClick={() => handleExport('installer')}
                   disabled={isExporting}
-                  title="Bundles the FastAPI backend and a start script. The backend proxies FIN."
+                  title="Builds one Windows installer (.exe) with the FIN backend. The backend proxies FIN and sets up the AI on first run. If the installer cannot be built, the portable ZIP is downloaded instead."
                 >
                   <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
                     <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />
                     <path fillRule="evenodd" d="M3 8h14v7a2 2 0 01-2 2H5a2 2 0 01-2-2V8zm5 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" clipRule="evenodd" />
                   </svg>
-                  Export with FIN Backend
+                  Export Windows Installer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport('backend')}
+                  disabled={isExporting}
+                  title="Downloads the portable ZIP (extract and run the launcher) instead of the Windows installer."
+                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', padding: '2px 0', marginTop: '2px' }}
+                >
+                  Portable ZIP instead
                 </button>
               </>
             )}

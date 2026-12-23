@@ -1,0 +1,116 @@
+/**
+ * Turns an already-extracted lightweight export (a folder with Start_Viewer_Windows.bat and backend/ in it) into ONE Windows installer, <name>_Eko-DT_Setup.exe, by
+ * running Inno Setup's compiler (ISCC) on installer/EkoDT-Lite.iss. This is the shared core: the Studio's "Export with FIN Backend" button reaches it through the Vite
+ * endpoint (vite.config.ts), and scripts/buildInstaller.mjs is a standalone command for the same thing. Windows only — ISCC is a Windows tool. On any failure it throws
+ * with ISCC's own output, and the caller falls back to handing over the portable ZIP.
+ */
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+
+const ISS_FILE = 'EkoDT-Lite.iss'
+
+/** Known places ISCC lives, in the order we try them. EKO_ISCC in the environment wins, for a non-standard install. */
+function isccCandidates(): string[] {
+  const home = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || '', 'AppData', 'Local')
+  const pf = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
+  const pf64 = process.env.ProgramFiles || 'C:\\Program Files'
+  return [
+    process.env.EKO_ISCC || '',
+    path.join(home, 'Programs', 'Inno Setup 6', 'ISCC.exe'),
+    path.join(pf, 'Inno Setup 6', 'ISCC.exe'),
+    path.join(pf64, 'Inno Setup 6', 'ISCC.exe'),
+  ].filter(Boolean)
+}
+
+/** The ISCC executable, or null if Inno Setup is not installed. */
+export function findISCC(): string | null {
+  for (const candidate of isccCandidates()) {
+    if (fs.existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+/** A stable GUID (Inno AppId) derived from a project seed, so a newer export upgrades the same installation in place instead of installing beside it. */
+export function appIdFor(seed: string): string {
+  const h = crypto.createHash('sha256').update(seed).digest('hex').toUpperCase()
+  return `{${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}}`
+}
+
+/** A file-name-safe form of the project name, matching the ZIP's naming (useProjectStore). */
+export function safeName(name: string): string {
+  return (name || 'Project').replace(/[^a-z0-9]/gi, '_')
+}
+
+/** Extracts a lightweight export ZIP into destDir (emptied first) with Windows' built-in Expand-Archive. Returns destDir. Windows only. */
+export function extractZip(zipPath: string, destDir: string): string {
+  fs.rmSync(destDir, { recursive: true, force: true })
+  fs.mkdirSync(destDir, { recursive: true })
+  const ps = `$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath ${JSON.stringify(zipPath)} -DestinationPath ${JSON.stringify(destDir)} -Force`
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { encoding: 'utf8' })
+  return destDir
+}
+
+export interface BuildInstallerOptions {
+  stageDir: string          // folder holding the extracted export (contains Start_Viewer_Windows.bat and backend/)
+  outDir: string            // where the .exe is written
+  projectName: string       // e.g. "ADNOC" — shown in the wizard and Add/Remove Programs
+  projectSeed: string       // stable per project (the project id), for the upgrade GUID
+  version?: string          // default 1.0.0
+  signTool?: string         // an Inno SignTool name; omit to leave the installer unsigned
+  repoRoot?: string         // where installer/EkoDT-Lite.iss lives; default: two levels up from this file's dir at build time
+}
+
+export interface BuildInstallerResult {
+  exePath: string
+  outputBase: string
+  log: string
+}
+
+/** Runs ISCC and returns the built .exe path. Throws (with ISCC's output) if Inno Setup is missing, the stage is incomplete, or the compile fails. */
+export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResult {
+  const iscc = findISCC()
+  if (!iscc) {
+    throw new Error('Inno Setup (ISCC.exe) was not found. Install Inno Setup 6, or set EKO_ISCC to its ISCC.exe, to build the Windows installer.')
+  }
+  const launcher = path.join(opts.stageDir, 'Start_Viewer_Windows.bat')
+  if (!fs.existsSync(launcher)) {
+    throw new Error(`The export folder is not complete: ${launcher} is missing. The installer is built from an extracted "Export with FIN Backend" ZIP.`)
+  }
+  const repoRoot = opts.repoRoot || path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
+  const iss = path.join(repoRoot, 'installer', ISS_FILE)
+  if (!fs.existsSync(iss)) throw new Error(`The installer script is missing: ${iss}`)
+
+  const name = safeName(opts.projectName)
+  const outputBase = `${name}_Eko-DT_Setup`
+  fs.mkdirSync(opts.outDir, { recursive: true })
+
+  // Values can contain spaces (project names, Windows paths), and ISCC's own command-line parser mis-splits /D values with spaces. So instead of passing /D defines, we
+  // write a tiny wrapper script that #defines everything as string literals and #includes the real one, then compile the wrapper: one script argument, nothing to quote.
+  const q = (v: string) => `"${v.replace(/"/g, '""')}"`
+  const wrapperLines = [
+    `#define Stage ${q(opts.stageDir)}`,
+    `#define AppName ${q(`${opts.projectName} Eko-DT`)}`,
+    `#define AppId ${q(appIdFor(opts.projectSeed))}`,
+    `#define AppVer ${q(opts.version || '1.0.0')}`,
+    `#define OutputDir ${q(opts.outDir)}`,
+    `#define OutputBase ${q(outputBase)}`,
+  ]
+  if (opts.signTool) wrapperLines.push(`#define SignTool ${q(opts.signTool)}`)
+  wrapperLines.push(`#include ${q(iss)}`)
+  const wrapper = path.join(opts.outDir, `_build_${name}.iss`)
+  fs.writeFileSync(wrapper, wrapperLines.join('\r\n') + '\r\n')
+
+  let log: string
+  try {
+    log = execFileSync(iscc, [wrapper], { encoding: 'utf8' })
+  } catch (err) {
+    const e = err as { stdout?: string, stderr?: string, message?: string }
+    throw new Error(`Inno Setup failed to build the installer:\n${e.stdout || ''}${e.stderr || ''}${e.message || ''}`, { cause: err })
+  }
+
+  const exePath = path.join(opts.outDir, `${outputBase}.exe`)
+  if (!fs.existsSync(exePath)) throw new Error(`Inno Setup reported success but ${exePath} is not there.\n${log}`)
+  return { exePath, outputBase, log }
+}
