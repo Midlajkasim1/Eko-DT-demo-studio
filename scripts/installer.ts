@@ -98,6 +98,10 @@ export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResul
     `#define OutputBase ${q(outputBase)}`,
   ]
   if (opts.signTool) wrapperLines.push(`#define SignTool ${q(opts.signTool)}`)
+  // The EKO logo for Setup.exe, the shortcuts (and so the launcher window and its taskbar button) and the Apps list entry. Absolute, because a relative path in the
+  // included script would resolve against this wrapper's folder. Without the file the installer still builds, with Windows' default icons.
+  const icon = path.join(repoRoot, 'installer', 'eko.ico')
+  if (fs.existsSync(icon)) wrapperLines.push(`#define IconFile ${q(icon)}`)
   wrapperLines.push(`#include ${q(iss)}`)
   const wrapper = path.join(opts.outDir, `_build_${name}.iss`)
   fs.writeFileSync(wrapper, wrapperLines.join('\r\n') + '\r\n')

@@ -14,6 +14,7 @@
 ;   /DOutputDir=<folder>                          optional, where Setup.exe is written (default: the Stage's parent)
 ;   /DOutputBase=<filename without .exe>          optional, default "Eko-DT-Setup"
 ;   /DSignTool=<name>                             optional, an Inno [Setup] SignTool name; pass it (and define the tool with ISCC /S...) to code-sign. Unsigned without it.
+;   /DIconFile=<absolute path to an .ico>         optional, the EKO logo (installer/eko.ico) for Setup.exe, the shortcuts and Add/Remove Programs
 
 #ifndef Stage
   #error Pass /DStage=<folder with the extracted lightweight export>
@@ -60,7 +61,12 @@ SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBase}
 UninstallDisplayName={#AppName}
+#ifdef IconFile
+SetupIconFile={#IconFile}
+UninstallDisplayIcon={app}\eko.ico
+#else
 UninstallDisplayIcon={app}\Start_Viewer_Windows.bat
+#endif
 WizardStyle=modern
 SetupLogging=yes
 #ifdef SignTool
@@ -84,10 +90,19 @@ Type: filesandordirs; Name: "{app}\backend\mapassets"
 Source: "{#Stage}\*"; DestDir: "{app}"; \
   Excludes: "Verify_Files.*,Start_Here.txt,SHA256SUMS.txt,config.local.json,*.sqlite3,*.sqlite3-*,__pycache__,Start_Viewer_Mac.command,Start_Viewer_Linux.sh"; \
   Flags: recursesubdirs createallsubdirs ignoreversion
+#ifdef IconFile
+; The EKO logo, for the shortcuts (a .bat has no icon of its own) and the Add/Remove Programs entry.
+Source: "{#IconFile}"; DestDir: "{app}"; DestName: "eko.ico"; Flags: ignoreversion
+#endif
 
 [Icons]
+#ifdef IconFile
+Name: "{group}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; IconFilename: "{app}\eko.ico"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; IconFilename: "{app}\eko.ico"; Tasks: desktopicon
+#else
 Name: "{group}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; Tasks: desktopicon
+#endif
 
 [Run]
 Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; Description: "Start {#AppName} now"; Flags: postinstall nowait skipifsilent shellexec
