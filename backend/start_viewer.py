@@ -58,6 +58,57 @@ def free_port(port: int) -> None:
         time.sleep(0.2)
 
 
+def _default_browser_progid() -> str:
+    """The ProgId Windows opens http:// links with for this user ("ChromeHTML", "MSEdgeHTM", "IE.HTTP", "FirefoxURL-..."), or "" when none is set."""
+    try:
+        import winreg
+        key = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return str(winreg.QueryValueEx(k, "ProgId")[0] or "")
+    except OSError:
+        return ""
+
+
+def _modern_browsers() -> list[str]:
+    """Installed Edge, Chrome and Firefox executables, in that order. Edge comes with every supported Windows 10/11."""
+    roots = [os.environ.get(v, "") for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    rels = [r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe", r"Mozilla Firefox\firefox.exe"]
+    found: list[str] = []
+    for rel in rels:
+        for root in roots:
+            exe = os.path.join(root, rel) if root else ""
+            if exe and os.path.isfile(exe) and exe not in found:
+                found.append(exe)
+                break
+    return found
+
+
+def _launch(exe: str, url: str) -> bool:
+    try:
+        subprocess.Popen([exe, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        return True
+    except OSError:
+        return False
+
+
+def open_browser(url: str) -> None:
+    """Open the viewer in a browser that can run it. The default browser is used unless it is Internet Explorer (which cannot run the 3D viewer) or none is set;
+    then, or if Windows refuses to open the default (webbrowser.open fails silently), Edge, Chrome or Firefox is started directly. If nothing works, say so."""
+    if os.name == "nt":
+        progid = _default_browser_progid()
+        if progid and not progid.upper().startswith("IE.") and webbrowser.open(url):
+            return
+        for exe in _modern_browsers():
+            if _launch(exe, url):
+                return
+        if not progid.upper().startswith("IE.") and webbrowser.open(url):
+            return
+    elif webbrowser.open(url):
+        return
+    print("Could not open a browser automatically. Open %s in Microsoft Edge or Google Chrome." % url)
+
+
 def wait_ready(port: int, timeout: float = 45) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -96,7 +147,7 @@ def main() -> int:
             print("Server did not start. Check the messages above.")
             proc.terminate()
             return 1
-        webbrowser.open("http://127.0.0.1:%s/" % PORT)
+        open_browser("http://127.0.0.1:%s/" % PORT)
         print("Sign in when the page opens. Press Ctrl+C to stop.")
         return proc.wait()
     except KeyboardInterrupt:
