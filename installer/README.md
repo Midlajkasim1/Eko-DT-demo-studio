@@ -28,7 +28,9 @@ bytecode. `eko-backend.exe` has the launcher's sub-commands: `run` (default), `s
   `EKO_BUILD_PYTHON` names another) and internet the first time: the packages, Nuitka, and — when no Microsoft C++ compiler is installed — Nuitka's own MinGW compiler,
   which it downloads by itself. The log is `build.log` in the build folder (the Studio's warning names it).
 - Behind a proxy that inspects HTTPS (Zscaler), Nuitka's MinGW download fails with a certificate error, because Nuitka trusts only pip's built-in certificate
-  list. The build adds this PC's Windows root certificates (where IT installs the proxy's certificate) to the build environment's list before compiling.
+  list, and it gives up when no data arrives for 30 s (such proxies hold a large ZIP back while they scan it). So the build adds this PC's Windows root
+  certificates to the build environment's list, and downloads MinGW itself first (267 MB, pinned SHA-256) through Windows' own networking (PowerShell, then
+  curl.exe) with a long timeout, into Nuitka's cache; it is skipped when Microsoft C++ is installed or MinGW is already there.
   If it still fails, copy `%LOCALAPPDATA%\Nuitka\Nuitka\Cache\downloads\gcc` from a PC where the build works to the same folder on this one.
 - If the backend cannot be compiled, the installer is still built with the export's Python backend (first start downloads Python, as from the ZIP) and the Studio's
   notice says so. `EKO_NO_BUNDLE=1` (Studio) or `--bundle no` (`buildInstaller.mjs`) skips the bundle on purpose.

@@ -10,10 +10,11 @@
  * Behind a company proxy that inspects HTTPS (Zscaler and the like) Nuitka's own download of MinGW fails, because it trusts only pip's built-in certificate list: the build
  * environment's list is extended with this PC's Windows root certificates (trustWindowsCertificates), where IT installs the proxy's certificate.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { promisify } from 'node:util'
 
 const NUITKA_VERSION = '4.4.4'
 const EXE_NAME = 'eko-backend.exe'
@@ -198,6 +199,81 @@ async function trustWindowsCertificates(python: string, log: fs.WriteStream, roo
   }
 }
 
+// The MinGW C compiler Nuitka 4.4.4 downloads when no Microsoft C++ is installed (pinned to GitHub's published SHA-256). Nuitka's own download gives up when no data
+// arrives for 30 s, which is what happens behind Zscaler and similar proxies: they hold a large ZIP back while they scan it. So the build fetches it first, through
+// Windows' own networking (the system proxy and the Windows certificates), with a long timeout, into the cache folder where Nuitka looks for it; Nuitka then only unpacks it.
+const MINGW = {
+  url: 'https://github.com/brechtsanders/winlibs_mingw/releases/download/15.2.0posix-13.0.0-msvcrt-r6/winlibs-x86_64-posix-seh-gcc-15.2.0-mingw-w64msvcrt-13.0.0-r6.zip',
+  sha256: 'd73d02c9caed172db0f3331fb4030e0a3b85947aefff9cc1da4dd81b7423c3a1',
+  size: 267135426,
+}
+
+/** Nuitka's download cache (nuitka/utils/AppDirs.py, Download.py): NUITKA_CACHE_DIR_DOWNLOADS, else <NUITKA_CACHE_DIR or %LOCALAPPDATA%\Nuitka\Nuitka\Cache>\downloads. */
+function nuitkaDownloads(): string {
+  if (process.env.NUITKA_CACHE_DIR_DOWNLOADS) return path.resolve(process.env.NUITKA_CACHE_DIR_DOWNLOADS)
+  return path.join(process.env.NUITKA_CACHE_DIR || path.join(process.env.LOCALAPPDATA || '', 'Nuitka', 'Nuitka', 'Cache'), 'downloads')
+}
+
+/** Microsoft C++ build tools are installed (Nuitka then uses them and downloads nothing). */
+function hasMsvc(): boolean {
+  const vswhere = path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+  if (!fs.existsSync(vswhere)) return false
+  try {
+    return execFileSync(vswhere, ['-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }).trim() !== ''
+  } catch { return false }
+}
+
+async function sha256File(file: string): Promise<string> {
+  const hash = crypto.createHash('sha256')
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk as Buffer)
+  return hash.digest('hex')
+}
+
+async function isMinGWZip(file: string): Promise<boolean> {
+  return fs.existsSync(file) && fs.statSync(file).size === MINGW.size && await sha256File(file) === MINGW.sha256
+}
+
+const FETCH_PS = [
+  "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'",
+  '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12',
+  "Invoke-WebRequest -Uri $env:EKO_FETCH_URL -OutFile $env:EKO_FETCH_OUT -UseBasicParsing -TimeoutSec 3600 -UserAgent 'Eko-DT build'",
+].join('; ')
+
+/** Puts the MinGW ZIP where Nuitka looks for it, unless it is there already or not needed. Never throws: if it cannot, Nuitka tries its own download as before. */
+export async function prefetchMinGW(log: fs.WriteStream): Promise<void> {
+  if (process.arch !== 'x64') return
+  const dir = path.join(nuitkaDownloads(), 'gcc', 'x86_64', MINGW.url.split('/').slice(-2)[0])
+  const zip = path.join(dir, path.basename(MINGW.url))
+  if (fs.existsSync(path.join(dir, 'mingw64', 'bin', 'gcc.exe')) || await isMinGWZip(zip) || hasMsvc()) return
+  console.log('[eko-backend] downloading the MinGW C compiler for Nuitka (267 MB, once per PC) through Windows, so a company proxy such as Zscaler is honoured')
+  fs.mkdirSync(dir, { recursive: true })
+  const part = `${zip}.part`
+  const attempts: [string, string[]][] = [
+    ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', FETCH_PS]],
+    // curl.exe ships with Windows 10/11 and also uses the Windows certificates; "best effort" because such proxies often block certificate revocation checks
+    ['curl.exe', ['-L', '--fail', '--retry', '3', '--max-time', '3600', '--ssl-revoke-best-effort', '-A', 'Eko-DT build', '-o', part, MINGW.url]],
+  ]
+  for (const [cmd, args] of attempts) {
+    fs.rmSync(part, { force: true })
+    try {
+      log.write(`\n> ${cmd} (MinGW download)\n`)
+      await promisify(execFile)(cmd, args, { env: { ...process.env, EKO_FETCH_URL: MINGW.url, EKO_FETCH_OUT: part }, timeout: 3700_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 })   // (async: the Studio's dev server keeps answering)
+      if (await isMinGWZip(part)) {
+        fs.renameSync(part, zip)
+        console.log('[eko-backend] MinGW downloaded and verified')
+        return
+      }
+      log.write(`${cmd}: the downloaded file does not match MinGW's SHA-256\n`)
+    } catch (err) {
+      const e = err as { stderr?: string, message: string }
+      log.write(`${cmd} failed: ${(e.stderr || e.message).slice(-1500)}\n`)
+    }
+  }
+  fs.rmSync(part, { force: true })
+  console.log(`[eko-backend] MinGW could not be downloaded through Windows either (see the build log). On a PC where the build works, copy the folder ${dir} to the same place on this PC, then export again.`)
+}
+
 let inFlight: Promise<BackendBundle> | null = null
 
 /** The bundled backend for the current sources: the cached one, or a fresh build (several minutes). One build at a time. Throws when it cannot be built. */
@@ -215,6 +291,7 @@ export function ensureBackendBundle(repoRoot: string): Promise<BackendBundle> {
         console.log('[eko-backend] compiling the backend with Nuitka (the first build takes several minutes; later exports reuse it)')
         const python = await buildEnv(repoRoot, log)
         await trustWindowsCertificates(python, log, root)
+        await prefetchMinGW(log)
         const out = path.join(root, 'out')
         fs.rmSync(out, { recursive: true, force: true })
         await run(python, nuitkaArgs(repoRoot, out), log, path.join(repoRoot, 'backend'))
