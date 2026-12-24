@@ -5,8 +5,7 @@ import type { PointApprovalsForExport } from '@/lib/exportPointApprovals'
 import { exportedSiteConfig } from '@/lib/finSettings'
 import { buildingFile } from '@/lib/facadePins'
 import { readMapGlb } from '@/lib/mapAssets'
-import { hasMap } from '@/lib/mapConfig'
-import { addBackendApp, addBackendProject, addStandaloneApp, addStandaloneProject, CITY_ASSET, measureExportFiles, shipsAsset } from '@/lib/projectDb'
+import { addBackendApp, addBackendProject, addStandaloneApp, addStandaloneProject, CITY_ASSET, measureExportFiles } from '@/lib/projectDb'
 import { readProjectJson } from '@/lib/projectFile'
 import { projectPosition } from '@/lib/projectPosition'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
@@ -22,7 +21,6 @@ export interface ExportedProject {
   name: string
   position: LngLat
   modelCount: number
-  hasMap: boolean
   building?: MapFacade
 }
 
@@ -40,7 +38,8 @@ export async function checkProject(handle: FileSystemDirectoryHandle, name: stri
   if (!('meta' in read)) {
     throw inProject(name, read.problem === 'missing' ? `project.json was not found in the folder "${handle.name}".` : `project.json could not be read (${read.errorName}).`)
   }
-  const meta = read.meta
+  // The projects map takes the place of a project's own map, which would open in front of its models
+  const meta: ProjectMeta = { ...read.meta, mapConfig: undefined }
   if (!PROJECT_ID.test(meta.projectId ?? '')) throw inProject(meta.name, 'its project id cannot be used as a folder name.')
   const files = await measureExportFiles(handle, meta)
   if (meta.mapBuilding) {
@@ -80,13 +79,9 @@ export interface ProjectsExportOptions {
 
 export interface ProjectsExportResult { size: number; approvals: { name: string; result: PointApprovalsForExport }[] }
 
-/** Only the projects map's own view is shipped, unless a project's own map needs the other */
-function shipsWith(look: MapLook, projects: CheckedProject[]) {
-  return (path: string) => {
-    if (CITY_ASSET.test(path)) return look.mode === '3d' || projects.some(p => shipsAsset(p.meta, path))
-    return !path.startsWith('map/regions/') || look.mode === '2d' || projects.some(p => hasMap(p.meta))
-  }
-}
+/** Only the files of the view the projects map is exported in */
+const shipsWith = (look: MapLook) => (path: string) =>
+  !path.startsWith('map/regions/') || CITY_ASSET.test(path) === (look.mode === '3d')
 
 /** Several projects in one ZIP, written one file at a time. */
 export async function exportProjects(projects: CheckedProject[], { target, look, write, approvals, onProgress }: ProjectsExportOptions): Promise<ProjectsExportResult> {
@@ -114,11 +109,11 @@ export async function exportProjects(projects: CheckedProject[], { target, look,
   writing = null
 
   const listed: ExportedProject[] = projects.map(({ meta }) => ({
-    id: meta.projectId, name: meta.name, position: projectPosition(meta)!, modelCount: meta.models.length, hasMap: hasMap(meta),
+    id: meta.projectId, name: meta.name, position: projectPosition(meta)!, modelCount: meta.models.length,
     building: look.mode === '3d' ? meta.mapBuilding : undefined,
   }))
   const exportedAt = new Date().toISOString()
-  const ships = shipsWith(look, projects)
+  const ships = shipsWith(look)
   await zip.file(`${assets ? 'backend/' : ''}projects.json`, JSON.stringify({ projects: listed, look, exportedAt }, null, 2))
   if (assets) {
     // The launchers' local AI setup stops without this file

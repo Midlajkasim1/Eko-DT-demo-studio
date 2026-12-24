@@ -251,7 +251,7 @@ export default function ViewerApp() {
         <main className="app-main">
           {/* adminMode=false hides RenderPanel + ModelPositionPanel */}
           <ViewerCanvas onEngineReady={handleEngineReady} adminMode={false} isFinProject={projectMeta?.isFinProject} />
-          <MapLayer adminMode={false} engineRef={engineRef} showProjectExit={false} onAllProjects={projectsExport ? () => projectsExport?.open(null) : undefined} />
+          <MapLayer adminMode={false} engineRef={engineRef} showProjectExit={false} />
 
           {/* Open Project overlay — dev fallback only, never in the exported viewer */}
           {!standalone && !hasModels && !isLoading && step !== 'map' && (

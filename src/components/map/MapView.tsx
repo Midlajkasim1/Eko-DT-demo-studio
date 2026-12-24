@@ -26,10 +26,9 @@ interface MapViewProps {
   adminMode: boolean
   onOpenLocation: (location: MapLocation) => void
   onExit?: () => void
-  exitLabel?: string
 }
 
-export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit, exitLabel }: MapViewProps) {
+export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   const path = useMapStore(s => s.path)
@@ -76,8 +75,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
   )
   const cityOffered = offersCity(config)
   const mode = mapMode(config, chosenMode)
-  const exportTheme = window.EKO_PROJECTS?.theme
-  const theme = mapTheme(config, chosenTheme ?? exportTheme ?? null)
+  const theme = mapTheme(config, chosenTheme)
   const modeRef = useRef(mode)
 
   const engineOptions = useMemo(
@@ -208,7 +206,6 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
   return (
     <div
       className={`map-layer ${phase === 'leaving' ? 'map-layer--leaving' : ''} ${mode === '3d' ? 'map-layer--city' : ''}`}
-      data-theme={exportTheme && theme}
       role="application"
       aria-label="Project location map"
     >
@@ -217,7 +214,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
       <header className="map-topbar">
         <MapBreadcrumb projectName={meta.name} trail={trail} onGoTo={handleGoTo} />
         <div className="map-spacer" />
-        {onExit && <button className="map-pill" onClick={onExit}>{exitLabel}</button>}
+        {onExit && <button className="map-pill" onClick={onExit}>Back to projects</button>}
       </header>
 
       <MapControls

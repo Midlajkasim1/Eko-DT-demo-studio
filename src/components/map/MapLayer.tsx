@@ -19,11 +19,9 @@ interface MapLayerProps {
   engineRef: React.MutableRefObject<FragmentsEngine | null>
   /** Studio has a project list; the exported viewer does not */
   showProjectExit?: boolean
-  /** An export with several projects: back to its projects map */
-  onAllProjects?: () => void
 }
 
-export function MapLayer({ adminMode, engineRef, showProjectExit = true, onAllProjects }: MapLayerProps) {
+export function MapLayer({ adminMode, engineRef, showProjectExit = true }: MapLayerProps) {
   const step = useAppStore(s => s.step)
   const setStep = useAppStore(s => s.setStep)
   const currentProject = useProjectStore(s => s.currentProject)
@@ -128,8 +126,7 @@ export function MapLayer({ adminMode, engineRef, showProjectExit = true, onAllPr
         folderHandle={folderHandle}
         adminMode={adminMode}
         onOpenLocation={openLocation}
-        onExit={showProjectExit ? exitToProjects : onAllProjects}
-        exitLabel={showProjectExit ? 'Back to projects' : 'All projects'}
+        onExit={showProjectExit ? exitToProjects : undefined}
       />
     </Suspense>
   )
