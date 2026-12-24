@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ProjectMeta, ProjectModelEntry, LoadedModel, RecentProjectCard } from '@/types'
+import type { LngLat, ProjectMeta, ProjectModelEntry, LoadedModel, RecentProjectCard } from '@/types'
 import {
   createProjectInFolder,
   openProjectFolder,
@@ -19,7 +19,11 @@ import {
   writeJson,
 } from '@/lib/projectDb'
 import { exportMessage } from '@/lib/lightDistribution'
-import { pointApprovalsNote, readPointApprovalsForExport } from '@/lib/exportPointApprovals'
+import { pointApprovalsNote, readPointApprovalsForExport, readSavedPointApprovals } from '@/lib/exportPointApprovals'
+import { ExportCancelledError, ExportWriteError, pickExportFile, writeExportFile } from '@/lib/exportFile'
+import { exportProjects, projectApprovalsNote, type CheckedProject, type ProjectsExportOptions } from '@/lib/multiProjectExport'
+import { readProjectJson } from '@/lib/projectFile'
+import { withProjectPosition } from '@/lib/projectPosition'
 import { exportFailureMessage } from '@/lib/exportLimits'
 import { apiConfigFor } from '@/lib/finSettings'
 import { ASSETS_VERSION } from '@/lib/textureAssets'
@@ -29,14 +33,14 @@ import { useAppStore } from '@/store/useAppStore'
 
 /** How a ZIP export ended: shown by the sidebar as a notice (never a blocking alert). `instructions` only for the ZIP with the FIN backend. */
 export type ExportOutcome =
-  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string }
+  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string; chosenPlace?: boolean }
   | { kind: 'error'; message: string }
 
 // One export at a time: a second call while one runs is ignored (no second download, no second notice)
 let exportInFlight = false
 
-interface RecentProject {
-card: RecentProjectCard
+export interface RecentProject {
+  card: RecentProjectCard
   handle: FileSystemDirectoryHandle
 }
 
@@ -82,6 +86,10 @@ interface ProjectState {
   deleteRecentProject: (projectId: string) => Promise<void>
   exportAsZip: () => Promise<ExportOutcome | undefined>
   exportFinProjectAsZip: () => Promise<ExportOutcome | undefined>
+  /** Projects map → Export selected: asks where to save, then writes every project into one ZIP. Undefined when cancelled. */
+  exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
+  /** Projects map: writes the position into that project's project.json; throws when it is not written */
+  saveProjectPosition: (project: RecentProject, position: LngLat) => Promise<void>
 
   // Model management within project
   addModelEntry: (model: LoadedModel) => Promise<ProjectModelEntry | null>
@@ -294,6 +302,43 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     } finally {
       exportInFlight = false
     }
+  },
+
+  exportProjectsAsZip: async (projects, { target, onProgress, signal }) => {
+    if (exportInFlight) return
+    exportInFlight = true
+    try {
+      const file = await pickExportFile(`EKO_${projects.length}_projects${target === 'standalone' ? '_FIN_viewer' : ''}.zip`)
+      if (!file) return
+      onProgress?.(0, null)
+      const done = await writeExportFile(file, write => exportProjects(projects, {
+        target,
+        write,
+        onProgress,
+        approvals: async ({ projectId, apiSettings }) => (apiSettings?.finProjectName
+          ? readSavedPointApprovals(projectId, apiSettings.finProjectName)
+          : { missing: 'no FIN project is set' }),
+      }), signal)
+      return {
+        kind: 'success', fileName: file.name, size: done.size, chosenPlace: true,
+        ...(target === 'backend' ? { instructions: exportMessage(done.size), note: projectApprovalsNote(done.approvals) } : {}),
+      }
+    } catch (err) {
+      if (err instanceof ExportCancelledError) return
+      return { kind: 'error', message: err instanceof ExportWriteError ? err.message : exportFailureMessage(err) }
+    } finally {
+      exportInFlight = false
+    }
+  },
+
+  saveProjectPosition: async ({ card, handle }, position) => {
+    const read = await readProjectJson<ProjectMeta>(handle)
+    if (!('meta' in read)) throw new Error(`project.json could not be read (${read.errorName}).`)
+    const updated = { ...withProjectPosition(read.meta, position), updatedAt: Date.now() }
+    await saveProjectMeta(handle, updated)
+    await cacheHandle(updated.projectId, handle, updated, card.thumbnail)
+    const next = cardFromMeta(updated, card.thumbnail)
+    set({ recentProjects: get().recentProjects.map(r => (r.card.projectId === updated.projectId ? { ...r, card: next } : r)) })
   },
 
   exportFinProjectAsZip: async () => {

@@ -81,6 +81,18 @@ def prepare_local_ai() -> None:
         print("WARNING: the local AI assistant is not ready. Eko-DT will answer with rules only; start it again to retry. Details are above and in %LOCALAPPDATA%\\EKO-DT\\logs.")
 
 
+def server_app() -> str:
+    if not os.path.isfile(os.path.join(HERE, "projects.json")):
+        return "main:app"
+    # A one-project ZIP extracted over an export of several leaves projects.json behind; its file list tells
+    try:
+        with open(os.path.join(os.path.dirname(HERE), "SHA256SUMS.txt"), encoding="utf-8") as listed:
+            several = any(line.split(maxsplit=1)[-1].strip() == "backend/projects.json" for line in listed)
+    except OSError:
+        several = True
+    return "project_hub:app" if several else "main:app"
+
+
 def main() -> int:
     os.chdir(HERE)
     prepare_local_ai()
@@ -88,7 +100,7 @@ def main() -> int:
     print("Stopping any previous instance on this port...")
     free_port(PORT)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", str(PORT)],
+        [sys.executable, "-m", "uvicorn", server_app(), "--host", "0.0.0.0", "--port", str(PORT)],
         cwd=HERE,
     )
     try:

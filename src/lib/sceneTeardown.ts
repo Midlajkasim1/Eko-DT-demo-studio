@@ -39,3 +39,10 @@ export async function unloadAllModels(engine: FragmentsEngine | null) {
   scene.userData.maxRadius = undefined
   scene.userData.cachedModelCount = undefined
 }
+
+/** The 3D world keeps rendering its full composer chain even when hidden, so it is paused
+ *  while the map is up and resumed on the way into the viewer. */
+export function setWorldEnabled(engine: FragmentsEngine | null, enabled: boolean) {
+  const world = engine?.world
+  if (world) world.enabled = enabled
+}

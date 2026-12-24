@@ -25,9 +25,10 @@ interface MapViewProps {
   adminMode: boolean
   onOpenLocation: (location: MapLocation) => void
   onExit?: () => void
+  exitLabel?: string
 }
 
-export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit }: MapViewProps) {
+export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit, exitLabel }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   const path = useMapStore(s => s.path)
@@ -209,7 +210,7 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
       <header className="map-topbar">
         <MapBreadcrumb projectName={meta.name} trail={trail} onGoTo={handleGoTo} />
         <div className="map-spacer" />
-        {onExit && <button className="map-pill" onClick={onExit}>Back to projects</button>}
+        {onExit && <button className="map-pill" onClick={onExit}>{exitLabel}</button>}
       </header>
 
       <MapControls

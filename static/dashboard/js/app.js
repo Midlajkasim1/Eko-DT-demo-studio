@@ -1240,11 +1240,13 @@
     } else if(d === 'switcher'){
       out += `<div class="scrim scrimclear" data-born="${E.state.born==='dlg'?1:0}" data-act="closeDlg"></div>
       <div class="dlg dlgdrop dropStart" data-born="${E.state.born==='dlg'?1:0}" role="menu" aria-label="${esc(E.t('portOverview'))}"><div class="draghandle"></div><div class="col gap4">
-        <button class="palrow pfswitch" data-on="${E.state.pageId==='portfolio'}" data-act="pfGo">${icon('map',13)}<span class="grow taS">${esc(E.t('pfSwitcherAll'))}</span><span class="tCap">${window.EKO_DATA.portfolio.length}</span></button>
+        ${window.EKO_PROJECTS && window.EKO_PROJECTS.list.length ? `<button class="palrow pfswitch" data-act="projectOpen">${icon('map',13)}<span class="grow taS">${esc(E.t('allProjects'))}</span><span class="tCap">${window.EKO_PROJECTS.list.length}</span></button>
+        <div class="accsep" role="separator"></div>
+        ${window.EKO_PROJECTS.list.map(p => `<button class="palrow" data-on="${p.id===window.EKO_PROJECTS.current}" data-act="${p.id===window.EKO_PROJECTS.current?'closeDlg':'projectOpen'}" data-id="${esc(p.id)}"><span class="grow taS">${esc(p.name)}</span></button>`).join('')}</div></div>` : `<button class="palrow pfswitch" data-on="${E.state.pageId==='portfolio'}" data-act="pfGo">${icon('map',13)}<span class="grow taS">${esc(E.t('pfSwitcherAll'))}</span><span class="tCap">${window.EKO_DATA.portfolio.length}</span></button>
         <div class="accsep" role="separator"></div>
         ${window.EKO_DATA.portfolio.map(p => `<button class="palrow" data-on="${p.key==='marsa'}" data-act="${p.open?'closeDlg':'none'}" ${p.open?'':'disabled'}>
           <span class="grow taS">${esc(E.lang==='ar'?p.nameAr:p.nameEn)}</span>
-          <span class="tCap">${esc(E.lang==='ar'?p.cityAr:p.cityEn)}</span></button>`).join('')}</div></div>`;
+          <span class="tCap">${esc(E.lang==='ar'?p.cityAr:p.cityEn)}</span></button>`).join('')}</div></div>`}`;
     } else if(d === 'pal'){
       const q = (E.state.palQ||'').toLowerCase();
       const pages = E.nav.modules.filter(navVisible).flatMap(m => [
@@ -1972,6 +1974,10 @@
           download = url + '&download=1';
         } else return;
       } catch (e) { return; }
+      if (url.indexOf('/api/fin/') === 0 && window.EKO_PROJECT_BASE) {
+        url = window.EKO_PROJECT_BASE + url;
+        download = window.EKO_PROJECT_BASE + download;
+      }
       openFramePopup({ title: el.dataset.title || 'PDF', src: url, download, tab: url });
     },
     /* The Eko Hospital roof schematic, listed in the Assets register for that project only. It opens in the main content area (not a popup) with a
@@ -2014,6 +2020,7 @@
     themeToggle(){ const dark = (window.DASHBOARD_ROOT||document.documentElement).getAttribute('data-theme') !== 'light'; E.state.themeMode = dark ? 'light' : 'dark'; ls.set('eko-theme-mode', E.state.themeMode); applyTheme(); render(); },
     settingsTab(el){ E.state.rlAsk = false; E.set({ settingsTab: el.dataset.v }); },
     signOut(){ E.set({ born:'dlg', dlg:'signout' }); },
+    projectOpen(el){ window.EKO_PROJECTS.open(el.dataset.id || null); },
     signOut2(){
       if(signingOut) return;
       signingOut = true;
@@ -2023,7 +2030,7 @@
       });
     },
     /* Packaged viewer: /login on the backend that is still running. Studio reloads; FIN is reconnected from the studio panel. */
-    signIn(){ if(packagedViewer() && !readsFinDirectly()){ location.assign('/login'); return; } location.reload(); },
+    signIn(){ if(packagedViewer() && !readsFinDirectly()){ location.assign((window.EKO_PROJECT_BASE || '') + '/login'); return; } location.reload(); },
     wallOpen(){ const url = wallUrl(wallScope(), 'tab', E.state.wallCfgId); E.state.dlg = null; if(window.__wallOpenHook) window.__wallOpenHook(url); else window.open(url, '_blank', 'noopener'); render(); },   /* D107 */
     /* D109: the control room settings dialog, per display */
     wallCfg(el){ const id = E.state.wallCfgId || 'default', k = el.dataset.k, v = el.value, patch = {};

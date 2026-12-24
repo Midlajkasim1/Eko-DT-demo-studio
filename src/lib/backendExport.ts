@@ -56,6 +56,9 @@ export const BACKEND_EXPORT_FILES = [
   'login.html',
 ]
 
+/** Shipped only when an export holds several projects: start_viewer.py starts it instead of main.py when projects.json exists */
+export const MULTI_PROJECT_BACKEND_FILES = ['project_hub.py']
+
 /** There is no config.json in the repository: the backend's built-in settings are site_defaults.py (listed above), and the export writes backend/config.json from the project (exportedSiteConfig). */
 
 /** Files read from launchers/ into the ZIP's root: the three launchers, the user guide and the file check. */

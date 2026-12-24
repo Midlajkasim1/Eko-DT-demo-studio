@@ -1,3 +1,4 @@
+import { projectFileUrl } from '@/lib/projectFileUrl'
 import { encodeCapped, sha256Prefix } from '@/lib/textureAssets'
 import { BUILTIN_PREFIX, BUILTIN_RENDERS_DIR } from '@/data/regions'
 import type { MapAsset, MapConfig, ProjectMeta } from '@/types'
@@ -116,7 +117,7 @@ export function createFacadeResolver(
     const asset = meta.mapAssets?.[hash]
     if (!asset || asset.kind !== 'glb') return null
     if (!handle) {
-      const url = base + asset.src
+      const url = base + projectFileUrl(asset.src)
       facadeUrls.set(hash, url)
       return url
     }
@@ -131,7 +132,7 @@ export function createFacadeResolver(
 /** The exported viewer reads over HTTP; the studio owns the folder and has no server.
  *  Both go through here so the two paths cannot drift. */
 export function createAssetResolver(
-  meta: ProjectMeta,
+  meta: Pick<ProjectMeta, 'mapAssets'>,
   handle: FileSystemDirectoryHandle | null,
   base = './'
 ): AssetResolver {
@@ -143,7 +144,7 @@ export function createAssetResolver(
     }
     const asset = meta.mapAssets?.[hash]
     if (!asset) return null
-    if (!handle) return { url: base + asset.src }
+    if (!handle) return { url: base + projectFileUrl(asset.src) }
     const dir = await assetsDir(handle, false)
     const file = await (await dir.getFileHandle(assetFileName(asset))).getFile()
     const image = await createImageBitmap(file)

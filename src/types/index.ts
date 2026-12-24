@@ -325,6 +325,8 @@ export interface RecentProjectCard {
   updatedAt: number
   isFinProject?: boolean
   hasMap?: boolean
+  /** On the projects map; null when the project is not placed */
+  position?: LngLat | null
   thumbnail?: string
 }
 

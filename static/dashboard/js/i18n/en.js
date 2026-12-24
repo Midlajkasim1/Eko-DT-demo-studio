@@ -6,6 +6,7 @@ window.EKO_I18N = window.EKO_I18N || {};
 window.EKO_I18N.en = {
   "dt": "Digital Twin",
   "portOverview": "Portfolio overview",
+  "allProjects": "All projects",
   "onprem": "ON-PREMISES",
   "live": "LIVE",
   "history": "History",

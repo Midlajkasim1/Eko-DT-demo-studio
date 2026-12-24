@@ -1,0 +1,39 @@
+.projects-map--placing .maplibregl-canvas { cursor: crosshair; }
+.projects-map--placing .map-marker { opacity: 0.6; }
+
+.projects-panel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.projects-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--map-bd1);
+  background: var(--map-s2);
+}
+.projects-row--selected { border-color: var(--map-acc); }
+.projects-row input { width: 16px; height: 16px; flex: none; accent-color: var(--map-acc); cursor: pointer; }
+.projects-row-main {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.projects-row-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects-row-note { display: block; margin-top: 2px; font-size: 11px; color: var(--map-t2); overflow-wrap: anywhere; }
+.projects-row-note--problem { color: #ff9d8f; }
+.projects-row .map-ghost-btn { flex: none; padding: 6px 10px; }
+
+.projects-panel-foot { display: flex; flex-direction: column; gap: 8px; }
+.projects-panel-foot p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--map-t2); overflow-wrap: anywhere; }
+.projects-panel-foot p[role='alert'] { color: #ff9d8f; }
+
+.projects-progress { height: 6px; border-radius: 3px; background: var(--map-s2); overflow: hidden; }
+.projects-progress > div { height: 100%; background: var(--map-acc); transition: width 0.2s linear; }
+
+.projects-map :is(button, input):focus-visible { outline: 2px solid var(--map-acc); outline-offset: 2px; }

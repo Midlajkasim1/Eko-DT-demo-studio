@@ -56,7 +56,10 @@ import notifications
 
 # ─── Load Config ─────────────────────────────────────────────────────────────
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+# project_hub.py sets this before loading a copy of this module for one of its projects
+PROJECT_DIR = globals().get("PROJECT_DIR") or BACKEND_DIR
+CONFIG_PATH = os.path.join(PROJECT_DIR, "config.json")
 
 # Built-in defaults (site_defaults.py) < config.json (optional: the file may be absent or hold only some keys) < config.local.json.
 try:
@@ -68,7 +71,7 @@ BASE_CONFIG = site_defaults.with_defaults(_FILE_CONFIG)
 
 # config.json is replaced by every update (the export writes it); config.local.json is the operator's file, which an update cannot touch (the export never
 # contains it), laid over it here. See config_overlay.py. A file that cannot be read keeps the AI assistant off.
-LOCAL_CONFIG_PATH = os.path.join(os.path.dirname(CONFIG_PATH), config_overlay.LOCAL_NAME)
+LOCAL_CONFIG_PATH = os.path.join(BACKEND_DIR, config_overlay.LOCAL_NAME)
 BASE_CONFIG, LOCAL_CONFIG_INFO = config_overlay.apply_local(BASE_CONFIG, LOCAL_CONFIG_PATH)
 if LOCAL_CONFIG_INFO["error"]:
     print(f"[config] {LOCAL_CONFIG_INFO['error']}: it is ignored and the AI assistant is off until it is fixed")
@@ -1511,16 +1514,20 @@ def _is_error_grid(text: str) -> bool:
 
 
 async def _project_problem(c) -> Optional[str]:
-    """One project-scoped read of a single equip record. None proves the project name resolves
+    return (await _project_answer(c))[0]
+
+
+async def _project_answer(c) -> tuple[Optional[str], Optional[int]]:
+    """(problem, FIN's HTTP status). One project-scoped read of a single equip record. None proves the project name resolves
     on this FIN server and the session can read it. Cheap by design, no site scan."""
     status, text = await c.fetch_probe(f"/api/{quote(c.project_name, safe='')}/read?filter=equip&limit=1")
     if status is None or status >= 500:
-        return "no_answer"
+        return "no_answer", status
     if status in (401, 403):
-        return "refused"
+        return "refused", status
     if status == 404 or (status == 200 and _is_error_grid(text)):
-        return "not_found"
-    return None if status == 200 else "unknown"
+        return "not_found", status
+    return None if status == 200 else "unknown", status
 
 
 async def _serves_standard_site(c) -> bool:
@@ -1597,23 +1604,44 @@ def _token_key(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+_closing: set = set()
+
+
+def _end_session(key: str) -> None:
+    """Forget one browser session and let go of its own FIN sign-in."""
+    ended = SESSIONS.pop(key, None)
+    if ended and ended.get("fin"):
+        task = asyncio.get_running_loop().create_task(ended["fin"].close())
+        _closing.add(task)
+        task.add_done_callback(_closing.discard)
+
+
 def _drop_expired() -> None:
     now = time.time()
     for key in [k for k, v in SESSIONS.items() if v["expires_at"] <= now]:
-        del SESSIONS[key]
+        _end_session(key)
 
 
-def _open_session(request: Request, response: Response, user_id: str, site: str, fin_server: str) -> None:
+def _keep_session(key: str, fin: FinScramClient, expires_at: float) -> None:
+    _end_session(key)
+    site = fin.project_name or ""
+    SESSIONS[key] = {"user_id": fin.username, "site": site, "fin_server": fin.base_url, "expires_at": expires_at,
+                     "fin": fin.for_project(site), "kept_at": time.monotonic()}
+
+
+def _open_session(request: Request, response: Response, fin: FinScramClient) -> None:
     """A new sign-in at this browser replaces its previous session; other browsers' are untouched."""
     _drop_expired()
     old = request.cookies.get(SESSION_COOKIE)
     if old:
-        SESSIONS.pop(_token_key(old), None)
+        _end_session(_token_key(old))
     token = secrets.token_urlsafe(32)
     ttl = _session_seconds()
-    SESSIONS[_token_key(token)] = {
-        "user_id": user_id, "site": site, "fin_server": fin_server, "expires_at": time.time() + ttl,
-    }
+    _keep_session(_token_key(token), fin, time.time() + ttl)
+    set_session_cookie(request, response, token, ttl)
+
+
+def set_session_cookie(request: Request, response: Response, token: str, ttl: int) -> None:
     https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
     response.set_cookie(SESSION_COOKIE, token, max_age=ttl, httponly=True, samesite="strict", secure=https, path="/")
 
@@ -1625,16 +1653,30 @@ def _session_of(request: Request) -> tuple[Optional[dict], Optional[str]]:
     if found is None:
         return None, "session_required"
     if found["expires_at"] <= time.time():
-        SESSIONS.pop(_token_key(token), None)
+        _end_session(_token_key(token))
         return None, "session_expired"
     return found, None
 
 
-def _close_session(request: Request, response: Response) -> None:
-    token = request.cookies.get(SESSION_COOKIE)
-    if token:
-        SESSIONS.pop(_token_key(token), None)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+def _own_fin(user: dict) -> Optional[FinScramClient]:
+    """This person's own FIN sign-in, for what must carry their name and rights; None once FIN has ended it."""
+    fin = user.get("fin")
+    if not fin or not fin.is_authenticated or not client or fin.base_url != client.base_url:
+        return None
+    fin.project_name = client.project_name
+    return fin
+
+
+KEEP_SIGN_IN_S = 300
+
+
+async def _keep_sign_in(user: dict) -> None:
+    """FIN ends an idle sign-in, and a person's own is otherwise used only for control."""
+    fin = _own_fin(user)
+    if fin and fin.project_name and time.monotonic() - user["kept_at"] > KEEP_SIGN_IN_S:
+        user["kept_at"] = time.monotonic()
+        if await _project_problem(fin) == "refused":
+            fin.is_authenticated = False
 
 
 # ─── Endpoints ───────────────────────────────────────────────────────────────
@@ -1700,22 +1742,41 @@ async def login(req: LoginRequest, request: Request, response: Response):
 
 async def _install_login(req, request: Request, response: Response, candidate, managed: bool, typed: str,
                          server_url: str, project: str, problem: Optional[str]):
-    """FIN accepted the sign-in: only now does anything shared change. Runs under _fin_lock, so no other sign-in, project
-    switch or sign-out changes the client, the project or the polling while this one is part way through."""
+    """FIN accepted the sign-in: only now does anything shared change. Runs under _fin_lock."""
+    global APPLIED_SWITCH
+    name_source = await _use_client(candidate, server_url, project, problem, managed=managed, typed=typed,
+                                    settings=req.settings, project_id=req.project_id)
+    if managed:
+        APPLIED_SWITCH = _switch_key(req.settings, req.project_id)
+    _open_session(request, response, candidate)
+
+    return {
+        "status": "success",
+        "message": f"Authenticated to {server_url} as {req.username}",
+        "project": project,
+        "project_validated": PROJECT_CHECK["validated"],
+        "project_source": name_source,
+    }
+
+
+async def _use_client(candidate, server_url: str, project: str, problem: Optional[str], *, managed: bool = False,
+                      typed: str = "", settings: Optional[dict] = None, project_id: Optional[str] = None) -> str:
+    """Read FIN through `candidate` from now on; returns where the project name came from. Runs under _fin_lock, so no other
+    sign-in, project switch or sign-out changes the client, the project or the polling while this one is part way through."""
     global client, FIN_SERVER_URL, PROJECT_NAME, PROJECT_CHECK, TYPED_NAME, STANDARD_VERIFIED, POLL_OWNER, APPLIED_SWITCH
     STANDARD_VERIFIED = None   # a new session proves the standard site again (below), or not at all
     APPLIED_SWITCH = None
     bundled = False
     if managed:
         # its own mappings until the signed-in session proves it reads config.json's site (below)
-        apply_studio_settings(req.settings, req.project_id, standard=False)
+        apply_studio_settings(settings, project_id, standard=False)
     elif ACTIVE_PROJECT_ID and not ACTIVE_ISOLATED:
         bundled_settings, bundled_id = _bundled_project()
         if bundled_settings is not None and bundled_id == ACTIVE_PROJECT_ID:
             # Re-evaluate any profile fallbacks for the server this sign-in reached.
             apply_project_settings(bundled_settings, bundled_id)
             bundled = True
-    TYPED_NAME = (req.project_id, typed) if managed and typed else None
+    TYPED_NAME = (project_id, typed) if managed and typed else None
     FIN_SERVER_URL = server_url
     PROJECT_NAME = project
     name_source = _name_source(bool(typed))
@@ -1725,14 +1786,14 @@ async def _install_login(req, request: Request, response: Response, candidate, m
     previous, client = client, candidate
     if previous:
         await previous.close()
-    POLL_OWNER = req.username
+    POLL_OWNER = candidate.username
 
     # Signed in is not the same as usable: the project name must resolve on this server too.
     # With no project name there is nothing to check or poll.
     if project:
         PROJECT_CHECK = {"validated": problem is None, "problem": problem, "source": name_source}
         if managed and await _serves_standard_site(client):
-            apply_studio_settings(req.settings, req.project_id, standard=True)
+            apply_studio_settings(settings, project_id, standard=True)
             FIN_SERVER_URL, PROJECT_NAME = server_url, project   # the session's, not config.json's
         elif bundled and PROJECT_CHECK["validated"] is True:
             await _fill_bundled_fin_mappings(client)
@@ -1742,17 +1803,25 @@ async def _install_login(req, request: Request, response: Response, candidate, m
             _ensure_polling()
     else:
         PROJECT_CHECK = {"validated": None, "problem": None, "source": name_source}
-    if managed:
-        APPLIED_SWITCH = _switch_key(req.settings, req.project_id)
-    _open_session(request, response, req.username, candidate.project_name or "", candidate.base_url)
+    return name_source
 
-    return {
-        "status": "success",
-        "message": f"Authenticated to {server_url} as {req.username}",
-        "project": project,
-        "project_validated": PROJECT_CHECK["validated"],
-        "project_source": name_source,
-    }
+
+async def open_for(key: str, sign_in: FinScramClient, expires_at: float) -> Optional[str]:
+    """project_hub.py: open this project for a browser it has signed in. Returns why FIN refuses it (SITE_REFUSALS,
+    or "ended" when the sign-in itself is over), or None."""
+    project = PROJECT_NAME
+    fin = sign_in.for_project(project)
+    try:
+        problem, status = await _project_answer(fin) if project else (None, None)
+        if problem in SITE_REFUSALS:
+            return "ended" if status == 401 else problem
+        async with _fin_lock():
+            if not (client and client.is_authenticated):
+                await _use_client(fin.for_project(project), fin.base_url, project, problem)
+            _keep_session(key, fin, expires_at)
+        return None
+    finally:
+        await fin.close()
 
 
 @app.post("/api/fin/project-settings")
@@ -2750,7 +2819,7 @@ def _medical_control() -> bool:
 def _control_scope(user: dict) -> Optional[tuple[str, str, str]]:
     site = client.project_name or ""
     if (not notifications.SITE_RE.fullmatch(site) or PROJECT_CHECK.get("validated") is not True
-            or user["site"] != site or user["user_id"] != POLL_OWNER or user.get("fin_server") != client.base_url):
+            or user["site"] != site or not _own_fin(user)):
         return None
     return client.base_url, site, ACTIVE_PROJECT_ID or ""
 
@@ -2837,7 +2906,7 @@ def _point_control_rights(user: dict) -> set[str]:
     def authorized(store):
         role = store.role_of(scope[1], user["user_id"])
         roles = {role} if role in CONTROL_OPERATOR_ROLES else set()
-        if client.is_superuser:
+        if _own_fin(user).is_superuser:
             roles.add(FIN_SUPERUSER_ROLE)
         if not roles:
             return set()
@@ -2846,12 +2915,16 @@ def _point_control_rights(user: dict) -> set[str]:
     return _notif_call(authorized)
 
 
+def _manages_approvals(user: dict, site: str) -> bool:
+    return _own_fin(user).is_superuser or _notif_call(lambda store: store.role_of(site, user["user_id"])) == "site_admin"
+
+
 def _point_approval_context(request: Request) -> tuple[dict, tuple[str, str, str], bool, str]:
     user = _require_user(request)
     scope = _control_scope(user)
     if not scope or not scope[2] or unquote(request.headers.get(PROJECT_HEADER, "")) != scope[2]:
         raise HTTPException(status_code=409, detail="Sign in to FIN for the open project to manage point approvals.")
-    can_manage = client.is_superuser or _notif_call(lambda store: store.role_of(scope[1], user["user_id"])) == "site_admin"
+    can_manage = _manages_approvals(user, scope[1])
     scope_token = hashlib.sha256(json.dumps(scope).encode()).hexdigest()
     return user, scope, can_manage, scope_token
 
@@ -2889,6 +2962,22 @@ async def list_point_approvals(request: Request, response: Response):
         "approvals": [{"id": point_id, **approval, **approved_details.get(point_id, {})}
                       for point_id, approval in approvals.items()],
     }
+
+
+@app.get("/api/fin/point-approvals/saved")
+async def saved_point_approvals(request: Request, project_id: str, site: str):
+    """One project's approvals for an export, whichever project is open."""
+    user = _require_user(request)
+    fin = _own_fin(user)
+    if not fin:
+        raise HTTPException(status_code=409, detail="Sign in to FIN to include point approvals.")
+    if not project_id or not notifications.SITE_RE.fullmatch(site):
+        raise HTTPException(status_code=422, detail="The project has no FIN project name.")
+    if not _manages_approvals(user, site):
+        return {"can_manage": False}
+    approvals = _notif_call(lambda store: _point_approvals(store, (fin.base_url, site, project_id)))
+    return {"can_manage": True, "site": site, "project_id": project_id,
+            "approvals": [{"id": point_id, **approval} for point_id, approval in approvals.items()]}
 
 
 def _save_point_approvals(request: Request, point_ids: list[str], approval: Optional[dict]) -> None:
@@ -2978,8 +3067,8 @@ async def write_point(req: PointWriteRequest, request: Request):
             raise HTTPException(status_code=409, detail="Sign in again for this project before changing a point.")
         if ACTIVE_PROJECT_ID and unquote(request.headers.get(PROJECT_HEADER, "")) != ACTIVE_PROJECT_ID:
             raise HTTPException(status_code=409, detail="The backend is serving a different project.")
-        if user["user_id"] != POLL_OWNER or user.get("fin_server") != client.base_url:
-            raise HTTPException(status_code=403, detail="This browser does not hold the active control session.")
+        if not _own_fin(user):
+            raise HTTPException(status_code=403, detail="Your FIN sign-in has ended. Sign in again to control equipment.")
         return await _write_scoped_point(req, user)
 
 
@@ -3003,7 +3092,8 @@ async def _write_scoped_point(req: PointWriteRequest, user: dict):
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    ok, error = await client.write_point(point_id, control["level"], literal, f"EKO Digital Twin ({client.username})")
+    fin = _own_fin(user)
+    ok, error = await fin.write_point(point_id, control["level"], literal, f"EKO Digital Twin ({fin.username})")
     print(f"[FIN] point write {eq.get('name')} {point.get('navName')} {req.action} {literal or ''}: {'sent' if ok else error}")
     if not ok:
         raise HTTPException(status_code=502, detail=error)
@@ -3163,10 +3253,11 @@ async def get_building_info(request: Request):
 @app.post("/api/fin/watch")
 async def fin_watch(req: WatchRequest, request: Request):
     """The dashboard is open. Refresh its hold so work orders and the other FIN reads keep running."""
-    _require_user(request)
+    user = _require_user(request)
     wid = (req.id or "").strip() or secrets.token_hex(16)
     watchers[wid] = time.monotonic()
     _ensure_polling()
+    await _keep_sign_in(user)
     return {"id": wid, "polling": _polling_alive()}
 
 
@@ -3185,8 +3276,14 @@ async def fin_unwatch(req: WatchRequest, request: Request):
 async def logout(request: Request, response: Response):
     """End this browser's user session. The shared FIN session closes only when no other user is
     still signed in. The server process stays up so the operator can sign in again."""
+    token = request.cookies.get(SESSION_COOKIE)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return await sign_out(_token_key(token) if token else "")
+
+
+async def sign_out(key: str) -> dict:
     global client, PROJECT_CHECK, STANDARD_VERIFIED, POLL_OWNER, APPLIED_SWITCH
-    _close_session(request, response)
+    _end_session(key)
     async with _fin_lock():   # not while a sign-in or a project switch is part way through changing the shared connection
         _drop_expired()
         if SESSIONS:
@@ -3321,12 +3418,11 @@ async def me(request: Request):
 
 # ─── Static Viewer App ────────────────────────────────────────────────────────
 
-BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BACKEND_DIR, "static")
-MODELS_DIR = os.path.join(BACKEND_DIR, "models")
-TEXTURES_DIR = os.path.join(BACKEND_DIR, "textures")
-MAP_ASSETS_DIR = os.path.join(BACKEND_DIR, "mapassets")
-PROJECT_JSON = os.path.join(BACKEND_DIR, "project.json")
+MODELS_DIR = os.path.join(PROJECT_DIR, "models")
+TEXTURES_DIR = os.path.join(PROJECT_DIR, "textures")
+MAP_ASSETS_DIR = os.path.join(PROJECT_DIR, "mapassets")
+PROJECT_JSON = os.path.join(PROJECT_DIR, "project.json")
 LOGIN_HTML = os.path.join(BACKEND_DIR, "login.html")
 
 
@@ -3365,7 +3461,7 @@ async def serve_project_json(request: Request):
 @app.get("/thumbnail.webp")
 async def serve_thumbnail():
     """Serve the project thumbnail."""
-    thumb = os.path.join(BACKEND_DIR, "thumbnail.webp")
+    thumb = os.path.join(PROJECT_DIR, "thumbnail.webp")
     if os.path.exists(thumb):
         return FileResponse(thumb, media_type="image/webp")
     raise HTTPException(status_code=404, detail="thumbnail not found")

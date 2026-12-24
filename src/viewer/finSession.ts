@@ -3,6 +3,7 @@ import type { FinLoginResult } from '@/types/fin'
 // Current routes first, legacy second — matches backend/login.html behavior
 const STATUS_URLS = ['/api/auth/status', '/api/fin/status']
 const LOGIN_URLS = ['/api/auth/login', '/api/fin/login']
+const LOGOUT_URLS = ['/api/auth/logout', '/api/fin/logout']
 // Who THIS browser is signed in as (its session cookie). The status above says only whether the
 // backend is connected to FIN, which another browser's sign-in also makes true.
 const ME_URLS = ['/api/auth/me', '/api/fin/me']
@@ -30,21 +31,34 @@ export interface SessionStatus {
   authenticated: boolean
   /** The session could not be checked (server or network error): retry, never assume */
   error?: boolean
+  /** FIN will not open this project for the account that is signed in, and why */
+  refused?: string
   /** This browser has a session, but the server's connection behind it has ended */
   ended?: boolean
   displayName?: string
   serverUrl?: string
 }
 
-/** 'signed_in' | 'signed_out' (401, or a backend without /me) | 'error' */
-async function sessionHere(): Promise<'signed_in' | 'signed_out' | 'error'> {
+type SessionHere = 'signed_in' | 'signed_out' | 'error' | { refused: string }
+
+/** 'signed_out' is a 401, or a backend without /me */
+async function sessionHere(urls = ME_URLS): Promise<SessionHere> {
   try {
-    const res = await requestFirst(ME_URLS, { cache: 'no-store', credentials: 'same-origin' })
+    const res = await requestFirst(urls, { cache: 'no-store', credentials: 'same-origin' })
     if (!res || res.status === 401) return 'signed_out'
-    return res.ok ? 'signed_in' : 'error'
+    if (res.ok) return 'signed_in'
+    const detail = res.status in SITE_RESULTS ? (await res.json().catch(() => null))?.detail : null
+    return typeof detail === 'string' ? { refused: detail } : 'error'
   } catch {
     return 'error'
   }
+}
+
+/** Why a project of a multi-project export cannot be opened, or null. Signed out is not a reason: its own page asks. */
+export async function projectAccess(id: string): Promise<string | null> {
+  const here = await sessionHere([`/p/${id}/api/auth/me`])
+  if (typeof here === 'object') return here.refused
+  return here === 'error' ? 'The server did not answer. Try again.' : null
 }
 
 export async function checkSession(): Promise<SessionStatus> {
@@ -59,12 +73,17 @@ export async function checkSession(): Promise<SessionStatus> {
       authenticated: here === 'signed_in' && !ended,
       ended,
       error: here === 'error',
+      refused: typeof here === 'object' ? here.refused : undefined,
       displayName: data.display_name,
       serverUrl: data.server_url,
     }
   } catch {
     return { reachable: false, authenticated: false }
   }
+}
+
+export async function signOutHere(): Promise<void> {
+  await requestFirst(LOGOUT_URLS, { method: 'POST', credentials: 'same-origin' }).catch(() => null)
 }
 
 /** Signs this browser in with the bundled project's configuration; message is what the start screen shows on failure */

@@ -1,3 +1,4 @@
+import { projectFileUrl } from '@/lib/projectFileUrl'
 import type { MaterialOverride, ProjectMeta, TextureAsset } from '@/types'
 
 export const ASSETS_VERSION = 2
@@ -107,7 +108,7 @@ export async function resolveTextureUrl(
   if (override.textureHash) {
     const asset = meta.textures?.[override.textureHash]
     if (!asset) return null
-    if (!handle) return { url: asset.src, revoke: false }
+    if (!handle) return { url: projectFileUrl(asset.src), revoke: false }
     const dir = await texturesDir(handle, false)
     const file = await dir.getFileHandle(asset.src.slice(TEXTURES_DIR.length + 1))
     return { url: URL.createObjectURL(await file.getFile()), revoke: true }
