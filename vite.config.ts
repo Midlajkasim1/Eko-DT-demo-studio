@@ -7,7 +7,7 @@ import path from 'path'
 import fs from 'fs'
 import os from 'node:os'
 import { buildInstaller, extractZip } from './scripts/installer.ts'
-import { ensureBackendBundle } from './scripts/buildBackend.ts'
+import { buildLogPath, ensureBackendBundle } from './scripts/buildBackend.ts'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
@@ -82,7 +82,7 @@ function installerPlugin() {
           backendBundle = (await ensureBackendBundle(__dirname)).dir
         } catch (err) {
           warning = 'The backend could not be compiled, so this installer downloads Python on its first start and its Python code is readable ('
-            + (err as Error).message.split('\n')[0].slice(0, 160) + '; see .eko-build/build.log).'
+            + (err as Error).message.split('\n')[0].slice(0, 400) + '; see ' + buildLogPath(__dirname) + ').'
           console.warn(`[eko-backend] ${warning}`)
         }
       }

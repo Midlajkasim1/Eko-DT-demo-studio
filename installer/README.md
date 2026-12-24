@@ -21,11 +21,15 @@ module sits where its source did and every path the backend derives from `__file
 `Start_Viewer_Windows.bat`. The installed copy then downloads nothing for Eko-DT itself (only the optional local AI setup still downloads) and holds no Python source or
 bytecode. `eko-backend.exe` has the launcher's sub-commands: `run` (default), `setup`, `doctor`, `viewer`, `serve` (see `backend/eko_backend.py`).
 
-- The build is cached in `.eko-build/` (gitignored) and redone only when a backend `.py` file, the package lock, the Nuitka version or the recipe changes. The first export
+- The build is cached outside the checkout, in `%LOCALAPPDATA%\EKO-DT\build\<checkout id>\` (`EKO_BUILD_DIR` overrides it): a checkout in OneDrive has its
+  files locked while they sync, and Nuitka writes thousands. It is redone only when a backend `.py` file, the package lock, the Nuitka version or the recipe changes. The first export
   after such a change waits several minutes; later exports reuse it. Build it ahead with `node scripts/buildBackend.ts` (prints "Up to date" when nothing changed).
 - The build PC needs a **full Python 3.12** (`winget install Python.Python.3.12`, or the one Eko-DT's own setup installed under `%LOCALAPPDATA%\EKO-DT\python`;
   `EKO_BUILD_PYTHON` names another) and internet the first time: the packages, Nuitka, and — when no Microsoft C++ compiler is installed — Nuitka's own MinGW compiler,
-  which it downloads by itself. The log is `.eko-build/build.log`.
+  which it downloads by itself. The log is `build.log` in the build folder (the Studio's warning names it).
+- Behind a proxy that inspects HTTPS (Zscaler), Nuitka's MinGW download fails with a certificate error, because Nuitka trusts only pip's built-in certificate
+  list. The build adds this PC's Windows root certificates (where IT installs the proxy's certificate) to the build environment's list before compiling.
+  If it still fails, copy `%LOCALAPPDATA%\Nuitka\Nuitka\Cache\downloads\gcc` from a PC where the build works to the same folder on this one.
 - If the backend cannot be compiled, the installer is still built with the export's Python backend (first start downloads Python, as from the ZIP) and the Studio's
   notice says so. `EKO_NO_BUNDLE=1` (Studio) or `--bundle no` (`buildInstaller.mjs`) skips the bundle on purpose.
 - The portable ZIP (and so Mac and Linux) keeps the Python backend; only the Windows installer is bundled.

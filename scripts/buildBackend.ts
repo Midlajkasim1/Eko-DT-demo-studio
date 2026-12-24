@@ -3,10 +3,12 @@
  * backend/requirements.lock) compiled to machine code by Nuitka into one standalone folder. The Windows installer ships that folder inside backend/ (scripts/installer.ts),
  * so an installed Eko-DT needs no Python, no uv and no package downloads, and holds no Python source or bytecode to read.
  *
- * The build is cached in .eko-build/ (gitignored) and redone only when the backend's Python files, the package lock or this recipe change, so exports stay fast:
+ * The build is cached outside the checkout (buildRoot: %LOCALAPPDATA%\EKO-DT\build\<checkout id>) and redone only when the backend's Python files, the package lock or this recipe change, so exports stay fast:
  * the first build takes several minutes, later exports reuse it. Windows only. The build PC needs a full Python 3.12 (python.org / `winget install Python.Python.3.12`,
  * or the one Eko-DT's own setup installed) and internet access the first time (packages, Nuitka, and Nuitka's MinGW C compiler when no Microsoft C++ is installed).
- * EKO_BUILD_PYTHON names the Python to use. Run it alone with `node scripts/buildBackend.ts`.
+ * EKO_BUILD_PYTHON names the Python to use, EKO_BUILD_DIR the build folder. Run it alone with `node scripts/buildBackend.ts`.
+ * Behind a company proxy that inspects HTTPS (Zscaler and the like) Nuitka's own download of MinGW fails, because it trusts only pip's built-in certificate list: the build
+ * environment's list is extended with this PC's Windows root certificates (trustWindowsCertificates), where IT installs the proxy's certificate.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -39,7 +41,19 @@ export interface BackendBundle {
   rebuilt: boolean
 }
 
-function buildRoot(repoRoot: string): string { return path.join(repoRoot, '.eko-build') }
+/** Where the build lives: OUTSIDE the checkout, one folder per checkout. A checkout in OneDrive (or Dropbox) has its files locked while they sync, and Nuitka writes
+ *  thousands of them; the path also has no spaces from "OneDrive - Company". EKO_BUILD_DIR overrides it. */
+export function buildRoot(repoRoot: string): string {
+  if (process.env.EKO_BUILD_DIR) return path.resolve(process.env.EKO_BUILD_DIR)
+  const local = process.env.LOCALAPPDATA
+  if (process.platform === 'win32' && local) {
+    return path.join(local, 'EKO-DT', 'build', crypto.createHash('sha1').update(path.resolve(repoRoot).toLowerCase()).digest('hex').slice(0, 10))
+  }
+  return path.join(repoRoot, '.eko-build')
+}
+
+/** The build's log file (named in the messages). */
+export function buildLogPath(repoRoot: string): string { return path.join(buildRoot(repoRoot), 'build.log') }
 
 function pyFiles(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -116,7 +130,12 @@ function run(cmd: string, args: string[], log: fs.WriteStream, cwd: string): Pro
     child.stdout.on('data', take)
     child.stderr.on('data', take)
     child.on('error', reject)
-    child.on('close', (code) => code === 0 ? resolve() : reject(new Error(`${path.basename(cmd)} exited with ${code}:\n${tail}`)))
+    child.on('close', (code) => {
+      if (code === 0) return resolve()
+      // the lines that say why (Nuitka's FATAL, an SSL/certificate or download failure), first, so the one-line message in the console carries the reason
+      const why = tail.split(/\r?\n/).map((l) => l.trim()).filter((l) => /FATAL|ERROR|Error|error:|SSL|CERTIFICATE|[Ff]ailed|[Dd]enied|being used by another/.test(l)).slice(-2).join(' | ')
+      reject(new Error(`${path.basename(cmd)} exited with ${code}${why ? `: ${why.slice(0, 400)}` : ''}\n${tail}`))
+    })
   })
 }
 
@@ -139,6 +158,46 @@ async function buildEnv(repoRoot: string, log: fs.WriteStream): Promise<string> 
   return python
 }
 
+// Adds this PC's Windows root certificates to the certificate lists of the BUILD environment (pip's vendored certifi, which Nuitka's downloader uses, and certifi if
+// installed). Without it Nuitka cannot download MinGW behind an HTTPS-inspecting proxy such as Zscaler (pip itself already trusts Windows). Rerun at every build, so a
+// certificate IT added later is picked up; the part it adds is replaced, never appended twice. Only the build venv is touched.
+const TRUST_PY = String.raw`
+import ssl
+paths = set()
+try:
+    from pip._vendor import certifi as c
+    paths.add(c.where())
+except Exception:
+    pass
+try:
+    import certifi as c2
+    paths.add(c2.where())
+except Exception:
+    pass
+MARK = "\n# --- added by the Eko-DT build: this PC's Windows root certificates (HTTPS-inspecting company proxies such as Zscaler) ---\n"
+pems = set()
+try:
+    for der, enc, trust in ssl.enum_certificates("ROOT"):
+        if enc == "x509_asn" and (trust is True or "1.3.6.1.5.5.7.3.1" in trust):
+            pems.add(ssl.DER_cert_to_PEM_cert(der))
+except (OSError, AttributeError):
+    pass
+for p in paths:
+    with open(p, encoding="utf-8", errors="replace") as f:
+        text = f.read().split(MARK)[0]
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text + MARK + "".join(sorted(pems)))
+print(f"trusted {len(pems)} Windows root certificates in {len(paths)} certificate list(s)")
+`
+
+async function trustWindowsCertificates(python: string, log: fs.WriteStream, root: string): Promise<void> {
+  try {
+    await run(python, ['-c', TRUST_PY], log, root)
+  } catch (err) {
+    log.write(`\n(the Windows certificates could not be added: ${(err as Error).message.split('\n')[0]})\n`)
+  }
+}
+
 let inFlight: Promise<BackendBundle> | null = null
 
 /** The bundled backend for the current sources: the cached one, or a fresh build (several minutes). One build at a time. Throws when it cannot be built. */
@@ -155,11 +214,12 @@ export function ensureBackendBundle(repoRoot: string): Promise<BackendBundle> {
         const hash = backendSourceHash(repoRoot)
         console.log('[eko-backend] compiling the backend with Nuitka (the first build takes several minutes; later exports reuse it)')
         const python = await buildEnv(repoRoot, log)
+        await trustWindowsCertificates(python, log, root)
         const out = path.join(root, 'out')
         fs.rmSync(out, { recursive: true, force: true })
         await run(python, nuitkaArgs(repoRoot, out), log, path.join(repoRoot, 'backend'))
         const built = path.join(out, 'eko_backend.dist')
-        if (!fs.existsSync(path.join(built, EXE_NAME))) throw new Error(`Nuitka finished but ${EXE_NAME} is missing (see .eko-build/build.log).`)
+        if (!fs.existsSync(path.join(built, EXE_NAME))) throw new Error(`Nuitka finished but ${EXE_NAME} is missing (see ${buildLogPath(repoRoot)}).`)
         const dir = path.join(root, 'eko-backend')
         fs.rmSync(dir, { recursive: true, force: true })
         fs.renameSync(built, dir)

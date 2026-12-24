@@ -64,6 +64,10 @@ function findPython312(root: string): string[] | null {
   if (process.env.EKO_PY312) candidates.push([process.env.EKO_PY312])
   candidates.push([path.join(root, 'eko-python', 'python.exe')])
   candidates.push(['py', '-3.12'])
+  const managed = path.join(process.env.LOCALAPPDATA || '', 'EKO-DT', 'python')        // the Python 3.12 Eko-DT's own setup installs (also used by scripts/buildBackend.ts)
+  if (process.env.LOCALAPPDATA && fs.existsSync(managed)) {
+    for (const name of fs.readdirSync(managed).filter((n) => n.startsWith('cpython-3.12')).sort().reverse()) candidates.push([path.join(managed, name, 'python.exe')])
+  }
   candidates.push(['python3.12'], ['python3'], ['python'])
   for (const argv of candidates) {
     if (argv.length === 1 && argv[0].includes(path.sep) && !fs.existsSync(argv[0])) continue
