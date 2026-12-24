@@ -327,6 +327,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
                         onShow3d={() => changeLook({ ...look, mode: '3d' })}
                         onSave={next => saveBuilding(project, next)}
                         onAdjust={next => adjustBuilding(project, next)}
+                        onDone={() => { setBuildingId(null); void saveAdjusted() }}
                       />
                     )}
                   </li>

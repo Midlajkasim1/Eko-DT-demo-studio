@@ -15,10 +15,11 @@ interface ProjectBuildingProps {
   onSave: (building: ArrayBuffer | MapFacade | null) => Promise<void>
   /** A number was edited; many can follow each other */
   onAdjust: (building: MapFacade) => void
+  onDone: () => void
 }
 
 /** One project's building on the projects map: import it, take it from the project's own map, or line it up */
-export function ProjectBuilding({ project, position, building, mode, onShow3d, onSave, onAdjust }: ProjectBuildingProps) {
+export function ProjectBuilding({ project, position, building, mode, onShow3d, onSave, onAdjust, onDone }: ProjectBuildingProps) {
   const importer = useBuildingImport()
   const [own, setOwn] = useState<ProjectMeta['mapConfig']>()
   const [problem, setProblem] = useState<string | null>(null)
@@ -55,6 +56,7 @@ export function ProjectBuilding({ project, position, building, mode, onShow3d, o
         </button>
       ))}
       {problem && <p className="map-hint" role="alert">{problem}</p>}
+      {building && !importer.busy && <button type="button" className="map-cta" onClick={onDone}>Done</button>}
     </div>
   )
 }
