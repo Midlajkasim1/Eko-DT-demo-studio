@@ -5,20 +5,25 @@ import type { MapEngine } from '@/lib/mapEngine'
 const MARGIN = 14
 /** Narrower than this beside the panel, the labels go below it instead */
 const MIN_CLEAR = 260
+/** From a themed pin's tip to the middle of its label, see projectsMap.css */
+const PIN_LIFT = 24
 
-function boxOf(layer: HTMLElement, selector: string): Box | null {
-  const found = layer.querySelector(`:scope > ${selector}`)
-  if (!found) return null
-  const [outer, inner] = [layer.getBoundingClientRect(), found.getBoundingClientRect()]
-  return { left: inner.left - outer.left, top: inner.top - outer.top, right: inner.right - outer.left, bottom: inner.bottom - outer.top }
+function boxesOf(layer: HTMLElement, selector: string): Box[] {
+  const outer = layer.getBoundingClientRect()
+  return [...layer.querySelectorAll(`:scope > ${selector}`)].map(found => {
+    const inner = found.getBoundingClientRect()
+    return { left: inner.left - outer.left, top: inner.top - outer.top, right: inner.right - outer.left, bottom: inner.bottom - outer.top }
+  })
 }
 
 function pinsNow({ map }: MapEngine, layer: HTMLElement, places: EdgePlace[]): EdgePin[] {
   const { clientWidth: width, clientHeight: height } = layer
   if (!width || !height || !places.length) return []
-  const panel = boxOf(layer, '.map-panel')
-  const top = boxOf(layer, '.map-topbar')?.bottom ?? 0
-  const right = Math.min(width, ...['.map-controls', '.map-editor'].map(s => boxOf(layer, s)?.left ?? width)) - MARGIN
+  const panels = boxesOf(layer, '.map-panel')
+  const [panel] = panels
+  const top = boxesOf(layer, '.map-topbar')[0]?.bottom ?? 0
+  const tools = ['.map-controls', '.map-editor'].flatMap(s => boxesOf(layer, s))
+  const right = Math.min(width, ...tools.map(box => box.left)) - MARGIN
   const beside = !!panel && right - panel.right >= MIN_CLEAR
   const clear: Box = {
     left: (beside ? panel.right : 0) + MARGIN,
@@ -27,9 +32,10 @@ function pinsNow({ map }: MapEngine, layer: HTMLElement, places: EdgePlace[]): E
     bottom: height - MARGIN,
   }
   if (clear.bottom - clear.top < 80) return []
+  const covers = [...panels, ...tools, ...boxesOf(layer, '.map-topbar > :not(.map-spacer)')]
   const { lng, lat } = map.getCenter()
   const camera = { center: [lng, lat] as [number, number], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), fov: map.getVerticalFieldOfView(), width, height }
-  return edgePins(places, camera, { left: 0, top: 0, right: width, bottom: height }, clear, panel ? [panel] : [])
+  return edgePins(places, camera, { left: 0, top: 0, right: width, bottom: height }, clear, covers, layer.dataset.theme ? PIN_LIFT : 0)
 }
 
 /** Pins outside the screen, named on its edge with an arrow towards them; a click flies there */

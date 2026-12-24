@@ -20,6 +20,7 @@ export interface EdgePin { id: string; name: string; x: number; y: number; width
 
 const RAD = Math.PI / 180
 const ROW = 36
+const PIN_HEIGHT = 32
 const GAP = 6
 const FAR = 1e5
 
@@ -47,6 +48,17 @@ const within = (x: number, y: number, box: Box) => x >= box.left && x <= box.rig
 /** Capitals are wider; a name that still does not fit is cut with an ellipsis */
 const widthOf = (name: string) => Math.min(190, 48 + [...name].reduce((sum, c) => sum + (c !== c.toLowerCase() ? 9.5 : 7), 0))
 
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+
+/** True when the middle of a pin's label, or more than half of it, cannot be seen */
+function hidden(x: number, y: number, width: number, view: Box, covers: Box[]) {
+  if (!within(x, y, view) || covers.some(box => within(x, y, box))) return true
+  const label = { left: x - width / 2, top: y - PIN_HEIGHT / 2, right: x + width / 2, bottom: y + PIN_HEIGHT / 2 }
+  const shown = covers.reduce((area, box) => area - overlap(label, box), overlap(label, view))
+  return shown < (width * PIN_HEIGHT) / 2
+}
+
 /** Moves labels along one edge until none overlap; the farthest are left out when the edge is full */
 function spread<T extends { at: number; size: number; far: number }>(items: T[], from: number, to: number): T[] {
   const kept = [...items].sort((a, b) => a.far - b.far)
@@ -65,18 +77,19 @@ function spread<T extends { at: number; size: number; far: number }>(items: T[],
   return kept
 }
 
-/** A label on the edge of `clear` for every place outside `view` or under one of the `covers` */
-export function edgePins(places: EdgePlace[], camera: EdgeCamera, view: Box, clear: Box, covers: Box[]): EdgePin[] {
+/** A label on the edge of `clear` for every pin outside `view` or under one of the `covers`; pins stand `lift` above their place */
+export function edgePins(places: EdgePlace[], camera: EdgeCamera, view: Box, clear: Box, covers: Box[], lift = 0): EdgePin[] {
   const [midX, midY] = [(clear.left + clear.right) / 2, (clear.top + clear.bottom) / 2]
   const off = places.flatMap(place => {
-    const target = screenPoint(place.position, camera)
-    if (!target.behind && within(target.x, target.y, view) && !covers.some(box => within(target.x, target.y, box))) return []
+    const spot = screenPoint(place.position, camera)
+    const target = { x: spot.x, y: spot.y - lift }
+    const width = widthOf(place.name)
+    if (!spot.behind && !hidden(target.x, target.y, width, view, covers)) return []
     const [dx, dy] = [target.x - midX, target.y - midY]
     const toSide = (clear.right - midX) / Math.max(1e-6, Math.abs(dx))
     const toEnd = (clear.bottom - midY) / Math.max(1e-6, Math.abs(dy))
     const side = toSide < toEnd
     const reach = Math.min(toSide, toEnd)
-    const width = widthOf(place.name)
     return [{
       place, target, width, edge: side ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'top' : 'bottom'),
       at: side ? midY + dy * reach : midX + dx * reach, size: side ? ROW - GAP : width, far: Math.hypot(dx, dy),

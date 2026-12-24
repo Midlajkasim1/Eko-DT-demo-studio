@@ -35,7 +35,7 @@
   --map-shadow: 0 2px 8px rgba(22, 35, 60, 0.18);
 }
 
-.map-layer[data-theme] { --map-radius: 8px; }
+.map-layer[data-theme] { --map-radius: 8px; --map-pin: #1256b4; }
 .map-layer[data-theme] .map-topbar { gap: 10px; background: none; }
 .map-layer[data-theme] :is(.map-crumbs, .map-pill) { box-sizing: border-box; height: 36px; background: var(--map-panel); }
 .map-layer[data-theme] .map-crumbs { padding: 0 6px; }
@@ -44,6 +44,49 @@
 .map-layer[data-theme] .map-panel { top: 64px; max-height: calc(100% - 82px); border-radius: 8px; }
 .map-layer[data-theme] .map-panel-title { font-size: 14px; }
 .map-layer[data-theme] :is(.map-cta, .map-ghost-btn) { border-radius: 6px; font-weight: 500; }
+
+.map-layer[data-theme] .map-marker-body--pin {
+  --ring: 1px;
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  translate: -50%;
+  transform-origin: 50% calc(100% + 8px);
+  box-sizing: border-box;
+  width: max-content;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  background: var(--map-pin);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: #ffffff;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  box-shadow: none;
+  filter:
+    drop-shadow(var(--ring) 0 #ffffff) drop-shadow(calc(-1 * var(--ring)) 0 #ffffff)
+    drop-shadow(0 var(--ring) #ffffff) drop-shadow(0 calc(-1 * var(--ring)) #ffffff)
+    drop-shadow(0 2px 3px rgba(9, 14, 26, 0.45));
+}
+.map-layer[data-theme] .map-marker-body--pin::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top: 9px solid var(--map-pin);
+  border-bottom: 0;
+}
+.map-layer[data-theme] .map-marker-body--pin:hover { --ring: 2px; }
+.map-layer[data-theme] .map-marker-selected .map-marker-body--pin { --ring: 3px; }
+.map-layer[data-theme] .map-marker-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--marker-accent, #ffffff);
+  box-shadow: 0 0 0 2px #ffffff;
+}
+.map-layer[data-theme] .map-marker-count { color: rgba(255, 255, 255, 0.82); }
 
 .projects-map .map-controls { inset-inline-end: 14px; }
 .projects-map .projects-logo { border-color: var(--map-bd1); }
