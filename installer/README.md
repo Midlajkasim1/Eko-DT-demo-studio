@@ -60,6 +60,26 @@ With the bundled backend, Setup has a components page: **Eko-DT** (fixed: everyt
   each start). Silent installs run the setup without the page.
 - **Unticked:** `eko-backend.exe ai off` sets chat.local_ai = "off", so neither Setup nor any later start installs the AI. Running Setup again with it ticked adds it.
 
+### The offline AI pack (no download: PCs without internet, or behind Zscaler)
+
+The pack is a folder, `EkoDT-AI-Pack`, holding everything the AI setup would download: Eko-DT's private Linux environment (EkoDT-Ubuntu) with Docker Engine,
+the Ollama image and the model already in it, and optionally Microsoft's WSL installer. Put it **next to Setup.exe** (same folder, a USB stick or a share), or
+pass `/AIPACK=<folder>`. Setup then says so on the components page, passes `--pack <folder>` to `ai-setup`, and the same setup installs from the pack:
+the distro is imported from `ekodt-ubuntu.tar.gz` (checked against its SHA-256 first) instead of the Ubuntu download and Docker's apt repository, and a
+missing WSL is installed from `wsl.msi` instead of `wsl --install`. The image and the model are then already there, so nothing is downloaded. The pack's
+folder is remembered (`%LOCALAPPDATA%\EKO-DT\ai-pack-path.txt`), so after a Windows restart the background copy continues from it. A pack made for another
+Ollama image or model is not used (the setup downloads instead), and a damaged copy is refused with a message.
+
+Make it once per Eko-DT version that changes the image or the model, on a PC where the AI already works, on a drive with about 3× the distro's size free:
+
+    backend\eko-backend.exe pack --out D:\EkoDT-AI-Pack --wsl-msi D:\Downloads\wsl.2.x.x.0.x64.msi
+    (source checkout: cd backend && python -m local_ai.cli pack --out D:\EkoDT-AI-Pack ...)
+
+It stops this PC's EkoDT-Ubuntu (the AI here is off while it runs), exports it, imports a temporary copy (`EkoDT-PackBuild`), removes from the copy other
+models, other images, the container, logs and caches, exports the copy as `tar.gz` (a plain `tar` on a WSL without `--format`), deletes the copy and starts
+EkoDT-Ubuntu again. `--wsl-msi` is optional (from github.com/microsoft/WSL/releases): without it a PC that has no WSL yet still needs the internet for that
+one step. The pack is about 6–7 GB; it is not inside Setup.exe, so the installer stays small and the pack can be reused for every project's installer.
+
 ### The installed app runs in the background, without a terminal
 
 `eko-backend.exe` is built as a windowless program (Nuitka `--windows-console-mode=attach`: no window from a shortcut, output still shown when run from a terminal).

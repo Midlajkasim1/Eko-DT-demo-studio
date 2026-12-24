@@ -10,6 +10,7 @@ The installed app (no terminal window):
 The same steps the source distribution's launcher runs (output in the console it was started from; Start_Viewer_Windows.bat, kept for diagnosis):
     eko-backend.exe [run]            the local AI setup, then the viewer          (python -m local_ai.cli run)
     eko-backend.exe setup | doctor   the local AI setup only / a read-only report  (python -m local_ai.cli setup | doctor)
+    eko-backend.exe pack --out DIR   make the offline AI pack from this PC's EkoDT-Ubuntu     (python -m local_ai.cli pack)
     eko-backend.exe viewer           free the port, start the server, open the browser   (python -m start_viewer)
     eko-backend.exe serve [--host H] [--port P] [--log FILE]   the web server alone (python -m uvicorn main:app)
 
@@ -169,6 +170,9 @@ AI_STEPS = {"platform": (0, "Checking this PC..."),
             "verify": (96, "Checking the AI assistant..."),
             "config": (98, "Turning the AI assistant on...")}
 MODEL_RANGE = (64, 95)
+PACK_STEPS = {"runtime": (2, "Installing the AI from the offline pack (nothing is downloaded). Checking the pack and unpacking it takes several minutes..."),
+              "image": (60, "The AI engine is already in the pack..."),
+              "model": (66, "The AI model is already in the pack...")}
 
 
 def ai_switch(argv: list) -> int:
@@ -188,9 +192,10 @@ def ai_switch(argv: list) -> int:
 
 
 def ai_setup(argv: list) -> int:
-    """`ai-setup --status FILE`: the local AI setup for the installer's page, writing its progress to FILE (percent, message, done, code). Same steps as at every start."""
+    """`ai-setup --status FILE [--pack DIR]`: the local AI setup for the installer's page, writing its progress to FILE (percent, message, done, code). Same steps as at every start.
+    --pack: the offline AI pack (local_ai/ai_pack.py) to install from instead of downloading; remembered, so the setup can continue from it after a Windows restart."""
     import threading
-    from local_ai import constants as C, desktop
+    from local_ai import ai_pack, constants as C, desktop
     from local_ai.logger import Reporter
     from local_ai.platform_detector import detect_here
     from local_ai.setup_manager import EXIT_FAILED, SetupManager
@@ -209,7 +214,19 @@ def ai_setup(argv: list) -> int:
         shown.update(percent=lo + (hi - lo) * pct // 100, message=f"Downloading the AI model (2.5 GB): {pct}%")
 
     env = dict(os.environ)
-    manager = SetupManager(BACKEND_DIR, detect_here(), env=env, rep=Reporter(say=said), data_dir=C.app_data_dir(env), approve=desktop.approver(),
+    data_dir = C.app_data_dir(env)
+    steps = dict(AI_STEPS)
+    pack = argv[argv.index("--pack") + 1] if "--pack" in argv and argv.index("--pack") + 1 < len(argv) else ""
+    if pack:
+        usable, why = ai_pack.load(pack)
+        if usable is not None:
+            ai_pack.remember(data_dir, pack)
+            env["EKO_AI_PACK"] = pack
+            steps.update(PACK_STEPS)
+        else:
+            print(f"ai-setup: the offline AI pack in {pack} is not used: {why}")
+            ai_pack.forget(data_dir)
+    manager = SetupManager(BACKEND_DIR, detect_here(), env=env, rep=Reporter(say=said), data_dir=data_dir, approve=desktop.approver(),
                            on_model_progress=model_pct)
     result = {}
     worker = threading.Thread(target=lambda: result.update(code=manager.run()), daemon=True)
@@ -218,8 +235,8 @@ def ai_setup(argv: list) -> int:
     while worker.is_alive():
         if manager.step != step:
             step = manager.step
-            if step in AI_STEPS:
-                pct, text = AI_STEPS[step]
+            if step in steps:
+                pct, text = steps[step]
                 shown.update(percent=max(shown["percent"], pct), message=text)
         beat += 1                                          # the heartbeat: the installer treats a status that stops changing as a setup that stopped
         desktop.write_status(status, done=0, code="", beat=beat, percent=shown["percent"], message=shown["message"])

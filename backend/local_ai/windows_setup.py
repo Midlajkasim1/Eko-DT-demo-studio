@@ -7,6 +7,9 @@ Windows interop and the Windows PATH are switched off (so no Windows docker.exe 
 Every command in the distro goes through `wsl.exe --exec` (no shell, so no quoting surprises); the docker CLI prefix handed to the shared code is
     wsl.exe -d EkoDT-Ubuntu -u root --exec docker
 The container's port is published on the distro's 127.0.0.1:11435 and reaches Windows through WSL's localhost forwarding.
+
+With an offline AI pack (ai_pack.py) the distro is imported from the pack instead (Docker, the image and the model already in it) and a missing WSL is installed from the
+pack's wsl.msi: nothing is downloaded.
 """
 import os
 import re
@@ -17,6 +20,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
+from . import ai_pack
 from . import constants as C
 from .docker_install import ubuntu_install_script
 from .downloader import pin_for
@@ -45,7 +49,7 @@ FEATURE_WSL, FEATURE_VMP = "Microsoft-Windows-Subsystem-Linux", "VirtualMachineP
 FEATURES = ('Get-CimInstance Win32_OptionalFeature -Filter "Name=\'Microsoft-Windows-Subsystem-Linux\' OR Name=\'VirtualMachinePlatform\'" | '
             'ForEach-Object { "$($_.Name)=$($_.InstallState)" }')
 BOOT = '(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString("s")'
-# Runs elevated, once. `wsl --install --no-distribution` installs only the WSL components (never a distribution); then each of the two Windows features is verified and, if it is
+# Runs elevated, once. `wsl --install --no-distribution` (or, with an offline AI pack, the pack's wsl.msi) installs only the WSL components (never a distribution); then each of the two Windows features is verified and, if it is
 # still not enabled (older Windows 10 builds do not know `wsl --install`, which can also exit 0 having done nothing), enabled with DISM. Everything it prints goes to the log file.
 # 3010 = a restart is needed. It never restarts Windows itself.
 ELEVATED_WSL = r"""$ErrorActionPreference = 'Continue'
@@ -53,9 +57,17 @@ $log = '__LOG__'
 function Say($t) { Add-Content -LiteralPath $log -Value $t -Encoding UTF8 }
 try {
   $env:WSL_UTF8 = '1'
-  Say '> wsl.exe --install --no-distribution'
-  & wsl.exe --install --no-distribution 2>&1 | Out-String | ForEach-Object { Say $_ }
-  $wslCode = $LASTEXITCODE
+  $msi = '__MSI__'
+  if ($msi) {
+    Say "> msiexec.exe /i $msi /qn /norestart"
+    $p = Start-Process -FilePath msiexec.exe -ArgumentList @('/i', ('"' + $msi + '"'), '/qn', '/norestart') -Wait -PassThru
+    $wslCode = $p.ExitCode
+    if ($wslCode -eq 1641) { $wslCode = 3010 }
+  } else {
+    Say '> wsl.exe --install --no-distribution'
+    & wsl.exe --install --no-distribution 2>&1 | Out-String | ForEach-Object { Say $_ }
+    $wslCode = $LASTEXITCODE
+  }
   $restart = ($wslCode -eq 3010)
   foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
     $s = (Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue).State
@@ -80,6 +92,8 @@ APPROVE_WSL = ("Eko-DT needs Windows' WSL 2 (a built-in Windows feature) for its
                "restart. Nothing else on this PC is changed. Continue?")
 APPROVE_DISTRO = (f"Eko-DT will create its own private Linux environment named {DISTRO} for the AI service (about 350 MB to download, about 6 GB on disk), install Docker Engine "
                   "in it and download the AI model (about 2.5 GB). Your own WSL distributions, Docker Desktop and any Ollama on this PC are not used or changed. Continue?")
+APPROVE_DISTRO_PACK = (f"Eko-DT will create its own private Linux environment named {DISTRO} for the AI service from the offline AI pack (nothing is downloaded; about "
+                       "{size} GB on disk). Your own WSL distributions, Docker Desktop and any Ollama on this PC are not used or changed. Continue?")
 
 
 @dataclass
@@ -209,13 +223,14 @@ class Strategy:
         return s
 
     # â”€â”€ the steps â”€â”€
-    def check_prerequisites(self, ctx: Context, s: WindowsState) -> None:
+    def check_prerequisites(self, ctx: Context, s: WindowsState, pack: Optional[ai_pack.Pack] = None) -> None:
         if s.virtualization is False:
             raise SetupError(VIRT_TEXT)
         if s.ram is not None and s.ram < MIN_RAM:
             raise SetupError(f"This PC has {s.ram / GIB:.1f} GB of memory; the AI environment needs at least 8 GB. Nothing was installed.")
-        if s.free < MIN_FREE:
-            raise SetupError(f"There is not enough free disk space ({s.free / GIB:.0f} GB): about {MIN_FREE // GIB} GB are needed for the AI environment and the model. Nothing was installed.")
+        need = MIN_FREE if pack is None or s.has_distro else max(MIN_FREE, int(pack.unpacked * 1.1) + 2 * GIB)
+        if s.free < need:
+            raise SetupError(f"There is not enough free disk space ({s.free / GIB:.1f} GB): about {-(-need // GIB)} GB are needed for the AI environment and the model. Nothing was installed.")
 
     def restarted_since_install(self, ctx: Context, s: WindowsState) -> Optional[bool]:
         """After an installation that asked for a restart: has Windows restarted since? None when there is no such request, or it cannot be told."""
@@ -229,7 +244,7 @@ class Strategy:
         if self.restarted_since_install(ctx, s) is False:
             raise RestartRequired("WSL 2 was installed, but Windows has not been restarted since.")
 
-    def install_wsl(self, ctx: Context, s: WindowsState) -> None:
+    def install_wsl(self, ctx: Context, s: WindowsState, pack: Optional[ai_pack.Pack] = None) -> None:
         if self.restarted_since_install(ctx, s):
             ctx.rep.error(f"WSL is still not usable after the restart (wsl ok={s.wsl_ok}, features={s.features}); the installation is not repeated")
             raise SetupError("WSL 2 was installed and Windows was restarted, but WSL 2 still does not work on this PC (the installation is not repeated). Open a command prompt and run "
@@ -239,10 +254,15 @@ class Strategy:
             raise ApprovalDeclined("Administrator approval was not given, so Windows' WSL 2 was not installed. Nothing was changed. " + IT_HINT)
         ctx.rep.info(f"installing WSL 2: wsl ok={s.wsl_ok}, Windows features={s.features or 'not readable'}")
         ctx.rep.user(C.MSG_INSTALLING)
+        msi = ""
+        if pack is not None and pack.wsl_msi is not None:
+            ai_pack.check(pack.wsl_msi, ctx.rep, "wsl.msi")
+            msi = pack.wsl_msi.path
+            ctx.rep.info(f"WSL is installed from the offline AI pack: {msi}")
         fd, log = tempfile.mkstemp(suffix=".log", prefix="eko-dt-wsl-install-")
         os.close(fd)
         try:
-            code = self.elevated(ctx, ELEVATED_WSL.replace("__LOG__", log.replace("'", "''")))
+            code = self.elevated(ctx, ELEVATED_WSL.replace("__LOG__", log.replace("'", "''")).replace("__MSI__", msi.replace("'", "''")))
             try:
                 with open(log, encoding="utf-8-sig", errors="replace") as f:
                     text = f.read().strip()
@@ -280,13 +300,18 @@ class Strategy:
         """After a restart on an older Windows 10 the WSL package may still be missing: `wsl --update` needs no administrator rights."""
         self.wsl(ctx, ["--update"], distro=False, timeout=900)
 
-    def create_distro(self, ctx: Context) -> None:
-        if not ctx.approve(APPROVE_DISTRO):
+    def create_distro(self, ctx: Context, pack: Optional[ai_pack.Pack] = None) -> None:
+        ask = APPROVE_DISTRO if pack is None else APPROVE_DISTRO_PACK.replace("{size}", f"{pack.unpacked / GIB:.0f}")
+        if not ctx.approve(ask):
             raise ApprovalDeclined(f"Nothing was installed: the private Linux environment {DISTRO} was not created. Start Eko-DT again when you are ready.")
-        arch = "windows-x86_64" if ctx.platform.arch == "x86_64" else "windows-arm64"
-        pin = pin_for("ubuntu-rootfs", arch)
         ctx.rep.user(C.MSG_INSTALLING)
-        rootfs = ctx.downloader(pin, os.path.join(ctx.data_dir, "downloads", "ubuntu-rootfs.tar.gz"), ctx.rep, label="the Ubuntu image")
+        if pack is not None:                                    # the offline AI pack: the distro with Docker, the image and the model in it (checked first: a copy can be cut short)
+            ai_pack.check(pack.distro, ctx.rep, "Linux environment")
+            rootfs = pack.distro.path
+        else:
+            arch = "windows-x86_64" if ctx.platform.arch == "x86_64" else "windows-arm64"
+            pin = pin_for("ubuntu-rootfs", arch)
+            rootfs = ctx.downloader(pin, os.path.join(ctx.data_dir, "downloads", "ubuntu-rootfs.tar.gz"), ctx.rep, label="the Ubuntu image")
         where = os.path.join(ctx.data_dir, "wsl", DISTRO)
         os.makedirs(where, exist_ok=True)
         got = self.wsl(ctx, ["--import", DISTRO, where, rootfs, "--version", "2"], distro=False, timeout=1800)
@@ -297,10 +322,11 @@ class Strategy:
                 raise SetupError("WSL 2 could not start a virtual machine, so the private Linux environment was not created. Either hardware virtualization (Intel VT-x / AMD-V) is turned "
                                  "off in the BIOS/UEFI settings, or Windows' 'Virtual Machine Platform' feature is not active yet (restart Windows once). Nothing was installed.")
             raise SetupError(f"The private Linux environment could not be created. If WSL 2 was just installed, restart Windows and start Eko-DT again; details are in the diagnostic log.")
-        try:
-            os.remove(rootfs)                                   # the image is in the distro now
-        except OSError:
-            pass
+        if pack is None:
+            try:
+                os.remove(rootfs)                               # the image is in the distro now (the pack's file is never removed)
+            except OSError:
+                pass
         self.write_wsl_conf(ctx)
         self.wsl(ctx, ["--terminate", DISTRO], distro=False)    # so that systemd starts at the next use
 
@@ -423,17 +449,18 @@ class Strategy:
 
     def prepare(self, ctx: Context) -> list:
         state = self.inspect(ctx)
-        self.check_prerequisites(ctx, state)
+        pack = None if state.has_distro else ai_pack.find(ctx.env, ctx.data_dir, ctx.rep)      # (only read when the distro must still be made)
+        self.check_prerequisites(ctx, state, pack)
         self.wait_for_restart(ctx, state)                      # (a repeated launch before the restart: no second installation, no second prompt)
-        if not state.wsl_ok:
+        if not state.wsl_ok and not (pack and pack.wsl_msi):   # (`wsl --update` downloads: not with a pack that brings WSL itself)
             self.update_wsl_if_needed(ctx)                     # (a restart may have just completed an installation)
             state = self.inspect(ctx)
         if state.needs_wsl_install:
-            self.install_wsl(ctx, state)
+            self.install_wsl(ctx, state, pack)
             state = self.inspect(ctx)
         self.report_memory(ctx)                                # (before anything starts WSL's virtual machine)
         if not state.has_distro:
-            self.create_distro(ctx)
+            self.create_distro(ctx, pack)
         ctx.state.mark_done("platform-wsl", DISTRO)
         systemd = self.ensure_systemd(ctx)
         ctx.state.mark_done("systemd", "yes" if systemd else "no")

@@ -84,7 +84,8 @@ Name: autostart; Description: "Start {#AppName} automatically when I sign in to 
 #ifdef Bundled
 ; Visual Studio style: Eko-DT itself is always installed (everything is in this installer, nothing is downloaded); the AI assistant is the one optional part. Ticked,
 ; Setup runs the local AI setup (WSL 2, Ubuntu, Docker, the Ollama container and the model) on a progress page after the files are copied; unticked, the AI is never
-; installed (chat.local_ai = "off"). Running Setup again lets the user add it later.
+; installed (chat.local_ai = "off"). Running Setup again lets the user add it later. With the offline AI pack (a folder EkoDT-AI-Pack next to Setup.exe, or
+; /AIPACK=<folder>; made with `eko-backend.exe pack`) the same setup installs from the pack and downloads nothing.
 [Types]
 Name: "full"; Description: "Eko-DT with the Ask EKO AI assistant"
 Name: "compact"; Description: "Eko-DT only, without the AI assistant"
@@ -222,26 +223,54 @@ begin
   Log('eko-backend.exe ' + Params + ': ' + IntToStr(Rc));
 end;
 
+// The offline AI pack: a folder holding pack.json, given with /AIPACK=<folder> or named EkoDT-AI-Pack next to Setup.exe. '' when there is none.
+function AiPackDir: String;
+begin
+  Result := ExpandConstant('{param:AIPACK|}');
+  if Result = '' then Result := ExpandConstant('{src}\EkoDT-AI-Pack');
+  if not FileExists(AddBackslash(Result) + 'pack.json') then Result := '';
+end;
+
+// With a pack the component says so: nothing is downloaded.
+procedure CurPageChanged(CurPageID: Integer);
+var
+  I: Integer;
+begin
+  if (CurPageID = wpSelectComponents) and (AiPackDir <> '') then
+    for I := 0 to WizardForm.ComponentsList.Items.Count - 1 do
+      if Pos('Ask EKO', WizardForm.ComponentsList.ItemCaption[I]) = 1 then
+        WizardForm.ComponentsList.ItemCaption[I] := 'Ask EKO AI assistant: installed from the offline AI pack next to this installer, nothing is downloaded ' +
+          '(sets up Windows'' WSL 2: administrator approval once; Windows may need to restart)';
+end;
+
 // Runs `eko-backend.exe ai-setup` and shows its progress until it is done. Code 3010 = Windows must restart (the background copy finishes the setup after the restart).
 procedure SetUpAi;
 var
   Page: TOutputProgressWizardPage;
-  StatusFile, Text, Msg, Beat, LastBeat: String;
+  StatusFile, Text, Msg, Beat, LastBeat, Pack, Params: String;
   Raw: AnsiString;
   Rc, Pct, Code, Ticks, Still: Integer;
   Done: Boolean;
 begin
   StatusFile := ExpandConstant('{tmp}\eko-ai-setup.status');
   DeleteFile(StatusFile);
+  Pack := AiPackDir;
+  Params := 'ai-setup --status "' + StatusFile + '"';
+  if Copy(Pack, Length(Pack), 1) = '\' then Pack := Pack + '.';      // (a trailing backslash would escape the closing quote)
+  if Pack <> '' then Params := Params + ' --pack "' + Pack + '"';
+  Log('AI setup: ' + Params);
   Page := nil;
   if not WizardSilent then begin
-    Page := CreateOutputProgressPage('Setting up Ask EKO', 'The AI assistant is being prepared. The first time this downloads about 6 GB and can take a while.');
+    if Pack <> '' then
+      Page := CreateOutputProgressPage('Setting up Ask EKO', 'The AI assistant is being installed from the offline AI pack. Nothing is downloaded; this takes several minutes.')
+    else
+      Page := CreateOutputProgressPage('Setting up Ask EKO', 'The AI assistant is being prepared. The first time this downloads about 6 GB and can take a while.');
     Page.Show;
   end;
   Code := 1;
   Msg := 'The AI setup could not be started.';
   try
-    if ShellExec('', ExpandConstant('{app}\backend\eko-backend.exe'), 'ai-setup --status "' + StatusFile + '"', ExpandConstant('{app}\backend'), SW_HIDE, ewNoWait, Rc) then begin
+    if ShellExec('', ExpandConstant('{app}\backend\eko-backend.exe'), Params, ExpandConstant('{app}\backend'), SW_HIDE, ewNoWait, Rc) then begin
       Done := False;
       Ticks := 0;
       Still := 0;

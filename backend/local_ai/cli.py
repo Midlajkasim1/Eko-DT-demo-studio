@@ -4,6 +4,8 @@
     python -m local_ai.cli setup    only the AI (container runtime, Ollama container, qwen3:4b-instruct)
     python -m local_ai.cli python   only the Python environment
     python -m local_ai.cli doctor   a read-only report of what is installed; changes nothing
+    python -m local_ai.cli pack --out DIR [--work DIR] [--wsl-msi FILE]
+                                    Windows: make the offline AI pack from this PC's own EkoDT-Ubuntu (local_ai/ai_pack.py); DIR must be empty
 
 `run` starts Eko-DT even when the AI could not be prepared (the next launch retries; the assistant then answers with rules only), but not when the Python environment failed.
 The uv program is given by the launcher (EKO_DT_UV, already verified against its pinned SHA-256). Exit codes: 0 ready, 1 failed, 2 Windows must restart first.
@@ -72,6 +74,26 @@ def doctor(rep: Reporter, env: dict, data_dir: str) -> int:
     return EXIT_READY
 
 
+def make_pack(argv: list) -> int:
+    from .ai_pack import DIR_NAME, Builder
+    opts = {"--out": None, "--work": None, "--wsl-msi": None}
+    it = iter(argv)
+    for arg in it:
+        if arg not in opts:
+            print(f"pack: unknown option {arg}")
+            return EXIT_FAILED
+        opts[arg] = next(it, None)
+    if not opts["--out"]:
+        print(f"pack: give the folder to make the pack in, for example: pack --out D:\\{DIR_NAME}")
+        return EXIT_FAILED
+    try:
+        Builder().build(opts["--out"], work_dir=opts["--work"], wsl_msi=opts["--wsl-msi"])
+    except SetupError as exc:
+        print(f"pack: {exc}")
+        return EXIT_FAILED
+    return EXIT_READY
+
+
 def main(argv: Optional[list] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "run"
@@ -80,6 +102,8 @@ def main(argv: Optional[list] = None) -> int:
     rep = Reporter()
     if cmd == "doctor":
         return doctor(rep, env, data_dir)
+    if cmd == "pack":
+        return make_pack(argv[1:])
     if cmd not in ("run", "setup", "python"):
         print(__doc__)
         return EXIT_FAILED
