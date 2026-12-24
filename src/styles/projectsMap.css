@@ -107,8 +107,7 @@
 
 .projects-map .map-controls { inset-inline-end: 14px; }
 .projects-map .projects-logo { border-color: var(--map-bd1); }
-/* The logo file has empty space on its right */
-.projects-logo img { height: 20px; width: 31px; object-fit: cover; object-position: left; }
+.projects-logo svg { width: 34px; height: 16px; }
 .projects-city-note {
   position: absolute;
   bottom: 24px;

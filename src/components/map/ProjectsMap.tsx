@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type Rea
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/styles/map.css'
 import '@/styles/projectsMap.css'
+import { EkoWordmark } from '@/components/layout/EkoWordmark'
 import { MapControls, MapHomeButton } from '@/components/map/MapControls'
 import { MapEdgePins } from '@/components/map/MapEdgePins'
 import { cityIndexUrl, findCityRegion } from '@/data/regions'
@@ -110,7 +111,7 @@ export function ProjectsMap({ title, look, onLookChange, projects, selectedId, o
             Back to projects
           </button>
         )}
-        {!onLookChange && <span className="map-pill projects-logo"><img src={`static/dashboard/assets/brand/eko-logo-${theme}.svg`} alt="EKO" /></span>}
+        {!onLookChange && <span className="map-pill projects-logo"><EkoWordmark theme={theme} /></span>}
         <div className="map-crumbs"><span className="map-crumb map-crumb--current">{title}</span></div>
         <div className="map-spacer" />
         {onSignOut && <button type="button" className="map-pill" onClick={onSignOut}>Sign out</button>}

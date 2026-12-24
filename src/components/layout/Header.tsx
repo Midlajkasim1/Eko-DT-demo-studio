@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { useModelStore } from '@/store/useModelStore'
 import { useMapStore } from '@/store/useMapStore'
 import { hasMap } from '@/lib/mapConfig'
+import { EkoWordmark } from '@/components/layout/EkoWordmark'
 
 export function Header() {
   const currentProject = useProjectStore(s => s.currentProject)
@@ -49,20 +50,7 @@ export function Header() {
             </svg>
           </button>
         ) : (
-          <svg className="header-logo header-logo-wordmark" viewBox="4 6 196 92" role="img" aria-label="EKO">
-            <defs>
-              <linearGradient id="header-eko-gradient" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#1E3A9E"/>
-                <stop offset="50%" stopColor="#2E7D6B"/>
-                <stop offset="100%" stopColor="#5AA51F"/>
-              </linearGradient>
-            </defs>
-            <text
-              x="8" y="92" textLength="186" lengthAdjust="spacingAndGlyphs"
-              fontFamily="Futura, 'Century Gothic', 'Avenir Next', 'Nunito Sans', system-ui, sans-serif"
-              fontSize="110" fontWeight="500" fill="url(#header-eko-gradient)"
-            >eko</text>
-          </svg>
+          <EkoWordmark className="header-logo header-logo-wordmark" />
         )}
         <div>
           {currentProject ? (
