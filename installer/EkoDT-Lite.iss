@@ -81,6 +81,20 @@ Name: desktopicon; Description: "Create a &desktop shortcut"
 Name: autostart; Description: "Start {#AppName} automatically when I sign in to Windows (it runs in the background)"
 #endif
 
+#ifdef Bundled
+; Visual Studio style: Eko-DT itself is always installed (everything is in this installer, nothing is downloaded); the AI assistant is the one optional part. Ticked,
+; Setup runs the local AI setup (WSL 2, Ubuntu, Docker, the Ollama container and the model) on a progress page after the files are copied; unticked, the AI is never
+; installed (chat.local_ai = "off"). Running Setup again lets the user add it later.
+[Types]
+Name: "full"; Description: "Eko-DT with the Ask EKO AI assistant"
+Name: "compact"; Description: "Eko-DT only, without the AI assistant"
+Name: "custom"; Description: "Custom"; Flags: iscustom
+
+[Components]
+Name: "app"; Description: "Eko-DT: viewer, dashboard and backend (all included, nothing to download)"; Types: full compact custom; Flags: fixed
+Name: "ai"; Description: "Ask EKO AI assistant: downloads about 6 GB during setup and sets up Windows' WSL 2 (administrator approval once; Windows may need to restart)"; Types: full
+#endif
+
 [InstallDelete]
 ; On an upgrade, clear the shipped content that a new export may have changed BEFORE copying, so a renamed or removed model/asset does not linger. The operator's own
 ; config.local.json and the runtime data under %LOCALAPPDATA%\EKO-DT are untouched.
@@ -178,3 +192,113 @@ begin
   if CurUninstallStep = usUninstall then
     StopBackend;
 end;
+
+#ifdef Bundled
+// ── the "Ask EKO AI assistant" component ──
+var
+  AiRestartNeeded: Boolean;
+
+// One value from the key=value lines eko-backend.exe writes (local_ai/desktop.py write_status).
+function StatusValue(const Text, Key: String): String;
+var
+  S: String;
+  P: Integer;
+begin
+  Result := '';
+  S := #10 + Text;
+  P := Pos(#10 + Key + '=', S);
+  if P = 0 then Exit;
+  S := Copy(S, P + Length(Key) + 2, MaxInt);
+  P := Pos(#10, S);
+  if P > 0 then S := Copy(S, 1, P - 1);
+  Result := Trim(S);
+end;
+
+procedure RunBackend(const Params: String);
+var
+  Rc: Integer;
+begin
+  Exec(ExpandConstant('{app}\backend\eko-backend.exe'), Params, ExpandConstant('{app}\backend'), SW_HIDE, ewWaitUntilTerminated, Rc);
+  Log('eko-backend.exe ' + Params + ': ' + IntToStr(Rc));
+end;
+
+// Runs `eko-backend.exe ai-setup` and shows its progress until it is done. Code 3010 = Windows must restart (the background copy finishes the setup after the restart).
+procedure SetUpAi;
+var
+  Page: TOutputProgressWizardPage;
+  StatusFile, Text, Msg, Beat, LastBeat: String;
+  Raw: AnsiString;
+  Rc, Pct, Code, Ticks, Still: Integer;
+  Done: Boolean;
+begin
+  StatusFile := ExpandConstant('{tmp}\eko-ai-setup.status');
+  DeleteFile(StatusFile);
+  Page := nil;
+  if not WizardSilent then begin
+    Page := CreateOutputProgressPage('Setting up Ask EKO', 'The AI assistant is being prepared. The first time this downloads about 6 GB and can take a while.');
+    Page.Show;
+  end;
+  Code := 1;
+  Msg := 'The AI setup could not be started.';
+  try
+    if ShellExec('', ExpandConstant('{app}\backend\eko-backend.exe'), 'ai-setup --status "' + StatusFile + '"', ExpandConstant('{app}\backend'), SW_HIDE, ewNoWait, Rc) then begin
+      Done := False;
+      Ticks := 0;
+      Still := 0;
+      LastBeat := '';
+      while (not Done) and (Ticks < 28800) do begin      // half-second steps: up to 4 hours
+        Sleep(500);
+        Ticks := Ticks + 1;
+        Still := Still + 1;
+        if LoadStringFromFile(StatusFile, Raw) then begin
+          Text := String(Raw);
+          Beat := StatusValue(Text, 'beat');
+          if Beat <> LastBeat then begin
+            LastBeat := Beat;
+            Still := 0;
+          end;
+          Msg := StatusValue(Text, 'message');
+          Pct := StrToIntDef(StatusValue(Text, 'percent'), 0);
+          Done := StatusValue(Text, 'done') = '1';
+          if Done then Code := StrToIntDef(StatusValue(Text, 'code'), 1);
+          if Page <> nil then begin
+            Page.SetText(Msg, '');
+            Page.SetProgress(Pct, 100);
+          end;
+        end;
+        // The setup writes a heartbeat twice a second: one that stops for a minute (or never starts) means the setup stopped without saying so.
+        if (not Done) and (Still >= 120) then begin
+          Code := 1;
+          Msg := 'The AI setup stopped unexpectedly. Details are in the logs folder of the installation.';
+          Done := True;
+        end;
+      end;
+    end;
+  finally
+    if Page <> nil then Page.Hide;
+  end;
+  Log('AI setup finished: code ' + IntToStr(Code) + ': ' + Msg);
+  if Code = 3010 then
+    AiRestartNeeded := True
+  else if (Code <> 0) and not WizardSilent then
+    MsgBox('The Ask EKO AI assistant could not be set up:' + #13#10#13#10 + Msg + #13#10#13#10 +
+           '{#AppName} is installed and works without the assistant. It tries again each time it starts.', mbInformation, MB_OK);
+end;
+
+// Windows' WSL 2 was just installed: offer the restart on the last page. After it, the background copy finishes the AI setup without asking again.
+function NeedRestart(): Boolean;
+begin
+  Result := AiRestartNeeded;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    if WizardIsComponentSelected('ai') then begin
+      RunBackend('ai on');
+      SetUpAi;
+    end else
+      RunBackend('ai off');
+  end;
+end;
+#endif

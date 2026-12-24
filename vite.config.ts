@@ -229,6 +229,9 @@ export default defineConfig({
   base: './',
   plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), installerPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
   server: {
+    // The bundled backend's build (scripts/buildBackend.ts) writes and locks thousands of temporary files there while an export compiles it: watching them crashed
+    // the dev server (EBUSY). Nothing in it is part of the Studio.
+    watch: { ignored: ['**/.eko-build/**'] },
     proxy: {
       '/api/fin': {
         target: 'http://localhost:8000',

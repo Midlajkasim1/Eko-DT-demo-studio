@@ -70,7 +70,7 @@ def _prepare_ai() -> int:
     from local_ai.setup_manager import EXIT_FAILED, SetupManager
     env = dict(os.environ)
     try:
-        return SetupManager(BACKEND_DIR, detect_here(), env=env, rep=Reporter(), data_dir=C.app_data_dir(env), approve=desktop.ask).run()
+        return SetupManager(BACKEND_DIR, detect_here(), env=env, rep=Reporter(), data_dir=C.app_data_dir(env), approve=desktop.approver()).run()
     except Exception as exc:                              # never let the AI step take the web server down
         print(f"local AI setup stopped: {type(exc).__name__}: {exc}")
         return EXIT_FAILED
@@ -139,6 +139,7 @@ def open_app(timeout: float = 120) -> int:
     from local_ai import desktop
     from local_ai.bundle import self_command
     desktop.redirect_output("launcher.log")
+    desktop.hide_child_consoles()
     if not desktop.background_running():
         print("open: starting the background copy")
         subprocess.Popen(self_command("background"), cwd=BACKEND_DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -157,9 +158,85 @@ def open_app(timeout: float = 120) -> int:
     return 1
 
 
+# ── the installer's "Ask EKO AI assistant" component ──
+# Progress of the setup steps on the installer's page: where each step starts (the model download fills its own range by percentage).
+AI_STEPS = {"platform": (0, "Checking this PC..."),
+            "runtime": (2, "Preparing Eko-DT's private Linux environment (WSL 2, Ubuntu, Docker). Windows may ask for administrator approval..."),
+            "engine": (30, "Starting the container engine..."),
+            "image": (34, "Downloading the AI engine (about 3 GB). This can take a while..."),
+            "container": (62, "Starting the AI service..."),
+            "model": (64, "Downloading the AI model (2.5 GB)..."),
+            "verify": (96, "Checking the AI assistant..."),
+            "config": (98, "Turning the AI assistant on...")}
+MODEL_RANGE = (64, 95)
+
+
+def ai_switch(argv: list) -> int:
+    """`ai on` / `ai off`: the component ticked or not in Setup. Off sets chat.local_ai to "off" in config.local.json, so neither this nor a later start installs the AI;
+    on sets it back to "auto" and records the approval (mark_ai_approved)."""
+    from local_ai import desktop
+    from local_ai import config_policy as cp
+    import config_overlay as co
+    on = bool(argv) and argv[0] == "on"
+    local, _exists, problem = co.read_local(os.path.join(BACKEND_DIR, co.LOCAL_NAME))
+    if problem:
+        print(f"ai {argv[:1]}: {problem}")
+        return 1
+    cp.write_local(BACKEND_DIR, local or {}, {"chat": {"local_ai": "auto" if on else "off"}})
+    desktop.mark_ai_approved(on)
+    return 0
+
+
+def ai_setup(argv: list) -> int:
+    """`ai-setup --status FILE`: the local AI setup for the installer's page, writing its progress to FILE (percent, message, done, code). Same steps as at every start."""
+    import threading
+    from local_ai import constants as C, desktop
+    from local_ai.logger import Reporter
+    from local_ai.platform_detector import detect_here
+    from local_ai.setup_manager import EXIT_FAILED, SetupManager
+    status = argv[argv.index("--status") + 1] if "--status" in argv else os.path.join(desktop.LOG_DIR, "ai-setup.status")
+    desktop.redirect_output("launcher.log")
+    desktop.hide_child_consoles()
+    os.chdir(BACKEND_DIR)
+    shown = {"message": "Checking this PC...", "percent": 0}
+
+    def said(text: str) -> None:                           # the setup's own messages (failures, the restart notice): keep the latest for the page
+        print(f"[Eko-DT] {text}")
+        shown["said"] = text
+
+    def model_pct(pct: int) -> None:
+        lo, hi = MODEL_RANGE
+        shown.update(percent=lo + (hi - lo) * pct // 100, message=f"Downloading the AI model (2.5 GB): {pct}%")
+
+    env = dict(os.environ)
+    manager = SetupManager(BACKEND_DIR, detect_here(), env=env, rep=Reporter(say=said), data_dir=C.app_data_dir(env), approve=desktop.approver(),
+                           on_model_progress=model_pct)
+    result = {}
+    worker = threading.Thread(target=lambda: result.update(code=manager.run()), daemon=True)
+    worker.start()
+    step, beat = None, 0
+    while worker.is_alive():
+        if manager.step != step:
+            step = manager.step
+            if step in AI_STEPS:
+                pct, text = AI_STEPS[step]
+                shown.update(percent=max(shown["percent"], pct), message=text)
+        beat += 1                                          # the heartbeat: the installer treats a status that stops changing as a setup that stopped
+        desktop.write_status(status, done=0, code="", beat=beat, percent=shown["percent"], message=shown["message"])
+        worker.join(0.5)
+    code = result.get("code", EXIT_FAILED)
+    final = "The AI assistant is ready." if code == 0 and manager.ready else shown.get("said") or ("The AI setup was skipped." if code == 0 else "The AI setup did not finish.")
+    for _ in range(3):                                    # the final status must arrive
+        if desktop.write_status(status, done=1, code=code, beat=beat + 1, percent=100 if code == 0 else shown["percent"], message=final):
+            break
+    print(f"ai-setup: finished with {code}: {final}")
+    return code
+
+
 def stop() -> int:
     from local_ai import desktop
     desktop.redirect_output("launcher.log")
+    desktop.hide_child_consoles()
     print(f"stop: stopped {desktop.stop_backend()} process(es)")
     return 0
 
@@ -175,6 +252,10 @@ def main(argv=None) -> int:
         return open_app()
     if cmd == "stop":
         return stop()
+    if cmd == "ai":
+        return ai_switch(argv[1:])
+    if cmd == "ai-setup":
+        return ai_setup(argv[1:])
     if cmd == "restart":
         stop()
         return open_app()

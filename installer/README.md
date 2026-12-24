@@ -47,6 +47,19 @@ upgrades, version, output path, and an optional code-signing tool) through a tin
    the end. Without the bundle, the shortcuts run `Start_Viewer_Windows.bat` as before.
 4. **The automatic first-run AI setup is unchanged in what it does**; with the bundled backend it runs in the background (see below) and has no uv or Python step.
 
+### The AI assistant is an optional component (Visual Studio style)
+
+With the bundled backend, Setup has a components page: **Eko-DT** (fixed: everything is in the installer, nothing is downloaded) and **Ask EKO AI assistant**
+(optional, ticked by default). The types are "Eko-DT with the Ask EKO AI assistant", "Eko-DT only" and Custom.
+
+- **Ticked:** after the files are copied, Setup runs `eko-backend.exe ai on` (chat.local_ai = "auto" in `config.local.json`, and the tick is recorded as the approval
+  the setup's questions ask for: `%LOCALAPPDATA%\EKO-DT\ai-approved-by-installer`), then `eko-backend.exe ai-setup --status <file>` — the same local AI setup as at
+  every start (WSL 2, Ubuntu, Docker, the Ollama container, the model) — and shows its progress on a page ("Setting up Ask EKO"; the model download by percentage).
+  Windows asks for administrator approval itself (UAC) when WSL 2 must be installed. If WSL 2 needs a restart (code 3010), the last page offers it, and the background
+  copy finishes the setup after the restart without asking again. If the setup fails, a message says why and that Eko-DT works without the assistant (it retries at
+  each start). Silent installs run the setup without the page.
+- **Unticked:** `eko-backend.exe ai off` sets chat.local_ai = "off", so neither Setup nor any later start installs the AI. Running Setup again with it ticked adds it.
+
 ### The installed app runs in the background, without a terminal
 
 `eko-backend.exe` is built as a windowless program (Nuitka `--windows-console-mode=attach`: no window from a shortcut, output still shown when run from a terminal).

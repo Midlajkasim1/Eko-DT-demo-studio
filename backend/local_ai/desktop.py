@@ -90,16 +90,26 @@ def redirect_output(name: str) -> str:
     return path
 
 
+_patched = False
+
+
 def hide_child_consoles() -> None:
-    """Without a console of our own, every console program we start (wsl.exe, powershell.exe, netstat) would open a window of its own. Give them none."""
-    if os.name != "nt":
+    """Windowless mode for every program we start. Without a console of our own, each console program (wsl.exe, powershell.exe, netstat) would open a window of its
+    own: give them none. And a program started by Setup or a shortcut may have NO usable standard input/output: a child that inherits those fails at start
+    ("[WinError 6] The handle is invalid"), so a child gets an empty one unless the caller chose (a pipe for captured output, a file)."""
+    global _patched
+    if os.name != "nt" or _patched:
         return
+    _patched = True
     original = subprocess.Popen.__init__
 
     def init(self, *args, **kwargs):
         flags = kwargs.get("creationflags", 0) or 0
         if not flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS):
             kwargs["creationflags"] = flags | CREATE_NO_WINDOW
+        for stream in ("stdin", "stdout", "stderr"):
+            if kwargs.get(stream) is None:
+                kwargs[stream] = subprocess.DEVNULL
         original(self, *args, **kwargs)
 
     subprocess.Popen.__init__ = init
@@ -236,3 +246,51 @@ def stop_backend() -> int:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=CREATE_NO_WINDOW)
             stopped += 1
     return stopped
+
+
+# ── the AI component chosen in the installer ──
+def _approval_file() -> str:
+    from . import constants as C
+    return os.path.join(C.app_data_dir(), "ai-approved-by-installer")
+
+
+def mark_ai_approved(on: bool) -> None:
+    """Ticking "Ask EKO AI assistant" in Setup is the approval the setup's questions ask for (WSL 2, the private Linux environment): remember it for this Windows user,
+    so the background copy finishing the setup after a restart does not ask again. Unticking it removes the approval."""
+    path = _approval_file()
+    if on:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(datetime.datetime.now().isoformat(timespec="seconds"))
+    else:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def ai_approved() -> bool:
+    return os.path.isfile(_approval_file())
+
+
+def approver():
+    """The setup's approval questions: answered yes when the installer's AI component was ticked, else a message box."""
+    return (lambda prompt: True) if ai_approved() else ask
+
+
+def write_status(path: str, **fields) -> bool:
+    """The installer's AI page reads this: plain key=value lines (simple to read from Inno Setup's Pascal), replaced atomically. The installer reads it twice a second,
+    and Windows refuses to replace a file while it is open: retry briefly, and never let a status update stop the setup (the next one, half a second later, catches up).
+    Returns whether it was written."""
+    import time
+    text = "".join(f"{k}={str(v).replace(chr(10), ' ').replace(chr(13), ' ')}\n" for k, v in fields.items())
+    tmp = path + ".tmp"
+    for _ in range(20):
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, path)
+            return True
+        except OSError:
+            time.sleep(0.05)
+    return False
