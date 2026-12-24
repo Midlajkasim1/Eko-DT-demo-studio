@@ -452,6 +452,8 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     if (map.getLayer('void')) {
       map.setPaintProperty('void', 'background-color', wanted ? cityBackground(theme) : VOID_COLOR)
     }
+    // MapLibre draws nothing above the horizon at steep tilts
+    container.style.backgroundColor = wanted ? cityBackground(theme) : ''
     const status = wanted && cityLayer ? cityLayer.status : 'off'
     if (status !== state.city) publish({ city: status })
   }
