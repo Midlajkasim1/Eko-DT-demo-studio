@@ -37,6 +37,7 @@ export function cardFromMeta(meta: ProjectMeta, thumbnail?: string): RecentProje
     isFinProject: meta.isFinProject,
     hasMap: hasMap(meta),
     position: projectPosition(meta),
+    mapBuilding: meta.mapBuilding,
     thumbnail: thumbnail ?? meta.thumbnail,
   }
 }
@@ -72,10 +73,18 @@ export async function removeCachedHandle(projectId: string) {
   await del(projectId, handleStore)
 }
 
-export async function verifyHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+/** Without asking the user */
+export async function hasHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
   try {
-    const state = await (handle as any).queryPermission({ mode: 'readwrite' })
-    if (state === 'granted') return true
+    return await (handle as any).queryPermission({ mode: 'readwrite' }) === 'granted'
+  } catch {
+    return false
+  }
+}
+
+export async function verifyHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+  if (await hasHandlePermission(handle)) return true
+  try {
     const requested = await (handle as any).requestPermission({ mode: 'readwrite' })
     return requested === 'granted'
   } catch {
@@ -522,10 +531,10 @@ function metaForBundledModels(meta: ProjectMeta, bundled: Set<string>): ProjectM
     narrowed.materialOverrides = Object.fromEntries(kept)
   }
 
-  if (meta.mapConfig) {
-    narrowed.mapConfig = pruneMapConfig(meta.mapConfig, bundled)
-    narrowed.mapAssets = collectMapGarbage(narrowed)
-  }
+  // Only the projects map draws it, and an export of several projects ships it there
+  delete narrowed.mapBuilding
+  if (meta.mapConfig) narrowed.mapConfig = pruneMapConfig(meta.mapConfig, bundled)
+  if (meta.mapConfig || meta.mapAssets) narrowed.mapAssets = collectMapGarbage(narrowed)
 
   if (meta.textures) narrowed.textures = collectGarbage(narrowed)
 
@@ -643,9 +652,10 @@ export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta
       items.push({ name: 'an inline material texture', size: Math.ceil(o.textureDataUrl.length * 0.75) })
     }
   }
-  if (meta.mapConfig && meta.mapAssets && Object.keys(meta.mapAssets).length) {
+  const mapAssets = Object.values(collectMapGarbage({ ...meta, mapBuilding: undefined }))
+  if (mapAssets.length) {
     const maps = await folder(MAP_ASSETS_DIR)
-    for (const asset of Object.values(meta.mapAssets)) await add(maps, assetFileName(asset), asset.src)
+    for (const asset of mapAssets) await add(maps, assetFileName(asset), asset.src)
   }
   return items
 }

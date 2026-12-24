@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ExportInstructions, ExportNotice, type ExportNoticeState } from '@/components/layout/ExportNotice'
 import { ProjectsMap, type MapProject } from '@/components/map/ProjectsMap'
+import { ProjectBuilding } from '@/components/project/ProjectBuilding'
 import { exportSize } from '@/lib/lightDistribution'
 import { checkProject, checkTogether, type CheckedProject, type ProjectsExportTarget } from '@/lib/multiProjectExport'
-import { verifyHandlePermission } from '@/lib/projectDb'
+import { savedGlbUrl } from '@/lib/mapAssets'
+import { hasHandlePermission, verifyHandlePermission } from '@/lib/projectDb'
 import { getProjectsMapLook, setProjectsMapLook } from '@/lib/studioPrefs'
 import { useProjectStore, type RecentProject } from '@/store/useProjectStore'
-import type { LngLat, MapLook } from '@/types'
+import type { LngLat, MapFacade, MapLook } from '@/types'
 
 interface ProjectsMapPageProps {
   onOpen: (project: RecentProject) => void
@@ -15,6 +17,9 @@ interface ProjectsMapPageProps {
 
 type Row = { state: 'checking' } | { state: 'ready'; bytes: number } | { state: 'problem'; message: string }
 
+/** Number edits are saved together once they pause this long */
+const SAVE_AFTER_MS = 500
+
 const without = <T,>(from: Record<string, T>, id: string) => Object.fromEntries(Object.entries(from).filter(([key]) => key !== id))
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const noAccess = (name: string) => `${name}: access to its folder was not allowed. Tick it again and choose Allow.`
@@ -22,12 +27,18 @@ const noAccess = (name: string) => `${name}: access to its folder was not allowe
 export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const recentProjects = useProjectStore(s => s.recentProjects)
   const saveProjectPosition = useProjectStore(s => s.saveProjectPosition)
+  const saveProjectBuilding = useProjectStore(s => s.saveProjectBuilding)
   const exportProjectsAsZip = useProjectStore(s => s.exportProjectsAsZip)
 
   const [look, setLook] = useState(getProjectsMapLook)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [placingId, setPlacingId] = useState<string | null>(null)
   const [moved, setMoved] = useState<Record<string, LngLat>>({})
+  const [adjusted, setAdjusted] = useState<Record<string, MapFacade>>({})
+  const [allowed, setAllowed] = useState<Record<string, true>>({})
+  const [buildingId, setBuildingId] = useState<string | null>(null)
+  const unsaved = useRef(new Map<string, { project: RecentProject; building: MapFacade }>())
+  const saveTimer = useRef<number | undefined>(undefined)
   const [lastMove, setLastMove] = useState<{ id: string; name: string; from: LngLat } | null>(null)
   const [rows, setRows] = useState<Record<string, Row>>({})
   const [problem, setProblem] = useState<string | null>(null)
@@ -46,8 +57,87 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   )
   const pins = useMemo<MapProject[]>(() => projects.flatMap(({ card }) => {
     const position = moved[card.projectId] ?? card.position
-    return position ? [{ id: card.projectId, name: card.name, position, modelCount: card.modelCount }] : []
-  }), [projects, moved])
+    if (!position) return []
+    const building = allowed[card.projectId] && (adjusted[card.projectId] ?? card.mapBuilding)
+    return [{ id: card.projectId, name: card.name, position, modelCount: card.modelCount, building: building || undefined }]
+  }), [projects, moved, adjusted, allowed])
+  const hidden = projects.filter(({ card }) => card.mapBuilding && !allowed[card.projectId])
+
+  const buildingUrl = useCallback(async (hash: string) => {
+    const project = useProjectStore.getState().recentProjects.find(p => p.card.mapBuilding?.hash === hash)
+    if (!project) return null
+    return savedGlbUrl(project.handle, hash).catch(() => {
+      setProblem(`${project.card.name}: its building file is missing from the project folder. Import the building again, or remove it.`)
+      return null
+    })
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    for (const { card, handle } of recentProjects) {
+      if (!card.mapBuilding) continue
+      void hasHandlePermission(handle).then(yes => {
+        if (yes && mounted) setAllowed(old => (old[card.projectId] ? old : { ...old, [card.projectId]: true }))
+      })
+    }
+    return () => { mounted = false }
+  }, [recentProjects])
+
+  const allow = async ({ card, handle }: RecentProject) => {
+    const yes = await verifyHandlePermission(handle)
+    if (yes) setAllowed(old => ({ ...old, [card.projectId]: true }))
+    return yes
+  }
+
+  const saveAdjusted = useCallback(async () => {
+    window.clearTimeout(saveTimer.current)
+    const waiting = [...unsaved.current]
+    unsaved.current.clear()
+    for (const [id, { project, building }] of waiting) {
+      try {
+        await saveProjectBuilding(project, building)
+      } catch (err) {
+        setProblem(`${project.card.name}: the building's position was not saved. ${messageOf(err)}`)
+      } finally {
+        if (!unsaved.current.has(id)) setAdjusted(old => without(old, id))
+      }
+    }
+  }, [saveProjectBuilding])
+
+  useEffect(() => () => { void saveAdjusted() }, [saveAdjusted])
+
+  const adjustBuilding = (project: RecentProject, building: MapFacade) => {
+    const { projectId: id } = project.card
+    setChecked(null)
+    setProblem(null)
+    setAdjusted(old => ({ ...old, [id]: building }))
+    unsaved.current.set(id, { project, building })
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => void saveAdjusted(), SAVE_AFTER_MS)
+  }
+
+  const saveBuilding = async (project: RecentProject, building: ArrayBuffer | MapFacade | null) => {
+    setChecked(null)
+    setProblem(null)
+    await saveAdjusted()
+    await saveProjectBuilding(project, building)
+    if (rows[project.card.projectId]) void readSize(project)
+  }
+
+  const toggleBuilding = async (project: RecentProject) => {
+    const { projectId: id, name } = project.card
+    setProblem(null)
+    if (buildingId === id) {
+      setBuildingId(null)
+      return
+    }
+    if (!(await allow(project))) {
+      setProblem(noAccess(name).replace('Tick it again', 'Try again'))
+      return
+    }
+    setSelectedId(id)
+    setBuildingId(id)
+  }
 
   const ticked = projects.filter(p => rows[p.card.projectId])
   const total = ticked.reduce((sum, p) => {
@@ -64,12 +154,13 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [placingId])
 
+  const busy = !!running || Object.keys(adjusted).length > 0
   useEffect(() => {
-    if (!running) return
+    if (!busy) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [running])
+  }, [busy])
 
   const changeLook = (next: MapLook) => {
     setLook(next)
@@ -87,12 +178,16 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
       return
     }
     setRow(id, { state: 'checking' })
-    if (!(await verifyHandlePermission(project.handle))) {
+    if (!(await allow(project))) {
       setRow(id, null)
       setProblem(noAccess(name))
       return
     }
-    const row: Row = await checkProject(project.handle, name)
+    await readSize(project)
+  }
+
+  const readSize = async ({ card: { projectId: id, name }, handle }: RecentProject) => {
+    const row: Row = await checkProject(handle, name)
       .then(({ bytes }) => ({ state: 'ready' as const, bytes }), err => ({ state: 'problem' as const, message: messageOf(err) }))
     setRows(old => (old[id] ? { ...old, [id]: row } : old))
   }
@@ -100,7 +195,8 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const startPlacing = async (project: RecentProject) => {
     setProblem(null)
     setSelectedId(null)
-    if (await verifyHandlePermission(project.handle)) setPlacingId(project.card.projectId)
+    setBuildingId(null)
+    if (await allow(project)) setPlacingId(project.card.projectId)
     else setProblem(noAccess(project.card.name).replace('Tick it again', 'Try again'))
   }
 
@@ -111,7 +207,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     setProblem(null)
     setMoved(old => ({ ...old, [id]: position }))
     try {
-      if (!(await verifyHandlePermission(project.handle))) throw new Error('access to its folder was not allowed.')
+      if (!(await allow(project))) throw new Error('access to its folder was not allowed.')
       await saveProjectPosition(project, position)
       setLastMove(project.card.position ? { id, name: project.card.name, from: project.card.position } : null)
     } catch (err) {
@@ -139,10 +235,12 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const startExport = async (target: ProjectsExportTarget) => {
     setProblem(null)
     setNotice(null)
+    setBuildingId(null)
     try {
+      await saveAdjusted()
       const ready: CheckedProject[] = []
       for (const { card, handle } of ticked) {
-        if (!(await verifyHandlePermission(handle))) throw new Error(`${noAccess(card.name)} Nothing was exported.`)
+        if (!(await allow({ card, handle }))) throw new Error(`${noAccess(card.name)} Nothing was exported.`)
         ready.push(await checkProject(handle, card.name))
       }
       checkTogether(ready)
@@ -154,6 +252,12 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     }
   }
 
+  const opened = running || buildingId !== selectedId ? undefined : pins.find(p => p.id === buildingId)
+  const liningUp = opened?.building && {
+    id: opened.id,
+    building: opened.building,
+    onChange: (building: MapFacade) => { const project = find(opened.id); if (project) adjustBuilding(project, building) },
+  }
   const checking = ticked.some(p => rows[p.card.projectId].state === 'checking')
 
   return (
@@ -163,9 +267,11 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
         look={look}
         onLookChange={changeLook}
         projects={pins}
+        buildingUrl={buildingUrl}
         selectedId={selectedId}
+        liningUp={liningUp}
         onSelect={setSelectedId}
-        onOpen={id => { const project = find(id); if (project && !running) onOpen(project) }}
+        onOpen={id => { const project = find(id); if (project && !running) void saveAdjusted().then(() => onOpen(project)) }}
         onPlace={placing && !running ? position => { setPlacingId(null); void savePosition(placing.card.projectId, position) } : undefined}
         onMove={running ? undefined : (id, position) => void savePosition(id, position)}
         onBack={running ? undefined : onExit}
@@ -180,23 +286,49 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
             </div>
           </header>
           <div className="map-panel-body">
+            {hidden.length > 0 && !running && (
+              <div className="projects-hidden">
+                <p className="map-hint">{hidden.length === 1 ? 'One building is' : `${hidden.length} buildings are`} hidden until you allow access to the project folder{hidden.length === 1 ? '' : 's'}.</p>
+                <button type="button" className="map-ghost-btn" onClick={() => void (async () => { for (const project of hidden) await allow(project) })()}>Show buildings</button>
+              </div>
+            )}
             <ul className="projects-panel-list">
               {projects.map(project => {
                 const { projectId: id, name, position } = project.card
                 const row = rows[id]
+                const building = adjusted[id] ?? project.card.mapBuilding
+                const open = buildingId === id && !!position && !running
                 return (
-                  <li key={id} className={`projects-row ${selectedId === id || placingId === id ? 'projects-row--selected' : ''}`}>
-                    <input type="checkbox" checked={!!row} disabled={!!running} aria-label={`Export ${name}`} onChange={() => void toggle(project)} />
-                    <button type="button" className="projects-row-main" disabled={!position} aria-pressed={selectedId === id} onClick={() => setSelectedId(id)}>
-                      <span className="projects-row-name" title={name}>{name}</span>
-                      <span className={`projects-row-note ${row?.state === 'problem' ? 'projects-row-note--problem' : ''}`}>
-                        {row?.state === 'problem' ? row.message
-                          : [row?.state === 'checking' ? 'Reading size…' : row ? exportSize(row.bytes) : '', position ? '' : 'Not on the map yet'].filter(Boolean).join(' · ') || 'On the map'}
-                      </span>
-                    </button>
-                    <button type="button" className={`map-ghost-btn ${placingId === id ? 'active' : ''}`} disabled={!!running} onClick={() => (placingId === id ? setPlacingId(null) : void startPlacing(project))}>
-                      {placingId === id ? 'Cancel' : position ? 'Move' : 'Place'}
-                    </button>
+                  <li key={id}>
+                    <div className={`projects-row ${selectedId === id || placingId === id ? 'projects-row--selected' : ''} ${open ? 'projects-row--open' : ''}`}>
+                      <input type="checkbox" checked={!!row} disabled={!!running} aria-label={`Export ${name}`} onChange={() => void toggle(project)} />
+                      <button type="button" className="projects-row-main" disabled={!position} aria-pressed={selectedId === id} onClick={() => setSelectedId(id)}>
+                        <span className="projects-row-name" title={name}>{name}</span>
+                        <span className={`projects-row-note ${row?.state === 'problem' ? 'projects-row-note--problem' : ''}`}>
+                          {row?.state === 'problem' ? row.message
+                            : [row?.state === 'checking' ? 'Reading size…' : row ? exportSize(row.bytes) : '', position ? '' : 'Not on the map yet'].filter(Boolean).join(' · ') || 'On the map'}
+                        </span>
+                      </button>
+                      <button type="button" className={`map-ghost-btn ${placingId === id ? 'active' : ''}`} disabled={!!running} onClick={() => (placingId === id ? setPlacingId(null) : void startPlacing(project))}>
+                        {placingId === id ? 'Cancel' : position ? 'Move' : 'Place'}
+                      </button>
+                      {position && (
+                        <button type="button" className={`map-ghost-btn ${open ? 'active' : ''}`} disabled={!!running} aria-expanded={open} aria-label={`${building ? 'Building of' : 'Add a building for'} ${name}`} onClick={() => void toggleBuilding(project)}>
+                          {building ? 'Building' : 'Add building'}
+                        </button>
+                      )}
+                    </div>
+                    {open && (
+                      <ProjectBuilding
+                        project={project}
+                        position={moved[id] ?? position}
+                        building={building}
+                        mode={look.mode}
+                        onShow3d={() => changeLook({ ...look, mode: '3d' })}
+                        onSave={next => saveBuilding(project, next)}
+                        onAdjust={next => adjustBuilding(project, next)}
+                      />
+                    )}
                   </li>
                 )
               })}
@@ -212,7 +344,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
             {problem && <p role="alert">{problem}</p>}
             {running ? (
               <>
-                <p role="status">{running.project ? `Writing ${running.project}` : running.written ? 'Writing the viewer' : 'Preparing'} · {exportSize(running.written)}</p>
+                <p role="status">{running.project ? `Packing ${running.project}` : running.written ? 'Finishing the export' : 'Preparing'} · {exportSize(running.written)}</p>
                 <div className="projects-progress"><div style={{ width: `${Math.min(100, (running.written / Math.max(1, running.total)) * 100)}%` }} /></div>
                 <button type="button" className="map-ghost-btn" onClick={() => cancel.current?.abort()}>Cancel export</button>
               </>

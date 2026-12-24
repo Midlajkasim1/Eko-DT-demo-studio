@@ -9,7 +9,7 @@ export type FacadeWorkerRequest =
 export type FacadeWorkerResponse =
   | { type: 'report'; report: IfcGeometryScan['report'] }
   | { type: 'progress'; label: string }
-  | { type: 'done'; glb: ArrayBuffer; triangles: number }
+  | { type: 'done'; glb: ArrayBuffer; triangles: number; size: [number, number, number] }
   | { type: 'error'; message: string }
 
 const scope = self as unknown as Worker
@@ -67,9 +67,9 @@ async function build(wasmBase: string, removeRelationIds: number[]) {
     geometry.clear()
 
     reply({ type: 'progress', label: 'Adding shade' })
-    const { glb, triangles } = await buildShell(buckets)
+    const { glb, triangles, size } = await buildShell(buckets)
     const copy = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer
-    reply({ type: 'done', glb: copy, triangles }, [copy])
+    reply({ type: 'done', glb: copy, triangles, size }, [copy])
   } finally {
     if (modelID >= 0) {
       try { api.CloseModel(modelID) } catch { /* the model may already be closed */ }

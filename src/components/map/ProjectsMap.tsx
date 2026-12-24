@@ -3,20 +3,23 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/styles/map.css'
 import '@/styles/projectsMap.css'
 import { EkoWordmark } from '@/components/layout/EkoWordmark'
+import { BuildingGizmo } from '@/components/map/BuildingGizmo'
 import { MapControls, MapHomeButton } from '@/components/map/MapControls'
 import { MapEdgePins } from '@/components/map/MapEdgePins'
 import { cityIndexUrl, findCityRegion } from '@/data/regions'
 import { useMapEngine } from '@/hooks/useMapEngine'
+import { facadePin } from '@/lib/facadePins'
 import { createAssetResolver } from '@/lib/mapAssets'
 import { blankMapConfig, withBuiltinRenders } from '@/lib/mapConfig'
 import type { MapCityRef } from '@/lib/mapEngine'
-import type { LngLat, MapConfig, MapLook } from '@/types'
+import type { LngLat, MapConfig, MapFacade, MapLook } from '@/types'
 
 export interface MapProject {
   id: string
   name: string
   position: LngLat
   modelCount: number
+  building?: MapFacade
 }
 
 interface ProjectsMapProps {
@@ -25,7 +28,11 @@ interface ProjectsMapProps {
   /** Studio only: without it the view and the theme are fixed */
   onLookChange?: (look: MapLook) => void
   projects: MapProject[]
+  /** Where to load a building's GLB from; null leaves it out */
+  buildingUrl: (hash: string) => Promise<string | null>
   selectedId: string | null
+  /** Studio only: the building of the selected project gets handles, and its pin must not cover it */
+  liningUp?: { id: string; building: MapFacade; onChange: (building: MapFacade) => void }
   onSelect: (id: string | null) => void
   onOpen: (id: string) => void
   /** Studio only: a click on the map puts the project here */
@@ -39,11 +46,12 @@ interface ProjectsMapProps {
 }
 
 const MAX_ZOOM_2D = 15
+const BUILDING_ZOOM = 14
 const resolveAsset = createAssetResolver({}, null)
 const NONE: MapProject[] = []
 
 /** Every project as a pin on the bundled region map, in 2D and on the 3D city */
-export function ProjectsMap({ title, look, onLookChange, projects, selectedId, onSelect, onOpen, onPlace, onMove, onBack, onSignOut, children }: ProjectsMapProps) {
+export function ProjectsMap({ title, look, onLookChange, projects, buildingUrl, selectedId, liningUp, onSelect, onOpen, onPlace, onMove, onBack, onSignOut, children }: ProjectsMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { mode, theme } = look
 
@@ -66,13 +74,20 @@ export function ProjectsMap({ title, look, onLookChange, projects, selectedId, o
     () => (region?.city ? { url: cityIndexUrl(region), bounds: region.city.bounds } : null),
     [region],
   )
+  const facadePins = useMemo(
+    () => projects.flatMap(p => (p.building ? [facadePin(p.id, p.position, p.building, BUILDING_ZOOM)] : [])),
+    [projects],
+  )
   const options = useMemo(
-    () => ({ config, levelId: null, resolveAsset, mode, theme, city }),
-    [config, mode, theme, city],
+    () => ({ config, levelId: null, resolveAsset, mode, theme, city, facadePins, resolveFacade: buildingUrl }),
+    [config, mode, theme, city, facadePins, buildingUrl],
   )
 
   const { engine, ready } = useMapEngine(containerRef, options, {
-    onSelectLocation: location => { if (!onPlace) onSelect(location.id) },
+    onSelectLocation: location => {
+      if (onPlace) return false
+      onSelect(location.id)
+    },
     onOpenLocation: location => { if (!onPlace) onOpen(location.id) },
     onMapClick: position => (onPlace ? onPlace(position) : onSelect(null)),
     onLocationMoved: onMove,
@@ -96,7 +111,7 @@ export function ProjectsMap({ title, look, onLookChange, projects, selectedId, o
 
   return (
     <div
-      className={`map-layer projects-map ${mode === '3d' ? 'map-layer--city' : ''} ${onPlace ? 'projects-map--placing' : ''}`}
+      className={`map-layer projects-map ${mode === '3d' ? 'map-layer--city' : ''} ${onPlace ? 'projects-map--placing' : ''} ${liningUp ? 'projects-map--lining-up' : ''}`}
       data-theme={theme}
       role="application"
       aria-label={title}
@@ -128,6 +143,7 @@ export function ProjectsMap({ title, look, onLookChange, projects, selectedId, o
       ) : (
         <div className="map-controls"><MapHomeButton engine={engine} /></div>
       )}
+      {liningUp && mode === '3d' && <BuildingGizmo key={liningUp.id} engine={engine} {...liningUp} />}
       <MapEdgePins engine={engine} places={onPlace ? NONE : projects} />
       {cityNote && <p className="projects-city-note" role="status">{cityNote}</p>}
       {children}

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { LngLat, ProjectMeta, ProjectModelEntry, LoadedModel, RecentProjectCard } from '@/types'
+import type { LngLat, MapAsset, MapFacade, ProjectMeta, ProjectModelEntry, LoadedModel, RecentProjectCard } from '@/types'
 import {
   createProjectInFolder,
   openProjectFolder,
@@ -47,6 +47,26 @@ export interface RecentProject {
 const refreshCard = (recent: RecentProject[], meta: ProjectMeta): RecentProject[] =>
   recent.map(r => (r.card.projectId === meta.projectId ? { ...r, card: cardFromMeta(meta) } : r))
 
+type SavedChange = (meta: ProjectMeta, handle: FileSystemDirectoryHandle) => ProjectMeta | Promise<ProjectMeta>
+
+/** Changes to a project that is not open, one after the other: each reads project.json and writes it back */
+let savedChanges: Promise<unknown> = Promise.resolve()
+function changeSaved({ card, handle }: RecentProject, change: SavedChange): Promise<void> {
+  const next = savedChanges.catch(() => {}).then(async () => {
+    const read = await readProjectJson<ProjectMeta>(handle)
+    if (!('meta' in read)) throw new Error(`project.json could not be read (${read.errorName}).`)
+    const updated = { ...await change(read.meta, handle), updatedAt: Date.now() }
+    await saveProjectMeta(handle, updated)
+    await cacheHandle(updated.projectId, handle, updated, card.thumbnail)
+    const saved = cardFromMeta(updated, card.thumbnail)
+    useProjectStore.setState(({ recentProjects }) => ({
+      recentProjects: recentProjects.map(r => (r.card.projectId === updated.projectId ? { ...r, card: saved } : r)),
+    }))
+  })
+  savedChanges = next
+  return next
+}
+
 const PROJECT_COUNT_KEY = 'eko:recent-project-count'
 /** Never counted before (fresh install / cleared storage) — assume none rather than
  *  inventing placeholder cards that flash before the "No recent projects" empty state. */
@@ -90,6 +110,8 @@ interface ProjectState {
   exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'look' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
   /** Projects map: writes the position into that project's project.json; throws when it is not written */
   saveProjectPosition: (project: RecentProject, position: LngLat) => Promise<void>
+  /** Projects map: the same for its building, given as a new GLB or as changed settings; null removes it */
+  saveProjectBuilding: (project: RecentProject, building: ArrayBuffer | MapFacade | null) => Promise<void>
 
   // Model management within project
   addModelEntry: (model: LoadedModel) => Promise<ProjectModelEntry | null>
@@ -332,14 +354,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  saveProjectPosition: async ({ card, handle }, position) => {
-    const read = await readProjectJson<ProjectMeta>(handle)
-    if (!('meta' in read)) throw new Error(`project.json could not be read (${read.errorName}).`)
-    const updated = { ...withProjectPosition(read.meta, position), updatedAt: Date.now() }
-    await saveProjectMeta(handle, updated)
-    await cacheHandle(updated.projectId, handle, updated, card.thumbnail)
-    const next = cardFromMeta(updated, card.thumbnail)
-    set({ recentProjects: get().recentProjects.map(r => (r.card.projectId === updated.projectId ? { ...r, card: next } : r)) })
+  saveProjectPosition: (project, position) => changeSaved(project, meta => withProjectPosition(meta, position)),
+
+  saveProjectBuilding: async (project, building) => {
+    let dropped: MapAsset[] = []
+    await changeSaved(project, async (meta, handle) => {
+      const updated = { ...meta }
+      if (building instanceof ArrayBuffer) {
+        const asset = await storeMapGlb(handle, building)
+        updated.mapAssets = { ...meta.mapAssets, [asset.hash]: asset }
+        updated.mapBuilding = { ...meta.mapBuilding, hash: asset.hash }
+      } else updated.mapBuilding = building ?? undefined
+      const kept = updated.mapAssets = collectMapGarbage(updated)
+      dropped = Object.values(meta.mapAssets ?? {}).filter(asset => !kept[asset.hash])
+      return updated
+    })
+    for (const asset of dropped) await deleteMapAsset(project.handle, asset)
   },
 
   exportFinProjectAsZip: async () => {

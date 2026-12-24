@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ProjectsMap } from '@/components/map/ProjectsMap'
+import { buildingFile } from '@/lib/facadePins'
 import type { ExportedProject } from '@/lib/multiProjectExport'
 import { checkSession, projectAccess, signOutHere, type SessionStatus } from '@/viewer/finSession'
 import { projectsExport, projectsListed } from '@/viewer/projectsExport'
@@ -8,6 +9,7 @@ import { SignInOverlay } from '@/viewer/SignInOverlay'
 // A standalone export has no backend to sign in to: each browser reads FIN itself
 const standalone = projectsExport?.kind === 'files'
 const look = { mode: projectsExport?.mode ?? '2d', theme: projectsExport?.theme ?? 'dark' }
+const buildingUrl = async (hash: string) => `./${buildingFile(hash)}`
 
 /** The first page of an export with several projects: pick one on the map or in the list */
 export default function ProjectsApp() {
@@ -59,7 +61,7 @@ export default function ProjectsApp() {
     <div className="app-layout">
       <div className="app-body">
         <main className="app-main">
-          <ProjectsMap title="All projects" look={look} projects={projects} selectedId={selectedId} onSelect={setSelectedId} onOpen={id => void open(id)} onSignOut={standalone ? undefined : () => void signOut()}>
+          <ProjectsMap title="All projects" look={look} projects={projects} buildingUrl={buildingUrl} selectedId={selectedId} onSelect={setSelectedId} onOpen={id => void open(id)} onSignOut={standalone ? undefined : () => void signOut()}>
             <aside className="map-panel" aria-label="Projects">
               <header className="map-panel-head">
                 <h2 className="map-panel-title">Projects</h2>

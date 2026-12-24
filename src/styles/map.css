@@ -131,6 +131,40 @@
   background: var(--map-s2);
 }
 
+/* ── Handles that move and turn a building ── */
+
+.map-layer { --axis-x: #e5484d; --axis-y: #2b9a50; --axis-z: #2f6fed; --axis-turn: #f0a020; }
+.map-axis { font-weight: 800; }
+.map-axis--x { color: var(--axis-x); }
+.map-axis--y { color: var(--axis-y); }
+.map-axis--z { color: var(--axis-z); }
+
+.building-gizmo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 11; overflow: hidden; pointer-events: none; user-select: none; }
+.building-gizmo path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.building-gizmo-part { cursor: grab; touch-action: none; }
+.building-gizmo-part--x { --axis: var(--axis-x); }
+.building-gizmo-part--y { --axis: var(--axis-y); }
+.building-gizmo-part--z { --axis: var(--axis-z); }
+.building-gizmo-part--turn { --axis: var(--axis-turn); }
+.building-gizmo-part--ground { --axis: #fff; cursor: move; }
+.building-gizmo path.building-gizmo-hit { stroke: transparent; stroke-width: 20; pointer-events: stroke; }
+.building-gizmo-part--ground path.building-gizmo-hit { fill: transparent; stroke-width: 8; pointer-events: all; }
+.building-gizmo path.building-gizmo-halo { stroke: rgba(255, 255, 255, 0.85); stroke-width: 6.5; }
+.building-gizmo path.building-gizmo-line { stroke: var(--axis); stroke-width: 3.5; }
+.building-gizmo path.building-gizmo-fill { fill: var(--axis); stroke: rgba(255, 255, 255, 0.85); stroke-width: 1.5; }
+.building-gizmo-part--ground path.building-gizmo-fill { stroke: #33415c; }
+.building-gizmo-part:is(:hover, .active) .building-gizmo-line { stroke-width: 5.5; }
+.building-gizmo text {
+  fill: var(--axis, #10204a);
+  stroke: #fff;
+  stroke-width: 4;
+  paint-order: stroke;
+  font: 800 13px 'Sora', system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.building-gizmo--dragging .building-gizmo-part:not(.active) { opacity: 0.35; }
+
 /* ── Pins outside the screen, on its edge ── */
 
 .map-edge-pins { position: absolute; inset: 0; z-index: 12; overflow: hidden; pointer-events: none; }

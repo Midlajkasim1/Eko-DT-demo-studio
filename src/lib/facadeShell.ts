@@ -5,6 +5,8 @@ import type { FacadeWorkerRequest, FacadeWorkerResponse } from '@/workers/facade
 export interface FacadeShellResult {
   glb: ArrayBuffer
   triangles: number
+  /** metres: width, height, depth */
+  size: [number, number, number]
 }
 
 export class FacadeShellCancelled extends Error {
@@ -50,7 +52,7 @@ export function startFacadeShell(bytes: ArrayBuffer): FacadeShellJob {
     else {
       finished = true
       worker.terminate()
-      settle(null, { glb: msg.glb, triangles: msg.triangles })
+      settle(null, { glb: msg.glb, triangles: msg.triangles, size: msg.size })
     }
   }
   worker.onerror = event => {

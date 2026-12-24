@@ -50,6 +50,8 @@ const VIEW_CELLS = 1000
 const SIMPLIFY_MIN = 0.05
 const SIMPLIFY_MAX = 0.22
 const SIMPLIFY_PER_SPAN = 1 / 600
+/** A GLB with more triangles than this loses what cannot be seen from outside */
+const HEAVY_TRIANGLES = 150_000
 const SITE_CELL = 2
 const SITE_TALL = 3.5
 const SITE_PAD = 4
@@ -316,8 +318,9 @@ function viewBasis(dir) {
 /**
  * Keeps triangles that win a depth buffer from outside the building.
  * A triangle inside a closed shell loses every view.
+ * `slack` also keeps those within that many cells of the front, for meshes finer than a cell.
  */
-export function exteriorKeep(buckets) {
+export function exteriorKeep(buckets, slack = 0) {
   const tagged = []
   for (const role of ROLES) {
     const mesh = buckets[role]
@@ -420,6 +423,19 @@ export function exteriorKeep(buckets) {
 
     for (let k = 0; k < owner.length; k++) {
       if (owner[k] >= 0) alive[owner[k]] = 1
+    }
+    if (!slack) continue
+    for (let id = 0; id < tagged.length; id++) {
+      if (alive[id]) continue
+      const { positions: p, indices: ix } = meshes[tagged[id].role]
+      const t = tagged[id].t
+      const point = [0, 0, 0]
+      for (let c = 0; c < 3; c++) {
+        const o = ix[t * 3 + c] * 3
+        for (let a = 0; a < 3; a++) point[a] += p[o + a] / 3
+      }
+      const k = Math.floor((dot(point, up) - v0) / cell) * nu + Math.floor((dot(point, right) - u0) / cell)
+      if (dot(point, dir) <= depth[k] + slack * cell) alive[id] = 1
     }
   }
 
@@ -769,6 +785,22 @@ export async function buildShell(buckets) {
   dropSite(buckets)
   dropSitePads(buckets)
   exteriorKeep(buckets)
+  if (!ROLES.some(role => buckets[role].indices.length)) {
+    throw new Error('This file has no walls, windows, or roof.')
+  }
+  return finishShell(buckets, true)
+}
+
+/** A model made for viewing keeps its site and its small parts. The map shades it, having no baked light. */
+export async function buildModelShell(buckets) {
+  const triangles = ROLES.reduce((sum, role) => sum + triCount(buckets[role]), 0)
+  if (!triangles) throw new Error('This file has no surfaces to show.')
+  const heavy = triangles > HEAVY_TRIANGLES
+  if (heavy) exteriorKeep(buckets, 2)
+  return finishShell(buckets, heavy, { shade: true })
+}
+
+async function finishShell(buckets, lighten, extras = {}) {
   let span = 0
   for (const role of ROLES) {
     if (!buckets[role].indices.length) continue
@@ -780,13 +812,12 @@ export async function buildShell(buckets) {
     const mesh = buckets[role]
     if (!mesh.indices.length) continue
     weld(mesh)
-    await simplify(mesh, error)
-  }
-  if (!ROLES.some(role => buckets[role].indices.length)) {
-    throw new Error('This file has no walls, windows, or roof.')
+    if (lighten) await simplify(mesh, error)
   }
   const footprint = recenter(buckets)
+  let height = 0
+  for (const role of ROLES) if (buckets[role].indices.length) height = Math.max(height, boundsOf(buckets[role]).maxY)
   for (const role of ROLES) buckets[role].colors = Uint8Array.from(buckets[role].tints)
   await MeshoptEncoder.ready
-  return encodeGlb(buckets, footprint)
+  return { ...encodeGlb(buckets, { ...footprint, ...extras }), size: [footprint.hx * 2, height, footprint.hz * 2] }
 }

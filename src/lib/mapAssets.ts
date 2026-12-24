@@ -90,6 +90,7 @@ function referencedHashes(config: MapConfig | undefined, referenced: Set<string>
 export function collectMapGarbage(meta: ProjectMeta): Record<string, MapAsset> {
   const referenced = new Set<string>()
   referencedHashes(meta.mapConfig, referenced)
+  if (meta.mapBuilding) referenced.add(meta.mapBuilding.hash)
 
   return Object.fromEntries(
     Object.entries(meta.mapAssets ?? {}).filter(([hash]) => referenced.has(hash))
@@ -104,6 +105,17 @@ export type AssetResolver = (hash: string) => Promise<AssetHandle | null>
 export type FacadeResolver = (hash: string) => Promise<string | null>
 
 const facadeUrls = new Map<string, string>()
+
+export async function readMapGlb(handle: FileSystemDirectoryHandle, hash: string): Promise<File> {
+  const dir = await assetsDir(handle, false)
+  return (await dir.getFileHandle(`${hash}.glb`)).getFile()
+}
+
+export async function savedGlbUrl(handle: FileSystemDirectoryHandle, hash: string): Promise<string> {
+  const url = facadeUrls.get(hash) ?? URL.createObjectURL(await readMapGlb(handle, hash))
+  facadeUrls.set(hash, url)
+  return url
+}
 
 /** A shell is a GLB, so it must not go through createImageBitmap. */
 export function createFacadeResolver(
@@ -121,11 +133,7 @@ export function createFacadeResolver(
       facadeUrls.set(hash, url)
       return url
     }
-    const dir = await assetsDir(handle, false)
-    const file = await (await dir.getFileHandle(assetFileName(asset))).getFile()
-    const url = URL.createObjectURL(file)
-    facadeUrls.set(hash, url)
-    return url
+    return savedGlbUrl(handle, hash)
   }
 }
 

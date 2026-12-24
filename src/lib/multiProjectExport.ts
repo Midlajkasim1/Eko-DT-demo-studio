@@ -3,6 +3,8 @@ import { loadExportAssets } from '@/lib/exportAssets'
 import { checkExportSize } from '@/lib/exportLimits'
 import type { PointApprovalsForExport } from '@/lib/exportPointApprovals'
 import { exportedSiteConfig } from '@/lib/finSettings'
+import { buildingFile } from '@/lib/facadePins'
+import { readMapGlb } from '@/lib/mapAssets'
 import { hasMap } from '@/lib/mapConfig'
 import { addBackendApp, addBackendProject, addStandaloneApp, addStandaloneProject, CITY_ASSET, measureExportFiles, shipsAsset } from '@/lib/projectDb'
 import { readProjectJson } from '@/lib/projectFile'
@@ -10,7 +12,7 @@ import { projectPosition } from '@/lib/projectPosition'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
 import { loadViewerAssets } from '@/lib/viewerAssets'
 import { ZipStreamWriter, type WriteBytes } from '@/lib/zipStreamWriter'
-import type { LngLat, MapLook, ProjectMeta } from '@/types'
+import type { LngLat, MapFacade, MapLook, ProjectMeta } from '@/types'
 
 const PROJECT_ID = /^[A-Za-z0-9_-]{1,100}$/
 
@@ -21,6 +23,7 @@ export interface ExportedProject {
   position: LngLat
   modelCount: number
   hasMap: boolean
+  building?: MapFacade
 }
 
 export interface CheckedProject {
@@ -40,6 +43,11 @@ export async function checkProject(handle: FileSystemDirectoryHandle, name: stri
   const meta = read.meta
   if (!PROJECT_ID.test(meta.projectId ?? '')) throw inProject(meta.name, 'its project id cannot be used as a folder name.')
   const files = await measureExportFiles(handle, meta)
+  if (meta.mapBuilding) {
+    const building = await readMapGlb(handle, meta.mapBuilding.hash).catch(() => null)
+    if (!building) throw inProject(meta.name, 'its building file is missing from the project folder. Import the building again, or remove it.')
+    files.push({ name: 'the building on the map', size: building.size })
+  }
   checkExportSize(files.map(f => ({ ...f, name: `${meta.name}: ${f.name}` })), Infinity)
   return { handle, meta, bytes: files.reduce((sum, f) => sum + f.size, 0) }
 }
@@ -107,6 +115,7 @@ export async function exportProjects(projects: CheckedProject[], { target, look,
 
   const listed: ExportedProject[] = projects.map(({ meta }) => ({
     id: meta.projectId, name: meta.name, position: projectPosition(meta)!, modelCount: meta.models.length, hasMap: hasMap(meta),
+    building: look.mode === '3d' ? meta.mapBuilding : undefined,
   }))
   const exportedAt = new Date().toISOString()
   const ships = shipsWith(look, projects)
@@ -119,6 +128,13 @@ export async function exportProjects(projects: CheckedProject[], { target, look,
   else {
     const marks = `data-eko-projects="files" data-eko-look="${look.mode} ${look.theme}" data-eko-exported="${exportedAt}"`
     await addStandaloneApp(zip, viewerFiles, ships, html => html.replace('<html', `<html ${marks}`))
+  }
+  if (look.mode === '3d') {
+    const buildings = new Map(projects.flatMap(({ handle, meta }) => (meta.mapBuilding ? [[meta.mapBuilding.hash, handle] as const] : [])))
+    for (const [hash, handle] of buildings) {
+      const file = await readMapGlb(handle, hash)
+      await zip.file(`${assets ? 'backend/static/' : ''}${buildingFile(hash)}`, await file.arrayBuffer(), { compression: 'STORE' })
+    }
   }
   await zip.finish()
   return { size: zip.size, approvals: read }

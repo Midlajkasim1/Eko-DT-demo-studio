@@ -3,7 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { boundsCenter, minZoomToCover, quadContains, quadUnion } from '@/lib/geo'
 import { childrenOf, findLocation, overlaysForLevel } from '@/lib/mapConfig'
 import { cityBackground, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
-import type { CityLayer, CityStatus } from '@/lib/cityLayer'
+import type { BuildingView, CityLayer, CityStatus } from '@/lib/cityLayer'
 import type { AssetHandle, AssetResolver, FacadeResolver } from '@/lib/mapAssets'
 import type { FacadePin } from '@/lib/facadePins'
 import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme } from '@/types'
@@ -125,8 +125,8 @@ export interface MapEngineOptions {
   theme?: MapTheme
   city?: MapCityRef | null
   reducedMotion?: boolean
-  /** A click: show this location */
-  onSelectLocation?: (location: MapLocation) => void
+  /** A click: show this location. False on a building lets the click through to the map */
+  onSelectLocation?: (location: MapLocation) => boolean | void
   /** A click no second click followed: go into this location */
   onEnterLocation?: (location: MapLocation) => void
   /** A double click: open this location */
@@ -144,6 +144,8 @@ export interface MapEngine {
   setMode(mode: MapMode): void
   setTheme(theme: MapTheme): void
   setFacades(pins: FacadePin[]): void
+  /** A location's building in the 3D city; null while it is not shown */
+  building(id: string): BuildingView | null
   /** Resolves true once the camera lands, false if anything cut the flight short */
   flyToLocation(id: string): Promise<boolean>
   flyToOverview(): void
@@ -740,10 +742,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
       const canvas = map.getCanvas()
       const id = cityLayer.pick(event.point.x, event.point.y, canvas.clientWidth, canvas.clientHeight)
       const location = id ? findLocation(config.locations, id) : null
-      if (location) {
-        options.onSelectLocation?.(location)
-        return
-      }
+      if (location && options.onSelectLocation?.(location) !== false) return
     }
     options.onMapClick?.([event.lngLat.lng, event.lngLat.lat])
   }) as never)
@@ -807,6 +806,12 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     setFacades(pins: FacadePin[]) {
       options.facadePins = pins
       syncFacades(pins)
+    },
+
+    building(id: string) {
+      if (!inCity() || !cityLayer) return null
+      const { clientWidth, clientHeight } = map.getCanvas()
+      return cityLayer.building(id, clientWidth, clientHeight)
     },
 
     setTheme(next: MapTheme) {
