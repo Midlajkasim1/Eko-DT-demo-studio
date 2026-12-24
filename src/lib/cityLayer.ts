@@ -63,9 +63,8 @@ const PALETTES: Record<MapTheme, Record<string, string>> = {
 export const cityBackground = (theme: MapTheme) => PALETTES[theme].water
 
 const DETAIL_MIN_ZOOM = 13
-const MAX_DETAIL_TILES = 24
-const MAX_PARALLEL_LOADS = 4
-const TILE_CACHE_LIMIT = 48
+const MAX_PARALLEL_LOADS = 6
+const TILE_CACHE_LIMIT = 160
 const FOG_MIN_DISTANCE = 3500
 
 const VERTEX_SHADER = /* glsl */ `
@@ -374,11 +373,11 @@ export function createCityLayer(
         candidates.push({ id: tile.id, file: tile.file, distance })
       }
       candidates.sort((a, b) => a.distance - b.distance)
-      for (const candidate of candidates.slice(0, MAX_DETAIL_TILES)) next.add(candidate.id)
+      for (const candidate of candidates) next.add(candidate.id)
 
       wanted = next
       for (const candidate of candidates) {
-        if (!next.has(candidate.id) || shown.has(candidate.id) || loading.has(candidate.id)) continue
+        if (shown.has(candidate.id) || loading.has(candidate.id)) continue
         if (loading.size >= MAX_PARALLEL_LOADS) break
         load(candidate.id, candidate.file)
       }
