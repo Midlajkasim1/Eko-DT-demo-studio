@@ -49,11 +49,19 @@ export function Header() {
             </svg>
           </button>
         ) : (
-          <svg className="header-logo" viewBox="0 0 32 32" fill="none">
-            <rect x="4" y="16" width="10" height="12" fill="#186d4e" opacity="0.9"/>
-            <rect x="16" y="10" width="10" height="18" fill="#186d4e" opacity="0.6"/>
-            <rect x="10" y="6" width="6" height="10" fill="#186d4e" opacity="0.4"/>
-            <polygon points="4,16 9,8 14,16" fill="#0e4937" opacity="0.8"/>
+          <svg className="header-logo header-logo-wordmark" viewBox="4 6 196 92" role="img" aria-label="EKO">
+            <defs>
+              <linearGradient id="header-eko-gradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#1E3A9E"/>
+                <stop offset="50%" stopColor="#2E7D6B"/>
+                <stop offset="100%" stopColor="#5AA51F"/>
+              </linearGradient>
+            </defs>
+            <text
+              x="8" y="92" textLength="186" lengthAdjust="spacingAndGlyphs"
+              fontFamily="Futura, 'Century Gothic', 'Avenir Next', 'Nunito Sans', system-ui, sans-serif"
+              fontSize="110" fontWeight="500" fill="url(#header-eko-gradient)"
+            >eko</text>
           </svg>
         )}
         <div>
@@ -67,8 +75,8 @@ export function Header() {
             </>
           ) : (
             <>
-              <h1 className="header-title">IFC Fragments Viewer</h1>
-              <p className="header-subtitle">Convert · View · Download</p>
+              <h1 className="header-title">EKO Studio</h1>
+              <p className="header-subtitle">Digital Twin</p>
             </>
           )}
         </div>

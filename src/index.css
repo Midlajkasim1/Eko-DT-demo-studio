@@ -102,6 +102,12 @@ select:not(.dashboard-native-container *) {
   flex-shrink: 0;
 }
 
+.header-logo-wordmark {
+  width: auto;
+  height: 26px;
+  aspect-ratio: 196 / 92;
+}
+
 .header-title {
   font-family: var(--font-display);
   font-size: 15px;
