@@ -3,7 +3,8 @@ the PC it is installed on needs no Python, no uv and no package downloads.
 
 The installed app (no terminal window):
     eko-backend.exe open         what the desktop/Start-menu shortcut runs: start the background copy if it is not running, wait until it answers, open the browser
-    eko-backend.exe background   the always-on backend (also started at sign-in when chosen in Setup): the web server, the local AI check, restarts after a crash;
+    eko-backend.exe background   the always-on backend (also started at sign-in when chosen in Setup): the web server, the local AI check, restarts after a crash,
+                                 an icon in the notification area (Open / Restart / Open the logs folder / Quit; local_ai/tray.py);
                                  everything goes to logs\\launcher.log and logs\\backend.log in the install folder. One copy per install.
     eko-backend.exe stop | restart   stop the background copy and its server / stop and open again
 
@@ -19,6 +20,7 @@ The program lives inside backend/ (Nuitka's standalone folder merged into it), s
 import os
 import subprocess
 import sys
+import threading
 import time
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +87,7 @@ class _Server:
         from local_ai.bundle import self_command
         self.command = self_command("serve", "--host", "0.0.0.0", "--port", str(port), "--log", os.path.join(desktop.LOG_DIR, "backend.log"))
         self.proc = None
+        self.lock = threading.Lock()                      # a restart on purpose (the tray menu, new settings) is not mistaken for a crash: see background()
 
     def start(self) -> None:
         self.proc = subprocess.Popen(self.command, cwd=BACKEND_DIR, env=_server_env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -97,6 +100,56 @@ class _Server:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+
+    def restart(self) -> None:
+        with self.lock:
+            self.stop()
+            self.start()
+
+
+def _app_name() -> str:
+    """The install folder is named after the app ("ADNOC Eko-DT", Setup's DefaultDirName); a source checkout is just "Eko-DT"."""
+    from local_ai import desktop
+    name = os.path.basename(desktop.APP_DIR)
+    return name if "eko" in name.lower() else "Eko-DT"
+
+
+def _start_tray(server: "_Server", port: int):
+    """The notification-area icon and its menu (local_ai/tray.py). Eko-DT runs without it when it cannot be shown."""
+    from local_ai import desktop
+    from local_ai.bundle import program_path
+    try:
+        from local_ai.tray import Tray
+    except Exception as exc:                              # (not Windows)
+        print(f"background: no tray icon ({type(exc).__name__})")
+        return None
+    name, url = _app_name(), f"http://127.0.0.1:{port}/"
+    holder = {}
+
+    def do_open():
+        import start_viewer
+        start_viewer.open_browser(url)
+
+    def do_restart():
+        print("background: restarting the web server (tray menu)")
+        server.restart()
+
+    def do_quit():
+        print("background: quit from the tray menu")
+        with server.lock:                                 # (held until the process ends: the supervisor loop must not start the server again)
+            server.stop()
+            if holder.get("tray"):
+                holder["tray"].close()
+            sys.stdout.flush()
+            os._exit(0)
+
+    tray = Tray(name, f"{name} is running ({url})", icon_file=os.path.join(desktop.APP_DIR, "eko.ico"), program=program_path(),
+                on_open=do_open, on_restart=do_restart, on_logs=lambda: os.startfile(desktop.LOG_DIR), on_quit=do_quit)
+    holder["tray"] = tray
+    if not tray.start():
+        print(f"background: no tray icon ({tray.error or 'it did not appear in time'})")
+        return None
+    return tray
 
 
 def background() -> int:
@@ -112,6 +165,7 @@ def background() -> int:
     print(f"background: starting Eko-DT on port {port}")
     server = _Server(port)
     server.start()
+    _start_tray(server, port)
     before = _local_config()
     code = _prepare_ai()
     if code == EXIT_RESTART:
@@ -119,11 +173,14 @@ def background() -> int:
                         "the setup continues the next time Eko-DT starts after the restart.")
     if _local_config() != before:
         print("background: the AI setup changed the settings; restarting the web server to use them")
-        server.stop()
-        server.start()
+        server.restart()
     crashes = []
     while True:                                           # always on: restart the server if it stops, unless it keeps failing
-        rc = server.proc.wait()
+        proc = server.proc
+        rc = proc.wait()
+        with server.lock:                                 # (a restart on purpose holds the lock until the new server runs)
+            if server.proc is not proc:
+                continue
         now = time.time()
         crashes = [t for t in crashes if now - t < 600] + [now]
         print(f"background: the web server stopped (exit {rc})")

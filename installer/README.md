@@ -90,7 +90,11 @@ one step. The pack is about 6–7 GB; it is not inside Setup.exe, so the install
   else the first free one from 8000, never stopping another program — starts the web server as a child (`serve`), then runs the local AI check. Its questions (WSL
   approval) and the "restart Windows" notice are message boxes. If the check changed `config.local.json` (chat turned on) the server is restarted once to use it. If the
   server stops, it is restarted (given up after 6 stops in 10 minutes, with a message).
-- **`stop`** / **`restart`**: stop the background copy and its server / and open again (the "Restart" shortcut, until there is a tray icon or a Windows service).
+- **Tray icon** (notification area, the EKO logo; `local_ai/tray.py`, ctypes only): the tooltip shows the address; double-click opens the browser; the right-click
+  menu has **Open**, **Restart** (restarts the web server; not counted as a crash), **Open the logs folder** and **Quit** (stops the server and the background copy;
+  the desktop shortcut starts it again). It comes back if Explorer restarts. Without a desktop (for example a future Windows service) Eko-DT runs without it.
+- **`stop`** / **`restart`**: stop the background copy and its server / and open again (the "Restart" shortcut). A copy stopped this way leaves its tray icon until
+  the mouse passes over it (Windows removes it then).
 - **Logs** in the install folder: `logs\launcher.log` (open/background/AI setup) and `logs\backend.log` (the web server), timestamped, rotated at 10 MB × 5. The AI
   setup's detailed log stays at `%LOCALAPPDATA%\EKO-DT\logs\setup.log`.
 - `Start_Viewer_Windows.bat` stays in the folder without a shortcut, for diagnosis: it runs the steps in a window (stop the background copy first).

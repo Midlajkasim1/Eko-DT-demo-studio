@@ -12,6 +12,7 @@ import os
 import socket
 import subprocess
 import threading
+import time
 import urllib.request
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -235,13 +236,31 @@ def sub_command(cmd: str) -> str:
     return args[0].lower() if args else "run"
 
 
+def close_tray(pid: int) -> bool:
+    """Asks a background copy's tray icon (local_ai/tray.py, window class EkoDTTray<pid>) to remove itself. True when there was one."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.WinDLL("user32")
+        u.FindWindowW.argtypes, u.FindWindowW.restype = [wintypes.LPCWSTR, wintypes.LPCWSTR], wintypes.HWND
+        u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        hwnd = u.FindWindowW(f"EkoDTTray{pid}", None)
+        return bool(hwnd) and bool(u.PostMessageW(hwnd, 0x0010, 0, 0))      # WM_CLOSE
+    except (OSError, AttributeError):
+        return False
+
+
 def stop_backend() -> int:
     """Stops this install's background copy and its web server (not a waiting `open`, not this process). Returns how many were stopped."""
     stopped = 0
     for _ in range(5):                                   # the background copy restarts its server if the server alone dies: repeat until none is left
-        targets = [pid for pid, cmd in program_processes() if sub_command(cmd) in ("background", "serve", "run", "viewer")]
+        found = [(pid, sub_command(cmd)) for pid, cmd in program_processes()]
+        targets = [pid for pid, sub in found if sub in ("background", "serve", "run", "viewer")]
         if not targets:
             break
+        closing = [pid for pid, sub in found if sub == "background" and close_tray(pid)]
+        if closing:
+            time.sleep(0.5)                              # (its icon goes away now, not when the mouse next passes over it)
         for pid in targets:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=CREATE_NO_WINDOW)
             stopped += 1

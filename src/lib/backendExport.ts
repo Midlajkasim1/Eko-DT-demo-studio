@@ -32,6 +32,7 @@ export const BACKEND_EXPORT_FILES = [
   'local_ai/ai_pack.py',
   'local_ai/bundle.py',
   'local_ai/desktop.py',
+  'local_ai/tray.py',
   'local_ai/constants.py',
   'local_ai/errors.py',
   'local_ai/runner.py',
