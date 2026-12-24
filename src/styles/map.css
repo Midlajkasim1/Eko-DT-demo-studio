@@ -15,6 +15,10 @@
   --map-glass: rgba(13, 22, 40, 0.62);
   --map-panel: rgba(16, 27, 48, 0.88);
   --map-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --map-on-acc: #06202e;
+  --map-btn: var(--map-acc);
+  --map-on-btn: #06202e;
+  --map-problem: #ff9d8f;
   --map-radius: 10px;
   --map-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
@@ -127,6 +131,35 @@
   background: var(--map-s2);
 }
 
+/* ── Pins outside the screen, on its edge ── */
+
+.map-edge-pins { position: absolute; inset: 0; z-index: 12; overflow: hidden; pointer-events: none; }
+.map-edge-pin {
+  position: absolute;
+  height: 30px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--map-acc);
+  background: var(--map-panel);
+  color: var(--map-t1);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: var(--map-shadow);
+}
+.map-edge-pin:hover { background: var(--map-s2); }
+.map-edge-pin:focus-visible { outline: 2px solid var(--map-acc); outline-offset: 2px; }
+.map-edge-pin--right { flex-direction: row-reverse; }
+.map-edge-pin svg { flex: none; color: var(--map-acc); }
+.map-edge-pin span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ── Top bar and breadcrumb ── */
 
 .map-topbar {
@@ -169,7 +202,7 @@
   transition: color 0.18s var(--map-ease), background 0.18s var(--map-ease);
 }
 .map-crumb:hover { color: var(--map-t1); background: var(--map-acc-t); }
-.map-crumb--current { color: #06202e; background: var(--map-acc); }
+.map-crumb--current { color: var(--map-on-acc); background: var(--map-acc); }
 .map-crumb-sep { color: var(--map-t3); font-size: 11px; }
 
 .map-spacer { flex: 1; }
@@ -294,8 +327,8 @@
   height: 40px;
   border: 0;
   border-radius: 8px;
-  background: var(--map-acc);
-  color: #06202e;
+  background: var(--map-btn);
+  color: var(--map-on-btn);
   font: inherit;
   font-weight: 700;
   cursor: pointer;

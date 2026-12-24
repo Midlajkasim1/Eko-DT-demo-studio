@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from 'react'
+import { edgePins, type Box, type EdgePin, type EdgePlace } from '@/lib/mapEdgePins'
+import type { MapEngine } from '@/lib/mapEngine'
+
+const MARGIN = 14
+/** Narrower than this beside the panel, the labels go below it instead */
+const MIN_CLEAR = 260
+
+function boxOf(layer: HTMLElement, selector: string): Box | null {
+  const found = layer.querySelector(`:scope > ${selector}`)
+  if (!found) return null
+  const [outer, inner] = [layer.getBoundingClientRect(), found.getBoundingClientRect()]
+  return { left: inner.left - outer.left, top: inner.top - outer.top, right: inner.right - outer.left, bottom: inner.bottom - outer.top }
+}
+
+function pinsNow({ map }: MapEngine, layer: HTMLElement, places: EdgePlace[]): EdgePin[] {
+  const { clientWidth: width, clientHeight: height } = layer
+  if (!width || !height || !places.length) return []
+  const panel = boxOf(layer, '.map-panel')
+  const top = boxOf(layer, '.map-topbar')?.bottom ?? 0
+  const right = Math.min(width, ...['.map-controls', '.map-editor'].map(s => boxOf(layer, s)?.left ?? width)) - MARGIN
+  const beside = !!panel && right - panel.right >= MIN_CLEAR
+  const clear: Box = {
+    left: (beside ? panel.right : 0) + MARGIN,
+    top: (panel && !beside ? panel.bottom : top) + MARGIN,
+    right,
+    bottom: height - MARGIN,
+  }
+  if (clear.bottom - clear.top < 80) return []
+  const { lng, lat } = map.getCenter()
+  const camera = { center: [lng, lat] as [number, number], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), fov: map.getVerticalFieldOfView(), width, height }
+  return edgePins(places, camera, { left: 0, top: 0, right: width, bottom: height }, clear, panel ? [panel] : [])
+}
+
+/** Pins outside the screen, named on its edge with an arrow towards them; a click flies there */
+export function MapEdgePins({ engine, places }: { engine: MapEngine | null; places: EdgePlace[] }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [pins, setPins] = useState<EdgePin[]>([])
+
+  useEffect(() => {
+    const layer = hostRef.current?.parentElement
+    if (!engine || !layer) return
+    let frame = 0
+    const update = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0
+        const next = pinsNow(engine, layer, places)
+        setPins(old => (old.length || next.length ? next : old))
+      })
+    }
+    const { map } = engine
+    map.on('move', update)
+    const sizes = new ResizeObserver(update)
+    sizes.observe(layer)
+    const panels = new MutationObserver(update)
+    panels.observe(layer, { childList: true })
+    update()
+    return () => {
+      cancelAnimationFrame(frame)
+      map.off('move', update)
+      sizes.disconnect()
+      panels.disconnect()
+    }
+  }, [engine, places])
+
+  return (
+    <div ref={hostRef} className="map-edge-pins">
+      {pins.map(pin => (
+        <button
+          key={pin.id}
+          type="button"
+          className={`map-edge-pin ${Math.abs(pin.angle) < 90 ? 'map-edge-pin--right' : ''}`}
+          style={{ left: pin.x - pin.width / 2, top: pin.y, width: pin.width }}
+          title={`Show ${pin.name}`}
+          aria-label={`${pin.name} is outside the screen. Show it.`}
+          onClick={() => void engine?.flyToLocation(pin.id)}
+        >
+          <svg viewBox="0 0 20 20" width="14" height="14" style={{ transform: `rotate(${pin.angle}deg)` }} aria-hidden="true">
+            <path d="M3 10h12M10.5 4.5 16 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{pin.name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

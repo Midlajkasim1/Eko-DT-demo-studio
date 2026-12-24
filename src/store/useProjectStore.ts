@@ -87,7 +87,7 @@ interface ProjectState {
   exportAsZip: () => Promise<ExportOutcome | undefined>
   exportFinProjectAsZip: () => Promise<ExportOutcome | undefined>
   /** Projects map → Export selected: asks where to save, then writes every project into one ZIP. Undefined when cancelled. */
-  exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
+  exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'look' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
   /** Projects map: writes the position into that project's project.json; throws when it is not written */
   saveProjectPosition: (project: RecentProject, position: LngLat) => Promise<void>
 
@@ -304,7 +304,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  exportProjectsAsZip: async (projects, { target, onProgress, signal }) => {
+  exportProjectsAsZip: async (projects, { target, look, onProgress, signal }) => {
     if (exportInFlight) return
     exportInFlight = true
     try {
@@ -313,6 +313,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       onProgress?.(0, null)
       const done = await writeExportFile(file, write => exportProjects(projects, {
         target,
+        look,
         write,
         onProgress,
         approvals: async ({ projectId, apiSettings }) => (apiSettings?.finProjectName

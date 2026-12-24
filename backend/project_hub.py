@@ -5,6 +5,7 @@ Each copy has its own FIN reads, caches, alarms and control. "/" serves the proj
 from __future__ import annotations
 
 import asyncio
+import html
 import importlib.util
 import json
 import os
@@ -57,9 +58,10 @@ def _load_copy(project_id: str) -> ModuleType:
     return module
 
 
-def _load_sites() -> tuple[list[dict], dict[str, Site]]:
+def _load_sites() -> tuple[dict, dict[str, Site]]:
     with open(PROJECTS_JSON, encoding="utf-8-sig") as handle:
-        listed = json.load(handle)["projects"]
+        export = json.load(handle)
+    listed = export["projects"]
     sites: dict[str, Site] = {}
     for entry in listed:
         project_id = entry.get("id")
@@ -70,10 +72,10 @@ def _load_sites() -> tuple[list[dict], dict[str, Site]]:
         sites[project_id] = Site(entry, _load_copy(project_id))
     if not sites:
         raise RuntimeError("projects.json lists no project.")
-    return listed, sites
+    return export, sites
 
 
-PROJECTS, SITES = _load_sites()
+EXPORT, SITES = _load_sites()
 ANY = next(iter(SITES.values())).module
 
 # sha256(session token) -> {"expires_at", "logins": {the FIN server a project's settings name: FinScramClient}}
@@ -211,7 +213,7 @@ async def me(request: Request):
 
 @front.get("/projects.json")
 async def projects():
-    return JSONResponse({"projects": PROJECTS}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"projects": EXPORT["projects"]}, headers={"Cache-Control": "no-store"})
 
 
 @front.get("/login")
@@ -219,11 +221,17 @@ async def login_page():
     return FileResponse(os.path.join(BACKEND_DIR, "login.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
+def _page_marks() -> str:
+    look = EXPORT.get("look") or {}
+    marks = {"projects": "hub", "look": f"{look.get('mode', '2d')} {look.get('theme', 'dark')}", "exported": EXPORT.get("exportedAt", "")}
+    return " ".join(f'data-eko-{name}="{html.escape(str(value))}"' for name, value in marks.items())
+
+
 def _viewer_page() -> HTMLResponse:
     with open(os.path.join(STATIC_DIR, "viewer.html"), encoding="utf-8") as handle:
         page = handle.read()
     # One cached copy of the viewer's own files for every project; the project's files stay relative to its page
-    page = page.replace('="./', '="/').replace("<html", '<html data-eko-projects="hub"', 1)
+    page = page.replace('="./', '="/').replace("<html", f"<html {_page_marks()}", 1)
     return HTMLResponse(page, headers={"Cache-Control": "no-store, must-revalidate"})
 
 

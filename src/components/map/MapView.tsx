@@ -12,6 +12,7 @@ import {
 } from '@/lib/mapConfig'
 import { MapBreadcrumb } from '@/components/map/MapBreadcrumb'
 import { MapControls } from '@/components/map/MapControls'
+import { MapEdgePins } from '@/components/map/MapEdgePins'
 import { MapLocationPanel } from '@/components/map/MapLocationPanel'
 import { MapLoadProgress } from '@/components/map/MapLoadProgress'
 import { MapEditorPanel } from '@/components/map/MapEditorPanel'
@@ -75,7 +76,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
   )
   const cityOffered = offersCity(config)
   const mode = mapMode(config, chosenMode)
-  const theme = mapTheme(config, chosenTheme)
+  const exportTheme = window.EKO_PROJECTS?.theme
+  const theme = mapTheme(config, chosenTheme ?? exportTheme ?? null)
   const modeRef = useRef(mode)
 
   const engineOptions = useMemo(
@@ -198,10 +200,15 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
   }, [select])
 
   const levelLocations = childrenOf(locations, levelId)
+  const edgePlaces = useMemo(
+    () => (editing ? [] : childrenOf(locations, levelId).filter(l => (l.kind ?? 'pin') === 'pin')),
+    [editing, locations, levelId]
+  )
 
   return (
     <div
       className={`map-layer ${phase === 'leaving' ? 'map-layer--leaving' : ''} ${mode === '3d' ? 'map-layer--city' : ''}`}
+      data-theme={exportTheme && theme}
       role="application"
       aria-label="Project location map"
     >
@@ -220,6 +227,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit,
         theme={theme}
         onThemeChange={setTheme}
       />
+
+      <MapEdgePins engine={engine} places={edgePlaces} />
 
       {selected && (
         <MapLocationPanel

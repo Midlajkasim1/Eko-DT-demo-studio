@@ -1,3 +1,70 @@
+/* The dashboard's own colours, from static/dashboard/css/tokens.css */
+.map-layer[data-theme='dark'] {
+  --map-void: #0a0f1f;
+  --map-s1: #121a2c;
+  --map-s2: #182236;
+  --map-bd1: rgba(255, 255, 255, 0.08);
+  --map-bd2: rgba(255, 255, 255, 0.16);
+  --map-t1: #f0f3f8;
+  --map-t2: #bec8d8;
+  --map-t3: #93a1b8;
+  --map-glass: rgba(18, 26, 42, 0.92);
+  --map-panel: rgba(18, 26, 42, 0.92);
+  --map-btn: #1256b4;
+  --map-on-btn: #ffffff;
+  --map-problem: #f0b8b8;
+}
+.map-layer[data-theme='light'] {
+  color-scheme: light;
+  --map-void: #dce2eb;
+  --map-s1: #e9edf3;
+  --map-s2: #ffffff;
+  --map-bd1: rgba(15, 23, 42, 0.14);
+  --map-bd2: #b3bfd2;
+  --map-t1: #0e1930;
+  --map-t2: #33425c;
+  --map-t3: #52627c;
+  --map-acc: #0a8fd9;
+  --map-acc-t: rgba(0, 144, 206, 0.1);
+  --map-on-acc: #ffffff;
+  --map-glass: rgba(255, 255, 255, 0.92);
+  --map-panel: rgba(255, 255, 255, 0.92);
+  --map-btn: #0d2558;
+  --map-on-btn: #ffffff;
+  --map-problem: #a04545;
+  --map-shadow: 0 2px 8px rgba(22, 35, 60, 0.18);
+}
+
+.map-layer[data-theme] { --map-radius: 8px; }
+.map-layer[data-theme] .map-topbar { gap: 10px; background: none; }
+.map-layer[data-theme] :is(.map-crumbs, .map-pill) { box-sizing: border-box; height: 36px; background: var(--map-panel); }
+.map-layer[data-theme] .map-crumbs { padding: 0 6px; }
+.map-layer[data-theme] .map-crumb { padding: 6px 8px; font-size: 12.5px; }
+.map-layer[data-theme] .map-crumb--current { color: var(--map-t1); background: none; }
+.map-layer[data-theme] .map-panel { top: 64px; max-height: calc(100% - 82px); border-radius: 8px; }
+.map-layer[data-theme] .map-panel-title { font-size: 14px; }
+.map-layer[data-theme] :is(.map-cta, .map-ghost-btn) { border-radius: 6px; font-weight: 500; }
+
+.projects-map .map-controls { inset-inline-end: 14px; }
+.projects-map .projects-logo { border-color: var(--map-bd1); }
+/* The logo file has empty space on its right */
+.projects-logo img { height: 20px; width: 31px; object-fit: cover; object-position: left; }
+.projects-city-note {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--map-bd1);
+  background: var(--map-panel);
+  color: var(--map-t2);
+  font-size: 12.5px;
+  box-shadow: var(--map-shadow);
+}
+
 .projects-map--placing .maplibregl-canvas { cursor: crosshair; }
 .projects-map--placing .map-marker { opacity: 0.6; }
 
@@ -26,12 +93,12 @@
 }
 .projects-row-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .projects-row-note { display: block; margin-top: 2px; font-size: 11px; color: var(--map-t2); overflow-wrap: anywhere; }
-.projects-row-note--problem { color: #ff9d8f; }
+.projects-row-note--problem { color: var(--map-problem); }
 .projects-row .map-ghost-btn { flex: none; padding: 6px 10px; }
 
 .projects-panel-foot { display: flex; flex-direction: column; gap: 8px; }
 .projects-panel-foot p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--map-t2); overflow-wrap: anywhere; }
-.projects-panel-foot p[role='alert'] { color: #ff9d8f; }
+.projects-panel-foot p[role='alert'] { color: var(--map-problem); }
 
 .projects-progress { height: 6px; border-radius: 3px; background: var(--map-s2); overflow: hidden; }
 .projects-progress > div { height: 100%; background: var(--map-acc); transition: width 0.2s linear; }

@@ -4,8 +4,9 @@ import { ProjectsMap, type MapProject } from '@/components/map/ProjectsMap'
 import { exportSize } from '@/lib/lightDistribution'
 import { checkProject, checkTogether, type CheckedProject, type ProjectsExportTarget } from '@/lib/multiProjectExport'
 import { verifyHandlePermission } from '@/lib/projectDb'
+import { getProjectsMapLook, setProjectsMapLook } from '@/lib/studioPrefs'
 import { useProjectStore, type RecentProject } from '@/store/useProjectStore'
-import type { LngLat } from '@/types'
+import type { LngLat, MapLook } from '@/types'
 
 interface ProjectsMapPageProps {
   onOpen: (project: RecentProject) => void
@@ -23,6 +24,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const saveProjectPosition = useProjectStore(s => s.saveProjectPosition)
   const exportProjectsAsZip = useProjectStore(s => s.exportProjectsAsZip)
 
+  const [look, setLook] = useState(getProjectsMapLook)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [placingId, setPlacingId] = useState<string | null>(null)
   const [moved, setMoved] = useState<Record<string, LngLat>>({})
@@ -68,6 +70,11 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [running])
+
+  const changeLook = (next: MapLook) => {
+    setLook(next)
+    setProjectsMapLook(next)
+  }
 
   const setRow = (id: string, row: Row | null) => setRows(old => (row ? { ...old, [id]: row } : without(old, id)))
 
@@ -119,6 +126,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     const stop = cancel.current = new AbortController()
     const outcome = await exportProjectsAsZip(ready, {
       target,
+      look,
       signal: stop.signal,
       onProgress: (written, project) => setRunning({ written, total: size, project }),
     })
@@ -152,14 +160,15 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     <>
       <ProjectsMap
         title="Projects map"
+        look={look}
+        onLookChange={changeLook}
         projects={pins}
         selectedId={selectedId}
         onSelect={setSelectedId}
         onOpen={id => { const project = find(id); if (project && !running) onOpen(project) }}
         onPlace={placing && !running ? position => { setPlacingId(null); void savePosition(placing.card.projectId, position) } : undefined}
         onMove={running ? undefined : (id, position) => void savePosition(id, position)}
-        onExit={running ? undefined : onExit}
-        exitLabel="Back to projects"
+        onBack={running ? undefined : onExit}
       >
         <aside className="map-panel" aria-label="Projects to export">
           <header className="map-panel-head">
@@ -211,6 +220,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
               <button type="button" className="map-cta" onClick={() => void runExport(checked.target, checked.projects)}>Choose where to save</button>
             ) : (
               <>
+                <p>The export shows this map in {look.mode.toUpperCase()} only. It and the dashboards start in the {look.theme} theme.</p>
                 <button type="button" className="map-cta" disabled={!ticked.length || checking} onClick={() => void startExport('backend')}>
                   Export selected ({ticked.length}){total && !checking ? ` · ${exportSize(total)}` : ''}
                 </button>

@@ -651,8 +651,8 @@ export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta
 }
 
 /** The 3D city is tens of megabytes, so only a map that offers it carries it */
-const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
-const shipsAsset = (meta: ProjectMeta, path: string) =>
+export const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
+export const shipsAsset = (meta: ProjectMeta, path: string) =>
   !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
 
 // The exported viewer runs alongside FIN. Studio's host is only used to verify the mappings before export.

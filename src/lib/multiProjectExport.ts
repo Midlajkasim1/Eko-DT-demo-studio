@@ -4,13 +4,13 @@ import { checkExportSize } from '@/lib/exportLimits'
 import type { PointApprovalsForExport } from '@/lib/exportPointApprovals'
 import { exportedSiteConfig } from '@/lib/finSettings'
 import { hasMap } from '@/lib/mapConfig'
-import { addBackendApp, addBackendProject, addStandaloneApp, addStandaloneProject, measureExportFiles } from '@/lib/projectDb'
+import { addBackendApp, addBackendProject, addStandaloneApp, addStandaloneProject, CITY_ASSET, measureExportFiles, shipsAsset } from '@/lib/projectDb'
 import { readProjectJson } from '@/lib/projectFile'
 import { projectPosition } from '@/lib/projectPosition'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
 import { loadViewerAssets } from '@/lib/viewerAssets'
 import { ZipStreamWriter, type WriteBytes } from '@/lib/zipStreamWriter'
-import type { LngLat, ProjectMeta } from '@/types'
+import type { LngLat, MapLook, ProjectMeta } from '@/types'
 
 const PROJECT_ID = /^[A-Za-z0-9_-]{1,100}$/
 
@@ -63,6 +63,7 @@ export type ProjectsExportTarget = 'backend' | 'standalone'
 
 export interface ProjectsExportOptions {
   target: ProjectsExportTarget
+  look: MapLook
   write: WriteBytes
   approvals: (meta: ProjectMeta) => Promise<PointApprovalsForExport>
   /** `project` is null while the parts every project shares are written */
@@ -71,8 +72,16 @@ export interface ProjectsExportOptions {
 
 export interface ProjectsExportResult { size: number; approvals: { name: string; result: PointApprovalsForExport }[] }
 
+/** Only the projects map's own view is shipped, unless a project's own map needs the other */
+function shipsWith(look: MapLook, projects: CheckedProject[]) {
+  return (path: string) => {
+    if (CITY_ASSET.test(path)) return look.mode === '3d' || projects.some(p => shipsAsset(p.meta, path))
+    return !path.startsWith('map/regions/') || look.mode === '2d' || projects.some(p => hasMap(p.meta))
+  }
+}
+
 /** Several projects in one ZIP, written one file at a time. */
-export async function exportProjects(projects: CheckedProject[], { target, write, approvals, onProgress }: ProjectsExportOptions): Promise<ProjectsExportResult> {
+export async function exportProjects(projects: CheckedProject[], { target, look, write, approvals, onProgress }: ProjectsExportOptions): Promise<ProjectsExportResult> {
   checkTogether(projects)
   const viewerFiles = await loadViewerAssets()
   const assets = target === 'backend' ? await loadExportAssets() : null
@@ -99,13 +108,18 @@ export async function exportProjects(projects: CheckedProject[], { target, write
   const listed: ExportedProject[] = projects.map(({ meta }) => ({
     id: meta.projectId, name: meta.name, position: projectPosition(meta)!, modelCount: meta.models.length, hasMap: hasMap(meta),
   }))
-  await zip.file(`${assets ? 'backend/' : ''}projects.json`, JSON.stringify({ projects: listed }, null, 2))
+  const exportedAt = new Date().toISOString()
+  const ships = shipsWith(look, projects)
+  await zip.file(`${assets ? 'backend/' : ''}projects.json`, JSON.stringify({ projects: listed, look, exportedAt }, null, 2))
   if (assets) {
     // The launchers' local AI setup stops without this file
     await zip.file('backend/config.json', JSON.stringify(exportedSiteConfig(EXPORT_BASE_CONFIG, undefined), null, 2))
-    await addBackendApp(zip, viewerFiles, assets, () => true, [...BACKEND_EXPORT_FILES, ...MULTI_PROJECT_BACKEND_FILES])
+    await addBackendApp(zip, viewerFiles, assets, ships, [...BACKEND_EXPORT_FILES, ...MULTI_PROJECT_BACKEND_FILES])
   }
-  else await addStandaloneApp(zip, viewerFiles, () => true, html => html.replace('<html', '<html data-eko-projects="files"'))
+  else {
+    const marks = `data-eko-projects="files" data-eko-look="${look.mode} ${look.theme}" data-eko-exported="${exportedAt}"`
+    await addStandaloneApp(zip, viewerFiles, ships, html => html.replace('<html', `<html ${marks}`))
+  }
   await zip.finish()
   return { size: zip.size, approvals: read }
 }

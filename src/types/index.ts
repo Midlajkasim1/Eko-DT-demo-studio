@@ -172,6 +172,12 @@ export interface MapCity {
 export type MapMode = '2d' | '3d'
 export type MapTheme = 'light' | 'dark'
 
+/** How the projects map looks: set in the Studio, fixed in an export */
+export interface MapLook {
+  mode: MapMode
+  theme: MapTheme
+}
+
 export interface MapConfig {
   version: 1
   camera: MapCamera
