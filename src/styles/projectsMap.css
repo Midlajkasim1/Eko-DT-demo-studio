@@ -13,6 +13,10 @@
   --map-btn: #1256b4;
   --map-on-btn: #ffffff;
   --map-problem: #f0b8b8;
+  --map-pin: #f0f3f8;
+  --map-on-pin: #0b1020;
+  --map-pin-line: #0a0f1f;
+  --map-pin-acc: #0a8fd9;
 }
 .map-layer[data-theme='light'] {
   color-scheme: light;
@@ -32,10 +36,14 @@
   --map-btn: #0d2558;
   --map-on-btn: #ffffff;
   --map-problem: #a04545;
+  --map-pin: #0d2558;
+  --map-on-pin: #ffffff;
+  --map-pin-line: #ffffff;
+  --map-pin-acc: #29a8df;
   --map-shadow: 0 2px 8px rgba(22, 35, 60, 0.18);
 }
 
-.map-layer[data-theme] { --map-radius: 8px; --map-pin: #1256b4; }
+.map-layer[data-theme] { --map-radius: 8px; }
 .map-layer[data-theme] .map-topbar { gap: 10px; background: none; }
 .map-layer[data-theme] :is(.map-crumbs, .map-pill) { box-sizing: border-box; height: 36px; background: var(--map-panel); }
 .map-layer[data-theme] .map-crumbs { padding: 0 6px; }
@@ -47,6 +55,7 @@
 
 .map-layer[data-theme] .map-marker-body--pin {
   --ring: 1px;
+  --ring-color: var(--map-pin-line);
   position: absolute;
   bottom: 8px;
   left: 0;
@@ -60,12 +69,12 @@
   background: var(--map-pin);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  color: #ffffff;
+  color: var(--map-on-pin);
   font-family: 'DM Sans', system-ui, sans-serif;
   box-shadow: none;
   filter:
-    drop-shadow(var(--ring) 0 #ffffff) drop-shadow(calc(-1 * var(--ring)) 0 #ffffff)
-    drop-shadow(0 var(--ring) #ffffff) drop-shadow(0 calc(-1 * var(--ring)) #ffffff)
+    drop-shadow(var(--ring) 0 var(--ring-color)) drop-shadow(calc(-1 * var(--ring)) 0 var(--ring-color))
+    drop-shadow(0 var(--ring) var(--ring-color)) drop-shadow(0 calc(-1 * var(--ring)) var(--ring-color))
     drop-shadow(0 2px 3px rgba(9, 14, 26, 0.45));
 }
 .map-layer[data-theme] .map-marker-body--pin::after {
@@ -79,14 +88,22 @@
   border-bottom: 0;
 }
 .map-layer[data-theme] .map-marker-body--pin:hover { --ring: 2px; }
-.map-layer[data-theme] .map-marker-selected .map-marker-body--pin { --ring: 3px; }
+.map-layer[data-theme] .map-marker-selected .map-marker-body--pin { --ring: 3px; --ring-color: var(--map-acc); }
 .map-layer[data-theme] .map-marker-dot {
   width: 8px;
   height: 8px;
-  background: var(--marker-accent, #ffffff);
-  box-shadow: 0 0 0 2px #ffffff;
+  background: var(--marker-accent, var(--map-pin-acc));
+  box-shadow: 0 0 0 1.5px var(--map-on-pin);
 }
-.map-layer[data-theme] .map-marker-count { color: rgba(255, 255, 255, 0.82); }
+.map-layer[data-theme] .map-marker-count { color: inherit; opacity: 0.75; }
+.map-layer[data-theme] .map-edge-pin {
+  border-radius: 6px;
+  border-color: var(--map-pin-line);
+  background: var(--map-pin);
+  color: var(--map-on-pin);
+}
+.map-layer[data-theme] .map-edge-pin:hover { border-color: var(--map-acc); }
+.map-layer[data-theme] .map-edge-pin svg { color: var(--map-pin-acc); }
 
 .projects-map .map-controls { inset-inline-end: 14px; }
 .projects-map .projects-logo { border-color: var(--map-bd1); }
