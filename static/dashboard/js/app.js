@@ -1718,7 +1718,7 @@
     if(window.EKO_RUNTIME === 'packaged') return true;
     /* Vite injects this. The exported viewer, served by the backend, does not. */
     if(document.querySelector('script[src*="@vite/client"]')) return false;
-    return document.title === 'EKO Digital Twin Viewer';
+    return document.title.startsWith('EKO Digital Twin');
   }
   function endFinSession(){
     try { if(window.DashboardData && window.DashboardData.stop) window.DashboardData.stop(); } catch(e){}
