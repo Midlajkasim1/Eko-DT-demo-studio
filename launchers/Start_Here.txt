@@ -21,7 +21,7 @@ What the first start does (about 30 to 60 minutes on a normal connection; the la
   - Ollama in a container named eko-dt-ollama (about 3 GB) and the language model qwen3:4b-instruct (about 2.5 GB), kept in the volume eko-dt-ollama-data.
   - The assistant is reachable only on this computer at http://127.0.0.1:11435. Eko-DT never uses another AI service, and never an Ollama you have on port 11434.
 
-Needs: 8 GB memory or more; free disk space of about 15 GB (Windows) or 20 GB (macOS); a Windows 10 22H2 / 11, macOS 13+ or Ubuntu 22.04 / 24.04 PC with hardware
+Needs: 8 GB memory or more; free disk space of about 15 GB (Windows) or 20 GB (macOS); a Windows 10 (version 2004 or newer) / 11, macOS 13+ or Ubuntu 22.04 / 24.04 PC with hardware
 virtualization turned on. Set EKO_DT_DATA to another folder (for example D:\EkoDT) before starting to keep Eko-DT's data off a small system drive.
 
 Later starts reuse everything: no download, no model download. Eko-DT also works without the assistant (rules-based answers) while it is being prepared, or if this PC

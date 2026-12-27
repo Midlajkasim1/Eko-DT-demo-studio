@@ -57,7 +57,8 @@ RedirectionGuard=no
 #endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19045
+; Windows 10 version 2004, what the AI needs (local_ai/platform_detector.py MIN_WINDOWS_BUILD): it includes the LTSC 2021 edition (19044) many industrial PCs run.
+MinVersion=10.0.19041
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
