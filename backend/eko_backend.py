@@ -262,8 +262,12 @@ def ai_setup(argv: list) -> int:
     os.chdir(BACKEND_DIR)
     shown = {"message": "Checking this PC...", "percent": 0}
 
+    progress = (C.MSG_PREPARING, C.MSG_INSTALLING, C.MSG_DOWNLOADING, C.MSG_VERIFYING)
+
     def said(text: str) -> None:                           # the setup's own messages (failures, the restart notice): keep the latest for the page
         print(f"[Eko-DT] {text}")
+        if text.startswith(C.MSG_FAILED) and shown.get("said") not in (None, *progress):
+            return                                         # a failure is told as its reason, then "see the log": the page keeps the reason
         shown["said"] = text
 
     def model_pct(pct: int) -> None:
