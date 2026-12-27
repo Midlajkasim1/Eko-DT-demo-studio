@@ -43,6 +43,7 @@ CIM = ('$c = Get-CimInstance Win32_ComputerSystem; $p = Get-CimInstance Win32_Pr
        '"$($c.HypervisorPresent)|$($p.VirtualizationFirmwareEnabled)|$($c.TotalPhysicalMemory)"')
 MEMORY = '$o = Get-CimInstance Win32_OperatingSystem; "$($o.FreePhysicalMemory)|$($o.TotalVisibleMemorySize)"'          # both in KB; read-only
 NO_RESOURCES = "ERROR_NO_SYSTEM_RESOURCES"             # what WSL says when Windows cannot give its virtual machine the resources it asks for
+RETRY_WAITS = (10, 20, 30)                             # seconds before each new try when it does: a moment later Windows usually can
 WSL_SERVICE_ERROR = re.compile(r"Error code:\s*Wsl/|Wsl/Service/")           # WSL's OWN failure (it could not run the command at all), as opposed to the command's own answer
 OWNER = ("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object "
          "{{ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}")
@@ -136,13 +137,18 @@ class Strategy:
         env = dict(ctx.env)
         env["WSL_UTF8"] = "1"
         ctx.rep.debug("wsl: " + " ".join(cmd[1:]))
-        try:
-            got = ctx.run(cmd, timeout=timeout, env=env, stdin=stdin)
-        except subprocess.TimeoutExpired:
-            raise SetupError("Windows' WSL did not respond in time. Restart the computer and start Eko-DT again; if it keeps failing, see the diagnostic log.") from None
-        except OSError:
-            return Result(1, "", "wsl.exe could not be run")
-        result = Result(got.returncode, clean(got.stdout), clean(got.stderr))
+        for wait in (*RETRY_WAITS, None):
+            try:
+                got = ctx.run(cmd, timeout=timeout, env=env, stdin=stdin)
+            except subprocess.TimeoutExpired:
+                raise SetupError("Windows' WSL did not respond in time. Restart the computer and start Eko-DT again; if it keeps failing, see the diagnostic log.") from None
+            except OSError:
+                return Result(1, "", "wsl.exe could not be run")
+            result = Result(got.returncode, clean(got.stdout), clean(got.stderr))
+            if wait is None or result.returncode == 0 or NO_RESOURCES not in result.stdout + result.stderr:
+                break
+            ctx.rep.info(f"WSL could not start its virtual machine ({NO_RESOURCES}); trying again in {wait} s")
+            time.sleep(wait)                               # (the virtual machine never started, so the command did not run: running it again is safe)
         self.guard(ctx, result, in_distro=distro)
         return result
 
