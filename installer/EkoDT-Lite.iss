@@ -165,6 +165,12 @@ Filename: "{app}\Start_Viewer_Windows.bat"; WorkingDir: "{app}"; Description: "S
 Type: filesandordirs; Name: "{app}\backend\__pycache__"
 Type: filesandordirs; Name: "{app}\logs"
 Type: files; Name: "{app}\eko-dt-port.txt"
+; What the backend writes into its own folder: the settings (with their backup) and the text of FIN documents it has read. Only an uninstall removes them: an update never
+; runs this section. The notifications and the AI are shared by all projects, under %LOCALAPPDATA%\EKO-DT, and stay.
+Type: files; Name: "{app}\backend\config.local.json*"
+Type: filesandordirs; Name: "{app}\backend\doc_cache"
+Type: dirifempty; Name: "{app}\backend"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 // Stop this installation's backend before files are replaced (upgrade) or removed (uninstall). The launcher runs `python -m local_ai.cli run`, which serves the viewer

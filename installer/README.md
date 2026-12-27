@@ -107,7 +107,7 @@ one step. The pack is about 6–7 GB; it is not inside Setup.exe, so the install
 
 Before an upgrade or uninstall, `stop-eko-dt.ps1` (shipped in the ZIP's root, so it is present in the install folder) stops only the backend process tree started from THIS
 install folder — this install's `backend\eko-backend.exe` by its exact path, or `local_ai.cli` / the launcher on its command line AND the install path. It never stops another installation, another program, or the shared
-Docker/Ollama/AI. Uninstall removes the shipped files, the app's `__pycache__`/`logs`/`eko-dt-port.txt` and the start-with-Windows entry, and keeps `config.local.json`.
+Docker/Ollama/AI. Uninstall removes the shipped files, the app's `__pycache__`/`logs`/`eko-dt-port.txt`, the start-with-Windows entry, and what the backend wrote into its folder (`config.local.json` with its backup, `doc_cache`), so the folder is gone. An upgrade keeps them.
 
 ## Code signing
 
