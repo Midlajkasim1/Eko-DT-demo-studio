@@ -215,7 +215,7 @@ class Builder:
 
     def keep_alive(self, distro: str) -> None:
         """Starts the distro again the way the setup does (one quiet process), so its Docker daemon and the AI container come back."""
-        flags = 0x8 | 0x200 | 0x08000000
+        flags = 0x200 | 0x08000000                           # CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW (see windows_setup.HIDDEN: no black window)
         self.popen(["wsl.exe", "-d", distro, "-u", "root", "--exec", "sleep", "2147483646"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 

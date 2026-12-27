@@ -33,6 +33,9 @@ GIB = 1024 ** 3
 MIN_RAM = int(7.5 * GIB)
 MIN_FREE = 15 * GIB
 PREFIX = ["wsl.exe", "-d", DISTRO, "-u", "root", "--exec", "docker"]
+# CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW: a console of its own that is never shown, so it outlives this program. Not DETACHED_PROCESS: Windows then ignores
+# CREATE_NO_WINDOW, and wsl.exe (which starts a second wsl.exe) opened an empty black window.
+HIDDEN = 0x200 | 0x08000000
 KEEPALIVE = ["sleep", "2147483646"]                    # a process that keeps the distro (and its Docker daemon) running; a distro with nothing running is shut down by WSL
 WSL_CONF = "[boot]\nsystemd=true\n\n[interop]\nenabled=false\nappendWindowsPath=false\n\n[automount]\nenabled=false\n"
 VIRT_TEXT = "Hardware virtualization is turned off on this PC and WSL 2 needs it. Ask IT to turn on Intel VT-x / AMD-V in the BIOS/UEFI settings, then start Eko-DT again."
@@ -368,7 +371,7 @@ class Strategy:
 
     def start_dockerd(self, ctx: Context) -> None:
         """No systemd: run dockerd itself in a detached wsl.exe. It is a process of the distro, so it also keeps the distro running; its output goes to /var/log/dockerd.log."""
-        flags = 0x8 | 0x200 | 0x08000000
+        flags = HIDDEN
         ctx.popen(["wsl.exe", "-d", DISTRO, "-u", "root", "--exec", "sh", "-c", "exec dockerd > /var/log/dockerd.log 2>&1"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
 
@@ -401,7 +404,7 @@ class Strategy:
         """WSL stops a distro that has nothing running, and its Docker daemon with it: one quiet background process keeps it up until the user signs out."""
         if self.keepalive_running(ctx):
             return
-        flags = 0x8 | 0x200 | 0x08000000                     # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+        flags = HIDDEN
         ctx.popen(["wsl.exe", "-d", DISTRO, "-u", "root", "--exec"] + KEEPALIVE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
         deadline = time.monotonic() + 15
         while not self.keepalive_running(ctx) and time.monotonic() < deadline:
