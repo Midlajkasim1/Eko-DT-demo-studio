@@ -35,9 +35,11 @@
   const choice = E => mode !== 'hybrid' || !finUnits(E).length ? '' : `<span class="dcGrow"></span><div class="dcLvSw" role="group" aria-label="${esc(E.t('dc.lv.switch'))}">${[['', 'sLive'], ['1', 'sDemo']].map(([v, k]) =>
     `<button type="button" class="dcTgF" data-act="dcLvDemo" data-v="${v}" aria-pressed="${(E.state.dcLvDemo || '') === v}">${esc(E.t('dc.lv.' + k))}</button>`).join('')}</div>`;
   let covered = null;                                 /* how many units of the drawing FIN has readings for */
+  /* the module's info button adds "Demo data." while the demo is loaded, as it is in Live + Demo: not beside FIN readings */
+  const tip = (E, lines) => onFin(E) && window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(lines.join('\n'), 'dc-sv', E.t('dc.mod')) : info(E, lines, 'dc-sv');
   const page = id => E => `<div class="pwarea dcSv" data-pg="${id}">
     <div class="dcScHead"><h2 class="alcardt pgtitle">${esc(E.navName('datacentre', PAGES[id].sub))}</h2>${
-      info(E, ['about', 'drag', onFin(E) ? 'fin' : 'design'].map(k => E.t('dc.sv.' + k)).concat(onFin(E) && covered ? U.t(E, 'dc.sv.units', covered) : []), 'dc-sv')}<span class="dcScSub">${esc(E.t('dc.sv.' + PAGES[id].text))}</span>${choice(E)}</div>
+      tip(E, ['about', 'drag', onFin(E) ? 'fin' : 'design'].map(k => E.t('dc.sv.' + k)).concat(onFin(E) && covered ? U.t(E, 'dc.sv.units', covered) : []))}<span class="dcScSub">${esc(E.t('dc.sv.' + PAGES[id].text))}</span>${choice(E)}</div>
     <div class="dcSvHost"></div></div>`;
   P.WIDGETS.dcEqSchem = page('dc-eqschem');
   P.WIDGETS.dcSld = page('dc-sld');
