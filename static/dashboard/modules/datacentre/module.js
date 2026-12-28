@@ -189,6 +189,7 @@
     'dc.ev.seePqTip': 'The power quality meters\' view of {t}',
     'dc.nav.pq': 'Power quality',
     'dc.nav.schem': 'Schematic',
+    'dc.nav.eqschem': 'Equipment schematic',
     'dc.nav.triage': 'Alarm Center',
     'dc.nav.capacity': 'Capacity',
     'dc.nav.cdu': 'Liquid cooling (CDU)',
@@ -1182,6 +1183,7 @@
     'dc.ev.seePqTip': 'ما سجلته عدادات جودة الطاقة عند {t}',
     'dc.nav.pq': 'جودة الطاقة',
     'dc.nav.schem': 'المخطط',
+    'dc.nav.eqschem': 'مخطط المعدات',
     'dc.nav.triage': 'مركز الإنذارات',
     'dc.nav.capacity': 'السعة',
     'dc.nav.cdu': 'التبريد السائل (CDU)',
@@ -2005,7 +2007,7 @@
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
-          { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' },
+          { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' }, { id: 'eqschem', label: 'dc.nav.eqschem', pageId: 'dc-eqschem' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
           { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'cdu', label: 'dc.nav.cdu', pageId: 'dc-cdu' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
           { id: 'eff', label: 'dc.nav.eff', pageId: 'dc-eff' }, { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' },
@@ -2163,6 +2165,9 @@
   /* drawn by schematic.js */
   L['dc-schem'] = { schemaVersion: 1, pageId: 'dc-schem', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcSchem', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  /* drawn by schematic-views.js */
+  L['dc-eqschem'] = { schemaVersion: 1, pageId: 'dc-eqschem', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcEqSchem', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   /* drawn by kpi.js */

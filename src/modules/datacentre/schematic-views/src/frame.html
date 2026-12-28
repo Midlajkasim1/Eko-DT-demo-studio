@@ -1,0 +1,27 @@
+<div class="frame">
+<header id="top">
+  <div class="brand"><span class="logo"></span><b>Data Center</b></div>
+  <div class="switches">
+    <div class="seg" id="segDraw" role="group" aria-label="Drawing"><button data-v="eq"></button><button data-v="sl"></button></div>
+    <div class="seg" id="segDetail" role="group" aria-label="Detail"><button data-v="simple">Simple</button><button data-v="full">Every unit</button></div>
+  </div>
+  <div class="tools">
+    <button class="find" id="btnFind"></button>
+    <button class="src" id="btnSrc" title="Where the values come from"><i></i><span></span></button>
+    <button class="ib" id="btnTheme" aria-label="Switch between dark and light"></button>
+    <button class="ib" id="btnMore" aria-label="More options" aria-haspopup="true"></button>
+  </div>
+</header>
+<main id="stage" tabindex="-1"></main>
+<nav id="crumb" aria-label="Level"></nav>
+<aside id="legend" aria-label="Systems and line types"></aside>
+<aside id="insp" aria-label="Equipment details" hidden></aside>
+<div id="corner"><canvas id="mini" width="220" height="132" aria-hidden="true"></canvas><div class="zoom"><button data-z="in" aria-label="Zoom in"></button><button data-z="out" aria-label="Zoom out"></button><button data-z="fit" aria-label="Show everything"></button></div></div>
+<footer id="bar"></footer>
+<div id="tip" role="tooltip" hidden></div>
+<div id="menu" class="pop" hidden></div>
+<div id="find" class="veil" hidden><div class="palette" role="dialog" aria-label="Find equipment"><label><span></span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Name, type or record ID"></label><div id="hits" role="listbox"></div><p class="hint">Enter opens it, the arrow keys move, Esc closes.</p></div></div>
+<div id="dlg" class="veil" hidden></div>
+<div id="rack" hidden></div>
+<div id="gate" hidden></div>
+</div>

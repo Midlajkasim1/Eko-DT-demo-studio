@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "vendor:boxicons": "node scripts/vendorBoxicons.mjs",
     "build:renders": "node scripts/buildBuiltinRenders.mjs",
+    "build:schematic": "node scripts/buildSchematicViews.mjs",
     "build:city": "node scripts/buildCityMap.mjs"
   },
   "dependencies": {

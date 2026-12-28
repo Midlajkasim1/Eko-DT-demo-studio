@@ -2165,3 +2165,8 @@
 .dashboard-native-container .dcLvList li span:nth-child(2){ flex:1; min-width:0 }
 .dashboard-native-container .dcLvList li b{ color:var(--t2); font-weight:400; text-align:end }
 .dashboard-native-container .dcLvSw{ display:flex; flex:none; gap:4px; margin-block-end:8px }
+
+/* Equipment schematic: the drawing fills the page (schematic-views.js) */
+.dashboard-native-container .pwarea.dcSv{ padding:0; overflow:hidden }
+.dashboard-native-container .dcSvHost{ flex:1; min-block-size:0 }
+.dashboard-native-container .dcSvHost > eko-dc-schematic{ display:block; inline-size:100%; block-size:100% }
