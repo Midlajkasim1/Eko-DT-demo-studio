@@ -2167,6 +2167,12 @@
 .dashboard-native-container .dcLvSw{ display:flex; flex:none; gap:4px; margin-block-end:8px }
 
 /* Equipment schematic: the drawing fills the page (schematic-views.js) */
-.dashboard-native-container .pwarea.dcSv{ padding:0; overflow:hidden }
-.dashboard-native-container .dcSvHost{ flex:1; min-block-size:0 }
+.dashboard-native-container .pwarea.dcSv{ gap:10px; overflow:hidden }
+.dashboard-native-container .pwarea.dcSv > .dcScHead{ flex:none }
+.dashboard-native-container .dcSvHost{ flex:1; min-block-size:0; border:1px solid var(--bd2); border-radius:8px; overflow:hidden }
+/* the dashboard's colours for the drawing, which keeps its own styles apart (eko-look.css) */
+.dashboard-native-container .dcSvHost{ --dcsBg:var(--s2); --dcsBar:var(--s2); --dcsPanel:var(--s1); --dcsHi:var(--s3); --dcsTrack:var(--s3); --dcsCell:var(--s2); --dcsBd1:var(--bd1); --dcsBd2:var(--bd2);
+  --dcsT1:var(--t1); --dcsT2:var(--t2); --dcsT3:var(--t3); --dcsAcc:var(--acc); --dcsOnAcc:var(--onAcc); --dcsPos:var(--posHue); --dcsWarn:#F5B800; --dcsCrit:#EF3348 }
+.dashboard-native-container[data-theme="light"] .dcSvHost{ --dcsBg:#F4F6F9; --dcsBar:#EDF0F4; --dcsPanel:#E9EDF3; --dcsHi:#FFFFFF; --dcsTrack:#CDD6E3; --dcsCell:#FFFFFF; --dcsWarn:var(--warn); --dcsCrit:#C4162D }
+.dashboard-native-container[data-theme="light"] .pwarea.dcSv, .dashboard-native-container[data-theme="light"] #app #shellmain #mount:has(> .pwarea.dcSv){ background:#F4F6F9 }
 .dashboard-native-container .dcSvHost > eko-dc-schematic{ display:block; inline-size:100%; block-size:100% }

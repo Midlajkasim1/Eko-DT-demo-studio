@@ -5,11 +5,22 @@
    its zoom, its selection and an open rack stay as they were. */
 (function(){
   'use strict';
-  const P = window.EKO_P;
-  if(!P || !window.EKO_DC_UI || P.WIDGETS.dcEqSchem) return;
+  const I = window.EKO_I18N, P = window.EKO_P, U = window.EKO_DC_UI;
+  if(!I || !P || !U || P.WIDGETS.dcEqSchem) return;
+  const { esc, info } = U;
   const BASE = '/static/dashboard/modules/datacentre/schematic-views/', PAGE = 'dc-eqschem';
 
-  P.WIDGETS.dcEqSchem = () => `<div class="pwarea dcSv" data-pg="${PAGE}"><div class="dcSvHost"></div></div>`;
+  [ ['sub', 'Every unit, and how power, cooling and air connect them', 'كل وحدة، وكيف تربطها الطاقة والتبريد والهواء'],
+    ['about', 'Press a unit for its details, or a line for its connection.', 'اضغط على وحدة لعرض تفاصيلها، أو على خط لعرض وصلته.'],
+    ['drag', 'Wheel zooms toward the pointer; drag pans.', 'العجلة تكبر نحو المؤشر، والسحب يحرك المخطط.'],
+    ['design', 'The figures are the design values of the site, not readings.', 'الأرقام هي قيم تصميم الموقع، وليست قراءات.'],
+    ['wait', 'The drawing is not connected to FIN yet, so it shows no figures.', 'المخطط غير متصل بنظام FIN بعد، لذلك لا يعرض أرقاما.']
+  ].forEach(([k, en, ar]) => { I.en['dc.sv.' + k] = en; I.ar['dc.sv.' + k] = ar; });
+
+  P.WIDGETS.dcEqSchem = E => `<div class="pwarea dcSv" data-pg="${PAGE}">
+    <div class="dcScHead"><h2 class="alcardt pgtitle">${esc(E.navName('datacentre', 'eqschem'))}</h2>${
+      info(E, ['about', 'drag', E.data.dataCentre ? 'design' : 'wait'].map(k => E.t('dc.sv.' + k)), 'dc-sv')}<span class="dcScSub">${esc(E.t('dc.sv.sub'))}</span></div>
+    <div class="dcSvHost"></div></div>`;
 
   /* its code is loaded the first time the page is opened */
   function load(){

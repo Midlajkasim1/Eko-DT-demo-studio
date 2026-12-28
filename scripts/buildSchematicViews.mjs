@@ -16,12 +16,12 @@ const write = (file, text) => {
   fs.writeFileSync(path.join(to, file), text)
 }
 
-/** component.js imports ./all.css: the three style sheets in one, each colour also in the older notation */
+/** component.js imports ./all.css: the four style sheets in one, each colour also in the older notation */
 const styles = {
   name: 'styles',
   setup(b) {
     b.onLoad({ filter: /[\\/]all\.css$/ }, async () => {
-      const contents = plain(read('src/style.css') + read('src/ui.css') + read('src/faults.css'))
+      const contents = plain(read('src/style.css') + read('src/ui.css') + read('src/faults.css') + read('src/eko-look.css'))
       const out = await build({ stdin: { contents, loader: 'css' }, minify: true, write: false })
       return { contents: out.outputFiles[0].text, loader: 'text' }
     })

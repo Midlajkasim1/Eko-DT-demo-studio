@@ -14,3 +14,6 @@ Our changes to his code, to repeat when he sends a new version:
 2. The two rack models are loaded as `.glb` files instead of text inside a script (`rack3d.js`, `app.js`).
 3. Where no unit of a group has a reading, its total is shown as – instead of 0 (`silent` in `state.js`, used in `app.js`, `inspector.js`
    and `views/common.js`). Anthony's own tests (`test/*.test.mjs` in his folder) pass on this copy.
+4. The EKO look is one file of its own, `src/eko-look.css`, added last by the build. Its colours come from the dashboard
+   (`--dcs...` in `module.css`), so they follow its theme.
+5. In Arabic the six group names of the Simple drawing are short ("UPS A"): the longer ones ran into each other (`src/lang/ar.js`).

@@ -1,0 +1,58 @@
+/* EKO-DT: the EKO dashboard's look for a page of one drawing (.only). The last style sheet, so it wins over Anthony's own.
+   The colours are the dashboard's: module.css hands them over on the element as --dcs…, and they follow its theme by themselves.
+   The sizes are those of the Schematic page (.dcSc…). The equipment, the lines and their colours stay his. */
+.eko-dc.only{font-size:13px;
+ --s0:var(--dcsBg);--chrome:var(--dcsBar);--s1:var(--dcsPanel);--s2:var(--dcsHi);--s3:var(--dcsTrack);--elev:var(--dcsHi);--cell:var(--dcsCell);--shade:color-mix(in srgb,var(--dcsPanel) 96%,transparent);
+ --bd:var(--dcsBd1);--bd2:var(--dcsBd2);--t1:var(--dcsT1);--t2:var(--dcsT2);--t3:var(--dcsT3);--acc:var(--dcsAcc);--sel:var(--dcsAcc);
+ --pos:var(--dcsPos);--warn:var(--dcsWarn);--wf:#F5B800;--crit:var(--dcsCrit)}
+/* the bar over the drawing */
+.only .frame{grid-template-rows:47px minmax(0,1fr) 36px}
+.only #top{gap:8px;padding:0 8px;background:var(--chrome)}
+.only .switches{order:0;width:auto}
+.only .seg{padding:2px;border-color:var(--bd2);border-radius:6px;background:none}
+.only .seg button,.only .seg.sm button{flex:none;padding:3px 10px;border-radius:4px;color:var(--t2);font-size:12px;font-weight:400}
+.eko-dc.only .seg button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,transparent);box-shadow:none;color:var(--t1);font-weight:600}
+.only .tools{gap:6px}
+.only :is(.find,.src,.ib){height:30px;border:1px solid var(--bd2);border-radius:6px;background:none;color:var(--t2);font-size:12.5px;font-weight:500}
+.only :is(.find,.ib):hover{border-color:var(--t3);background:none;color:var(--t1)}
+.only .ib{width:32px}.only .ib svg{width:16px;height:16px}.only .find svg{width:15px;height:15px}
+.only .src{border-color:transparent;padding:0 6px}
+/* the zones */
+.only #crumb{top:55px;inset-inline-start:8px}
+.only #crumb button{padding:4px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--shade);color:var(--t2);font-size:12px}
+.only #crumb button:hover{border-color:var(--bd2)}
+.only #crumb :is(.cur,[aria-pressed=true]){border-color:transparent;background:color-mix(in srgb,var(--acc) 18%,var(--s0));color:var(--t1);font-weight:600}
+.only #crumb p{font-size:12px}
+/* what lies over the drawing */
+.only #legend{inset-inline-start:8px;bottom:44px;border-color:var(--bd2);font-size:12px}
+.only .lh{padding:7px 10px;font-weight:500}.only .lh svg{width:15px;height:15px}.only .lr,.only .sts h4{font-size:12px}
+.only #corner{bottom:44px}.only #mini,.only .zoom{border-color:var(--bd2)}
+.only .zoom button{width:30px;height:30px}.only .zoom svg{width:15px;height:15px}
+.only :is(#tip,.pop,.palette,.box,#note){border-radius:8px}.only #tip{font-size:12.5px}.only #tip small{font-size:12px}
+.only .pop{width:240px;padding:8px;font-size:12.5px}.only .pop h4{font-size:12px}.only .pop button:not(.seg button){padding:6px 8px}.only .pop label{padding:7px 8px}
+.only .palette input{height:44px;font-size:14px}.only .box h2{font-size:15px}
+.only #flt{top:94px;border-radius:8px;font-size:12.5px}.only #lost{top:55px}
+/* the details, as the item panel of the Schematic page */
+.only #insp{background:var(--s1);font-size:12.5px}
+.only #insp header{gap:10px;padding:10px 12px 8px}
+.only .ph,.only .ph img{width:52px;height:56px;max-width:52px;max-height:56px;object-fit:contain}
+.only .ti h2{font:600 13px/1.35 var(--fH),sans-serif}.only .ti p{margin-top:1px;color:var(--t2);font-size:12px}.only .ti .st{margin-top:4px;color:var(--t1);font-weight:400}
+.only .x{width:24px;height:24px;border-color:var(--bd);background:var(--s2)}.only .x svg{width:13px;height:13px}
+.only .tr{gap:6px;padding:0 12px 8px}.only .tr .sum{font-size:12px}
+.only .tabs{gap:14px;padding:0 12px}.only .tabs button{padding:6px 0;color:var(--t2)}
+.only .body{padding:10px 12px 52px}   /* the viewer's own toolbar lies over the foot of the page */
+.only :is(.body,.r3v) h3{margin:14px 0 5px;color:var(--t3);font:600 11px/1.4 var(--fB),sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.only .kv dt,.only .note,.only p.pf,.only details summary,.only .pts th{font-size:12px}.only .kv>div{padding:6px 9px}.only .kv dd{font-size:13px}.only .kv.one dd{font-size:12.5px}
+.only .ab b{font-size:14px}.only .ab .tot b{font-size:16px}.only .ab :is(.a,.b){padding:7px 9px;background:var(--cell)}
+.only .row{padding:5px 6px}.only .acts{gap:6px;margin-top:12px}
+.only .acts button,.only #rack .bt2{padding:5px 12px;border-color:var(--bd2);background:none;color:var(--t2);font-size:12.5px}
+.only .acts button:hover,.only #rack .bt2:hover{border-color:var(--t3);background:none;color:var(--t1)}
+.only .acts .pri{background:var(--acc)!important;color:var(--dcsOnAcc)!important}.only .acts .pri:hover{background:var(--acc)!important;filter:brightness(1.12)}
+.only :is(.why,.what){border-radius:8px;padding:9px 11px;background:var(--cell)}.only .why h3{color:var(--t1);font-size:12.5px!important;letter-spacing:0;text-transform:none}
+/* the figures under the drawing */
+.only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}
+/* one rack in 3D */
+.only #rack{inset:47px 0 0;background:var(--s0)}.only .r3h h2{font-size:15px}.only .r3h p{font-size:12px}.only .r3v{width:300px;background:var(--s1);font-size:12.5px}.only .tg3{border-radius:6px;font-size:12px}.only #rack .bt2{background:var(--shade)}
+@container dcs (min-width:900.02px){.only #insp{top:47px;bottom:36px;width:min(320px,62cqw)}}
+@container dcs (max-width:900px){.only #crumb{top:53px}.only #legend,.only #corner{bottom:44px}.only #insp{bottom:36px;border-color:var(--bd2);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px rgb(0 0 0/.22)}.only #rack{inset:0}.only .r3v{width:100%}.only #flt{top:92px}}
+@container dcs (max-width:560px){.only .src span{display:none}}
