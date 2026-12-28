@@ -1,6 +1,6 @@
 /* Helpers shared by the four drawings. */
 import { D, E, T, nameOf, isRack, byType } from '../data.js';
-import { kW, flowing, silent, WORDS } from '../state.js';
+import { kW, flowing, silent, part, total, WORDS } from '../state.js';
 import { LOST, FROM_BATTERY } from '../faults.js';
 import { picOf, ratio } from '../draw.js';
 
@@ -28,11 +28,11 @@ export function unitView(n, S) {
 }
 const RANK = { fault: 9, alarm: 8, lost: 7, off: 6, battery: 5, one: 4, fed: 3.5, alt: 3, none: 2, run: 1, standby: 0 }, SAY = { fault: 'out of service', lost: 'without supply', battery: 'on battery', fed: 'from battery' };
 export function groupView(n, S) {
-  const L = n.ids.map(id => S[id]), sum = k => L.reduce((a, s) => a + (s[k] || 0), 0), t = n.t, k = L.reduce((a, s) => RANK[s.k] > RANK[a] ? s.k : a, 'standby'), on = L.filter(s => s.on).length, rest = L.filter(s => s.k === 'standby').length, N = L.length;
+  let of; const L = n.ids.map(id => S[id]), sum = k => { of = k; return total(L, k); }, t = n.t, k = L.reduce((a, s) => RANK[s.k] > RANK[a] ? s.k : a, 'standby'), on = L.filter(s => s.on).length, rest = L.filter(s => s.k === 'standby').length, N = L.length;
   if (silent(L)) return { k: 'none', a: '–', b: '', ab: '–', label: `${n.name}, ${WORDS.none}` };
   const avg = f => { const v = L.map(s => s[f]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   let a = '', b = '';
-  if (['UPS', 'UDB', 'UDBC', 'UPSC', 'PDU', 'SMDB', 'MCC', 'DB', 'HUPS', 'MDB'].includes(t)) { a = kW(sum('p')); b = t === 'UPS' || t === 'UPSC' ? `${Math.round((avg('load') || 0) * 100)} % load` : `${on} of ${N} energised`; }
+  if (['UPS', 'UDB', 'UDBC', 'UPSC', 'PDU', 'SMDB', 'MCC', 'DB', 'HUPS', 'MDB'].includes(t)) { a = kW(sum('p')); b = t === 'UPS' || t === 'UPSC' ? avg('load') == null ? '' : `${Math.round(avg('load') * 100)} % load` : `${on} of ${N} energised`; }
   else if (t === 'CH' || t === 'CDU' || t === 'CRAH') { a = kW(sum('q')); b = `${on} running` + (rest ? `, ${rest} standby` : ''); }
   else if (t === 'FCW' || t === 'RTU') { a = kW(sum('q')); b = `${on} of ${N} running`; }
   else if (t === 'RACKC' || t === 'RACKA') { a = kW(sum('p')); b = `${L.filter(s => s.fa && s.fb).length} of ${N} on both feeds`; }
@@ -41,6 +41,7 @@ export function groupView(n, S) {
   else if (t === 'RTH') { const r = L.map(s => parseFloat(s.a)).filter(isFinite); a = r.length ? `${N} sensors, ${(r.reduce((x, y) => x + y, 0) / r.length).toFixed(1)} °C mean` : `${N} sensors`; }
   if (t === 'RACKC' || t === 'RACKA') { const w = L.filter(s => s.k === k), of = w.length === N ? '' : `${w.length} of ${N} `; if (k === 'one' && w.length) { const f = new Set(w.map(s => s.fa ? 'A' : 'B')); b = `${of}on ${f.size === 1 ? `feed ${[...f][0]} only` : 'one feed'}`; } if (k === 'fed') { const f = new Set(n.ids.filter(id => S[id].k === 'fed').map(id => S.F.u[id].weak.join())); b = `${of}${f.size === 1 && [...f][0].length === 1 ? `feed ${[...f][0]} on battery` : 'on battery'}`; } if (k === 'lost') b = `${of}without power`; if (k === 'fault') b = `${w.length} of ${N} with a fault`; if (k === 'alt') { const h = L.filter(s => s.hot).length; if (h) b = `${h === N ? '' : `${h} of ${N} `}without cooling`; } }
   else if (SAY[k] && S.F) { const w = L.filter(s => s.k === k).length, own = k === 'fault' && !L.some(s => s.w === 'Out of service'); b = `${w} of ${N} ${own ? 'with a fault' : SAY[k]}`; if (t === 'VAV' || t === 'FD' || t === 'RTH' || w === N && (k === 'lost' || k === 'fault')) { a = b; b = ''; } }
+  if (part(L, of) && (k === 'run' || k === 'standby' || k === 'none' || k === 'alt')) b = part(L, of);
   return { k, a, b, ab: [...new Set([a, b])].filter(Boolean).join(', '), label: `${n.name}, ${WORDS[k]}, ${a}` };
 }
 export const view = (n, S) => n.ids.length > 1 && n.t !== 'HALL' ? groupView(n, S) : unitView(n, S);

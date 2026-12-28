@@ -37,9 +37,11 @@ class EkoDcSchematic extends HTMLElement {
 
   /* ---- what the page around it can call; calls made before it is ready wait for their turn ---- */
   /* values: { "UPS_A_01": { "OutputPower": 750, "UPSMode": "Normal" }, … }, by equipment name or record ID; only what changed is enough */
-  setValues(o) { this.when(() => this.api.setValues(o)); }
+  setValues(o, at) { this.when(() => this.api.setValues(o, at)); }
   /* false when the page has lost its data: the flows stop and the drawing says how old its values are */
   setConnection(ok, at) { this.when(() => this.api.connection(ok, at)); }
+  /* back to the design figures, after setValues() */
+  design() { this.when(() => this.api.design()); }
   /* equipment name or record ID; nothing clears the selection */
   select(id) { this.when(() => this.api.select(id)); }
   /* { drawing: 'equipment' | 'single-line', detail: 'every-unit' | 'simple', batch: 1 to 8 | null } */

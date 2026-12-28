@@ -123,8 +123,8 @@ function overlay() { if (!stage.scene || T3) return; const on = !A.off.has('moni
 
 /* ---------------------------------------------------------------- figures, map */
 function bar() {
-  const k = kpis(S), f = [['IT load', kW(k.it), 'Sum of the 240 racks'], ['Main boards', kW(k.facility), 'MDB_A, MDB_B and MDB_C together, after the transformer'], ['PUE', k.pue ? k.pue.toFixed(2) : '–', 'Main boards divided by IT load'], ['Cooling', kW(k.cool), 'Sum of the chillers'], ['Racks on both feeds', k.both == null ? '–' : `${k.both} of ${k.racks}`, 'Feed A and feed B available']];
-  $('#bar').innerHTML = f.map(([n, v, t]) => `<div title="${t}"><span>${n}</span><b>${v}</b></div>`).join('') + `<button id="att" class="${k.attention ? 'on' : ''}" ${k.attention ? '' : 'disabled'}><span>Needs attention</span><b>${k.attention}</b></button>`;
+  const k = kpis(S), f = [['IT load', kW(k.it), 'Sum of the 240 racks', k.of], ['Main boards', kW(k.facility), 'MDB_A, MDB_B and MDB_C together, after the transformer'], ['PUE', k.pue ? k.pue.toFixed(2) : '–', 'Main boards divided by IT load'], ['Cooling', kW(k.cool), 'Sum of the chillers', k.coolOf], ['Racks on both feeds', k.both == null ? '–' : `${k.both} of ${k.racks}`, 'Feed A and feed B available']];
+  $('#bar').innerHTML = f.map(([n, v, t, of]) => `<div title="${t}"><span>${n}</span><b>${v}</b>${of ? `<small>${of}</small>` : ''}</div>`).join('') + `<button id="att" class="${k.attention ? 'on' : ''}" ${k.attention ? '' : 'disabled'}><span>Needs attention</span><b>${k.attention ?? '–'}</b></button>`;
 }
 const mini = {
   draw() {
@@ -218,11 +218,12 @@ function events() {
 function about() { const m = D.net.meta, c = {}; D.links.forEach(l => c[l.st] = (c[l.st] || 0) + 1); dialog(`<h2>About this drawing</h2><p>${m.equipment} units, ${m.points.toLocaleString('en-US')} points and ${D.links.length.toLocaleString('en-US')} connections, read from the equipment workbook and the data flow drawings.</p><dl class="kv one"><div><dt>EKO references</dt><dd>${(c.ref || 0).toLocaleString('en-US')}</dd></div><div><dt>From the drawing only</dt><dd>${c.drawing || 0}</dd></div><div><dt>From the design only</dt><dd>${c.design || 0}</dd></div></dl><p>${T3 ? T3.about : 'Positions are schematic: they show what is connected to what, not where it stands in the building.'}</p><div class="acts"><button class="pri" data-act="dclose">Close</button></div>`); }
 
 /* values from the page around the schematic: { "UPS_A_01": { "OutputPower": 750 }, … }, keyed by equipment name or by record ID */
-let rids = null, due = 0;
-function setValues(o) {
+let rids = null, due = 0, read = null;
+function setValues(o, at) {   /* EKO-DT: at, when the values were read */
+  read = at ? new Date(at) : null;
   if (opts.values !== 'host' || !V.host) { V = { host: true }; opts.values = 'host'; A.live = false; eko?.close(); } rids ||= new Map(D.ids.filter(id => E(id).rid).map(id => [E(id).rid.replace(/^@/, ''), id])); let miss = 0;
   for (const k in o) { const id = D.eq.has(k) ? k : rids.get(k.replace(/^@/, '')); if (!id) { miss++; continue; } Object.assign(V[id] ||= {}, o[k]); }
-  if (!due) due = requestAnimationFrame(() => { due = 0; refresh(); fresh(); }); return miss;
+  if (!due) due = requestAnimationFrame(() => { due = 0; refresh(); fresh(read); }); return miss;
 }
 
   /* ---------------------------------------------------------------- start */

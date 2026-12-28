@@ -50,7 +50,7 @@
 .only .acts .pri{background:var(--acc)!important;color:var(--dcsOnAcc)!important}.only .acts .pri:hover{background:var(--acc)!important;filter:brightness(1.12)}
 .only :is(.why,.what){border-radius:8px;padding:9px 11px;background:var(--cell)}.only .why h3{color:var(--t1);font-size:12.5px!important;letter-spacing:0;text-transform:none}
 /* the figures under the drawing */
-.only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}
+.only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}.only #bar small{color:var(--t2);font-size:11.5px}
 /* one rack in 3D */
 .only #rack{inset:47px 0 0;background:var(--s0)}.only .r3h h2{font-size:15px}.only .r3h p{font-size:12px}.only .r3v{width:300px;background:var(--s1);font-size:12.5px}.only .tg3{border-radius:6px;font-size:12px}.only #rack .bt2{background:var(--shade)}
 @container dcs (min-width:900.02px){.only #insp{top:47px;bottom:36px;width:min(320px,62cqw)}}

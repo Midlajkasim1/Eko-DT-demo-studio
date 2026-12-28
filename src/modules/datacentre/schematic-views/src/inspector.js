@@ -1,6 +1,6 @@
 /* The panel on the right: what the selected unit is, what it does now, what it is connected to, all its points. */
 import { D, E, T, nameOf, pointsFor, isRack, trace, byType } from './data.js';
-import { kW, WORDS, num, silent } from './state.js';
+import { kW, WORDS, num } from './state.js';
 import { range } from './values.js';
 import { icon, LAMP } from './symbols.js';
 import { UI } from './icons.js';
@@ -33,7 +33,7 @@ const LABEL = { ActivePower: 'Power', OutputPower: 'Output power', UPSMode: 'Mod
 const btn = (id, S, extra = '') => `<button class="row" data-id="${esc(id)}">${icon(T(id))}<span class="rn1">${esc(nameOf(id))}</span>${extra}${lampEl(S[id]?.k || 'none')}</button>`;
 /* the load a unit would take if its partner on the other side were lost */
 function spare(id, S, V) {
-  const e = E(id), t = e.t; if (!['PDU', 'UPS', 'UDB'].includes(t)) return null; const racks = [...trace(id, 'down', 'power').nodes].filter(isRack), cap = num(V[id]?.RatedCapacity); if (silent(racks.map(r => S[r]))) return null;   /* EKO-DT: no rack readings, no figure */
+  const e = E(id), t = e.t; if (!['PDU', 'UPS', 'UDB'].includes(t)) return null; const racks = [...trace(id, 'down', 'power').nodes].filter(isRack), cap = num(V[id]?.RatedCapacity); if (racks.some(r => S[r].p == null)) return null;   /* EKO-DT: no rack readings, no figure */
   const it = racks.reduce((a, r) => a + (S[r].p || 0), 0);
   return { racks: racks.length, it, cap, other: e.side === 'A' ? 'B' : 'A' };
 }
@@ -53,7 +53,7 @@ export function unitHtml(id, A, S, V, live) {
     if (k.length) body += `<dl class="kv">${k.map(n => `<div><dt>${LABEL[n] || n}</dt><dd>${esc(fmt(by.get(n), v[n]))}</dd></div>`).join('')}</dl>`;
     if (s.load != null) { const cap = num(v.RatedCapacity) ?? num(v.CoolingCapacity) ?? num(v.ChillerCapacity); body += `<div class="meter"><span data-w="${Math.min(100, s.load * 100).toFixed(1)}"${s.load > 1 ? ' class="ov"' : ''}></span></div><p class="note">${Math.round(s.load * 100)} % of ${cap ? kW(cap) : 'its rating'}.</p>`; }
     const q = spare(id, S, V); if (q && q.racks) body += `<p class="note">If side ${q.other} is lost, it carries all ${q.racks} racks: ${kW(q.it)}${q.cap ? `, ${Math.round(q.it / q.cap * 100)} % of its rating` : ''}.</p>`;
-    if (t === 'HALL') { const r = D.ids.filter(x => isRack(x) && E(x).hall === (id.endsWith('1') ? 1 : 2)); body += `<dl class="kv"><div><dt>Racks</dt><dd>${r.length}</dd></div><div><dt>IT load</dt><dd>${kW(s.p)}</dd></div><div><dt>On both feeds</dt><dd>${r.filter(x => S[x].fa && S[x].fb).length}</dd></div></dl><div class="acts">${[...new Set(r.map(x => E(x).batch))].map(b => `<button data-act="batch" data-b="${b}">Batch ${b}</button>`).join('')}</div>`; }
+    if (t === 'HALL') { const r = D.ids.filter(x => isRack(x) && E(x).hall === (id.endsWith('1') ? 1 : 2)); body += `<dl class="kv"><div><dt>Racks</dt><dd>${r.length}</dd></div><div><dt>IT load</dt><dd>${kW(s.p)}</dd></div><div><dt>On both feeds</dt><dd>${r.every(x => S[x].k === 'none') ? '–' : r.filter(x => S[x].fa && S[x].fb).length}</dd></div></dl><div class="acts">${[...new Set(r.map(x => E(x).batch))].map(b => `<button data-act="batch" data-b="${b}">Batch ${b}</button>`).join('')}</div>`; }
     if (ty.what) body += `<h3>What it does</h3><p>${esc(ty.what)}</p>`; if (ty.needs?.length) body += `<h3>What it needs to run</h3><ul class="need">${ty.needs.map(x => { const m = met(x, id, S, V); return `<li class="${m == null ? 'inf' : m ? 'yes' : 'no'}">${m == null ? '' : m ? UI.check : UI.close}<span>${esc(x)}</span></li>`; }).join('')}</ul>`;
     const b = rack ? e.batch : t === 'PDU' ? E(outs[0].b).batch : null, sup = [...ins, ...outs].some(l => l.kind !== 'monitor');
     body += `<div class="acts">${rack ? `<button class="pri" data-act="rack3d">Open the rack in 3D</button>` : ''}${b ? `<button data-act="batch" data-b="${b}">Open batch ${b}</button>` : ''}${sup && t !== 'HALL' && !['LOOP', 'ROOMS', 'SERVICES', 'LIGHTING'].includes(t) ? `<button data-act="what">${A.what ? 'Clear the what-if' : 'What if this stops?'}</button><button data-act="cmp">Find a common source</button>` : ''}<button data-act="other">${A.draw === '3d' ? 'Show in the schematic' : A.draw === 'eq' ? 'Show in the single line' : 'Show the equipment'}</button></div>`;
