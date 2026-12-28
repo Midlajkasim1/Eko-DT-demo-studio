@@ -213,6 +213,7 @@ export const datacentreModule = {
     { id: 'pq', label: 'Power quality' },
     { id: 'schem', label: 'Schematic' },
     { id: 'eqschem', label: 'Equipment schematic' },
+    { id: 'sld', label: 'Single line diagram' },
     { id: 'thermal', label: 'Thermal' },
     { id: 'triage', label: 'Alarm Center' },
     { id: 'capacity', label: 'Capacity' },
@@ -229,8 +230,8 @@ export const datacentreModule = {
   // As in the reference: these four pages, with the subpages a data centre has. HVAC and the rest can be ticked.
   pages: {
     on: ['alarm-center', 'systems', 'assets', 'maintenance', 'security'],
-    // an option beside Schematic, until it is chosen
-    off: ['datacentre.eqschem', 'systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
+    // the options beside Schematic, until they are chosen
+    off: ['datacentre.eqschem', 'datacentre.sld', 'systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
       'security.intr', 'security.fire', 'security.power', 'security.nurse', 'security.health'],
   },
 } as const satisfies PluginModule

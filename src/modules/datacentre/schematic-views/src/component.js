@@ -12,7 +12,7 @@ function addFonts(base) { if (document.getElementById('eko-dcs-fonts')) return; 
 let sheet = null; const styles = () => { if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(css); } return sheet; };       // not a <style> element, so a strict security policy accepts it
 
 class EkoDcSchematic extends HTMLElement {
-  static get observedAttributes() { return ['theme', 'lang', 'drawing', 'detail', 'batch', 'selected']; }
+  static get observedAttributes() { return ['theme', 'lang', 'only', 'drawing', 'detail', 'batch', 'selected']; }
   static get version() { return VERSION; }
   constructor() { super(); this.wait = []; this.ready = new Promise(ok => { this.ok = ok; }); }
   connectedCallback() {

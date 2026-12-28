@@ -67,6 +67,6 @@ details summary{cursor:pointer;color:var(--t2);padding:6px 8px;border-radius:6px
 /* no brand and no theme button of its own */
 .embed .brand,.embed #btnTheme{display:none}.embed #top{padding-inline-start:14px}
 /* EKO-DT: a page of one drawing (only="equipment" or "single-line") */
-.only #segDraw,.only [data-act=other]{display:none}.only .src{pointer-events:none}
+.only #segDraw,:host(:not([other])) .only [data-act=other]{display:none}.only .src{pointer-events:none}
 /* where the figures come from stays readable on a narrow page too */
 .only .src span{display:inline}

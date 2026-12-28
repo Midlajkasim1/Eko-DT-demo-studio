@@ -10,7 +10,8 @@ single line diagram. Only the files these two need are here; his own pages, test
 Our changes to his code, to repeat when he sends a new version:
 
 1. `only="equipment"` or `only="single-line"` on the element: one drawing, without the switch to the other and without its own
-   connection to a server (`component.js`, `app.js`, the last lines of `ui.css`).
+   connection to a server (`component.js`, `app.js`, the last lines of `ui.css`). It can be changed while the drawing is open.
+   With the `other` attribute the button to the other drawing shows, and pressing it sends `schematic-other` to the page.
 2. The two rack models are loaded as `.glb` files instead of text inside a script (`rack3d.js`, `app.js`).
 3. Where no unit of a group has a reading, its total is shown as – instead of 0 (`silent` in `state.js`, used in `app.js`, `inspector.js`
    and `views/common.js`). Anthony's own tests (`test/*.test.mjs` in his folder) pass on this copy.
