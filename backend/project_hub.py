@@ -50,7 +50,8 @@ class Site:
 
 def _load_copy(project_id: str) -> ModuleType:
     name = f"eko_project_{project_id}"
-    spec = importlib.util.spec_from_file_location(name, os.path.join(BACKEND_DIR, "main.py"))
+    source = os.path.join(BACKEND_DIR, "main.py")
+    spec = importlib.util.spec_from_file_location(name, source if os.path.isfile(source) else source + "c")
     module = importlib.util.module_from_spec(spec)
     module.PROJECT_DIR = os.path.join(PROJECTS_DIR, project_id)
     sys.modules[name] = module

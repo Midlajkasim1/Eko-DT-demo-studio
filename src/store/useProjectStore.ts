@@ -33,8 +33,18 @@ import { useAppStore } from '@/store/useAppStore'
 
 /** How a ZIP export ended: shown by the sidebar as a notice (never a blocking alert). `instructions` only for the ZIP with the FIN backend. */
 export type ExportOutcome =
-  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string; chosenPlace?: boolean }
+  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string; chosenPlace?: boolean; fileKind?: 'installer' | 'zip' }
   | { kind: 'error'; message: string }
+
+/** Saves a blob to the browser's download folder under the given name. */
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 // One export at a time: a second call while one runs is ignored (no second download, no second notice)
 let exportInFlight = false
@@ -105,6 +115,7 @@ interface ProjectState {
   saveProject: () => Promise<void>
   deleteRecentProject: (projectId: string) => Promise<void>
   exportAsZip: () => Promise<ExportOutcome | undefined>
+  exportAsInstaller: () => Promise<ExportOutcome | undefined>
   exportFinProjectAsZip: () => Promise<ExportOutcome | undefined>
   /** Projects map → Export selected: asks where to save, then writes every project into one ZIP. Undefined when cancelled. */
   exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'look' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
@@ -349,6 +360,67 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     } catch (err) {
       if (err instanceof ExportCancelledError) return
       return { kind: 'error', message: err instanceof ExportWriteError ? err.message : exportFailureMessage(err) }
+    } finally {
+      exportInFlight = false
+    }
+  },
+
+  exportAsInstaller: async () => {
+    const { currentProject, folderHandle } = get()
+    if (!currentProject || !folderHandle || exportInFlight) return
+    exportInFlight = true
+    try {
+      const liveRenderSettings = pickRenderSettings(useAppStore.getState())
+      const metaToExport: ProjectMeta = { ...currentProject, renderSettings: liveRenderSettings }
+      const approvals = await readPointApprovalsForExport(currentProject.projectId)
+
+      // The installer is built FROM the same lightweight ZIP (src/lib/lightDistribution.ts): the browser makes the ZIP, then the Studio's local helper turns it into one
+      // Windows .exe. So the ZIP is always the fallback — nothing is lost when the installer cannot be built.
+      let blob: Blob
+      try {
+        blob = await exportProjectAsZip(folderHandle, metaToExport, 'included' in approvals ? approvals.included : null)
+      } catch (err) {
+        return { kind: 'error', message: 'Export failed: ' + exportFailureMessage(err) }
+      }
+      const safe = currentProject.name.replace(/[^a-z0-9]/gi, '_')
+      const zipName = `${safe}_Eko-DT.zip`
+
+      // The build helper (the /__eko/installer endpoint, vite.config.ts) exists only when the Studio runs from its own server (npm run dev / vite preview), and only builds on
+      // Windows with Inno Setup installed. Anywhere else the fetch fails or returns something other than the .exe, and we hand over the portable ZIP with the reason shown.
+      try {
+        const res = await fetch('/__eko/installer', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/zip',
+            'X-Eko-Project': encodeURIComponent(currentProject.name),
+            'X-Eko-Seed': encodeURIComponent(currentProject.projectId),
+          },
+          body: blob,
+        })
+        if (res.ok && (res.headers.get('Content-Type') || '').includes('application/octet-stream')) {
+          const exe = await res.blob()
+          const fileName = decodeURIComponent(res.headers.get('X-Eko-Filename') || `${safe}_Eko-DT_Setup.exe`)
+          downloadBlob(exe, fileName)
+          // Set when the backend could not be compiled into eko-backend.exe (vite.config.ts): the installer works, but downloads Python on first start.
+          const warning = decodeURIComponent(res.headers.get('X-Eko-Warning') || '')
+          const note = [pointApprovalsNote(approvals), warning].filter(Boolean).join(' ') || undefined
+          return { kind: 'success', fileName, size: exe.size, fileKind: 'installer', note }
+        }
+        let reason = ''
+        try { reason = ((await res.json()) as { error?: string }).error || '' } catch { /* not JSON: the endpoint is not there */ }
+        reason = reason.split('\n')[0].trim().slice(0, 160)  // the first line only: server errors (ISCC, PowerShell) can be very long
+        downloadBlob(blob, zipName)
+        return {
+          kind: 'success', fileName: zipName, size: blob.size, fileKind: 'zip', instructions: exportMessage(blob.size),
+          note: (reason ? `The Windows installer could not be built (${reason}). ` : 'The installer build helper did not respond. ') + 'The portable ZIP was downloaded instead.',
+        }
+      } catch {
+        downloadBlob(blob, zipName)
+        return {
+          kind: 'success', fileName: zipName, size: blob.size, fileKind: 'zip', instructions: exportMessage(blob.size),
+          note: 'The installer can only be built from the running Studio on Windows. The portable ZIP was downloaded instead.',
+        }
+      }
     } finally {
       exportInFlight = false
     }

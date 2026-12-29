@@ -28,7 +28,9 @@ from .platform_detector import PlatformInfo
 from .runner import Runner, subprocess_runner
 from .setup_state import SetupState
 
-EXIT_READY, EXIT_FAILED, EXIT_RESTART = 0, 1, 2
+# EXIT_RESTART is 3010, Windows' standard "restart required" code, and NOT 2: uv (which runs this module) exits with 2 when it fails itself, and the Windows launcher
+# would then wrongly tell the user to restart Windows.
+EXIT_READY, EXIT_FAILED, EXIT_RESTART = 0, 1, 3010
 
 
 @dataclass
@@ -69,7 +71,7 @@ class SetupManager:
     def __init__(self, backend_dir: str, info: PlatformInfo, strategy: Optional[PlatformStrategy] = None, *, env: Optional[dict] = None, run: Runner = subprocess_runner,
                  rep: Optional[Reporter] = None, state: Optional[SetupState] = None, data_dir: Optional[str] = None, approve: Optional[Callable[[str], bool]] = None,
                  docker_factory: Optional[Callable[[list], DockerManager]] = None, ollama: Optional[OllamaManager] = None, gpu: bool = False,
-                 popen: Callable = subprocess.Popen, downloader: Callable = download_verified):
+                 popen: Callable = subprocess.Popen, downloader: Callable = download_verified, on_model_progress: Optional[Callable[[int], None]] = None):
         self.backend_dir = os.path.abspath(backend_dir)
         self.info, self.strategy = info, strategy
         self.env = dict(os.environ if env is None else env)
@@ -82,6 +84,7 @@ class SetupManager:
         self.ollama = ollama or OllamaManager(C.BASE_URL, self.rep)
         self.gpu = gpu
         self.popen, self.downloader = popen, downloader
+        self.on_model_progress = on_model_progress   # the model download's percentage (every 10 %), for a progress display (the installer's AI page)
         self._cfg: Optional[dict] = None
         self._local: dict = {}
         self.ready = False                    # True only when this run prepared and verified the AI (not when it was skipped by the configuration)
@@ -172,7 +175,7 @@ class SetupManager:
         if verify_endpoint:
             verify_endpoint(ctx)
         self._step("model")
-        downloaded = self.ollama.pull_model(C.MODEL)
+        downloaded = self.ollama.pull_model(C.MODEL, shown=self.on_model_progress)
         self.state.mark_done("model", "downloaded" if downloaded else "present")
         self._step("verify")
         self.ollama.verify(C.MODEL)

@@ -79,6 +79,9 @@ graphify-out/
 /export-output/
 /eko-python/
 
+# The bundled Windows backend's build (scripts/buildBackend.ts): the Python 3.12 + Nuitka build environment and the compiled eko-backend.exe folder, rebuilt from backend/.
+/.eko-build/
+
 # Python bytecode
 __pycache__/
 

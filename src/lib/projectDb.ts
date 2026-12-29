@@ -2,10 +2,10 @@ import { get, set, del, keys, createStore } from 'idb-keyval'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
-import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
+import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
-import { loadExportAssets, type ExportAssets } from '@/lib/exportAssets'
+import { backendFile, loadExportAssets, type ExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
 import type { ArchiveWriter } from '@/lib/zipStreamWriter'
 import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
@@ -721,7 +721,12 @@ export async function addBackendApp(
 
   // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
   // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
-  for (const name of backendFiles) await zip.file(`backend/${name}`, assets.backend[name])
+  for (const name of backendFiles) {
+    const found = backendFile(assets.backend, name)
+    if (!found) throw new Error(`backend/${name} is missing from the export files. Nothing was exported.`)
+    const [path, { data, encoding }] = found
+    await zip.file(`backend/${path}`, data, { base64: encoding === 'base64' })
+  }
 
   // The lightweight distribution: the three launchers (Windows, macOS, Ubuntu; they prepare Python, Docker, Ollama and the model on the first start), the guide and the
   // file check (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.

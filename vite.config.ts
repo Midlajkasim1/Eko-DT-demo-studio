@@ -5,6 +5,9 @@ import wasm from 'vite-plugin-wasm'
 import topLevelAwait from 'vite-plugin-top-level-await'
 import path from 'path'
 import fs from 'fs'
+import os from 'node:os'
+import { buildInstaller, extractZip } from './scripts/installer.ts'
+import { buildLogPath, ensureBackendBundle } from './scripts/buildBackend.ts'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
@@ -47,6 +50,66 @@ function exportAssetsPlugin() {
     writeBundle({ dir }: { dir?: string }) {
       if (dir) fs.writeFileSync(path.join(dir, EXPORT_ASSETS_FILE), exportAssetsJson(__dirname))
     }
+  }
+}
+
+// "Export with FIN Backend" posts the finished lightweight ZIP here; this turns it into ONE Windows installer (.exe) with Inno Setup and streams it back (scripts/installer.ts).
+// It is the one-click path: the browser cannot run Inno Setup, so the Studio's own server does it. Loopback only, and only when Inno Setup is installed on Windows; otherwise
+// the browser falls back to downloading the portable ZIP (src/store/useProjectStore.ts). The same middleware serves `npm run dev` and `vite preview`.
+function installerPlugin() {
+  const isLoopback = (req: IncomingMessage): boolean => {
+    const addr = req.socket.remoteAddress || ''
+    return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1'
+  }
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (req.method !== 'POST') { res.statusCode = 405; res.end(); return }
+    if (!isLoopback(req)) { res.statusCode = 403; res.end(); return }
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
+    try {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      const zipPath = path.join(tmp, 'export.zip')
+      fs.writeFileSync(zipPath, Buffer.concat(chunks))
+      const stageDir = extractZip(zipPath, path.join(tmp, 'stage'))
+      const projectName = decodeURIComponent(String(req.headers['x-eko-project'] || 'Project'))
+      const seed = decodeURIComponent(String(req.headers['x-eko-seed'] || projectName))
+      // The bundled backend (scripts/buildBackend.ts): Python and every package compiled into eko-backend.exe, so the installed copy downloads nothing for itself. Built once
+      // and cached (the first export after a backend change waits several minutes). If it cannot be built, the installer still ships the Python backend, and the Studio says so.
+      let backendBundle: string | undefined
+      let warning = ''
+      if (process.env.EKO_NO_BUNDLE !== '1') {
+        try {
+          backendBundle = (await ensureBackendBundle(__dirname)).dir
+        } catch (err) {
+          warning = 'The backend could not be compiled, so this installer downloads Python on its first start and its Python code is readable ('
+            + (err as Error).message.split('\n')[0].slice(0, 400) + '; see ' + buildLogPath(__dirname) + ').'
+          console.warn(`[eko-backend] ${warning}`)
+        }
+      }
+      const result = buildInstaller({ stageDir, outDir: path.join(tmp, 'out'), projectName, projectSeed: seed, repoRoot: __dirname, backendBundle })
+      const exe = fs.readFileSync(result.exePath)
+      if (warning) res.setHeader('X-Eko-Warning', encodeURIComponent(warning))
+      res.setHeader('Content-Type', 'application/octet-stream')
+      res.setHeader('X-Eko-Filename', encodeURIComponent(path.basename(result.exePath)))
+      res.setHeader('Content-Disposition', `attachment; filename="${result.outputBase}.exe"`)
+      res.setHeader('Cache-Control', 'no-store')
+      res.end(exe)
+    } catch (err) {
+      res.statusCode = 500
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.end(JSON.stringify({ error: (err as Error).message }))
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  }
+  return {
+    name: 'eko-installer',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use('/__eko/installer', (req: IncomingMessage, res: ServerResponse) => { void handle(req, res) })
+    },
+    configurePreviewServer(server: { middlewares: ViteDevServer['middlewares'] }) {
+      server.middlewares.use('/__eko/installer', (req: IncomingMessage, res: ServerResponse) => { void handle(req, res) })
+    },
   }
 }
 
@@ -164,8 +227,11 @@ function dashboardFilesPlugin() {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), installerPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
   server: {
+    // The bundled backend's build (scripts/buildBackend.ts) writes and locks thousands of temporary files there while an export compiles it: watching them crashed
+    // the dev server (EBUSY). Nothing in it is part of the Studio.
+    watch: { ignored: ['**/.eko-build/**'] },
     proxy: {
       '/api/fin': {
         target: 'http://localhost:8000',
