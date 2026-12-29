@@ -35,6 +35,9 @@ Our changes to that code, to repeat when a new version arrives:
 9. Small windows, as in Studio on a laptop (a low and narrow one gets the title and the trace options on one line each, `eko-look.css`): the details stay at the side down to 640 px (`wide()` in `app.js`, `ui.css`, `faults.css`, `rack3d.js`),
    the margin around what is shown is at most a sixth of the free space (`viewOf` and `reveal` in `stage.js`; a fixed 60 px made the zoom negative
    and the drawing disappeared), the selected unit stays in view (`keep`), and the bar puts root causes of one kind together from three on.
+   The row of places ("Whole site" to "Intake") shows all of them or says that there are more: short of room its buttons stand closer together,
+   and what still does not fit is listed behind "More" (`row` and `places` in `app.js`). In the received version the last ones were cut off without a sign.
+   The same for the figures under the drawing (`figures`): each name goes over its figure, and in a very small place whole figures leave, never half a number.
 10. The note "Select a second unit" stands beside the details and the drawing leaves room for it. Cancelling, Esc or closing ends the question.
 11. The 3D rack closes when the drawing changes. In Arabic it stands beside its panel instead of behind it, and its labels keep clear of the title and the buttons.
 12. The details and the list of systems keep their scroll position when the dashboard draws its page again (`scrolled` in `app.js`).

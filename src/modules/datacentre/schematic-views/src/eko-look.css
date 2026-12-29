@@ -19,9 +19,10 @@
 .only .src{border-color:transparent;padding:0 6px}
 /* the zones */
 .only #crumb{top:55px;inset-inline-start:8px}
-.only #crumb button{padding:4px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--shade);color:var(--t2);font-size:12px}
+.only #crumb button{padding:4px var(--p,10px);border:1px solid var(--bd);border-radius:6px;background:var(--shade);color:var(--t2);font-size:12px}
 .only #crumb button:hover{border-color:var(--bd2)}
 .only #crumb :is(.cur,[aria-pressed=true]){border-color:transparent;background:color-mix(in srgb,var(--acc) 18%,var(--s0));color:var(--t1);font-weight:600}
+.only #crumb [aria-expanded=true]{border-color:var(--acc);color:var(--t1)}
 .only #crumb p{font-size:12px;line-height:1.3}
 /* what lies over the drawing */
 .only #legend{inset-inline-start:8px;bottom:44px;border-color:var(--bd2);font-size:12px}
@@ -29,7 +30,7 @@
 .only #corner{bottom:44px}.only #mini,.only .zoom{border-color:var(--bd2)}
 .only .zoom button{width:30px;height:30px}.only .zoom svg{width:15px;height:15px}
 .only :is(#tip,.pop,.palette,.box,#note){border-radius:8px}.only #tip{font-size:12.5px}.only #tip small{font-size:12px}
-.only .pop{width:240px;padding:8px;font-size:12.5px}.only .pop h4{font-size:12px}.only .pop button:not(.seg button){padding:6px 8px}.only .pop label{padding:7px 8px}
+.only .pop{width:240px;padding:8px;font-size:12.5px}.only #places{width:auto;padding:5px}.only .pop h4{font-size:12px}.only .pop button:not(.seg button){padding:6px 8px}.only .pop label{padding:7px 8px}
 .only .palette input{height:44px;font-size:14px}.only .box h2{font-size:15px}
 .only #lost{top:55px}.only #note{left:calc((100% - var(--pw,0px))/2);top:calc(94px + var(--fl,0px));max-width:calc(100% - max(var(--pw,0px),-1*var(--pw,0px)) - 16px);font-size:12.5px}
 /* the bar that says what happened */
@@ -57,6 +58,7 @@
 .only .why dl{gap:5px 12px}.only .why :is(dt,dd small,li small){font-size:12px}.only .what h4{font-size:12px}
 /* the figures under the drawing */
 .only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}.only #bar small{color:var(--t2);font-size:11.5px}.only #bar .sc{margin-inline-end:12px;padding:3px 8px;border-radius:6px}.only #bar .sc span{color:inherit}
+.only #bar.two>:not(.sc){gap:3px 5px;margin-inline-end:10px;padding-inline-end:10px}.only #bar.two>* span{font-size:11px}.only #bar.two .sc{margin-inline-end:10px;padding:2px 7px}.only #bar.two>:last-child:not(.sc){margin-inline-end:0;padding-inline-end:0}
 /* one rack in 3D */
 .only #rack{inset:47px 0 0;background:var(--s0)}.only .r3h h2{font-size:15px}.only .r3h p{font-size:12px}.only .r3v{width:300px;background:var(--s1);font-size:12.5px}.only .tg3{border-radius:6px;font-size:12px}.only[data-lang=ar] .tg3{direction:rtl}.only[data-lang=ar] .tg3.fa{border-inline:1px solid var(--bd2);border-inline-end:4px solid var(--a)}.only[data-lang=ar] .tg3.fb{border-inline:1px solid var(--bd2);border-inline-start:5px double var(--b)}.only #rack .bt2{background:var(--shade)}
 @container dcs (max-width:900px){.only #corner #mini{display:none}}
