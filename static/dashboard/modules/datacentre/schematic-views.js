@@ -61,7 +61,9 @@
   let view = null, shown = null;                      /* what it shows: 'design', the FIN equipment list it got last, or nothing yet */
 
   /* ---- FIN readings ---- */
-  const refOf = id => String(id || '').replace(/^@/, '').split(' ')[0];
+  /* an ID without the project: Data Mapping saves "p:{project}:r:abc", FIN sends "p:name:r:abc", the drawing has the project it was made from (as live.js) */
+  const refOf = id => String(id || '').replace(/^@/, '').split(' ')[0].replace(/^p:[^:]*:r:/, '');
+  const ALSO = { sourceb_available: 'soureb_available' };   /* FIN's own spelling of the point, as in Data Mapping (equipment.ts) */
   const KW = { w: .001, kw: 1, mw: 1000 }, SAME = { vdc: 'v' }, odd = new Set();
   /* the reading of a point as the drawing takes it, or null: not reporting, not ok in FIN, or in a unit that cannot be compared */
   function reading(want, p){
@@ -94,7 +96,8 @@
     view.points().forEach(want => {
       const id = want.equipment, asset = want.recordId && byUnit.get(refOf(want.recordId)), pick = (mapped.get(id) || {})[want.point];
       if(asset && !names.has(asset)) names.set(asset, new Map(asset.points.map(p => [String(p.navName || '').trim().toLowerCase(), p])));
-      const v = reading(want, pick ? byPoint.get(refOf(pick)) : asset && names.get(asset).get(want.point.toLowerCase()));
+      const own = asset && names.get(asset), n = want.point.toLowerCase();
+      const v = reading(want, pick ? byPoint.get(refOf(pick)) : own && (own.get(n) || own.get(ALSO[n])));
       (out[id] = out[id] || {})[want.point] = v;      /* null too: a reading that is gone goes from the drawing */
       if(v !== null) has.add(id);
     });
