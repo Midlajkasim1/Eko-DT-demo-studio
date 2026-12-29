@@ -13,6 +13,8 @@ export type WriteBytes = (bytes: Uint8Array) => Promise<void>
 
 const MAX_32 = 0xffffffff
 const MAX_16 = 0xffff
+// The browser reopens the file for every write
+const WRITE_SIZE = 8 * 1024 * 1024
 const ALREADY_COMPRESSED = /\.(webp|png|jpe?g|mp4|woff2?|frag|glb)$/i
 
 const CRC_TABLES = (() => {
@@ -75,6 +77,8 @@ export class ZipStreamWriter implements ArchiveWriter {
   private readonly sums = new Map<string, string>()
   private readonly stamp = dosDateTime(new Date())
   private last: Promise<unknown> = Promise.resolve()
+  private readonly waiting = new Uint8Array(WRITE_SIZE)
+  private held = 0
 
   constructor(write: WriteBytes) {
     this.write = write
@@ -90,8 +94,18 @@ export class ZipStreamWriter implements ArchiveWriter {
   }
 
   private async put(bytes: Uint8Array) {
-    await this.write(bytes)
     this.size += bytes.length
+    if (this.held + bytes.length > WRITE_SIZE) await this.flush()
+    if (bytes.length >= WRITE_SIZE) return this.write(bytes)
+    this.waiting.set(bytes, this.held)
+    this.held += bytes.length
+  }
+
+  private async flush() {
+    if (!this.held) return
+    const bytes = this.waiting.slice(0, this.held)
+    this.held = 0
+    await this.write(bytes)
   }
 
   private async add(name: string, bytes: Uint8Array, options: ArchiveFileOptions) {
@@ -186,5 +200,6 @@ export class ZipStreamWriter implements ArchiveWriter {
     end.setUint32(12, Math.min(length, MAX_32), true)
     end.setUint32(16, Math.min(start, MAX_32), true)
     await this.put(new Uint8Array(end.buffer))
+    await this.flush()
   }
 }

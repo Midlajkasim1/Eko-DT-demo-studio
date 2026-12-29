@@ -92,12 +92,16 @@ export async function exportProjects(projects: CheckedProject[], { target, look,
   let writing: string | null = null
   const zip = new ZipStreamWriter(async bytes => {
     await write(bytes)
-    onProgress?.(zip.size + bytes.length, writing)
+    onProgress?.(zip.size, writing)
   })
+  const start = (project: string | null) => {
+    writing = project
+    onProgress?.(zip.size, writing)
+  }
 
   const read: ProjectsExportResult['approvals'] = []
   for (const { handle, meta } of projects) {
-    writing = meta.name
+    start(meta.name)
     if (!assets) {
       await addStandaloneProject(handle, meta, zip, `projects/${meta.projectId}/`)
       continue
@@ -106,7 +110,7 @@ export async function exportProjects(projects: CheckedProject[], { target, look,
     read.push({ name: meta.name, result })
     await addBackendProject(handle, meta, zip, `backend/projects/${meta.projectId}/`, 'included' in result ? result.included : null)
   }
-  writing = null
+  start(null)
 
   const listed: ExportedProject[] = projects.map(({ meta }) => ({
     id: meta.projectId, name: meta.name, position: projectPosition(meta)!, modelCount: meta.models.length,
