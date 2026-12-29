@@ -44,7 +44,7 @@ class EkoDcSchematic extends HTMLElement {
   design() { this.when(() => this.api.design()); }
   /* equipment name or record ID; nothing clears the selection */
   select(id) { this.when(() => this.api.select(id)); }
-  /* { drawing: 'equipment' | 'single-line', detail: 'every-unit' | 'simple', batch: 1 to 8 | null } */
+  /* { drawing: 'equipment' | 'single-line' | '3d', detail: 'every-unit' | 'simple', batch: 1 to 8 | null } */
   view(o) { this.when(() => this.api.view(o)); }
   /* every point the drawing can read: [{ equipment, recordId, point, kind, unit }]; wait for "ready" first */
   points() { const D = this.api?.D; return D ? D.ids.flatMap(id => (D.points[D.eq.get(id).pk || D.eq.get(id).t] || []).map(p => ({ equipment: id, recordId: D.eq.get(id).rid || null, point: p.n, kind: { N: 'Number', B: 'Bool', E: 'Str' }[p.k], unit: p.u || null }))) : []; }

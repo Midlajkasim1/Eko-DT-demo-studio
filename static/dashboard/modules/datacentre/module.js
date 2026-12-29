@@ -191,6 +191,7 @@
     'dc.nav.schem': 'Schematic',
     'dc.nav.eqschem': 'Equipment schematic',
     'dc.nav.sld': 'Single line diagram',
+    'dc.nav.model3d': '3D model',
     'dc.nav.triage': 'Alarm Center',
     'dc.nav.capacity': 'Capacity',
     'dc.nav.cdu': 'Liquid cooling (CDU)',
@@ -1186,6 +1187,7 @@
     'dc.nav.schem': 'المخطط',
     'dc.nav.eqschem': 'مخطط المعدات',
     'dc.nav.sld': 'المخطط أحادي الخط',
+    'dc.nav.model3d': 'النموذج ثلاثي الأبعاد',
     'dc.nav.triage': 'مركز الإنذارات',
     'dc.nav.capacity': 'السعة',
     'dc.nav.cdu': 'التبريد السائل (CDU)',
@@ -2009,7 +2011,7 @@
       /* the entry itself opens the Overview, as in the reference; its pages are listed under it */
       { id: 'datacentre', label: 'dc.mod', icon: 'columns', pageId: 'marsa-overview', addon: true,
         subs: [ { id: 'power', label: 'dc.nav.power', pageId: 'dc-power' }, { id: 'pq', label: 'dc.nav.pq', pageId: 'dc-pq' },
-          { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' }, { id: 'eqschem', label: 'dc.nav.eqschem', pageId: 'dc-eqschem' }, { id: 'sld', label: 'dc.nav.sld', pageId: 'dc-sld' },
+          { id: 'schem', label: 'dc.nav.schem', pageId: 'dc-schem' }, { id: 'eqschem', label: 'dc.nav.eqschem', pageId: 'dc-eqschem' }, { id: 'sld', label: 'dc.nav.sld', pageId: 'dc-sld' }, { id: 'model3d', label: 'dc.nav.model3d', pageId: 'dc-model3d' },
           { id: 'thermal', label: 'dc.nav.thermal', pageId: 'dc-thermal' }, { id: 'triage', label: 'dc.nav.triage', pageId: 'dc-triage' },
           { id: 'capacity', label: 'dc.nav.capacity', pageId: 'dc-capacity' }, { id: 'cdu', label: 'dc.nav.cdu', pageId: 'dc-cdu' }, { id: 'gens', label: 'dc.nav.gens', pageId: 'dc-gens' },
           { id: 'eff', label: 'dc.nav.eff', pageId: 'dc-eff' }, { id: 'kpi', label: 'dc.nav.kpi', pageId: 'dc-kpi' },
@@ -2172,6 +2174,8 @@
     widgets: [ { id: 'page', type: 'dcEqSchem', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-sld'] = { schemaVersion: 1, pageId: 'dc-sld', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcSld', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
+  L['dc-model3d'] = { schemaVersion: 1, pageId: 'dc-model3d', archetype: 'detailPage', site: 'marsa', askChips: [],
+    widgets: [ { id: 'page', type: 'dcModel3d', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   L['dc-gens'] = { schemaVersion: 1, pageId: 'dc-gens', archetype: 'detailPage', site: 'marsa', askChips: [],
     widgets: [ { id: 'page', type: 'dcGens', grid: { x: 0, y: 0, w: 24, h: 12 } } ] };
   /* drawn by kpi.js */

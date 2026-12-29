@@ -1,9 +1,9 @@
-/* Data Centre plug-in: the Equipment schematic and Single line diagram pages, options beside Schematic (off until they are
-   ticked in Dashboard Setup). Both show Anthony's <eko-dc-schematic>: its source is in src/modules/datacentre/schematic-views, built by
+/* Data Centre plug-in: the Equipment schematic, Single line diagram and 3D model pages, options beside Schematic (off until
+   they are ticked in Dashboard Setup). All show Anthony's <eko-dc-schematic>: its source is in src/modules/datacentre/schematic-views, built by
    `npm run build:schematic` into schematic-views/. Loaded after module.js, which gives the menu entry and the page.
    The dashboard rebuilds its page on every update, so the drawing is one element that is kept and put back each time:
-   its zoom, its selection and an open rack stay as they were. The two pages share it, so a selected unit stays selected
-   from one to the other.
+   its zoom, its selection and an open rack stay as they were. The three pages share it, so a selected unit stays selected
+   from one to the other. The 3D model (about 7 MB) is loaded the first time its page is opened.
    Its figures: in Demo the design values of the site; in Live only FIN's readings, each unit found by its FIN record ID (or
    by the points chosen for it in Data Mapping), never by its name. The drawing only shows; it writes nothing to FIN. */
 (function(){
@@ -12,14 +12,18 @@
   if(!I || !P || !U || P.WIDGETS.dcEqSchem) return;
   const { esc, info, subOn } = U;
   const BASE = '/static/dashboard/modules/datacentre/schematic-views/';
-  /* page -> its place in the menu, the drawing it shows and its line under the title */
+  /* page -> its place in the menu, the drawing it shows, its line under the title and what its info icon says */
   const PAGES = {
-    'dc-eqschem': { sub: 'eqschem', only: 'equipment', text: 'sub', other: 'dc-sld' },
-    'dc-sld': { sub: 'sld', only: 'single-line', text: 'subL', other: 'dc-eqschem' }
+    'dc-eqschem': { sub: 'eqschem', only: 'equipment', text: 'sub', tip: ['about', 'drag'] },
+    'dc-sld': { sub: 'sld', only: 'single-line', text: 'subL', tip: ['about', 'drag'] },
+    'dc-model3d': { sub: 'model3d', only: '3d', text: 'subM', tip: ['about', 'turn', 'concept'] }
   };
 
   [ ['sub', 'Every unit, and how power, cooling and air connect them', 'كل وحدة، وكيف تربطها الطاقة والتبريد والهواء'],
     ['subL', 'How power gets from the utility to the racks and the plant, in symbols', 'كيف تصل الطاقة من الشبكة العامة إلى الخزائن والتجهيزات، بالرموز'],
+    ['subM', 'Every unit in a model of the building, with the same readings and states', 'كل وحدة داخل نموذج للمبنى، بالقراءات والحالات نفسها'],
+    ['turn', 'Drag turns the model, dragging with the right button moves it, and the wheel zooms. Double-click goes to a unit or opens a rack.', 'السحب يدير النموذج، والسحب بالزر الأيمن يحركه، والعجلة تكبر. النقر المزدوج ينتقل إلى وحدة أو يفتح خزانة.'],
+    ['concept', 'The layout is a concept: rooms and distances are not surveyed.', 'التوزيع المكاني تصوّري: الغرف والمسافات غير مقيسة على الواقع.'],
     ['about', 'Press a unit for its details, or a line for its connection.', 'اضغط على وحدة لعرض تفاصيلها، أو على خط لعرض وصلته.'],
     ['drag', 'Wheel zooms toward the pointer; drag pans.', 'العجلة تكبر نحو المؤشر، والسحب يحرك المخطط.'],
     ['design', 'The figures are the design values of the site, not readings.', 'الأرقام هي قيم تصميم الموقع، وليست قراءات.'],
@@ -39,10 +43,11 @@
   const tip = (E, lines) => onFin(E) && window.EKO_TIP && window.EKO_TIP.info ? window.EKO_TIP.info(lines.join('\n'), 'dc-sv', E.t('dc.mod')) : info(E, lines, 'dc-sv');
   const page = id => E => `<div class="pwarea dcSv" data-pg="${id}">
     <div class="dcScHead"><h2 class="alcardt pgtitle">${esc(E.navName('datacentre', PAGES[id].sub))}</h2>${
-      tip(E, ['about', 'drag', onFin(E) ? 'fin' : 'design'].map(k => E.t('dc.sv.' + k)).concat(onFin(E) && covered ? U.t(E, 'dc.sv.units', covered) : []))}<span class="dcScSub">${esc(E.t('dc.sv.' + PAGES[id].text))}</span>${choice(E)}</div>
+      tip(E, PAGES[id].tip.concat(onFin(E) ? 'fin' : 'design').map(k => E.t('dc.sv.' + k)).concat(onFin(E) && covered ? U.t(E, 'dc.sv.units', covered) : []))}<span class="dcScSub">${esc(E.t('dc.sv.' + PAGES[id].text))}</span>${choice(E)}</div>
     <div class="dcSvHost"></div></div>`;
   P.WIDGETS.dcEqSchem = page('dc-eqschem');
   P.WIDGETS.dcSld = page('dc-sld');
+  P.WIDGETS.dcModel3d = page('dc-model3d');
 
   /* its code is loaded the first time the page is opened */
   function load(){
@@ -110,10 +115,11 @@
       view.setAttribute('values', onFin(E) ? 'host' : 'design');
       shown = onFin(E) ? null : 'design';
       view.addEventListener('schematic-ready', () => { if(view && window.EKO) feed(window.EKO); });
-      /* its own button to the other drawing opens the other page */
-      view.addEventListener('schematic-other', () => { const D = window.EKO, to = PAGES[D.state.pageId] && PAGES[D.state.pageId].other; if(to) D.go(to, 'datacentre', PAGES[to].sub); });
+      /* its own buttons to the other drawings open their pages */
+      view.addEventListener('schematic-other', e => { const to = Object.keys(PAGES).find(k => PAGES[k].only === e.detail.drawing); if(to) window.EKO.go(to, 'datacentre', PAGES[to].sub); });
     }
-    view.toggleAttribute('other', subOn(PAGES[at.other].sub));
+    const others = Object.values(PAGES).filter(p => p !== at && subOn(p.sub)).map(p => p.only).join(' ');
+    if(view.getAttribute('other') !== others) view.setAttribute('other', others);
     const look = (window.DASHBOARD_ROOT || document.documentElement).getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     if(view.getAttribute('theme') !== look) view.setAttribute('theme', look);
     if(view.getAttribute('lang') !== E.lang) view.setAttribute('lang', E.lang);

@@ -214,6 +214,7 @@ export const datacentreModule = {
     { id: 'schem', label: 'Schematic' },
     { id: 'eqschem', label: 'Equipment schematic' },
     { id: 'sld', label: 'Single line diagram' },
+    { id: 'model3d', label: '3D model' },
     { id: 'thermal', label: 'Thermal' },
     { id: 'triage', label: 'Alarm Center' },
     { id: 'capacity', label: 'Capacity' },
@@ -231,7 +232,7 @@ export const datacentreModule = {
   pages: {
     on: ['alarm-center', 'systems', 'assets', 'maintenance', 'security'],
     // the options beside Schematic, until they are chosen
-    off: ['datacentre.eqschem', 'datacentre.sld', 'systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
+    off: ['datacentre.eqschem', 'datacentre.sld', 'datacentre.model3d', 'systems.hvac', 'systems.life', 'systems.security', 'systems.other', 'security.cams', 'security.access',
       'security.intr', 'security.fire', 'security.power', 'security.nurse', 'security.health'],
   },
 } as const satisfies PluginModule

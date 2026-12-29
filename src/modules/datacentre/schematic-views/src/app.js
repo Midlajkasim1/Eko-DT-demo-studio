@@ -7,7 +7,7 @@ import { Stage } from './stage.js';
 import { marks, curves } from './select.js';
 import { unitHtml, groupHtml, lineHtml, cmpHtml, lampEl, where, low, relName, effects } from './inspector.js';
 import { Overlay, translator } from './i18n.js';
-import { view as nodeView, hurt } from './views/common.js';
+import { view as nodeView, hurt, live as flows, LY } from './views/common.js';
 import { eqFull } from './views/eq_full.js';
 import { eqSimple } from './views/eq_simple.js';
 import { sldFull } from './views/sld_full.js';
@@ -15,29 +15,31 @@ import { sldSimple } from './views/sld_simple.js';
 import { batchScene } from './views/batch.js';
 import { Eko } from './eko.js';
 import { gate } from './gate.js';
-import { icon, SYM } from './symbols.js';
+import { icon, SYM, LAMP } from './symbols.js';
 import { UI } from './icons.js';
 import { esc } from './draw.js';
+import { hex } from './color.js';
 import { bbox } from './geom.js';
 import logoDark from './logo-dark.svg';
 import logoLight from './logo-light.svg';
 
 /* R: the element that holds the frame (the page itself, or the inside of <eko-dc-schematic>).
    opts: network, base (where assets/ is), routing (own the address bar), gate (sign-in screen), values ('design' | 'host'), theme, drawing, detail, project, server, on(event, detail)
-   opts.three: only for the 3D viewer of the Blender model, which is this program with another stage (see viewer/src) */
+   EKO-DT: the 3D model is a third drawing beside the equipment and the single line, with a stage of its own (stages.model). T3: the model while it is
+   the one showing; model: the same as soon as it is loaded */
 export function createApp(R, opts = {}) {
-  opts = { base: '', ...opts }; const T3 = opts.three || null, off = [], bind = (t, e, f) => { t.addEventListener(e, f); off.push(() => t.removeEventListener(e, f)); }, $ = (s, r = R) => r.querySelector(s), $$ = (s, r = R) => [...r.querySelectorAll(s)];
+  opts = { base: '', ...opts }; let T3 = null, model = null, gone = false; const stages = {}, off = [], bind = (t, e, f) => { t.addEventListener(e, f); off.push(() => t.removeEventListener(e, f)); }, $ = (s, r = R) => r.querySelector(s), $$ = (s, r = R) => [...r.querySelectorAll(s)];
 
 
-const keyOf = k => (T3 && !/^(theme|lang|eko)$/.test(k) ? 'eko.dc.3d.' : 'eko.dc.v2.') + k, mem = { get(k, d) { try { return JSON.parse(localStorage.getItem(keyOf(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(keyOf(k), JSON.stringify(v)); } catch { /* private window */ } } };
-const A = { draw: T3 ? '3d' : 'eq', detail: T3 ? 'full' : mem.get('detail', 'full'), batch: null, sel: [], key: null, group: null, line: null, want: [], mode: 'near', fam: 'all', tab: 'overview', cmp: null, pick: false, what: null, fail: new Set(), empty: false, heat: '', off: new Set(mem.get('off', ['monitor'])), live: false, view: nodeView };
+const keyOf = k => 'eko.dc.v2.' + k, mem = { get(k, d) { try { return JSON.parse(localStorage.getItem(keyOf(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(keyOf(k), JSON.stringify(v)); } catch { /* private window */ } } };
+const A = { draw: 'eq', flat: 'eq', detail: mem.get('detail', 'full'), batch: null, sel: [], key: null, group: null, line: null, want: [], mode: 'near', fam: 'all', tab: 'overview', cmp: null, pick: false, what: null, fail: new Set(), empty: false, heat: '', off: new Set(mem.get('off', ['monitor'])), live: false, view: nodeView };
 /* V: the points as they came. W: the same with the units that are out of service in a simulation (A.fail). S: what the drawing shows */
 let S, V, W, stage, eko; const cache = {};
 const BUILD = { 'eq-full': eqFull, 'eq-simple': eqSimple, 'sl-full': sldFull, 'sl-simple': sldSimple };
 
 /* ---------------------------------------------------------------- drawing and level */
-const sceneId = () => T3 ? '3d' : A.batch ? 'batch-' + A.batch : `${A.draw}-${A.detail}`;
-function sceneOf(id) { return cache[id] ||= T3 ? heated(T3.scene) : id.startsWith('batch') ? heated(batchScene(+id.slice(6))) : heated(BUILD[id]()); }
+const sceneId = () => T3 ? '3d' : A.batch ? 'batch-' + A.batch : `${A.flat}-${A.detail}`;
+function sceneOf(id) { return cache[id] ||= T3 ? heated(T3.scene()) : id.startsWith('batch') ? heated(batchScene(+id.slice(6))) : heated(BUILD[id]()); }
 /* racks can be coloured by power or by inlet temperature */
 const RAMP = ['#2C6FBF', '#2FA39A', '#8DBF4A', '#F0B429', '#E8663D', '#C62F4B'];
 function ramp(x) { const p = Math.max(0, Math.min(.9999, x)) * (RAMP.length - 1), i = Math.floor(p), f = p - i, c = [i, i + 1].map(j => [1, 3, 5].map(q => parseInt(RAMP[j].slice(q, q + 2), 16))); return `rgb(${[0, 1, 2].map(q => Math.round(c[0][q] + (c[1][q] - c[0][q]) * f)).join(',')})`; }
@@ -50,16 +52,41 @@ function lit() { if (A.line == null) return stage; stage.scene.drawn ||= new Set
 /* the pictures of what is selected */
 function shown() { const at = (ids, n) => ids.flatMap(x => (stage.where.get(x) || []).slice(0, n)); if (A.cmp) { const m = marks(stage, A); return [...new Set([...m.sel, ...m.near, ...m.up, ...m.down])]; } return A.line != null ? at([...new Set(A.want.flatMap(i => [D.links[i].a, D.links[i].b]))], 1) : at(A.sel); }
 function leaveRack() { if ($('#rack').hidden) return; if (window.EKO_DCS_RACK?.live) window.EKO_DCS_RACK.close(); $('#rack').hidden = true; }
-function show(o = {}) {
-  const id = sceneId(), first = !stage.scene, want = !first && A.line != null ? new Set(A.want) : null; if (stage.scene?.id !== id || o.force) { const sc = sceneOf(id); sc.id = id; insets(); stage.el.classList.remove('in'); stage.show(sc); void stage.el.offsetWidth; stage.el.classList.add('in'); mini.base = null; if (want) A.line = sameLine(want); }
-  A.key = A.group && stage.scene.nodes.find(n => n.ids.length === A.group.ids.length && n.ids.every(x => A.group.ids.includes(x)))?.key || null;
-  if (!A.sel.length && A.line == null && !A.cmp && !$('#insp').hidden) insp(false); insets(); filters(); mark();
-  if (o.go) zoomTo(o.go, first ? 0 : 1); else { const k = shown(); if (k.length && k.length < 40 && !o.fit) { stage.fit(null, 0); stage.reveal(k, 1, Math.min(.9, stage.viewOf(stage.bounds).k * 2.2)); } else stage.fit(null, o.ms ?? 0); }
-  $$('#segDraw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === A.draw)); $$('#segDetail button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === A.detail)); crumb(); hash(); panel();
+/* what is selected, in one word */
+const picked = () => A.cmp ? 'c' + A.cmp.a + A.cmp.b : A.line != null ? 'l' + A.line : A.sel.join();
+/* the names of the 3D model are measured again: a hidden or translated name had another width */
+function names() { if (!T3) return; for (const v of [...stage.nodes.values(), ...stage.groups || []]) if (v.l) v.l.w = 0; stage.dirty = true; }
+/* the stage of the drawing that is wanted; the other one rests as it is. True when it changed. The model takes over only where it has a size to measure
+   its view by: when it is ready while the page is left or hidden, late() brings it in as soon as the page is back */
+function swap() {
+  const m = A.draw === '3d' && (T3 || R.clientWidth) ? model : null, was = stage; $('#stage3').hidden = A.draw !== '3d'; R.classList.toggle('three', A.draw === '3d'); R.classList.toggle('loading', A.draw === '3d' && !m); stage = m ? stages.model : stages.flat; if (stage === was) return false;
+  $('#tip').hidden = was.paused = was.el.hidden = true; was.el.classList.remove('asking', 'whatif'); T3 = m; stage.el.hidden = stage.paused = false; stage.flow = was.flow; stage.halt = was.halt; stage.S = S; stage.el.classList.toggle('asking', A.pick); stage.resize(); stage.theme(); names(); legend(true); return true;
 }
+/* the 3D model is loaded the first time it is asked for, its program and then the model itself. Until then its place says so */
+async function getModel(o) {
+  getModel.o = o; if (getModel.on) return; getModel.on = true; const el = $('#stage3'), say = h => { el.innerHTML = `<div id="wait" role="status">${h}</div>`; }; say('<p>Loading the 3D model…</p>');
+  try {
+    window.EKO_DCS_PARTS = { D, T, E, isRack, nameOf, esc, hex, LAMP, LY, view: nodeView, live: flows }; if (!window.EKO_DCS_MODEL) await script('assets/model3d.js'); if (!window.EKO_3D) await script('data/site.js'); const m = await window.EKO_DCS_MODEL(); if (gone) return;
+    const st = stages.model = new m.Stage(el, on, m); st.names = mem.get('names', true); st.walls = mem.get('walls', true); st.paused = true; model = m;
+  } catch (e) { if (!gone) say(`<p>The 3D model could not start here.</p><p>${esc(e.message)}</p><div class="acts"><button data-act="model">Try again</button></div>`); } finally { getModel.on = false; }
+  late();
+}
+const late = () => { if (model && !T3 && A.draw === '3d' && R.clientWidth) show(getModel.o); };
+function show(o = {}) {
+  if (A.draw !== '3d') A.flat = A.draw; else if (!model) getModel(o);
+  const want = A.line != null ? new Set(A.want) : null, other = swap(), id = sceneId(), first = stage.at === undefined, fresh = stage.scene?.id !== id || !!o.force;
+  if (fresh || other) { stage.el.classList.remove('in'); if (fresh) { const sc = sceneOf(id); sc.id = id; insets(); stage.show(sc); mini.base = null; } else stage.paint(S); void stage.el.offsetWidth; stage.el.classList.add('in'); if (want) A.line = sameLine(want); }
+  A.key = A.group && stage.scene.nodes.find(n => n.ids.length === A.group.ids.length && n.ids.every(x => A.group.ids.includes(x)))?.key || null;
+  const none = !picked(), back = other && !first && !fresh && (none || stage.at === picked()); if (none && !$('#insp').hidden) insp(false); insets(); filters(); mark();
+  /* back from the other stage with nothing new selected: it stands as it was left */
+  if (o.near && T3) stage.reveal(o.near, 1); else if (back) { if (stage.fitted) stage.fit(null, 0); } else if (o.go) zoomTo(o.go, first ? 0 : 1); else { const k = shown(); if (k.length && k.length < 40 && !o.fit) { if (!T3 || first) stage.fit(null, 0); stage.reveal(k, 1, Math.min(.9, stage.viewOf(stage.bounds).k * 2.2)); } else stage.fit(null, o.ms ?? 0); }
+  $$('#segDraw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === A.draw)); $$('#segDetail button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === A.detail)); crumb(); hash(); panel(); if (other) mini.draw();
+}
+/* another drawing. The 3D model shows the racks of the batch that was open */
+function draw(x) { const b = T3 ? null : A.batch; leaveRack(); A.batch = null; A.draw = x; show(x === '3d' && b && !picked() ? { near: D.ids.filter(q => isRack(q) && E(q).batch === b) } : {}); }
 const wide = () => R.clientWidth > 640;
 function insets() {
-  const l = $('#legend'), i = $('#insp'), c = $('#corner'), f = $('#flt'), q = stage.inset = wide() ? { l: l.classList.contains('shut') ? 0 : l.offsetWidth + 14, r: i.hidden ? 50 : i.offsetWidth + (A.detail === 'simple' ? 50 : 0), t: 46, b: A.heat ? 66 : A.batch && !f.hidden ? 44 : 0 } : { l: 0, t: 44, r: 0, b: i.hidden ? 0 : Math.min(R.clientHeight * .46, i.offsetHeight) };
+  const l = $('#legend'), i = $('#insp'), c = $('#corner'), f = $('#flt'), q = stage.inset = wide() ? { l: l.classList.contains('shut') ? 0 : l.offsetWidth + 14, r: i.hidden ? 50 : i.offsetWidth + (!T3 && A.detail === 'simple' ? 50 : 0), t: 46, b: A.heat ? 66 : A.batch && !f.hidden ? 44 : 0 } : { l: 0, t: 44, r: 0, b: i.hidden ? 0 : Math.min(R.clientHeight * .46, i.offsetHeight) };
   $('#crumb').style.maxWidth = f.style.maxWidth = wide() && !i.hidden ? R.clientWidth - 28 - i.offsetWidth + 'px' : ''; if (!f.hidden) { f.classList.remove('two'); if (f.offsetHeight > 62) f.classList.add('two'); q.t += f.offsetHeight + 8; } if ($('#note')) q.t += $('#note').offsetHeight + 8;   /* the units under it can be picked too */
   $('.frame').style.setProperty('--fl', f.hidden ? '0px' : f.offsetHeight + 8 + 'px'); $('.frame').style.setProperty('--pw', wide() && !i.hidden ? (lang === 'ar' ? -1 : 1) * i.offsetWidth + 'px' : '0px');
   if (lang === 'ar') [q.l, q.r] = [q.r, q.l || (wide() ? 120 : 0)];   /* the folded panel then sits over the lower right corner, where units stand */ c.style.insetInlineEnd = (wide() && !i.hidden ? i.offsetWidth + 14 : 14) + 'px';
@@ -80,8 +107,9 @@ function route() { const [a, b, c] = decodeURIComponent(location.hash.slice(1)).
 
 /* ---------------------------------------------------------------- selection */
 let told = '';
-function tell() { const id = A.sel.length === 1 ? A.sel[0] : null, k = [id, A.sel.length, A.draw, A.detail, A.batch].join(); if (k === told) return; told = k; opts.on?.('change', { id, type: id ? T(id) : null, recordId: id ? E(id).rid || null : null, ids: A.sel.slice(), drawing: T3 ? '3d' : A.draw === 'eq' ? 'equipment' : 'single-line', detail: A.detail === 'full' ? 'every-unit' : 'simple', batch: A.batch }); }
-function mark() { tell(); A.what = result(); const on = A.sel.length || A.line != null || A.cmp; const m = on ? marks(lit(), A) : null; stage.mark(m); stage.el.classList.toggle('whatif', !!A.what); overlay(); }
+const DRAWING = { '3d': '3d', eq: 'equipment', sl: 'single-line' }, drawOf = n => Object.keys(DRAWING).find(k => DRAWING[k] === n) || 'eq';
+function tell() { const id = A.sel.length === 1 ? A.sel[0] : null, k = [id, A.sel.length, A.draw, A.detail, A.batch].join(); if (k === told) return; told = k; opts.on?.('change', { id, type: id ? T(id) : null, recordId: id ? E(id).rid || null : null, ids: A.sel.slice(), drawing: DRAWING[A.draw], detail: A.detail === 'full' ? 'every-unit' : 'simple', batch: A.batch }); }
+function mark() { tell(); A.what = result(); const on = A.sel.length || A.line != null || A.cmp; const m = on ? marks(lit(), A) : null; stage.mark(m); stage.at = picked(); stage.el.classList.toggle('whatif', !!A.what); overlay(); }
 /* a unit that a fault reaches opens with the fault, every other one with its direct connections */
 function aim() { const hit = A.sel.some(id => S.F.u[id]); if (hit && A.mode === 'near') A.mode = 'fault'; else if (!hit && A.mode === 'fault') A.mode = 'near'; }
 function pickId(id, o = {}) {
@@ -206,7 +234,7 @@ let lang = 'en', overlay2 = null;
 async function setLang(l) {
   l = /^ar/i.test(l || '') ? 'ar' : 'en'; setLang.want = l; if (l === lang) return; if (l === 'ar' && !window.EKO_DCS_AR) try { await script('assets/lang/ar.js'); } catch (e) { return console.warn('EKO schematic: ' + e.message + ' The interface stays in English.'); }
   if (setLang.want !== l || lang === l) return; overlay2?.off(); overlay2 = null; lang = l; R.dataset.lang = l; if (l === 'ar') { overlay2 = new Overlay(R, translator(window.EKO_DCS_AR, id => D.eq.has(id))); overlay2.on(); }
-  find.list = null; if (opts.routing) mem.set('lang', l); insets(); if (stage.fitted) stage.fit(null, 0); else if (A.sel.length) stage.reveal(A.sel.flatMap(x => stage.where.get(x) || []), 0); mini.draw(); opts.on?.('language', { language: l });
+  find.list = null; if (opts.routing) mem.set('lang', l); insets(); if (stage.fitted) stage.fit(null, 0); else if (A.sel.length) stage.reveal(A.sel.flatMap(x => stage.where.get(x) || []), 0); names(); mini.draw(); opts.on?.('language', { language: l });
 }
 /* a lost connection must never look live: the flows stop and the drawing says how old its values are */
 let last = null; const hms = d => d.toLocaleTimeString('en-GB');
@@ -241,7 +269,7 @@ function faults() {
 const scrolled = new WeakMap();
 const KEYS = new Set(['/', '+', '=', '-', '0', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 's', 'e', 'escape']);
 function events() {
-  $('#segDraw').onclick = e => { const b = e.target.closest('button'); if (!b) return; leaveRack(); A.batch = null; A.draw = b.dataset.v; show(); };
+  $('#segDraw').onclick = e => { const b = e.target.closest('button'); if (b) draw(b.dataset.v); };
   $('#segDetail').onclick = e => { const b = e.target.closest('button'); if (!b) return; leaveRack(); A.batch = null; A.detail = b.dataset.v; mem.set('detail', A.detail); if (A.sel.length > 1) { A.sel = []; A.group = null; insp(false); } show(); };
   $('#btnFind').onclick = () => find.open(); $('#btnSrc').onclick = () => opts.values === 'host' || opts.only ? 0 : connectBox(); $('#btnTheme').onclick = () => theme(R.dataset.theme === 'light' ? 'dark' : 'light'); $('#btnMore').onclick = e => { e.stopPropagation(); menu($('#menu').hidden); };
   $('#q').oninput = e => find.run(e.target.value); $('#q').onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); find.move(1); } if (e.key === 'ArrowUp') { e.preventDefault(); find.move(-1); } if (e.key === 'Enter') find.go(); };
@@ -259,9 +287,9 @@ function events() {
   };
   $('#insp').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; if (b.dataset.id) return pickId(b.dataset.id, { reveal: true }); if (b.dataset.tab) { A.tab = b.dataset.tab; return panel(); } const sg = b.closest('[data-seg]'); if (sg) { A[sg.dataset.seg] = b.dataset.v; panel(); return mark(); }
-    switch (b.dataset.act) { case 'close': return clear(); case 'what': return whatIf(); case 'cmp': A.pick = true; stage.el.classList.add('asking'); return note(`Select a second unit to compare with <b>${esc(nameOf(A.sel[0]))}</b>. <button data-act="nocmp">Cancel</button>`); case 'other': if (T3) return T3.link(A.sel[0]); if (opts.only) return opts.on?.('other', { id: A.sel.length === 1 ? A.sel[0] : null }); leaveRack(); A.draw = A.draw === 'eq' ? 'sl' : 'eq'; A.batch = null; return show(); case 'batch': return goBatch(+b.dataset.b, A.sel.length === 1 && isRack(A.sel[0]) && E(A.sel[0]).batch === +b.dataset.b || T(A.sel[0]) === 'PDU' ? A.sel[0] : null); case 'rack3d': return rack3d(A.sel[0]); case 'expand': return expand(A.group); case 'copy': copyText(b.dataset.copy); b.classList.add('ok'); b.innerHTML = UI.check; setTimeout(() => { b.classList.remove('ok'); b.innerHTML = UI.copy; }, 1200); }
+    switch (b.dataset.act) { case 'close': return clear(); case 'what': return whatIf(); case 'cmp': A.pick = true; stage.el.classList.add('asking'); return note(`Select a second unit to compare with <b>${esc(nameOf(A.sel[0]))}</b>. <button data-act="nocmp">Cancel</button>`); case 'other': return opts.only ? opts.on?.('other', { id: A.sel.length === 1 ? A.sel[0] : null, drawing: DRAWING[b.dataset.v] }) : draw(b.dataset.v); case 'batch': return goBatch(+b.dataset.b, A.sel.length === 1 && isRack(A.sel[0]) && E(A.sel[0]).batch === +b.dataset.b || T(A.sel[0]) === 'PDU' ? A.sel[0] : null); case 'rack3d': return rack3d(A.sel[0]); case 'expand': return expand(A.group); case 'copy': copyText(b.dataset.copy); b.classList.add('ok'); b.innerHTML = UI.check; setTimeout(() => { b.classList.remove('ok'); b.innerHTML = UI.copy; }, 1200); }
   };
-  R.addEventListener('click', e => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'nocmp') { A.pick = false; note(); } if (a === 'dclose' || e.target.id === 'dlg') $('#dlg').hidden = true; if (a === 'design') { design(); $('#dlg').hidden = true; } if (a === 'connect') connect({ base: $('#ekBase').value.trim().replace(/\/+$/, ''), proj: $('#ekProj').value.trim(), every: 5 }); if (a === 'r3close') { $('#rack').hidden = true; } if (e.target.id === 'find') find.close(); if (!e.target.closest('#menu,#btnMore')) menu(false); });
+  R.addEventListener('click', e => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'nocmp') { A.pick = false; note(); } if (a === 'dclose' || e.target.id === 'dlg') $('#dlg').hidden = true; if (a === 'design') { design(); $('#dlg').hidden = true; } if (a === 'connect') connect({ base: $('#ekBase').value.trim().replace(/\/+$/, ''), proj: $('#ekProj').value.trim(), every: 5 }); if (a === 'r3close') { $('#rack').hidden = true; } if (a === 'model') getModel({}); if (e.target.id === 'find') find.close(); if (!e.target.closest('#menu,#btnMore')) menu(false); });
   $('#menu').onclick = e => { const b = e.target.closest('button'), k = b?.dataset.m; if (b?.closest('[data-heat]')) { e.stopPropagation(); A.heat = b.dataset.v; stage.paint(S); heatKey(); insets(); if (stage.fitted) stage.fit(null, 1); return menu(true); } if (!k) return; menu(false); if (k === 'eko') connectBox(); if (k === 'full') document.fullscreenElement ? document.exitFullscreen() : R.requestFullscreen?.(); if (k === 'lang') setLang(lang === 'ar' ? 'en' : 'ar'); if (k === 'out') gate.out(R); if (k === 'keys') dialog(`<h2>Keyboard shortcuts</h2><dl class="keys">${[['Ctrl K or /', 'Find equipment'], ...(T3 ? T3.keys : [...(opts.only ? [] : [['S', 'Equipment schematic or single line']]), ['E', 'Simple or every unit']]), ['+ and -', 'Zoom'], ['0', 'Show everything'], ['Arrow keys', 'Move'], ...(opts.routing ? [['T', 'Dark or light']] : []), ['Esc', 'Clear the selection']].map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join('')}</dl><div class="acts"><button class="pri" data-act="dclose">Close</button></div>`); if (k === 'about') about(); };
   $('#menu').onchange = e => { if (e.target.id === 'mFlow') { stage.flow = e.target.checked; mem.set('flow', stage.flow); stage.dirty = true; } if (e.target.id === 'mNames' || e.target.id === 'mWalls') { const k = e.target.id === 'mNames' ? 'names' : 'walls'; stage[k] = e.target.checked; mem.set(k, stage[k]); stage.regroup(); } };
   /* the whole window listens when the schematic is the page; inside another page only while it has the focus */
@@ -270,9 +298,9 @@ function events() {
     if (!opts.routing && (e.target.matches?.('input,textarea,select') || KEYS.has(e.key.toLowerCase()) || (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) e.stopPropagation(); if (gate.shown) return; const k = e.key, typing = e.target instanceof Element && e.target.matches('input,textarea,select'); if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') { e.preventDefault(); return $('#find').hidden ? find.open() : find.close(); }
     if (k === 'Escape') { if (!$('#rack').hidden) return window.EKO_DCS_RACK?.close?.(); if (!$('#find').hidden) return find.close(); if (!$('#dlg').hidden) return $('#dlg').hidden = true; if (!$('#menu').hidden) return menu(false); if (A.pick) { A.pick = false; return note(); } if (A.sel.length || A.line != null || A.cmp) return clear(); if (A.batch) { A.batch = null; return show(); } return stage.fit(null, 1); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || !$('#rack').hidden || !$('#dlg').hidden) return; const f = stage.free(), pan = (x, y) => { e.preventDefault(); if (T3) return stage.pan(x, y); stage.fitted = false; stage.to({ ...stage.cam, x: stage.cam.x + x * f.w * .16 / stage.cam.k, y: stage.cam.y + y * f.h * .16 / stage.cam.k }, 0); };
-    if (k === '/') { e.preventDefault(); find.open(); } else if (k === '+' || k === '=') stage.zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.35, 1); else if (k === '-') stage.zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1 / 1.35, 1); else if (k === '0') stage.fit(null, 1); else if (k === 'ArrowLeft') pan(-1, 0); else if (k === 'ArrowRight') pan(1, 0); else if (k === 'ArrowUp') pan(0, -1); else if (k === 'ArrowDown') pan(0, 1); else if (opts.routing && (k === 't' || k === 'T')) $('#btnTheme').click(); else if (T3) return; else if (!opts.only && (k === 's' || k === 'S')) { A.batch = null; A.draw = A.draw === 'eq' ? 'sl' : 'eq'; show(); } else if (k === 'e' || k === 'E') $(`#segDetail [data-v=${A.detail === 'full' ? 'simple' : 'full'}]`).click();
+    if (k === '/') { e.preventDefault(); find.open(); } else if (k === '+' || k === '=') stage.zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.35, 1); else if (k === '-') stage.zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1 / 1.35, 1); else if (k === '0') stage.fit(null, 1); else if (k === 'ArrowLeft') pan(-1, 0); else if (k === 'ArrowRight') pan(1, 0); else if (k === 'ArrowUp') pan(0, -1); else if (k === 'ArrowDown') pan(0, 1); else if (opts.routing && (k === 't' || k === 'T')) $('#btnTheme').click(); else if (T3) return; else if (!opts.only && (k === 's' || k === 'S')) draw(A.draw === 'eq' ? 'sl' : 'eq'); else if (k === 'e' || k === 'E') $(`#segDetail [data-v=${A.detail === 'full' ? 'simple' : 'full'}]`).click();
   });
-  if (opts.routing) bind(window, 'popstate', () => { route(); show(); insp(!!A.sel.length); }); let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { insets(); if (stage.fitted) stage.fit(null, 0); else keep(0); mini.draw(); }, 120); }); ro.observe(R); off.push(() => ro.disconnect());
+  if (opts.routing) bind(window, 'popstate', () => { route(); show(); insp(!!A.sel.length); }); let rt; const ro = new ResizeObserver(() => { late(); clearTimeout(rt); rt = setTimeout(() => { insets(); if (stage.fitted) stage.fit(null, 0); else keep(0); mini.draw(); }, 120); }); ro.observe(R); off.push(() => ro.disconnect());
 }
 function about() { const m = D.net.meta, c = {}; D.links.forEach(l => c[l.st] = (c[l.st] || 0) + 1); dialog(`<h2>About this drawing</h2><p>${m.equipment} units, ${m.points.toLocaleString('en-US')} points and ${D.links.length.toLocaleString('en-US')} connections, read from the equipment workbook and the data flow drawings.</p><dl class="kv one"><div><dt>EKO references</dt><dd>${(c.ref || 0).toLocaleString('en-US')}</dd></div><div><dt>From the drawing only</dt><dd>${c.drawing || 0}</dd></div><div><dt>From the design only</dt><dd>${c.design || 0}</dd></div></dl><p>${T3 ? T3.about : 'Positions are schematic: they show what is connected to what, not where it stands in the building.'}</p><div class="acts"><button class="pri" data-act="dclose">Close</button></div>`); }
 
@@ -288,20 +316,20 @@ function setValues(o, at) {   /* EKO-DT: at, when the values were read */
   /* ---------------------------------------------------------------- start */
   load(opts.network); W = V = designPoints(); S = readAll(V); $('#segDraw [data-v=eq]').innerHTML = `${UI.eq}<span>Equipment <em>schematic</em></span>`; $('#segDraw [data-v=sl]').innerHTML = `${UI.sl}<span>Single line <em>diagram</em></span>`; $('#btnFind').innerHTML = `${UI.search}<span>Find equipment</span><kbd>Ctrl K</kbd>`; $('#btnMore').innerHTML = UI.more; $('.palette label span').innerHTML = UI.search; $('[data-z=in]').innerHTML = UI.plus; $('[data-z=out]').innerHTML = UI.minus; $('[data-z=fit]').innerHTML = UI.fit;
   if (opts.only) { opts.drawing = opts.only; R.classList.add('only'); }   /* EKO-DT: a page of one drawing: no switch to the other one, no connection of its own */
-  if (opts.drawing) A.draw = opts.drawing === 'single-line' ? 'sl' : 'eq'; if (opts.detail) A.detail = opts.detail === 'simple' ? 'simple' : 'full'; else if (R.clientWidth < 1000 && mem.get('detail', null) == null) A.detail = 'simple';   /* a narrow box starts simple */ R.classList.toggle('embed', !opts.routing);
+  if (opts.drawing) A.draw = drawOf(opts.drawing); if (opts.detail) A.detail = opts.detail === 'simple' ? 'simple' : 'full'; else if (R.clientWidth < 1000 && mem.get('detail', null) == null) A.detail = 'simple';   /* a narrow box starts simple */ R.classList.toggle('embed', !opts.routing);
   /* opened from the EKO menu: the project is in the address (…#proj=name), or in the address of the page around it */
   let START = null; if (opts.routing) { START = location.hash.match(/proj=([\w-]+)/)?.[1] || null; if (START) history.replaceState(null, '', '#'); }
-  stage = T3 ? new T3.Stage($('#stage'), on, T3) : new Stage($('#stage'), on); if (T3) { A.detail = 'full'; stage.names = mem.get('names', true); stage.walls = mem.get('walls', true); } theme(opts.theme || mem.get('theme', 'dark')); stage.flow = mem.get('flow', true); legend(); events(); source(opts.values === 'host' ? 'Waiting for values' : 'Design values', opts.values === 'host' ? 'wait' : ''); if (opts.values === 'host') { V = { host: true }; values(); } stage.S = S; bar(); if (opts.routing) route(); show(); if (A.sel.length) insp(true); mini.draw();
+  stage = stages.flat = new Stage($('#stage'), on); theme(opts.theme || mem.get('theme', 'dark')); stage.flow = mem.get('flow', true); legend(); events(); source(opts.values === 'host' ? 'Waiting for values' : 'Design values', opts.values === 'host' ? 'wait' : ''); if (opts.values === 'host') { V = { host: true }; values(); } stage.S = S; bar(); if (opts.routing) route(); show(); if (A.sel.length) insp(true); mini.draw();
   const near = () => { for (const f of [() => parent.location.href, () => top.location.href, () => document.referrer]) try { const m = f().match(/\/(?:finMobile|finStack|finUi|ui|proj|api)\/([A-Za-z]\w*)/); if (m) return m[1]; } catch { /* another origin */ } return null; }, pod = /\/pod\//.test(location.pathname);
   const enter = () => { if (opts.project) return connect({ base: opts.server || location.origin, proj: opts.project, every: 5 }); if (!opts.routing) return; const proj = START || near() || mem.get('eko', {}).proj; if (location.protocol !== 'file:' && (pod || START)) proj ? connect({ base: location.origin, proj, every: 5 }) : connectBox('Which project holds this data center?'); };
   const l0 = opts.lang || (opts.routing && mem.get('lang', 'en')); if (l0) setLang(l0);
   if (opts.gate && !pod) gate.start(R, enter); else enter();
 
   return {
-    A, stage, D, get S() { return S; }, get V() { return V; }, get W() { return W; }, get faults() { return S.F; }, fail(ids) { [].concat(ids).forEach(id => D.eq.has(id) && A.fail.add(id)); again(); }, restore(ids) { restore(ids && [].concat(ids)); }, batteries(empty) { A.empty = !!empty; again(); }, scope: ids => scope(S.F, ids), show, pickId, clear, goBatch, connect, design, refresh, find, theme, lang: setLang, setValues, zoomTo, designValues: designPoints, ready: true,
+    A, get stage() { return stage; }, D, get S() { return S; }, get V() { return V; }, get W() { return W; }, get faults() { return S.F; }, fail(ids) { [].concat(ids).forEach(id => D.eq.has(id) && A.fail.add(id)); again(); }, restore(ids) { restore(ids && [].concat(ids)); }, batteries(empty) { A.empty = !!empty; again(); }, scope: ids => scope(S.F, ids), show, pickId, clear, goBatch, connect, design, refresh, find, theme, lang: setLang, setValues, zoomTo, designValues: designPoints, ready: true,
     select(id) { if (!id) return clear(); if (!D.eq.has(id)) { rids ||= new Map(D.ids.filter(q => E(q).rid).map(q => [E(q).rid.replace(/^@/, ''), q])); id = rids.get(String(id).replace(/^@/, '')); } if (id) pickId(id, { reveal: true }); return !!id; },
-    view(v) { if (v.batch != null) return goBatch(v.batch); if (v.only || v.drawing) leaveRack(); if (v.only) { opts.only = v.only; A.draw = v.only === 'single-line' ? 'sl' : 'eq'; } if (v.drawing && !opts.only) A.draw = v.drawing === 'single-line' ? 'sl' : 'eq'; if (v.detail) A.detail = v.detail === 'simple' ? 'simple' : 'full'; A.batch = null; show(); },
+    view(v) { if (v.batch != null) return goBatch(v.batch); if (v.detail) A.detail = v.detail === 'simple' ? 'simple' : 'full'; if (v.only) opts.only = v.only; const x = v.only || !opts.only && v.drawing; if (x) return draw(drawOf(x)); A.batch = null; show(); },
     connection(ok, at) { ok ? fresh(at && new Date(at)) : lost(); },
-    pause(p) { stage.paused = !!p; stage.dirty = true; if (!p) $$('#insp .body,#legend').forEach(e => { if (scrolled.get(e)) e.scrollTop = scrolled.get(e); }); }, destroy() { overlay2?.mo.disconnect(); eko?.close(); off.forEach(f => f()); stage.destroy(); window.EKO_DCS_RACK?.live && window.EKO_DCS_RACK.close(); }
+    pause(p) { stage.paused = !!p; stage.dirty = true; if (!p) late(); if (!p) $$('#insp .body,#legend').forEach(e => { if (scrolled.get(e)) e.scrollTop = scrolled.get(e); }); }, destroy() { overlay2?.mo.disconnect(); eko?.close(); off.forEach(f => f()); gone = true; Object.values(stages).forEach(s => s.destroy()); window.EKO_DCS_RACK?.live && window.EKO_DCS_RACK.close(); }
   };
 }
