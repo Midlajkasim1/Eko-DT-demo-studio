@@ -6,8 +6,7 @@ import topLevelAwait from 'vite-plugin-top-level-await'
 import path from 'path'
 import fs from 'fs'
 import os from 'node:os'
-import { buildInstaller, extractZip } from './scripts/installer.ts'
-import { buildLogPath, ensureBackendBundle } from './scripts/buildBackend.ts'
+import { installerFromZip, installerJobs } from './scripts/installerJobs.ts'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
@@ -61,37 +60,26 @@ function installerPlugin() {
     const addr = req.socket.remoteAddress || ''
     return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1'
   }
+  const jobs = installerJobs(__dirname)
+  const fromStudio = (req: IncomingMessage) => (req.headers['sec-fetch-site'] ?? 'same-origin') === 'same-origin'
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (!isLoopback(req) || !fromStudio(req)) { res.statusCode = 403; res.end(); return }
+    if (/^\/jobs(\/|\?|$)/.test(req.url ?? '')) return jobs(req, res)
     if (req.method !== 'POST') { res.statusCode = 405; res.end(); return }
-    if (!isLoopback(req)) { res.statusCode = 403; res.end(); return }
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
     try {
       const chunks: Buffer[] = []
       for await (const chunk of req) chunks.push(chunk as Buffer)
       const zipPath = path.join(tmp, 'export.zip')
       fs.writeFileSync(zipPath, Buffer.concat(chunks))
-      const stageDir = extractZip(zipPath, path.join(tmp, 'stage'))
       const projectName = decodeURIComponent(String(req.headers['x-eko-project'] || 'Project'))
       const seed = decodeURIComponent(String(req.headers['x-eko-seed'] || projectName))
-      // The bundled backend (scripts/buildBackend.ts): Python and every package compiled into eko-backend.exe, so the installed copy downloads nothing for itself. Built once
-      // and cached (the first export after a backend change waits several minutes). If it cannot be built, the installer still ships the Python backend, and the Studio says so.
-      let backendBundle: string | undefined
-      let warning = ''
-      if (process.env.EKO_NO_BUNDLE !== '1') {
-        try {
-          backendBundle = (await ensureBackendBundle(__dirname)).dir
-        } catch (err) {
-          warning = 'The backend could not be compiled, so this installer downloads Python on its first start and its Python code is readable ('
-            + (err as Error).message.split('\n')[0].slice(0, 400) + '; see ' + buildLogPath(__dirname) + ').'
-          console.warn(`[eko-backend] ${warning}`)
-        }
-      }
-      const result = buildInstaller({ stageDir, outDir: path.join(tmp, 'out'), projectName, projectSeed: seed, repoRoot: __dirname, backendBundle })
-      const exe = fs.readFileSync(result.exePath)
+      const { exePath, warning } = await installerFromZip(__dirname, zipPath, tmp, projectName, seed)
+      const exe = fs.readFileSync(exePath)
       if (warning) res.setHeader('X-Eko-Warning', encodeURIComponent(warning))
       res.setHeader('Content-Type', 'application/octet-stream')
-      res.setHeader('X-Eko-Filename', encodeURIComponent(path.basename(result.exePath)))
-      res.setHeader('Content-Disposition', `attachment; filename="${result.outputBase}.exe"`)
+      res.setHeader('X-Eko-Filename', encodeURIComponent(path.basename(exePath)))
+      res.setHeader('Content-Disposition', `attachment; filename="${path.basename(exePath)}"`)
       res.setHeader('Cache-Control', 'no-store')
       res.end(exe)
     } catch (err) {

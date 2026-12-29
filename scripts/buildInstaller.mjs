@@ -38,7 +38,7 @@ async function main() {
     const zip = path.resolve(a.zip)
     stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
     console.log(`Extracting ${zip} ...`)
-    extractZip(zip, stageDir)
+    await extractZip(zip, stageDir)
   }
   const outDir = path.resolve(a.out || (a.zip ? path.dirname(path.resolve(a.zip)) : path.join(stageDir, '..')))
 
@@ -53,7 +53,7 @@ async function main() {
     }
   }
 
-  const result = buildInstaller({
+  const result = await buildInstaller({
     stageDir,
     outDir,
     projectName: a.name,

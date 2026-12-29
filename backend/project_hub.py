@@ -49,6 +49,7 @@ class Site:
 
 
 def _load_copy(project_id: str) -> ModuleType:
+    # From the file, never the compiled module: a compiled module has one set of globals, so projects would share it
     name = f"eko_project_{project_id}"
     source = os.path.join(BACKEND_DIR, "main.py")
     spec = importlib.util.spec_from_file_location(name, source if os.path.isfile(source) else source + "c")
@@ -210,6 +211,9 @@ async def me(request: Request):
     if not signed:
         return JSONResponse({"error": "session_required", "message": "Sign in to open a project."}, status_code=401)
     return {"user_id": next(iter(signed["logins"].values())).username, "site": "", "role": None}
+
+
+front.get("/__eko/instance")(ANY.eko_instance)
 
 
 @front.get("/projects.json")

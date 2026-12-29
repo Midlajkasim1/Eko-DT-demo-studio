@@ -4,11 +4,13 @@
  * endpoint (vite.config.ts), and scripts/buildInstaller.mjs is a standalone command for the same thing. Windows only — ISCC is a Windows tool. On any failure it throws
  * with ISCC's own output, and the caller falls back to handing over the portable ZIP.
  */
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { promisify } from 'node:util'
 
+const run = promisify(execFile)
 const ISS_FILE = 'EkoDT-Lite.iss'
 
 /** Known places ISCC lives, in the order we try them. EKO_ISCC in the environment wins, for a non-standard install. */
@@ -44,11 +46,11 @@ export function safeName(name: string): string {
 }
 
 /** Extracts a lightweight export ZIP into destDir (emptied first) with Windows' built-in Expand-Archive. Returns destDir. Windows only. */
-export function extractZip(zipPath: string, destDir: string): string {
+export async function extractZip(zipPath: string, destDir: string, signal?: AbortSignal): Promise<string> {
   fs.rmSync(destDir, { recursive: true, force: true })
   fs.mkdirSync(destDir, { recursive: true })
   const ps = `$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath ${JSON.stringify(zipPath)} -DestinationPath ${JSON.stringify(destDir)} -Force`
-  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { encoding: 'utf8' })
+  await run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { signal, windowsHide: true, maxBuffer: 64 * 1024 * 1024 })
   return destDir
 }
 
@@ -57,6 +59,8 @@ export interface BuildInstallerOptions {
   outDir: string            // where the .exe is written
   projectName: string       // e.g. "ADNOC" — shown in the wizard and Add/Remove Programs
   projectSeed: string       // stable per project (the project id), for the upgrade GUID
+  appName?: string          // the installed app's name; default "<projectName> Eko-DT"
+  signal?: AbortSignal
   version?: string          // default 1.0.0
   signTool?: string         // an Inno SignTool name; omit to leave the installer unsigned
   repoRoot?: string         // where installer/EkoDT-Lite.iss lives; default: two levels up from this file's dir at build time
@@ -66,13 +70,15 @@ export interface BuildInstallerOptions {
 /** What the bundled backend replaces in the export's backend/: the Python code (compiled into eko-backend.exe) and the files only the uv/Python path needs. */
 const REPLACED_BY_BUNDLE = new Set(['requirements.txt', 'requirements.lock', 'local_ai/bootstrap_uv.ps1', 'local_ai/bootstrap_uv.sh', 'local_ai/uv-pins.txt'])
 
-function removeBackendCode(dir: string, backendRoot: string): void {
+function removeBackendCode(dir: string, backendRoot: string, keep: string[]): void {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     const rel = path.relative(backendRoot, full).replace(/\\/g, '/')
     if (entry.isDirectory()) {
       if (entry.name === '__pycache__') fs.rmSync(full, { recursive: true, force: true })
-      else removeBackendCode(full, backendRoot)
+      else removeBackendCode(full, backendRoot, keep)
+    } else if (keep.includes(rel)) {
+      continue
     } else if (entry.name.endsWith('.py') || entry.name.endsWith('.pyc') || REPLACED_BY_BUNDLE.has(rel)) {
       fs.rmSync(full, { force: true })
     }
@@ -83,9 +89,9 @@ function removeBackendCode(dir: string, backendRoot: string): void {
  * backend/ (so the program's modules sit where their source did, and every path the backend computes from __file__ is unchanged), and the launcher that runs it. */
 export function applyBackendBundle(stageDir: string, bundleDir: string, repoRoot: string): void {
   const backend = path.join(stageDir, 'backend')
-  if (fs.existsSync(path.join(backend, 'projects.json'))) throw new Error('The Windows installer holds one project, and this export holds several. Use its ZIP as it is.')
   if (!fs.existsSync(path.join(bundleDir, 'eko-backend.exe'))) throw new Error(`The bundled backend is incomplete: ${bundleDir} has no eko-backend.exe.`)
-  removeBackendCode(backend, backend)
+  // project_hub.py loads one copy of main per project from this file
+  removeBackendCode(backend, backend, fs.existsSync(path.join(backend, 'projects.json')) ? ['main.py', 'main.pyc'] : [])
   fs.cpSync(bundleDir, backend, { recursive: true, force: true })
   const launcher = fs.readFileSync(path.join(repoRoot, 'launchers', 'Start_Viewer_Windows_Bundled.bat'), 'utf8')
   fs.writeFileSync(path.join(stageDir, 'Start_Viewer_Windows.bat'), launcher.replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n'))
@@ -98,7 +104,7 @@ export interface BuildInstallerResult {
 }
 
 /** Runs ISCC and returns the built .exe path. Throws (with ISCC's output) if Inno Setup is missing, the stage is incomplete, or the compile fails. */
-export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResult {
+export async function buildInstaller(opts: BuildInstallerOptions): Promise<BuildInstallerResult> {
   const iscc = findISCC()
   if (!iscc) {
     throw new Error('Inno Setup (ISCC.exe) was not found. Install Inno Setup 6, or set EKO_ISCC to its ISCC.exe, to build the Windows installer.')
@@ -121,7 +127,7 @@ export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResul
   const q = (v: string) => `"${v.replace(/"/g, '""')}"`
   const wrapperLines = [
     `#define Stage ${q(opts.stageDir)}`,
-    `#define AppName ${q(`${opts.projectName} Eko-DT`)}`,
+    `#define AppName ${q(opts.appName || `${opts.projectName} Eko-DT`)}`,
     `#define AppId ${q(appIdFor(opts.projectSeed))}`,
     `#define AppVer ${q(opts.version || '1.0.0')}`,
     `#define OutputDir ${q(opts.outDir)}`,
@@ -140,7 +146,7 @@ export function buildInstaller(opts: BuildInstallerOptions): BuildInstallerResul
 
   let log: string
   try {
-    log = execFileSync(iscc, [wrapper], { encoding: 'utf8' })
+    log = (await run(iscc, [wrapper], { signal: opts.signal, windowsHide: true, maxBuffer: 64 * 1024 * 1024 })).stdout
   } catch (err) {
     const e = err as { stdout?: string, stderr?: string, message?: string }
     throw new Error(`Inno Setup failed to build the installer:\n${e.stdout || ''}${e.stderr || ''}${e.message || ''}`, { cause: err })

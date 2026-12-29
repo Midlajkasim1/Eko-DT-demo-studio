@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ExportInstructions, ExportNotice, type ExportNoticeState } from '@/components/layout/ExportNotice'
 import { ProjectsMap, type MapProject } from '@/components/map/ProjectsMap'
 import { ProjectBuilding } from '@/components/project/ProjectBuilding'
+import type { InstallerStep } from '@/lib/installerStatus'
 import { exportSize } from '@/lib/lightDistribution'
 import { checkProject, checkTogether, type CheckedProject, type ProjectsExportTarget } from '@/lib/multiProjectExport'
 import { positionForBuilding } from '@/lib/facadePins'
@@ -15,6 +16,8 @@ interface ProjectsMapPageProps {
   onOpen: (project: RecentProject) => void
   onExit: () => void
 }
+
+type ExportKind = ProjectsExportTarget | 'installer'
 
 type Row = { state: 'checking' } | { state: 'ready'; bytes: number } | { state: 'problem'; message: string }
 
@@ -30,6 +33,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const saveProjectPosition = useProjectStore(s => s.saveProjectPosition)
   const saveProjectBuilding = useProjectStore(s => s.saveProjectBuilding)
   const exportProjectsAsZip = useProjectStore(s => s.exportProjectsAsZip)
+  const exportProjectsAsInstaller = useProjectStore(s => s.exportProjectsAsInstaller)
 
   const [look, setLook] = useState(getProjectsMapLook)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -43,8 +47,8 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const [lastMove, setLastMove] = useState<{ id: string; name: string; from: LngLat } | null>(null)
   const [rows, setRows] = useState<Record<string, Row>>({})
   const [problem, setProblem] = useState<string | null>(null)
-  const [checked, setChecked] = useState<{ target: ProjectsExportTarget; projects: CheckedProject[] } | null>(null)
-  const [running, setRunning] = useState<{ written: number; total: number; project: string | null } | null>(null)
+  const [checked, setChecked] = useState<{ target: ExportKind; projects: CheckedProject[] } | null>(null)
+  const [running, setRunning] = useState<{ written: number; total: number; project: string | null; building?: InstallerStep } | null>(null)
   const [notice, setNotice] = useState<ExportNoticeState | null>(null)
   const [instructions, setInstructions] = useState<string | null>(null)
   const cancel = useRef<AbortController | null>(null)
@@ -217,22 +221,20 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
     }
   }
 
-  const runExport = async (target: ProjectsExportTarget, ready: CheckedProject[]) => {
+  const runExport = async (target: ExportKind, ready: CheckedProject[]) => {
     const size = ready.reduce((sum, p) => sum + p.bytes, 0)
     const stop = cancel.current = new AbortController()
-    const outcome = await exportProjectsAsZip(ready, {
-      target,
-      look,
-      signal: stop.signal,
-      onProgress: (written, project) => setRunning({ written, total: size, project }),
-    })
+    const options = { look, signal: stop.signal, onProgress: (written: number, project: string | null) => setRunning({ written, total: size, project }) }
+    const outcome = target === 'installer'
+      ? await exportProjectsAsInstaller(ready, { ...options, onBuilding: building => setRunning({ written: size, total: size, project: null, building }) })
+      : await exportProjectsAsZip(ready, { ...options, target })
     cancel.current = null
     setRunning(null)
     setChecked(null)
     if (outcome) setNotice({ ...outcome, id: ++noticeSeq.current })
   }
 
-  const startExport = async (target: ProjectsExportTarget) => {
+  const startExport = async (target: ExportKind) => {
     setProblem(null)
     setNotice(null)
     setBuildingId(null)
@@ -245,7 +247,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
       }
       checkTogether(ready)
       // The save dialog needs a recent click: after a long check, a second button asks for one
-      if (navigator.userActivation?.isActive === false) setChecked({ target, projects: ready })
+      if (target !== 'installer' && navigator.userActivation?.isActive === false) setChecked({ target, projects: ready })
       else await runExport(target, ready)
     } catch (err) {
       setProblem(messageOf(err))
@@ -345,7 +347,11 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
             {problem && <p role="alert">{problem}</p>}
             {running ? (
               <>
-                <p role="status">{running.project ? `Packing ${running.project}` : running.written ? 'Finishing the export' : 'Preparing'} · {exportSize(running.written)}</p>
+                <p role="status">
+                  {running.building === 'compiling' ? 'Compiling the backend for the installer. The first time takes several minutes.'
+                    : running.building ? 'Building the Windows installer. This can take a few minutes.'
+                      : `${running.project ? `Packing ${running.project}` : running.written ? 'Finishing the export' : 'Preparing'} · ${exportSize(running.written)}`}
+                </p>
                 <div className="projects-progress"><div style={{ width: `${Math.min(100, (running.written / Math.max(1, running.total)) * 100)}%` }} /></div>
                 <button type="button" className="map-ghost-btn" onClick={() => cancel.current?.abort()}>Cancel export</button>
               </>
@@ -355,7 +361,10 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
               <>
                 <p>The export shows this map in {look.mode.toUpperCase()} only. It and the dashboards start in the {look.theme} theme.</p>
                 <button type="button" className="map-cta" disabled={!ticked.length || checking} onClick={() => void startExport('backend')}>
-                  Export selected ({ticked.length}){total && !checking ? ` · ${exportSize(total)}` : ''}
+                  Export selected as ZIP ({ticked.length}){total && !checking ? ` · ${exportSize(total)}` : ''}
+                </button>
+                <button type="button" className="map-ghost-btn" disabled={!ticked.length || checking} title="One Setup.exe with the FIN backend and every ticked project. Needs Inno Setup 6 on this PC." onClick={() => void startExport('installer')}>
+                  Export selected as Windows Installer
                 </button>
                 <button type="button" className="map-ghost-btn" disabled={!ticked.length || checking} onClick={() => void startExport('standalone')}>
                   Export selected as Standalone Viewer

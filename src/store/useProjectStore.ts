@@ -21,6 +21,8 @@ import {
 import { exportMessage } from '@/lib/lightDistribution'
 import { pointApprovalsNote, readPointApprovalsForExport, readSavedPointApprovals } from '@/lib/exportPointApprovals'
 import { ExportCancelledError, ExportWriteError, pickExportFile, writeExportFile } from '@/lib/exportFile'
+import { INSTALLER_MAX_BYTES, startInstallerJob, type InstallerJob } from '@/lib/installerJob'
+import type { InstallerStep } from '@/lib/installerStatus'
 import { exportProjects, projectApprovalsNote, type CheckedProject, type ProjectsExportOptions } from '@/lib/multiProjectExport'
 import { readProjectJson } from '@/lib/projectFile'
 import { withProjectPosition } from '@/lib/projectPosition'
@@ -45,6 +47,10 @@ function downloadBlob(blob: Blob, fileName: string) {
   a.click()
   URL.revokeObjectURL(url)
 }
+
+const savedApprovals: ProjectsExportOptions['approvals'] = async ({ projectId, apiSettings }) => (apiSettings?.finProjectName
+  ? readSavedPointApprovals(projectId, apiSettings.finProjectName)
+  : { missing: 'no FIN project is set' })
 
 // One export at a time: a second call while one runs is ignored (no second download, no second notice)
 let exportInFlight = false
@@ -119,6 +125,8 @@ interface ProjectState {
   exportFinProjectAsZip: () => Promise<ExportOutcome | undefined>
   /** Projects map → Export selected: asks where to save, then writes every project into one ZIP. Undefined when cancelled. */
   exportProjectsAsZip: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'target' | 'look' | 'onProgress'> & { signal: AbortSignal }) => Promise<ExportOutcome | undefined>
+  /** The same as one Setup.exe, built by the Studio's own server and downloaded; the ZIP when it cannot be built */
+  exportProjectsAsInstaller: (projects: CheckedProject[], options: Pick<ProjectsExportOptions, 'look' | 'onProgress'> & { signal: AbortSignal; onBuilding: (step: InstallerStep) => void }) => Promise<ExportOutcome | undefined>
   /** Projects map: writes the position into that project's project.json; throws when it is not written */
   saveProjectPosition: (project: RecentProject, position: LngLat) => Promise<void>
   /** Projects map: the same for its building, given as a new GLB or as changed settings; null removes it */
@@ -349,9 +357,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         look,
         write,
         onProgress,
-        approvals: async ({ projectId, apiSettings }) => (apiSettings?.finProjectName
-          ? readSavedPointApprovals(projectId, apiSettings.finProjectName)
-          : { missing: 'no FIN project is set' }),
+        approvals: savedApprovals,
       }), signal)
       return {
         kind: 'success', fileName: file.name, size: done.size, chosenPlace: true,
@@ -360,6 +366,42 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     } catch (err) {
       if (err instanceof ExportCancelledError) return
       return { kind: 'error', message: err instanceof ExportWriteError ? err.message : exportFailureMessage(err) }
+    } finally {
+      exportInFlight = false
+    }
+  },
+
+  exportProjectsAsInstaller: async (projects, { look, onProgress, onBuilding, signal }) => {
+    if (exportInFlight) return
+    if (projects.reduce((sum, p) => sum + p.bytes, 0) > INSTALLER_MAX_BYTES) {
+      return { kind: 'error', message: 'These projects are too large for one Setup.exe: Windows cannot run one past 4 GB. Use Export selected as ZIP.' }
+    }
+    exportInFlight = true
+    let job: InstallerJob | null = null
+    try {
+      const started = job = await startInstallerJob()
+      onProgress?.(0, null)
+      const { approvals } = await exportProjects(projects, {
+        target: 'backend',
+        look,
+        onProgress,
+        approvals: savedApprovals,
+        write: async bytes => {
+          if (signal.aborted) throw new ExportCancelledError()
+          await started.write(bytes)
+        },
+      })
+      const built = await started.build({ projectName: `EKO_${projects.length}_projects`, projectSeed: 'eko-projects', appName: 'Eko-DT Projects' }, onBuilding, signal)
+      started.download(built.fileName)
+      return {
+        kind: 'success', fileName: built.fileName, size: built.size, fileKind: built.kind,
+        ...(built.kind === 'zip' ? { instructions: exportMessage(built.size) } : {}),
+        note: [built.note, projectApprovalsNote(approvals)].filter(Boolean).join(' '),
+      }
+    } catch (err) {
+      await job?.cancel()
+      if (err instanceof ExportCancelledError) return
+      return { kind: 'error', message: exportFailureMessage(err) }
     } finally {
       exportInFlight = false
     }

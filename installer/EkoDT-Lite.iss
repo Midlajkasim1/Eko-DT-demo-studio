@@ -103,6 +103,9 @@ Type: filesandordirs; Name: "{app}\backend\models"
 Type: filesandordirs; Name: "{app}\backend\static"
 Type: filesandordirs; Name: "{app}\backend\textures"
 Type: filesandordirs; Name: "{app}\backend\mapassets"
+; An export of several projects: one left out of the new version must not stay
+Type: filesandordirs; Name: "{app}\backend\projects"
+Type: files; Name: "{app}\backend\projects.json"
 ; The backend's Python code from an older install (the bundled backend compiles it into backend\eko-backend.exe; an installer without the bundle copies it back anyway).
 Type: files; Name: "{app}\backend\*.py"
 Type: files; Name: "{app}\backend\*.pyc"
