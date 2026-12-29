@@ -29,6 +29,8 @@ export interface BuildingView {
   ray(x: number, y: number): ViewRay
   /** The point of the building under a pixel */
   grab(x: number, y: number): Metres | null
+  /** The pixel over the middle of the roof; null behind the viewer */
+  roof(): [x: number, y: number] | null
   /** Until the next setFacades */
   move(facade: MapFacade): void
 }
@@ -460,6 +462,8 @@ export function createCityLayer(
     parts: ShellPart[]
     hx: number
     hz: number
+    /** The middle of the top of the model, before it is moved */
+    roof: THREE.Vector3
     ground: number
     groundAt: string
     shadow: THREE.Mesh | null
@@ -467,13 +471,14 @@ export function createCityLayer(
   }
 
   const shells = new Map<string, ShellRecord>()
-  const shellCache = new Map<string, Promise<{ template: THREE.Group; parts: ShellPart[]; hx: number; hz: number }>>()
+  const shellCache = new Map<string, Promise<{ template: THREE.Group; parts: ShellPart[]; hx: number; hz: number; roof: THREE.Vector3 }>>()
   const sunLocal = new THREE.Vector3()
   const shellQuatInverse = new THREE.Quaternion()
   const raycaster = new THREE.Raycaster()
   const rayOrigin = new THREE.Vector3()
   const rayDir = new THREE.Vector3()
   const shellPos = new THREE.Vector3()
+  const roofPoint = new THREE.Vector3()
   const shellScale = new THREE.Vector3()
   const shellEuler = new THREE.Euler(0, 0, 0, 'XYZ')
   const shellQuat = new THREE.Quaternion()
@@ -525,7 +530,9 @@ export function createCityLayer(
         })
         const hx = Number(gltf.scene.userData.hx) || 0
         const hz = Number(gltf.scene.userData.hz) || 0
-        return { template, parts, hx, hz }
+        const box = new THREE.Box3().setFromObject(template)
+        const roof = box.getCenter(new THREE.Vector3()).setY(box.max.y)
+        return { template, parts, hx, hz, roof }
       })
       shellCache.set(url, pending)
     }
@@ -645,7 +652,7 @@ export function createCityLayer(
       let rec = shells.get(pin.id)
       if (!rec || rec.hash !== pin.hash) {
         if (rec) dropShell(rec)
-        rec = { pin, hash: pin.hash, group: null, parts: [], hx: 0, hz: 0, ground: 0, groundAt: '', shadow: null, shadowAt: '' }
+        rec = { pin, hash: pin.hash, group: null, parts: [], hx: 0, hz: 0, roof: new THREE.Vector3(), ground: 0, groundAt: '', shadow: null, shadowAt: '' }
         shells.set(pin.id, rec)
         const record = rec
         const forget = () => { if (shells.get(pin.id) === record) shells.delete(pin.id) }
@@ -662,6 +669,7 @@ export function createCityLayer(
           record.parts = loaded.parts
           record.hx = loaded.hx
           record.hz = loaded.hz
+          record.roof = loaded.roof
           shellRoot.add(group)
           map?.triggerRepaint()
         }).catch(error => {
@@ -693,10 +701,15 @@ export function createCityLayer(
     const { group } = rec
     const { east, south } = metresFrom(index.origin, rec.pin.position)
     const fromPin = ({ x, y, z }: THREE.Vector3): Metres => [x - east, z - rec.ground, y - south]
+    const pixel = (e: number, s: number, up: number): [number, number] | null => {
+      ndc.set(e, s, up, 1).applyMatrix4(camera.projectionMatrix)
+      return ndc.w > 0 ? [((ndc.x / ndc.w + 1) / 2) * width, ((1 - ndc.y / ndc.w) / 2) * height] : null
+    }
     return {
-      project([e, up, s]) {
-        ndc.set(east + e, south + s, rec.ground + up, 1).applyMatrix4(camera.projectionMatrix)
-        return ndc.w > 0 ? [((ndc.x / ndc.w + 1) / 2) * width, ((1 - ndc.y / ndc.w) / 2) * height] : null
+      project: ([e, up, s]) => pixel(east + e, south + s, rec.ground + up),
+      roof() {
+        const { x, y, z } = roofPoint.copy(rec.roof).applyMatrix4(group.matrix)
+        return pixel(x, z, y)
       },
       ray(x, y) {
         aim(x, y, width, height)

@@ -4,6 +4,7 @@ import { ProjectsMap, type MapProject } from '@/components/map/ProjectsMap'
 import { ProjectBuilding } from '@/components/project/ProjectBuilding'
 import { exportSize } from '@/lib/lightDistribution'
 import { checkProject, checkTogether, type CheckedProject, type ProjectsExportTarget } from '@/lib/multiProjectExport'
+import { positionForBuilding } from '@/lib/facadePins'
 import { savedGlbUrl } from '@/lib/mapAssets'
 import { hasHandlePermission, verifyHandlePermission } from '@/lib/projectDb'
 import { getProjectsMapLook, setProjectsMapLook } from '@/lib/studioPrefs'
@@ -58,19 +59,18 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
   const pins = useMemo<MapProject[]>(() => projects.flatMap(({ card }) => {
     const position = moved[card.projectId] ?? card.position
     if (!position) return []
-    const building = allowed[card.projectId] && (adjusted[card.projectId] ?? card.mapBuilding)
-    return [{ id: card.projectId, name: card.name, position, modelCount: card.modelCount, building: building || undefined }]
-  }), [projects, moved, adjusted, allowed])
+    return [{ id: card.projectId, name: card.name, position, modelCount: card.modelCount, building: adjusted[card.projectId] ?? card.mapBuilding }]
+  }), [projects, moved, adjusted])
   const hidden = projects.filter(({ card }) => card.mapBuilding && !allowed[card.projectId])
 
   const buildingUrl = useCallback(async (hash: string) => {
     const project = useProjectStore.getState().recentProjects.find(p => p.card.mapBuilding?.hash === hash)
-    if (!project) return null
+    if (!project || !allowed[project.card.projectId]) return null
     return savedGlbUrl(project.handle, hash).catch(() => {
       setProblem(`${project.card.name}: its building file is missing from the project folder. Import the building again, or remove it.`)
       return null
     })
-  }, [])
+  }, [allowed])
 
   useEffect(() => {
     let mounted = true
@@ -272,7 +272,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
         liningUp={liningUp}
         onSelect={setSelectedId}
         onOpen={id => { const project = find(id); if (project && !running) void saveAdjusted().then(() => onOpen(project)) }}
-        onPlace={placing && !running ? position => { setPlacingId(null); void savePosition(placing.card.projectId, position) } : undefined}
+        onPlace={placing && !running ? position => { setPlacingId(null); void savePosition(placing.card.projectId, positionForBuilding(position, placing.card.mapBuilding)) } : undefined}
         onMove={running ? undefined : (id, position) => void savePosition(id, position)}
         onBack={running ? undefined : onExit}
       >
@@ -281,7 +281,7 @@ export function ProjectsMapPage({ onOpen, onExit }: ProjectsMapPageProps) {
             <div>
               <h2 className="map-panel-title">Projects</h2>
               <p className="map-panel-text">
-                {placing ? `Click the map where ${placing.card.name} stands. Esc cancels.` : 'Place each project, tick the ones to export. Drag a pin to move it.'}
+                {placing ? `Click the map where ${placing.card.name} stands. Esc cancels.` : 'Place your projects and tick the ones to export.'}
               </p>
             </div>
           </header>

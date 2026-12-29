@@ -76,9 +76,10 @@ export function useMapEngine(
   }, [engine, theme])
 
   const facadePins = options?.facadePins
+  const resolveFacade = options?.resolveFacade
   useEffect(() => {
     engine?.setFacades(facadePins ?? [])
-  }, [engine, facadePins])
+  }, [engine, facadePins, resolveFacade])
 
   return { engine, ready }
 }

@@ -13,7 +13,13 @@ export interface EdgeCamera {
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 
-export interface EdgePlace { id: string; name: string; position: LngLat }
+export interface EdgePlace {
+  id: string
+  name: string
+  position: LngLat
+  /** How far the pin is drawn from its place, in pixels */
+  shift?: [x: number, y: number]
+}
 
 /** One off-screen place: the centre and width of its label, and where its arrow points (0 is right, clockwise) */
 export interface EdgePin { id: string; name: string; x: number; y: number; width: number; angle: number }
@@ -82,7 +88,8 @@ export function edgePins(places: EdgePlace[], camera: EdgeCamera, view: Box, cle
   const [midX, midY] = [(clear.left + clear.right) / 2, (clear.top + clear.bottom) / 2]
   const off = places.flatMap(place => {
     const spot = screenPoint(place.position, camera)
-    const target = { x: spot.x, y: spot.y - lift }
+    const [aside, below] = place.shift ?? [0, 0]
+    const target = { x: spot.x + aside, y: spot.y + below - lift }
     const width = widthOf(place.name)
     if (!spot.behind && !hidden(target.x, target.y, width, view, covers)) return []
     const [dx, dy] = [target.x - midX, target.y - midY]

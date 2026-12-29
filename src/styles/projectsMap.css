@@ -127,7 +127,7 @@
 .projects-map--placing .maplibregl-canvas { cursor: crosshair; }
 .projects-map--placing .map-marker-body { opacity: 0.6; }
 .projects-map--lining-up .map-marker-selected { pointer-events: none; }
-.projects-map--lining-up .map-marker-selected .map-marker-body { opacity: 0.2; pointer-events: none; }
+.projects-map--lining-up .map-marker-selected .map-marker-body { opacity: 0.6; pointer-events: none; }
 
 .projects-panel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .projects-row {

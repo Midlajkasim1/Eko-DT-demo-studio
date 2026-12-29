@@ -135,6 +135,7 @@
 
 .map-layer { --axis-x: #e5484d; --axis-y: #2b9a50; --axis-z: #2f6fed; --axis-turn: #f0a020; }
 .map-axis { font-weight: 800; }
+.map-unit { text-transform: none; }
 .map-axis--x { color: var(--axis-x); }
 .map-axis--y { color: var(--axis-y); }
 .map-axis--z { color: var(--axis-z); }

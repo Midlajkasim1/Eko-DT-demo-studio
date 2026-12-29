@@ -1,5 +1,5 @@
 import { childrenOf } from '@/lib/mapConfig'
-import { metresBetween } from '@/lib/geo'
+import { metresBetween, movedBy } from '@/lib/geo'
 import type { LngLat, MapConfig, MapFacade } from '@/types'
 
 /** A shell drawn on one pin. Offset, rotation, and scale are saved on that pin. */
@@ -37,6 +37,18 @@ export function facadePin(id: string, position: LngLat, facade: MapFacade, showF
     scale: facade.scale ? [...facade.scale] : [...ONE],
     showFrom,
   }
+}
+
+/** The ground under a project's building, where its tag belongs */
+export function buildingPlace(position: LngLat, building: MapFacade | undefined): LngLat {
+  const [east, , south] = building?.offset ?? ZERO
+  return movedBy(position, east, south)
+}
+
+/** Where the project must stand for its building to end up at `place` */
+export function positionForBuilding(place: LngLat, building: MapFacade | undefined): LngLat {
+  const [east, , south] = building?.offset ?? ZERO
+  return movedBy(place, -east, -south)
 }
 
 /** Where the exported projects map reads a building from */

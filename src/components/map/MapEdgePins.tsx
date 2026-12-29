@@ -16,7 +16,8 @@ function boxesOf(layer: HTMLElement, selector: string): Box[] {
   })
 }
 
-function pinsNow({ map }: MapEngine, layer: HTMLElement, places: EdgePlace[]): EdgePin[] {
+function pinsNow(engine: MapEngine, layer: HTMLElement, places: EdgePlace[]): EdgePin[] {
+  const { map } = engine
   const { clientWidth: width, clientHeight: height } = layer
   if (!width || !height || !places.length) return []
   const panels = boxesOf(layer, '.map-panel')
@@ -35,7 +36,8 @@ function pinsNow({ map }: MapEngine, layer: HTMLElement, places: EdgePlace[]): E
   const covers = [...panels, ...tools, ...boxesOf(layer, '.map-topbar > :not(.map-spacer)')]
   const { lng, lat } = map.getCenter()
   const camera = { center: [lng, lat] as [number, number], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), fov: map.getVerticalFieldOfView(), width, height }
-  return edgePins(places, camera, { left: 0, top: 0, right: width, bottom: height }, clear, covers, layer.dataset.theme ? PIN_LIFT : 0)
+  const drawn = places.map(place => ({ ...place, shift: engine.tagShift(place.id) }))
+  return edgePins(drawn, camera, { left: 0, top: 0, right: width, bottom: height }, clear, covers, layer.dataset.theme ? PIN_LIFT : 0)
 }
 
 /** Pins outside the screen, named on its edge with an arrow towards them; a click flies there */
@@ -56,6 +58,7 @@ export function MapEdgePins({ engine, places }: { engine: MapEngine | null; plac
     }
     const { map } = engine
     map.on('move', update)
+    map.on('idle', update)
     const sizes = new ResizeObserver(update)
     sizes.observe(layer)
     const panels = new MutationObserver(update)
@@ -64,6 +67,7 @@ export function MapEdgePins({ engine, places }: { engine: MapEngine | null; plac
     return () => {
       cancelAnimationFrame(frame)
       map.off('move', update)
+      map.off('idle', update)
       sizes.disconnect()
       panels.disconnect()
     }

@@ -8,7 +8,7 @@ import { MapControls, MapHomeButton } from '@/components/map/MapControls'
 import { MapEdgePins } from '@/components/map/MapEdgePins'
 import { cityIndexUrl, findCityRegion } from '@/data/regions'
 import { useMapEngine } from '@/hooks/useMapEngine'
-import { facadePin } from '@/lib/facadePins'
+import { buildingPlace, facadePin } from '@/lib/facadePins'
 import { createAssetResolver } from '@/lib/mapAssets'
 import { blankMapConfig, withBuiltinRenders } from '@/lib/mapConfig'
 import type { MapCityRef } from '@/lib/mapEngine'
@@ -55,19 +55,21 @@ export function ProjectsMap({ title, look, onLookChange, projects, buildingUrl, 
   const containerRef = useRef<HTMLDivElement>(null)
   const { mode, theme } = look
 
+  const tags = useMemo(() => projects.map(p => ({ ...p, position: buildingPlace(p.position, p.building) })), [projects])
+
   const config = useMemo<MapConfig>(() => {
     const blank = blankMapConfig()
     const map = withBuiltinRenders({
       ...blank,
       ...(mode === '2d' ? { maxZoom: MAX_ZOOM_2D } : {}),
       city: {},
-      locations: projects.map(p => ({
+      locations: tags.map(p => ({
         id: p.id, name: p.name, position: p.position, modelIds: Array.from({ length: p.modelCount }, () => p.id),
       })),
     })
     // Sharper renders cover only two sites, so the wide one stays under projects anywhere else
     return { ...map, overlays: map.overlays?.map(o => ({ ...o, fadeOut: undefined })) }
-  }, [projects, mode])
+  }, [tags, mode])
 
   const region = findCityRegion(config.camera.center)
   const city = useMemo<MapCityRef | null>(
@@ -79,7 +81,7 @@ export function ProjectsMap({ title, look, onLookChange, projects, buildingUrl, 
     [projects],
   )
   const options = useMemo(
-    () => ({ config, levelId: null, resolveAsset, mode, theme, city, facadePins, resolveFacade: buildingUrl }),
+    () => ({ config, levelId: null, resolveAsset, mode, theme, city, facadePins, resolveFacade: buildingUrl, tagsOnBuildings: true }),
     [config, mode, theme, city, facadePins, buildingUrl],
   )
 
@@ -144,7 +146,7 @@ export function ProjectsMap({ title, look, onLookChange, projects, buildingUrl, 
         <div className="map-controls"><MapHomeButton engine={engine} /></div>
       )}
       {liningUp && mode === '3d' && <BuildingGizmo key={liningUp.id} engine={engine} {...liningUp} />}
-      <MapEdgePins engine={engine} places={onPlace ? NONE : projects} />
+      <MapEdgePins engine={engine} places={onPlace ? NONE : tags} />
       {cityNote && <p className="projects-city-note" role="status">{cityNote}</p>}
       {children}
     </div>

@@ -7,11 +7,12 @@ const DEG = 180 / Math.PI
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 
 function ShellNumber({
-  id, axis, label, value, step, onChange,
+  id, axis, label, unit, value, step, onChange,
 }: {
   id: string
   axis?: 'x' | 'y' | 'z'
   label: string
+  unit?: string
   value: number
   step: number
   onChange: (n: number) => void
@@ -21,6 +22,7 @@ function ShellNumber({
       <label className="map-label" htmlFor={id}>
         {axis && <span className={`map-axis map-axis--${axis}`}>{axis} </span>}
         {label}
+        {unit && <span className="map-unit"> {unit}</span>}
       </label>
       <input
         id={id}
@@ -49,14 +51,15 @@ function ShellTransform({ facade, onChange }: { facade: MapFacade; onChange: (fa
   return (
     <>
       <div className="map-row">
-        <ShellNumber id="map-shell-east" axis="x" label="East" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
-        <ShellNumber id="map-shell-south" axis="y" label="South" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
-        <ShellNumber id="map-shell-height" axis="z" label="Height" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
+        <ShellNumber id="map-shell-east" axis="x" label="East" unit="m" value={round3(offset[0])} step={1} onChange={n => setOffset(0, n)} />
+        <ShellNumber id="map-shell-south" axis="y" label="South" unit="m" value={round3(offset[2])} step={1} onChange={n => setOffset(2, n)} />
+        <ShellNumber id="map-shell-height" axis="z" label="Height" unit="m" value={round3(offset[1])} step={0.5} onChange={n => setOffset(1, n)} />
       </div>
       <div className="map-row">
         <ShellNumber
           id="map-shell-heading"
           label="Heading"
+          unit="°"
           value={round3(rotation[1] * DEG)}
           step={1}
           onChange={n => onChange({ ...facade, rotation: [rotation[0], n / DEG, rotation[2]] })}
@@ -119,10 +122,7 @@ export function BuildingControls({ importer, building, onSave, onChange, onRemov
       {importer.note && <p className="map-hint" role="status">{importer.note}</p>}
       {building && !importer.busy && (
         <>
-          <p className="map-hint">
-            In 3D, drag the building, an arrow, or the ring that turns it. Hold Shift for whole metres and 15° steps; Esc cancels.
-            The numbers are metres from the pin, and degrees.
-          </p>
+          <p className="map-hint" title="Hold Shift to move in whole metres or turn in 15° steps. Esc cancels.">Drag the building, its arrows or the ring.</p>
           <ShellTransform facade={building} onChange={onChange} />
           <button className="map-ghost-btn" type="button" onClick={() => { importer.clear(); onRemove() }}>Remove building</button>
         </>

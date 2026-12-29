@@ -128,5 +128,11 @@ export function metresBetween(from: LngLat, to: LngLat): [east: number, south: n
   return [(to[0] - from[0]) * perDegree * Math.cos((from[1] * Math.PI) / 180), (from[1] - to[1]) * perDegree]
 }
 
+/** The point this many metres east and south of another */
+export function movedBy(from: LngLat, east: number, south: number): LngLat {
+  const perDegree = EQUATOR_METERS / 360
+  return [from[0] + east / (perDegree * Math.cos((from[1] * Math.PI) / 180)), from[1] - south / perDegree]
+}
+
 export const roundLngLat = ([lon, lat]: LngLat): LngLat =>
   [Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7]
