@@ -102,14 +102,14 @@ export class Stage {
     const A = [c.x + this.W / 2 / c.k, c.y + this.H / 2 / c.k, this.W / c.k], B = [cam.x + this.W / 2 / cam.k, cam.y + this.H / 2 / cam.k, this.W / cam.k], f = flight(A, B), T = Math.min(1300, Math.max(260, f.ms * ms)), t0 = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const go = t => { const u = Math.min(1, (t - t0) / T), [x, y, w] = f.at(ease(u)), k = this.W / w; this.cam = u < 1 ? { k, x: x - w / 2, y: y - this.H / 2 / k } : cam; this.apply(); if (u < 1) this.af = requestAnimationFrame(go); }; this.af = requestAnimationFrame(go);
   }
-  viewOf(b, pad = 12, max = 1.6) { const f = this.free(), k = Math.min((f.w - 2 * pad) / b.w, (f.h - 2 * pad) / b.h, max); return { k, x: b.x + b.w / 2 - (f.x + f.w / 2) / k, y: b.y + b.h / 2 - (f.y + f.h / 2) / k }; }
+  viewOf(b, pad = 12, max = 1.6) { const f = this.free(); pad = Math.min(pad, f.w / 6, f.h / 6); const k = Math.min((f.w - 2 * pad) / b.w, (f.h - 2 * pad) / b.h, max); return { k, x: b.x + b.w / 2 - (f.x + f.w / 2) / k, y: b.y + b.h / 2 - (f.y + f.h / 2) / k }; }
   kmin() { return this.bounds ? this.viewOf(this.bounds).k * .8 : .1; }
   kmax() { return 4; }
   fit(b, ms = 1, pad, max) { this.fitted = !b; this.on.fitted?.(!b); this.to(this.viewOf(b || this.bounds, pad, max), ms); }
   zoomAt(px, py, f, ms) { const c = this.cam, k = Math.min(this.kmax(), Math.max(this.kmin(), c.k * f)), wx = c.x + px / c.k, wy = c.y + py / c.k; this.fitted = false; this.to({ k, x: wx - px / k, y: wy - py / k }, ms); }
   /* bring nodes into view without moving more than needed */
   reveal(keys, ms = 1, kWant) {
-    const l = keys.map(k => this.nodes.get(k)?.n).filter(Boolean); if (!l.length) return; const b = bbox(l), f = this.free(), c = this.cam, k = kWant ? Math.max(c.k, kWant) : c.k, m = 60;
+    const l = keys.map(k => this.nodes.get(k)?.n).filter(Boolean); if (!l.length) return; const b = bbox(l), f = this.free(), c = this.cam, k = kWant ? Math.max(c.k, kWant) : c.k, m = Math.min(60, f.w / 6, f.h / 6);
     const inside = (b.x - c.x) * c.k > f.x + m && (b.x + b.w - c.x) * c.k < f.x + f.w - m && (b.y - c.y) * c.k > f.y + m && (b.y + b.h - c.y) * c.k < f.y + f.h - m; if (inside && k === c.k) return;
     this.fitted = false; if (b.w * k > f.w - m || b.h * k > f.h - m) return this.fit(b, ms, m, k); this.to({ k, x: b.x + b.w / 2 - (f.x + f.w / 2) / k, y: b.y + b.h / 2 - (f.y + f.h / 2) / k }, ms);
   }

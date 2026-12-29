@@ -87,7 +87,7 @@ export function scenario(V, sim = {}) {
     for (const n in b) { if (b[n] === a[n] || v[n] == null) continue; if (c === v) c = { ...v }; c[n] = v[n] === a[n] ? b[n] : typeof b[n] === 'number' && typeof v[n] === 'number' && a[n] ? v[n] * b[n] / a[n] : b[n]; } R[id] = c;
   }
   if (D.ids.some(id => isRack(id) && (V[id]?.PowerA !== A[id].PowerA || V[id]?.PowerB !== A[id].PowerB))) shift(V, R, will);
-  for (const id of D.ids) { const c = R[id], v = V[id]; if (/^(UPS|UPSC|HUPS)$/.test(T(id)) && will.S[id].k === 'battery' && c !== v && v.OutputPower > 0 && c.OutputPower > 0 && v.BatteryRuntime > 0) c.BatteryRuntime = v.BatteryRuntime * v.OutputPower / c.OutputPower; }       // twice the load, half the time
+  for (const id of D.ids) { const c = R[id], v = V[id]; if (/^(UPS|UPSC|HUPS)$/.test(T(id)) && will.S[id].k === 'battery' && v && c !== v && v.OutputPower > 0 && c.OutputPower > 0 && v.BatteryRuntime > 0) c.BatteryRuntime = v.BatteryRuntime * v.OutputPower / c.OutputPower; }       // twice the load, half the time
   return R;
 }
 /* on live values the electrical load is moved, not scaled: a rack goes on drawing what it drew, through the feed that is left, and every board before it

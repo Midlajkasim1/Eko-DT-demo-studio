@@ -22,7 +22,7 @@
 .only #crumb button{padding:4px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--shade);color:var(--t2);font-size:12px}
 .only #crumb button:hover{border-color:var(--bd2)}
 .only #crumb :is(.cur,[aria-pressed=true]){border-color:transparent;background:color-mix(in srgb,var(--acc) 18%,var(--s0));color:var(--t1);font-weight:600}
-.only #crumb p{font-size:12px}
+.only #crumb p{font-size:12px;line-height:1.3}
 /* what lies over the drawing */
 .only #legend{inset-inline-start:8px;bottom:44px;border-color:var(--bd2);font-size:12px}
 .only .lh{padding:7px 10px;font-weight:500}.only .lh svg{width:15px;height:15px}.only .lr,.only .sts h4{font-size:12px}
@@ -31,14 +31,19 @@
 .only :is(#tip,.pop,.palette,.box,#note){border-radius:8px}.only #tip{font-size:12.5px}.only #tip small{font-size:12px}
 .only .pop{width:240px;padding:8px;font-size:12.5px}.only .pop h4{font-size:12px}.only .pop button:not(.seg button){padding:6px 8px}.only .pop label{padding:7px 8px}
 .only .palette input{height:44px;font-size:14px}.only .box h2{font-size:15px}
-.only #flt{top:94px;border-radius:8px;font-size:12.5px}.only #lost{top:55px}
+.only #lost{top:55px}.only #note{left:calc((100% - var(--pw,0px))/2);top:calc(94px + var(--fl,0px));max-width:calc(100% - max(var(--pw,0px),-1*var(--pw,0px)) - 16px);font-size:12.5px}
+/* the bar that says what happened */
+.only #flt{top:94px;inset-inline-start:8px;gap:5px 10px;padding:6px 10px;border:1px solid var(--bd2);border-radius:8px;background:var(--shade);font-size:12.5px}
+.only #flt .rt{border-radius:6px}.only #flt .rt button{padding:3px 8px}.only #flt .rt button+button{padding:3px 6px}
+.only #flt .cl>button{padding:3px 10px;border-color:var(--bd2);border-radius:6px;background:none;color:var(--t1);font-size:12px}.only #flt .cl>button:hover{border-color:var(--t3)}
+.only #flt .seg button{padding:2px 8px;font-size:12px}
 /* the details, as the item panel of the Schematic page */
 .only #insp{background:var(--s1);font-size:12.5px}
 .only #insp header{gap:10px;padding:10px 12px 8px}
 .only .ph,.only .ph img{width:52px;height:56px;max-width:52px;max-height:56px;object-fit:contain}
 .only .ti h2{font:600 13px/1.35 var(--fH),sans-serif}.only .ti p{margin-top:1px;color:var(--t2);font-size:12px}.only .ti .st{margin-top:4px;color:var(--t1);font-weight:400}
 .only .x{width:24px;height:24px;border-color:var(--bd);background:var(--s2)}.only .x svg{width:13px;height:13px}
-.only .tr{gap:6px;padding:0 12px 8px}.only .tr .sum{font-size:12px}
+.only .tr{gap:6px;padding:0 12px 8px}.only .tr .seg button{padding-inline:7px}.only .tr .sum{font-size:12px}
 .only .tabs{gap:14px;padding:0 12px}.only .tabs button{padding:6px 0;color:var(--t2)}
 .only .body{padding:10px 12px 52px}   /* the viewer's own toolbar lies over the foot of the page */
 .only :is(.body,.r3v) h3{margin:14px 0 5px;color:var(--t3);font:600 11px/1.4 var(--fB),sans-serif;letter-spacing:.05em;text-transform:uppercase}
@@ -48,11 +53,13 @@
 .only .acts button,.only #rack .bt2{padding:5px 12px;border-color:var(--bd2);background:none;color:var(--t2);font-size:12.5px}
 .only .acts button:hover,.only #rack .bt2:hover{border-color:var(--t3);background:none;color:var(--t1)}
 .only .acts .pri{background:var(--acc)!important;color:var(--dcsOnAcc)!important}.only .acts .pri:hover{background:var(--acc)!important;filter:brightness(1.12)}
-.only :is(.why,.what){border-radius:8px;padding:9px 11px;background:var(--cell)}.only .why h3{color:var(--t1);font-size:12.5px!important;letter-spacing:0;text-transform:none}
+.only :is(.why,.what){border-radius:8px;padding:9px 11px;background:var(--cell)}.only :is(.why,.what) h3{margin-top:0;color:var(--t1);font-size:12.5px!important;letter-spacing:0;text-transform:none}
+.only .why dl{gap:5px 12px}.only .why :is(dt,dd small,li small){font-size:12px}.only .what h4{font-size:12px}
 /* the figures under the drawing */
-.only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}.only #bar small{color:var(--t2);font-size:11.5px}
+.only #bar{padding-inline-start:10px}.only #bar>*{gap:7px;margin-inline-end:14px;padding-inline-end:14px}.only #bar span{color:var(--t2);font-size:12px}.only #bar b{font-size:13px}.only #bar small{color:var(--t2);font-size:11.5px}.only #bar .sc{margin-inline-end:12px;padding:3px 8px;border-radius:6px}.only #bar .sc span{color:inherit}
 /* one rack in 3D */
-.only #rack{inset:47px 0 0;background:var(--s0)}.only .r3h h2{font-size:15px}.only .r3h p{font-size:12px}.only .r3v{width:300px;background:var(--s1);font-size:12.5px}.only .tg3{border-radius:6px;font-size:12px}.only #rack .bt2{background:var(--shade)}
-@container dcs (min-width:900.02px){.only #insp{top:47px;bottom:36px;width:min(320px,62cqw)}}
-@container dcs (max-width:900px){.only #crumb{top:53px}.only #legend,.only #corner{bottom:44px}.only #insp{bottom:36px;border-color:var(--bd2);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px rgb(0 0 0/.22)}.only #rack{inset:0}.only .r3v{width:100%}.only #flt{top:92px}}
+.only #rack{inset:47px 0 0;background:var(--s0)}.only .r3h h2{font-size:15px}.only .r3h p{font-size:12px}.only .r3v{width:300px;background:var(--s1);font-size:12.5px}.only .tg3{border-radius:6px;font-size:12px}.only[data-lang=ar] .tg3{direction:rtl}.only[data-lang=ar] .tg3.fa{border-inline:1px solid var(--bd2);border-inline-end:4px solid var(--a)}.only[data-lang=ar] .tg3.fb{border-inline:1px solid var(--bd2);border-inline-start:5px double var(--b)}.only #rack .bt2{background:var(--shade)}
+@container dcs (max-width:900px){.only #corner #mini{display:none}}
+@container dcs (min-width:640.02px){.only #insp{top:47px;bottom:36px;width:min(320px,62cqw)}}
+@container dcs (max-width:640px){.only #crumb{top:53px}.only #legend,.only #corner{bottom:44px}.only #insp{bottom:36px;border-color:var(--bd2);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px rgb(0 0 0/.22)}.only #rack{inset:0}.only .r3v{width:100%}.only #flt{top:92px}.only #flt.two .cl{margin-inline-start:auto}.only #note{top:calc(92px + var(--fl,0px))}}
 @container dcs (max-width:560px){.only .src span{display:none}}
