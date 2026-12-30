@@ -119,6 +119,8 @@ Type: files; Name: "{app}\backend\recommendations\*.py*"
 Type: files; Name: "{app}\backend\workorders\*.py*"
 
 [Files]
+; Setup's own copy of the stop script, for an old folder that has lost its copy (StopBackend). First in the list: with solid compression it is then unpacked at once.
+Source: "{#Stage}\stop-eko-dt.ps1"; Flags: dontcopy
 ; The whole extracted export, minus the files an installed copy does not need: the file-checker and the manual-start guide are for the ZIP, config.local.json is the
 ; operator's own (never overwrite it on upgrade), and caches/databases are runtime data. The launchers for other platforms are harmless but pointless on Windows.
 Source: "{#Stage}\*"; DestDir: "{app}"; \
@@ -178,30 +180,57 @@ Type: dirifempty; Name: "{app}"
 [Code]
 // Stop this installation's backend before files are replaced (upgrade) or removed (uninstall). The launcher runs `python -m local_ai.cli run`, which serves the viewer
 // on a local port; a running copy would hold its files open. stop-eko-dt.ps1 ends only the process tree started from THIS {app}\backend folder, never another install's.
-procedure StopBackend(const Extra: String);
+procedure StopBackend(const Script, Extra: String);
 var
   Rc: Integer;
-  Script: String;
 begin
-  Script := ExpandConstant('{app}\stop-eko-dt.ps1');
   if not FileExists(Script) then Exit;
+  Rc := -1;
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
        '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" -AppDir "' + ExpandConstant('{app}') + '"' + Extra,
        '', SW_HIDE, ewWaitUntilTerminated, Rc);
+  Log('stop-eko-dt.ps1: ' + IntToStr(Rc));
 end;
 
-// Before a fresh install lays files over an existing one (UsePreviousAppDir), stop the old backend.
+// Before a fresh install lays files over an existing one (UsePreviousAppDir), stop the old backend. With Setup's own script: when somebody deletes the folder by hand while
+// the app runs, Windows removes the folder's copy but not the running eko-backend.exe, which then cannot be replaced ("DeleteFile failed; code 5").
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopBackend('');
+  if DirExists(ExpandConstant('{app}')) then begin
+    ExtractTemporaryFile('stop-eko-dt.ps1');
+    StopBackend(ExpandConstant('{tmp}\stop-eko-dt.ps1'), '');
+  end;
   Result := '';
 end;
 
-// Before uninstall removes files, stop the backend.
+// Removes the empty folders in Dir, and Dir itself when it is empty then (RemoveDir never removes a folder that holds a file).
+procedure RemoveEmptyDirs(const Dir: String);
+var
+  Found: TFindRec;
+begin
+  if FindFirst(Dir + '\*', Found) then
+    try
+      repeat
+        // 0x400: a link to another place is not followed
+        if (Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (Found.Attributes and $400 = 0) and (Found.Name <> '.') and (Found.Name <> '..') then
+          RemoveEmptyDirs(Dir + '\' + Found.Name);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  RemoveDir(Dir);
+end;
+
+// Before uninstall removes files, stop the backend. After it, clear the empty folders Inno leaves because they were there before the install (a folder deleted by hand
+// while the app ran, then installed again).
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usPostUninstall then begin
+    RemoveEmptyDirs(ExpandConstant('{app}\backend'));
+    RemoveDir(ExpandConstant('{app}'));
+  end;
   if CurUninstallStep = usUninstall then
-    StopBackend(' -Uninstall');
+    StopBackend(ExpandConstant('{app}\stop-eko-dt.ps1'), ' -Uninstall');
 end;
 
 #ifdef Bundled
