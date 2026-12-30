@@ -9,7 +9,6 @@ Ollama contacted is Eko-DT's container on 127.0.0.1:11435 (ollama_manager).
 """
 import importlib
 import os
-import subprocess
 import traceback
 from dataclasses import dataclass, field
 from typing import Callable, Optional, Protocol
@@ -25,7 +24,7 @@ from .health_check import run_health_check
 from .logger import Reporter
 from .ollama_manager import OllamaManager
 from .platform_detector import PlatformInfo
-from .runner import Runner, subprocess_runner
+from .runner import Runner, popen, subprocess_runner
 from .setup_state import SetupState
 
 # EXIT_RESTART is 3010, Windows' standard "restart required" code, and NOT 2: uv (which runs this module) exits with 2 when it fails itself, and the Windows launcher
@@ -43,7 +42,7 @@ class Context:
     data_dir: str
     env: dict
     approve: Callable[[str], bool] = field(default=lambda prompt: False)
-    popen: Callable = field(default=subprocess.Popen)            # starts a background process (Windows: the WSL keep-alive); replaced by tests
+    popen: Callable = field(default=popen)            # starts a background process (Windows: the WSL keep-alive); replaced by tests
     downloader: Callable = field(default=download_verified)      # a verified download (tests replace it: nothing real is fetched)
 
 
@@ -71,7 +70,7 @@ class SetupManager:
     def __init__(self, backend_dir: str, info: PlatformInfo, strategy: Optional[PlatformStrategy] = None, *, env: Optional[dict] = None, run: Runner = subprocess_runner,
                  rep: Optional[Reporter] = None, state: Optional[SetupState] = None, data_dir: Optional[str] = None, approve: Optional[Callable[[str], bool]] = None,
                  docker_factory: Optional[Callable[[list], DockerManager]] = None, ollama: Optional[OllamaManager] = None, gpu: bool = False,
-                 popen: Callable = subprocess.Popen, downloader: Callable = download_verified, on_model_progress: Optional[Callable[[int], None]] = None):
+                 popen: Callable = popen, downloader: Callable = download_verified, on_model_progress: Optional[Callable[[int], None]] = None):
         self.backend_dir = os.path.abspath(backend_dir)
         self.info, self.strategy = info, strategy
         self.env = dict(os.environ if env is None else env)

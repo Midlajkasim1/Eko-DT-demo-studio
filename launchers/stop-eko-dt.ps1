@@ -4,7 +4,8 @@
 # The installer passes -AppDir "<install folder>" (its {app}). The launcher runs, from <AppDir>\backend, `uv run ... python -m local_ai.cli run`, which starts a Python
 # that serves the viewer. We match processes whose command line mentions local_ai.cli AND whose path is inside this AppDir, then stop each with its child tree.
 param(
-  [Parameter(Mandatory = $true)] [string] $AppDir
+  [Parameter(Mandatory = $true)] [string] $AppDir,
+  [switch] $Uninstall
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -43,6 +44,19 @@ foreach ($p in Get-CimInstance Win32_Process) {
 
 foreach ($procId in ($targets | Select-Object -Unique)) {
   Stop-Tree $procId
+}
+
+# An uninstall also stops the shared AI when no other Eko-DT is running to use it. Its wsl.exe and wslhost.exe outlive the app, and those an older version started run from this install
+# folder, which Windows then refuses to delete. Nothing of the AI is removed: the next start of any Eko-DT starts it again.
+if ($Uninstall) {
+  $all = @(Get-CimInstance Win32_Process)
+  $others = @($all | Where-Object { $_.Name -eq 'eko-backend.exe' -or $_.CommandLine -match 'local_ai\.cli|start_viewer|uvicorn\S* (main|project_hub):app' })
+  $ai = @($all | Where-Object { ($_.Name -eq 'wsl.exe' -and $_.CommandLine -match '-d EkoDT-Ubuntu ') -or ($_.Name -eq 'wslhost.exe' -and $_.CommandLine -match '--distro-id') })
+  if ($ai.Count -and -not $others.Count) {
+    $end = Start-Process wsl.exe -ArgumentList '--terminate', 'EkoDT-Ubuntu' -WindowStyle Hidden -WorkingDirectory ([Environment]::SystemDirectory) -PassThru
+    if ($end) { [void] $end.WaitForExit(20000) }
+    Start-Sleep -Seconds 1
+  }
 }
 
 exit 0

@@ -26,7 +26,7 @@ from typing import Callable, Optional
 
 from . import constants as C
 from .errors import SetupError
-from .runner import Result, Runner, subprocess_runner
+from .runner import Result, Runner, popen, subprocess_runner
 
 FORMAT = 1
 DIR_NAME = "EkoDT-AI-Pack"
@@ -190,7 +190,7 @@ def sha256_of(path: str, say: Callable[[str], None] = print) -> str:
 
 
 class Builder:
-    def __init__(self, run: Runner = subprocess_runner, say: Callable[[str], None] = print, popen: Callable = subprocess.Popen, env: Optional[dict] = None):
+    def __init__(self, run: Runner = subprocess_runner, say: Callable[[str], None] = print, popen: Callable = popen, env: Optional[dict] = None):
         self.run, self.say, self.popen = run, say, popen
         self.env = dict(os.environ if env is None else env)
         self.env["WSL_UTF8"] = "1"

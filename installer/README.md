@@ -109,6 +109,10 @@ Before an upgrade or uninstall, `stop-eko-dt.ps1` (shipped in the ZIP's root, so
 install folder — this install's `backend\eko-backend.exe` by its exact path, or `local_ai.cli` / the launcher on its command line AND the install path. It never stops another installation, another program, or the shared
 Docker/Ollama/AI. Uninstall removes the shipped files, the app's `__pycache__`/`logs`/`eko-dt-port.txt`, the start-with-Windows entry, and what the backend wrote into its folder (`config.local.json` with its backup, `doc_cache`), so the folder is gone. An upgrade keeps them.
 
+The WSL programs that keep the shared AI running (`wsl.exe`, `wslhost.exe`) outlive the app. Windows does not delete a folder a program runs from ("Folder In Use"), so the backend
+starts them from System32 (`local_ai/runner.py`, `NEUTRAL_DIR`). Uninstall also runs `wsl --terminate EkoDT-Ubuntu` when no other Eko-DT is running, for those an older version started
+from the install folder; the AI's files stay and the next start of any Eko-DT starts it again. An upgrade leaves the AI running.
+
 ## Code signing
 
 The installer is **unsigned** by default, so Windows SmartScreen shows a one-time "unknown publisher" warning. To sign it, define an Inno Setup `SignTool` (ISCC `/S<name>=...`)

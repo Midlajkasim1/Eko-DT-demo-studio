@@ -178,7 +178,7 @@ Type: dirifempty; Name: "{app}"
 [Code]
 // Stop this installation's backend before files are replaced (upgrade) or removed (uninstall). The launcher runs `python -m local_ai.cli run`, which serves the viewer
 // on a local port; a running copy would hold its files open. stop-eko-dt.ps1 ends only the process tree started from THIS {app}\backend folder, never another install's.
-procedure StopBackend;
+procedure StopBackend(const Extra: String);
 var
   Rc: Integer;
   Script: String;
@@ -186,14 +186,14 @@ begin
   Script := ExpandConstant('{app}\stop-eko-dt.ps1');
   if not FileExists(Script) then Exit;
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-       '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" -AppDir "' + ExpandConstant('{app}') + '"',
+       '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" -AppDir "' + ExpandConstant('{app}') + '"' + Extra,
        '', SW_HIDE, ewWaitUntilTerminated, Rc);
 end;
 
 // Before a fresh install lays files over an existing one (UsePreviousAppDir), stop the old backend.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopBackend;
+  StopBackend('');
   Result := '';
 end;
 
@@ -201,7 +201,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    StopBackend;
+    StopBackend(' -Uninstall');
 end;
 
 #ifdef Bundled
