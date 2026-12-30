@@ -1,4 +1,5 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { showSavedExport } from '@/lib/installerJob'
 import { exportSize } from '@/lib/lightDistribution'
 import type { ExportOutcome } from '@/store/useProjectStore'
 
@@ -7,14 +8,16 @@ export type ExportNoticeState = ExportOutcome & { id: number }
 
 const SUCCESS_HIDE_MS = 12000
 
-/** A non-blocking notice (bottom of the screen): the ZIP's size and where it went, or the reason the export failed. Errors stay until closed. */
+/** A non-blocking notice (bottom of the screen): the file's size and where it went, or the reason the export failed. Errors stay until closed, and so does a file the Studio saved
+ *  itself: an export takes minutes, and the browser shows no download for it. */
 export function ExportNotice({ notice, onClose, onShowInstructions }: {
   notice: ExportNoticeState | null
   onClose: () => void
   onShowInstructions: () => void
 }) {
+  const [notShown, setNotShown] = useState<number | null>(null)
   useEffect(() => {
-    if (!notice || notice.kind !== 'success') return
+    if (!notice || notice.kind !== 'success' || notice.folder) return
     const timer = window.setTimeout(onClose, SUCCESS_HIDE_MS)
     return () => window.clearTimeout(timer)
   }, [notice, onClose])
@@ -27,12 +30,15 @@ export function ExportNotice({ notice, onClose, onShowInstructions }: {
         <p className="export-toast-title">{isError ? 'Export failed' : 'Export completed successfully.'}</p>
         {notice.kind === 'success' ? (
           <p className="export-toast-msg">
-            {notice.fileKind === 'installer' ? 'Windows installer' : 'ZIP'} {exportSize(notice.size)}. Saved as <strong>{notice.fileName}</strong> {notice.chosenPlace ? 'where you chose' : "in your browser's download folder"}.
+            {notice.fileKind === 'installer' ? 'Windows installer' : 'ZIP'} {exportSize(notice.size)}. Saved as <strong>{notice.fileName}</strong> {notice.folder ? `in ${notice.folder}` : notice.chosenPlace ? 'where you chose' : "in your browser's download folder"}.
           </p>
         ) : (
           <p className="export-toast-msg">{notice.message.replace(/^Export failed: /, '')}</p>
         )}
         {notice.kind === 'success' && notice.note && <p className="export-toast-msg">{notice.note}</p>}
+        {notice.kind === 'success' && notice.folder && (notShown === notice.id
+          ? <p className="export-toast-msg">The folder could not be opened. The file may have been moved or deleted.</p>
+          : <button type="button" className="export-toast-action" onClick={async () => { if (!await showSavedExport()) setNotShown(notice.id) }}>Show in folder</button>)}
         {notice.kind === 'success' && notice.instructions && (
           <button type="button" className="export-toast-action" onClick={onShowInstructions}>View export instructions</button>
         )}

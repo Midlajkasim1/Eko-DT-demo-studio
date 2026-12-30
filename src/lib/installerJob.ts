@@ -1,8 +1,9 @@
 import { ExportCancelledError } from '@/lib/exportFile'
-import type { InstallerApp, InstallerResult, InstallerStatus, InstallerStep } from '@/lib/installerStatus'
+import type { InstallerApp, InstallerResult, InstallerStatus, InstallerStep, SavedExport } from '@/lib/installerStatus'
 import type { WriteBytes } from '@/lib/zipStreamWriter'
 
-const JOBS = '/__eko/installer/jobs'
+const INSTALLER = '/__eko/installer'
+const JOBS = `${INSTALLER}/jobs`
 const ASK_EVERY_MS = 1000
 
 /** Windows cannot run a Setup.exe past 4 GB; this leaves room for the viewer and the backend */
@@ -12,7 +13,8 @@ export interface InstallerJob {
   write: WriteBytes
   /** Resolves when Setup.exe is there, or the ZIP when it could not be built */
   build: (app: InstallerApp, onStep: (step: InstallerStep) => void, signal: AbortSignal) => Promise<InstallerResult>
-  download: (fileName: string) => void
+  /** Into the Downloads folder by the Studio's server; the browser downloads it (no folder in the answer) only when that fails */
+  save: (fileName: string) => Promise<Partial<SavedExport>>
   cancel: () => Promise<void>
 }
 
@@ -41,12 +43,23 @@ export async function startInstallerJob(): Promise<InstallerJob> {
         await new Promise(resolve => setTimeout(resolve, ASK_EVERY_MS))
       }
     },
-    download: fileName => {
-      const link = document.createElement('a')
-      link.href = `${JOBS}/${id}/file`
-      link.download = fileName
-      link.click()
+    save: async fileName => {
+      try {
+        return await ask<SavedExport>(`/${id}/save`, { method: 'POST' })
+      } catch (err) {
+        console.warn('The export could not be saved by the Studio, so the browser downloads it.', err)
+        const link = document.createElement('a')
+        link.href = `${JOBS}/${id}/file`
+        link.download = fileName
+        link.click()
+        return {}
+      }
     },
     cancel: async () => { await ask(`/${id}`, { method: 'DELETE' }).catch(() => { /* already gone */ }) },
   }
+}
+
+/** Opens File Explorer on this PC with the last saved export selected. False when it is not there any more. */
+export async function showSavedExport(): Promise<boolean> {
+  return fetch(`${INSTALLER}/show`, { method: 'POST' }).then(res => res.ok, () => false)
 }

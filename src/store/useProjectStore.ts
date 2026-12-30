@@ -22,7 +22,7 @@ import { exportMessage } from '@/lib/lightDistribution'
 import { pointApprovalsNote, readPointApprovalsForExport, readSavedPointApprovals } from '@/lib/exportPointApprovals'
 import { ExportCancelledError, ExportWriteError, pickExportFile, writeExportFile } from '@/lib/exportFile'
 import { INSTALLER_MAX_BYTES, startInstallerJob, type InstallerJob } from '@/lib/installerJob'
-import type { InstallerStep } from '@/lib/installerStatus'
+import type { InstallerStep, SavedExport } from '@/lib/installerStatus'
 import { exportProjects, projectApprovalsNote, type CheckedProject, type ProjectsExportOptions } from '@/lib/multiProjectExport'
 import { readProjectJson } from '@/lib/projectFile'
 import { withProjectPosition } from '@/lib/projectPosition'
@@ -35,7 +35,7 @@ import { useAppStore } from '@/store/useAppStore'
 
 /** How a ZIP export ended: shown by the sidebar as a notice (never a blocking alert). `instructions` only for the ZIP with the FIN backend. */
 export type ExportOutcome =
-  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string; chosenPlace?: boolean; fileKind?: 'installer' | 'zip' }
+  | { kind: 'success'; fileName: string; size: number; instructions?: string; note?: string; chosenPlace?: boolean; folder?: string; fileKind?: 'installer' | 'zip' }
   | { kind: 'error'; message: string }
 
 /** Saves a blob to the browser's download folder under the given name. */
@@ -392,9 +392,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         },
       })
       const built = await started.build({ projectName: `EKO_${projects.length}_projects`, projectSeed: 'eko-projects', appName: 'Eko-DT Projects' }, onBuilding, signal)
-      started.download(built.fileName)
+      const saved = await started.save(built.fileName)
       return {
-        kind: 'success', fileName: built.fileName, size: built.size, fileKind: built.kind,
+        kind: 'success', fileName: built.fileName, ...saved, size: built.size, fileKind: built.kind,
         ...(built.kind === 'zip' ? { instructions: exportMessage(built.size) } : {}),
         note: [built.note, projectApprovalsNote(approvals)].filter(Boolean).join(' '),
       }
@@ -439,13 +439,19 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           },
           body: blob,
         })
-        if (res.ok && (res.headers.get('Content-Type') || '').includes('application/octet-stream')) {
+        const type = res.headers.get('Content-Type') || ''
+        // Set when the backend could not be compiled into eko-backend.exe (vite.config.ts): the installer works, but downloads Python on first start.
+        const warning = decodeURIComponent(res.headers.get('X-Eko-Warning') || '')
+        const note = [pointApprovalsNote(approvals), warning].filter(Boolean).join(' ') || undefined
+        // Already saved into the Downloads folder by the Studio's server
+        if (res.ok && type.includes('application/json')) {
+          const { fileName, folder, size } = await res.json() as SavedExport & { size: number }
+          return { kind: 'success', fileName, folder, size, fileKind: 'installer', note }
+        }
+        if (res.ok && type.includes('application/octet-stream')) {
           const exe = await res.blob()
           const fileName = decodeURIComponent(res.headers.get('X-Eko-Filename') || `${safe}_Eko-DT_Setup.exe`)
           downloadBlob(exe, fileName)
-          // Set when the backend could not be compiled into eko-backend.exe (vite.config.ts): the installer works, but downloads Python on first start.
-          const warning = decodeURIComponent(res.headers.get('X-Eko-Warning') || '')
-          const note = [pointApprovalsNote(approvals), warning].filter(Boolean).join(' ') || undefined
           return { kind: 'success', fileName, size: exe.size, fileKind: 'installer', note }
         }
         let reason = ''

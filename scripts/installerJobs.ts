@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import type { InstallerApp, InstallerStatus, InstallerStep } from '../src/lib/installerStatus.ts'
 import { buildLogPath, cachedBackendBundle, ensureBackendBundle } from './buildBackend.ts'
 import { buildInstaller, extractZip, findISCC, safeName } from './installer.ts'
+import { saveExport } from './saveExport.ts'
 
 interface FromZipOptions { appName?: string; signal?: AbortSignal; onStep?: (step: InstallerStep) => void }
 
@@ -107,6 +108,11 @@ export function installerJobs(repoRoot: string) {
         job.status = { state: 'building', step: 'building' }
         void build(job, { projectName, projectSeed, appName })
         return answer(202)
+      }
+      if (req.method === 'POST' && action === 'save' && job.status.state === 'ready') {
+        const saved = await saveExport(job.file)
+        remove(job)
+        return answer(200, saved)
       }
       if (req.method === 'GET' && action === 'file' && job.status.state === 'ready') {
         res.setHeader('Content-Type', 'application/octet-stream')

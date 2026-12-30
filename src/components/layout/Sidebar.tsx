@@ -59,6 +59,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
     let outcome
     try {
       setIsExporting(true)
+      setExportNotice(null)
       if (renderer) renderer.enabled = false
       if (target === 'standalone') {
         outcome = await exportFinProjectAsZip()
@@ -218,7 +219,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
                   style={{ background: 'var(--bg-raised)', color: 'var(--text-primary)' }}
                   onClick={() => handleExport('installer')}
                   disabled={isExporting}
-                  title="Builds one Windows installer (.exe) with the FIN backend. The backend proxies FIN and sets up the AI on first run. If the installer cannot be built, the portable ZIP is downloaded instead."
+                  title="Builds one Windows installer (.exe) with the FIN backend and saves it into your Downloads folder. The backend proxies FIN and sets up the AI on first run. If the installer cannot be built, the portable ZIP is downloaded instead."
                 >
                   <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
                     <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />

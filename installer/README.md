@@ -115,5 +115,15 @@ from the install folder; the AI's files stay and the next start of any Eko-DT st
 
 ## Code signing
 
-The installer is **unsigned** by default, so Windows SmartScreen shows a one-time "unknown publisher" warning. To sign it, define an Inno Setup `SignTool` (ISCC `/S<name>=...`)
-and pass its name as `signTool` to `buildInstaller` (the .iss picks it up via `/DSignTool`). This needs a code-signing certificate; nothing else changes.
+The installer is **unsigned** by default. Microsoft SmartScreen does not know a new unsigned file, and every export is a new file: Edge holds back each one it downloads ("isn't commonly
+downloaded", until someone clicks Keep) and Windows asks before running one that came from the internet. Therefore the Studio saves its exports itself (below).
+
+To sign it, define an Inno Setup `SignTool` (ISCC `/S<name>=...`) and pass its name as `signTool` to `buildInstaller` (the .iss picks it up via `/DSignTool`). This needs a code-signing
+certificate whose key every exporting PC can reach (a USB token or a signing service). The warnings do not stop at once: Microsoft first has to see enough installs of files from that publisher.
+
+## Where the Studio saves an export
+
+The Studio's server builds the installer on the PC the browser runs on, so it moves the finished file straight into this Windows user's Downloads folder (`scripts/saveExport.ts`), under a free
+name ("… (1).exe"). No browser download means no SmartScreen check and no Keep click, and the file carries no mark of the web, so Windows does not ask when it is opened on this PC. The notice
+names the folder and has **Show in folder**. `EKO_EXPORT_DIR` in the environment of `npm run dev` chooses another folder. If the file cannot be saved there, the browser downloads it as before.
+On another PC that receives the file by email, chat or a link, Edge and Windows still ask.

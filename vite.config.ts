@@ -7,6 +7,7 @@ import path from 'path'
 import fs from 'fs'
 import os from 'node:os'
 import { installerFromZip, installerJobs } from './scripts/installerJobs.ts'
+import { saveExport, showSavedExport } from './scripts/saveExport.ts'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
@@ -65,7 +66,8 @@ function exportAssetsPlugin() {
   }
 }
 
-// "Export with FIN Backend" posts the finished lightweight ZIP here; this turns it into ONE Windows installer (.exe) with Inno Setup and streams it back (scripts/installer.ts).
+// "Export with FIN Backend" posts the finished lightweight ZIP here; this turns it into ONE Windows installer (.exe) with Inno Setup (scripts/installer.ts) and saves it into the
+// Downloads folder (scripts/saveExport.ts), or streams it back for the browser to download when it cannot be saved there.
 // It is the one-click path: the browser cannot run Inno Setup, so the Studio's own server does it. Loopback only, and only when Inno Setup is installed on Windows; otherwise
 // the browser falls back to downloading the portable ZIP (src/store/useProjectStore.ts). The same middleware serves `npm run dev` and `vite preview`.
 function installerPlugin() {
@@ -80,6 +82,7 @@ function installerPlugin() {
     if (/^\/jobs(\/|\?|$)/.test(req.url ?? '')) return jobs(req, res)
     if (req.method !== 'POST') { res.statusCode = 405; res.end(); return }
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
+    if (/^\/show(\?|$)/.test(req.url ?? '')) { res.statusCode = showSavedExport() ? 204 : 404; res.end(); return }
     try {
       const chunks: Buffer[] = []
       for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -88,9 +91,16 @@ function installerPlugin() {
       const projectName = decodeURIComponent(String(req.headers['x-eko-project'] || 'Project'))
       const seed = decodeURIComponent(String(req.headers['x-eko-seed'] || projectName))
       const { exePath, warning } = await installerFromZip(__dirname, zipPath, tmp, projectName, seed)
-      const exe = fs.readFileSync(exePath)
       if (warning) res.setHeader('X-Eko-Warning', encodeURIComponent(warning))
       res.setHeader('Content-Type', 'application/octet-stream')
+      const { size } = fs.statSync(exePath)
+      const saved = await saveExport(exePath).catch((err: Error) => { console.warn(`[eko-installer] not saved into the export folder: ${err.message}`) })
+      if (saved) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ ...saved, size }))
+        return
+      }
+      const exe = fs.readFileSync(exePath)
       res.setHeader('X-Eko-Filename', encodeURIComponent(path.basename(exePath)))
       res.setHeader('Content-Disposition', `attachment; filename="${path.basename(exePath)}"`)
       res.setHeader('Cache-Control', 'no-store')
