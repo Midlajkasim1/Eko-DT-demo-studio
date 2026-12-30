@@ -5,7 +5,7 @@ import { useModelStore } from '@/store/useModelStore'
 import { useMapStore } from '@/store/useMapStore'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import { loadHttpModelSet, loadModelSet } from '@/lib/projectLoad'
-import { unloadAllModels } from '@/lib/sceneTeardown'
+import { setWorldEnabled, unloadAllModels } from '@/lib/sceneTeardown'
 import { hasMap, liveModelIds } from '@/lib/mapConfig'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import type { MapLocation } from '@/types'
@@ -19,13 +19,6 @@ interface MapLayerProps {
   engineRef: React.MutableRefObject<FragmentsEngine | null>
   /** Studio has a project list; the exported viewer does not */
   showProjectExit?: boolean
-}
-
-/** The 3D world keeps rendering its full composer chain even when hidden, so it is paused
- *  while the map is up and resumed on the way into the viewer. */
-function setWorldEnabled(engine: FragmentsEngine | null, enabled: boolean) {
-  const world = engine?.world
-  if (world) world.enabled = enabled
 }
 
 export function MapLayer({ adminMode, engineRef, showProjectExit = true }: MapLayerProps) {

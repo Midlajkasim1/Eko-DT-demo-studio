@@ -12,6 +12,7 @@ import {
 } from '@/lib/mapConfig'
 import { MapBreadcrumb } from '@/components/map/MapBreadcrumb'
 import { MapControls } from '@/components/map/MapControls'
+import { MapEdgePins } from '@/components/map/MapEdgePins'
 import { MapLocationPanel } from '@/components/map/MapLocationPanel'
 import { MapLoadProgress } from '@/components/map/MapLoadProgress'
 import { MapEditorPanel } from '@/components/map/MapEditorPanel'
@@ -197,6 +198,10 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
   }, [select])
 
   const levelLocations = childrenOf(locations, levelId)
+  const edgePlaces = useMemo(
+    () => (editing ? [] : childrenOf(locations, levelId).filter(l => (l.kind ?? 'pin') === 'pin')),
+    [editing, locations, levelId]
+  )
 
   return (
     <div
@@ -219,6 +224,8 @@ export function MapView({ meta, folderHandle, adminMode, onOpenLocation, onExit 
         theme={theme}
         onThemeChange={setTheme}
       />
+
+      <MapEdgePins engine={engine} places={edgePlaces} />
 
       {selected && (
         <MapLocationPanel

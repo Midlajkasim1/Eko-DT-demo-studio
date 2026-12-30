@@ -19,7 +19,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { BACKEND_EXPORT_FILES, DISTRIBUTION_ROOT_FILES, EXPORT_ASSETS_FORMAT, type BackendAsset } from '../src/lib/backendExport.ts'
+import { BACKEND_EXPORT_FILES, DISTRIBUTION_ROOT_FILES, EXPORT_ASSETS_FORMAT, MULTI_PROJECT_BACKEND_FILES, type BackendAsset } from '../src/lib/backendExport.ts'
 
 export const EXPORT_ASSETS_FILE = 'export-assets.json'
 
@@ -131,10 +131,11 @@ function compilePyc(root: string, pyNames: string[]): Record<string, string> | n
 /** Reads every shipped file under `root` (the repository): Python compiled to .pyc (unless EKO_NO_PYC=1), everything else as text. */
 export function buildExportAssets(root: string): ExportAssets {
   const backend: Record<string, BackendAsset> = {}
-  const pyNames = BACKEND_EXPORT_FILES.filter(name => name.endsWith('.py'))
+  const names = [...BACKEND_EXPORT_FILES, ...MULTI_PROJECT_BACKEND_FILES]
+  const pyNames = names.filter(name => name.endsWith('.py'))
   const compiled = (!SHIP_PY_SOURCE && pyNames.length) ? compilePyc(root, pyNames) : null
 
-  for (const name of BACKEND_EXPORT_FILES) {
+  for (const name of names) {
     const out = name.replace(/\.py$/, '.pyc')
     if (name.endsWith('.py') && compiled && compiled[out]) {
       backend[out] = { encoding: 'base64', data: compiled[out] }

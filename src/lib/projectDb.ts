@@ -1,17 +1,19 @@
 import { get, set, del, keys, createStore } from 'idb-keyval'
-import type JSZip from 'jszip'
 import { ASSETS_VERSION, buildTextureAsset, collectGarbage, TEXTURES_DIR } from '@/lib/textureAssets'
 import { assetFileName, collectMapGarbage, MAP_ASSETS_DIR } from '@/lib/mapAssets'
 import { hasMap, offersCity, pruneMapConfig } from '@/lib/mapConfig'
+import { BACKEND_EXPORT_FILES } from '@/lib/backendExport'
 import { exportedSiteConfig, finExportMappings, toBackendSettings, withVerifiedFinMappings } from '@/lib/finSettings'
 import { EXPORT_BASE_CONFIG } from '@/lib/siteDefaults'
-import { loadExportAssets } from '@/lib/exportAssets'
+import { backendFile, loadExportAssets, type ExportAssets } from '@/lib/exportAssets'
 import { addChecksums, addDistributionRootFiles } from '@/lib/lightDistribution'
+import type { ArchiveWriter } from '@/lib/zipStreamWriter'
 import { checkExportSize, type ExportItem } from '@/lib/exportLimits'
 import type { ExportedPointApprovals } from '@/lib/exportPointApprovals'
-import { isArchivePath, loadViewerAssets } from '@/lib/viewerAssets'
+import { isArchivePath, loadViewerAssets, type ViewerAsset } from '@/lib/viewerAssets'
 import { defaultDashboardSetup, resolveDashboardSetup } from '@/lib/dashboard/setup'
 import { readProjectJson, type ProjectFileRead } from '@/lib/projectFile'
+import { projectPosition } from '@/lib/projectPosition'
 import type { DashboardCanvasDefaults, DashboardCanvasLayout, DashboardCanvasPage, DashboardCanvasRole, MapAsset, ProjectMeta, ProjectModel, RecentProjectCard, TextureAsset } from '@/types'
 
 // Only used to CACHE folder handles for "recent projects" — no actual data stored here
@@ -34,6 +36,8 @@ export function cardFromMeta(meta: ProjectMeta, thumbnail?: string): RecentProje
     updatedAt: meta.updatedAt,
     isFinProject: meta.isFinProject,
     hasMap: hasMap(meta),
+    position: projectPosition(meta),
+    mapBuilding: meta.mapBuilding,
     thumbnail: thumbnail ?? meta.thumbnail,
   }
 }
@@ -69,10 +73,18 @@ export async function removeCachedHandle(projectId: string) {
   await del(projectId, handleStore)
 }
 
-export async function verifyHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+/** Without asking the user */
+export async function hasHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
   try {
-    const state = await (handle as any).queryPermission({ mode: 'readwrite' })
-    if (state === 'granted') return true
+    return await (handle as any).queryPermission({ mode: 'readwrite' }) === 'granted'
+  } catch {
+    return false
+  }
+}
+
+export async function verifyHandlePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+  if (await hasHandlePermission(handle)) return true
+  try {
     const requested = await (handle as any).requestPermission({ mode: 'readwrite' })
     return requested === 'granted'
   } catch {
@@ -458,7 +470,6 @@ export async function saveThumbnailToProject(handle: FileSystemDirectoryHandle, 
 // .frag, .glb and .webp are already compressed; deflating them again is seconds of pako for ~9%
 const STORED = { compression: 'STORE' } as const
 
-/** Read every model listed in `meta` that still has a file on disk */
 /** A project folder for an export to READ: the folder when the project has it, else an empty stand-in. An export never creates a folder in the project. */
 const NO_FILES = { getFileHandle: async () => { throw new DOMException('not found', 'NotFoundError') } } as unknown as FileSystemDirectoryHandle
 async function existingDir(handle: FileSystemDirectoryHandle, name: string): Promise<FileSystemDirectoryHandle> {
@@ -474,19 +485,30 @@ function projectAssetName(src: string, directory: string): string {
   return relative
 }
 
-async function readBundledModels(handle: FileSystemDirectoryHandle, meta: ProjectMeta) {
+/** Every model listed in `meta` that still has a file on disk. Nothing is read yet. */
+async function findBundledModels(handle: FileSystemDirectoryHandle, meta: ProjectMeta) {
   const modelsDir = await existingDir(handle, 'models')
-  const bundled: { modelId: string; fileName: string; bytes: ArrayBuffer }[] = []
+  const bundled: { modelId: string; fileName: string; file: File }[] = []
   for (const entry of meta.models) {
     const ext = entry.type === 'glb' ? 'glb' : 'frag'
     const fileName = `${entry.modelId}.${ext}`
     if (!entry.modelId || fileName.includes('/') || !isArchivePath(fileName)) {
       throw new Error(`Invalid model file name: ${fileName}. Nothing was exported.`)
     }
-    const bytes = await readBinary(modelsDir, fileName)
-    if (bytes) bundled.push({ modelId: entry.modelId, fileName, bytes })
+    try {
+      bundled.push({ modelId: entry.modelId, fileName, file: await (await modelsDir.getFileHandle(fileName)).getFile() })
+    } catch { /* not on disk: metaForBundledModels leaves it out */ }
   }
   return bundled
+}
+
+async function addModelsToZip(models: Awaited<ReturnType<typeof findBundledModels>>, zip: ArchiveWriter, folder: string) {
+  for (const model of models) await zip.file(`${folder}models/${model.fileName}`, await model.file.arrayBuffer(), STORED)
+}
+
+async function addThumbnailToZip(handle: FileSystemDirectoryHandle, zip: ArchiveWriter, folder: string) {
+  const bytes = await readBinary(handle, 'thumbnail.webp')
+  if (bytes) await zip.file(`${folder}thumbnail.webp`, bytes, STORED)
 }
 
 /** Narrow a meta to the models that were actually bundled, so the export never
@@ -509,10 +531,10 @@ function metaForBundledModels(meta: ProjectMeta, bundled: Set<string>): ProjectM
     narrowed.materialOverrides = Object.fromEntries(kept)
   }
 
-  if (meta.mapConfig) {
-    narrowed.mapConfig = pruneMapConfig(meta.mapConfig, bundled)
-    narrowed.mapAssets = collectMapGarbage(narrowed)
-  }
+  // Only the projects map draws it, and an export of several projects ships it there
+  delete narrowed.mapBuilding
+  if (meta.mapConfig) narrowed.mapConfig = pruneMapConfig(meta.mapConfig, bundled)
+  if (meta.mapConfig || meta.mapAssets) narrowed.mapAssets = collectMapGarbage(narrowed)
 
   if (meta.textures) narrowed.textures = collectGarbage(narrowed)
 
@@ -524,7 +546,7 @@ function metaForBundledModels(meta: ProjectMeta, bundled: Set<string>): ProjectM
 async function addMapAssetsToZip(
   handle: FileSystemDirectoryHandle,
   meta: ProjectMeta,
-  zip: JSZip,
+  zip: ArchiveWriter,
   prefix: string
 ): Promise<ProjectMeta> {
   if (!meta.mapConfig || !meta.mapAssets || !Object.keys(meta.mapAssets).length) return meta
@@ -536,7 +558,7 @@ async function addMapAssetsToZip(
   for (const asset of Object.values(meta.mapAssets)) {
     const bytes = await readBinary(dir, projectAssetName(asset.src, MAP_ASSETS_DIR))
     if (bytes) {
-      zip.file(`${prefix}${asset.src}`, bytes, STORED)
+      await zip.file(`${prefix}${asset.src}`, bytes, STORED)
       shipped[asset.hash] = asset
     } else {
       missing.push(asset.src)
@@ -564,7 +586,7 @@ async function addMapAssetsToZip(
 async function addTexturesToZip(
   handle: FileSystemDirectoryHandle,
   meta: ProjectMeta,
-  zip: JSZip,
+  zip: ArchiveWriter,
   prefix: string
 ): Promise<ProjectMeta> {
   const textures = { ...(meta.textures || {}) }
@@ -583,7 +605,7 @@ async function addTexturesToZip(
       encoded.set(override.textureDataUrl, asset)
       if (!textures[asset.hash]) {
         textures[asset.hash] = asset
-        zip.file(`${prefix}${asset.src}`, await built.blob.arrayBuffer(), STORED)
+        await zip.file(`${prefix}${asset.src}`, await built.blob.arrayBuffer(), STORED)
       }
     }
     const hashed = { ...override, textureHash: asset.hash }
@@ -600,7 +622,7 @@ async function addTexturesToZip(
     const name = projectAssetName(asset.src, TEXTURES_DIR)
     if (zip.file(`${prefix}${asset.src}`)) continue
     const bytes = await readBinary(dir, name)
-    if (bytes) zip.file(`${prefix}${asset.src}`, bytes, STORED)
+    if (bytes) await zip.file(`${prefix}${asset.src}`, bytes, STORED)
     else console.warn(`[export] texture ${asset.src} is missing from disk`)
   }
 
@@ -630,37 +652,37 @@ export async function measureExportFiles(handle: FileSystemDirectoryHandle, meta
       items.push({ name: 'an inline material texture', size: Math.ceil(o.textureDataUrl.length * 0.75) })
     }
   }
-  if (meta.mapConfig && meta.mapAssets && Object.keys(meta.mapAssets).length) {
+  const mapAssets = Object.values(collectMapGarbage({ ...meta, mapBuilding: undefined }))
+  if (mapAssets.length) {
     const maps = await folder(MAP_ASSETS_DIR)
-    for (const asset of Object.values(meta.mapAssets)) await add(maps, assetFileName(asset), asset.src)
+    for (const asset of mapAssets) await add(maps, assetFileName(asset), asset.src)
   }
   return items
 }
 
 /** The 3D city is tens of megabytes, so only a map that offers it carries it */
-const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
-const shipsAsset = (meta: ProjectMeta, path: string) =>
+export const CITY_ASSET = /^map\/regions\/[^/]+\/city\//
+export const shipsAsset = (meta: ProjectMeta, path: string) =>
   !CITY_ASSET.test(path) || (!!meta.mapConfig && offersCity(meta.mapConfig))
 
 // The exported viewer runs alongside FIN. Studio's host is only used to verify the mappings before export.
 const EXPORTED_FIN_BASE_URL = 'https://localhost'
 
-/** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
-export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
-  checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
-  const JSZip = (await import('jszip')).default
-  const zip = new JSZip()
-  const viewerFiles = await loadViewerAssets()
-
-  // Models — placed inside backend/models/ so FastAPI /models/{filename} route serves them
-  const models = await readBundledModels(handle, meta)
+/** One project's part of an export with the FIN backend: settings, config.json, models, textures and map images. */
+export async function addBackendProject(
+  handle: FileSystemDirectoryHandle,
+  saved: ProjectMeta,
+  zip: ArchiveWriter,
+  folder: string,
+  pointApprovals: ExportedPointApprovals | null,
+): Promise<void> {
+  const meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, saved))
+  const models = await findBundledModels(handle, meta)
   const bundledMeta = metaForBundledModels(meta, new Set(models.map(m => m.modelId)))
 
-  const texturedMeta = await addTexturesToZip(handle, bundledMeta, zip, 'backend/')
-  const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, 'backend/')
+  const texturedMeta = await addTexturesToZip(handle, bundledMeta, zip, folder)
+  const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, folder)
 
-  // Project metadata and models go inside backend/ so FastAPI can serve them.
   // Force finDirectMode off — this bundle ships the FastAPI backend, so the viewer
   // must proxy through it instead of calling FIN straight from the browser.
   const apiSettings = { ...exportedMeta.apiSettings, finBaseUrl: EXPORTED_FIN_BASE_URL, finDirectMode: false }
@@ -669,37 +691,10 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   delete backendSettings.finBaseUrl
   // The installed backend polls exactly what the Studio sends it at sign-in (toBackendSettings: the hourly energy history, ADNOC's Carbon,
   // water and Cost histories). The exported viewer never re-sends settings, so without this it served the raw apiSettings and lacked those.
-  zip.file('backend/project.json', JSON.stringify({ ...exportedMeta, apiSettings, backendSettings }, null, 2))
+  await zip.file(`${folder}project.json`, JSON.stringify({ ...exportedMeta, apiSettings, backendSettings }, null, 2))
 
-  // Thumbnail
-  try {
-    const thumbFh = await handle.getFileHandle('thumbnail.webp')
-    const thumbFile = await thumbFh.getFile()
-    zip.file('backend/thumbnail.webp', await thumbFile.arrayBuffer(), STORED)
-  } catch { /* no thumbnail yet */ }
-
-  const backendModelsFolder = zip.folder('backend/models')!
-  for (const model of models) {
-    backendModelsFolder.file(model.fileName, model.bytes, STORED)
-  }
-
-
-  // Include Built Viewer App + Backend
-  for (const f of viewerFiles) {
-    if (f.path === 'index.html') continue // Skip the studio app entry
-    if (!shipsAsset(meta, f.path)) continue
-    // Place all viewer static assets inside backend/static/ so FastAPI can serve them
-    zip.file(`backend/static/${f.path}`, f.content, { base64: true })
-  }
-
-  // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
-  // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
-  // Each backend file is written at the path it is stored under (Python as compiled .pyc, everything else as text). base64 entries are decoded by JSZip, like the viewer assets.
-  const assets = await loadExportAssets()
-  for (const [name, entry] of Object.entries(assets.backend)) {
-    if (entry.encoding === 'base64') zip.file(`backend/${name}`, entry.data, { base64: true })
-    else zip.file(`backend/${name}`, entry.data)
-  }
+  await addThumbnailToZip(handle, zip, folder)
+  await addModelsToZip(models, zip, folder)
 
   // NOTE: backend/config.json is replaced when a newer ZIP is extracted over an installation. The operator's own settings live in backend/config.local.json, which an export
   // must never contain (config_overlay.py lays it over this file at startup; the local AI setup writes only there).
@@ -707,31 +702,61 @@ export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta
   // (apiSettings), which the backend lays over its built-in defaults (site_defaults.py); nothing site-specific is written here.
   const siteConfig = exportedSiteConfig(EXPORT_BASE_CONFIG, apiSettings)
   if (pointApprovals) siteConfig.point_control_approvals = pointApprovals
-  zip.file('backend/config.json', JSON.stringify(siteConfig, null, 2))
+  await zip.file(`${folder}config.json`, JSON.stringify(siteConfig, null, 2))
+}
+
+/** The built viewer, inside backend/static/ so FastAPI can serve it, and the backend's own files. */
+export async function addBackendApp(
+  zip: ArchiveWriter,
+  viewerFiles: ViewerAsset[],
+  assets: ExportAssets,
+  ships: (path: string) => boolean,
+  backendFiles: string[] = BACKEND_EXPORT_FILES,
+): Promise<void> {
+  for (const f of viewerFiles) {
+    if (f.path === 'index.html') continue // Skip the studio app entry
+    if (!ships(f.path)) continue
+    await zip.file(`backend/static/${f.path}`, f.content, { base64: true })
+  }
+
+  // The backend, its configuration and the launchers come from export-assets.json: served by the dev server and written into dist/ by `vite build`, so a Studio that
+  // runs from a production build exports exactly the same files (scripts/exportAssets.ts). It stops here when they are not there: never a partial export.
+  for (const name of backendFiles) {
+    const found = backendFile(assets.backend, name)
+    if (!found) throw new Error(`backend/${name} is missing from the export files. Nothing was exported.`)
+    const [path, { data, encoding }] = found
+    await zip.file(`backend/${path}`, data, { base64: encoding === 'base64' })
+  }
 
   // The lightweight distribution: the three launchers (Windows, macOS, Ubuntu; they prepare Python, Docker, Ollama and the model on the first start), the guide and the
-  // file check, then SHA256SUMS.txt over everything above (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.
-  addDistributionRootFiles(zip, assets)
+  // file check (src/lib/lightDistribution.ts). No Ollama image, model or Python runtime is packaged.
+  await addDistributionRootFiles(zip, assets)
+}
+
+/** Export entire project as a ZIP blob. A project too large for one browser ZIP is refused first (exportLimits.ts), before anything is read or built. */
+export async function exportProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta, pointApprovals: ExportedPointApprovals | null = null): Promise<Blob> {
+  checkExportSize(await measureExportFiles(handle, meta))
+  const JSZip = (await import('jszip')).default
+  const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
+  const assets = await loadExportAssets()
+
+  await addBackendProject(handle, meta, zip, 'backend/', pointApprovals)
+  await addBackendApp(zip, viewerFiles, assets, path => shipsAsset(meta, path))
   await addChecksums(zip)
 
   // platform UNIX keeps the launchers' executable bit (the Mac and Linux launchers need it); Windows' Explorer and 7-Zip ignore it
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 }, platform: 'UNIX' })
 }
 
-/** Export FIN Project as a lightweight static viewer ZIP */
-export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
-  checkExportSize(await measureExportFiles(handle, meta))
-  meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, meta))
-  const JSZip = (await import('jszip')).default
-  const zip = new JSZip()
-  const viewerFiles = await loadViewerAssets()
-
-  // 1. Add project config and models at the root
-  const models = await readBundledModels(handle, meta)
+/** One project's part of a standalone export: settings, api-config.json, models, textures and map images. */
+export async function addStandaloneProject(handle: FileSystemDirectoryHandle, saved: ProjectMeta, zip: ArchiveWriter, folder: string): Promise<void> {
+  const meta = await withVerifiedFinMappings(await withDashboardLayouts(handle, saved))
+  const models = await findBundledModels(handle, meta)
   const bundledMeta = metaForBundledModels(meta, new Set(models.map(m => m.modelId)))
 
-  const texturedMeta = await addTexturesToZip(handle, bundledMeta, zip, '')
-  const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, '')
+  const texturedMeta = await addTexturesToZip(handle, bundledMeta, zip, folder)
+  const exportedMeta = await addMapAssetsToZip(handle, texturedMeta, zip, folder)
 
   // The shared FIN settings (query endpoints, polling pace) are src/lib/siteDefaults.ts; every site's points are the project's own.
   const siteCfg = EXPORT_BASE_CONFIG
@@ -755,7 +780,7 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
       finRealtimeMs: (configured ? apiSettings.finRealtimeMs : siteCfg.polling?.realtime_ms) || 30000,
     },
   }
-  zip.file('project.json', JSON.stringify(finMeta, null, 2))
+  await zip.file(`${folder}project.json`, JSON.stringify(finMeta, null, 2))
 
   // Also include api-config.json for standalone FIN dashboard (direct API mode)
   const apiConfig = {
@@ -786,36 +811,45 @@ export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, m
     rightCards: apiSettings.rightCards,
     sideButtons: apiSettings.sideButtons,
   }
-  zip.file('api-config.json', JSON.stringify(apiConfig, null, 2))
+  await zip.file(`${folder}api-config.json`, JSON.stringify(apiConfig, null, 2))
 
-  const zipModelsFolder = zip.folder('models')!
-  for (const model of models) {
-    zipModelsFolder.file(model.fileName, model.bytes, STORED)
-  }
+  await addModelsToZip(models, zip, folder)
+  await addThumbnailToZip(handle, zip, folder)
+}
 
-
-  try {
-    const thumbFh = await handle.getFileHandle('thumbnail.webp')
-    const thumbFile = await thumbFh.getFile()
-    zip.file('thumbnail.webp', await thumbFile.arrayBuffer(), STORED)
-  } catch { /* no thumbnail yet */ }
-
-  // 2. Add static Viewer App directly to root structure (No backend)
+/** The built viewer at the root of a standalone export (no backend). `page` can change index.html. */
+export async function addStandaloneApp(
+  zip: ArchiveWriter,
+  viewerFiles: ViewerAsset[],
+  ships: (path: string) => boolean,
+  page: (html: string) => string = html => html,
+): Promise<void> {
   for (const f of viewerFiles) {
     if (f.path === 'index.html') continue // Skip main studio app
-    if (!shipsAsset(meta, f.path)) continue
+    if (!ships(f.path)) continue
 
     if (f.path === 'viewer.html') {
       // Rename viewer.html to index.html and fix paths to be relative for static serving
       let htmlContent = atob(f.content)
       htmlContent = htmlContent.replace(/(href|src)="\/assets\//g, '$1="assets/')
       htmlContent = htmlContent.replace(/(href|src)="\/vite\.svg"/g, '$1="vite.svg"')
-      zip.file('index.html', htmlContent)
+      await zip.file('index.html', page(htmlContent))
     } else {
       // e.g. assets/viewer-123.js
-      zip.file(f.path, f.content, { base64: true })
+      await zip.file(f.path, f.content, { base64: true })
     }
   }
+}
+
+/** Export FIN Project as a lightweight static viewer ZIP */
+export async function exportFinProjectAsZip(handle: FileSystemDirectoryHandle, meta: ProjectMeta): Promise<Blob> {
+  checkExportSize(await measureExportFiles(handle, meta))
+  const JSZip = (await import('jszip')).default
+  const zip = new JSZip()
+  const viewerFiles = await loadViewerAssets()
+
+  await addStandaloneProject(handle, meta, zip, '')
+  await addStandaloneApp(zip, viewerFiles, path => shipsAsset(meta, path))
 
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } })
 }

@@ -63,7 +63,20 @@ export function ViewerToolbar({ engineRef, onToggleStats, statsVisible, pickerAc
   const returnToMap = (window as never as { __returnToMap?: () => void }).__returnToMap
   const showMapButton = hasMap(currentProject) && !!returnToMap
 
+  const allProjects = window.EKO_PROJECTS
+
   const tools = [
+    ...(allProjects ? [{
+      title: 'All projects',
+      action: () => allProjects.open(null),
+      active: false,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" width="15" height="15">
+          <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" strokeLinejoin="round" />
+          <circle cx="12" cy="9.5" r="2.5" />
+        </svg>
+      ),
+    }] : []),
     ...(showMapButton ? [{
       title: 'Back to map',
       action: () => returnToMap?.(),

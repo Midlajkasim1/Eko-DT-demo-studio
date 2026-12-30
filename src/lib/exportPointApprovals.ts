@@ -9,12 +9,17 @@ export type PointApprovalsForExport = { included: ExportedPointApprovals } | { m
 
 type ApprovalRow = { id?: unknown } & Record<string, unknown>
 
-export async function readPointApprovalsForExport(projectId: string): Promise<PointApprovalsForExport> {
+export const readPointApprovalsForExport = (projectId: string) =>
+  readApprovals('/api/fin/point-approvals', { 'X-Eko-Project': encodeURIComponent(projectId) })
+
+/** The same for a project that is not open: only its own approvals, by project id and FIN project */
+export const readSavedPointApprovals = (projectId: string, site: string) =>
+  readApprovals(`/api/fin/point-approvals/saved?${new URLSearchParams({ project_id: projectId, site })}`)
+
+async function readApprovals(url: string, headers?: Record<string, string>): Promise<PointApprovalsForExport> {
   let res: Response
   try {
-    res = await fetch('/api/fin/point-approvals', {
-      headers: { 'X-Eko-Project': encodeURIComponent(projectId) }, credentials: 'same-origin', cache: 'no-store',
-    })
+    res = await fetch(url, { headers, credentials: 'same-origin', cache: 'no-store' })
   } catch {
     return { missing: 'the EKO backend could not be reached' }
   }

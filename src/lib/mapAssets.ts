@@ -1,3 +1,4 @@
+import { projectFileUrl } from '@/lib/projectFileUrl'
 import { encodeCapped, sha256Prefix } from '@/lib/textureAssets'
 import { BUILTIN_PREFIX, BUILTIN_RENDERS_DIR } from '@/data/regions'
 import type { MapAsset, MapConfig, ProjectMeta } from '@/types'
@@ -89,6 +90,7 @@ function referencedHashes(config: MapConfig | undefined, referenced: Set<string>
 export function collectMapGarbage(meta: ProjectMeta): Record<string, MapAsset> {
   const referenced = new Set<string>()
   referencedHashes(meta.mapConfig, referenced)
+  if (meta.mapBuilding) referenced.add(meta.mapBuilding.hash)
 
   return Object.fromEntries(
     Object.entries(meta.mapAssets ?? {}).filter(([hash]) => referenced.has(hash))
@@ -104,6 +106,17 @@ export type FacadeResolver = (hash: string) => Promise<string | null>
 
 const facadeUrls = new Map<string, string>()
 
+export async function readMapGlb(handle: FileSystemDirectoryHandle, hash: string): Promise<File> {
+  const dir = await assetsDir(handle, false)
+  return (await dir.getFileHandle(`${hash}.glb`)).getFile()
+}
+
+export async function savedGlbUrl(handle: FileSystemDirectoryHandle, hash: string): Promise<string> {
+  const url = facadeUrls.get(hash) ?? URL.createObjectURL(await readMapGlb(handle, hash))
+  facadeUrls.set(hash, url)
+  return url
+}
+
 /** A shell is a GLB, so it must not go through createImageBitmap. */
 export function createFacadeResolver(
   meta: ProjectMeta,
@@ -116,22 +129,18 @@ export function createFacadeResolver(
     const asset = meta.mapAssets?.[hash]
     if (!asset || asset.kind !== 'glb') return null
     if (!handle) {
-      const url = base + asset.src
+      const url = base + projectFileUrl(asset.src)
       facadeUrls.set(hash, url)
       return url
     }
-    const dir = await assetsDir(handle, false)
-    const file = await (await dir.getFileHandle(assetFileName(asset))).getFile()
-    const url = URL.createObjectURL(file)
-    facadeUrls.set(hash, url)
-    return url
+    return savedGlbUrl(handle, hash)
   }
 }
 
 /** The exported viewer reads over HTTP; the studio owns the folder and has no server.
  *  Both go through here so the two paths cannot drift. */
 export function createAssetResolver(
-  meta: ProjectMeta,
+  meta: Pick<ProjectMeta, 'mapAssets'>,
   handle: FileSystemDirectoryHandle | null,
   base = './'
 ): AssetResolver {
@@ -143,7 +152,7 @@ export function createAssetResolver(
     }
     const asset = meta.mapAssets?.[hash]
     if (!asset) return null
-    if (!handle) return { url: base + asset.src }
+    if (!handle) return { url: base + projectFileUrl(asset.src) }
     const dir = await assetsDir(handle, false)
     const file = await (await dir.getFileHandle(assetFileName(asset))).getFile()
     const image = await createImageBitmap(file)

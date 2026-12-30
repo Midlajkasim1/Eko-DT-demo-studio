@@ -8,10 +8,12 @@ interface SignInOverlayProps {
   /** Shown before any sign-in attempt, e.g. when the session could not be checked */
   notice?: string
   onRetry?: () => void
+  /** Back to the projects map, in an export with several projects */
+  onAllProjects?: () => void
   onSuccess: () => void
 }
 
-export function SignInOverlay({ ready, displayName, serverUrl, notice, onRetry, onSuccess }: SignInOverlayProps) {
+export function SignInOverlay({ ready, displayName, serverUrl, notice, onRetry, onAllProjects, onSuccess }: SignInOverlayProps) {
   const [server, setServer] = useState(serverUrl || 'https://localhost')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -117,6 +119,9 @@ export function SignInOverlay({ ready, displayName, serverUrl, notice, onRetry, 
           <div className="signin-message" style={{ opacity: shown ? 1 : 0 }}>{shown}</div>
           {notice && onRetry && !message && (
             <button className="signin-btn" type="button" onClick={onRetry} style={{ marginTop: 8 }}>Retry</button>
+          )}
+          {onAllProjects && (
+            <button className="signin-btn" type="button" onClick={onAllProjects} style={{ marginTop: 8 }}>All projects</button>
           )}
         </div>
       )}

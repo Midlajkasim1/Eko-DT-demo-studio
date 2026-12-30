@@ -172,6 +172,12 @@ export interface MapCity {
 export type MapMode = '2d' | '3d'
 export type MapTheme = 'light' | 'dark'
 
+/** How the projects map looks: set in the Studio, fixed in an export */
+export interface MapLook {
+  mode: MapMode
+  theme: MapTheme
+}
+
 export interface MapConfig {
   version: 1
   camera: MapCamera
@@ -278,6 +284,8 @@ export interface ProjectMeta {
   materialOverrides?: Record<string, MaterialOverride>
   mapConfig?: MapConfig
   mapAssets?: Record<string, MapAsset>
+  /** Drawn at the project's position on the projects map */
+  mapBuilding?: MapFacade
   /** FIN equipment and heatmap spaces ↔ model elements, edited in Model Links */
   assetLinks?: AssetLink[]
   /** Attached from thumbnail.webp on open, and persisted back by saveProjectMeta */
@@ -325,6 +333,9 @@ export interface RecentProjectCard {
   updatedAt: number
   isFinProject?: boolean
   hasMap?: boolean
+  /** On the projects map; null when the project is not placed */
+  position?: LngLat | null
+  mapBuilding?: MapFacade
   thumbnail?: string
 }
 

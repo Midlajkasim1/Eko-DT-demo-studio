@@ -4,6 +4,7 @@ window.EKO_I18N = window.EKO_I18N || {};
 window.EKO_I18N.ar = {
   "dt": "التوأم الرقمي",
   "portOverview": "نظرة عامة على المحفظة",
+  "allProjects": "كل المشاريع",
   "onprem": "تشغيل محلي",
   "live": "مباشر",
   "history": "السجل",

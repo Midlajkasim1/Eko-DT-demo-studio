@@ -1,3 +1,4 @@
+import { projectFileUrl } from '@/lib/projectFileUrl'
 import { loadModelsFromProject } from '@/lib/projectDb'
 import { unloadAllModels } from '@/lib/sceneTeardown'
 import { useModelStore } from '@/store/useModelStore'
@@ -130,7 +131,7 @@ export async function streamHttpModels(
       updateEntry(m.modelId, { phase: 'reading' })
       // Cacheable on purpose — model bytes never change for a given
       // modelId, so revisits revalidate via ETag instead of re-downloading
-      const modelRes = await fetch(m.fragFile)
+      const modelRes = await fetch(projectFileUrl(m.fragFile))
       if (!modelRes.ok) {
         console.warn(`Failed to fetch model ${m.fragFile}: ${modelRes.status}`)
         updateEntry(m.modelId, { phase: 'error', error: `HTTP ${modelRes.status}` })

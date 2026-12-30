@@ -6,6 +6,7 @@ All project-specific values are loaded from config.json.
 
 import asyncio
 import base64
+import copy
 import hashlib
 import hmac
 import json
@@ -624,6 +625,20 @@ class FinScramClient:
         # an older request can finish after a newer one: an older snapshot never replaces a newer one (_take_alarms).
         self.last_alarm_started_at: Optional[float] = None
         self._alarm_lock = threading.Lock()   # _build_realtime runs on a worker thread
+        self._holders = [1]   # clients sharing this FIN connection (for_project)
+        self._closed = False
+
+    def for_project(self, project_name: str) -> "FinScramClient":
+        """The same FIN sign-in reading another project; the connection closes with the last holder."""
+        other = copy.copy(self)
+        other.project_name = project_name
+        other.last_alarm_rows, other.last_point_rows = [], []
+        other.last_alarm_read_ok = other.last_ok_at = other.last_alarm_started_at = None
+        other.last_realtime_failed, other.last_realtime_fail_kind = False, None
+        other._alarm_lock = threading.Lock()
+        other._closed = False
+        self._holders[0] += 1
+        return other
 
     async def authenticate(self, username: str, password: str) -> bool:
         """Perform SCRAM-SHA-256 authentication."""
@@ -1204,6 +1219,9 @@ class FinScramClient:
         if resp.status_code != 200:
             plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<head.*?</head>", " ", text))).strip()
             print(f"[FIN] Write answered {resp.status_code}: {plain[:200]}")
+            if resp.status_code == 401:
+                self.is_authenticated = False
+                return False, "Your FIN sign-in has ended. Sign in again to control equipment."
             return False, f"The building server answered with an error ({resp.status_code})."
         first = text.lstrip().split("\n", 1)[0]
         if re.search(r"\berr\b", first):
@@ -1218,7 +1236,12 @@ class FinScramClient:
         return rows[0] if rows else None
 
     async def close(self):
-        await self.client.aclose()
+        if self._closed:
+            return
+        self._closed = True
+        self._holders[0] -= 1
+        if not self._holders[0]:
+            await self.client.aclose()
 
 
 def _zinc_str(text: str) -> str:

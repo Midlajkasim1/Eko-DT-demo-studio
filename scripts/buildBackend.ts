@@ -19,14 +19,14 @@ import { promisify } from 'node:util'
 const NUITKA_VERSION = '4.4.4'
 const EXE_NAME = 'eko-backend.exe'
 /** Bump when the recipe below changes in a way the source hash does not see. */
-const RECIPE_VERSION = 2
+const RECIPE_VERSION = 3
 
 function nuitkaArgs(repoRoot: string, outDir: string): string[] {
   const icon = path.join(repoRoot, 'installer', 'eko.ico')
   return [
     '-m', 'nuitka', '--standalone', '--assume-yes-for-downloads',
     // local_ai picks its platform module by name (setup_manager: importlib "local_ai.<os>_setup"); uvicorn loads its loop/protocol classes by name too.
-    '--include-package=local_ai', '--include-package=uvicorn', '--include-module=main', '--include-module=start_viewer',
+    '--include-package=local_ai', '--include-package=uvicorn', '--include-module=main', '--include-module=project_hub', '--include-module=start_viewer',
     `--output-dir=${outDir}`, `--output-filename=${EXE_NAME}`,
     '--company-name=EKO', '--product-name=Eko-DT Backend', '--file-version=1.0.0', '--product-version=1.0.0',
     ...(fs.existsSync(icon) ? [`--windows-icon-from-ico=${icon}`] : []),

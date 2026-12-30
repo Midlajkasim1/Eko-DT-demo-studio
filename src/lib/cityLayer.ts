@@ -3,9 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { MercatorCoordinate } from 'maplibre-gl'
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from 'maplibre-gl'
+import type { Metres, ViewRay } from '@/lib/buildingDrag'
 import { groundShadow } from '@/lib/facadeGeometry.mjs'
-import type { FacadePin } from '@/lib/facadePins'
-import type { LngLat, MapTheme } from '@/types'
+import { facadePin, type FacadePin } from '@/lib/facadePins'
+import type { LngLat, MapFacade, MapTheme } from '@/types'
 
 /** Written by scripts/buildCityMap.mjs. Positions are metres at the origin's latitude, Y up, Z south. */
 export interface CityIndex {
@@ -21,11 +22,26 @@ export interface CityIndex {
 
 export type CityStatus = 'loading' | 'ready' | 'error'
 
+/** One building as the last frame drew it. Points are metres from its pin, pixels are from the map's corner. */
+export interface BuildingView {
+  /** Null behind the viewer */
+  project(point: Metres): [x: number, y: number] | null
+  ray(x: number, y: number): ViewRay
+  /** The point of the building under a pixel */
+  grab(x: number, y: number): Metres | null
+  /** The pixel over the middle of the roof; null behind the viewer */
+  roof(): [x: number, y: number] | null
+  /** Until the next setFacades */
+  move(facade: MapFacade): void
+}
+
 export interface CityLayer extends CustomLayerInterface {
   readonly status: CityStatus
   setTheme(theme: MapTheme): void
   setFacades(pins: FacadePin[], resolve: (hash: string) => Promise<string | null>): void
   pick(x: number, y: number, width: number, height: number): string | null
+  /** Null while the building is not shown */
+  building(id: string, width: number, height: number): BuildingView | null
   dispose(): void
 }
 
@@ -63,9 +79,8 @@ const PALETTES: Record<MapTheme, Record<string, string>> = {
 export const cityBackground = (theme: MapTheme) => PALETTES[theme].water
 
 const DETAIL_MIN_ZOOM = 13
-const MAX_DETAIL_TILES = 24
-const MAX_PARALLEL_LOADS = 4
-const TILE_CACHE_LIMIT = 48
+const MAX_PARALLEL_LOADS = 6
+const TILE_CACHE_LIMIT = 160
 const FOG_MIN_DISTANCE = 3500
 
 const VERTEX_SHADER = /* glsl */ `
@@ -127,11 +142,19 @@ const FACADE_FRAGMENT = /* glsl */ `
   uniform vec3 uEye;
   uniform vec3 uFog;
   uniform vec2 uFogRange;
+  uniform vec3 uSun;
+  uniform float uShade;
   varying vec3 vColor;
   varying vec3 vWorld;
   void main() {
+    vec3 color = vColor;
+    if (uShade > 0.5) {
+      vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+      if (dot(normal, uEye - vWorld) < 0.0) normal = -normal;
+      color *= 0.6 + 0.1 * (1.0 + normal.z) + 0.28 * max(dot(normal, uSun), 0.0);
+    }
     float fog = smoothstep(uFogRange.x, uFogRange.y, distance(uEye.xy, vWorld.xy));
-    gl_FragColor = vec4(mix(vColor, uFog, fog), 1.0);
+    gl_FragColor = vec4(mix(color, uFog, fog), 1.0);
   }
 `
 
@@ -237,13 +260,13 @@ export function createCityLayer(
     }))
   }
 
-  const facadeMaterial = new THREE.ShaderMaterial({
-    uniforms: shared,
+  const facadeMaterials = [0, 1].map(shade => new THREE.ShaderMaterial({
+    uniforms: { ...shared, uShade: { value: shade } },
     vertexShader: FACADE_VERTEX,
     fragmentShader: FACADE_FRAGMENT,
     vertexColors: true,
     side: THREE.DoubleSide,
-  })
+  }))
   const shadowMaterial = (mask: THREE.Texture) => new THREE.ShaderMaterial({
     uniforms: { uMask: { value: mask } },
     vertexShader: /* glsl */ `
@@ -264,8 +287,6 @@ export function createCityLayer(
   })
 
   const overviewChunks = new Map<string, THREE.Object3D>()
-  /** Bumped whenever ground meshes come or go, so shells sample it again */
-  let groundVersion = 0
   const shown = new Map<string, THREE.Object3D>()
   const cache = new Map<string, Promise<SourceMesh[]>>()
   const loading = new Set<string>()
@@ -327,7 +348,6 @@ export function createCityLayer(
         }
         root.add(group)
         shown.set(id, group)
-        groundVersion++
         const chunk = overviewChunks.get(id)
         if (chunk) chunk.visible = false
       })
@@ -374,11 +394,11 @@ export function createCityLayer(
         candidates.push({ id: tile.id, file: tile.file, distance })
       }
       candidates.sort((a, b) => a.distance - b.distance)
-      for (const candidate of candidates.slice(0, MAX_DETAIL_TILES)) next.add(candidate.id)
+      for (const candidate of candidates) next.add(candidate.id)
 
       wanted = next
       for (const candidate of candidates) {
-        if (!next.has(candidate.id) || shown.has(candidate.id) || loading.has(candidate.id)) continue
+        if (shown.has(candidate.id) || loading.has(candidate.id)) continue
         if (loading.size >= MAX_PARALLEL_LOADS) break
         load(candidate.id, candidate.file)
       }
@@ -390,7 +410,6 @@ export function createCityLayer(
       if (next.has(id)) continue
       root.remove(object)
       shown.delete(id)
-      groundVersion++
       const chunk = overviewChunks.get(id)
       if (chunk) chunk.visible = true
     }
@@ -417,7 +436,6 @@ export function createCityLayer(
         root.add(mesh)
         if (source.tile) overviewChunks.set(source.tile, mesh)
       }
-      groundVersion++
       setStatus('ready')
       map?.triggerRepaint()
     } catch (error) {
@@ -444,6 +462,8 @@ export function createCityLayer(
     parts: ShellPart[]
     hx: number
     hz: number
+    /** The middle of the top of the model, before it is moved */
+    roof: THREE.Vector3
     ground: number
     groundAt: string
     shadow: THREE.Mesh | null
@@ -451,13 +471,14 @@ export function createCityLayer(
   }
 
   const shells = new Map<string, ShellRecord>()
-  const shellCache = new Map<string, Promise<{ template: THREE.Group; parts: ShellPart[]; hx: number; hz: number }>>()
+  const shellCache = new Map<string, Promise<{ template: THREE.Group; parts: ShellPart[]; hx: number; hz: number; roof: THREE.Vector3 }>>()
   const sunLocal = new THREE.Vector3()
   const shellQuatInverse = new THREE.Quaternion()
   const raycaster = new THREE.Raycaster()
   const rayOrigin = new THREE.Vector3()
   const rayDir = new THREE.Vector3()
   const shellPos = new THREE.Vector3()
+  const roofPoint = new THREE.Vector3()
   const shellScale = new THREE.Vector3()
   const shellEuler = new THREE.Euler(0, 0, 0, 'XYZ')
   const shellQuat = new THREE.Quaternion()
@@ -492,7 +513,7 @@ export function createCityLayer(
             mesh.geometry.dispose()
             return
           }
-          const view = new THREE.Mesh(mesh.geometry, facadeMaterial)
+          const view = new THREE.Mesh(mesh.geometry, facadeMaterials[gltf.scene.userData.shade ? 1 : 0])
           view.matrixAutoUpdate = false
           view.matrix.copy(mesh.matrixWorld)
           view.renderOrder = 60
@@ -509,7 +530,9 @@ export function createCityLayer(
         })
         const hx = Number(gltf.scene.userData.hx) || 0
         const hz = Number(gltf.scene.userData.hz) || 0
-        return { template, parts, hx, hz }
+        const box = new THREE.Box3().setFromObject(template)
+        const roof = box.getCenter(new THREE.Vector3()).setY(box.max.y)
+        return { template, parts, hx, hz, roof }
       })
       shellCache.set(url, pending)
     }
@@ -520,27 +543,32 @@ export function createCityLayer(
     root.updateMatrixWorld(true)
     raycaster.set(rayOrigin.set(east, south, 4000), rayDir.set(0, 0, -1))
     raycaster.far = 8000
-    let best: THREE.Intersection | null = null
-    for (const hit of raycaster.intersectObjects(root.children, true)) {
-      if (hit.object.userData.facade) continue
-      if (!GROUND_ORDER.includes(hit.object.userData.group)) continue
-      if (!best || hit.distance < best.distance) best = hit
-    }
-    return best ? best.point.z : 0
+    const ground = root.children
+      .flatMap(child => (child instanceof THREE.Mesh ? [child] : child === shellRoot ? [] : child.children))
+      .filter(mesh => GROUND_ORDER.includes(mesh.userData.group))
+    return raycaster.intersectObjects(ground, false)[0]?.point.z ?? 0
   }
+
+  /** Changes when the ground under a point is drawn by other tiles, so it is sampled again */
+  const tilesAt = (east: number, south: number) => index!.tiles
+    .filter(({ id, box: [minX, minY, maxX, maxY] }) => shown.has(id) && east >= minX && east <= maxX && south >= minY && south <= maxY)
+    .map(tile => tile.id).join()
 
   function placeShells() {
     if (!index || !map) return
-    const close = map.getZoom() >= SHOW_ZOOM
+    const { origin: from } = index
+    const zoom = map.getZoom()
     let clips = 0
-    for (const rec of shells.values()) {
-      const group = rec.group
+    const nearest = [...shells.values()].map(rec => {
+      const { east, south } = metresFrom(from, rec.pin.position)
+      return { rec, east, south, distance: Math.hypot(shared.uEye.value.x - east, shared.uEye.value.y - south) }
+    }).sort((a, b) => a.distance - b.distance)
+    for (const { rec, east, south, distance } of nearest) {
+      const { group, pin: { showFrom } } = rec
       if (!group) continue
-      const { east, south } = metresFrom(index.origin, rec.pin.position)
-      const distance = Math.hypot(shared.uEye.value.x - east, shared.uEye.value.y - south)
-      group.visible = close && distance < SHOW_REACH
+      group.visible = showFrom === undefined ? zoom >= SHOW_ZOOM && distance < SHOW_REACH : zoom >= showFrom
       if (!group.visible) continue
-      const groundKey = `${east.toFixed(1)},${south.toFixed(1)},${groundVersion}`
+      const groundKey = `${east.toFixed(1)},${south.toFixed(1)},${tilesAt(east, south)}`
       if (rec.groundAt !== groundKey) {
         rec.ground = sampleGround(east, south)
         rec.groundAt = groundKey
@@ -624,14 +652,16 @@ export function createCityLayer(
       let rec = shells.get(pin.id)
       if (!rec || rec.hash !== pin.hash) {
         if (rec) dropShell(rec)
-        rec = { pin, hash: pin.hash, group: null, parts: [], hx: 0, hz: 0, ground: 0, groundAt: '', shadow: null, shadowAt: '' }
+        rec = { pin, hash: pin.hash, group: null, parts: [], hx: 0, hz: 0, roof: new THREE.Vector3(), ground: 0, groundAt: '', shadow: null, shadowAt: '' }
         shells.set(pin.id, rec)
         const record = rec
+        const forget = () => { if (shells.get(pin.id) === record) shells.delete(pin.id) }
         void resolve(pin.hash).then(url => {
           if (!url || shells.get(pin.id) !== record) return null
           return loadShell(url)
         }).then(loaded => {
-          if (!loaded || shells.get(pin.id) !== record) return
+          if (!loaded) return forget()
+          if (shells.get(pin.id) !== record) return
           const group = loaded.template.clone()
           group.matrixAutoUpdate = false
           group.userData.locationId = pin.id
@@ -639,9 +669,13 @@ export function createCityLayer(
           record.parts = loaded.parts
           record.hx = loaded.hx
           record.hz = loaded.hz
+          record.roof = loaded.roof
           shellRoot.add(group)
           map?.triggerRepaint()
-        }).catch(error => console.warn('[city] shell failed', error))
+        }).catch(error => {
+          forget()
+          console.warn('[city] shell failed', error)
+        })
       }
       rec.pin = pin
     }
@@ -653,15 +687,53 @@ export function createCityLayer(
     map?.triggerRepaint()
   }
 
-  function pick(x: number, y: number, width: number, height: number) {
-    if (!width || !height || !shells.size) return null
+  function aim(x: number, y: number, width: number, height: number) {
     ndc.set((x / width) * 2 - 1, -(y / height) * 2 + 1, 0.5, 1).applyMatrix4(camera.projectionMatrixInverse)
     if (ndc.w) ndc.multiplyScalar(1 / ndc.w)
     const eye = shared.uEye.value
     raycaster.set(eye, rayDir.set(ndc.x - eye.x, ndc.y - eye.y, ndc.z - eye.z).normalize())
-    raycaster.far = SHOW_REACH * 4
+    raycaster.far = Infinity
+  }
+
+  function building(id: string, width: number, height: number): BuildingView | null {
+    const rec = shells.get(id)
+    if (!index || !width || !height || !rec?.group?.visible) return null
+    const { group } = rec
+    const { east, south } = metresFrom(index.origin, rec.pin.position)
+    const fromPin = ({ x, y, z }: THREE.Vector3): Metres => [x - east, z - rec.ground, y - south]
+    const pixel = (e: number, s: number, up: number): [number, number] | null => {
+      ndc.set(e, s, up, 1).applyMatrix4(camera.projectionMatrix)
+      return ndc.w > 0 ? [((ndc.x / ndc.w + 1) / 2) * width, ((1 - ndc.y / ndc.w) / 2) * height] : null
+    }
+    return {
+      project: ([e, up, s]) => pixel(east + e, south + s, rec.ground + up),
+      roof() {
+        const { x, y, z } = roofPoint.copy(rec.roof).applyMatrix4(group.matrix)
+        return pixel(x, z, y)
+      },
+      ray(x, y) {
+        aim(x, y, width, height)
+        const { origin, direction } = raycaster.ray
+        return { from: fromPin(origin), along: [direction.x, direction.z, direction.y] }
+      },
+      grab(x, y) {
+        aim(x, y, width, height)
+        shellRoot.updateMatrixWorld(true)
+        const [hit] = raycaster.intersectObject(group, true).filter(({ object }) => object !== rec.shadow)
+        return hit ? fromPin(hit.point) : null
+      },
+      move(facade) {
+        rec.pin = facadePin(id, rec.pin.position, facade, rec.pin.showFrom)
+        map?.triggerRepaint()
+      },
+    }
+  }
+
+  function pick(x: number, y: number, width: number, height: number) {
+    if (!width || !height || !shells.size) return null
+    aim(x, y, width, height)
     shellRoot.updateMatrixWorld(true)
-    for (const hit of raycaster.intersectObjects(shellRoot.children, true)) {
+    for (const hit of raycaster.intersectObjects(shellRoot.children.filter(shell => shell.visible), true)) {
       let node: THREE.Object3D | null = hit.object
       while (node) {
         const id = node.userData.locationId as string | undefined
@@ -691,6 +763,7 @@ export function createCityLayer(
 
     setFacades,
     pick,
+    building,
 
     onAdd(next: MaplibreMap, gl: WebGL2RenderingContext) {
       map = next
@@ -731,7 +804,7 @@ export function createCityLayer(
       cache.clear()
       disposeSources(overviewSources)
       for (const material of materials.values()) material.dispose()
-      facadeMaterial.dispose()
+      for (const material of facadeMaterials) material.dispose()
       for (const rec of shells.values()) dropShell(rec)
       shells.clear()
       renderer?.dispose()

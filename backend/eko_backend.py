@@ -13,7 +13,7 @@ The same steps the source distribution's launcher runs (output in the console it
     eko-backend.exe setup | doctor   the local AI setup only / a read-only report  (python -m local_ai.cli setup | doctor)
     eko-backend.exe pack --out DIR   make the offline AI pack from this PC's EkoDT-Ubuntu     (python -m local_ai.cli pack)
     eko-backend.exe viewer           free the port, start the server, open the browser   (python -m start_viewer)
-    eko-backend.exe serve [--host H] [--port P] [--log FILE]   the web server alone (python -m uvicorn main:app)
+    eko-backend.exe serve [--host H] [--port P] [--log FILE]   the web server alone (python -m uvicorn main:app, or project_hub:app for several projects)
 
 The program lives inside backend/ (Nuitka's standalone folder merged into it), so every module's __file__ is the backend folder, exactly as when run from source.
 """
@@ -42,9 +42,11 @@ def serve(argv: list) -> int:
     os.chdir(BACKEND_DIR)
     if BACKEND_DIR not in sys.path:
         sys.path.insert(0, BACKEND_DIR)
+    import importlib
     import uvicorn
-    import main as backend_main
-    uvicorn.run(backend_main.app, host=host, port=port)
+    from start_viewer import server_app
+    module, name = server_app().split(":")
+    uvicorn.run(getattr(importlib.import_module(module), name), host=host, port=port)
     return 0
 
 

@@ -12,15 +12,16 @@
 import type JSZip from 'jszip'
 import { sha256Hex } from '@/lib/checksums'
 import { DISTRIBUTION_ROOT_FILES } from '@/lib/backendExport'
+import type { ArchiveWriter } from '@/lib/zipStreamWriter'
 import type { ExportAssets } from '@/lib/exportAssets'
 
 export const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 
 /** The launchers, the guide and the file check go into the ZIP's root. The two POSIX launchers are marked executable (a double-click on a Mac needs it). */
-export function addDistributionRootFiles(zip: JSZip, assets: ExportAssets): void {
+export async function addDistributionRootFiles(zip: ArchiveWriter, assets: ExportAssets): Promise<void> {
   for (const name of DISTRIBUTION_ROOT_FILES) {
     const file = assets.root[name]
-    zip.file(name, file.text, file.executable ? { unixPermissions: 0o755 } : undefined)
+    await zip.file(name, file.text, file.executable ? { unixPermissions: 0o755 } : undefined)
   }
 }
 

@@ -9,7 +9,14 @@ export function addGeometry(
   owner?: number,
   rgb?: ArrayLike<number> | null,
 ): void
-export function buildShell(buckets: Record<string, ShellMesh>): Promise<{ glb: Uint8Array; triangles: number }>
+export interface BuiltShell {
+  glb: Uint8Array
+  triangles: number
+  /** metres: width, height, depth */
+  size: [number, number, number]
+}
+export function buildShell(buckets: Record<string, ShellMesh>): Promise<BuiltShell>
+export function buildModelShell(buckets: Record<string, ShellMesh>): Promise<BuiltShell>
 export function groundShadow(
   parts: { positions: ArrayLike<number>; indices: ArrayLike<number> }[],
   sun: ArrayLike<number>,

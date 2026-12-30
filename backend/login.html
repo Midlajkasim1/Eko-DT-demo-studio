@@ -335,8 +335,11 @@
             document.body.style.opacity = '1';
         }
 
+        // '' or '/p/<project>' in an export with several projects
+        var base = window.location.pathname.replace(/\/login\/?$/, '');
+
         function openViewer() {
-            window.location.replace('/');
+            window.location.replace(base + '/');
         }
 
         // Current routes first, legacy second, so the page also works against a
@@ -352,7 +355,7 @@
             var lastErr = null;
             for (var i = 0; i < urls.length; i++) {
                 try {
-                    var res = await fetch(urls[i], options);
+                    var res = await fetch(base + urls[i], options);
                     if (res.status !== 404) return res;
                 } catch (err) {
                     lastErr = err;

@@ -1,15 +1,20 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useAppStore } from '@/store/useAppStore'
 import { useModelStore } from '@/store/useModelStore'
 import { useMapStore } from '@/store/useMapStore'
 import { streamProjectModels } from '@/lib/projectLoad'
 import { hasMap } from '@/lib/mapConfig'
+import { setWorldEnabled } from '@/lib/sceneTeardown'
 import { savedTemplateId } from '@/constants/renderSettings'
 import { getStudioOpenOnMap, setStudioOpenOnMap } from '@/lib/studioPrefs'
 import { ProjectListSkeleton } from '@/components/project/ProjectListSkeleton'
 import type { ProjectMeta, RecentProjectCard } from '@/types'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
+
+const ProjectsMapPage = lazy(() =>
+  import('@/components/project/ProjectsMapPage').then(m => ({ default: m.ProjectsMapPage }))
+)
 
 interface ProjectListPageProps {
   engineRef?: React.MutableRefObject<FragmentsEngine | null>
@@ -38,6 +43,14 @@ export function ProjectListPage({ engineRef }: ProjectListPageProps) {
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [openOnMap, setOpenOnMap] = useState(getStudioOpenOnMap)
+  const [showMap, setShowMap] = useState(false)
+
+  useEffect(() => {
+    if (!showMap || !engineRef) return
+    const engine = engineRef.current
+    setWorldEnabled(engine, false)
+    return () => setWorldEnabled(engine, true)
+  }, [showMap, engineRef])
 
   useEffect(() => {
     loadRecentProjects()
@@ -131,6 +144,17 @@ export function ProjectListPage({ engineRef }: ProjectListPageProps) {
     })
   }
 
+  if (showMap) {
+    return (
+      <Suspense fallback={null}>
+        <ProjectsMapPage
+          onOpen={({ card, handle }) => { setShowMap(false); void handleOpenRecent(card, handle) }}
+          onExit={() => setShowMap(false)}
+        />
+      </Suspense>
+    )
+  }
+
   // With no projects to wait for there is nothing to ghost — showing the skeleton
   // would just flash grey buttons before the empty state.
   if (isLoading && knownProjectCount > 0) {
@@ -159,6 +183,13 @@ export function ProjectListPage({ engineRef }: ProjectListPageProps) {
             />
             Open on map
           </label>
+          <button className="project-new-btn secondary" onClick={() => setShowMap(true)} disabled={recentProjects.length === 0} title="Place projects on one map and export several together">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" width="14" height="14">
+              <path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z" strokeLinejoin="round"/>
+              <path d="M9 4v13M15 6.5v13" strokeLinejoin="round"/>
+            </svg>
+            Projects map
+          </button>
           <button className="project-new-btn" onClick={() => setShowNewForm(true)}>
             <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
               <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd"/>

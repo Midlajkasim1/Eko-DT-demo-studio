@@ -8,11 +8,13 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { useLoadingProgressStore } from '@/store/useLoadingProgressStore'
 import { useMapStore } from '@/store/useMapStore'
 import { hasMap } from '@/lib/mapConfig'
+import { projectFileUrl } from '@/lib/projectFileUrl'
 import { savedTemplateId } from '@/constants/renderSettings'
 import { dashboardProjectInfo, meterEquipNames, pointsWithBoards } from '@/lib/finSettings'
 import { MapLayer } from '@/components/map/MapLayer'
 import { SignInOverlay } from '@/viewer/SignInOverlay'
 import { checkSession } from '@/viewer/finSession'
+import { projectsExport } from '@/viewer/projectsExport'
 import { EkoLoading } from '@/components/viewer/EkoLoading'
 import type { FragmentsEngine } from '@/lib/fragmentsEngine'
 import type { ProjectMeta } from '@/types'
@@ -30,7 +32,7 @@ export default function ViewerApp() {
   const [error, setError] = useState<string | null>(null)
   const [standalone, setStandalone] = useState(false)
   const [auth, setAuth] = useState<'checking' | 'required' | 'ended' | 'error' | 'authed'>('checking')
-  const [sessionInfo, setSessionInfo] = useState<{ displayName?: string; serverUrl?: string }>({})
+  const [sessionInfo, setSessionInfo] = useState<{ displayName?: string; serverUrl?: string; refused?: string }>({})
   const progressActive = useLoadingProgressStore(s => s.sessionActive)
 
   // Session gate runs in parallel with model loading — models stream in behind
@@ -44,7 +46,7 @@ export default function ViewerApp() {
     let mounted = true
     checkSession().then(s => {
       if (!mounted) return
-      setSessionInfo({ displayName: s.displayName, serverUrl: s.serverUrl })
+      setSessionInfo({ displayName: s.displayName, serverUrl: s.serverUrl, refused: s.refused })
       setAuth(!s.reachable || s.authenticated ? 'authed' : s.error ? 'error' : s.ended ? 'ended' : 'required')
     })
     return () => { mounted = false }
@@ -155,7 +157,7 @@ export default function ViewerApp() {
         let res: Response | null = null
         for (let i = 0; i < 3; i++) {
           try {
-            res = await fetch('project.json')
+            res = await fetch(projectFileUrl('project.json'))
             if (res.ok) break
           } catch (e) {
             if (i === 2) throw e
@@ -310,8 +312,9 @@ export default function ViewerApp() {
               displayName={sessionInfo.displayName}
               serverUrl={sessionInfo.serverUrl}
               notice={auth === 'error' ? 'Your sign-in could not be checked (server or network error). Retry, or sign in again.'
-                : auth === 'ended' ? 'Your session ended. Sign in again.' : undefined}
+                : auth === 'ended' ? 'Your session ended. Sign in again.' : sessionInfo.refused}
               onRetry={auth === 'error' ? () => setAuthTry(n => n + 1) : undefined}
+              onAllProjects={projectsExport ? () => projectsExport?.open(null) : undefined}
               onSuccess={() => setAuth('authed')}
             />
           )}

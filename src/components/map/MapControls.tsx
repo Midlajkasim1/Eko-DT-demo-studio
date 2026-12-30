@@ -9,9 +9,22 @@ interface MapControlsProps {
   onModeChange: (mode: MapMode) => void
   theme: MapTheme
   onThemeChange: (theme: MapTheme) => void
+  /** The theme also colours what surrounds the map, so it is offered on the 2D map too */
+  themeIn2d?: boolean
 }
 
-export function MapControls({ engine, mode, onModeChange, theme, onThemeChange }: MapControlsProps) {
+export function MapHomeButton({ engine }: { engine: MapEngine | null }) {
+  return (
+    <button className="map-btn" title="Back to overview" onClick={() => engine?.flyToOverview()}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" width="17" height="17">
+        <path d="M3 11l9-7 9 7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M5 10v9h14v-9" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  )
+}
+
+export function MapControls({ engine, mode, onModeChange, theme, onThemeChange, themeIn2d }: MapControlsProps) {
   const needleRef = useRef<SVGSVGElement>(null)
   const city = useSyncExternalStore(
     useCallback((notify: () => void) => engine?.subscribe(notify) ?? (() => {}), [engine]),
@@ -48,8 +61,8 @@ export function MapControls({ engine, mode, onModeChange, theme, onThemeChange }
           ))}
         </div>
       )}
-      {mode === '3d' && (
-        <div className="map-mode" role="group" aria-label="3D map theme">
+      {(mode === '3d' || themeIn2d) && (
+        <div className="map-mode" role="group" aria-label={themeIn2d ? 'Map theme' : '3D map theme'}>
           {(['light', 'dark'] as const).map(option => (
             <button
               key={option}
@@ -81,12 +94,7 @@ export function MapControls({ engine, mode, onModeChange, theme, onThemeChange }
           <path d="M12 18.5 9.4 11 12 12.6 14.6 11Z" fill="currentColor" />
         </svg>
       </button>
-      <button className="map-btn" title="Back to overview" onClick={() => engine?.flyToOverview()}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" width="17" height="17">
-          <path d="M3 11l9-7 9 7" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M5 10v9h14v-9" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      <MapHomeButton engine={engine} />
     </div>
   )
 }

@@ -407,7 +407,7 @@ window.EKO_AI = (function(){
     const items = list.map((p, i) => {
       const page = Number.isInteger(p.page) ? p.page : null;
       const link = page && typeof p.url === 'string' && p.url.indexOf('/api/fin/file?ref=') === 0
-        ? `<a class="aidoclink" href="${esc(p.url)}#page=${page}" target="_blank" rel="noopener">${esc(t('ai.docs.open'))}</a>` : '';
+        ? `<a class="aidoclink" href="${esc((window.EKO_PROJECT_BASE || '') + p.url)}#page=${page}" target="_blank" rel="noopener">${esc(t('ai.docs.open'))}</a>` : '';
       const kind = p.kind === 'warranty' || p.kind === 'om' ? `<span class="aichip">${esc(t('ai.docs.kind.' + p.kind))}</span>` : '';
       return `<details class="aidoc"${i === 0 ? ' open' : ''}><summary><b class="aidocn">${esc(p.doc)}</b>${kind}${page ? `<span class="aichip">${esc(t('ai.docs.page', { n: page }))}</span>` : ''}${p.section ? `<span class="aichip">${esc(p.section)}</span>` : ''}${link}</summary>
         <blockquote dir="auto">${esc(p.text)}</blockquote></details>`;

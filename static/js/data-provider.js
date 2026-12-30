@@ -67,7 +67,7 @@
   async function resolveConfig() {
     let cfg = window.INJECTED_PROJECT_CONFIG ? normalizeConfig(window.INJECTED_PROJECT_CONFIG) : null;
     if (!cfg) {
-      cfg = await readConfig('api-config.json') || await readConfig('/api/fin/config');
+      cfg = await readConfig((window.EKO_PROJECT_FILES || '') + 'api-config.json') || await readConfig('/api/fin/config');
     }
     if (cfg && cfg.directMode) {
       // The studio serves the audited backend file. A FIN-hosted zip already
@@ -78,7 +78,7 @@
       // config.json's maps are its own site's point IDs: never another (or an unnamed) project's
       if (site && cfg.project && site.project === cfg.project) cfg = overlaySite(cfg, site);
       if (!cfg.project || !filled(cfg.livePoints)) {
-        const shipped = await readConfig('api-config.json');
+        const shipped = await readConfig((window.EKO_PROJECT_FILES || '') + 'api-config.json');
         if (shipped) cfg = overlaySite(cfg, shipped);
       }
     }

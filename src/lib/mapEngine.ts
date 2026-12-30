@@ -3,7 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { boundsCenter, minZoomToCover, quadContains, quadUnion } from '@/lib/geo'
 import { childrenOf, findLocation, overlaysForLevel } from '@/lib/mapConfig'
 import { cityBackground, CITY_LAYER_ID, createCityLayer } from '@/lib/cityLayer'
-import type { CityLayer, CityStatus } from '@/lib/cityLayer'
+import type { BuildingView, CityLayer, CityStatus } from '@/lib/cityLayer'
 import type { AssetHandle, AssetResolver, FacadeResolver } from '@/lib/mapAssets'
 import type { FacadePin } from '@/lib/facadePins'
 import type { GeoQuad, LngLat, MapCamera, MapConfig, MapLocation, MapMode, MapOverlay, MapTheme } from '@/types'
@@ -125,8 +125,10 @@ export interface MapEngineOptions {
   theme?: MapTheme
   city?: MapCityRef | null
   reducedMotion?: boolean
-  /** A click: show this location */
-  onSelectLocation?: (location: MapLocation) => void
+  /** Tags stand on the roof of their building and follow it, so they cannot be dragged */
+  tagsOnBuildings?: boolean
+  /** A click: show this location. False on a building lets the click through to the map */
+  onSelectLocation?: (location: MapLocation) => boolean | void
   /** A click no second click followed: go into this location */
   onEnterLocation?: (location: MapLocation) => void
   /** A double click: open this location */
@@ -144,6 +146,10 @@ export interface MapEngine {
   setMode(mode: MapMode): void
   setTheme(theme: MapTheme): void
   setFacades(pins: FacadePin[]): void
+  /** A location's building in the 3D city; null while it is not shown */
+  building(id: string): BuildingView | null
+  /** How far a tag stands from its place on the ground, in pixels */
+  tagShift(id: string): [x: number, y: number]
   /** Resolves true once the camera lands, false if anything cut the flight short */
   flyToLocation(id: string): Promise<boolean>
   flyToOverview(): void
@@ -161,6 +167,7 @@ interface MarkerEntry {
   root: HTMLDivElement
   body: HTMLElement
   spec: MapLocation
+  shift: [x: number, y: number]
 }
 
 const Z_TIER: Record<string, number> = { pin: 5, place: 2, road: 2 }
@@ -452,6 +459,8 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     if (map.getLayer('void')) {
       map.setPaintProperty('void', 'background-color', wanted ? cityBackground(theme) : VOID_COLOR)
     }
+    // MapLibre draws nothing above the horizon at steep tilts
+    container.style.backgroundColor = wanted ? cityBackground(theme) : ''
     const status = wanted && cityLayer ? cityLayer.status : 'off'
     if (status !== state.city) publish({ city: status })
   }
@@ -506,6 +515,22 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     }
   }
 
+  const canDrag = (spec: MapLocation) =>
+    draggable && (spec.kind ?? 'pin') === 'pin' && !(options.tagsOnBuildings && options.facadePins?.some(pin => pin.id === spec.id))
+
+  function placeTags() {
+    if (!options.tagsOnBuildings) return
+    for (const [id, entry] of markers) {
+      const roof = building(id)?.roof()
+      const ground = map.project(entry.spec.position)
+      const shift: [number, number] = roof ? [roof[0] - ground.x, roof[1] - ground.y] : [0, 0]
+      if (Math.hypot(shift[0] - entry.shift[0], shift[1] - entry.shift[1]) < 0.25) continue
+      entry.shift = shift
+      entry.marker.setOffset(shift)
+    }
+  }
+  on('render', placeTags as never)
+
   function syncMarkers() {
     const next = childrenOf(config.locations, levelId)
     const seen = new Set<string>()
@@ -519,16 +544,16 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
         }
         existing.spec = spec
         paintMarker(existing, spec)
-        existing.marker.setDraggable(draggable && (spec.kind ?? 'pin') === 'pin')
+        existing.marker.setDraggable(canDrag(spec))
         continue
       }
 
       const interactive = (spec.kind ?? 'pin') === 'pin'
       const { root, body } = createMarkerElement(spec, interactive)
-      const marker = new Marker({ element: root, anchor: 'center', draggable: draggable && interactive })
+      const marker = new Marker({ element: root, anchor: 'center', draggable: canDrag(spec) })
         .setLngLat(spec.position)
         .addTo(map)
-      const entry: MarkerEntry = { marker, root, body, spec }
+      const entry: MarkerEntry = { marker, root, body, spec, shift: [0, 0] }
       paintMarker(entry, spec)
 
       if (interactive) {
@@ -565,6 +590,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
       markers.delete(id)
     }
 
+    placeTags()
     paintSelection()
   }
 
@@ -738,10 +764,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
       const canvas = map.getCanvas()
       const id = cityLayer.pick(event.point.x, event.point.y, canvas.clientWidth, canvas.clientHeight)
       const location = id ? findLocation(config.locations, id) : null
-      if (location) {
-        options.onSelectLocation?.(location)
-        return
-      }
+      if (location && options.onSelectLocation?.(location) !== false) return
     }
     options.onMapClick?.([event.lngLat.lng, event.lngLat.lat])
   }) as never)
@@ -750,6 +773,12 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     if (!cityLayer || !options.resolveFacade) return
     const resolve = options.resolveFacade
     cityLayer.setFacades(pins, resolve)
+  }
+
+  function building(id: string) {
+    if (!inCity() || !cityLayer) return null
+    const { clientWidth, clientHeight } = map.getCanvas()
+    return cityLayer.building(id, clientWidth, clientHeight)
   }
 
   return {
@@ -807,6 +836,9 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
       syncFacades(pins)
     },
 
+    building,
+    tagShift: id => markers.get(id)?.shift ?? [0, 0],
+
     setTheme(next: MapTheme) {
       if (next === theme) return
       theme = next
@@ -836,7 +868,7 @@ export function createMapEngine(container: HTMLDivElement, options: MapEngineOpt
     setDraggable(next: boolean) {
       draggable = next
       for (const entry of markers.values()) {
-        entry.marker.setDraggable(next && (entry.spec.kind ?? 'pin') === 'pin')
+        entry.marker.setDraggable(canDrag(entry.spec))
       }
     },
 
