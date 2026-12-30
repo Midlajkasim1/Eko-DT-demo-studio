@@ -290,7 +290,7 @@ export function Sidebar({ onFiles, engineRef }: SidebarProps) {
         }}>
           <div className="conversion-spinner" style={{ width: '48px', height: '48px', borderWidth: '4px' }} />
           <h2 style={{ marginTop: '24px', color: 'white', fontWeight: 600, fontSize: '18px' }}>Packaging Project...</h2>
-          <p style={{ color: 'rgba(255, 255, 255, 0.7)', marginTop: '8px', fontSize: '14px' }}>Please wait while your standalone viewer is prepared.</p>
+          <p style={{ color: 'rgba(255, 255, 255, 0.7)', marginTop: '8px', fontSize: '14px' }}>Please wait while your standalone viewer is prepared. The first export after a Studio update takes a few minutes longer.</p>
         </div>
       )}
 

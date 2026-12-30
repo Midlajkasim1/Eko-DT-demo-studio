@@ -1,6 +1,8 @@
 import { DISTRIBUTION_ROOT_FILES } from './backendExport.ts'
 
 export const VIEWER_ASSETS_FILE = 'viewer-assets.json'
+/** In dist/ only: which source the viewer was built from (scripts/buildViewer.ts) */
+export const VIEWER_BUILD_FILE = 'viewer-build.json'
 export const DASHBOARD_TEMPLATE = 'templates/index.html'
 export const DASHBOARD_CLIPS = 'static/dashboard/assets/video/clips.json'
 
@@ -10,7 +12,7 @@ export const DASHBOARD_CLIPS = 'static/dashboard/assets/video/clips.json'
 const RESERVED_ROOTS = new Set([
   'backend', 'models', 'mapassets', 'textures', 'wasm', 'project.json', 'models.json',
   'api-config.json', 'thumbnail.webp', 'om-warranty.json', 'config.local.json',
-  VIEWER_ASSETS_FILE, 'export-assets.json', 'sha256sums.txt',
+  VIEWER_ASSETS_FILE, VIEWER_BUILD_FILE, 'export-assets.json', 'sha256sums.txt',
   ...DISTRIBUTION_ROOT_FILES.map(name => name.toLowerCase()),
 ])
 
@@ -90,5 +92,8 @@ export async function loadViewerAssets(fetchFn: typeof fetch = fetch): Promise<V
   } catch {
     throw new Error(VIEWER_NOT_BUILT)
   }
-  return validateViewerAssets(response.ok ? await response.json().catch(() => null) : null)
+  const data = await response.json().catch(() => null) as { error?: unknown } | null
+  // The Studio's server builds an outdated viewer before it answers; when that fails it says why
+  if (!response.ok && typeof data?.error === 'string') throw new Error(data.error)
+  return validateViewerAssets(response.ok ? data : null)
 }

@@ -11,21 +11,34 @@ import { buildLogPath, ensureBackendBundle } from './scripts/buildBackend.ts'
 import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
+import { ensureViewerBuild, markViewerBuild, viewerSourceHash } from './scripts/buildViewer.ts'
 import { studioPresetsPlugin } from './scripts/studioPresets.ts'
 
 function viewerAssetsPlugin() {
+  let sourceHash = ''
   return {
     name: 'viewer-assets',
+    configResolved(config: { command: string }) {
+      if (config.command === 'build') sourceHash = viewerSourceHash(__dirname)
+    },
     configureServer(server: ViteDevServer) {
       const dist = path.resolve(server.config.root, server.config.build.outDir)
-      server.middlewares.use('/' + VIEWER_ASSETS_FILE, (_req: IncomingMessage, res: ServerResponse) => {
+      server.middlewares.use('/' + VIEWER_ASSETS_FILE, async (_req: IncomingMessage, res: ServerResponse) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.setHeader('Cache-Control', 'no-store')
-        res.end(viewerAssetsJson(__dirname, dist))
+        try {
+          await ensureViewerBuild(__dirname, dist)
+          res.end(viewerAssetsJson(__dirname, dist))
+        } catch (err) {
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: `The viewer could not be built, so nothing was exported: ${(err as Error).message}` }))
+        }
       })
     },
     writeBundle({ dir }: { dir?: string }) {
-      if (dir) viewerAssetsJson(__dirname, dir, true)
+      if (!dir) return
+      viewerAssetsJson(__dirname, dir, true)
+      markViewerBuild(dir, sourceHash)
     },
   }
 }
