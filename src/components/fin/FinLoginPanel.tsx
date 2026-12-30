@@ -24,6 +24,7 @@ export function FinLoginPanel() {
   const fetchStatus = useFinStore(s => s.fetchStatus)
   const session = useFinStore(s => s.session)
   const sessionCheck = useFinStore(s => s.sessionCheck)
+  const sessionProblem = useFinStore(s => s.sessionProblem)
 
   const finEnded = sessionCheck === 'signed_in' && status?.connected === false
   const [typedServer, setServerUrl] = useState<string | null>(null)
@@ -143,7 +144,7 @@ export function FinLoginPanel() {
       )}
       {sessionCheck === 'error' && (
         <div className="fin-error" role="alert" data-testid="fin-session-error">
-          Your sign-in could not be checked (server or network error).
+          {sessionProblem ?? 'Your sign-in could not be checked (server or network error).'}
           <button type="button" className="fin-advanced-toggle" onClick={() => { void fetchStatus() }}>Retry</button>
         </div>
       )}

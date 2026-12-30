@@ -22,6 +22,8 @@ interface FinState {
   session: FinSession | null
   /** The last /api/auth/me check: an 'error' (network, server) is retryable, never "signed in" */
   sessionCheck: 'unknown' | 'signed_in' | 'signed_out' | 'error'
+  /** Why the check failed, when the server said so (the Studio's own backend is not running: scripts/studioBackend.ts) */
+  sessionProblem: string | null
 
   // Data
   equipment: FinEquipment[]
@@ -51,11 +53,14 @@ function announceAuthChange() {
 }
 
 /** This browser's own session: a user, none (401), or an error to retry */
-async function readSession(): Promise<{ check: 'signed_in' | 'signed_out' | 'error'; session: FinSession | null }> {
+async function readSession(): Promise<{ check: 'signed_in' | 'signed_out' | 'error'; session: FinSession | null; problem?: string }> {
   try {
     const res = await fetch(ME_URL, { cache: 'no-store', credentials: 'same-origin' })
     if (res.status === 401) return { check: 'signed_out', session: null }
-    if (!res.ok) return { check: 'error', session: null }
+    if (!res.ok) {
+      const detail = await res.json().then(body => body?.detail, () => null)
+      return { check: 'error', session: null, ...(typeof detail === 'string' ? { problem: detail } : {}) }
+    }
     const me = await res.json()
     return typeof me?.user_id === 'string' ? { check: 'signed_in', session: me } : { check: 'error', session: null }
   } catch {
@@ -98,6 +103,7 @@ export const useFinStore = create<FinState>((set, get) => ({
   status: null,
   session: null,
   sessionCheck: 'unknown',
+  sessionProblem: null,
   equipment: [],
   excluded: [],
   powerData: null,
@@ -124,7 +130,7 @@ export const useFinStore = create<FinState>((set, get) => ({
       const me = await readSession()
       if (me.check !== 'signed_in') {
         set({
-          isAuthenticating: false, session: null, sessionCheck: me.check,
+          isAuthenticating: false, session: null, sessionCheck: me.check, sessionProblem: me.problem ?? null,
           connectionError: me.check === 'signed_out'
             ? 'FIN accepted the sign-in, but this browser did not keep its session (are cookies blocked?).'
             : 'Signed in, but your session could not be confirmed. Retry.',
@@ -187,6 +193,7 @@ export const useFinStore = create<FinState>((set, get) => ({
       status: statusRes,
       session: me.session,
       sessionCheck: me.check,
+      sessionProblem: me.problem ?? null,
       isConnected: !!statusRes?.connected && me.check === 'signed_in',
     })
   },

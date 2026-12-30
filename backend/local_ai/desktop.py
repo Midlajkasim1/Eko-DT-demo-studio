@@ -5,6 +5,7 @@ and a port per install that is remembered. Standard library and ctypes only.
 The install folder (APP_DIR) is the parent of backend/. It holds logs\\launcher.log (the background program and the AI setup), logs\\backend.log (the web server) and
 eko-dt-port.txt (this install's port, so a bookmark keeps working)."""
 import datetime
+import errno
 import hashlib
 import io
 import json
@@ -181,31 +182,46 @@ def saved_port():
 
 
 def port_free(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    """Whether no program uses this port. Windows lets a second program take 0.0.0.0 while another one listens on 127.0.0.1 only (most developers' web servers) or on IPv6, and
+    the browser on this PC then reaches that other one: so every one of these addresses must be free."""
+    for family, host in ((socket.AF_INET, "0.0.0.0"), (socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::"), (socket.AF_INET6, "::1")):
         try:
-            s.bind(("0.0.0.0", port))
-            return True
-        except OSError:
-            return False
+            with socket.socket(family, socket.SOCK_STREAM) as s:
+                if os.name != "nt":
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)     # as the server does there: connections of a copy that just stopped do not count
+                s.bind((host, port))
+        except OSError as exc:
+            if host == "0.0.0.0" or exc.errno in (errno.EADDRINUSE, errno.EACCES):
+                return False                            # (any other error: this computer has no IPv6)
+    return True
+
+
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # this PC itself, never through a company proxy
 
 
 def answers_as_us(port: int, timeout: float = 1.5) -> bool:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/__eko/instance", timeout=timeout) as resp:
+        with _direct.open(f"http://127.0.0.1:{port}/__eko/instance", timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8")).get("instance") == instance_id()
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         return False
 
 
-def choose_port() -> int:
-    """This install's remembered port if it is free, else the first free one from 8000 (remembered from then on). Never stops another program to take a port."""
+def choose_port(wanted: int = 0) -> int:
+    """`wanted` (EKO_DT_PORT, start_viewer.py) if it is free, else this install's remembered port if it is free, else the first free one from 8000 (remembered from then on).
+    Never stops another program to take a port."""
+    if wanted and port_free(wanted):
+        return wanted
     preferred = saved_port()
     candidates = ([preferred] if preferred else []) + [p for p in range(FIRST_PORT, LAST_PORT + 1) if p != preferred]
     for port in candidates:
         if port_free(port):
             if port != preferred:
-                with open(PORT_FILE, "w", encoding="utf-8") as f:
-                    f.write(str(port))
+                try:
+                    with open(PORT_FILE, "w", encoding="utf-8") as f:
+                        f.write(str(port))
+                except OSError as exc:
+                    print(f"the port could not be remembered in {PORT_FILE}: {type(exc).__name__}")
             return port
     raise OSError(f"No free port between {FIRST_PORT} and {LAST_PORT}.")
 

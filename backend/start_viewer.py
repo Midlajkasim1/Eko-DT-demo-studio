@@ -1,61 +1,48 @@
 from __future__ import annotations
 
 import os
-import socket
 import subprocess
 import sys
 import time
 import webbrowser
 
+from local_ai import desktop
 from local_ai.bundle import bundled, self_command
 
-PORT = int(os.environ.get("EKO_DT_PORT") or 8000)     # EKO_DT_PORT: another port, e.g. for a second installed project or a test beside a running copy
-HOST = "127.0.0.1"
+WANTED_PORT = int(os.environ.get("EKO_DT_PORT") or 0)     # EKO_DT_PORT: start on this port (if it is free), e.g. for a test beside a running copy
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _listening(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.4)
-        return sock.connect_ex((HOST, port)) == 0
-
-
-def _pids_on_port_windows(port: int) -> list[int]:
+def _pid_answering_windows(port: int) -> int:
+    """The process behind http://127.0.0.1:<port>: the one listening on exactly that address, else the one on all addresses. 0 when it is not found."""
     try:
-        out = subprocess.check_output(["netstat", "-ano"], text=True, stderr=subprocess.DEVNULL)
+        out = subprocess.check_output(["netstat", "-ano", "-p", "TCP"], text=True, errors="replace", stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
-        return []
-    pids: set[int] = set()
-    needle = f":{port}"
+        return 0
+    listening: dict[str, int] = {}
     for line in out.splitlines():
-        if needle not in line or "LISTENING" not in line.upper():
-            continue
         parts = line.split()
-        if parts and parts[-1].isdigit():
-            pid = int(parts[-1])
-            if pid not in (0, 4):
-                pids.add(pid)
-    return list(pids)
+        if len(parts) >= 5 and parts[2] == "0.0.0.0:0" and parts[-1].isdigit():     # (the word LISTENING is translated on other Windows languages)
+            listening[parts[1]] = int(parts[-1])
+    return listening.get(f"127.0.0.1:{port}") or listening.get(f"0.0.0.0:{port}") or 0
 
 
-def free_port(port: int) -> None:
-    if not _listening(port):
+def stop_earlier_copy(port: int) -> None:
+    """Stops the server that was started from this same folder earlier and still runs on this port. Any other program there, another Eko-DT too, is left alone."""
+    if desktop.port_free(port) or not desktop.answers_as_us(port):
         return
+    print("Stopping the copy of Eko-DT that was started from this folder earlier...")
     if os.name == "nt":
-        for pid in _pids_on_port_windows(port):
-            subprocess.run(
-                ["taskkill", "/F", "/PID", str(pid), "/T"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+        pid = _pid_answering_windows(port)
+        if pid:
+            subprocess.run(["taskkill", "/F", "/PID", str(pid), "/T"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        subprocess.run(
-            ["fuser", "-k", f"{port}/tcp"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        try:
+            subprocess.run(["fuser", "-k", f"{port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass                                          # (no fuser: this copy takes the next free port)
     for _ in range(25):
-        if not _listening(port):
+        if desktop.port_free(port):
             return
         time.sleep(0.2)
 
@@ -111,10 +98,10 @@ def open_browser(url: str) -> None:
     print("Could not open a browser automatically. Open %s in Microsoft Edge or Google Chrome." % url)
 
 
-def wait_ready(port: int, timeout: float = 45) -> bool:
+def wait_ready(port: int, proc: subprocess.Popen, timeout: float = 45) -> bool:
     deadline = time.time() + timeout
-    while time.time() < deadline:
-        if _listening(port):
+    while time.time() < deadline and proc.poll() is None:
+        if desktop.answers_as_us(port):
             return True
         time.sleep(0.3)
     return False
@@ -148,21 +135,34 @@ def server_app() -> str:
 
 def main() -> int:
     os.chdir(HERE)
+    if bundled() and desktop.background_running():        # the installed app's always-on copy: a second server would only fight it for the port
+        address = "http://127.0.0.1:%s/" % (desktop.saved_port() or desktop.FIRST_PORT)
+        print("Eko-DT is already running in the background: %s\nTo run it in this window instead, stop that copy first: backend\\eko-backend.exe stop" % address)
+        open_browser(address)
+        return 0
+    has_viewer = bundled() or os.path.isfile(os.path.join(HERE, "static", "viewer.html"))     # not in a development checkout: its pages come from the Studio
     prepare_local_ai()
-    print("EKO viewer  http://127.0.0.1:%s/" % PORT)
-    print("Stopping any previous instance on this port...")
-    free_port(PORT)
-    args = ["--host", "0.0.0.0", "--port", str(PORT)]
+    usual = WANTED_PORT or desktop.saved_port() or desktop.FIRST_PORT
+    for port in dict.fromkeys((usual, desktop.saved_port() or usual, desktop.FIRST_PORT)):
+        stop_earlier_copy(port)
+    port = desktop.choose_port(WANTED_PORT)
+    if port != usual:
+        print("Port %s is used by another program on this computer, so Eko-DT uses port %s." % (usual, port))
+    print("%s  http://127.0.0.1:%s/" % ("EKO viewer" if has_viewer else "The Studio's backend", port))
+    args = ["--host", "0.0.0.0", "--port", str(port)]
     # The bundled eko-backend.exe has no python.exe to run uvicorn with: it serves through its own `serve` sub-command (eko_backend.py).
     command = self_command("serve", *args) if bundled() else [sys.executable, "-m", "uvicorn", server_app(), *args]
     proc = subprocess.Popen(command, cwd=HERE)
     try:
-        if not wait_ready(PORT):
+        if not wait_ready(port, proc):
             print("Server did not start. Check the messages above.")
             proc.terminate()
             return 1
-        open_browser("http://127.0.0.1:%s/" % PORT)
-        print("Sign in when the page opens. Press Ctrl+C to stop.")
+        if has_viewer:
+            open_browser("http://127.0.0.1:%s/" % port)
+            print("Sign in when the page opens. Press Ctrl+C to stop.")
+        else:
+            print("The Studio's backend is running. Leave this window open and use the Studio (npm run dev). Press Ctrl+C to stop.")
         return proc.wait()
     except KeyboardInterrupt:
         print("\nStopping.")

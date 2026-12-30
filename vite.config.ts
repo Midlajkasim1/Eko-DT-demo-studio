@@ -12,6 +12,7 @@ import { EXPORT_ASSETS_FILE, exportAssetsJson } from './scripts/exportAssets.ts'
 import { DASHBOARD_ASSET_ROOTS, dashboardClipsJson, viewerAssetsJson } from './scripts/viewerAssets.ts'
 import { DASHBOARD_CLIPS, DASHBOARD_TEMPLATE, VIEWER_ASSETS_FILE, isArchivePath } from './src/lib/viewerAssets.ts'
 import { ensureViewerBuild, markViewerBuild, viewerSourceHash } from './scripts/buildViewer.ts'
+import { studioBackend } from './scripts/studioBackend.ts'
 import { studioPresetsPlugin } from './scripts/studioPresets.ts'
 
 function viewerAssetsPlugin() {
@@ -81,8 +82,8 @@ function installerPlugin() {
     if (!isLoopback(req) || !fromStudio(req)) { res.statusCode = 403; res.end(); return }
     if (/^\/jobs(\/|\?|$)/.test(req.url ?? '')) return jobs(req, res)
     if (req.method !== 'POST') { res.statusCode = 405; res.end(); return }
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
     if (/^\/show(\?|$)/.test(req.url ?? '')) { res.statusCode = showSavedExport() ? 204 : 404; res.end(); return }
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eko-installer-'))
     try {
       const chunks: Buffer[] = []
       for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -92,7 +93,6 @@ function installerPlugin() {
       const seed = decodeURIComponent(String(req.headers['x-eko-seed'] || projectName))
       const { exePath, warning } = await installerFromZip(__dirname, zipPath, tmp, projectName, seed)
       if (warning) res.setHeader('X-Eko-Warning', encodeURIComponent(warning))
-      res.setHeader('Content-Type', 'application/octet-stream')
       const { size } = fs.statSync(exePath)
       const saved = await saveExport(exePath).catch((err: Error) => { console.warn(`[eko-installer] not saved into the export folder: ${err.message}`) })
       if (saved) {
@@ -101,6 +101,7 @@ function installerPlugin() {
         return
       }
       const exe = fs.readFileSync(exePath)
+      res.setHeader('Content-Type', 'application/octet-stream')
       res.setHeader('X-Eko-Filename', encodeURIComponent(path.basename(exePath)))
       res.setHeader('Content-Disposition', `attachment; filename="${path.basename(exePath)}"`)
       res.setHeader('Cache-Control', 'no-store')
@@ -236,35 +237,16 @@ function dashboardFilesPlugin() {
   }
 }
 
+const backend = studioBackend(__dirname)
+
 export default defineConfig({
   base: './',
-  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), installerPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin()],
+  plugins: [react(), wasm(), topLevelAwait(), viewerAssetsPlugin(), exportAssetsPlugin(), installerPlugin(), wasmAssetsPlugin(), backendFilesPlugin(), dashboardFilesPlugin(), studioPresetsPlugin(), backend.plugin],
   server: {
     // The bundled backend's build (scripts/buildBackend.ts) writes and locks thousands of temporary files there while an export compiles it: watching them crashed
     // the dev server (EBUSY). Nothing in it is part of the Studio.
     watch: { ignored: ['**/.eko-build/**'] },
-    proxy: {
-      '/api/fin': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/auth': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/notifications': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/chat': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        secure: false,
-      },
-    },
+    proxy: backend.proxy,
   },
   resolve: {
     alias: {

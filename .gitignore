@@ -67,6 +67,9 @@ map_export.md
 # the operator's own backend settings (not part of any export)
 backend/config.local.json
 
+# the port this checkout's backend started on (backend/start_viewer.py)
+/eko-dt-port.txt
+
 # downloaded document text cache of Eko-Chat's document search
 backend/doc_cache/
 

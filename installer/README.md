@@ -93,7 +93,9 @@ one step. The pack is about 6–7 GB; it is not inside Setup.exe, so the install
 - **`open`** (the shortcuts): starts the background copy if it is not running, waits until this install's server answers (`/__eko/instance` reports a hash of its
   backend folder, so another program on the port is never mistaken for it), then opens the browser. A second click opens the browser at once.
 - **`background`** (from `open`, or at sign-in): one copy per install (a named mutex). It picks the port — this install's remembered port (`eko-dt-port.txt`) if free,
-  else the first free one from 8000, never stopping another program — starts the web server as a child (`serve`), then runs the local AI check. Its questions (WSL
+  else the first free one from 8000 to 8099, never stopping another program — starts the web server as a child (`serve`), then runs the local AI check. A port counts as
+  free only when nothing listens on it on any address of this PC: Windows would let Eko-DT start beside a program that listens on 127.0.0.1 only, and the browser would then
+  reach that program. When the port changes, other PCs must use the new number too (`http://<this PC>:8001/`); the tray icon's tooltip shows it. Its questions (WSL
   approval) and the "restart Windows" notice are message boxes. If the check changed `config.local.json` (chat turned on) the server is restarted once to use it. If the
   server stops, it is restarted (given up after 6 stops in 10 minutes, with a message).
 - **Tray icon** (notification area, the EKO logo; `local_ai/tray.py`, ctypes only): the tooltip shows the address; double-click opens the browser; the right-click

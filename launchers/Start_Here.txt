@@ -8,7 +8,8 @@ assistant's language model, Docker or Python: the first start downloads and prep
      Windows 10 / 11    double-click  Start_Viewer_Windows.bat
      macOS 13 or newer  double-click  Start_Viewer_Mac.command   (if macOS blocks it: right-click > Open once)
      Ubuntu 22.04/24.04 in a terminal:  ./Start_Viewer_Linux.sh   (run  chmod +x Start_Viewer_Linux.sh  first if needed)
-3. Sign in when the browser opens (http://127.0.0.1:8000/).
+3. Sign in when the browser opens (http://127.0.0.1:8000/). If another program on this computer already uses port 8000, Eko-DT takes the next free one, for example 8001,
+   and its window shows the address. It keeps that port for the next starts.
 
 What the first start does (about 30 to 60 minutes on a normal connection; the later starts take a few seconds)
   - Python 3.12 and the backend's libraries (small), into Eko-DT's own data folder.

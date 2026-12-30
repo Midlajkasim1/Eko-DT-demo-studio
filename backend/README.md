@@ -490,17 +490,27 @@ Existing Medical entries under `medical_control_approvals` in `config.local.json
 
 ## Running the Server
 
-Start the FastAPI development server with live-reloading enabled using Uvicorn:
+For the Studio, start the backend from the project folder:
 
 ```bash
-uvicorn main:app --reload
+python backend/start_viewer.py
 ```
 
-The server will start up and run locally, typically accessible at `http://127.0.0.1:8000`.
+It takes port 8000, or the next free one up to 8099 when another program uses 8000 (for example an installed Eko-DT app), prints the address and remembers the port in `eko-dt-port.txt` in the
+project folder. It never stops another program; only a copy started earlier from the same folder is replaced. `EKO_DT_PORT=8010` asks for a port. The portable ZIP's launchers start the same way.
+
+The Studio (`npm run dev`) finds this backend on whatever port it runs (`scripts/studioBackend.ts`, which asks `/__eko/instance` whose backend answers). It uses no other one: the Studio
+sends the open project's FIN settings to its backend, so an installed Eko-DT app on port 8000 would otherwise switch to that project. When its own backend is not running, the FIN sign-in says so.
+
+With live-reloading, from `backend/`, on a port of its own (the Studio looks at 8000 to 8009):
+
+```bash
+uvicorn main:app --reload --port 8009
+```
 
 ## API Documentation
 
-FastAPI automatically generates interactive API documentation. Once the server is running, you can explore the available endpoints by visiting:
+FastAPI automatically generates interactive API documentation. Once the server is running, you can explore the available endpoints by visiting `/docs` on its address:
 
 **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
 
