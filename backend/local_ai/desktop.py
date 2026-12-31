@@ -181,9 +181,32 @@ def saved_port():
         return None
 
 
+def listeners(port: int) -> list:
+    """[(address, process id)] of the programs that listen on this port, from Windows' own list. Empty on other systems."""
+    found: list = []
+    if os.name != "nt":
+        return found
+    import ctypes
+    ask = ctypes.windll.iphlpapi.GetExtendedTcpTable
+    # MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID: the length of a row and of its address, then where the address, the port and the process id start
+    for family, row, length, address, number, pid in ((socket.AF_INET, 24, 4, 4, 8, 20), (socket.AF_INET6, 56, 16, 0, 20, 52)):
+        size, table = ctypes.c_ulong(0), None
+        while (answer := ask(table, ctypes.byref(size), False, int(family), 3, 0)) == 122:     # 3: listening programs only; 122: the list needs `size` bytes
+            table = ctypes.create_string_buffer(size.value)
+        if answer or table is None:
+            continue
+        rows = table.raw
+        for at in range(4, 4 + row * int.from_bytes(rows[:4], "little"), row):
+            if int.from_bytes(rows[at + number:at + number + 2], "big") == port:
+                found.append((socket.inet_ntop(family, rows[at + address:at + address + length]), int.from_bytes(rows[at + pid:at + pid + 4], "little")))
+    return found
+
+
 def port_free(port: int) -> bool:
-    """Whether no program uses this port. Windows lets a second program take 0.0.0.0 while another one listens on 127.0.0.1 only (most developers' web servers) or on IPv6, and
-    the browser on this PC then reaches that other one: so every one of these addresses must be free."""
+    """Whether no program uses this port, on any address of this computer. Trying to take it is not enough on Windows: it gives 0.0.0.0 to a second program while another one
+    listens on 127.0.0.1 only, or on IPv4 and IPv6 together as most web servers do, and each of the two then gets some of the visitors."""
+    if listeners(port):
+        return False
     for family, host in ((socket.AF_INET, "0.0.0.0"), (socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::"), (socket.AF_INET6, "::1")):
         try:
             with socket.socket(family, socket.SOCK_STREAM) as s:

@@ -13,36 +13,24 @@ WANTED_PORT = int(os.environ.get("EKO_DT_PORT") or 0)     # EKO_DT_PORT: start o
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _pid_answering_windows(port: int) -> int:
-    """The process behind http://127.0.0.1:<port>: the one listening on exactly that address, else the one on all addresses. 0 when it is not found."""
-    try:
-        out = subprocess.check_output(["netstat", "-ano", "-p", "TCP"], text=True, errors="replace", stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.CalledProcessError):
-        return 0
-    listening: dict[str, int] = {}
-    for line in out.splitlines():
-        parts = line.split()
-        if len(parts) >= 5 and parts[2] == "0.0.0.0:0" and parts[-1].isdigit():     # (the word LISTENING is translated on other Windows languages)
-            listening[parts[1]] = int(parts[-1])
-    return listening.get(f"127.0.0.1:{port}") or listening.get(f"0.0.0.0:{port}") or 0
-
-
 def stop_earlier_copy(port: int) -> None:
     """Stops the server that was started from this same folder earlier and still runs on this port. Any other program there, another Eko-DT too, is left alone."""
     if desktop.port_free(port) or not desktop.answers_as_us(port):
         return
     print("Stopping the copy of Eko-DT that was started from this folder earlier...")
     if os.name == "nt":
-        pid = _pid_answering_windows(port)
-        if pid:
-            subprocess.run(["taskkill", "/F", "/PID", str(pid), "/T"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        on = desktop.listeners(port)
+        shared = {pid for address, pid in on if address == "::"}      # another program, on IPv4 and IPv6 together, can sit on the same port: this server is on IPv4 only
+        ours = {pid for address, pid in on if address == "127.0.0.1"} or {pid for address, pid in on if address == "0.0.0.0"} - shared
+        if len(ours) == 1:
+            subprocess.run(["taskkill", "/F", "/PID", str(*ours), "/T"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         try:
             subprocess.run(["fuser", "-k", f"{port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass                                          # (no fuser: this copy takes the next free port)
     for _ in range(25):
-        if desktop.port_free(port):
+        if desktop.port_free(port) or not desktop.answers_as_us(port):
             return
         time.sleep(0.2)
 
